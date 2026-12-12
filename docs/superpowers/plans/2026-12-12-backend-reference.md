@@ -20,16 +20,16 @@ Check hidden-only search counts, same-user membership in a second merchant, mism
 
 ### Task 1: Catalog baseline
 
-- [ ] Bring in only the API officer's existing `lib/catalog.ts` and `tests/catalog.test.ts` from `3dc3454`.
-- [ ] Run `node --test tests/catalog.test.ts` and verify projection and bilingual search pass before committing.
+- [x] Bring in only the API officer's existing `lib/catalog.ts` and `tests/catalog.test.ts` from `3dc3454`.
+- [x] Run `node --test tests/catalog.test.ts` and verify projection and bilingual search pass before committing.
 
 ### Task 2: Private operations
 
-- [ ] Exercise `execute(data, session, input)` in `tests/merchant.test.ts`. Expect null on denial, a scoped result on success and no unauthorized mutation.
-- [ ] Observe failed assertions on missing allowed behavior. Integrate the officer-tested membership and storage modules and implement `lib/merchant.ts`. Test exact grants, tenant selection, aggregate-only metrics and parent checks.
-- [ ] Run `node --test tests/merchant.test.ts` and commit on green.
+- [x] Exercise `execute(data, session, input)` in `tests/merchant.test.ts`. Expect null on denial, a scoped result on success and no unauthorized mutation.
+- [x] Observe failed assertions on missing allowed behavior. Integrate the officer-tested membership and storage modules and implement `lib/merchant.ts`. Test exact grants, tenant selection, aggregate-only metrics and parent checks.
+- [x] Run `node --test tests/merchant.test.ts` and commit on green.
 
 ### Task 3: Guest and database checks
 
-- [ ] Integrate the tested catalog handler and SQL fixture. Check visible counts and detail before and after publishing with `node --test`. Verify rollback and SQL failure propagation.
-- [ ] Run the complete project checks and record exact commands and limits in the handoff. Send Quality the candidate commit.
+- [x] Integrate the tested catalog handler and SQL fixture. Check visible counts and detail before and after publishing with `node --test`. Verify rollback and SQL failure propagation.
+- [x] Run the complete project checks and record exact commands and limits in the handoff. Send Quality the candidate commit.
