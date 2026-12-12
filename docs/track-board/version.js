@@ -1,1 +1,1 @@
-window.souqakVersion = '1513a034d9f9b508';
+window.souqakVersion = '58e12e7b9a3fc8da';

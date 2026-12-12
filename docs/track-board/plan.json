@@ -33,7 +33,7 @@
     {
       "id": "A",
       "title": "Catalog and search",
-      "sub": "Only synthetic products from active stores belong in the public catalog."
+      "sub": "Guests may browse and search published products from active stores only."
     },
     {
       "id": "B",
@@ -53,7 +53,7 @@
     {
       "id": "E",
       "title": "Merchant workspaces",
-      "sub": "Later milestones. Each area needs a reviewed workflow and access rules before it connects to the storefront."
+      "sub": "Review four dashboard proposals and test access across merchants before connecting private data."
     },
     {
       "id": "F",
@@ -127,6 +127,23 @@
       "proof": "Read the four revised tasks in feat/storefront at 28cd7d4 and matched them to catalog, screens, basket and browser tests · 12 Dec 2026"
     },
     {
+      "id": "P5",
+      "phase": "P0",
+      "order": 5,
+      "title": "Document the UI skills for every session",
+      "session": "Design System and Head",
+      "status": "done",
+      "kind": "do",
+      "verified": true,
+      "check": "Check each supplied source, skill name, project link and instruction in the working branches.",
+      "note": "The guide is linked from project rules and briefs for all five surfaces.",
+      "yes": false,
+      "focus": false,
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "proof": "Verified 58 installed skill names and the project board skill. Matched the guide in all four vice-head branches and the storefront to 9d61dbc · 12 Dec 2026"
+    },
+    {
       "id": "A1",
       "phase": "A",
       "order": 1,
@@ -162,17 +179,49 @@
       "id": "A3",
       "phase": "A",
       "order": 3,
-      "title": "Decide what guests may read",
+      "title": "Test the guest catalog rules locally",
       "session": "Permissions",
-      "status": "waiting",
-      "kind": "decide",
-      "verified": false,
-      "yes": true,
+      "status": "done",
+      "kind": "do",
+      "verified": true,
+      "yes": false,
       "focus": false,
-      "check": "Record the owner’s decision and test denied access to private data before opening an anonymous API.",
-      "updated": "2026-12-12T16:31:00Z",
+      "check": "Check list, search, counts and detail. Deny drafts, inactive stores, private fields and every guest write.",
+      "updated": "2026-12-12T17:00:41Z",
       "by": "Head",
-      "note": "Recommend published products from active stores only. The local demo can proceed."
+      "note": "The read-only handler passes synthetic tests. Storefront integration is a separate step.",
+      "items": [
+        {
+          "label": "Confirm the guest access decision",
+          "status": "done",
+          "verified": true,
+          "proof": "Read the owner’s direct instruction in Head coordination on 12 Dec 2026 at 19:50 Amman time."
+        },
+        {
+          "label": "Check server access with synthetic records",
+          "status": "done",
+          "check": "Verify both allowed and denied requests against the local implementation.",
+          "verified": true,
+          "proof": "Ran 18 catalog tests on local Backend code at 1e45b23 on 12 Dec 2026. Drafts and inactive stores were hidden, private fields excluded and writes denied."
+        }
+      ],
+      "proof": "Ran the 18 catalog checks and PostgreSQL visibility test at 1e45b23. Counts, list, search, detail and write denials passed locally · 12 Dec 2026"
+    },
+    {
+      "id": "A4",
+      "phase": "A",
+      "order": 4,
+      "title": "Connect the storefront to the approved catalog reader",
+      "session": "Backend and Frontend",
+      "status": "in_progress",
+      "kind": "do",
+      "verified": false,
+      "yes": false,
+      "focus": false,
+      "check": "Exercise list, search and detail through the storefront. Inspect rendered data for hidden products and private fields.",
+      "note": "Use one server-side reader and synthetic data. Keep all guest writes disabled.",
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head"
     },
     {
       "id": "B1",
@@ -180,15 +229,15 @@
       "order": 1,
       "title": "Check the catalog images",
       "session": "Website UI",
-      "status": "done",
+      "status": "in_progress",
       "kind": "do",
-      "verified": true,
+      "verified": false,
       "yes": false,
       "focus": false,
       "check": "Check each referenced product image and category against the local files.",
-      "updated": "2026-12-12T16:31:00Z",
+      "updated": "2026-12-12T16:56:41Z",
       "by": "Head",
-      "proof": "Counted 41 files in public/design. The data test confirmed the public categories, stores and linked images · 12 Dec 2026"
+      "note": "The console listing uses a category image featuring a laptop. Check that product artwork matches the item."
     },
     {
       "id": "B2",
@@ -258,9 +307,9 @@
       "yes": false,
       "focus": true,
       "check": "Compare captured frames to local screens. Switch languages and reload. Check long labels, images, focus order and reduced motion.",
-      "updated": "2026-12-12T16:42:08Z",
+      "updated": "2026-12-12T16:56:41Z",
       "by": "Head",
-      "note": "The phone text now clears the artwork. Some English and detail references still need review."
+      "note": "Fix the Arabic desktop heading overlap, review English banner artwork and compare detail and filter layouts."
     },
     {
       "id": "C1",
@@ -294,6 +343,22 @@
       "by": "Head",
       "note": "The demo stores identifiers and quantities on the device. No orders or payments.",
       "proof": "Chrome passed reload, blocked storage, two-tab updates and Undo in both viewports at 792c281 · 12 Dec 2026"
+    },
+    {
+      "id": "C3",
+      "phase": "C",
+      "order": 3,
+      "title": "Preserve simultaneous basket and favorite changes",
+      "session": "Website UI",
+      "status": "in_progress",
+      "kind": "do",
+      "verified": false,
+      "yes": false,
+      "focus": false,
+      "check": "Edit the same basket and saved list in two tabs at once. Verify both edits, storage warnings and removal focus.",
+      "note": "Sequential changes passed. Simultaneous edits still need separate testing.",
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head"
     },
     {
       "id": "D1",
@@ -354,9 +419,9 @@
       "yes": false,
       "focus": true,
       "check": "Run axe and keyboard checks. Inspect contrast, 44 px targets, no horizontal scroll, loading, empty, failed, denied and saved states.",
-      "updated": "2026-12-12T16:43:03Z",
+      "updated": "2026-12-12T16:56:41Z",
       "by": "Head",
-      "note": "Axe, keyboard and phone targets passed. Complete the state and assistive technology review."
+      "note": "Focus is lost after removing the final item and during keyboard sorting. Recheck price errors, invalid filters and border contrast."
     },
     {
       "id": "D3",
@@ -397,14 +462,15 @@
       "order": 1,
       "title": "Publish a vendor product",
       "session": "Vendor",
-      "status": "not_started",
+      "status": "in_progress",
       "kind": "do",
       "verified": false,
       "yes": false,
       "focus": false,
       "check": "Check ownership, publication states and visibility through a synthetic vendor account.",
-      "updated": "2026-12-12T16:31:00Z",
-      "by": "Head"
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "note": "The bilingual proposal explains product visibility. Add the permission check and publication step before visual review."
     },
     {
       "id": "E2",
@@ -412,14 +478,15 @@
       "order": 2,
       "title": "Separate supplier orders and documents",
       "session": "Supplier",
-      "status": "not_started",
+      "status": "in_progress",
       "kind": "do",
       "verified": false,
       "yes": false,
       "focus": false,
       "check": "Verify the agreed order flow with two suppliers and deny access across accounts.",
-      "updated": "2026-12-12T16:31:00Z",
-      "by": "Head"
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "note": "The draft editor is a separate proposal. Prioritize assigned orders and protected documents."
     },
     {
       "id": "E3",
@@ -427,14 +494,15 @@
       "order": 3,
       "title": "Define read-only investor metrics",
       "session": "Investor",
-      "status": "not_started",
+      "status": "in_progress",
       "kind": "do",
       "verified": false,
       "yes": false,
       "focus": false,
       "check": "Confirm agreed calculations with labelled demo figures and deny edits.",
-      "updated": "2026-12-12T16:31:00Z",
-      "by": "Head"
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "note": "Separate public price exploration from the signed-in merchant’s own order count. Verify the metric and its scope."
     },
     {
       "id": "E4",
@@ -442,28 +510,47 @@
       "order": 4,
       "title": "Protect factory requests and attachments",
       "session": "Factory",
-      "status": "not_started",
+      "status": "in_progress",
       "kind": "do",
       "verified": false,
       "yes": false,
       "focus": false,
       "check": "Test factory-specific status changes and document access for two factories.",
-      "updated": "2026-12-12T16:31:00Z",
-      "by": "Head"
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "note": "Review the bilingual assigned queue and request details. Keep attachments private and status read-only."
     },
     {
       "id": "E5",
       "phase": "E",
       "order": 5,
-      "title": "Enforce membership and storage rules",
+      "title": "Test merchant isolation with synthetic records",
+      "session": "Backend",
+      "status": "done",
+      "kind": "do",
+      "verified": true,
+      "yes": false,
+      "focus": false,
+      "check": "Test merchant boundaries in the server and database. Keep public images separate from private documents.",
+      "updated": "2026-12-12T17:00:41Z",
+      "by": "Head",
+      "note": "Server functions and temporary database queries passed. Persistent policies and real authentication are still pending.",
+      "proof": "Ran all 68 local Node tests and the PostgreSQL transaction at 1e45b23. Checked ownership, file and parent grants, publication, rollback and cleanup · 12 Dec 2026"
+    },
+    {
+      "id": "E6",
+      "phase": "E",
+      "order": 6,
+      "title": "Enforce permissions on persistent merchant data",
       "session": "Backend",
       "status": "not_started",
       "kind": "do",
       "verified": false,
       "yes": false,
       "focus": false,
-      "check": "Test merchant boundaries in the server and database. Keep public images separate from private documents.",
-      "updated": "2026-12-12T16:31:00Z",
+      "check": "Verify authenticated membership and row and file policies against isolated test records for two merchants.",
+      "note": "The temporary SQL checks are a reference for future database integration.",
+      "updated": "2026-12-12T17:00:41Z",
       "by": "Head"
     },
     {
@@ -472,15 +559,15 @@
       "order": 1,
       "title": "Finish infrastructure review",
       "session": "Infrastructure",
-      "status": "waiting",
+      "status": "in_progress",
       "kind": "submit",
       "verified": false,
       "yes": false,
       "focus": false,
       "check": "Recheck the latest setup revision against main, including a clean start, authenticated rollback and synthetic email.",
-      "updated": "2026-12-12T16:31:00Z",
+      "updated": "2026-12-12T17:00:41Z",
       "by": "Head",
-      "note": "PR #1 is a separate draft. Bring the setup changes up to date with main before final review."
+      "note": "Reviewed the startup authentication and client isolation patch. Independent checks and fresh installation are pending."
     },
     {
       "id": "F2",
