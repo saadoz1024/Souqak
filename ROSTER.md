@@ -2,29 +2,32 @@
 
 The project owner makes final decisions. The head coordinates four vice heads. Vice heads report to the head and coordinate the officers in their area. Officers record individual tasks in their handoffs. A temporary task thread owns one scoped change, review or check at a time.
 
-**Local only.** Keep these private session links off remotes. The Head coordinates the project. All four permanent vice heads submitted their first reports. Reading means awaiting Head review and activation. No implementation assignments have started.
+**Local only.** Keep this roster and private session links off remotes. On 2026-12-12 the owner activated all four vice heads, requested all 15 permanent officers and authorized the local build. The Head verified and activated all 15 officers on the same date. Active means available for assignments within the listed role. The setup coordinator routes work as needed.
+
+**Owner decisions.** Officers raise issues through their vice head. Only the Head brings necessary questions or decisions to the owner, exclusively in the Head coordination thread. See the [current scope](handoffs/head.md#local-build).
 
 | Area | Job | Handoff | Mode | Session and branch | Since |
 |---|---|---|---|---|---|
 | Head | Coordination and decisions | [head.md](handoffs/head.md#head) | active | [Souqak · Head — Project coordination](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:1d2011c28e3867182cd703931d3a7f33eda0011b78e97f327c265828ea4ebf9d)<br>`docs/head-coordination` | 2026-12-12 |
-| Vice head | Frontend | [First report](handoffs/head.md#frontend) | reading | [Souqak · Vice Head — Frontend](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67)<br>`coordination/vice-frontend` | 2026-12-12 |
-| Frontend | Website UI | website.md | waiting | | |
-| Frontend | Vendor dashboard | vendor.md | waiting | | |
-| Frontend | Supplier dashboard | supplier.md | waiting | | |
-| Frontend | Investor dashboard | investor.md | waiting | | |
-| Frontend | Factory dashboard | factory.md | waiting | | |
-| Vice head | Backend | [First report](handoffs/head.md#backend) | reading | [Souqak · Vice Head — Backend](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e)<br>`coordination/vice-backend` | 2026-12-12 |
-| Backend | Database | database.md | waiting | | |
-| Backend | API | api.md | waiting | | |
-| Backend | Authentication and permissions | permissions.md | waiting | | |
-| Backend | Integrations | integrations.md | waiting | | |
-| Vice head | Quality assurance | [First report](handoffs/head.md#quality) | reading | [Souqak · Vice Head — Quality](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254)<br>`coordination/vice-quality` | 2026-12-12 |
-| Quality | Design review | design-review.md | waiting | | |
-| Quality | Functional testing | functional-tests.md | waiting | | |
-| Quality | Code review | code-review.md | waiting | | |
-| Vice head | Infrastructure | [First report](handoffs/head.md#infrastructure) | reading | [Souqak · Vice Head — Infrastructure](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:559f98fa660b23c0ce2b9519cb208f92a6f8e0129276c3a61f4e44aadfd13eae)<br>`coordination/vice-infrastructure` | 2026-12-12 |
-| Infrastructure | GitHub and deployment | deployment.md | waiting | | |
-| Infrastructure | Cloud and monitoring | cloud.md | waiting | | |
+| Vice head | Frontend | [First report](handoffs/head.md#frontend) | active | [Souqak · Vice Head — Frontend](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67)<br>`coordination/vice-frontend` | 2026-12-12 |
+| Frontend | Website UI | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Website UI](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:cb9ca29966bdf15fb1c0a853fa5914d3765b2784272d838d77a15a20603a2524)<br>`officers/website` | 2026-12-12 |
+| Frontend | Vendor dashboard | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Vendor Dashboard](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:fd8789b0ee2c161007ac507bc09f611f1d3de34a5ec6017ab3213ab7992f2c90)<br>`officers/vendor` | 2026-12-12 |
+| Frontend | Supplier dashboard | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Supplier Dashboard](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:4f8522d0063be69fd2c1b59a00e1d6ded3022f13e5c1f7032062541a3011c266)<br>`officers/supplier` | 2026-12-12 |
+| Frontend | Investor dashboard | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Investor Dashboard](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:012b639847aa66795383e046ee5839b68b46ea76277d06ddaa984c0fafdf593f)<br>`officers/investor` | 2026-12-12 |
+| Frontend | Factory dashboard | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Factory Dashboard](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:16d2b63f3fb2e08eade316b14d351673b22cce6448ed0cdcd5c8890862aa63f5)<br>`officers/factory` | 2026-12-12 |
+| Frontend | Design System | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Design System](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:e9da5ff1a588e02a88f656691b1b831f9ffd389bd39ec0f2660c64ee2f820464)<br>`officers/design-system` | 2026-12-12 |
+| Vice head | Backend | [First report](handoffs/head.md#backend) | active | [Souqak · Vice Head — Backend](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e)<br>`coordination/vice-backend` | 2026-12-12 |
+| Backend | Database | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Database](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:4e510f81cd7e27bc3c126e0f4cc4424dec4c717de9ac9f1dc3d4155cb91cf824)<br>`officers/database` | 2026-12-12 |
+| Backend | API | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — API](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:396e656fe28d76d6ef4051f58681faf1bfebe900fcf553046808b44b5aa5c5fe)<br>`officers/api` | 2026-12-12 |
+| Backend | Authentication and permissions | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Authentication \& Permissions](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:f5e31c2804f810de156570172429fcc5a5de89cbdfe6e60bd85edef7433c2fda)<br>`officers/permissions` | 2026-12-12 |
+| Backend | Integrations | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Integrations](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:b2f94878fb3299bced89d7fa28036e4c68c7d5764774867b098185c96d34b472)<br>`officers/integrations` | 2026-12-12 |
+| Vice head | Quality assurance | [First report](handoffs/head.md#quality) | active | [Souqak · Vice Head — Quality](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254)<br>`coordination/vice-quality` | 2026-12-12 |
+| Quality | Design review | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Design Review](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913)<br>`officers/design-review` | 2026-12-12 |
+| Quality | Functional testing | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Functional Testing](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:0152eadb921ebc5e72df0a9aa53105d940a09a42896aa4c38922b6964e4f234b)<br>`officers/functional-tests` | 2026-12-12 |
+| Quality | Code review | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Code Review](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb)<br>`officers/code-review` | 2026-12-12 |
+| Vice head | Infrastructure | [First report](handoffs/head.md#infrastructure) | active | [Souqak · Vice Head — Infrastructure](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:559f98fa660b23c0ce2b9519cb208f92a6f8e0129276c3a61f4e44aadfd13eae)<br>`coordination/vice-infrastructure` | 2026-12-12 |
+| Infrastructure | GitHub and deployment | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — GitHub \& Deployment](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:c298d865136f354bc7eec9d4cab561d82822a2220a73825624ba3e60cc14c511)<br>`officers/deployment` | 2026-12-12 |
+| Infrastructure | Cloud and monitoring | [First report](handoffs/head.md#officer-reports) | active | [Souqak · Officer — Cloud \& Monitoring](t3-thread://v2/9f367285-b62a-4249-a56a-a21237e63cd3/mcp:launch:f5d72ee4b3a9406dc625867695d2578eb89ab9cfb81ff5846b00d580138e0faf)<br>`officers/cloud` | 2026-12-12 |
 
 The [original local setup handoff](handoffs/infrastructure.md) belongs to the setup job. Keep it separate from the Infrastructure vice head's report.
 
