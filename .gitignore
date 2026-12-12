@@ -44,3 +44,17 @@ blob-report/
 *.log
 .DS_Store
 Thumbs.db
+
+# Private coordination and planning inputs
+/ROSTER.md
+/handoffs/head*.md
+/docs/track-board
+/docs/SOUQAK-TRACK.md
+/docs/superpowers/plans/
+/docs/superpowers/specs/
+/docs/plans/
+/docs/local/
+/plans/
+/planning/
+/.planning/
+*.local.md
