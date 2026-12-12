@@ -3,13 +3,15 @@
 - Status: active, reporting to the Head
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
-- Base: `32807401`. Reviewed setup guidance at `0281fa11` without changing the checkout.
-- Updated: 2026-12-12 19:16 Asia/Amman
-- Scope: `handoffs/backend.md` only. No tables, running backend or external integrations.
+- Base: `28add0e8` including main at `5f478e3`.
+- Updated: 2026-12-12 19:52 Asia/Amman
+- Scope: A3 and E5 reference integration in `lib/` and `tests/`, this handoff and the local test plan. No persistent tables or live services.
 
 ## Current status
 
-The coordinator relayed activation for local planning and synthetic data. The Head handles owner questions and the live roster. The historical collection contains 70 requests. The following proposal covers storefront browsing only. Merchant editing and payments are outside this slice.
+Verified the owner's 2026-12-12 decision directly. Guests may browse and search published products from active stores only. The same visibility applies to detail. Drafts, private data and writes remain restricted. The Head owns project rule changes.
+
+Use a local request handler for guest reads. A separate executable policy proposal uses trusted synthetic memberships and server-owned records. Private input can specify only action and target ID. The only mutation is publishing an owned draft in memory. The SQL checks use temporary fixtures in a rolled-back transaction. No production authorization or sign-in integration.
 
 ## Proposed public catalog contract
 
