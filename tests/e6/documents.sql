@@ -68,6 +68,26 @@ SELECT test.ok(EXISTS (SELECT id FROM souqak.orders) AND EXISTS (SELECT id FROM 
 ROLLBACK;
 
 BEGIN;
+SET LOCAL SESSION AUTHORIZATION e6_supplier;
+SET LOCAL souqak.merchant_id = 'merchant-a';
+SELECT test.ok(ARRAY(SELECT id FROM souqak.documents) = ARRAY['d1'], 'Only supplier document');
+SELECT test.ok(NOT EXISTS (SELECT id FROM souqak.requests), 'Supplier cannot read factory requests');
+ROLLBACK;
+
+BEGIN;
+SET LOCAL SESSION AUTHORIZATION e6_factory;
+SET LOCAL souqak.merchant_id = 'merchant-a';
+SELECT test.ok(ARRAY(SELECT id FROM souqak.documents) = ARRAY['f1'], 'Only factory attachment');
+SELECT test.ok(NOT EXISTS (SELECT id FROM souqak.orders), 'Factory cannot read supplier orders');
+ROLLBACK;
+
+BEGIN;
+SET LOCAL SESSION AUTHORIZATION e6_mismatch;
+SET LOCAL souqak.merchant_id = 'merchant-a';
+SELECT test.ok(NOT EXISTS (SELECT id FROM souqak.documents), 'Crossed parent and file grants deny both');
+ROLLBACK;
+
+BEGIN;
 SET LOCAL SESSION AUTHORIZATION e6_files;
 SET LOCAL souqak.merchant_id = 'merchant-a';
 SELECT test.ok(NOT EXISTS (SELECT id FROM souqak.orders), 'File grants hide orders');
@@ -80,6 +100,7 @@ BEGIN;
 SET LOCAL SESSION AUTHORIZATION e6_investor;
 SET LOCAL souqak.merchant_id = 'merchant-a';
 SELECT test.ok(souqak.order_count() = 1, 'Investor counts only orders A');
+SELECT test.ok(NOT souqak.publish_product('p2'), 'Investor cannot publish products');
 SELECT test.ok(NOT EXISTS (SELECT id, status FROM souqak.orders), 'Investor cannot see order details');
 SELECT test.ok(NOT EXISTS (SELECT id FROM souqak.documents), 'Investor cannot see files');
 DO $$ BEGIN

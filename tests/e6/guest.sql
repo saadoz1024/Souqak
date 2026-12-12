@@ -34,6 +34,11 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     BEGIN
+        PERFORM souqak.publish_product('p2');
+        RAISE EXCEPTION 'guest publication';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
         PERFORM souqak.order_count();
         RAISE EXCEPTION 'guest metric access';
     EXCEPTION WHEN insufficient_privilege THEN NULL;

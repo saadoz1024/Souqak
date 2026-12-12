@@ -1,5 +1,7 @@
 -- Only in the empty memory-backed test cluster. No login roles or passwords.
 CREATE ROLE e6_owner NOLOGIN;
+CREATE ROLE sq_publish NOLOGIN;
+GRANT sq_publish TO e6_owner WITH INHERIT FALSE, SET TRUE;
 GRANT CREATE ON DATABASE postgres TO e6_owner;
 CREATE ROLE sq_guest NOLOGIN;
 CREATE ROLE sq_member NOLOGIN;
@@ -11,9 +13,12 @@ CREATE ROLE e6_files NOLOGIN IN ROLE sq_member;
 CREATE ROLE e6_revoked NOLOGIN IN ROLE sq_member;
 CREATE ROLE e6_publisher NOLOGIN IN ROLE sq_member;
 CREATE ROLE e6_parents NOLOGIN IN ROLE sq_member;
+CREATE ROLE e6_supplier NOLOGIN IN ROLE sq_member;
+CREATE ROLE e6_factory NOLOGIN IN ROLE sq_member;
+CREATE ROLE e6_mismatch NOLOGIN IN ROLE sq_member;
 
 CREATE SCHEMA test;
-GRANT USAGE ON SCHEMA test TO e6_owner, sq_guest, sq_member;
+GRANT USAGE ON SCHEMA test TO e6_owner, sq_guest, sq_member, sq_publish;
 CREATE FUNCTION test.ok(passed boolean, label text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN

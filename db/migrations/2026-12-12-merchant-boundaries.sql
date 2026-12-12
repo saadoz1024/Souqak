@@ -1,5 +1,5 @@
--- Requires pre-provisioned, unprivileged sq_guest and sq_member group roles.
--- Run as a dedicated schema owner, never as either application role.
+-- Requires pre-provisioned unprivileged NOLOGIN roles sq_guest, sq_member, sq_publish.
+-- Only the dedicated migration owner may SET ROLE sq_publish, never application principals.
 BEGIN;
 CREATE SCHEMA souqak;
 REVOKE ALL ON SCHEMA souqak FROM PUBLIC;
@@ -30,7 +30,7 @@ CREATE TABLE souqak.memberships (
 );
 
 CREATE TABLE souqak.products (
-    id text PRIMARY KEY,
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     merchant_id text NOT NULL REFERENCES souqak.stores,
     slug text UNIQUE NOT NULL CHECK (slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     published boolean NOT NULL DEFAULT false,
@@ -85,7 +85,7 @@ ALTER TABLE souqak.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.documents ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON ALL TABLES IN SCHEMA souqak FROM PUBLIC, sq_guest, sq_member;
+REVOKE ALL ON ALL TABLES IN SCHEMA souqak FROM PUBLIC, sq_guest, sq_member, sq_publish;
 
 -- This owner-executed view is the complete guest surface. No base table grant is needed.
 CREATE VIEW souqak.public_catalog WITH (security_barrier = true) AS
@@ -96,7 +96,8 @@ FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
 WHERE p.published AND s.active;
 GRANT SELECT ON souqak.public_catalog TO sq_guest, sq_member;
 
-GRANT SELECT (id, slug, published), UPDATE (published) ON souqak.products TO sq_member;
+GRANT SELECT (id, slug, published) ON souqak.products TO sq_member;
+GRANT SELECT (id), UPDATE (published) ON souqak.products TO sq_publish;
 GRANT SELECT (id, status) ON souqak.orders, souqak.requests TO sq_member;
 GRANT SELECT (id) ON souqak.documents TO sq_member;
 
@@ -116,13 +117,30 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     )
 $$;
 REVOKE ALL ON FUNCTION souqak.allowed(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.allowed(text, text) TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.allowed(text, text) TO sq_member, sq_publish;
 
 CREATE POLICY product_read ON souqak.products FOR SELECT TO sq_member
     USING (souqak.allowed(merchant_id, 'vendor.catalog.read'));
-CREATE POLICY publish_draft ON souqak.products FOR UPDATE TO sq_member
+CREATE POLICY publication_target ON souqak.products FOR SELECT TO sq_publish
+    USING (souqak.allowed(merchant_id, 'vendor.catalog.publish'));
+CREATE POLICY publish_draft ON souqak.products FOR UPDATE TO sq_publish
     USING (NOT published AND souqak.allowed(merchant_id, 'vendor.catalog.publish'))
     WITH CHECK (published AND souqak.allowed(merchant_id, 'vendor.catalog.publish'));
+
+-- WHERE id requires SELECT. Confine that privilege to a non-owner that is subject
+-- to RLS, so a publish-only user can target a draft without reading draft IDs.
+CREATE FUNCTION souqak.publish_product(target_id text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE souqak.products SET published = true WHERE id = target_id;
+    RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.publish_product(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION souqak.publish_product(text) TO sq_member;
+GRANT USAGE, CREATE ON SCHEMA souqak TO sq_publish;
+ALTER FUNCTION souqak.publish_product(text) OWNER TO sq_publish;
+REVOKE CREATE ON SCHEMA souqak FROM sq_publish;
 
 CREATE POLICY order_read ON souqak.orders FOR SELECT TO sq_member
     USING (souqak.allowed(merchant_id, 'supplier.order.read'));

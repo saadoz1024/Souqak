@@ -6,7 +6,8 @@ INSERT INTO souqak.stores (id, active) VALUES
   ('merchant-a', true), ('merchant-b', true), ('merchant-c', false);
 INSERT INTO souqak.identities (user_id, principal) VALUES
   ('user-a','e6_alice'), ('user-b','e6_bob'), ('investor','e6_investor'),
-  ('files','e6_files'), ('revoked','e6_revoked'), ('publisher','e6_publisher'), ('parents','e6_parents');
+  ('files','e6_files'), ('revoked','e6_revoked'), ('publisher','e6_publisher'), ('parents','e6_parents'),
+  ('supplier','e6_supplier'), ('factory','e6_factory'), ('mismatch','e6_mismatch');
 
 WITH grants AS (
   SELECT ARRAY['vendor.catalog.read', 'vendor.catalog.publish', 'supplier.order.read',
@@ -23,6 +24,10 @@ INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions) VALUE
   ('investor','merchant-a',true,ARRAY['investor.metrics.read']),
   ('files','merchant-a',true,ARRAY['supplier.document.read','factory.attachment.read']),
   ('parents','merchant-a',true,ARRAY['supplier.order.read','factory.request.read']),
+  ('supplier','merchant-a',true,ARRAY['supplier.order.read','supplier.document.read']),
+  ('factory','merchant-a',true,ARRAY['factory.request.read','factory.attachment.read']),
+  ('mismatch','merchant-a',true,ARRAY['supplier.order.read','factory.attachment.read']),
+  ('publisher','merchant-a',true,ARRAY['vendor.catalog.publish']),
   ('publisher','merchant-c',true,ARRAY['vendor.catalog.read','vendor.catalog.publish']);
 
 INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en,

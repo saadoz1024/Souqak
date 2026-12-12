@@ -43,6 +43,12 @@ BEGIN
         RAISE EXCEPTION 'Expected rejection of an unknown permission';
     EXCEPTION WHEN check_violation THEN NULL;
     END;
+
+    BEGIN
+        UPDATE souqak.products SET id = 'bad/id' WHERE id = 'p1';
+        RAISE EXCEPTION 'Invalid product ID accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
 END $$;
 
 ROLLBACK;
