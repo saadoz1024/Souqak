@@ -22,7 +22,8 @@ INSERT INTO pg_temp.products VALUES
     ('p2', 'merchant-a', 'Blue bowl', false),
     ('p3', 'merchant-b', 'Red cup', true),
     ('p4', 'merchant-b', 'Blue lamp', false),
-    ('p5', 'merchant-c', 'Blue chair', true);
+    ('p5', 'merchant-c', 'Blue chair', true),
+    ('p6', 'merchant-c', 'Blue rug', false);
 
 CREATE TEMP VIEW storefront AS
 SELECT p.id, p.title
@@ -59,6 +60,10 @@ INSERT INTO pg_temp.memberships VALUES
     ('supplier', 'merchant-a', true, ARRAY['supplier.order.read', 'supplier.document.read']),
     ('factory', 'merchant-a', true, ARRAY['factory.request.read', 'factory.attachment.read']),
     ('parent-reader', 'merchant-a', true, ARRAY['supplier.order.read', 'factory.request.read']),
+    ('file-only', 'merchant-a', true, ARRAY['supplier.document.read', 'factory.attachment.read']),
+    ('mixed', 'merchant-a', true, ARRAY['vendor.catalog.read', 'vendor.catalog.*']),
+    ('publisher', 'merchant-c', true, ARRAY['vendor.catalog.publish']),
+    ('reader', 'merchant-b', true, ARRAY['vendor.catalog.publish']),
     ('investor', 'merchant-a', true, ARRAY['investor.metrics.read']),
     ('unknown', 'merchant-a', true, ARRAY['investor.metrics.write', 'vendor.catalog.*']);
 
@@ -96,15 +101,20 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
     SELECT principal COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
        AND tenant COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'
        AND tenant = owner_id
-       AND action IN (
-           'vendor.catalog.read', 'vendor.catalog.publish',
-           'supplier.order.read', 'supplier.document.read',
-           'investor.metrics.read', 'factory.request.read', 'factory.attachment.read'
-       )
        AND EXISTS (
            SELECT FROM pg_temp.memberships m
            WHERE m.user_id = principal AND m.merchant_id = tenant
              AND m.active AND action = ANY(m.permissions)
+             AND m.permissions <@ ARRAY[
+                 'vendor.catalog.read', 'vendor.catalog.publish',
+                 'supplier.order.read', 'supplier.document.read',
+                 'investor.metrics.read', 'factory.request.read', 'factory.attachment.read'
+             ]
+             AND CASE action
+                 WHEN 'supplier.document.read' THEN 'supplier.order.read' = ANY(m.permissions)
+                 WHEN 'factory.attachment.read' THEN 'factory.request.read' = ANY(m.permissions)
+                 ELSE true
+             END
        )
 $$;
 
@@ -135,6 +145,9 @@ BEGIN
         ('factory', 'merchant-a', 'supplier.document.read', 'o1', '{}'),
         ('parent-reader', 'merchant-a', 'supplier.document.read', 'o1', '{}'),
         ('parent-reader', 'merchant-a', 'factory.attachment.read', 'r1', '{}'),
+        ('file-only', 'merchant-a', 'supplier.document.read', 'o1', '{}'),
+        ('file-only', 'merchant-a', 'factory.attachment.read', 'r1', '{}'),
+        ('mixed', 'merchant-a', 'vendor.catalog.read', NULL, '{}'),
         ('investor', 'merchant-a', 'investor.metrics.read', NULL, '{m1}'),
         ('unknown', 'merchant-a', 'vendor.catalog.read', NULL, '{}'),
         ('unknown', 'merchant-a', 'investor.metrics.write', NULL, '{}')
@@ -177,6 +190,9 @@ BEGIN
         ('user-a', 'merchant-a', 'vendor.catalog.publish', 'p4', 0),
         ('user-a', 'merchant-b', 'vendor.catalog.publish', 'p4', 0),
         ('reader', 'merchant-a', 'vendor.catalog.publish', 'p2', 0),
+        ('reader', 'merchant-a', 'vendor.catalog.publish', 'p4', 0),
+        ('publisher', 'merchant-c', 'vendor.catalog.publish', 'p6', 0),
+        ('user-a', 'merchant-a', 'vendor.catalog.publish', 'p1', 0),
         ('inactive', 'merchant-a', 'vendor.catalog.publish', 'p2', 0),
         ('Bad ID', 'merchant-a', 'vendor.catalog.publish', 'p2', 0),
         (NULL, NULL, 'vendor.catalog.publish', 'p2', 0),
@@ -189,6 +205,8 @@ BEGIN
     LOOP
         UPDATE pg_temp.products p SET published = true
         WHERE p.id = c.product_id
+          AND NOT p.published
+          AND EXISTS (SELECT FROM pg_temp.stores s WHERE s.id = p.merchant_id AND s.active)
           AND c.action = 'vendor.catalog.publish'
           AND pg_temp.permitted(c.principal, c.tenant, p.merchant_id, c.action);
         GET DIAGNOSTICS changed = ROW_COUNT;
