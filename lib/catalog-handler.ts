@@ -1,4 +1,4 @@
-import { publicCatalog, searchProducts, type Entry, type Text } from "./catalog.ts";
+import { publicCatalog, searchProducts, type Entry } from "./catalog.ts";
 
 export type CatalogEntry = Entry;
 
@@ -9,37 +9,8 @@ type CatalogFilters = Pick<
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-// Only read stored values. Inherited properties and getters cannot authorize a listing.
-function hasDataFields(value: unknown, keys: readonly string[]): boolean {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  return keys.every((key) => {
-    const field = Object.getOwnPropertyDescriptor(value, key);
-    return field !== undefined && Object.hasOwn(field, "value");
-  });
-}
-
 function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "" && !/[\p{Cc}\uFFFD]/u.test(value);
-}
-
-function isTranslation(value: Text): boolean {
-  return hasDataFields(value, ["ar", "en"]) && isText(value.ar) && isText(value.en);
-}
-
-function isValidEntry(entry: CatalogEntry): boolean {
-  return hasDataFields(entry, [
-    "published", "activeStore", "slug", "name", "description", "category",
-    "brand", "priceHalalas", "originalHalalas", "image", "rating", "store",
-  ]) &&
-    entry.published === true && entry.activeStore === true &&
-    typeof entry.slug === "string" && slug.test(entry.slug) &&
-    typeof entry.category === "string" && slug.test(entry.category) &&
-    isTranslation(entry.name) && isTranslation(entry.description) &&
-    isText(entry.brand) && isText(entry.store) &&
-    Number.isSafeInteger(entry.priceHalalas) && entry.priceHalalas >= 0 &&
-    Number.isSafeInteger(entry.originalHalalas) && entry.originalHalalas >= 0 &&
-    Number.isFinite(entry.rating) && entry.rating >= 0 && entry.rating <= 5 &&
-    entry.image === `/design/${entry.slug}.webp`;
 }
 
 function parseFilters(url: URL): CatalogFilters | null {
@@ -92,11 +63,7 @@ export function handleCatalog(request: Request, entries: readonly CatalogEntry[]
   const filters = parseFilters(url);
   if (!filters) return invalidFilters();
 
-  const published = publicCatalog(entries.filter(isValidEntry));
-  // A slug must resolve to the same product even after filtering by text or price.
-  const counts = new Map<string, number>();
-  for (const { slug } of published) counts.set(slug, (counts.get(slug) ?? 0) + 1);
-  const visible = published.filter(item => counts.get(item.slug) === 1);
+  const visible = publicCatalog(entries);
   if (detail) {
     const product = visible.find((item) => item.slug === detail);
     return product ? Response.json({ product }) : notFound();
