@@ -125,10 +125,20 @@ export function Choice({
     const button = trigger.current!,
       menu = list.current!;
     const place = () => {
+      const rect = button.getBoundingClientRect();
+      if (
+        rect.bottom <= 0 ||
+        rect.top >= window.innerHeight ||
+        rect.right <= 0 ||
+        rect.left >= document.documentElement.clientWidth
+      ) {
+        setActive(null);
+        return;
+      }
       const rtl = getComputedStyle(button).direction === "rtl";
       menu.dir = rtl ? "rtl" : "ltr";
       const { left, width, maxHeight, top, bottom } = position(
-        button.getBoundingClientRect(),
+        rect,
         rtl,
         document.documentElement.clientWidth,
         window.innerHeight,

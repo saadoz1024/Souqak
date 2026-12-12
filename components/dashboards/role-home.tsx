@@ -79,12 +79,23 @@ export function RoleHome({
       ? requested
       : "30d";
   const [request, setRequest] = useState<State>();
-  const compare = useCallback(() => readComparison(period), [period]);
+  useEffect(() => {
+    if (requested === null || requested === period) return;
+    const url = new URL(location.href);
+    if (url.searchParams.get("period") !== requested) return;
+    url.searchParams.delete("period");
+    history.replaceState(null, "", url);
+  }, [requested, period]);
   const [pair, setPair] = useState<[string, string]>();
   const [revision, refresh] = useState(0);
   const key = area + period;
   const response = request?.key === key ? request.data : undefined;
   const data = typeof response === "object" ? response : undefined;
+  const asOf = data?.asOf;
+  const compare = useCallback(
+    () => (asOf ? readComparison(period, asOf) : Promise.resolve(null)),
+    [period, asOf],
+  );
   const content = useRef<HTMLDivElement>(null);
   const lastTab = useRef(params.get("tab") || "home");
   // Notifications carry no record data. Refresh the current period without

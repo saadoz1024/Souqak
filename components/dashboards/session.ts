@@ -225,6 +225,44 @@ export async function run(command: Command): Promise<Result | null> {
   return (await request(command)) as Result | null;
 }
 
+function canonicalDay(date: unknown): date is string {
+  return (
+    typeof date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date
+  );
+}
+
+const day = 86_400_000;
+
+function homeDates({ asOf, series, tabs, period }: DemoHome) {
+  if (
+    !canonicalDay(asOf) ||
+    !series.length ||
+    (period !== "all" && series.length !== Number(period.slice(0, -1)))
+  )
+    return false;
+  const start = Date.parse(asOf) - (series.length - 1) * day;
+  return (
+    series.every(
+      (point, i) =>
+        canonicalDay(point?.date) &&
+        Date.parse(point.date) === start + i * day &&
+        Number.isSafeInteger(point.value) &&
+        point.value >= 0,
+    ) &&
+    tabs.every((tab) =>
+      tab.items.every(
+        (item) =>
+          canonicalDay(item?.date) &&
+          item.date >= series[0].date &&
+          item.date <= asOf,
+      ),
+    )
+  );
+}
+
 export async function readHome(area: DemoArea, period: DemoPeriod) {
   const command: DemoRead = { action: `${area}.home.read`, period };
   const data = (await request(command)) as DemoHome | null;
@@ -239,6 +277,7 @@ export async function readHome(area: DemoArea, period: DemoPeriod) {
     !data.tabs.every(
       (t) => t && Array.isArray(t.items) && t.label?.ar && t.label.en,
     ) ||
+    !homeDates(data) ||
     !data.kpis.every(
       (k) => k?.label?.ar && k.label.en && Number.isFinite(k.value),
     )
@@ -290,25 +329,17 @@ export async function readFactories(): Promise<FactoryDirectory | null> {
 }
 
 function comparisonWindow({ from, asOf, period }: StoreComparison) {
-  for (const date of [from, asOf]) {
-    if (
-      typeof date !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !Number.isFinite(Date.parse(date)) ||
-      new Date(date).toISOString().slice(0, 10) !== date
-    )
-      return false;
-  }
-  if (from > asOf) return false;
+  if (!canonicalDay(from) || !canonicalDay(asOf) || from > asOf) return false;
   if (period === "all") return from === "2026-08-15";
   return (
     Date.parse(asOf) - Date.parse(from) ===
-    (Number(period.slice(0, -1)) - 1) * 86_400_000
+    (Number(period.slice(0, -1)) - 1) * day
   );
 }
 
 export async function readComparison(
   period: DemoPeriod,
+  expectedDay: string,
 ): Promise<StoreComparison | null> {
   const command: DiscoveryRead = { action: "investor.compare.read", period };
   const data = (await request(command)) as StoreComparison | null;
@@ -317,6 +348,7 @@ export async function readComparison(
     data?.illustrative !== true ||
     data.period !== period ||
     data.source !== "synthetic-order-samples" ||
+    data.asOf !== expectedDay ||
     !comparisonWindow(data) ||
     !Array.isArray(data.items) ||
     new Set(data.items.map((store) => store?.id)).size !== data.items.length ||

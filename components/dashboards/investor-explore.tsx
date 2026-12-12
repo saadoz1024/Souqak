@@ -102,6 +102,12 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
         </span>
       </div>
 
+      {selection && chosen.some((store, i) => store.id !== selection[i]) && (
+        <p className={styles.notice} role="status" data-testid="replacement-notice">
+          {ar ? "تغيّر اختيار المتاجر لأن أحدها لم يعد متاحًا. يمكنك اختيار بديل من عنوان العمود."
+            : "A selected store is no longer available. We’ve shown another store. Change it from the column heading."}
+        </p>
+      )}
       {editing !== null && (
         <div className={styles.chooser} id="comparison-options">
           <div className={styles.between}>
@@ -160,8 +166,8 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
         </tbody>
       </table>
       <p className={styles.note} aria-live="polite">
-        {ar ? "بيانات طلبات تجريبية فقط. اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
-          "Synthetic order samples only. An active day has at least one order."}
+        {ar ? "بيانات طلبات تجريبية فقط. تُطبَّق الفترة على الطلبات وتبقى كل المتاجر المتاحة للاختيار. اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
+          "Synthetic order samples only. The period filters orders across all eligible stores. An active day has at least one order."}
         {chosen.some(store => !store.available || store.orderCount === null) &&
           (ar ? " غياب البيانات لا يعني عدم وجود طلبات." : " Missing data does not mean zero orders.")}
         {chosen.some(store => store.available && store.orderCount === 0) &&

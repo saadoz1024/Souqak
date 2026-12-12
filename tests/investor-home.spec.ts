@@ -61,6 +61,9 @@ for (const lang of ["ar", "en"] as const) {
   test(`investor ${lang} compares only the two selected stores`, async ({ page }) => {
     const main = await open(page, "home", lang);
     await main.getByTestId("quick-compare").click();
+    await expect(main.getByTestId("nav-compare")).toHaveAttribute("aria-current","page");
+    await expect(main.getByTestId("investor-comparison").getByRole("table")).toBeVisible();
+    await main.getByTestId("nav-stores").click();
     const choices = main.locator('button[data-testid^="choose-"]');
     const compare = main.getByTestId("compare-stores");
     await expect(choices.nth(1)).toBeVisible();

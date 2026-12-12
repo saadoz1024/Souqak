@@ -77,9 +77,40 @@ for (const lang of ["ar", "en"]) {
         await trigger.press("End");
         await expect(last).toBeInViewport({ ratio: 0.95 });
         expect((await last.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-        // Use the viewport gutter. On phones the list may cover the query.
-        await page.touchscreen.tap(2, 2);
+        // Chrome can retarget touches near links. Find clear space beyond
+        // both the popup and the phone navigation's touch targets.
+        const outside = await page.evaluate(() => {
+          const targets = [
+            ...document.querySelectorAll(
+              "a,button,input,select,label,[role=listbox],[tabindex]",
+            ),
+          ]
+            .filter(
+              (node) =>
+                node !== document.querySelector("main") &&
+                node.getClientRects().length,
+            )
+            .map((node) => node.getBoundingClientRect());
+          for (let y = 8; y < innerHeight; y += 8) {
+            for (let x = 8; x < innerWidth; x += 8) {
+              if (
+                targets.every(
+                  (box) =>
+                    x < box.left - 20 ||
+                    x > box.right + 20 ||
+                    y < box.top - 20 ||
+                    y > box.bottom + 20,
+                )
+              )
+                return { x, y };
+            }
+          }
+          throw new Error("No inert tap location outside the category list");
+        });
+        await page.touchscreen.tap(outside.x, outside.y);
         await expect(menu).toHaveCount(0);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang);
+        await expect(page).toHaveURL("/");
       }
       await trigger.tap();
       const menu = page.getByRole("listbox");

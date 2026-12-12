@@ -47,7 +47,17 @@ test("same draft discards old suggestions and delayed responses across catalog r
     r.url().endsWith("/api/catalog?q=cup"),
   );
   await input.fill("cup");
-  await (await stale).finished();
+  // The client intentionally discards mismatched bodies at the headers.
+  const response = await stale;
+  expect(response.status()).toBe(200);
+  expect(response.headers()["x-catalog-revision"]).toBe(
+    prior.headers()["x-catalog-revision"],
+  );
+  const current = await context.request.get("/api/catalog?q=cup");
+  expect(current.headers()["x-catalog-revision"]).not.toBe(
+    response.headers()["x-catalog-revision"],
+  );
+  expect((await current.json()).count).toBe(0);
   await page.evaluate(
     () =>
       new Promise<void>((resolve) =>

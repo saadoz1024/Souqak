@@ -23,7 +23,7 @@ test("comparison rejects malformed dates and wrong inclusive spans before render
         })
       : Response.json(body),
   );
-  assert.deepEqual(await readComparison("7d"), valid);
+  assert.deepEqual(await readComparison("7d", valid.asOf), valid);
   for (const patch of [
     { from: undefined },
     { asOf: undefined },
@@ -32,12 +32,19 @@ test("comparison rejects malformed dates and wrong inclusive spans before render
     { from: "2026-02-30", asOf: "2026-03-08" },
     { from: "2026-12-14" },
     { from: "2026-12-06" },
+    { from: "2026-12-06", asOf: "2026-12-12" },
   ]) {
     body = { ...valid, ...patch };
-    await assert.rejects(readComparison("7d"), /Comparison unavailable/);
+    await assert.rejects(
+      readComparison("7d", valid.asOf),
+      /Comparison unavailable/,
+    );
   }
   body = { ...valid, period: "all" };
-  await assert.rejects(readComparison("all"), /Comparison unavailable/);
+  await assert.rejects(
+    readComparison("all", valid.asOf),
+    /Comparison unavailable/,
+  );
   body = { ...valid, period: "all", from: "2026-08-15" };
-  assert.deepEqual(await readComparison("all"), body);
+  assert.deepEqual(await readComparison("all", valid.asOf), body);
 });

@@ -192,7 +192,7 @@ function ItemList({ group, lang, status, onTab, featured = false }: {
   const list = featured ? matching.slice(0, 3) : matching;
   const selection = list.filter(item => chosen.includes(item.id));
   const details = list.filter(item => opened.includes(item.id));
-  const compare = ar ? "مقارنة المتاجر" : "Compare stores";
+  const compare = ar ? "مقارنة تفاصيل المتاجر" : "Compare store details";
 
   function reset() {
     setQuery("");
@@ -307,7 +307,7 @@ function Overview({ data, lang, onTab }: DashboardHomeProps) {
   const shortcuts = [
     opportunities && { key: "opportunities", label: opportunities.label[lang], Icon: Lightbulb, tab: opportunities.id },
     stores && { key: "stores", label: ar ? "المتاجر المحفوظة" : "Saved stores", Icon: Bookmark, tab: stores.id },
-    stores && { key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: stores.id },
+    stores && { key: "compare", label: ar ? "مقارنة المتاجر" : "Compare stores", Icon: ArrowLeftRight, tab: "compare" },
     notices && { key: "notifications", label: notices.label[lang], Icon: Bell, tab: notices.id },
   ];
 
