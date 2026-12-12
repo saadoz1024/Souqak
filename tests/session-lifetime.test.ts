@@ -85,3 +85,33 @@ test("passive checks never create a session or accept ambiguous or foreign reque
   sameSite.headers.delete("origin");
   assert.equal(checkSession(sameSite).status, 204);
 });
+
+test("hosted access requires the launcher and a separate secure host-only cookie", async t => {
+  const hosted = "https://sample-preview.onrender.com";
+  const runtime = globalThis as typeof globalThis & { souqakGatedOrigin?: string };
+  const hostedRequest = (method: string, cookie = "", from = hosted) =>
+    new Request(hosted + "/api/dashboard/session", {
+      method, headers: { host: new URL(hosted).host, origin: from, cookie },
+    });
+  t.after(() => { delete runtime.souqakGatedOrigin; process.env.SOUQAK_DASHBOARD_ORIGIN = origin; });
+  const local = await bootstrap(request("POST"));
+  const localCookie = local.headers.get("set-cookie")!.split(";")[0];
+  process.env.SOUQAK_DASHBOARD_ORIGIN = hosted;
+  check(await bootstrap(hostedRequest("POST")), null);
+  delete process.env.SOUQAK_DASHBOARD_ORIGIN;
+  runtime.souqakGatedOrigin = hosted;
+  check(await bootstrap(request("POST")), null);
+  check(checkSession(hostedRequest("GET", localCookie)), null);
+  check(await bootstrap(hostedRequest("POST", "", origin)), null);
+  const reply = await bootstrap(hostedRequest("POST"));
+  assert.equal(reply.status, 204);
+  const header = reply.headers.get("set-cookie")!;
+  assert.ok(header.startsWith("__Host-souqak-preview="));
+  for (const attribute of ["Secure", "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=14400"]) {
+    assert.ok(header.split("; ").includes(attribute), attribute);
+  }
+  assert.ok(!/Domain=/i.test(header));
+  const cookie = header.split(";")[0];
+  assert.equal(checkSession(hostedRequest("GET", cookie)).status, 204);
+  check(checkSession(hostedRequest("GET", cookie, origin)), null);
+});

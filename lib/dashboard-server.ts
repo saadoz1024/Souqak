@@ -27,11 +27,13 @@ const draft: Entry = {
   published: false,
 };
 
-// A single loopback process hosts the isolated demo. Route bundles must share
+// A single process hosts the isolated demo. Route bundles must share
 // this registry, but never a fixture. No session is supplied by a page URL.
-type RecordState = { fixture: DashboardFixture; expires: number; instance: string };
+type RecordState = { fixture: DashboardFixture; expires: number; origin: string; instance: string };
 const runtime = globalThis as typeof globalThis & {
   souqakLocalDashboards?: Map<string, RecordState>;
+  // Set by the authenticated launcher only. Never read this from a request.
+  readonly souqakGatedOrigin?: string;
 };
 const records = (runtime.souqakLocalDashboards ??= new Map<
   string,
@@ -39,6 +41,7 @@ const records = (runtime.souqakLocalDashboards ??= new Map<
 >());
 // Cookies share a host across ports. A second review build needs its own key.
 function cookieKey() {
+  if (runtime.souqakGatedOrigin) return "__Host-souqak-preview";
   return (
     "souqak-dashboard-preview-" +
     new URL(process.env.SOUQAK_DASHBOARD_ORIGIN!).port
@@ -51,25 +54,26 @@ function denied(status = 403) {
 }
 
 type RequestHeaders = Pick<Headers, "get">;
-function localHost(input: RequestHeaders) {
+function trustedOrigin() {
+  if (runtime.souqakGatedOrigin) return runtime.souqakGatedOrigin;
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
-  return (
-    !!origin &&
-    /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) &&
-    input.get("host") === origin.slice(7)
-  );
+  return origin && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) ? origin : null;
 }
-function local(request: Request) {
-  if (!localHost(request.headers)) return false;
+function trustedHost(input: RequestHeaders) {
+  const origin = trustedOrigin();
+  return !!origin && input.get("host") === origin.split("://")[1];
+}
+function trustedRequest(request: Request) {
+  if (!trustedHost(request.headers)) return false;
   if (request.method === "GET") return true;
   return (
     request.method === "POST" &&
-    request.headers.get("origin") === process.env.SOUQAK_DASHBOARD_ORIGIN &&
+    request.headers.get("origin") === trustedOrigin() &&
     !new URL(request.url).search
   );
 }
 function lookup(input: RequestHeaders) {
-  if (!localHost(input)) return null;
+  if (!trustedHost(input)) return null;
   const key = cookieKey();
   const raw = (input.get("cookie") || "")
     .split(";")
@@ -77,7 +81,7 @@ function lookup(input: RequestHeaders) {
     .filter((p) => p.startsWith(key + "="));
   if (raw.length !== 1) return null;
   const found = records.get(raw[0].slice(key.length + 1));
-  return found && found.expires > Date.now() ? found : null;
+  return found && found.origin === trustedOrigin() && found.expires > Date.now() ? found : null;
 }
 
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
@@ -93,13 +97,14 @@ function lifetimeResponse(record: RecordState | null, setCookie?: string) {
 
 export function checkSession(request: Request) {
   const origin = request.headers.get("origin");
-  if (request.method !== "GET" || !local(request) || new URL(request.url).search ||
-      (origin !== null && origin !== process.env.SOUQAK_DASHBOARD_ORIGIN)) return denied();
+  if (request.method !== "GET" || !trustedRequest(request) || new URL(request.url).search ||
+      (origin !== null && origin !== trustedOrigin())) return denied();
   return lifetimeResponse(lookup(request.headers));
 }
 
 export async function bootstrap(request: Request) {
-  if (!local(request) || request.method !== "POST") return denied();
+  const origin = trustedOrigin();
+  if (!origin || !trustedRequest(request) || request.method !== "POST") return denied();
   if (request.body !== null && (await request.text()).length > 0)
     return denied(400);
   const existing = lookup(request.headers);
@@ -110,6 +115,7 @@ export async function bootstrap(request: Request) {
   if (records.size >= 256) return denied(503);
   const id = randomBytes(32).toString("hex");
   const record = {
+    origin,
     fixture: createDashboardFixture(draft),
     // Correlation only. This value cannot look up or authorize a session.
     instance: randomBytes(16).toString("hex"),
@@ -117,11 +123,12 @@ export async function bootstrap(request: Request) {
   };
   records.set(id, record);
   return lifetimeResponse(record,
-    `${cookieKey()}=${id}; Path=/; Max-Age=${ttl}; HttpOnly; SameSite=Strict`);
+    `${cookieKey()}=${id}; Path=/; Max-Age=${ttl}; HttpOnly; SameSite=Strict` +
+    (runtime.souqakGatedOrigin ? "; Secure" : ""));
 }
 
 export async function command(request: Request) {
-  if (!local(request) || request.method !== "POST") return denied();
+  if (!trustedRequest(request) || request.method !== "POST") return denied();
   const fixture = lookup(request.headers)?.fixture;
   if (!fixture) return denied();
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
@@ -165,7 +172,7 @@ export function catalogSnapshot(input: RequestHeaders) {
 }
 
 export function catalog(request: Request) {
-  if (!local(request) || request.method !== "GET") return denied();
+  if (!trustedRequest(request) || request.method !== "GET") return denied();
   const params = new URL(request.url).searchParams;
   if (params.getAll("q").length > 1) return denied(400);
   try {
