@@ -4,16 +4,56 @@ Use synthetic data only. The local app and the hosted preview have different lau
 
 ## Local review
 
-Use Node 24.10 or newer in the 24.x line, npm and an unused loopback port. In PowerShell, choose a free port for this process. The example uses 3150. Leave any existing listener alone.
+Use Node 24.10 or newer in the 24.x line, npm and Chrome. Run commands from the repository root in PowerShell. Stop if a command fails.
+
+### Build once and check the revision
+
+Use a separate clean shell with `SOUQAK_DASHBOARD_ORIGIN`, `RENDER` and all hosted preview variables unset. Keep this shell separate from the browser runs. The guarded smoke test uses the production build and creates its own temporary loopback listener.
 
 ```powershell
-$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3150'
 npm.cmd ci --include=dev
+npm.cmd run typecheck
+node --test tests/*.test.ts tests/*.test.mjs
+node --test .claude/skills/track-board/scripts/build.test.js
 npm.cmd run build
-npm.cmd start -- --port 3150
+node tests/render-production.mjs
 ```
 
-Use that exact origin in the browser and in the browser test shell. Leave hosted preview variables unset. In a separate shell with the same origin, run `npm.cmd run test:browser` with Chrome installed. Check the same revision with `npm.cmd run typecheck`, `npm.cmd test` and `node --test .claude/skills/track-board/scripts/build.test.js`. Stop only your own process with Ctrl+C.
+### Run desktop, then phone
+
+Reuse the same build with **one fresh app process per Playwright project**. Sharing a process across both runs can exhaust the 256 demo sessions and cause HTTP 503 on new sessions. Leave the cap unchanged. Use free ports and leave existing listeners alone. If a port is busy, change it in both shells for that project. Leave hosted preview variables unset.
+
+**Desktop** — Start the app in shell A.
+
+```powershell
+$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3160'
+npm.cmd start -- --port 3160
+```
+
+Once the app is ready, run desktop in shell B with the same origin.
+
+```powershell
+$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3160'
+npm.cmd run test:browser -- --project=desktop --workers=1 --output=test-results/desktop
+```
+
+When desktop finishes, press Ctrl+C in shell A to stop only the app process you started. Wait for it to exit.
+
+**Phone** — Start a fresh process in shell A without rebuilding.
+
+```powershell
+$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3161'
+npm.cmd start -- --port 3161
+```
+
+Once the app is ready, run phone in shell B with the same origin.
+
+```powershell
+$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3161'
+npm.cmd run test:browser -- --project=phone --workers=1 --output=test-results/phone
+```
+
+When phone finishes, stop only your own app process with Ctrl+C in shell A. Keep both result folders for review.
 
 ## Render Free web service
 
