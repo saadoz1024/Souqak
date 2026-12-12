@@ -1,5 +1,34 @@
 import { test, expect } from "@playwright/test";
 
+for (const lang of ["ar", "en"]) {
+  test(
+    "canonical period preserves Back and Forward through comparison " + lang,
+    async ({ page, context, baseURL }) => {
+      await context.addCookies([
+        { name: "souqak-lang", value: lang, url: baseURL! },
+      ]);
+      await page.goto("/investor/home?period=14d&tab=home");
+      const view = page.getByTestId("home-view");
+      await expect(view).toHaveAttribute("data-period", "30d");
+      await expect(page).toHaveURL("/investor/home?tab=home");
+      await page.getByTestId("quick-compare").press("Enter");
+      await expect(
+        page.getByTestId("investor-comparison").getByRole("table"),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL("/investor/home?tab=home");
+      await expect(view).toHaveAttribute("data-tab", "home");
+      await expect(page.getByTestId("quick-compare")).toBeVisible();
+      await page.goForward();
+      await expect(page).toHaveURL("/investor/home?tab=compare");
+      await expect(view).toHaveAttribute("data-tab", "compare");
+      await expect(
+        page.getByTestId("investor-comparison").getByRole("table"),
+      ).toBeVisible();
+    },
+  );
+}
+
 test("a scrolled-off trigger closes its category menu", async ({ page }) => {
   await page.goto("/");
   await page.locator("button#catalog-category").press("Enter");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Boxes, Clock3, Factory, MapPin, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Boxes, ChevronDown, Clock3, Factory, MapPin, Search, X } from "lucide-react";
 import type { DemoPeriod, DemoText } from "../../lib/demo-contract";
 import type { FactoryDirectory, FactoryProfile as Profile } from "../../lib/demo-discovery-contract";
 import Drawer from "./drawer";
@@ -104,9 +104,17 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [capability, setCapability] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const filterToggle = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<"lead" | "minimum" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const { items } = directory;
+  const skills = items.flatMap(factory => factory.capabilities);
+  const cities = items.map(factory => factory.city);
+  const selectedFilters = [
+    cities.find(label => keyOf(label) === city)?.[lang],
+    skills.find(label => keyOf(label) === capability)?.[lang],
+  ].filter(Boolean).join(" · ");
   const needle = normalize(query);
   const matches = items.filter(factory => {
     if (city && city !== keyOf(factory.city)) return false;
@@ -125,7 +133,14 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
     }
   }, [selected]);
 
+  function closeFilters() {
+    if (!filterToggle.current?.offsetWidth) return;
+    setExpanded(false);
+    filterToggle.current.focus();
+  }
+
   function reset() {
+    setExpanded(false);
     setQuery("");
     setCity("");
     setCapability("");
@@ -140,7 +155,8 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
         <div className={styles.toolbar}>
           <div className={styles.search}>
             <Search size={19} aria-hidden="true" />
-            <input type="search" ref={search} aria-label={text.search} placeholder={text.search}
+            <input type="search" ref={search} aria-label={text.search}
+              placeholder={lang === "ar" ? "ابحث عن مصنع" : "Search factories"}
               value={query} onChange={event => setQuery(event.currentTarget.value)} />
             {query && (
               <button type="button" aria-label={text.clear}
@@ -155,10 +171,24 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
             </button>
           )}
         </div>
-        <Filter id="factory-cities" title={text.city} lang={lang}
-          values={items.map(factory => factory.city)} selected={city} change={setCity} />
-        <Filter id="factory-capabilities" title={text.skills} lang={lang}
-          values={items.flatMap(factory => factory.capabilities)} selected={capability} change={setCapability} />
+        <div className={styles.filters} onKeyDown={event => {
+          if (event.key === "Escape" && expanded) closeFilters();
+        }}>
+          <button type="button" ref={filterToggle} data-testid="factory-filter-toggle"
+            className={styles.toggle} aria-expanded={expanded} aria-controls="factory-filters"
+            onClick={() => setExpanded(value => !value)}>
+            <span>{lang === "ar" ? "المدينة والتخصص" : "City and capability"}
+              {selectedFilters && <strong>{selectedFilters}</strong>}
+            </span>
+            <ChevronDown aria-hidden="true" size={18} />
+          </button>
+          <div id="factory-filters" className={styles.options}>
+            <Filter id="factory-cities" title={text.city} lang={lang}
+              values={cities} selected={city} change={value => { setCity(value); closeFilters(); }} />
+            <Filter id="factory-capabilities" title={text.skills} lang={lang}
+              values={skills} selected={capability} change={value => { setCapability(value); closeFilters(); }} />
+          </div>
+        </div>
       </section>
 
       <div className={styles.results}>

@@ -35,7 +35,7 @@ test("an authorized empty directory has no filters or fabricated cards", async (
 
 async function checkLayout(page: Page, area: Locator) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await area.locator("button, input").evaluateAll(nodes =>
+  expect(await area.locator("button:visible, input:visible").evaluateAll(nodes =>
     nodes.every(node => {
       const rect = node.getBoundingClientRect();
       return rect.width >= 44 && rect.height >= 44;
@@ -43,12 +43,12 @@ async function checkLayout(page: Page, area: Locator) {
   )).toBe(true);
 }
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
+for (const viewport of [{width:320,height:844}, { width: 390, height: 844 }, { width: 1366, height: 900 }]) {
   for (const lang of ["ar", "en"] as const) {
     test.describe(`factory discovery for suppliers · ${lang} · ${viewport.width}`, () => {
       test.use({ viewport });
 
-      test("search, combine filters, reset and inspect an authorized profile", async ({ page }) => {
+      test("search, combine filters, reset and inspect an authorized profile", async ({ page }, info) => {
         const errors: string[] = [];
         page.on("pageerror", error => errors.push(error.message));
         await page.goto(route);
@@ -62,6 +62,30 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         const name = await cards.first().getByRole("heading").innerText();
         const city = await cards.first().getByTestId("factory-city").innerText();
         const query = directory.getByRole("searchbox");
+        const toggle = directory.getByTestId("factory-filter-toggle");
+        const phone=viewport.width<=390;
+        await page.evaluate(()=>document.fonts.ready);
+        if(phone) {
+          await expect(cards.first().getByRole("heading")).toBeInViewport({ratio:1});
+          await expect(query).toHaveAccessibleName(lang==="ar"?"ابحث باسم المصنع أو المدينة أو المنتج أو التخصص":"Search by factory, city, product or capability");
+          expect(await query.evaluate(input=>{
+            const node=input as HTMLInputElement;
+            const ctx=document.createElement("canvas").getContext("2d")!;
+            const style=getComputedStyle(node);
+            ctx.font=style.font;
+            return ctx.measureText(node.placeholder).width <= node.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+          })).toBe(true);
+          await expect(toggle).toHaveAttribute("aria-expanded","false");
+          await checkLayout(page,directory);
+          await page.screenshot({path:info.outputPath("factories-"+lang+"-"+viewport.width+".png")});
+          await toggle.press("Enter");
+          await expect(toggle).toHaveAttribute("aria-expanded","true");
+          await page.keyboard.press("Tab");
+          await expect(directory.getByTestId("factory-cities").getByRole("button").first()).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(toggle).toBeFocused();
+          await expect(toggle).toHaveAttribute("aria-expanded","false");
+        } else await expect(toggle).toBeHidden();
         await query.fill(name);
         await expect(cards.first().getByRole("heading")).toHaveText(name);
         await query.fill("no-matching-factory-".repeat(3));
@@ -70,8 +94,14 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         await expect(query).toBeFocused();
         await expect(cards).toHaveCount(total);
 
+        if(phone) await toggle.press("Enter");
         const cityFilter = directory.getByTestId("factory-cities").getByRole("button", { name: city, exact: true });
         await cityFilter.click();
+        if(phone) {
+          await expect(toggle).toBeFocused();
+          await expect(toggle).toContainText(city);
+          await toggle.press("Enter");
+        }
         await expect(cityFilter).toHaveAttribute("aria-pressed", "true");
         for (const shown of await cards.getByTestId("factory-city").allTextContents()) {
           expect(shown.trim()).toBe(city);
@@ -80,6 +110,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         const skill = await capability.innerText();
         const skillFilter = directory.getByTestId("factory-capabilities").getByRole("button", { name: skill, exact: true });
         await skillFilter.click();
+        if(phone) {
+          await expect(toggle).toBeFocused();
+          await expect(toggle).toContainText(skill);
+          await toggle.press("Enter");
+        }
         await expect(skillFilter).toHaveAttribute("aria-pressed", "true");
         await expect(cityFilter).toHaveAttribute("aria-pressed", "true");
         await expect(cards.first()).toBeVisible();

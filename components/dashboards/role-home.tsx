@@ -79,13 +79,6 @@ export function RoleHome({
       ? requested
       : "30d";
   const [request, setRequest] = useState<State>();
-  useEffect(() => {
-    if (requested === null || requested === period) return;
-    const url = new URL(location.href);
-    if (url.searchParams.get("period") !== requested) return;
-    url.searchParams.delete("period");
-    history.replaceState(null, "", url);
-  }, [requested, period]);
   const [pair, setPair] = useState<[string, string]>();
   const [revision, refresh] = useState(0);
   const key = area + period;

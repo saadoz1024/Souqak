@@ -115,6 +115,7 @@
 .search input::-webkit-search-cancel-button { display: none; }
 .search button { background: transparent; border: 0; padding: 0; }
 .toolbar .reset { color: var(--purple); }
+.filters .toggle { display: none; }
 .filter, .sort, .skills { flex-wrap: wrap; gap: 7px; }
 .filter { margin-block-start: 14px; }
 .filter strong { min-inline-size: 7rem; font-size: .94rem; font-weight: 600; }
@@ -203,8 +204,21 @@
 }
 
 @container (max-width: 600px) {
+  .filters .toggle {
+    display: flex;
+    width: 100%;
+    margin-block-start: 10px;
+    justify-content: space-between;
+    color: var(--purple);
+    background: #faf7fd;
+  }
+  .toggle strong { display: block; font-weight: 600; }
+  .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .toggle[aria-expanded="false"] + .options { display: none; }
+  .heading { margin-block-end: 10px; }
+  .results { margin-block: 10px; gap: 6px; }
   .grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .heading { margin-bottom: 16px; gap: 5px; }
+  .heading { gap: 5px; }
   .heading h1 { font-size: 1.375rem; }
   .panel, .card { padding: 16px; }
   .filter strong { flex-basis: 100%; }
