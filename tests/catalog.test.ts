@@ -10,13 +10,14 @@ const cup: Product = {
   brand: "Dune",
   priceHalalas: 1200,
   originalHalalas: 1600,
-  image: "/cup.png",
+  image: "/design/cup.webp",
   rating: 4.5,
   store: "Sample Store",
 };
 const lamp: Product = {
   ...cup,
   slug: "lamp",
+  image: "/design/lamp.webp",
   name: { ar: "مصباح", en: "Desk Lamp" },
   description: { ar: "إضاءة بيضاء", en: "White light" },
   category: "lighting",
@@ -26,6 +27,7 @@ const lamp: Product = {
 const bowl: Product = {
   ...cup,
   slug: "bowl",
+  image: "/design/bowl.webp",
   name: { ar: "وعاء", en: "Blue Bowl" },
   description: { ar: "زجاج", en: "Glass" },
   brand: "Dunes",

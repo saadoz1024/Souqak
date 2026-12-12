@@ -25,9 +25,48 @@ type Filters = {
   sort?: "price-asc" | "price-desc" | "rating";
 };
 
-export function publicCatalog(entries: Entry[]): Product[] {
-  return entries
-    .filter((entry) => entry.published === true && entry.activeStore === true)
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function hasDataFields(value: unknown, keys: readonly string[]): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  return keys.every((key) => {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    return field !== undefined && Object.hasOwn(field, "value");
+  });
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "" && !/[\p{Cc}\uFFFD]/u.test(value);
+}
+
+function isTranslation(value: Text): boolean {
+  return hasDataFields(value, ["ar", "en"]) && isText(value.ar) && isText(value.en);
+}
+
+function isPublicEntry(entry: Entry): boolean {
+  return hasDataFields(entry, [
+    "published", "activeStore", "slug", "name", "description", "category",
+    "brand", "priceHalalas", "originalHalalas", "image", "rating", "store",
+  ]) &&
+    entry.published === true && entry.activeStore === true &&
+    typeof entry.slug === "string" && slug.test(entry.slug) &&
+    typeof entry.category === "string" && slug.test(entry.category) &&
+    isTranslation(entry.name) && isTranslation(entry.description) &&
+    isText(entry.brand) && isText(entry.store) &&
+    Number.isSafeInteger(entry.priceHalalas) && entry.priceHalalas >= 0 &&
+    Number.isSafeInteger(entry.originalHalalas) && entry.originalHalalas >= 0 &&
+    Number.isFinite(entry.rating) && entry.rating >= 0 && entry.rating <= 5 &&
+    entry.image === `/design/${entry.slug}.webp`;
+}
+
+/** Project server-owned entries before searching, counting, resolving detail or sending props. */
+export function publicCatalog(entries: readonly Entry[]): Product[] {
+  const visible = entries.filter(isPublicEntry);
+  // Hidden rows cannot suppress public results. Two visible matches make a detail link ambiguous.
+  const counts = new Map<string, number>();
+  for (const { slug } of visible) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  return visible
+    .filter((entry) => counts.get(entry.slug) === 1)
     .map((entry) => ({
       slug: entry.slug,
       name: { ar: entry.name.ar, en: entry.name.en },
