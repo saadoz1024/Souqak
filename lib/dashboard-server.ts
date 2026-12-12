@@ -29,7 +29,7 @@ const draft: Entry = {
 
 // A single loopback process hosts the isolated demo. Route bundles must share
 // this registry, but never a fixture. No session is supplied by a page URL.
-type RecordState = { fixture: DashboardFixture; expires: number };
+type RecordState = { fixture: DashboardFixture; expires: number; instance: string };
 const runtime = globalThis as typeof globalThis & {
   souqakLocalDashboards?: Map<string, RecordState>;
 };
@@ -81,10 +81,12 @@ function lookup(input: RequestHeaders) {
 }
 
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
-  const remaining = record ? record.expires - Date.now() : 0;
+  if (!record) return denied();
+  const remaining = record.expires - Date.now();
   if (remaining <= 0) return denied();
   const response = new Headers(headers);
   response.set("X-Session-Remaining-Ms", String(Math.min(remaining, ttl * 1000)));
+  response.set("X-Session-Instance", record.instance);
   if (setCookie) response.set("Set-Cookie", setCookie);
   return new Response(null, { status: 204, headers: response });
 }
@@ -109,6 +111,8 @@ export async function bootstrap(request: Request) {
   const id = randomBytes(32).toString("hex");
   const record = {
     fixture: createDashboardFixture(draft),
+    // Correlation only. This value cannot look up or authorize a session.
+    instance: randomBytes(16).toString("hex"),
     expires: now + ttl * 1000,
   };
   records.set(id, record);
