@@ -8,8 +8,6 @@ type CatalogFilters = Pick<
 >;
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-// The synthetic catalog reserves this flat directory for public raster assets.
-const localImage = /^\/images\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|avif|gif)$/;
 
 // Only read stored values. Inherited properties and getters cannot authorize a listing.
 function hasDataFields(value: unknown, keys: readonly string[]): boolean {
@@ -41,7 +39,7 @@ function isValidEntry(entry: CatalogEntry): boolean {
     Number.isSafeInteger(entry.priceHalalas) && entry.priceHalalas >= 0 &&
     Number.isSafeInteger(entry.originalHalalas) && entry.originalHalalas >= 0 &&
     Number.isFinite(entry.rating) && entry.rating >= 0 && entry.rating <= 5 &&
-    typeof entry.image === "string" && localImage.test(entry.image);
+    entry.image === `/design/${entry.slug}.webp`;
 }
 
 function parseFilters(url: URL): CatalogFilters | null {

@@ -11,7 +11,7 @@ const cup: Product = {
   brand: "Dune",
   priceHalalas: 1200,
   originalHalalas: 1600,
-  image: "/images/cup-1.webp",
+  image: "/design/blue-cup.webp",
   rating: 4.5,
   store: "Sample Store",
 };
@@ -25,9 +25,9 @@ const listed = {
   description: { ...cup.description, draft: "internal" },
 };
 const catalog = [
-  { ...listed, slug: "draft", published: false },
+  { ...listed, slug: "draft", image: "/design/draft.webp", published: false },
   listed,
-  { ...listed, slug: "inactive", activeStore: false },
+  { ...listed, slug: "inactive", image: "/design/inactive.webp", activeStore: false },
 ] as const;
 
 function get(path: string, entries: readonly CatalogEntry[] = catalog): Response {
@@ -60,10 +60,10 @@ test("detail returns the same public projection and hides why a product is unava
 test("search combines normalized text with exact category and inclusive prices", async () => {
   const entries = [
     ...catalog,
-    { ...listed, slug: "p1", priceHalalas: 1199 },
-    { ...listed, slug: "p2", priceHalalas: 1201 },
-    { ...listed, slug: "p3", category: "kitchen-tools" },
-    { ...listed, slug: "p4", description: { ar: "زجاج", en: "Glass" } },
+    { ...listed, slug: "p1", image: "/design/p1.webp", priceHalalas: 1199 },
+    { ...listed, slug: "p2", image: "/design/p2.webp", priceHalalas: 1201 },
+    { ...listed, slug: "p3", image: "/design/p3.webp", category: "kitchen-tools" },
+    { ...listed, slug: "p4", image: "/design/p4.webp", description: { ar: "زجاج", en: "Glass" } },
   ];
   for (const q of ["hANDMaDE++CERAMIC", "خَزف+يدوي"]) {
     const response = get("/catalog?category=kitchen&minHalalas=1200&maxHalalas=1200&q=" + q, entries);
@@ -136,12 +136,12 @@ test("malformed records never appear in list, count, search or detail", async ()
       { rating: NaN }, { rating: 6 }, { rating: -1 }, { image: null },
     ].map((patch) => ({ ...listed, ...patch })),
   ] as unknown as CatalogEntry[];
-  const valid = { ...listed, slug: "p1" };
+  const valid = { ...listed, slug: "p1", image: "/design/p1.webp" };
   for (const path of ["/catalog", "/catalog?q=blue"]) {
     const response = get(path, [...invalid, valid]);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
-      products: [{ ...cup, slug: "p1" }], count: 1,
+      products: [{ ...cup, slug: "p1", image: "/design/p1.webp" }], count: 1,
     });
   }
   assert.equal(get("/catalog/blue-cup", invalid).status, 404);

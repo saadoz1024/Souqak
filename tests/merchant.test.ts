@@ -19,14 +19,14 @@ function fixtures(...permissions: string[]) {
     id: "p1", merchantId: "merchant-a", published: false, activeStore: true,
     slug: "cup", name: { ar: "كوب", en: "Cup" }, description: { ar: "أزرق", en: "Blue" },
     category: "kitchen", brand: "Sample", priceHalalas: 1299, originalHalalas: 1400,
-    image: "/images/cup.png", rating: 4, store: "Example", costHalalas: 500,
+    image: "/design/cup.webp", rating: 4, store: "Example", costHalalas: 500,
   };
   return {
     memberships: [
       { ...session, active: true, permissions },
       { ...other, active: true, permissions: [read, publish, order, document, metrics, request, attachment] },
     ],
-    products: [product, { ...product, id: "p2", merchantId: "merchant-b", slug: "bowl" }],
+    products: [product, { ...product, id: "p2", merchantId: "merchant-b", slug: "bowl", image: "/design/bowl.webp" }],
     orders: [
       { id: "o1", merchantId: "merchant-a", status: "pending", notes: "internal" },
       { id: "o2", merchantId: "merchant-b", status: "ready" },
