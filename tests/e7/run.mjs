@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { freshSchema, isolatedPostgres, testFile } from "../e6/fixture.mjs";
 import { catalogEntries, publicCatalogSql, merchantSql, merchantResult } from "../../lib/database-contract.ts";
 import { execute } from "../../lib/merchant.ts";
-import { storefront } from "./storefront.mjs";
+import { revision, storefront } from "./storefront.mjs";
 
-const { entries, stores, categories, publicCatalog, queryCatalog } = await storefront();
+const { entries, stores, categories, publicCatalog, queryCatalog, filterProducts } = await storefront();
 
 // The pinned catalog has independent inactive and draft variants for the same display store.
 // Use distinct fixture store IDs and carry the storefront label key in store_label.
@@ -23,8 +23,6 @@ INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en,
     item#>>'{description,ar}', item#>>'{description,en}', item->>'category', item->>'brand',
     (item->>'priceHalalas')::bigint, (item->>'originalHalalas')::bigint,
     (item->>'rating')::numeric, item->>'store', 101 FROM fixture;
-SET LOCAL SESSION AUTHORIZATION e6_guest;
-SELECT test.check_actor('e6_guest');
 `;
 
 // Execute the real parameterized statements, including the mutating statement exactly once.
@@ -54,9 +52,9 @@ const asAlice = `BEGIN;
 SET LOCAL SESSION AUTHORIZATION e6_alice;
 SET LOCAL souqak.merchant_id = 'merchant-a';
 SELECT test.check_actor('e6_alice');`;
-const asGuest = `BEGIN;
-SET LOCAL SESSION AUTHORIZATION e6_guest;
+const guest = `SET LOCAL SESSION AUTHORIZATION e6_guest;
 SELECT test.check_actor('e6_guest');`;
+const asGuest = "BEGIN;\n" + guest;
 const catalog = rows(publicCatalogSql) + ";";
 // The app principal may see reference IDs only. Verify the two known associations
 // as fixture owner, without exposing parent IDs or keys in the member result.
@@ -66,7 +64,8 @@ SELECT test.ok(EXISTS (SELECT FROM souqak.documents WHERE id='d1' AND order_id='
 `;
 const references = rows("SELECT id FROM souqak.documents ORDER BY id") + ";";
 const result = isolatedPostgres([
-  freshSchema, loadCatalog, catalog, "ROLLBACK;",
+  freshSchema, loadCatalog, testFile("../e7/duplicates.sql"), guest, catalog, "ROLLBACK;",
+  loadCatalog, "UPDATE souqak.products SET price_halalas=149900 WHERE slug='ipad';", guest, catalog, "ROLLBACK;",
   testFile("seed.sql"), links, "RESET ROLE;",
   "BEGIN; UPDATE souqak.products SET price_halalas=9007199254740991, original_halalas=9007199254740991, rating=4.7000 WHERE id='p1';",
   "UPDATE souqak.products SET rating=4.70000000000000001 WHERE id='p3';",
@@ -132,7 +131,74 @@ for (const sort of ["price-asc", "price-desc", "rating"]) compare({ sort, min: "
 for (const params of [{ min: "-1" }, { min: "2", max: "1" }]) {
   assert.throws(() => queryCatalog(actual, new URLSearchParams(params)), RangeError);
 }
-console.log(`Storefront 0b1af4b: 19 of 22 visible, ${compared} query comparisons passed`);
+const slugs = response => response.items.map(item => item.slug);
+const electronics = { category: "electronics" };
+for (const [rating, count] of [["4.9", 2], ["4.8", 6], ["4.7", 10], ["4.6", 14], ["4.5", 16]]) {
+  assert.equal(compare({ rating }).count, count, rating);
+}
+assert.deepEqual(slugs(compare({ ...electronics, rating: "4.9" })), ["iphone"]);
+assert.deepEqual(slugs(compare({ ...electronics, min: "١٤٥٫٠٠", max: "٧٢٩٫٠٠",
+  rating: "4.7", sort: "price-asc" })), ["charger", "airpods"]);
+assert.deepEqual(slugs(compare({ ...electronics, rating: "4.8", sort: "rating" })),
+  ["iphone", "airpods", "watch", "ipad"]);
+for (const rating of ["bad", "4.7x", "4.75", "5", "٤٫٨"]) {
+  assert.equal(compare({ rating }).count, 0, rating);
+}
+assert.deepEqual(slugs(compare({ min: "١٤٫٩٥", max: "۱۴٫۹۵" })), ["goodlands"]);
+assert.equal(compare({ min: "١٤٫٩٦", max: "١٤٫٩٦" }).count, 0);
+for (const params of [{ min: "١٤٫٩٥١" }, { min: "٢٠", max: "١٩" }, { product: "watch", max: "-١" }]) {
+  for (const source of [expected, actual]) {
+    assert.throws(() => queryCatalog(source, new URLSearchParams(params)), RangeError);
+  }
+}
+// Free text matches both Studio and "studying" in the tablet description.
+assert.deepEqual(slugs(compare({ q: "sTuD", ...electronics })), ["cases", "ipad"]);
+assert.deepEqual(slugs(compare({ q: "TuDiO", ...electronics })), ["cases"]);
+assert.equal(compare({ brand: "Stud" }).count, 0);
+assert.deepEqual(slugs(compare({ brand: " studio ", ...electronics })), ["cases"]);
+for (const hidden of ["Sony", "restricted-fixture-marker"]) {
+  assert.equal(compare({ q: hidden }).count, 0);
+  assert.equal(compare({ brand: hidden }).count, 0);
+}
+for (const hidden of ["electronics", "draft-demo", "inactive-demo"]) {
+  assert.deepEqual(compare({ product: hidden, rating: "4.5" }), { items: [], count: 0 });
+}
+// These are the projected rows feeding each facet, not browser widget tests.
+for (const [exclude, brand, wanted] of [
+  ["brand", "Studio", ["charger", "airpods"]],
+  ["price", "Apple", ["charger", "airpods", "watch", "ipad", "iphone"]],
+  ["rating", "Studio", ["cases"]],
+]) {
+  const facetQuery = new URLSearchParams({ ...electronics, brand, max: "٧٢٩", rating: "4.5", sort: "price-asc" });
+  const facet = filterProducts(publicCatalog(actual), facetQuery, exclude);
+  assert.deepEqual(facet, filterProducts(publicCatalog(expected), facetQuery, exclude));
+  assert.deepEqual(facet.map(p => p.slug), wanted);
+  assert.notDeepEqual(facet, queryCatalog(actual, facetQuery).items);
+}
+const brandFacet = filterProducts(publicCatalog(actual), new URLSearchParams(electronics), "brand");
+assert.deepEqual(brandFacet.map(p => p.brand), ["Apple", "Apple", "Apple", "Studio", "Apple", "Apple"]);
+// Duplicate view rows simulate a repeated join outside the unique SQL table.
+const watch = projected.find(row => row.slug === "watch");
+const repeated = catalogEntries([...projected, { ...watch, brand: "Other" }], displayOrder);
+assert.equal(repeated.length, 18);
+for (const params of [{ product: "watch" }, { brand: "Other" }, { q: "watch" }]) {
+  assert.deepEqual(queryCatalog(repeated, new URLSearchParams(params)), { count: 0, items: [] });
+}
+const visibleWatch = actual.find(item => item.slug === "watch");
+for (const flags of [{ published: false }, { activeStore: false }]) {
+  const mixed = [...actual, { ...visibleWatch, ...flags, brand: "Hidden" }];
+  assert.deepEqual(queryCatalog(mixed, new URLSearchParams({ product: "watch" })),
+    queryCatalog(expected, new URLSearchParams({ product: "watch" })));
+  assert.equal(queryCatalog(mixed, new URLSearchParams({ q: "Hidden" })).count, 0);
+}
+
+// Price ties are absent from the pinned fixtures. Exercise a controlled SQL variant.
+const ties = catalogEntries(take(), displayOrder);
+for (const sort of ["price-asc", "price-desc", "rating"]) {
+  const params = new URLSearchParams({ min: "١٤٩٩", max: "١٤٩٩٫٠٠", rating: "4.8", sort });
+  assert.deepEqual(slugs(queryCatalog(ties, params)), ["watch", "ipad"]);
+}
+console.log(`Storefront ${revision.slice(0, 7)}: 19 of 22 visible, ${compared} query comparisons passed`);
 
 const boundary = take();
 assert.equal(boundary[1].rating, "4.70000000000000001");
