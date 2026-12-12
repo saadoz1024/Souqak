@@ -1,6 +1,20 @@
 type Listing = { slug: string; priceHalalas: number };
 export type Bag = Record<string, number>;
 export type Device = { items: Bag; saved: string[] };
+// A browser can lose access to an item without a device storage event.
+// Return the original snapshot when every item is still eligible.
+export function visibleDevice(data: Device, products: Listing[]): Device {
+  const eligible = new Set(products.map((product) => product.slug));
+  const visible = (slug: string) => eligible.has(slug);
+  if (Object.keys(data.items).every(visible) && data.saved.every(visible))
+    return data;
+  return {
+    items: Object.fromEntries(
+      Object.entries(data.items).filter(([slug]) => visible(slug)),
+    ),
+    saved: data.saved.filter(visible),
+  };
+}
 export function restore(raw: string, products: Listing[]): Device {
   const data = JSON.parse(raw);
   if (

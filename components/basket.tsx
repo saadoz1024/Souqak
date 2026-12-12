@@ -1,17 +1,21 @@
-import { useState, useEffect, useRef } from "react";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import {
   applyEdit,
   pendingEdits,
   retire,
   type Edit,
 } from "../lib/device-journal";
-import { restore, total, type Device } from "../lib/basket";
+import { restore, total, visibleDevice, type Device } from "../lib/basket";
 import type { Locale, Product } from "../lib/catalog";
 import { key, withDeviceLock, accessDevice } from "../lib/device-storage";
 const empty: Device = { items: {}, saved: [] };
 export function useBasket(products: Product[]) {
-  const [data, set] = useState(empty);
+  const [device, set] = useState(empty);
+  const data = useMemo(
+    () => visibleDevice(device, products),
+    [device, products],
+  );
   const [error, setError] = useState(false);
   const [before, setBefore] = useState<{
     device: Device;
@@ -19,6 +23,13 @@ export function useBasket(products: Product[]) {
     origin: Element | null;
   }>();
   const undoTarget = useRef<Element | null>(null);
+  const stale =
+    before &&
+    (data !== device ||
+      visibleDevice(before.device, products) !== before.device);
+  useEffect(() => {
+    if (stale) setBefore(undefined);
+  }, [stale]);
   useEffect(() => {
     if (before || !undoTarget.current) return;
     const target = undoTarget.current;
@@ -90,6 +101,7 @@ export function useBasket(products: Product[]) {
     async function edit(ticket?: string, memoryOnly = false) {
       started = true;
       let { raw: baseline, data: previous } = snapshot.current;
+      previous = visibleDevice(previous, products);
       let next: Device | undefined;
       function modify(raw: string | null) {
         // Pending edits belong only to the revision they were made against.
@@ -179,12 +191,13 @@ export function useBasket(products: Product[]) {
     quantity,
     toggle,
     clear,
-    undo: before
-      ? () => {
-          undoTarget.current = before.origin;
-          update(() => before.device, before.expected);
-        }
-      : undefined,
+    undo:
+      before && !stale
+        ? () => {
+            undoTarget.current = before.origin;
+            update(() => before.device, before.expected);
+          }
+        : undefined,
   };
 }
 export type Basket = ReturnType<typeof useBasket>;
@@ -261,7 +274,10 @@ export function Cart({
   return (
     <>
       {!basket.count ? (
-        <p>{ar ? "السلة فارغة" : "Your cart is empty"}</p>
+        <p className="collectionEmpty">
+          <ShoppingCart size={32} aria-hidden="true" />
+          {ar ? "السلة فارغة" : "Your cart is empty"}
+        </p>
       ) : (
         <>
           {products
@@ -293,16 +309,16 @@ export function Cart({
                 </button>
               </div>
             ))}
-          <h3>
+          <h3 className="subtotal">
             {ar ? "المجموع الفرعي" : "Subtotal"}{" "}
             <bdi>{money(total(basket.items, products), lang)}</bdi>
           </h3>
-          <button className="primary" disabled>
+          <button className="primary" disabled aria-describedby="demo-ordering">
             {ar ? "إتمام الطلب" : "Checkout"}
           </button>
         </>
       )}
-      <p>
+      <p className="orderingNote" id="demo-ordering">
         {ar
           ? "نسخة تجريبية. الطلب والدفع غير متاحين."
           : "Local demo. Ordering and payment are unavailable."}

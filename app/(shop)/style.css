@@ -10,6 +10,7 @@
   --muted: #555866;
   --red: #b13440;
   --light: #bca6ff;
+  --selection: #f3eef9;
 }
 body {
   margin: 0;
@@ -79,7 +80,7 @@ a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 3px solid #9555d6;
+  outline: 3px solid var(--purple);
   outline-offset: 2px;
   box-shadow: 0 0 0 3px white;
 }
@@ -167,6 +168,19 @@ footer button:hover,
 }
 .lang {
   gap: 6px;
+}
+.stripe :is(a, button),
+footer :is(a, button) {
+  text-underline-offset: 4px;
+}
+.stripe nav :focus-visible {
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+.stripe :is(a, button):active,
+footer :is(a, button):active {
+  color: var(--dark);
+  text-decoration: underline;
 }
 .logo {
   min-height: 44px;
@@ -404,9 +418,34 @@ main.wrap {
   top: 33%;
   left: 1%;
 }
-.categories a:hover img,
-.cards a:hover img {
-  transform: scale(1.055);
+.categories a:focus-visible,
+.categories a:active {
+  outline-offset: -3px;
+  color: var(--purple);
+}
+.categories a:active {
+  box-shadow: inset 0 0 0 2px var(--purple);
+}
+.cards article > a:focus-visible {
+  border-radius: 12px;
+  outline-offset: -3px;
+}
+.cards article > a:focus-visible .summary :is(h2, h3) {
+  color: var(--purple);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .categories a:hover {
+    color: var(--purple);
+    box-shadow: inset 0 0 0 1px var(--purple);
+  }
+  .cards article > a:hover .summary :is(h2, h3),
+  .line a:hover {
+    color: var(--purple);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 .promos {
   grid-template-columns: 1fr 1fr;
@@ -545,6 +584,7 @@ article {
   gap: 5px;
 }
 .price {
+  font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -678,6 +718,50 @@ article {
 .results .cards {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.results :is(input:not([type="radio"], [type="range"]), select):focus {
+  border-color: var(--purple);
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
+  caret-color: var(--purple);
+}
+.results :is(input, select)[aria-invalid="true"] {
+  border-color: var(--red);
+  outline-color: var(--red);
+}
+.filterSwitch.outline[aria-expanded="true"]:enabled,
+.ratingFacet label:has(input:checked) {
+  background: var(--selection);
+  color: var(--purple);
+}
+.ratingFacet label {
+  padding-inline: 8px;
+  border-radius: 9px;
+}
+.appliedFilters a:active,
+.emptySearch .recover:active {
+  color: var(--purple);
+  background: var(--selection);
+}
+.catalogNotice,
+.collectionEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  min-height: 190px;
+  padding: 24px 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.catalogNotice svg,
+.collectionEmpty svg {
+  color: var(--purple);
+}
+.catalogNotice[role="alert"] > svg {
+  color: var(--red);
+}
 .filterSwitch {
   display: none;
 }
@@ -747,6 +831,10 @@ legend {
   margin-block-end: 22px;
 }
 .tabs button {
+  border-radius: 10px 10px 0 0;
+  min-width: 0;
+  padding: 8px;
+  overflow-wrap: anywhere;
   min-height: 48px;
   flex: 1;
   font-weight: 550;
@@ -755,6 +843,14 @@ legend {
 .tabs button[aria-pressed="true"] {
   color: var(--purple);
   border-color: var(--purple);
+  background: var(--selection);
+}
+@media (hover: hover) {
+  .tabs button:hover,
+  .ratingFacet label:hover {
+    color: var(--purple);
+    background-color: var(--selection);
+  }
 }
 .information dl {
   display: grid;
@@ -825,9 +921,59 @@ dialog::backdrop {
 dialog .cards {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-dialog > *,
-.line {
+dialog > * {
   margin-bottom: 18px;
+}
+/* Only the list scrolls, keeping Close and Undo in reach. */
+dialog.collection[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-block: 16px;
+}
+.collection > * {
+  flex: none;
+  margin-bottom: 0;
+}
+.collection > .between {
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.collection > .collectionBody {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: -6px;
+  padding: 6px;
+  scroll-padding-block: 8px;
+}
+.collectionBody .cards {
+  padding-block-start: 10px;
+}
+.collection .feedback,
+.collection .devicePrivacy {
+  margin-block-start: 12px;
+}
+.collection .subtotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  margin-block: 16px;
+}
+.collectionBody > .primary {
+  width: 100%;
+}
+.orderingNote {
+  color: var(--muted);
+  font-size: 0.875rem;
+  margin-block: 8px;
+}
+.collection .devicePrivacy p,
+.orderingNote {
+  line-height: 1.65;
 }
 .line {
   padding-block: 18px;
@@ -836,6 +982,8 @@ dialog > *,
 }
 .line > div {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .line a {
   min-height: 44px;
@@ -844,6 +992,8 @@ dialog > *,
 }
 .line p {
   margin-block: 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 .line img {
   object-fit: contain;
@@ -940,9 +1090,23 @@ footer .wrap {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  @media (hover: hover) and (pointer: fine) {
+    .categories a:hover img,
+    .cards a:hover img {
+      transform: scale(1.035);
+    }
+  }
+  .catalogNotice[role="status"] svg {
+    animation: loading-turn 1s linear infinite;
+  }
   .categories img,
   .photo img {
     transition: transform 0.25s ease;
+  }
+}
+@keyframes loading-turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 @media (max-width: 1100px) {

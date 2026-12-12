@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Heart, Plus, Star, ShoppingBag } from "lucide-react";
+import { CircleAlert, Heart, LoaderCircle, Plus, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
   filterProducts,
@@ -409,11 +409,13 @@ export function Results({
           <AppliedFilters lang={lang} params={params} products={products} />
         )}
         {invalid || badFilter ? null : list === undefined ? (
-          <p data-testid="loading" role="status">
+          <p className="catalogNotice" data-testid="loading" role="status">
+            <LoaderCircle size={24} aria-hidden="true" />
             {ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}
           </p>
         ) : list === null ? (
-          <div role="alert">
+          <div className="catalogNotice" role="alert">
+            <CircleAlert size={24} aria-hidden="true" />
             <p>
               {ar
                 ? "تعذّر تحميل المنتجات. حاول مرة أخرى."
@@ -429,6 +431,7 @@ export function Results({
                 retry();
               }}
             >
+              <RotateCw size={17} aria-hidden="true" />
               {ar ? "إعادة المحاولة" : "Retry"}
             </button>
           </div>

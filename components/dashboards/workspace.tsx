@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   Boxes,
@@ -13,7 +13,8 @@ import Vendor from "./vendor";
 import Supplier from "./supplier";
 import Investor from "./investor";
 import Factory from "./factory";
-import { run } from "./session";
+import { restartSession, run, sessionState, watchSession } from "./session";
+import Drawer, { useRecordTrigger } from "./drawer";
 import { DashboardLanguage } from "./dashboard-language";
 import type { DashboardProps } from "./contract";
 
@@ -59,6 +60,111 @@ const screens = {
 };
 type Lang = DashboardProps["lang"];
 type Area = keyof typeof screens | "home";
+
+function SessionRecovery({
+  area,
+  lang,
+}: {
+  area: keyof typeof screens;
+  lang: Lang;
+}) {
+  const ar = lang === "ar";
+  const [open, setOpen] = useState(area !== "investor");
+  const trigger = useRecordTrigger(open);
+  const recovery = useRef<HTMLButtonElement>(null);
+  const unavailable = {
+    vendor: ar ? "المنتج غير متاح" : "Product unavailable",
+    supplier: ar ? "هذا المحتوى غير متاح." : "Content unavailable",
+    factory: ar ? "الطلب غير متاح" : "Request unavailable",
+    investor: ar ? "عدد الطلبات غير متاح" : "Order count unavailable",
+  };
+  const label = ar ? "بدء جلسة تجريبية جديدة" : "Start a new demo session";
+  const title = screens[area][lang];
+  useEffect(() => {
+    recovery.current?.focus();
+  }, []);
+  const notice = (
+    <div className="dash-recovery">
+      <div role="alert">
+        <h2>{unavailable[area]}</h2>
+        <p id="session-info">
+          {ar
+            ? "تعذّر التحقق من الجلسة. لن تتكرر أي عملية سابقة تلقائيًا."
+            : "This session could not be verified. Previous actions will not be repeated."}
+        </p>
+      </div>
+      <button
+        type="button"
+        ref={recovery}
+        data-testid="restart-session"
+        aria-describedby="session-info"
+        onClick={restartSession}
+      >
+        {label}
+      </button>
+    </div>
+  );
+  return (
+    <>
+      <h1>{title}</h1>
+      {area === "investor" ? (
+        notice
+      ) : open ? (
+        <Drawer title={title} lang={lang} onClose={() => setOpen(false)}>
+          {notice}
+        </Drawer>
+      ) : (
+        <div className="dash-recovery">
+          <button
+            type="button"
+            data-testid="open-record"
+            ref={trigger}
+            onClick={restartSession}
+          >
+            {label}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Dashboard({ area, lang }: { area: keyof typeof screens; lang: Lang }) {
+  const status = useSyncExternalStore(
+    watchSession,
+    sessionState,
+    () => "active",
+  );
+  const last = useRef(status);
+  useEffect(() => {
+    if (status === "active" && last.current !== "active") {
+      if (area === "investor")
+        document.getElementById("order-summary")?.focus();
+      else if (document.activeElement === document.body)
+        document
+          .querySelector<HTMLElement>(
+            "dialog[open] button, #workspace [aria-haspopup='dialog']",
+          )
+          ?.focus();
+    }
+    last.current = status;
+  }, [status, area]);
+  const View = screens[area].view;
+  return status === "blocked" ? (
+    <SessionRecovery area={area} lang={lang} />
+  ) : (
+    <>
+      {status === "checking" && (
+        <p role="status">
+          {lang === "ar" ? "جارٍ التحقق من الجلسة…" : "Checking session…"}
+        </p>
+      )}
+      <div hidden={status === "checking"}>
+        <View lang={lang} run={run} />
+      </div>
+    </>
+  );
+}
 
 function Directory({ lang }: { lang: Lang }) {
   const ar = lang === "ar";
@@ -165,7 +271,7 @@ export default function Workspace({ area }: { area: Area }) {
           {!compact && toggle}
         </div>
       </header>
-      {selected ? (
+      {selected && area !== "home" ? (
         <div className="dash-shell">
           <aside className="dash-rail" aria-label={title}>
             <div aria-current="page">
@@ -182,7 +288,7 @@ export default function Workspace({ area }: { area: Area }) {
               </p>
             )}
             <DashboardLanguage.Provider value={toggleLanguage}>
-              <selected.view lang={lang} run={run} />
+              <Dashboard area={area} lang={lang} />
             </DashboardLanguage.Provider>
           </main>
         </div>

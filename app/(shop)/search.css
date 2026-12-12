@@ -1,0 +1,137 @@
+/* Preserve the storefront's category, magnifier and query reading order. */
+header form.search {
+  --search-border: #81798e;
+  flex-wrap: wrap;
+  height: auto;
+  border-color: var(--search-border);
+  background: white;
+  color: var(--ink);
+}
+header form.search:focus-within {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 2px var(--purple);
+}
+.search .searchCategory {
+  display: flex;
+  position: relative;
+  align-items: center;
+  flex: 1 0 auto;
+  max-width: 100%;
+  color: var(--muted);
+  border-radius: 11px;
+  background: var(--soft);
+}
+.search .searchCategory select {
+  appearance: none;
+  field-sizing: content;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: min(100%, 135px);
+  max-width: 100%;
+  height: 50px;
+  padding-inline: 14px 36px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.search .searchCategory svg {
+  position: absolute;
+  inset-inline-end: 12px;
+  pointer-events: none;
+}
+.search .searchEntry {
+  flex: 100 0 166px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px;
+}
+.search .searchEntry button {
+  flex: 0 0 44px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 9px;
+}
+.search .searchSubmit {
+  background: var(--purple);
+  color: white;
+}
+.search .searchEntry input {
+  min-width: 44px;
+  padding-inline: 10px;
+  font-size: 16px;
+  color: var(--ink);
+  border-radius: 6px;
+}
+.search .searchEntry input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.search .searchClear {
+  color: var(--muted);
+}
+.search .searchEntry button:focus-visible,
+.search .searchCategory select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -4px;
+  box-shadow: none;
+}
+.search .searchEntry .searchSubmit:focus-visible {
+  outline-color: white;
+}
+.search .searchEntry input:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .search .searchSubmit:hover {
+    background: #45236f;
+  }
+  .search .searchClear:hover,
+  .search .searchCategory:hover {
+    color: var(--purple);
+    background: #ede8f5;
+  }
+}
+.search .searchSubmit:active {
+  background: var(--dark);
+}
+.search .searchClear:active {
+  background: var(--line);
+}
+@media (max-width: 680px) {
+  .search .searchCategory select {
+    min-width: min(100%, 108px);
+    height: 46px;
+    font-size: 13px;
+    padding-inline: 8px 26px;
+  }
+  .search .searchCategory svg {
+    inset-inline-end: 7px;
+  }
+  .search .searchEntry {
+    padding: 1px;
+  }
+  .search .searchEntry input {
+    padding-inline: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search .searchEntry button,
+  .search .searchCategory {
+    transition:
+      background-color 140ms ease-out,
+      color 140ms ease-out;
+  }
+}
+@media (forced-colors: active) {
+  .search .searchEntry button {
+    border: 1px solid ButtonText;
+  }
+  .search .searchEntry input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

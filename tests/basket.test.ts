@@ -1,7 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { restore, total, change } from "../lib/basket.ts";
+import { restore, total, change, visibleDevice } from "../lib/basket.ts";
 const products = [{ slug: "phone", priceHalalas: 5995 }];
+test("a changed catalog limits the current and Undo snapshots without editing storage", () => {
+  const original = { items: { phone: 2, cup: 1 }, saved: ["phone", "cup"] };
+  const visible = { items: { phone: 2 }, saved: ["phone"] };
+  const earlier = { items: { phone: 2 }, saved: ["cup"] };
+  assert.deepEqual(visibleDevice(original, products), visible);
+  assert.deepEqual(visibleDevice(earlier, products), {
+    items: { phone: 2 },
+    saved: [],
+  });
+  assert.equal(visibleDevice(visible, products), visible);
+  assert.equal(total(visibleDevice(original, products).items, products), 11990);
+  assert.deepEqual(original, {
+    items: { phone: 2, cup: 1 },
+    saved: ["phone", "cup"],
+  });
+});
 test("device state ignores unknown, fractional and excessive entries and duplicate favorites", () => {
   const read = (qty: unknown) =>
     restore(

@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Search, X, Heart } from "lucide-react";
+import { ChevronDown, X, Heart } from "lucide-react";
+import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
@@ -287,51 +288,31 @@ export function Storefront({
                 value={params.get("category") || ""}
               />
             ) : (
-              <select
-                aria-label={t("فئة البحث", "Search category")}
-                name="category"
-                defaultValue={params.get("category") || ""}
-              >
-                <option value="">{t("جميع الفئات", "All categories")}</option>
-                {categories.map((c) => (
-                  <option key={c.slug} value={c.slug}>
-                    {c[lang]}
-                  </option>
-                ))}
-              </select>
+              <div className="searchCategory">
+                <select
+                  aria-label={t("فئة البحث", "Search category")}
+                  name="category"
+                  defaultValue={params.get("category") || ""}
+                >
+                  <option value="">{t("جميع الفئات", "All categories")}</option>
+                  {categories.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c[lang]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={16} aria-hidden="true" />
+              </div>
             )}
-            <button aria-label={t("ابحث", "Search")}>
-              <Search size={21} />
-            </button>
-            <input
-              id="catalog-search"
-              dir="auto"
-              onKeyDown={(event) => {
-                if (event.key !== "Escape" || event.nativeEvent.isComposing)
-                  return;
-                const heading = main.current?.querySelector<HTMLElement>(
-                  ".emptySearch #results-title",
-                );
-                if (!heading) return;
-                // Cancel an edit without clearing the applied search or adding history.
-                event.preventDefault();
-                event.currentTarget.value = params.get("q") ?? "";
-                heading.focus();
-              }}
+            <SearchField
               key={JSON.stringify(
                 ["min", "max", "brand", "store", "rating"].map((k) =>
                   params.get(k),
                 ),
               )}
-              aria-label={t("البحث", "Search products")}
-              name="q"
-              type="search"
-              data-testid="search"
-              defaultValue={params.get("q") || ""}
-              placeholder={t(
-                "ابحث عن منتج أو علامة تجارية هنا",
-                "Search for a product or brand",
-              )}
+              main={main}
+              applied={params.get("q") ?? ""}
+              lang={lang}
             />
           </form>
           <div className="actions">
@@ -358,11 +339,11 @@ export function Storefront({
               aria-label={titles.saved}
               onClick={() => open("saved")}
             >
-              {saved.length ? (
-                <Heart fill="currentColor" size={22} />
-              ) : (
-                <img className="avatar" alt="" src="/design/avatar.webp" />
-              )}
+              <Heart
+                aria-hidden="true"
+                fill={saved.length ? "currentColor" : "none"}
+                size={22}
+              />
             </button>
           </div>
         </div>
@@ -384,7 +365,13 @@ export function Storefront({
       </main>
       <Footer open={open} titles={titles} lang={lang} logo={logo} />
       <dialog
-        className={panel === "gallery" ? "enlarged" : undefined}
+        className={
+          panel === "gallery"
+            ? "enlarged"
+            : panel === "cart" || panel === "saved"
+              ? "collection"
+              : undefined
+        }
         ref={dialog}
         aria-labelledby="panel"
         onClose={(event) => {
@@ -405,19 +392,22 @@ export function Storefront({
         </div>
         {panel === "gallery" && selected ? (
           <img src={selected.image} alt={selected.name[lang]} />
-        ) : panel === "cart" ? (
-          <Cart basket={basket} lang={lang} products={products} />
-        ) : panel === "saved" ? (
-          saved.length ? (
-            <Cards shop={shop} surface="saved" list={saved} />
-          ) : (
-            <p>{t("لم تحفظ أي منتج بعد.", "You have no saved items yet.")}</p>
-          )
+        ) : panel === "cart" || panel === "saved" ? (
+          <div className="collectionBody" key={panel}>
+            {panel === "cart" ? (
+              <Cart basket={basket} lang={lang} products={products} />
+            ) : saved.length ? (
+              <Cards shop={shop} surface="saved" list={saved} />
+            ) : (
+              <p className="collectionEmpty">
+                <Heart size={32} aria-hidden="true" />
+                {t("لم تحفظ أي منتج بعد.", "You have no saved items yet.")}
+              </p>
+            )}
+            <DevicePrivacy basket={basket} lang={lang} />
+          </div>
         ) : (
           <p>{messages[panel]}</p>
-        )}
-        {(panel === "cart" || panel === "saved") && (
-          <DevicePrivacy basket={basket} lang={lang} />
         )}
         {panel && panel !== "gallery" && feedback}
       </dialog>

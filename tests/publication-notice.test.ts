@@ -12,7 +12,13 @@ test("only a confirmed publication of the requested record refreshes other tabs"
   let result: unknown;
   t.mock.method(globalThis, "fetch", async (path: string) =>
     path === "/api/dashboard/session"
-      ? new Response(null, { status: 204 })
+      ? new Response(null, {
+          status: 204,
+          headers: {
+            "X-Session-Remaining-Ms": "60000",
+            "X-Session-Instance": "a".repeat(32),
+          },
+        })
       : Response.json(result),
   );
   for (result of [

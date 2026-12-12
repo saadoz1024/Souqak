@@ -176,6 +176,30 @@ main {
   color: var(--muted);
   font-size: 0.875rem;
 }
+.dash-recovery {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.dash-recovery h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.dash-recovery p {
+  color: var(--muted);
+}
+.dash-recovery button {
+  min-height: 48px;
+  max-width: 100%;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  color: white;
+  font-weight: 600;
+  background: var(--purple);
+}
+.dash-recovery button:hover {
+  background: #45236f;
+}
 .dash-shell main {
   width: auto;
   min-width: 0;

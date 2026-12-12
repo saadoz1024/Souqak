@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import "@fontsource-variable/alexandria";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./controls.css";
+import "./search.css";
 export const metadata: Metadata = {
   title: "سوقك | Souqak",
   description: "تصفّح المتاجر والمنتجات في سوقك",

@@ -1,1 +1,1 @@
-export { bootstrap as POST } from "../../../../lib/dashboard-server";
+export { bootstrap as POST, checkSession as GET } from "../../../../lib/dashboard-server";
