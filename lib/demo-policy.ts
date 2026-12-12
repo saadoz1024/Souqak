@@ -1,6 +1,8 @@
 import type { DemoArea, DemoHome, DemoItem, DemoKpi, DemoTab, DemoText, SupplierDirectory } from "./demo-contract.ts";
 import type { demoData } from "./demo-data.ts";
 import type { Membership, Session } from "./membership.ts";
+import { compareStores, listedFactories } from "./demo-discovery.ts";
+import type { FactoryDirectory, StoreComparison } from "./demo-discovery-contract.ts";
 
 const asOf = "2026-12-13";
 const day = 86_400_000;
@@ -66,7 +68,7 @@ function cards(area: DemoArea, tabs: DemoTab[]): DemoKpi[] {
 export function readDemo(
   session: Session | null, memberships: readonly Membership[], data: typeof demoData,
   input: unknown, published: boolean,
-): DemoHome | SupplierDirectory | null {
+): DemoHome | SupplierDirectory | FactoryDirectory | StoreComparison | null {
   if (!session || !session.userId || !session.merchantId || data.merchantId !== session.merchantId) return null;
   const matches = memberships.filter(m => m.userId === session.userId && m.merchantId === session.merchantId);
   if (matches.length !== 1 || matches[0].active !== true) return null;
@@ -86,18 +88,31 @@ export function readDemo(
       })),
     };
   }
-  const area = areaOf(action);
-  if (!area || keys.some(key => key !== "action" && key !== "period")) return null;
+  if (action === "supplier.factories.read") {
+    if (keys.length !== 1 || !grants.includes("demo.supplier.factories.list")) return null;
+    return listedFactories(data.factories);
+  }
+  if (keys.some(key => key !== "action" && key !== "period")) return null;
   const period: unknown = keys.includes("period") ? Object.getOwnPropertyDescriptor(input, "period")?.value : "30d";
   if (period !== "7d" && period !== "30d" && period !== "90d" && period !== "all") return null;
+  const end = Date.parse(asOf);
+  const daysBack = period === "all" ? null : (Number(period.slice(0, -1)) - 1) * day;
+  if (action === "investor.compare.read") {
+    if (!grants.includes("demo.investor.compare.read") || !grants.includes("demo.investor.stores.list")) return null;
+    const stores = data.tabs.investor.find(tab => tab.id === "stores");
+    if (!stores) return null;
+    const from = daysBack === null ? "2026-08-15" : toDate(end - daysBack);
+    return compareStores(session.merchantId, stores.items, data.samples, period, from, asOf);
+  }
+  const area = areaOf(action);
+  if (!area) return null;
   const source = data.tabs[area];
   if (!grants.includes(`demo.${area}.home.read`) ||
       !source.every(tab => grants.includes(`demo.${area}.${tab.id}.list`))) return null;
 
-  const end = Date.parse(asOf);
-  const start = period === "all"
+  const start = daysBack === null
     ? Math.min(end, ...source.flatMap(tab => tab.items.map(item => Date.parse(item.date))))
-    : end - (Number(period.slice(0, -1)) - 1) * day;
+    : end - daysBack;
   const cutoff = toDate(start);
   const tabs = source.map(tab => ({
     id: tab.id, label: text(tab.label),
