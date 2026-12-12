@@ -4,10 +4,43 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-12 21:41 Asia/Amman
-- Scope: E7 data contract, a separate local dashboard adapter and the isolated E6 proof.
+- Updated: 2026-12-12 23:58 Asia/Amman
+- Scope: F3 portable preview gate and session checks. Earlier database and dashboard checks follow.
 
 ## Current status
+
+### F3 portable delivery
+
+Owner entries 2115, 2151 and 2184 verified directly. The Head owns access, credentials, review branch and the single authorized free test deployment. Backend performed local checks only. Preserve the running previews. No merge, spending, live data, automatic deployments or Google Cloud actions.
+
+Apply only these scoped patches in order over the screened application at `9d74d01`. Exclude the backend-only baseline `7474195`, history and handoffs. Frontend candidate `a61a935` already contains the first two patches byte-for-byte and only needs the third.
+
+1. `6d55c0a97f19a97a7bfc8bdd29f51d4b89b9ba95` adds passive GET on the session route and the remaining lifetime header.
+2. `7025508b5366fccdb7c3f17dfa9615e445fdb406` adds an independent, opaque per-fixture tag. Successful GET and POST report it. A changed tag tells the UI to discard stale data. The tag never authorizes a request.
+3. `83645e8a2fd406fc6b4b23a9a2baeb80397b6135` adds [the gated launcher](../tools/render-preview.mjs), [gate tests](../tests/render-preview.test.mjs) and [production check](../tests/render-production.mjs). It updates [dashboard session handling](../lib/dashboard-server.ts) and [lifetime tests](../tests/session-lifetime.test.ts).
+
+Use Node 24.10 or a later 24.x version. Build from screened source with `npm ci --include=dev && npm run build`. Start only with `node tools/render-preview.mjs`. Leave the existing loopback start command for local development. Use TCP health checks. No HTTP route is exempt.
+
+| Input | Requirement |
+|---|---|
+| `SOUQAK_PREVIEW_MODE` | `render-free` |
+| `SOUQAK_PREVIEW_ORIGIN` | `render-external` selects Render's exact HTTPS service URL, or provide the matching HTTPS URL with no trailing slash |
+| `SOUQAK_PREVIEW_PASSWORD` | Secret environment variable only. Generate 32 random bytes encoded as unpadded base64url. The Basic username is `owner`. Never expose the value through public variables, command arguments, logs or the repository. |
+| Platform | `RENDER=true`, `RENDER_SERVICE_TYPE=web`, matching `RENDER_EXTERNAL_HOSTNAME` and `RENDER_EXTERNAL_URL`, and a valid `PORT`. The launcher binds only its gate to `0.0.0.0`. |
+| Other | `NODE_ENV` absent or `production`. Leave `SOUQAK_DASHBOARD_ORIGIN` absent for hosted startup. |
+
+The incoming host and forwarded HTTPS protocol must match. POST requires the exact configured Origin. Basic credentials are stripped before dispatch to Next. Hosted cookies are host-only, Secure, HttpOnly, SameSite Strict and scoped to the root. Synthetic sessions live in one process for at most four hours. A cold start loses them. Passive GET never provisions or extends state. Frontend owns re-entry after a 403, expiry and replacement detection, and must never replay a write automatically.
+
+Local evidence on the isolated source plus all three patches with Node 24.10.0 and Next 16.5.1:
+
+```powershell
+node --test tests/*.test.ts tests/*.test.mjs
+npm run typecheck
+npm run build
+node tests/render-production.mjs
+```
+
+The 109 application tests, strict type check and production build passed with cached dependencies. Run the smoke check only in a clean local process. It uses a temporary loopback socket and random synthetic credentials. HTML, direct links, actual framework JS, images, APIs and health requests were challenged. A separate two-session check confirmed 20 products for the publisher and 19 for the other session and baseline. The Permissions officer found no blocking issue in static review. No live Render proxy, external authentication, combined UI recovery, browser behavior or deployed restart was tested here. Check the exact composed candidate and platform headers before acceptance.
 
 ### E7 storefront recheck
 
