@@ -198,6 +198,13 @@ for (const sort of ["price-asc", "price-desc", "rating"]) {
   const params = new URLSearchParams({ min: "١٤٩٩", max: "١٤٩٩٫٠٠", rating: "4.8", sort });
   assert.deepEqual(slugs(queryCatalog(ties, params)), ["watch", "ipad"]);
 }
+for (const [sort, wanted] of [
+  ["price-asc", ["charger", "airpods", "watch", "ipad", "iphone"]],
+  ["price-desc", ["iphone", "watch", "ipad", "airpods", "charger"]],
+]) {
+  const params = new URLSearchParams({ ...electronics, rating: "4.7", sort });
+  assert.deepEqual(slugs(queryCatalog(ties, params)), wanted);
+}
 console.log(`Storefront ${revision.slice(0, 7)}: 19 of 22 visible, ${compared} query comparisons passed`);
 
 const boundary = take();
