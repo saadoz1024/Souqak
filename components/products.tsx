@@ -1,0 +1,577 @@
+import { useState } from "react";
+import { Heart, Plus, Star, ShoppingBag } from "lucide-react";
+import type { Product, Locale } from "../lib/catalog";
+import {
+  filterProducts,
+  minimumRating,
+  orderBy,
+  priceRange,
+} from "../lib/filters";
+import { Expand, SlidersHorizontal } from "lucide-react";
+import { selectedBrand, visibleLabels } from "../lib/labels";
+import { money, Quantity, LimitButton, type Basket } from "./basket";
+import { AppliedFilters, BrandFilter, RatingFilter } from "./result-filters";
+import { PriceFilter } from "./price-filter";
+import "./website.css";
+
+export type Shop = {
+  products: Product[];
+  lang: Locale;
+  basket: Basket;
+  go: (url: string) => void;
+};
+function Save({ p, shop }: { p: Product; shop: Shop }) {
+  const { basket, lang } = shop;
+  const saved = basket.saved.includes(p.slug);
+  return (
+    <button
+      className="save icon"
+      aria-label={(lang === "ar" ? "المفضلة " : "Favorite ") + p.name[lang]}
+      aria-pressed={saved}
+      onClick={() => basket.toggle(p.slug)}
+    >
+      <Heart size={21} fill={saved ? "currentColor" : "none"} />
+    </button>
+  );
+}
+function Price({ p, lang }: { p: Product; lang: Locale }) {
+  return (
+    <div className="price">
+      <bdi data-testid="product-price" data-halalas={p.priceHalalas}>
+        {money(p.priceHalalas, lang)}
+      </bdi>{" "}
+      {p.originalHalalas > p.priceHalalas && <del>
+        <bdi>{money(p.originalHalalas, lang)}</bdi>
+      </del>}
+    </div>
+  );
+}
+export function Cards({
+  shop,
+  list,
+  surface = "section",
+}: {
+  shop: Shop;
+  list: Product[];
+  surface?: "section" | "results" | "saved";
+}) {
+  const Title = surface === "results" ? "h2" : "h3";
+  const { lang, basket } = shop,
+    ar = lang === "ar";
+  return (
+    <div className="cards">
+      {list.map((p) => {
+        const n = basket.items[p.slug] || 0;
+        return (
+          <article key={p.slug}>
+            <a
+              id={(surface === "saved" ? "saved-item-" : "item-") + p.slug}
+              data-testid="product-link"
+              href={"?product=" + p.slug}
+            >
+              <div className="photo">
+                <img loading="lazy" src={p.image} alt="" />
+                {p.originalHalalas > p.priceHalalas && <span className="badge">
+                  {ar ? "خصم " : "−"}
+                  {Math.round(100 * (1 - p.priceHalalas / p.originalHalalas))}%
+                </span>}
+              </div>
+              <div className="summary">
+                <span className="between">
+                  {p.rating > 0 && <span className="rating">
+                    <Star size={16} fill="currentColor" />
+                    {p.rating}
+                  </span>}
+                  <bdi>{p.brand}</bdi>
+                </span>
+                <Title>{p.name[lang]}</Title>
+              </div>
+            </a>
+            <Save p={p} shop={shop} />
+            <div className="purchase">
+              <Price p={p} lang={lang} />
+              <LimitButton
+                className="icon"
+                disabled={n >= 99}
+                aria-label={
+                  (ar ? "أضف إلى السلة " : "Add to cart ") + p.name[lang]
+                }
+                onClick={() => basket.quantity(p.slug, n + 1)}
+              >
+                <Plus size={20} />
+              </LimitButton>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+export function formLink(form: HTMLFormElement) {
+  const query = new URLSearchParams();
+  new FormData(form).forEach((v, k) => {
+    if (typeof v === "string" && v) query.set(k, v);
+  });
+  return "?" + (query.toString() || "shop=1");
+}
+
+function EmptyRecovery({
+  ar,
+  filtered,
+  query,
+  href,
+}: {
+  ar: boolean;
+  filtered: boolean;
+  query: string;
+  href: string;
+}) {
+  const hint = filtered
+    ? ar
+      ? "جرّب إزالة الفلاتر أو عدّل كلمات البحث."
+      : "Try removing filters or changing your search terms."
+    : ar
+      ? "تأكّد من الإملاء أو جرّب كلمات أقل."
+      : "Check the spelling or try fewer words.";
+  return (
+    <>
+      <p>{hint}</p>
+      <a
+        id="empty-recovery"
+        data-testid="reset"
+        className="recover"
+        href={href}
+      >
+        {filtered
+          ? ar
+            ? "إعادة ضبط الفلاتر"
+            : "Reset filters"
+          : ar
+            ? "مسح البحث وعرض الكل"
+            : "Clear search and show all"}
+      </a>
+      <button
+        type="button"
+        data-testid="edit-search"
+        className="text"
+        onClick={() => {
+          const input = document.getElementById("catalog-search");
+          if (input instanceof HTMLInputElement) {
+            input.focus();
+            input.select();
+          }
+        }}
+      >
+        {query
+          ? ar
+            ? "تعديل البحث"
+            : "Edit search"
+          : ar
+            ? "بحث جديد"
+            : "New search"}
+      </button>
+    </>
+  );
+}
+
+export function Results({
+  shop,
+  params,
+  list,
+  retry,
+}: {
+  shop: Shop;
+  params: URLSearchParams;
+  list: Product[] | null | undefined;
+  retry: () => void;
+}) {
+  const { products, lang, go } = shop,
+    ar = lang === "ar";
+  const { categories, stores } = visibleLabels(products);
+  const get = (name: string) => params.get(name) || "";
+  const { invalid } = priceRange(params);
+  const sort = orderBy(params);
+  const brand = selectedBrand(products, get("brand"));
+  const unknown = {
+    store: !!get("store") && !stores.some((s) => s.slug === get("store")),
+    category:
+      !!get("category") && !categories.some((c) => c.slug === get("category")),
+    brand: !!get("brand").trim() && !brand,
+    rating: Number.isNaN(minimumRating(params)),
+  };
+  const badFilter = Object.values(unknown).some(Boolean);
+  const empty = !invalid && !badFilter && list?.length === 0;
+  const query = get("q");
+  const filterKeys = ["store", "brand", "category", "min", "max", "rating"];
+  const filtered = filterKeys.some((key) => get(key).trim() !== "");
+  const recovery = new URLSearchParams();
+  if (filtered && query.trim()) recovery.set("q", query);
+  if (filtered && sort) recovery.set("sort", sort);
+  const resetHref = "?" + (recovery.toString() || "shop=1");
+  const catalogEmpty = empty && products.length === 0;
+  const centered = empty && (catalogEmpty || !!query.trim() || !filtered);
+  const facet = (exclude: "price" | "brand" | "rating") =>
+    invalid || badFilter || list === null
+      ? []
+      : filterProducts(products, params, exclude);
+  const [show, setShow] = useState(false);
+  const expanded = show || invalid || badFilter;
+  const unavailable = ar ? "غير متاح" : "Unavailable";
+  const sorted = (value: string) => {
+    // Apply updates history before the router publishes its next render.
+    const next = new URLSearchParams(location.search);
+    next.set("sort", value);
+    go("?" + next);
+  };
+  return (
+    <section className={centered ? "results emptyPage" : "results"}>
+      <aside hidden={centered}>
+        <div className="between">
+          <h2>{ar ? "فلتر" : "Filters"}</h2>
+          <button
+            type="button"
+            className="filterSwitch outline"
+            id="toggle-filters"
+            data-testid="filter-switch"
+            aria-controls="filter-fields"
+            aria-expanded={expanded}
+            onClick={() => setShow(!expanded)}
+            disabled={invalid || badFilter}
+          >
+            <SlidersHorizontal size={18} />
+            {ar ? "فلتر" : "Filters"}
+          </button>
+          {!empty && (
+            <a data-testid="reset" className="text" href={resetHref}>
+              {filtered
+                ? ar
+                  ? "إعادة ضبط الفلاتر"
+                  : "Reset filters"
+                : ar
+                  ? "إعادة ضبط"
+                  : "Reset all"}
+            </a>
+          )}
+        </div>
+        <form
+          key={JSON.stringify(["q", ...filterKeys].map(get))}
+          id="filter-fields"
+          className={expanded ? "filter expanded" : "filter"}
+          method="get"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const url = formLink(e.currentTarget);
+            setShow(false);
+            if (url === location.search) {
+              if (show) document.getElementById("toggle-filters")?.focus();
+              return;
+            }
+            go(url);
+          }}
+        >
+          <input type="hidden" name="q" value={get("q")} />
+          <input type="hidden" name="sort" value={sort || ""} />
+          <PriceFilter
+            lang={lang}
+            params={params}
+            available={facet("price")}
+            matches={list}
+          />
+          <BrandFilter
+            lang={lang}
+            initial={brand ?? get("brand")}
+            unknown={unknown.brand}
+            list={facet("brand")}
+          />
+          <RatingFilter
+            lang={lang}
+            initial={get("rating")}
+            unknown={unknown.rating}
+            list={facet("rating")}
+          />
+          <label>
+            {ar ? "القسم" : "Category"}
+            <select
+              aria-invalid={unknown.category}
+              aria-describedby={unknown.category ? "filter-error" : undefined}
+              name="category"
+              defaultValue={get("category")}
+            >
+              {unknown.category && (
+                <option disabled value={get("category")}>
+                  {unavailable}
+                </option>
+              )}
+              <option value="">{ar ? "كل الأقسام" : "All categories"}</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c[lang]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {ar ? "المتجر" : "Store"}
+            <select
+              aria-invalid={unknown.store}
+              aria-describedby={unknown.store ? "filter-error" : undefined}
+              name="store"
+              defaultValue={get("store")}
+            >
+              {unknown.store && (
+                <option disabled value={get("store")}>
+                  {unavailable}
+                </option>
+              )}
+              <option value="">{ar ? "جميع المتاجر" : "All stores"}</option>
+              {stores.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s[lang]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {badFilter && (
+            <p id="filter-error" role="alert">
+              {ar
+                ? "أحد الفلاتر غير متاح. اختر قيمة أخرى أو أعد الضبط."
+                : "A filter is unavailable. Choose another value or reset the filters."}
+            </p>
+          )}
+          <button className="primary">
+            {ar ? "تطبيق الفلاتر" : "Apply filters"}
+          </button>
+        </form>
+      </aside>
+      <div
+        className={empty ? "emptySearch" : undefined}
+        data-testid={empty ? "empty" : undefined}
+      >
+        <div className={empty ? "emptyHeading" : "between sort"}>
+          {empty && (
+            <span className="emptySymbol" aria-hidden="true">
+              <img src="/design/search.svg" alt="" />
+            </span>
+          )}
+          <h1
+            id="results-title"
+            data-testid="result-status"
+            tabIndex={-1}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {empty ? (
+              <>
+                {catalogEmpty
+                  ? ar
+                    ? "لا توجد منتجات متاحة حاليًا"
+                    : "No products are available right now"
+                  : ar
+                    ? "لم نجد نتائج"
+                    : "No results"}
+                {!catalogEmpty && query.trim() && (
+                  <>
+                    {ar ? " لـ «" : " for “"}
+                    <bdi dir="auto">{query}</bdi>
+                    {ar ? "»" : "”"}
+                  </>
+                )}
+                <span className="emptyCount"> ({list.length})</span>
+              </>
+            ) : (
+              <>
+                {ar ? "نتائج البحث" : "Results"}{" "}
+                {list && !badFilter && !invalid ? "(" + list.length + ")" : ""}
+              </>
+            )}
+          </h1>
+          <select
+            hidden={empty}
+            aria-label={ar ? "ترتيب حسب" : "Sort by"}
+            id="sort-products"
+            data-testid="sort"
+            value={sort || ""}
+            onChange={(e) => sorted(e.target.value)}
+          >
+            <option value="">{ar ? "الأهمية" : "Relevance"}</option>
+            <option value="price-asc">
+              {ar ? "الأقل سعراً" : "Lowest price"}
+            </option>
+            <option value="price-desc">
+              {ar ? "الأعلى سعراً" : "Highest price"}
+            </option>
+            <option value="rating">
+              {ar ? "أعلى تقييم" : "Highest rated"}
+            </option>
+          </select>
+        </div>
+        {!empty && !invalid && !badFilter && (
+          <AppliedFilters lang={lang} params={params} products={products} />
+        )}
+        {invalid || badFilter ? null : list === undefined ? (
+          <p data-testid="loading" role="status">
+            {ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}
+          </p>
+        ) : list === null ? (
+          <div role="alert">
+            <p>
+              {ar
+                ? "تعذّر تحميل المنتجات. حاول مرة أخرى."
+                : "Products could not load. Try again."}
+            </p>
+            <button
+              className="outline"
+              data-testid="retry"
+              onClick={() => {
+                document
+                  .getElementById("results-title")
+                  ?.focus({ preventScroll: true });
+                retry();
+              }}
+            >
+              {ar ? "إعادة المحاولة" : "Retry"}
+            </button>
+          </div>
+        ) : list.length ? (
+          <Cards surface="results" list={list} shop={shop} />
+        ) : catalogEmpty ? (
+          <p>{ar ? "جرّب زيارة المتجر لاحقًا." : "Please check back later."}</p>
+        ) : (
+          <EmptyRecovery
+            ar={ar}
+            query={query}
+            filtered={filtered}
+            href={resetHref}
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+export function Detail({
+  shop,
+  id,
+  enlarge,
+}: {
+  shop: Shop;
+  id: string;
+  enlarge: () => void;
+}) {
+  const { lang, products, basket } = shop,
+    ar = lang === "ar";
+  const [n, set] = useState(1);
+  const [specs, setSpecs] = useState(false);
+  const { categories, stores } = visibleLabels(products);
+  const p = products.find((p) => p.slug === id);
+  if (!p)
+    return (
+      <section data-testid="unavailable">
+        <h1>{ar ? "المنتج غير متاح" : "Product unavailable"}</h1>
+        <a className="outline" href="?shop=1">
+          {ar ? "كل المنتجات" : "Browse products"}
+        </a>
+      </section>
+    );
+  const count = basket.items[id] || 0,
+    max = 99 - count;
+  const similar = products
+    .filter((x) => x.slug !== id)
+    .sort(
+      (x, y) =>
+        Number(y.category === p.category) - Number(x.category === p.category),
+    )
+    .slice(0, 4);
+  return (
+    <>
+      <section className="detail">
+        <div className="gallery">
+          <img src={p.image} alt={p.name[lang]} />
+          <Save shop={shop} p={p} />
+          <button
+            data-testid="enlarge"
+            aria-label={ar ? "تكبير الصورة" : "Enlarge image"}
+            onClick={enlarge}
+            className="icon enlarge"
+          >
+            <Expand size={20} />
+          </button>
+        </div>
+        <div className="info">
+          <h1 data-testid="product-title">{p.name[lang]}</h1>
+          <Price p={p} lang={lang} />
+          {p.rating > 0 && <span className="rating">
+            <Star fill="currentColor" size={20} />
+            {p.rating} / 5
+          </span>}
+          <p>
+            {ar ? "العلامة التجارية" : "Brand"} · <bdi>{p.brand}</bdi>
+          </p>
+          <div className="between">
+            <b>{ar ? "الكمية" : "Quantity"}</b>
+            <Quantity
+              lang={lang}
+              n={Math.min(n, max || 1)}
+              max={max}
+              set={set}
+            />
+          </div>
+          <LimitButton
+            className="primary"
+            data-testid="add-cart"
+            disabled={!max}
+            onClick={() => {
+              basket.quantity(id, count + Math.min(n, max));
+              set(1);
+            }}
+          >
+            <ShoppingBag size={20} />
+            {!max
+              ? ar
+                ? "وصلت للحد الأقصى"
+                : "Cart limit reached"
+              : ar
+                ? "أضف إلى السلة"
+                : "Add to cart"}
+          </LimitButton>
+          <h2>{ar ? "عن المتجر" : "Sold by"}</h2>
+          <a id="product-store" className="merchant" href={"?store=" + p.store}>
+            <img alt="" src={p.store === "clay-house" ? p.image : "/design/" + p.store + ".webp"} />
+            {stores.find((s) => s.slug === p.store)?.[lang]}
+          </a>
+        </div>
+        <div className="information">
+          <div className="tabs">
+            <button aria-pressed={!specs} onClick={() => setSpecs(false)}>
+              {ar ? "حول المنتج" : "About this product"}
+            </button>
+            <button
+              data-testid="specs"
+              aria-pressed={specs}
+              onClick={() => setSpecs(true)}
+            >
+              {ar ? "المواصفات" : "Specifications"}
+            </button>
+          </div>
+          {specs ? (
+            <dl>
+              <dt>{ar ? "العلامة التجارية" : "Brand"}</dt>
+              <dd>
+                <bdi>{p.brand}</bdi>
+              </dd>
+              <dt>{ar ? "القسم" : "Category"}</dt>
+              <dd>{categories.find((c) => c.slug === p.category)?.[lang]}</dd>
+              <dt>{ar ? "المتجر" : "Store"}</dt>
+              <dd>{stores.find((s) => s.slug === p.store)?.[lang]}</dd>
+            </dl>
+          ) : (
+            <p>{p.description[lang]}</p>
+          )}
+        </div>
+      </section>
+      <section className="block">
+        <h2>{ar ? "عناصر مشابهة" : "Similar items"}</h2>
+        <Cards list={similar} shop={shop} />
+      </section>
+    </>
+  );
+}

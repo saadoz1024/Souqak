@@ -1,0 +1,176 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { Entry } from "./catalog.ts";
+import { entries } from "./data.ts";
+import { queryCatalog } from "./public-catalog.ts";
+import {
+  createDashboardFixture,
+  dashboardAction,
+  dashboardProducts,
+  type DashboardFixture,
+} from "./dashboard-policy.ts";
+
+const draft: Entry = {
+  slug: "cup",
+  name: { ar: "كوب خزفي أزرق", en: "Blue ceramic mug" },
+  description: {
+    ar: "خزف مطلي تزيّنه سنابل مرسومة يدويًا.",
+    en: "A glazed cup with a hand-painted wheat motif.",
+  },
+  category: "kitchen",
+  brand: "Clay House",
+  store: "clay-house",
+  priceHalalas: 4500,
+  originalHalalas: 4500,
+  rating: 0,
+  image: "/design/cup.webp",
+  activeStore: true,
+  published: false,
+};
+
+// A single loopback process hosts the isolated demo. Route bundles must share
+// this registry, but never a fixture. No session is supplied by a page URL.
+type RecordState = { fixture: DashboardFixture; expires: number };
+const runtime = globalThis as typeof globalThis & {
+  souqakLocalDashboards?: Map<string, RecordState>;
+};
+const records = (runtime.souqakLocalDashboards ??= new Map<
+  string,
+  RecordState
+>());
+// Cookies share a host across ports. A second review build needs its own key.
+function cookieKey() {
+  return (
+    "souqak-dashboard-preview-" +
+    new URL(process.env.SOUQAK_DASHBOARD_ORIGIN!).port
+  );
+}
+const ttl = 4 * 60 * 60;
+const headers = { "Cache-Control": "no-store" };
+function denied(status = 403) {
+  return Response.json({ error: "unavailable" }, { status, headers });
+}
+
+type RequestHeaders = Pick<Headers, "get">;
+function localHost(input: RequestHeaders) {
+  const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  return (
+    !!origin &&
+    /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) &&
+    input.get("host") === origin.slice(7)
+  );
+}
+function local(request: Request) {
+  if (!localHost(request.headers)) return false;
+  if (request.method === "GET") return true;
+  return (
+    request.method === "POST" &&
+    request.headers.get("origin") === process.env.SOUQAK_DASHBOARD_ORIGIN &&
+    !new URL(request.url).search
+  );
+}
+function lookup(input: RequestHeaders) {
+  if (!localHost(input)) return null;
+  const key = cookieKey();
+  const raw = (input.get("cookie") || "")
+    .split(";")
+    .map((p) => p.trim())
+    .filter((p) => p.startsWith(key + "="));
+  if (raw.length !== 1) return null;
+  const found = records.get(raw[0].slice(key.length + 1));
+  return found && found.expires > Date.now() ? found : null;
+}
+export async function bootstrap(request: Request) {
+  if (!local(request) || request.method !== "POST") return denied();
+  if (request.body !== null && (await request.text()).length > 0)
+    return denied(400);
+  if (lookup(request.headers))
+    return new Response(null, { status: 204, headers });
+  const now = Date.now();
+  for (const [id, record] of records)
+    if (record.expires <= now) records.delete(id);
+  if (records.size >= 256) return denied(503);
+  const id = randomBytes(32).toString("hex");
+  records.set(id, {
+    fixture: createDashboardFixture(draft),
+    expires: now + ttl * 1000,
+  });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...headers,
+      "Set-Cookie":
+        cookieKey() +
+        "=" +
+        id +
+        "; Path=/; Max-Age=" +
+        ttl +
+        "; HttpOnly; SameSite=Strict",
+    },
+  });
+}
+
+export async function command(request: Request) {
+  if (!local(request) || request.method !== "POST") return denied();
+  const fixture = lookup(request.headers)?.fixture;
+  if (!fixture) return denied();
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json")
+    return denied(415);
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return denied(400);
+  }
+  // Body parsing can outlive the session checked at request entry.
+  if (lookup(request.headers)?.fixture !== fixture) return denied();
+  const result = dashboardAction(fixture, input);
+  return result ? Response.json(result, { headers }) : denied(404);
+}
+
+// Build a request-local source. Both rendering and GET run the same
+// duplicate, visibility and field checks before any filtering or counting.
+export function catalogSnapshot(input: RequestHeaders) {
+  const current = lookup(input);
+  const additions = dashboardProducts(current?.fixture ?? null).map(
+    (product) => ({
+      ...product,
+      published: true,
+      activeStore: true,
+    }),
+  );
+  const records = [...entries, ...additions];
+  const all = queryCatalog(records, new URLSearchParams());
+  // A revision of public fields only. No session ID, access flags or
+  // unpublished rows are sent to coordinate already-open tabs.
+  const revision = createHash("sha256")
+    .update(JSON.stringify(all.items))
+    .digest("hex");
+  return {
+    revision,
+    expires: additions.length ? current?.expires : undefined,
+    query: (params: URLSearchParams) =>
+      params.size ? queryCatalog(records, params) : all,
+  };
+}
+
+export function catalog(request: Request) {
+  if (!local(request) || request.method !== "GET") return denied();
+  const params = new URL(request.url).searchParams;
+  if (params.getAll("q").length > 1) return denied(400);
+  try {
+    const snapshot = catalogSnapshot(request.headers);
+    const selection = snapshot.query(params);
+    const missing = params.has("product") && selection.count === 0;
+    return Response.json(selection, {
+      status: missing ? 404 : 200,
+      headers: { ...headers, "X-Catalog-Revision": snapshot.revision },
+    });
+  } catch (error) {
+    if (error instanceof RangeError)
+      return Response.json(
+        { error: "invalid-price" },
+        { status: 400, headers },
+      );
+    throw error;
+  }
+}

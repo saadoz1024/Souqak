@@ -1,0 +1,319 @@
+.results .filter > label,
+.results .filter .range > label {
+  min-width: 0;
+}
+.results .filter legend {
+  font-weight: 600;
+  padding-inline-end: 10px;
+}
+.results .filter fieldset {
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 8px 0 0;
+}
+.results .priceChart {
+  margin: 10px 22px 0;
+}
+.priceBars {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  align-items: end;
+  height: 64px;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0 19px,
+    var(--soft) 19px 20px
+  );
+}
+.priceBars span {
+  flex: 1;
+  max-width: 24px;
+  background: var(--purple);
+  border-radius: 3px 3px 0 0;
+}
+.priceBars span.outside {
+  background: #a5a2bc;
+}
+.priceBars span:only-child {
+  margin-inline: auto;
+}
+.priceTrack {
+  position: relative;
+  height: 44px;
+  margin-top: -10px;
+}
+.priceTrack.separated {
+  height: 88px;
+}
+.priceLine {
+  position: absolute;
+  inset-inline: 22px;
+  top: calc(50% - 2px);
+  height: 4px;
+  background: var(--line);
+}
+.priceLine span {
+  position: absolute;
+  height: 100%;
+  background: var(--purple);
+}
+.filter .priceTrack input {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  height: 44px;
+  appearance: none;
+  pointer-events: none;
+}
+.filter .priceTrack.separated input:last-child {
+  top: 44px;
+}
+.priceTrack input::-webkit-slider-thumb {
+  appearance: none;
+  height: 44px;
+  width: 44px;
+  background: radial-gradient(
+    circle,
+    white 8px,
+    var(--purple) 9px 11px,
+    transparent 12px
+  );
+  cursor: grab;
+  pointer-events: auto;
+}
+.priceTrack input::-moz-range-thumb {
+  height: 44px;
+  width: 44px;
+  border: none;
+  background: radial-gradient(
+    circle,
+    white 8px,
+    var(--purple) 9px 11px,
+    transparent 12px
+  );
+  cursor: grab;
+  pointer-events: auto;
+}
+.priceTrack input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--purple);
+  outline-offset: -7px;
+  border-radius: 50%;
+}
+.priceTrack input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--purple);
+  outline-offset: -7px;
+  border-radius: 50%;
+}
+.results .range {
+  font-variant-numeric: tabular-nums;
+}
+.brandSearch {
+  position: relative;
+}
+.brandSearch svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.filter .brandSearch input {
+  padding-inline-start: 38px;
+}
+.filter .brandFacet select {
+  padding: 0;
+  overflow-y: auto;
+  border-color: var(--line);
+}
+.brandFacet option {
+  padding-inline: 12px;
+  height: 44px;
+  line-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.brandFacet option::before {
+  content: "";
+  border: 1px solid var(--muted);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.brandFacet option:checked {
+  color: var(--purple);
+  background: var(--soft);
+  font-weight: 600;
+}
+.brandFacet option:checked::before {
+  border-color: currentColor;
+  background: radial-gradient(circle, currentColor 4px, transparent 5px);
+}
+.ratingFacet label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  font-size: 13px;
+}
+.filter .ratingFacet input {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0 -10px;
+  accent-color: var(--purple);
+  cursor: pointer;
+  appearance: none;
+  border: none;
+  background: radial-gradient(
+    circle,
+    white 6px,
+    var(--muted) 7px 8px,
+    transparent 9px
+  );
+}
+.filter .ratingFacet input:checked {
+  background: radial-gradient(
+    circle,
+    var(--purple) 4px,
+    white 5px 6px,
+    var(--purple) 7px 8px,
+    transparent 9px
+  );
+}
+.ratingFacet input:checked ~ span {
+  color: var(--purple);
+  font-weight: 600;
+}
+.ratingFacet .stars {
+  background-image: linear-gradient(var(--ink), var(--ink));
+  background-repeat: no-repeat;
+  background-color: var(--line);
+  font:
+    17px Arial,
+    sans-serif;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.facetCount {
+  margin-inline-start: auto;
+  border-radius: 8px;
+  padding: 1px 9px;
+  background: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+@media (forced-colors: active) {
+  .filter .ratingFacet input,
+  .filter .priceTrack input {
+    appearance: auto;
+  }
+  .ratingFacet .stars {
+    display: none;
+  }
+}
+.appliedFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: -8px 20px;
+}
+.appliedFilters a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.appliedFilters svg {
+  flex: none;
+  color: var(--purple);
+}
+.appliedFilters a:hover {
+  border-color: var(--purple);
+  background: var(--soft);
+}
+@media (max-width: 860px) {
+  .results .filter > label,
+  .results .filter .primary,
+  .results .filter [role="alert"] {
+    grid-column: 1 / -1;
+  }
+  .priceBars {
+    height: 44px;
+  }
+}
+.features .featureAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--purple);
+  color: white;
+  font-size: 14px;
+  font-weight: 550;
+  padding: 8px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  margin-top: 16px;
+}
+[dir="ltr"] .featureAction svg {
+  transform: rotate(180deg);
+}
+.features a:hover .featureAction,
+.features a:focus-visible .featureAction {
+  background: #45236f;
+}
+.features a:nth-child(-n + 2) {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+}
+@media (min-width: 681px) {
+  .features a:nth-child(-n + 2) h2 {
+    font-size: clamp(18px, 2.4vw, 36px);
+  }
+  .features a:nth-child(2) {
+    justify-content: center;
+    padding-inline-end: 55%;
+  }
+  .features a:first-child img {
+    height: 54%;
+  }
+}
+@media (max-width: 860px) {
+  .features .featureAction {
+    font-size: 12px;
+    padding: 6px 10px;
+    margin-top: 8px;
+  }
+}
+@media (max-width: 680px) {
+  .features a:nth-child(-n + 2) {
+    padding-block-end: 0;
+    aspect-ratio: auto;
+    min-height: 65vw;
+  }
+  .features a:nth-child(-n + 2) img {
+    order: 1;
+    position: static;
+    width: 100%;
+    height: 30vw;
+    max-width: 100%;
+    margin-block-start: auto;
+    padding-top: 8px;
+    object-fit: contain;
+    object-position: bottom;
+  }
+}
