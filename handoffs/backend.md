@@ -3,11 +3,42 @@
 - Status: active, reporting to the Head
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
-- Base: `28add0e8` including main at `5f478e3`.
-- Updated: 2026-12-12 20:06 Asia/Amman
-- Scope: A3 and E5 reference integration, A4 portable projection, this handoff and the local test plan. No persistent tables or live services.
+- E6 base: `dd92ead`, including main at `5f478e3`.
+- Updated: 2026-12-12 20:43 Asia/Amman
+- Scope: E6 database proof in an isolated fixture. Earlier A3, A4 and E5 results follow.
 
 ## Current status
+
+E6 checked locally. The [dated migration](../db/migrations/2026-12-12-merchant-boundaries.sql) and [integration runner](../tests/e6/run.mjs) landed at `80f8033`. The reviewed code candidate is `e6a2a9eb8d5056d0b46f4c0f13bf76af964e53f3`. Use that final revision for testing. No migration was installed outside the disposable fixture.
+
+### Repeat E6
+
+Run from this checkout with Node 24, an already running local Windows Docker Desktop Linux engine and the cached `postgres:17.12-bookworm` image. No application or shared database is needed.
+
+```powershell
+node tests/e6/run.mjs
+if ($LASTEXITCODE) { throw 'E6 failed' }
+node --test
+node --test .claude/skills/track-board/scripts/build.test.js
+git diff --check dd92ead HEAD
+```
+
+Expect exit zero and `E6 finished`. The runner refuses a different engine endpoint, disables pulls and networking, mounts no host files or persistent volumes and sends SQL by stdin. The container uses a read-only root and memory storage. Its PostgreSQL process accepts local sockets only. The fixture commits synthetic state and reconnects twice to prove publication and revocation across transactions. The container and data disappear on exit. Do not run the SQL manually against a shared database.
+
+### What the database enforces
+
+- Seven tables use row-level security. Application roles cannot read identity mappings, membership grants or the underlying store table. Guest reads use a security-barrier view selecting published products of active stores and deriving the public image from the slug. Costs, private notes and storage keys stay inaccessible.
+- The selected merchant is a transaction-local filter. Database `session_user` supplies identity through the protected mapping. Membership and exact permissions are checked per merchant. Direct product writes are denied. `souqak.publish_product(id)` performs a single draft transition under a non-owner writer subject to RLS. Publishing alone grants no draft read.
+- A document has exactly one same-merchant parent, enforced by a check and composite foreign keys. File visibility requires the corresponding parent and file permissions. Investor access exposes only a scoped order count.
+- The migration expects dedicated, unprivileged `sq_guest`, `sq_member` and `sq_publish` NOLOGIN roles. Only the migration owner may assume the writer role. The runner creates synthetic roles inside the isolated test cluster. No deployment, provisioning or shared role change is authorized.
+
+### Evidence and limits
+
+Database supplied constraints at `ac1971c`, Permissions supplied product cases at `7733853`, and Integrations supplied private record cases at `e9c3049`. Backend ran and extended those checks. Independent API review identified a publish-only issue, cross-kind grant coverage and product ID validation. All three were addressed. The reviewer found no remaining blockers on the final code in a static recheck. Backend verified the SQL in fresh PostgreSQL 17.12 clusters. All 13 in-memory policy regressions failed as expected. The separate Node suites passed 79 and 4 tests.
+
+This proves SQL behavior under synthetic session identities. It does not verify Better Auth, a pooled connection identity bridge, storage delivery, real accounts, production concurrency or deployment. A shared database login cannot identify individual users under this design. Resolve that trusted identity boundary before application integration.
+
+## Earlier reference work
 
 Verified the owner's 2026-12-12 decision directly. Guests may browse and search published products from active stores only. The same visibility applies to detail. Drafts, private data and writes remain restricted. The Head owns project rule changes.
 
@@ -84,15 +115,4 @@ for (const p of entries) {
 if ($LASTEXITCODE) { throw 'Catalog verification failed' }
 ```
 
-Run these separate checks from the backend checkout root with Node 24 and the existing local database container. The SQL uses a local socket, temporary objects and an explicit rollback.
-
-```powershell
-node --test
-node --test .claude/skills/track-board/scripts/build.test.js
-$docker = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe'
-if ((& $docker context inspect desktop-linux --format '{{.Endpoints.docker.Host}}') -ne 'npipe:////./pipe/dockerDesktopLinuxEngine') {throw 'Local engine required'}
-Get-Content -Raw -LiteralPath .\tests\merchant-policy.sql | & $docker --context desktop-linux exec -i souqak-local-database-1 psql -X -w -h /var/run/postgresql -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -f -
-if ($LASTEXITCODE) {throw 'SQL policy test failed'}
-```
-
-These checks exercise in-process authorization and temporary query predicates. Persistent constraints, row-level security, real authentication, file delivery and deployment remain untested. No permissions or accounts changed. Frontend and Quality own integrated build, HTTP and screen checks following [the UI guide](../docs/UI-SKILLS.md).
+The earlier E5 checks exercised in-process authorization and temporary query predicates. Use the isolated E6 runner above for database evidence. Frontend and Quality own integrated build, HTTP and screen checks following [the UI guide](../docs/UI-SKILLS.md).
