@@ -4,10 +4,39 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-12 20:43 Asia/Amman
-- Scope: E6 database proof in an isolated fixture. Earlier A3, A4 and E5 results follow.
+- Updated: 2026-12-12 20:58 Asia/Amman
+- Scope: E7 data contract, a separate local dashboard adapter and the isolated E6 proof.
 
 ## Current status
+
+### Portable dashboard adapter
+
+Frontend received `ac2c032` with [dashboard-policy.ts](../lib/dashboard-policy.ts) and two test files. It uses the unchanged merchant, membership and storage modules from `dd92ead` and the catalog from `0b1af4b`. The Permissions officer supplied negative tests at `b3ff957`.
+
+The server creates one fixture per isolated test session with an eligible synthetic draft. Keep that object private and resolve it on the server. Input selects an exact command only. The fixed membership covers four local examples. It cannot be selected by browser-supplied role, merchant, identity or permission fields. Only the vendor draft can change. File commands must match the known order/document or request/attachment pair and only return an ID. Investor gets a count. Frontend owns browser binding and session lifetime. The adapter contains no real sign-in, database access, downloads or route.
+
+Owner decisions at positions 863 and 876 were verified directly. Four first screens were selected for local development. No visual implementation or frame comparison here. Frontend and Quality follow the [UI guide](../docs/UI-SKILLS.md) for Figma evidence and screen acceptance. Applied the five-file guidance patch `af322ea` as `1af980a`.
+
+### E7 contract
+
+Use `0c3b666` then `4cc0511` for [the typed adapter](../lib/database-contract.ts) and [unit tests](../tests/e7/adapter.test.ts). The separate integration checks at `987a2ab` and `a963406` reuse the [isolated E6 runner](../tests/e6/fixture.mjs). These changes are local to this coordination branch.
+
+- `publicCatalogSql` reads only the guest view. It returns bigint and numeric values as text. `catalogEntries` rejects unsafe integers, ratings that cannot round-trip through the storefront number format, extra columns, malformed fields and mismatched image paths. Use only server-sourced view rows. Never pass client input or raw product records to this adapter.
+- The view has no display rank. Supply a trusted public slug sequence to preserve the existing storefront order and ties. Otherwise the query returns slug order. For these fixtures `store_label` carries the storefront store slug. Arabic and English category and store names come from the pinned storefront label module.
+- `merchantSql` provides prepared statements for owned catalog read and publication, order status, scoped order count and request status. Bind the ID to `$1` in an existing trusted transaction. `merchantResult` maps the corresponding rows. Neither function authenticates a caller. SQL exposes document IDs only. Tests verify known parent links as the fixture owner and compare authorized IDs separately. Generic parent lookup and file delivery are outside this mapping.
+- The [E7 run](../tests/e7/run.mjs) reads five pure modules from local Git revision `0b1af4b3557bb1a0a728039e606897c136dd83ab` in memory. It loads 22 synthetic records into an isolated database, confirms 19 visible products and checks 108 query comparisons including bilingual search, filters, detail, sorting, hidden names and counts. It compares raw and mapped merchant results with the policy examples, including publication, cross-merchant denial, per-role grants and revocation after reconnect.
+- Independent review of `987a2ab` found raw denial shapes and default order were insufficiently checked. Added direct checks of every raw private result, original ordering, separate identities and database numeric boundaries. The independent static recheck found no blockers on `a9634060667ae60e771ca1f8aac983a713a9bb62`. The storefront, real identity provider and persistent database are not connected to this adapter.
+
+Run from this repository with Node 24.10, the pinned Git objects and the same local Docker prerequisites as E6.
+
+```powershell
+node --test tests/dashboard*.test.ts tests/merchant.test.ts tests/membership.test.ts tests/storage.test.ts
+node --test tests/e7/adapter.test.ts
+node tests/e7/run.mjs
+if ($LASTEXITCODE) { throw 'E7 failed' }
+```
+
+### E6 database proof
 
 E6 checked locally. The [dated migration](../db/migrations/2026-12-12-merchant-boundaries.sql) and [integration runner](../tests/e6/run.mjs) landed at `80f8033`. The reviewed code candidate is `e6a2a9eb8d5056d0b46f4c0f13bf76af964e53f3`. Use that final revision for testing. No migration was installed outside the disposable fixture.
 
