@@ -12,6 +12,9 @@ try {
         $failures += 'Missing verified before, updated and restored quantities.'
     }
 
+    if ($check -notcontains 'PostgreSQL SCRAM authentication verified from a separate client.') {
+        $failures += 'Local trust can hide an invalid credential. Require authenticated network access.'
+    }
     $docker = Get-Command docker.exe -ErrorAction SilentlyContinue
     if ($docker) { $docker = $docker.Source }
     else { $docker = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\resources\bin\docker.exe' }

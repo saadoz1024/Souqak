@@ -46,6 +46,7 @@ try {
         'check' {
             # Check a savepoint inside a transaction so even a failed check leaves no changes.
             $query = @'
+SELECT system_user, inet_client_addr() <> inet_server_addr();
 BEGIN;
 CREATE TEMP TABLE probe (stock integer);
 INSERT INTO probe VALUES (4);
@@ -57,9 +58,15 @@ ROLLBACK TO SAVEPOINT before_update;
 SELECT stock FROM probe;
 ROLLBACK;
 '@
-            $command = 'export PGPASSWORD=$(cat /run/secrets/db_password); exec psql -X -h 127.0.0.1 -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq'
-            $result = $query | & $docker @compose exec -T database sh -ec $command
-            if ($LASTEXITCODE -ne 0 -or ($result -join ',') -ne 'souqak_dev|4,3,4') {
+            # A local connection inside the server can silently use trust authentication.
+            Invoke-SouqakCompose exec -T database sh -ec 'test -r /run/secrets/db_password && test -s /run/secrets/db_password'
+            $command = 'password=$(cat /run/secrets/db_password); test -n "$password"; export PGPASSWORD=$password; exec psql -w -X -h database -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq'
+            $result = $query | & $docker @compose run --rm --no-deps -T --entrypoint sh database -ec $command
+            if ($LASTEXITCODE -ne 0 -or $result[0] -ne 'scram-sha-256:souqak_local|t') {
+                throw 'Expected password authentication from a separate PostgreSQL client.'
+            }
+            Write-Output 'PostgreSQL SCRAM authentication verified from a separate client.'
+            if (($result[1..3] -join ',') -ne 'souqak_dev|4,3,4' -or $result.Count -ne 4) {
                 throw 'Database check failed. Expected stock to change from 4 to 3 and return to 4.'
             }
             Write-Output 'Stock before update, after update, after rollback: 4, 3, 4'

@@ -41,3 +41,7 @@ This setup worktree owns the local check, its regression checks, README, secrets
 - This machine has a working setup. A second clean Windows installation and hosted services have not been tested.
 - Use the revised branch helper for local services. Earlier coordination branches still reference the old database configuration. Refresh from the reviewed setup before using their startup helpers.
 - The next project decision is the first screen journey. See [the infrastructure map](../docs/INFRASTRUCTURE.md) for the proposed order.
+
+## Independent review follow-up
+
+The review of 4020d93 found no PR blockers. It identified a local trust connection that could bypass password validation. The revised check requires a readable nonempty secret, connects from a temporary client on the Compose network and verifies SCRAM authentication and distinct network addresses before accepting the results. The public-facing planning snapshot in the private repository omits all session links. The actual session roster stays with the Head. Local Markdown links were checked after correcting the imported rules index. Recheck the final commit before merging.

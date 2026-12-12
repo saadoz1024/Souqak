@@ -14,6 +14,8 @@ Start Docker Desktop. Confirm the Linux engine is running and ports 55432, 11025
 .\tools\local.tests.ps1
 ```
 
+The check starts a short-lived PostgreSQL client on the local Compose network, confirms password authentication and verifies a rollback. The temporary client exits after the check.
+
 Use `.\tools\local.ps1 status` to see container health and `.\tools\local.ps1 stop` to stop the services without removing the database volume. After rebooting, run the start command again when needed.
 
 - PostgreSQL listens on `127.0.0.1:55432`. The database is `souqak_dev`. The setup account `souqak_local` is for local administration only. Give the application a separate restricted role when implementing the schema.
