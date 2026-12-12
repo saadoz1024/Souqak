@@ -1,0 +1,34 @@
+# Local input from the owner
+/Project Rules Kit/
+/*.png
+*.postman_collection
+*.postman_collection.json
+*.postman_environment.json
+*.fig
+
+# Per-machine state and credentials
+.worktrees/
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.pfx
+*.p12
+*.local.json
+**/secrets/
+.gcloud/
+*.sql.gz
+*.dump
+
+# Generated content
+node_modules/
+.next/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db
