@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { execute } from "../lib/merchant.ts";
 import { publicCatalog } from "../lib/catalog.ts";
+import { handleCatalog } from "../lib/catalog-handler.ts";
 
 const session = { userId: "user-a", merchantId: "merchant-a" };
 const other = { ...session, merchantId: "merchant-b" };
@@ -135,4 +136,27 @@ test("ambiguous product IDs do not let array order determine ownership", () => {
   data.products[1].id = "p1";
   assert.equal(execute(data, session, { action: publish, id: "p1" }), null);
   assert.deepEqual(data.products.map(row => row.published), [false, false]);
+});
+
+test("publication changes guest search and detail together without exposing the source record", async () => {
+  const data = fixtures(publish);
+  const command = { action: publish, id: "p1" };
+  const get = (path: string) => handleCatalog(new Request("https://example.invalid/catalog" + path), data.products);
+  const search = async () => get("?q=cup").json();
+  assert.equal(execute(data, null, command), null);
+  assert.equal(execute(data, other, command), null);
+  assert.deepEqual(await search(), { count: 0, products: [] });
+  assert.equal(get("/cup").status, 404);
+  assert.deepEqual(execute(data, session, command), { id: "p1", published: true });
+  const { count, products } = await search();
+  assert.equal(count, 1);
+  assert.equal(products.length, 1);
+  assert.equal(products[0].slug, "cup");
+  for (const key of ["id", "merchantId", "costHalalas", "published", "activeStore"]) {
+    assert.equal(Object.hasOwn(products[0], key), false, key);
+  }
+  assert.deepEqual(await get("/cup").json(), { product: products[0] });
+  data.products[0].activeStore = false;
+  assert.deepEqual(await search(), { count: 0, products: [] });
+  assert.equal(get("/cup").status, 404);
 });
