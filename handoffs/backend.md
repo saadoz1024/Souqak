@@ -4,10 +4,22 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-12 20:58 Asia/Amman
+- Updated: 2026-12-12 21:41 Asia/Amman
 - Scope: E7 data contract, a separate local dashboard adapter and the isolated E6 proof.
 
 ## Current status
+
+### E7 storefront recheck
+
+Backend checked `8b56740a1df53ba7836b52bd0529eed0731026f2` in the isolated database harness. The first rating assertion failed against the previous revision because that query ignored minimum ratings. Independent API review found no blockers on `8446b867dcde2eef07f3ad27d5d210782e8c8d45`. Follow-up `c228957c369d30eae13e2d1c75f89405febc5d16` adds explicit mixed-price sequences in both directions around equal prices.
+
+- The SQL view yielded 19 of 22 records. The 134 comparisons run the pinned storefront query on the original fixtures and mapped SQL rows. Additional assertions exercise the three facet exclusions, hidden brands, invalid bounds, tied ordering and duplicate behavior. Search and sorting run in TypeScript. Merchandising rank still comes from the trusted public list.
+- Exact brand filters differ from free text. Searching for `stud` also finds “studying” in a description. Arabic and Persian price digits and the Arabic decimal separator work. Rating parameters use the five canonical decimal strings. The searchable brand widget and the chart were outside this data check.
+- [SQL uniqueness checks](../tests/e7/duplicates.sql) reject duplicate slugs even for drafts and inactive stores. The array projection rejects all visible duplicates while ignoring hidden copies. A new listing must reserve an unused slug across the entire catalog.
+- Separate in-memory E1 check using the unchanged policy at `af51fd4` with a synthetic cup and the pinned query yielded 20 products for the publishing fixture and 19 for another fixture and a guest. Seven name, brand, detail, category, store and price lookups were isolated. No browser, preview or build was started. This does not prove cookie isolation or acceptance of the combined UI.
+- Frontend owns the browser integration. Use the same server fixture for initial rendering and GET, fresh combined entries per request, no shared mutations and no cached private responses. The API-only cookie path in `af51fd4` cannot reach page requests. The two original snapshots lack bilingual store/category entries for the proposed `clay-house` and `kitchenware` keys. Frontend confirmed the scoped label and cookie changes are planned.
+
+Owner decisions at 863, 876, 1186 and 1288 were verified directly. The current decision places all 15 permanent officers on Medium. This supersedes the earlier instruction to leave their settings unchanged. No session settings changed here.
 
 ### Portable dashboard adapter
 
@@ -24,7 +36,7 @@ Use `0c3b666` then `4cc0511` for [the typed adapter](../lib/database-contract.ts
 - `publicCatalogSql` reads only the guest view. It returns bigint and numeric values as text. `catalogEntries` rejects unsafe integers, ratings that cannot round-trip through the storefront number format, extra columns, malformed fields and mismatched image paths. Use only server-sourced view rows. Never pass client input or raw product records to this adapter.
 - The view has no display rank. Supply a trusted public slug sequence to preserve the existing storefront order and ties. Otherwise the query returns slug order. For these fixtures `store_label` carries the storefront store slug. Arabic and English category and store names come from the pinned storefront label module.
 - `merchantSql` provides prepared statements for owned catalog read and publication, order status, scoped order count and request status. Bind the ID to `$1` in an existing trusted transaction. `merchantResult` maps the corresponding rows. Neither function authenticates a caller. SQL exposes document IDs only. Tests verify known parent links as the fixture owner and compare authorized IDs separately. Generic parent lookup and file delivery are outside this mapping.
-- The [E7 run](../tests/e7/run.mjs) reads five pure modules from local Git revision `0b1af4b3557bb1a0a728039e606897c136dd83ab` in memory. It loads 22 synthetic records into an isolated database, confirms 19 visible products and checks 108 query comparisons including bilingual search, filters, detail, sorting, hidden names and counts. It compares raw and mapped merchant results with the policy examples, including publication, cross-merchant denial, per-role grants and revocation after reconnect.
+- The [E7 run](../tests/e7/run.mjs) reads five pure modules from local Git objects in memory with lazy fetching disabled. The earlier `0b1af4b` baseline passed 108 comparisons. The current revision and counts are above. It compares raw and mapped merchant results with the policy examples, including publication, cross-merchant denial, per-role grants and revocation after reconnect.
 - Independent review of `987a2ab` found raw denial shapes and default order were insufficiently checked. Added direct checks of every raw private result, original ordering, separate identities and database numeric boundaries. The independent static recheck found no blockers on `a9634060667ae60e771ca1f8aac983a713a9bb62`. The storefront, real identity provider and persistent database are not connected to this adapter.
 
 Run from this repository with Node 24.10, the pinned Git objects and the same local Docker prerequisites as E6.
