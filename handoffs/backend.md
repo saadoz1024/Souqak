@@ -4,10 +4,20 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-13 00:03 Asia/Amman
-- Scope: F3 portable preview gate and session checks. Earlier database and dashboard checks follow.
+- Updated: 2026-12-13 01:16 Asia/Amman
+- Scope: Local synthetic dashboard reads, directories and store comparison. Earlier preview, database and policy checks follow.
 
 ## Current status
+
+Owner entries 2587, 2610 and 2661 verified. Head selected local synthetic implementation with separate demo-only grants. The first dashboard expansion is checked against isolated `e05090c` and `493d9fa` exports. The [feature and permission matrix](../docs/DASHBOARD-DATA.md) distinguishes available fields, navigation, protected actions and open decisions. Frontend owns the UI, shell, price interaction and filters. No deployed access, route, schema, package, browser or preview changes here.
+
+Apply only the individual patches `e437bfe` (types), `5636929` (fixtures), `52d8e2a` (server reads and tests). Frontend already integrated those as `855d6a9`, `0bdf453` and `b0284b6`. Do not reapply. The resulting dashboard policy blob is `0fa6985416127549dbf38a3f0193f99ff4c0f881`. The optional `f734141` public filter and original dashboard summaries stay separate. Never take a whole branch snapshot or the range across that patch.
+
+Database supplied Vendor and Supplier records at `4eaf13f`, Integrations supplied Investor and Factory records at `08a723b`, API supplied listed suppliers at `ca07ae1`, and Permissions supplied denial tests at `d884a10`. Backend ran failing tests before implementation. Permissions found no blocker on the scoped read code. Infrastructure independently verified the combined files, 118/118 tests on the local base and 119/119 on the gated base. The four-role synthetic principal has separate demo grants. Distinct real user sign-ins remain untested.
+
+For later intake only, apply `575b755` and `dab06ca` in order over the three portable patches. The [follow-up types](../lib/demo-discovery-contract.ts) cover six listed factories for Supplier and eight authorized comparison stores for Investor. Database supplied synthetic profiles at `ebc3ab8`, Integrations supplied samples at `6f218bc` and Permissions supplied denial tests at `61b35ca`. API reviewed the second delta independently and found no blocker. The comparison history begins on 2026-08-15 and ends on 2026-12-13. Seven stores have full coverage and one is unavailable across all four periods. At 30 days one fully covered store has zero orders.
+
+Fresh Node 24 checks passed with the second set on both isolated exports, 128/128 local and 129/129 gated. Run `node --test tests/*.test.ts` on each or `node --test tests/demo-*.test.ts` for the 22 demo cases. The coordination checkout passed strict TypeScript and 143 tests including the E7 and track-board suites. No listener, browser, build or live database is needed for these checks. The follow-up has no UI verification here. Frontend is checking stale Vendor tabs after publication and mobile price selection on the first build. Keep those integration checks separate from server contract acceptance.
 
 ### F3 portable delivery
 
