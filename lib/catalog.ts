@@ -43,12 +43,11 @@ function isTranslation(value: Text): boolean {
   return hasDataFields(value, ["ar", "en"]) && isText(value.ar) && isText(value.en);
 }
 
-function isPublicEntry(entry: Entry): boolean {
+export function isProduct(entry: Product): boolean {
   return hasDataFields(entry, [
-    "published", "activeStore", "slug", "name", "description", "category",
+    "slug", "name", "description", "category",
     "brand", "priceHalalas", "originalHalalas", "image", "rating", "store",
   ]) &&
-    entry.published === true && entry.activeStore === true &&
     typeof entry.slug === "string" && slug.test(entry.slug) &&
     typeof entry.category === "string" && slug.test(entry.category) &&
     isTranslation(entry.name) && isTranslation(entry.description) &&
@@ -57,6 +56,11 @@ function isPublicEntry(entry: Entry): boolean {
     Number.isSafeInteger(entry.originalHalalas) && entry.originalHalalas >= 0 &&
     Number.isFinite(entry.rating) && entry.rating >= 0 && entry.rating <= 5 &&
     entry.image === `/design/${entry.slug}.webp`;
+}
+
+function isPublicEntry(entry: Entry): boolean {
+  return hasDataFields(entry, ["published", "activeStore"]) &&
+    entry.published === true && entry.activeStore === true && isProduct(entry);
 }
 
 /** Project server-owned entries before searching, counting, resolving detail or sending props. */
