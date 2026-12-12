@@ -35,6 +35,8 @@ The owner is the person directing the Souqak project. The owner decides product,
 
 ## Services and decisions
 
+- On 2026-12-12 the owner selected the first Vendor, Supplier, Investor and Factory screens for local development. Match the approved Souqak Figma design or demonstrate a specific improvement against it. Selection permits local implementation. Record missing frame evidence and obtain separate screen acceptance.
+- Use GPT-6.3 Astra with medium reasoning for every new short-lived task or review session. Keep permanent session settings unchanged. See [session rules](docs/SESSIONS-AND-OFFICERS.md).
 - On 2026-12-12 the owner approved guest catalog browsing and search for published products from active stores only. A matching detail view follows the same read permission. Keep drafts, private records and all writes restricted. See [catalog access](docs/CODE-APPROVAL.md#guest-catalog-access).
 - Database initialization uses a random local-only password protected by Windows DPAPI in `%LOCALAPPDATA%\Souqak\local-postgres.dpapi`. The named volume is `souqak-local_postgres_data`.
 - GitHub and Figma use individual sign-ins. Keep the source design files, Postman examples, screenshots and authentication material out of Git.

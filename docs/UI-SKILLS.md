@@ -2,6 +2,14 @@
 
 Use this guide to choose a skill for the storefront or the Vendor, Supplier, Investor and Factory dashboards. Start with [project facts](../PROJECT.md), [screen approval](SCREEN-APPROVAL.md) and the approved design. Keep the same shared components across all five surfaces. A skill cannot grant permission or settle a design conflict.
 
+## Match the design or show the improvement
+
+The owner set this direction on 2026-12-12 for all five surfaces. Reproduce the approved Souqak frame faithfully by default. Preserve the visual identity, layout, assets, typography, spacing and interactions. Improve a detail when the comparison shows a specific benefit, such as clearer Arabic text, better contrast or a control that stays reachable on a small phone.
+
+1. Compare the implementation and source at the same size, language and state. Keep private references and captures in the approved local workspace.
+2. For each intentional change, describe the original problem, show the difference and record the check that demonstrates the improvement. Route a new look or changed workflow through the screen approval process.
+3. If a frame or asset is missing, record exactly what could not be checked. Use the closest approved source for local work and leave the fidelity decision open. A passed browser test or an approved concept alone cannot establish a Figma match.
+
 ## Find and invoke a skill
 
 Use the exact name in the first column in your agent's skill picker or prompt. For example, “Use `souqak-design-sources` and `accessibility-review` to check the local search field in Arabic and English.” On hosts that support it, select the name with `$` or `/`. Command syntax varies by host.

@@ -37,6 +37,7 @@ Start small: the head and two or three officers. Add one when a job keeps coming
 6. The task thread is closed, not deleted.
 
 ## Rules
+- For any new temporary task, check or review thread, select Codex `gpt-6.3-astra` and `reasoningEffort` of `medium`. Verify the selection before assigning work. This applies to short-lived threads across all areas. Permanent officers and vice heads keep their own settings.
 - One owner per job, and one thread at a time on the same files.
 - Open a thread only for a real, separate piece of work.
 - A new officer starts by **reading and reporting only**. It becomes active after the head checks that first report.
