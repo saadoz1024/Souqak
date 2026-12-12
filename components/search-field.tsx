@@ -34,11 +34,7 @@ export function SearchField({
         type="search"
         data-testid="search"
         aria-label={ar ? "البحث" : "Search products"}
-        placeholder={
-          ar
-            ? "ابحث عن منتج أو علامة تجارية هنا"
-            : "Search for a product or brand"
-        }
+        placeholder={ar ? "ابحث عن منتج أو علامة" : "Search items or brands"}
         value={draft}
         onChange={(event) => setDraft(event.currentTarget.value)}
         onKeyDown={(event) => {

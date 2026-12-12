@@ -6,6 +6,47 @@ test.use({ reducedMotion: "reduce" });
 for (const lang of ["ar", "en"]) {
   const ar = lang === "ar";
   test(
+    "readable mobile search prompt and mixed short query " + lang,
+    async ({ page }, info) => {
+      await page.goto("/");
+      if (!ar) await page.getByTestId("language").click();
+      const form = page.getByRole("search");
+      const input = page.getByTestId("search");
+      const clear = page.getByTestId("search-clear");
+      await expect(input).toHaveAccessibleName(
+        ar ? "البحث" : "Search products",
+      );
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await form.locator("select").selectOption(ar ? "pets" : "beauty");
+        const fits = () =>
+          input.evaluate((el: HTMLInputElement) => {
+            const s = getComputedStyle(el);
+            const ctx = document.createElement("canvas").getContext("2d")!;
+            ctx.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily;
+            const space =
+              el.clientWidth -
+              parseFloat(s.paddingLeft) -
+              parseFloat(s.paddingRight);
+            return ctx.measureText(el.value || el.placeholder).width <= space;
+          });
+        expect(await fits()).toBe(true);
+        await form.screenshot({
+          path: info.outputPath("prompt-" + width + ".png"),
+        });
+        await input.fill(ar ? "Apple Watch" : "ساعة آبل");
+        expect(await fits()).toBe(true);
+        await form.screenshot({
+          path: info.outputPath("short-query-" + width + ".png"),
+        });
+        await clear.press("Enter");
+        await expect(input).toBeFocused();
+        await expect(input).toHaveValue("");
+      }
+    },
+  );
+  test(
     "clear edits the draft and Escape recovers the submitted search " + lang,
     async ({ page }) => {
       const q = ar ? "unmatched watch" : "ساعة غير متاحة";

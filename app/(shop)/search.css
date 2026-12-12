@@ -41,7 +41,8 @@ header form.search:focus-within {
   pointer-events: none;
 }
 .search .searchEntry {
-  flex: 100 0 166px;
+  /* Move the category above the field before it crowds the query and Clear. */
+  flex: 100 0 min(100%, 252px);
   display: flex;
   align-items: center;
   min-width: 0;
