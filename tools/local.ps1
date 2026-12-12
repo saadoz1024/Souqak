@@ -44,14 +44,25 @@ try {
         'start' { Invoke-SouqakCompose up -d --wait --wait-timeout 120 }
         'stop' { Invoke-SouqakCompose stop }
         'check' {
-            $savedPgPassword = $env:PGPASSWORD
-            try {
-                $env:PGPASSWORD = $env:SOUQAK_LOCAL_DB_PASSWORD
-                $query = 'BEGIN; CREATE TEMP TABLE probe (stock integer); INSERT INTO probe VALUES (4); UPDATE probe SET stock = stock - 1; SELECT current_database(), stock FROM probe; ROLLBACK;'
-                $result = $query | & $docker @compose exec -T -e PGPASSWORD database psql -X -h 127.0.0.1 -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq
-                if ($LASTEXITCODE -ne 0 -or $result -ne 'souqak_dev|3') { throw 'Database transaction failed.' }
-                Write-Output 'Database transaction and rollback passed.'
-            } finally { $env:PGPASSWORD = $savedPgPassword }
+            # Check a savepoint inside a transaction so even a failed check leaves no changes.
+            $query = @'
+BEGIN;
+CREATE TEMP TABLE probe (stock integer);
+INSERT INTO probe VALUES (4);
+SELECT current_database(), stock FROM probe;
+SAVEPOINT before_update;
+UPDATE probe SET stock = stock - 1;
+SELECT stock FROM probe;
+ROLLBACK TO SAVEPOINT before_update;
+SELECT stock FROM probe;
+ROLLBACK;
+'@
+            $command = 'export PGPASSWORD=$(cat /run/secrets/db_password); exec psql -X -h 127.0.0.1 -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq'
+            $result = $query | & $docker @compose exec -T database sh -ec $command
+            if ($LASTEXITCODE -ne 0 -or ($result -join ',') -ne 'souqak_dev|4,3,4') {
+                throw 'Database check failed. Expected stock to change from 4 to 3 and return to 4.'
+            }
+            Write-Output 'Stock before update, after update, after rollback: 4, 3, 4'
             $info = Invoke-RestMethod -Uri 'http://127.0.0.1:18025/api/v1/info' -TimeoutSec 5
             if (!$info.Version) { throw 'Mailpit API did not return a version.' }
             Write-Output "Mailpit $($info.Version) is responding."

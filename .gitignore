@@ -1,6 +1,6 @@
 # Local input from the owner
 /Project Rules Kit/
-/*.png
+*.[pP][nN][gG]
 *.postman_collection
 *.postman_collection.json
 *.postman_environment.json

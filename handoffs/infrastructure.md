@@ -12,7 +12,7 @@ Prepare the local database and mail sandbox, project rules, roster and a reprodu
 
 ## Ownership
 
-Setup owns the root documents, templates, docs, handoffs, .gitignore, local Compose manifest and tools/local.ps1 on this branch. No officers have started. No live data or external account credentials belong here.
+Setup owns the root documents, templates, docs, handoffs, .gitignore, local Compose manifest and tools/local.ps1 on this branch. No live data or external account credentials belong here.
 
 ## Approvals
 
@@ -26,4 +26,18 @@ Tested a PostgreSQL transaction with a savepoint and rollback, SMTP delivery to 
 
 ## Next step
 
-Review this branch independently before merging. GitHub returned HTTP 403 for private branch protection on the current plan. Keep the repository private and retain the review requirement. Separate officer sessions have not started.
+Review this branch independently before merging. GitHub returned HTTP 403 for private branch protection on the current plan. Keep the repository private and retain the review requirement. The Head and four vice heads have completed their initial reports.
+
+## Review follow-up
+
+This setup worktree owns the local check, its regression checks, README, secrets configuration, ignore rules and session onboarding corrections. The Head owns the separate local roster and its private links. The four vice heads finished their initial read-only reports. No application implementation or external integration has started.
+
+## Local checkpoint
+
+- The revised PowerShell check verifies the sequence 4, 3, 4 across a savepoint and rollback. It finishes with a rollback of the entire temporary transaction.
+- Nested PNG inputs are ignored by default. The roster instructions preserve assignments. The README covers workstation prerequisites. Docker uses a mounted secret for PostgreSQL.
+- Ran the regression check before and after the fix. It failed as expected before the changes and passed afterwards. A missing-credential simulation refused to start against the existing database volume.
+- Restarted the two local services. PostgreSQL retained its named volume. Mailpit received a synthetic email at the loopback endpoint. All three ports were bound to loopback.
+- This machine has a working setup. A second clean Windows installation and hosted services have not been tested.
+- Use the revised branch helper for local services. Earlier coordination branches still reference the old database configuration. Refresh from the reviewed setup before using their startup helpers.
+- The next project decision is the first screen journey. See [the infrastructure map](../docs/INFRASTRUCTURE.md) for the proposed order.

@@ -55,6 +55,6 @@ Each job keeps one file in `handoffs/`, made from `templates/HANDOFF.md`. Update
 1. Open a session and paste `templates/HEAD-BRIEF.md`.
 2. Agree the list of officers with the head.
 3. For each, open a session and paste `templates/OFFICER-BRIEF.md`, filled in.
-4. Copy `templates/ROSTER.md` to `ROSTER.md` in the main folder, and fill it in.
+4. Update the existing `ROSTER.md` in place. Only copy `templates/ROSTER.md` when no roster exists. Preserve existing assignments and never publish private session links.
 
 This works in any tool that allows several sessions. If sessions can't message each other, the owner carries short messages between them, or they read each other's handoff files.

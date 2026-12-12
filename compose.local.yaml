@@ -5,7 +5,9 @@ services:
     environment:
       POSTGRES_USER: souqak_local
       POSTGRES_DB: souqak_dev
-      POSTGRES_PASSWORD: ${SOUQAK_LOCAL_DB_PASSWORD:?Provide a local-only password}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
@@ -24,3 +26,6 @@ services:
       MP_DISABLE_VERSION_CHECK: "true"
 volumes:
   postgres_data:
+secrets:
+  db_password:
+    environment: SOUQAK_LOCAL_DB_PASSWORD
