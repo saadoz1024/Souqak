@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-12 23:58 Asia/Amman
+- Updated: 2026-12-13 00:03 Asia/Amman
 - Scope: F3 portable preview gate and session checks. Earlier database and dashboard checks follow.
 
 ## Current status
@@ -13,11 +13,13 @@
 
 Owner entries 2115, 2151 and 2184 verified directly. The Head owns access, credentials, review branch and the single authorized free test deployment. Backend performed local checks only. Preserve the running previews. No merge, spending, live data, automatic deployments or Google Cloud actions.
 
-Apply only these scoped patches in order over the screened application at `9d74d01`. Exclude the backend-only baseline `7474195`, history and handoffs. Frontend candidate `a61a935` already contains the first two patches byte-for-byte and only needs the third.
+Deployment hold pending verification of the complete client and server candidate. Apply only these scoped patches to the screened application at `9d74d01`. Exclude the backend-only baseline `7474195`, history and handoffs. Frontend candidate `a61a935` already contains the first two patches. Gated `cd5282c` includes the third. Check for existing changes before applying the remaining deltas.
 
 1. `6d55c0a97f19a97a7bfc8bdd29f51d4b89b9ba95` adds passive GET on the session route and the remaining lifetime header.
 2. `7025508b5366fccdb7c3f17dfa9615e445fdb406` adds an independent, opaque per-fixture tag. Successful GET and POST report it. A changed tag tells the UI to discard stale data. The tag never authorizes a request.
 3. `83645e8a2fd406fc6b4b23a9a2baeb80397b6135` adds [the gated launcher](../tools/render-preview.mjs), [gate tests](../tests/render-preview.test.mjs) and [production check](../tests/render-production.mjs). It updates [dashboard session handling](../lib/dashboard-server.ts) and [lifetime tests](../tests/session-lifetime.test.ts).
+4. `c44a4cd8bf3aa16e80e012f17f58323c0b8310d0` requires the previously observed `X-Session-Instance` for publication. The authenticated session must still be valid after parsing and the tag must match it before any mutation. Missing or stale tags return 403. Reads require no tag. Frontend must send the tag associated with the reviewed draft, invalidate on refusal and never replay a write. The tag alone grants no access.
+5. `2d8bcf3fa49c8111dcd686cde3327ca38140c301` changes only the gated production smoke test. Verify both drafts remain unpublished after a stale confirmation, then publish once with the correct session. A failed assertion exits nonzero even when Next handles uncaught exceptions.
 
 Use Node 24.10 or a later 24.x version. Build from screened source with `npm ci --include=dev && npm run build`. Start only with `node tools/render-preview.mjs`. Leave the existing loopback start command for local development. Use TCP health checks. No HTTP route is exempt.
 
@@ -40,7 +42,7 @@ npm run build
 node tests/render-production.mjs
 ```
 
-The 109 application tests, strict type check and production build passed with cached dependencies. Run the smoke check only in a clean local process. It uses a temporary loopback socket and random synthetic credentials. HTML, direct links, actual framework JS, images, APIs and health requests were challenged. A separate two-session check confirmed 20 products for the publisher and 19 for the other session and baseline. The Permissions officer found no blocking issue in static review. No live Render proxy, external authentication, combined UI recovery, browser behavior or deployed restart was tested here. Check the exact composed candidate and platform headers before acceptance.
+After the replacement-session fix, 110 application tests, strict type check and production build passed with cached dependencies. Run the smoke check only in a clean local process. It uses a temporary loopback socket and random synthetic credentials. HTML, direct links, actual framework JS, images, APIs and health requests were challenged. The two-session check confirmed 20 products for the publisher and 19 for the other session and baseline. The original race reproduced in both archived inputs. The fixed session tests passed 12/12 on the local input and 13/13 on the gated input. Quality independently confirmed the server correction on `cd5282c` plus the four server files. No live Render proxy, external authentication, combined UI recovery, browser behavior or deployed restart was tested here. Check the exact composed candidate and platform headers before acceptance.
 
 ### E7 storefront recheck
 
