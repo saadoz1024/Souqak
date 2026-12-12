@@ -22,7 +22,8 @@ The [Hobby workspace owner](https://render.com/docs/team-members) needs a [Git p
 | Setting | Required value |
 |---|---|
 | Node | `NODE_VERSION=24.10.0` or the reviewed 24.x patch |
-| Build | `npm ci --include=dev && npm run build` |
+| [Automatic dependency install](https://render.com/docs/environment-variables) | `SKIP_INSTALL_DEPS=true` |
+| Build | `unset SOUQAK_PREVIEW_PASSWORD && npm ci --include=dev && npm run build` |
 | Start | `node tools/render-preview.mjs` |
 | Health check | Default [TCP probe](https://render.com/docs/health-checks). Leave the HTTP path empty. |
 | Mode and origin | `SOUQAK_PREVIEW_MODE=render-free`, `SOUQAK_PREVIEW_ORIGIN=render-external` |
@@ -30,10 +31,10 @@ The [Hobby workspace owner](https://render.com/docs/team-members) needs a [Git p
 
 Use the assigned HTTPS origin only, without a path or trailing slash. The gate listens on `0.0.0.0` at the assigned port. Never substitute the local start command or expose an unguarded Next.js listener.
 
-Use Basic authentication with username `owner`. The operator supplies `SOUQAK_PREVIEW_PASSWORD` securely from 32 fresh random bytes encoded as 43 unpadded base64url characters. Keep it out of builds, source, public variables, command arguments, logs and URLs. Keep the runtime credential out of package scripts by prefixing the build command with `unset SOUQAK_PREVIEW_PASSWORD &&`. Confirm the launcher refuses missing configuration.
+Use Basic authentication with username `owner`. The operator supplies `SOUQAK_PREVIEW_PASSWORD` securely from 32 fresh random bytes encoded as 43 unpadded base64url characters. Keep it out of builds, source, public variables, command arguments, logs and URLs. The build command removes the runtime credential from the build shell before any dependency scripts run. Confirm the launcher refuses missing configuration.
 
 ## Verify and roll back
 
-Manually deploy the checked SHA and verify the running revision. Before sharing, check anonymous and wrong-password requests to pages, APIs, framework paths and assets. Require a challenge and no application content. Verify authenticated pages, rejected cross-origin writes and deliberate session re-entry without replaying writes.
+Manually deploy the checked SHA and verify the running revision. Before sharing, check anonymous and wrong-password requests to pages, APIs, framework paths and assets. Require a challenge and no application content on the assigned HTTPS host. Verify authenticated pages, rejected cross-origin writes and deliberate session re-entry without replaying writes.
 
 [Free limits](https://render.com/docs/free) include idle sleep after 15 minutes, cold starts, ephemeral storage and shared usage quotas. Sessions can disappear on restart. Keep billing and paid add-ons off. If access fails open, suspend the preview immediately. In Events, [roll back manually](https://render.com/docs/rollbacks) only to a verified gated deploy. Free retains up to two previous deploys. Recheck the origin, credential validity, gate and SHA. Leave auto-deploy off. If no safe deploy is available, keep the service suspended.
