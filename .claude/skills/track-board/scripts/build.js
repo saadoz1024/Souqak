@@ -25,7 +25,9 @@ const errors = [];
 const warn = [];
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const jsStr = (s) => JSON.stringify(String(s));
+const scriptJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
+const jsStr = s => scriptJson(String(s));
+const hasProof = value => typeof value === 'string' && value.trim().length > 0;
 
 // ---- check the plan ----
 if (!plan.title) errors.push('plan.title is missing');
@@ -51,13 +53,13 @@ const steps = (plan.steps || []).map((s, i) => {
   if (!r.title) errors.push(`${where}: no title`);
   if (!STATUSES.includes(r.status)) errors.push(`${where}: status "${r.status}" must be one of ${STATUSES.join(', ')}`);
   if (!KINDS.includes(r.kind)) errors.push(`${where}: kind "${r.kind}" must be one of ${KINDS.join(', ')}`);
-  if (r.verified === true && !r.proof) errors.push(`${where}: verified needs a proof (what was seen live, where, when)`);
+  if (r.verified === true && !hasProof(r.proof)) errors.push(`${where}: verified needs a proof (what was seen live, where, when)`);
   if (r.verified !== true && !r.check) warn.push(`${where}: no "check" (how it will be verified)`);
   if (r.order == null) r.order = i + 1;
   for (const it of r.items || []) {
     if (!it.label) errors.push(`${where}: an item has no label`);
     if (it.status && !STATUSES.includes(it.status)) errors.push(`${where}: item "${it.label}" has status "${it.status}"`);
-    if (it.verified === true && !it.proof) errors.push(`${where}: item "${it.label}" is verified without a proof`);
+    if (it.verified === true && !hasProof(it.proof)) errors.push(`${where}: item "${it.label}" is verified without a proof`);
   }
   return r;
 });
@@ -104,7 +106,7 @@ const phasesHtml = plan.phases.map((p) => {
       <span class="gt-node dash-skeleton" data-draw="node-${esc(p.id)}" aria-hidden="true"></span>
       <div class="gt-phase-body">
         <h2 class="gt-h2" id="h-${esc(p.id)}">${esc(p.title)}</h2>
-${p.sub ? `        <p class="gt-phase-sub">${esc(p.sub)}</p>\n` : ''}        <p class="gt-progress dash-skeleton" data-draw="prog-${esc(p.id)}">—</p>
+${p.sub ? `        <p class="gt-phase-sub">${esc(p.sub)}</p>\n` : ''}        <p class="gt-progress dash-skeleton" data-draw="prog-${esc(p.id)}"></p>
         <ol class="gt-steps dash-skeleton" data-draw="steps-${esc(p.id)}" data-source="steps"></ol>
       </div>
     </li>`;
@@ -121,7 +123,7 @@ const fill = {
   '{{FOOT}}': esc(foot),
   '{{SUBMIT_LABEL_JS}}': jsStr(submitLabel),
   '{{PHASE_IDS_JS}}': JSON.stringify(plan.phases.map((p) => p.id)),
-  '{{PHASE_LABELS_JS}}': JSON.stringify(labels),
+  '{{PHASE_LABELS_JS}}': scriptJson(labels),
   '{{SUMMARY_SUBMIT_JS}}': jsStr(` steps go to ${platform}, and `),
   '{{PROG_SUBMIT_JS}}': jsStr(` to submit to ${platform}`)
 };

@@ -5,6 +5,8 @@ description: Build a live track board for any multi-step project or platform con
 
 # Track board
 
+For Souqak, use this repository's copy only. Work locally until the owner explicitly approves a specific upload through the Head. Keep session links, credentials, source designs and customer data out of the board. Officers and task sessions report to their vice head, who reports to the Head. Only the Head asks the owner for decisions.
+
 A track board is a live plan page the project owner keeps open while one or more sessions work. Each step is a row in the artifact's store, so when a session finishes or verifies a step, the page changes without republishing. "The owner" below means the person who gives the yes in this project.
 
 What the page shows, top to bottom:
@@ -65,6 +67,8 @@ node scripts/build.js <path to plan.json> <output folder>
 It checks the plan, fills [assets/board.template.html](assets/board.template.html), and writes one JSON file per store document plus `batch-1.json`, `batch-2.json`… of at most 50 writes each. Fix any problem it prints and run it again.
 
 ### 4. Create the board and fill it
+
+Before either hosted workflow below, confirm the owner's explicit approval for the destination and content. Without it, keep the generated files local and preview the page with a local adapter for the dashboard data. Never send a plan to another account or publish it to obtain a preview.
 
 The page lives in the artifact's store, so never publish `index.html` as a normal file. Use whichever tools this session has, and follow the type's own instructions if they differ from these steps.
 
