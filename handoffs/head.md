@@ -1,6 +1,6 @@
 # Head coordination
 
-Updated 2026-12-12, 19:19 Asia/Amman. Local only. Keep this branch and its private session links off remotes.
+Updated 2026-12-12, 19:44 Asia/Amman. Local only. Keep this branch and its private session links off remotes.
 
 ## Head
 
@@ -8,11 +8,21 @@ Active on `docs/head-coordination` in worktree `docs-head-coordination-a198912fe
 
 On 2026-12-12 at 19:14 Asia/Amman the owner directly activated all four vice heads, requested all 15 permanent officers and authorized the local build. The Head verified the original owner message in T3. This replaces the initial read-only scope and the reading status in the shared planning snapshot.
 
-Only the Head raises necessary questions and decisions with the owner, exclusively in this Head coordination thread. Officers route issues through their vice head. The Head consolidates unresolved decisions and gives a recommendation. The owner retains final authority.
+Only the Head raises necessary questions and decisions with the owner, exclusively in this Head coordination thread. Officers and task sessions work in parallel and report to their assigned vice head. Each vice head checks the results and reports to the Head. The owner retains final authority.
+
+## Project board
+
+On 2026-12-12 the owner authorized the project skill PR and worktree updates. Independent review found two blockers, then approved the fixes at `3aa4a94`. [PR #2](https://github.com/saadoz1024/Souqak/pull/2) merged to main as `5f478e3`. The setup coordinator preserved the seven original files before updating the primary checkout. The Head independently matched every backup file to `c1ab0f9`.
+
+The Head checked ancestry, identical skill trees, whitespace and four passing regression tests each on main, Head, four vice heads and all 15 officer branches. All 84 test executions passed. The [local board](../docs/track-board/Souqak.html) and [track log](../docs/SOUQAK-TRACK.md) stay private. No external artifact service was connected.
 
 ## Local build
 
-The setup coordinator opened the 15 officer sessions, routes assignments and integrates the first storefront. The Head coordinates reviews and owner decisions.
+The setup coordinator opened the 15 officer sessions and integrates the first storefront under Frontend. Infrastructure coordinates primary checkout tasks. The Head coordinates reviews and owner decisions.
+
+The [local storefront](http://127.0.0.1:3000) runs from `feat/storefront` in `.worktrees/storefront`. Code revision `792c281` passed the production build, 11 unit tests and 30 Chrome tests. The subsequent `a0e2546` update changes only the plan and handoffs. The Head opened the Arabic journey and verified the displayed price and restored search results. Frontend and Quality confirmed the local demo has no remaining material blockers.
+
+Next, check visual differences with the remaining Figma references and complete accessibility and screen-state review. The Figma limit constrained comparisons. Alexandria substitutes for the original font. English and phone layouts are adaptations. The footer, filters and gallery are simplified. Product variants and full information tabs remain open. Sequential two-tab interactions passed. Simultaneous writes are unverified. No screen approval, application push or deployment occurred.
 
 Follow the Figma Website UI reference for an Arabic RTL storefront with English LTR. Cover home, search, categories, filters and product details. Use synthetic data only. Check phone, desktop, keyboard navigation, loading, empty results and errors in both languages. Screen review and acceptance remain separate.
 

@@ -12,4 +12,4 @@ One file per job, made from `../templates/HANDOFF.md`. Check this list before st
 | [15 permanent officers](head.md#officer-reports) | Active within scope | Available for assignments routed by the setup coordinator | 2026-12-12 |
 | [Original local infrastructure setup](infrastructure.md) | Draft PR #1, fixes in `0281fa1` | Track [final review and merge separately](head.md#setup-review) | 2026-12-12 |
 
-The [private roster](../ROSTER.md) records branches, links and dates. Route owner questions only through the Head. The [Head handoff](head.md) preserves the four vice head and 15 officer reports.
+The [private roster](../ROSTER.md) records branches, links and dates. Officers and task sessions report through their vice heads. Only the Head asks the owner for decisions. The [Head handoff](head.md) preserves the first reports. The [project track log](../docs/SOUQAK-TRACK.md) records current evidence and board responsibilities.

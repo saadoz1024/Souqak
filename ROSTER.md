@@ -4,7 +4,9 @@ The project owner makes final decisions. The head coordinates four vice heads. V
 
 **Local only.** Keep this roster and private session links off remotes. On 2026-12-12 the owner activated all four vice heads, requested all 15 permanent officers and authorized the local build. The Head verified and activated all 15 officers on the same date. Active means available for assignments within the listed role. The setup coordinator routes work as needed.
 
-**Owner decisions.** Officers raise issues through their vice head. Only the Head brings necessary questions or decisions to the owner, exclusively in the Head coordination thread. See the [current scope](handoffs/head.md#local-build).
+**Owner decisions.** Officers and task sessions report to their area’s vice head. Vice heads report to the Head. Only the Head brings necessary questions or decisions to the owner, exclusively in the Head coordination thread. See the [current scope](handoffs/head.md#local-build) and [board assignments](docs/SOUQAK-TRACK.md#sessions).
+
+On 2026-12-12 all four vice heads and 15 officers incorporated main at `5f478e3`. Use only the [Souqak project skill](.claude/skills/track-board/SKILL.md) for board work. The private board stays on the Head branch.
 
 | Area | Job | Handoff | Mode | Session and branch | Since |
 |---|---|---|---|---|---|

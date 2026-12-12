@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Souqak project board</title>
+<style>:root {
+  color-scheme: light dark;
+  --font-anthropic-sans: var(--font-sans, 'Segoe UI', system-ui, sans-serif);
+  --font-anthropic-serif: Georgia, Cambria, serif;
+  --color-fg: var(--foreground, light-dark(#162836, #e6edf7));
+  --color-fg-muted: light-dark(#465768, #b8c7d8);
+  --color-panel: var(--card, light-dark(#fff, #172333));
+  --color-border-line: light-dark(#bccad6, #516378);
+  --color-ok: light-dark(#116552, #89e7c1);
+  --color-warn: light-dark(#905100, #ffcb7b);
+  --color-bad: light-dark(#a02735, #ffa9ab);
+  --cds-font-size-title: clamp(1.8rem, 4vw, 2.65rem);
+  --cds-font-size-heading: clamp(1.15rem, 2vw, 1.4rem);
+  --cds-font-size-body: 1rem;
+  --cds-font-size-caption: 0.875rem;
+  --cds-font-weight-medium: 600;
+  --cds-gap-lg: 1.75rem;
+  --cds-gap-md: 1rem;
+  --cds-gap-sm: 0.75rem;
+  --cds-gap-xs: 0.5rem;
+  --cds-pad-sm: 0.75rem;
+  --cds-pad-md: 1rem;
+  --cds-pad-lg: 1.25rem;
+  --cds-radius: 0.7rem;
+  --cds-dur-slow: 0.18s;
+  --cds-ease-out: ease-out;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  line-height: 1.5;
+}
+.local-board body {
+  background: light-dark(#fff, #101820);
+  padding-inline: clamp(0.75rem, 3vw, 2rem);
+}
+main {
+  max-width: 64rem;
+  margin: 1.25rem auto 3rem;
+}
+main .gt {
+  --gt-blue: light-dark(#0754b5, #99c7ff);
+  grid-template-columns: minmax(0, 1fr);
+}
+.gt :is(.gt-tree, .gt-steps, .gt-filter, .gt-tools, .gt-flow, .gt-more) {
+  min-width: 0;
+}
+.gt .gt-h1 {
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+.gt .gt-lead {
+  margin-top: 0.7rem;
+  text-wrap: pretty;
+}
+.gt .gt-filter label {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  border-color: var(--color-fg-muted);
+}
+.gt .gt-filter input:checked + label {
+  background: var(--color-fg);
+  color: var(--color-panel);
+}
+.gt .gt-filter label:hover {
+  border-color: var(--gt-blue);
+  text-decoration: underline;
+}
+.gt .gt-step {
+  background: color-mix(in srgb, var(--gt-c) 4%, var(--color-panel));
+}
+.gt .gt-step.gt-focus {
+  background: color-mix(in srgb, var(--gt-c) 7%, var(--color-panel));
+}
+.gt .gt-more > summary {
+  min-height: 44px;
+  padding-block: 0.7rem;
+}
+.gt .gt-more > summary:focus-visible {
+  outline: 2px solid var(--gt-blue);
+  outline-offset: 1px;
+}
+.gt .gt-tag {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gt .gt-step .gt-title {
+  flex: 1 1 60%;
+}
+.gt .gt-item {
+  border-left: 0;
+}
+.gt .gt-node.gt-done {
+  color: var(--color-panel);
+}
+.gt .gt-verify {
+  align-items: baseline;
+}
+.gt .gt-verify .gt-tick {
+  align-self: start;
+  margin-top: 3px;
+}
+.gt .gt-filter {
+  scroll-margin: 1rem;
+}
+.gt:has(#gt-f-submit:checked) .gt-phase:not(:has([data-kind='submit'])),
+.gt:has(#gt-f-decide:checked) .gt-phase:not(:has([data-kind='decide'])),
+.gt:has(#gt-f-yes:checked) .gt-phase:not(:has([data-yes='true'])),
+.gt:has(#gt-f-verified:checked) .gt-phase:not(:has([data-verified='true'])),
+.gt:has(#gt-f-todo:checked) .gt-phase:not(:has([data-kind='do']:not([data-status='done']))) {
+  display: none;
+}
+@media (max-width: 640px) {
+  .gt {
+    --cds-gap-sm: 0.55rem;
+    --cds-pad-md: 0.65rem;
+    --cds-pad-lg: 0.85rem;
+  }
+  .gt .gt-flow {
+    display: grid;
+  }
+  .gt .gt-flow .gt-arrow {
+    display: none;
+  }
+  .gt .gt-flow li {
+    padding: 0.35rem 0;
+    border: none;
+  }
+  .gt .gt-step .gt-head {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .gt .gt-step .gt-code {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .gt .gt-step > .gt-pill {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .gt .gt-step {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .gt .gt-step .gt-body {
+    grid-column: 1 / -1;
+  }
+  .gt .gt-item {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .gt .gt-item .gt-pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+</style>
+</head><body>
+<main>
+<script type="application/json" id="rows">[{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"P1","phase":"P0","order":1,"title":"Confirm the reporting chain","session":"Head","check":"Match every role to a branch and a first report.","proof":"Checked 20 distinct T3 records against Git, including six Frontend officers · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"P2","phase":"P0","order":2,"title":"Share the project board skill","session":"Infrastructure","check":"Compare the merged files with the independently reviewed change.","proof":"GitHub PR #2 merged. The tree on main at 5f478e3 matches 3aa4a94. All four Node tests passed · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:36:42Z","by":"Head","id":"P3","phase":"P0","order":3,"title":"Update every officer worktree","session":"Infrastructure","check":"Check 5f478e3 ancestry and unchanged skill files on all 15 officer branches and four vice head branches.","proof":"Checked main, Head, all four vice heads and all 15 officer checkouts. Identical skill trees and 84 passing test executions · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"P4","phase":"P0","order":4,"title":"Revise all four sections of the storefront plan","session":"Head","check":"Check each section against the current branch and test files.","proof":"Read the four revised tasks in feat/storefront at 28cd7d4 and matched them to catalog, screens, basket and browser tests · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"A1","phase":"A","order":1,"title":"Keep private products out of results","session":"Database and API","check":"Try hidden products, a disabled store and private translation fields.","proof":"Node tests on feat/storefront excluded hidden listings, inactive stores and internal fields · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"A2","phase":"A","order":2,"title":"Find products in Arabic and English","session":"API","check":"Search both languages with categories, brands and price limits.","proof":"Nine catalog and data tests passed in the storefront worktree, including both price boundaries and stable sorting · 12 Dec 2026"},{"status":"waiting","kind":"decide","verified":false,"yes":true,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"A3","phase":"A","order":3,"title":"Decide what guests may read","session":"Permissions","check":"Record the owner’s decision and test denied access to private data before opening an anonymous API.","note":"Recommend published products from active stores only. The local demo can proceed."},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"B1","phase":"B","order":1,"title":"Check the catalog images","session":"Website UI","check":"Check each referenced product image and category against the local files.","proof":"Counted 41 files in public/design. The data test confirmed the public categories, stores and linked images · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:42:08Z","by":"Head","id":"B2","phase":"B","order":2,"title":"Connect home, search and filters","session":"Website UI","check":"Search in Arabic and English. Combine filters, clear empty results and check the Back button.","items":[{"label":"Search by product name","status":"done","check":"Exercise on a phone and desktop in both languages.","verified":true,"proof":"The live Arabic search for آيفون returned the handset and cases · 12 Dec 2026"},{"label":"Narrow by category, brand and price","status":"done","check":"Exercise on a phone and desktop in both languages.","verified":true,"proof":"The phone and desktop tests retained brand and Arabic price inputs after refining the search · 12 Dec 2026"},{"label":"Clear filters and recover results","status":"done","check":"Exercise on a phone and desktop in both languages.","verified":true,"proof":"Both Chrome viewports passed recovery after a search with no matches · 12 Dec 2026"}],"proof":"Checked the production browser log at e73f001. Arabic decimals, combined filters, empty results, reset and sorting passed on phone and desktop · 12 Dec 2026","note":"Arabic decimal prices and filter persistence passed on both phone and desktop."},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:42:08Z","by":"Head","id":"B3","phase":"B","order":3,"title":"Open product details and return to results","session":"Website UI","check":"Verify product name, image and SAR price. Refresh a direct link, recover an unknown slug and return to the same filters.","proof":"Opened the Arabic site on localhost, selected the 3,899 SAR handset and used Back. Both matching results returned · 12 Dec 2026"},{"status":"in_progress","kind":"do","verified":false,"yes":false,"focus":true,"updated":"2026-12-12T16:42:08Z","by":"Head","id":"B4","phase":"B","order":4,"title":"Match layout and reading direction","session":"Design System","check":"Compare captured frames to local screens. Switch languages and reload. Check long labels, images, focus order and reduced motion.","note":"The phone text now clears the artwork. Some English and detail references still need review."},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"C1","phase":"C","order":1,"title":"Validate saved products and basket totals","session":"Website UI","check":"Run the basket tests with unknown products, duplicate favorites, invalid quantities and current prices.","proof":"Both basket tests passed locally alongside nine catalog tests. The quantity limit was 99 and totals used integer halalas · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:43:03Z","by":"Head","id":"C2","phase":"C","order":2,"title":"Keep favorites and cart changes on this device","session":"Website UI","check":"Reload after saving, removing and undoing. Block storage and check the warning. Confirm no purchase action is available.","note":"The demo stores identifiers and quantities on the device. No orders or payments.","proof":"Chrome passed reload, blocked storage, two-tab updates and Undo in both viewports at 792c281 · 12 Dec 2026"},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:43:03Z","by":"Head","id":"D1","phase":"D","order":1,"title":"Test the full journey on both screen sizes","session":"Functional testing","check":"Repeat home, results, detail, favorites and basket in each combination without console errors.","items":[{"label":"Arabic · 390 × 844","status":"done","check":"Check the production build and keep a local capture.","verified":true,"proof":"Arabic · 390 × 844 passed home, search, detail and basket checks in the Chrome production run at 792c281 · 12 Dec 2026"},{"label":"English · 390 × 844","status":"done","check":"Check the production build and keep a local capture.","verified":true,"proof":"English · 390 × 844 passed home, search, detail and basket checks in the Chrome production run at 792c281 · 12 Dec 2026"},{"label":"Arabic · 1366 × 900","status":"done","check":"Check the production build and keep a local capture.","verified":true,"proof":"Arabic · 1366 × 900 passed home, search, detail and basket checks in the Chrome production run at 792c281 · 12 Dec 2026"},{"label":"English · 1366 × 900","status":"done","check":"Check the production build and keep a local capture.","verified":true,"proof":"English · 1366 × 900 passed home, search, detail and basket checks in the Chrome production run at 792c281 · 12 Dec 2026"}],"proof":"Checked the latest 30 passing production browser tests at 792c281, including both languages on phone and desktop · 12 Dec 2026","note":"The full run includes the out-of-order Undo regression."},{"status":"in_progress","kind":"do","verified":false,"yes":false,"focus":true,"updated":"2026-12-12T16:43:03Z","by":"Head","id":"D2","phase":"D","order":2,"title":"Check accessibility and screen states","session":"Design review","check":"Run axe and keyboard checks. Inspect contrast, 44 px targets, no horizontal scroll, loading, empty, failed, denied and saved states.","note":"Axe, keyboard and phone targets passed. Complete the state and assistive technology review."},{"status":"done","kind":"do","verified":true,"yes":false,"focus":false,"updated":"2026-12-12T16:43:03Z","by":"Head","id":"D3","phase":"D","order":3,"title":"Verify the production build","session":"Code review","check":"Run type checks, unit tests, production build, browser tests and privacy scans on the same revision.","note":"These checks cover the local synthetic storefront. Formal acceptance is separate.","proof":"Verified TypeScript production build output, 11 unit tests, 30 browser tests, Git whitespace and Gitleaks at 792c281 · 12 Dec 2026"},{"status":"waiting","kind":"decide","verified":false,"yes":true,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"D4","phase":"D","order":4,"title":"Approve the storefront screens","session":"Head","check":"Review both languages on phone and desktop after visual, functional and code reviews.","note":"Review both languages once the remaining screen comparisons are ready."},{"status":"not_started","kind":"do","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"E1","phase":"E","order":1,"title":"Publish a vendor product","session":"Vendor","check":"Check ownership, publication states and visibility through a synthetic vendor account."},{"status":"not_started","kind":"do","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"E2","phase":"E","order":2,"title":"Separate supplier orders and documents","session":"Supplier","check":"Verify the agreed order flow with two suppliers and deny access across accounts."},{"status":"not_started","kind":"do","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"E3","phase":"E","order":3,"title":"Define read-only investor metrics","session":"Investor","check":"Confirm agreed calculations with labelled demo figures and deny edits."},{"status":"not_started","kind":"do","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"E4","phase":"E","order":4,"title":"Protect factory requests and attachments","session":"Factory","check":"Test factory-specific status changes and document access for two factories."},{"status":"not_started","kind":"do","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"E5","phase":"E","order":5,"title":"Enforce membership and storage rules","session":"Backend","check":"Test merchant boundaries in the server and database. Keep public images separate from private documents."},{"status":"waiting","kind":"submit","verified":false,"yes":false,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"F1","phase":"F","order":1,"title":"Finish infrastructure review","session":"Infrastructure","check":"Recheck the latest setup revision against main, including a clean start, authenticated rollback and synthetic email.","note":"PR #1 is a separate draft. Bring the setup changes up to date with main before final review."},{"status":"not_started","kind":"submit","verified":false,"yes":true,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"F2","phase":"F","order":2,"title":"Submit the storefront for independent review","session":"Quality","check":"Check the exact candidate, privacy scan, test evidence, known differences and independent verdict.","note":"Keep application code local until the owner authorizes submission."},{"status":"waiting","kind":"decide","verified":false,"yes":true,"focus":false,"updated":"2026-12-12T16:31:00Z","by":"Head","id":"F3","phase":"F","order":3,"title":"Decide whether to deploy to test","session":"Head","check":"Record the destination, scope, cost and explicit authorization. Check rollback readiness before any deployment.","note":"There is no hosted environment. Production and payments remain outside this milestone."}]</script>
+<script>const version = '1513a034d9f9b508';
+// Implement the three dashboard operations used by the supplied template.
+const tables = new Map([['steps', JSON.parse(document.getElementById('rows').textContent)]]);
+const dash = {
+  calc(key, { inputs, fn }) {
+    tables.set(key, fn(...inputs.map((name) => tables.get(name))));
+  },
+  data(key) {
+    return { status: tables.has(key) ? 'ok' : 'error', data: tables.get(key) };
+  },
+  draw(key, render) {
+    render(document.querySelector('[data-draw="' + key + '"]'));
+  },
+};
+const d3 = {
+  timeFormat: () =>
+    new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Amman',
+      timeZoneName: 'short',
+    }).format,
+};
+
+// Inline previews are snapshots. The local file watches its sibling revision marker.
+if (location.protocol === 'file:') {
+  document.documentElement.classList.add('local-board');
+  const key = 'souqak-board:' + location.pathname;
+  window.addEventListener('DOMContentLoaded', () => {
+    let state;
+    try {
+      state = JSON.parse(sessionStorage.getItem(key) || 'null');
+      sessionStorage.removeItem(key);
+    } catch {
+      // A private browser may deny access to storage for file URLs.
+      return;
+    }
+    if (state) {
+      const radio = document.getElementById(state.filter);
+      if (radio) radio.checked = true;
+      for (const id of state.open) {
+        const details = document.getElementById(id)?.querySelector('details');
+        if (details) details.open = true;
+      }
+    }
+  });
+  setInterval(() => {
+    if (document.hidden) return;
+    const marker = document.createElement('script');
+    marker.src = './version.js?' + Date.now();
+    marker.onload = () => {
+      marker.remove();
+      if (!window.souqakVersion || version === window.souqakVersion) return;
+      try {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            filter: document.querySelector('.gt-filter :checked').id,
+            open: [...document.querySelectorAll('details[open]')].map((d) => d.closest('.gt-step').id),
+          }),
+        );
+      } catch {
+        // Fresh progress takes priority over remembering the current view.
+      }
+      location.reload();
+    };
+    marker.onerror = () => marker.remove();
+    document.head.append(marker);
+  }, 15000);
+}
+</script>
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+/* Layout: summary and connection map first, then one vertical tree: a spine with a node per phase, steps branching off it. */
+.gt { --gt-blue: #1A73E8; display: grid; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.gt-h1 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); text-wrap: balance; }
+.gt-lead { margin: var(--cds-gap-xs) 0 0; max-width: 72ch; }
+.gt-last, .gt-foot, .gt-cap { margin: var(--cds-gap-xs) 0 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.gt-h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); text-wrap: balance; }
+.gt-num { font-variant-numeric: tabular-nums; color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+
+.gt-map { display: grid; gap: var(--cds-gap-sm); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.gt-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--cds-gap-xs); }
+.gt-flow li { display: grid; gap: 2px; padding: var(--cds-pad-sm) var(--cds-pad-md); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); min-width: 0; flex: 1 1 150px; }
+.gt-flow li b { font-weight: var(--cds-font-weight-medium); }
+.gt-flow li span { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.gt-flow li.gt-arrow { flex: 0 0 auto; border: 0; padding: 0 2px; align-self: center; color: var(--color-fg-muted); }
+.gt-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: var(--cds-gap-xs); }
+.gt-side div { padding: var(--cds-pad-sm) var(--cds-pad-md); border-radius: var(--cds-radius); background: color-mix(in srgb, var(--color-fg) 4%, transparent); font-size: var(--cds-font-size-caption); min-width: 0; overflow-wrap: anywhere; }
+.gt-side b { display: block; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+
+.gt-stop { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--cds-gap-sm); }
+.gt-stop div { padding: var(--cds-pad-md); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); min-width: 0; }
+.gt-stop h3 { margin: 0 0 4px; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+.gt-stop p { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+
+.gt-tools { display: grid; gap: var(--cds-gap-sm); }
+.gt-filter { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); border: 0; margin: 0; padding: 0; }
+.gt-filter legend { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: 4px; padding: 0; }
+.gt-filter input { position: absolute; opacity: 0; pointer-events: none; }
+.gt-filter label { cursor: pointer; font-size: var(--cds-font-size-caption); padding: 4px 12px; border-radius: 999px; border: 1px solid var(--color-border-line); display: inline-flex; align-items: center; gap: 6px; }
+.gt-filter input:checked + label { border-color: var(--color-fg); background: color-mix(in srgb, var(--color-fg) 8%, transparent); font-weight: var(--cds-font-weight-medium); }
+.gt-filter input:focus-visible + label { outline: 2px solid var(--gt-blue); outline-offset: 2px; }
+.gt-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm) var(--cds-gap-md); list-style: none; padding: 0; margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.gt-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.gt-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--gt-c); flex: none; box-sizing: border-box; }
+.gt-dot-ring { background: transparent; border: 1.5px dashed var(--gt-c); }
+
+.gt-tree { list-style: none; margin: 0; padding: 0; position: relative; display: grid; gap: var(--cds-gap-lg); }
+.gt-tree::before { content: ""; position: absolute; left: 13px; top: 14px; bottom: 14px; width: 2px; background: var(--color-border-line); }
+.gt-phase { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--cds-gap-sm); }
+.gt-node { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); background: var(--color-panel); border: 2px solid var(--gt-c); color: var(--color-fg); position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+.gt-node.gt-done { background: var(--gt-c); color: var(--color-panel); }
+.gt-phase-body { display: grid; gap: 4px; min-width: 0; }
+.gt-phase-sub { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 72ch; }
+.gt-progress { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.gt-steps { list-style: none; margin: var(--cds-gap-xs) 0 0; padding: 0; display: grid; gap: var(--cds-gap-xs); }
+.gt-step { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px var(--cds-gap-sm); align-items: start; padding: var(--cds-pad-sm) var(--cds-pad-md); border-radius: var(--cds-radius); border: 1px solid color-mix(in srgb, var(--gt-c) 50%, transparent); background: color-mix(in srgb, var(--gt-c) 9%, transparent); }
+.gt-step::before { content: ""; position: absolute; left: calc(-1 * var(--cds-gap-sm) - 14px); top: 18px; width: calc(var(--cds-gap-sm) + 14px); height: 2px; background: var(--color-border-line); }
+.gt-step.gt-wait { border-style: dashed; }
+.gt-step.gt-focus { border-width: 2px; border-color: var(--gt-c); }
+.gt-code { font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding-top: 1px; }
+.gt-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.gt-title { font-weight: var(--cds-font-weight-medium); min-width: 0; overflow-wrap: anywhere; }
+.gt-pill { font-size: var(--cds-font-size-caption); padding: 1px 8px; border-radius: 999px; border: 1px solid var(--gt-c); white-space: nowrap; }
+.gt-tag { font-size: var(--cds-font-size-caption); padding: 0 7px; border-radius: 4px; white-space: nowrap; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); }
+.gt-tag.gt-k-submit { border-color: var(--gt-blue); color: var(--gt-blue); font-weight: var(--cds-font-weight-medium); }
+.gt-tag.gt-k-decide { border-style: dashed; color: var(--color-fg); }
+.gt-tag.gt-yes { border-color: var(--color-warn); color: var(--color-fg); }
+.gt-body { grid-column: 2 / 4; display: grid; gap: 4px; min-width: 0; }
+.gt-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.gt-here { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.gt-verify { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: start; font-size: var(--cds-font-size-caption); overflow-wrap: anywhere; }
+.gt-verify b { font-weight: var(--cds-font-weight-medium); color: var(--gt-blue); }
+.gt-verify.gt-v-no { color: var(--color-fg-muted); }
+.gt-verify.gt-v-no b { color: var(--color-fg); }
+.gt-tick { display: inline-flex; width: 16px; height: 16px; flex: none; }
+.gt-tick svg { width: 100%; height: 100%; display: block; }
+.gt-head .gt-tick { width: 18px; height: 18px; }
+.gt-more { margin-top: 2px; border-top: 1px solid color-mix(in srgb, var(--gt-c) 35%, transparent); padding-top: 4px; }
+.gt-more > summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); list-style-position: inside; }
+.gt-more > summary:hover { color: var(--color-fg); }
+.gt-items { list-style: none; margin: var(--cds-gap-xs) 0 0; padding: 0; display: grid; gap: 4px; }
+.gt-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px var(--cds-gap-sm); align-items: start; padding: 4px var(--cds-pad-sm); border-radius: var(--cds-radius); background: color-mix(in srgb, var(--gt-c) 8%, var(--color-panel)); border-left: 3px solid var(--gt-c); font-size: var(--cds-font-size-caption); }
+.gt-item-label { min-width: 0; overflow-wrap: anywhere; color: var(--color-fg); }
+.gt-item-note { grid-column: 2 / -1; color: var(--color-fg-muted); overflow-wrap: anywhere; }
+.gt-error { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+.gt-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.gt-done { --gt-c: var(--color-ok); }
+.gt-prog { --gt-c: var(--color-warn); }
+.gt-wait { --gt-c: var(--color-warn); }
+.gt-block { --gt-c: var(--color-bad); }
+.gt-todo { --gt-c: var(--color-fg-muted); }
+
+/* Filters: pure CSS, so no script writes outside its drawings. */
+.gt:has(#gt-f-submit:checked) .gt-step:not([data-kind="submit"]),
+.gt:has(#gt-f-todo:checked) .gt-step:not([data-kind="do"]),
+.gt:has(#gt-f-todo:checked) .gt-step[data-status="done"],
+.gt:has(#gt-f-decide:checked) .gt-step:not([data-kind="decide"]),
+.gt:has(#gt-f-yes:checked) .gt-step:not([data-yes="true"]),
+.gt:has(#gt-f-verified:checked) .gt-step:not([data-verified="true"]) { display: none; }
+
+@media (max-width: 480px) {
+  .gt-step { grid-template-columns: minmax(0, 1fr) auto; }
+  .gt-code { grid-column: 1 / -1; }
+  .gt-body { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gt-step { transition: background-color var(--cds-dur-slow) var(--cds-ease-out), border-color var(--cds-dur-slow) var(--cds-ease-out); }
+}
+</style>
+<div class="gt" id="track-board">
+  <header id="board-head">
+    <h1 class="gt-h1">Souqak project board</h1>
+    <p class="gt-lead dash-skeleton" id="summary" data-draw="summary"></p>
+    <p class="gt-last" id="last-change">Last change: <span class="dash-skeleton" data-draw="last"></span></p>
+  </header>
+  <section class="gt-map" id="connected-to" aria-labelledby="h-connected">
+    <h2 class="gt-h2" id="h-connected">First storefront journey</h2>
+    <ol class="gt-flow" aria-label="The path, in order">
+      <li><b>Discover</b><span>Arabic and English homepages</span></li>
+      <li class="gt-arrow" aria-hidden="true">→</li>
+      <li><b>Narrow results</b><span>Search, categories and price</span></li>
+      <li class="gt-arrow" aria-hidden="true">→</li>
+      <li><b>Choose a product</b><span>Details, favorites and demo basket</span></li>
+    </ol>
+  </section>
+
+
+  <div class="gt-tools" id="tools">
+    <fieldset class="gt-filter" id="filter">
+      <legend>Show</legend>
+      <input type="radio" name="gt-filter" id="gt-f-all" checked><label for="gt-f-all">All steps</label>
+      <input type="radio" name="gt-filter" id="gt-f-submit"><label for="gt-f-submit">To submit to GitHub</label>
+      <input type="radio" name="gt-filter" id="gt-f-todo"><label for="gt-f-todo">Tasks to do</label>
+      <input type="radio" name="gt-filter" id="gt-f-decide"><label for="gt-f-decide">Decisions</label>
+      <input type="radio" name="gt-filter" id="gt-f-yes"><label for="gt-f-yes">Needs your yes</label>
+      <input type="radio" name="gt-filter" id="gt-f-verified"><label for="gt-f-verified">Verified</label>
+    </fieldset>
+    <ul class="gt-legend" id="legend" aria-label="What the marks mean">
+      <li class="gt-done"><span class="gt-dot" aria-hidden="true"></span>Done</li>
+      <li class="gt-prog"><span class="gt-dot" aria-hidden="true"></span>In progress</li>
+      <li class="gt-wait"><span class="gt-dot gt-dot-ring" aria-hidden="true"></span>Waiting</li>
+      <li class="gt-block"><span class="gt-dot" aria-hidden="true"></span>Blocked</li>
+      <li class="gt-todo"><span class="gt-dot" aria-hidden="true"></span>Not started</li>
+      <li><span class="gt-tick" data-draw="legend-tick-yes" aria-hidden="true"></span>Verified, with the proof</li>
+      <li><span class="gt-tick" data-draw="legend-tick-no" aria-hidden="true"></span>Not verified yet: how we'll check it</li>
+    </ul>
+  </div>
+
+  <ol class="gt-tree" id="tree">
+    <li class="gt-phase" id="phase-P0">
+      <span class="gt-node dash-skeleton" data-draw="node-P0" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-P0">Project setup</h2>
+        <p class="gt-phase-sub">The four vice heads coordinate 15 officers. The Head brings decisions to the owner.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-P0"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-P0" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-A">
+      <span class="gt-node dash-skeleton" data-draw="node-A" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-A">Catalog and search</h2>
+        <p class="gt-phase-sub">Only synthetic products from active stores belong in the public catalog.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-A"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-A" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-B">
+      <span class="gt-node dash-skeleton" data-draw="node-B" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-B">Shopping in two languages</h2>
+        <p class="gt-phase-sub">Follow the approved storefront references from home to results to product details.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-B"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-B" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-C">
+      <span class="gt-node dash-skeleton" data-draw="node-C" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-C">Saved products and basket</h2>
+        <p class="gt-phase-sub">Keep shopping state on this device. No order or payment leaves the browser.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-C"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-C" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-D">
+      <span class="gt-node dash-skeleton" data-draw="node-D" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-D">Screen and code checks</h2>
+        <p class="gt-phase-sub">Use the production build on this machine. Record each device and language separately.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-D"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-D" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-E">
+      <span class="gt-node dash-skeleton" data-draw="node-E" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-E">Merchant workspaces</h2>
+        <p class="gt-phase-sub">Later milestones. Each area needs a reviewed workflow and access rules before it connects to the storefront.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-E"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-E" data-source="steps"></ol>
+      </div>
+    </li>
+    <li class="gt-phase" id="phase-F">
+      <span class="gt-node dash-skeleton" data-draw="node-F" aria-hidden="true"></span>
+      <div class="gt-phase-body">
+        <h2 class="gt-h2" id="h-F">Review and delivery</h2>
+        <p class="gt-phase-sub">Local checks do not grant permission to deploy or to change accounts.</p>
+        <p class="gt-progress dash-skeleton" data-draw="prog-F"></p>
+        <ol class="gt-steps dash-skeleton" data-draw="steps-F" data-source="steps"></ol>
+      </div>
+    </li>
+  </ol>
+  <p class="gt-foot" id="how-it-updates">Private local board. The Head records verified progress from the four vice heads. Open the local file for updates after a rebuild. The complete log is in SOUQAK-TRACK.md.</p>
+</div>
+<script>
+const GT_STATUS = {
+  done: { label: 'Done', cls: 'gt-done' },
+  in_progress: { label: 'In progress', cls: 'gt-prog' },
+  waiting: { label: 'Waiting', cls: 'gt-wait' },
+  blocked: { label: 'Blocked', cls: 'gt-block' },
+  not_started: { label: 'Not started', cls: 'gt-todo' }
+};
+const GT_KIND = { do: 'Task', submit: "Submit to GitHub", decide: 'Decision' };
+const GT_PHASES = ["P0","A","B","C","D","E","F"];
+const GT_LABELS = {"P0":"0","A":"A","B":"B","C":"C","D":"D","E":"E","F":"F"};
+const gtTime = d3.timeFormat('%-d %b, %H:%M');
+window.GT_OPEN = window.GT_OPEN || new Set();
+
+dash.calc('progress', {
+  title: 'Steps per phase',
+  description: 'Counts each phase’s steps: all, done, verified, and those to submit.',
+  inputs: ['steps'],
+  fn: (steps) => GT_PHASES.map((phase) => {
+    const mine = steps.filter((s) => s.phase === phase);
+    return {
+      phase,
+      total: mine.length,
+      done: mine.filter((s) => s.status === 'done').length,
+      verified: mine.filter((s) => s.verified === true).length,
+      submit: mine.filter((s) => s.kind === 'submit').length
+    };
+  })
+});
+
+dash.calc('overall', {
+  title: 'All steps',
+  description: 'Counts every step on the board: all, done, verified, to submit, and needing the owner’s yes.',
+  inputs: ['steps'],
+  fn: (steps) => [{
+    total: steps.length,
+    done: steps.filter((s) => s.status === 'done').length,
+    verified: steps.filter((s) => s.verified === true).length,
+    submit: steps.filter((s) => s.kind === 'submit').length,
+    yes: steps.filter((s) => s.yes === true && s.status !== 'done').length
+  }]
+});
+
+function gtMark(el, source, field, where) {
+  el.setAttribute('data-source', source);
+  el.setAttribute('data-field', field);
+  el.setAttribute('data-where', where);
+  return el;
+}
+function gtSpan(text, field, id, cls) {
+  const s = document.createElement('span');
+  if (cls) s.className = cls;
+  s.textContent = text;
+  return gtMark(s, 'steps', field, 'id=' + encodeURIComponent(String(id)));
+}
+function gtTick(verified) {
+  const wrap = document.createElement('span');
+  wrap.className = 'gt-tick';
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', verified ? 'Verified' : 'Not verified yet');
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const c = document.createElementNS(ns, 'circle');
+  c.setAttribute('cx', '8'); c.setAttribute('cy', '8');
+  if (verified) {
+    c.setAttribute('r', '8'); c.setAttribute('fill', '#1A73E8');
+  } else {
+    c.setAttribute('r', '7'); c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#1A73E8'); c.setAttribute('stroke-width', '1.5');
+  }
+  svg.append(c);
+  if (verified) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M4.6 8.3l2.2 2.2 4.6-4.8'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#fff');
+    p.setAttribute('stroke-width', '1.8'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    svg.append(p);
+  }
+  wrap.append(svg);
+  return wrap;
+}
+function gtTag(text, cls) {
+  const t = document.createElement('span');
+  t.className = 'gt-tag' + (cls ? ' ' + cls : '');
+  t.textContent = text;
+  return t;
+}
+function gtVerifyLine(r) {
+  const v = r.verified === true;
+  const line = document.createElement('div');
+  line.className = 'gt-verify ' + (v ? 'gt-v-yes' : 'gt-v-no');
+  const txt = document.createElement('span');
+  const b = document.createElement('b');
+  b.textContent = v ? 'Verified: ' : 'How we verify: ';
+  txt.append(b);
+  const val = v ? r.proof : r.check;
+  if (val) txt.append(gtSpan(String(val), v ? 'proof' : 'check', r.id));
+  line.append(gtTick(v), txt);
+  return line;
+}
+function gtItems(r) {
+  let raw = r.items;
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = []; } }
+  const items = Array.isArray(raw) ? raw.filter((it) => it && typeof it === 'object') : [];
+  if (!items.length) return null;
+  const done = items.filter((it) => it.status === 'done').length;
+  const ver = items.filter((it) => it.verified === true).length;
+  const det = document.createElement('details');
+  det.className = 'gt-more';
+  const key = String(r.id);
+  det.open = window.GT_OPEN.has(key);
+  det.addEventListener('toggle', () => { if (det.open) window.GT_OPEN.add(key); else window.GT_OPEN.delete(key); });
+  const sum = document.createElement('summary');
+  sum.textContent = done + ' of ' + items.length + ' parts done' + (ver ? ' · ' + ver + ' verified' : '');
+  const ul = document.createElement('ul');
+  ul.className = 'gt-items';
+  gtMark(ul, 'steps', 'items', 'id=' + encodeURIComponent(key));
+  items.forEach((it) => {
+    const st = GT_STATUS[it.status] || GT_STATUS.not_started;
+    const li = document.createElement('li');
+    li.className = 'gt-item ' + st.cls;
+    const label = document.createElement('span');
+    label.className = 'gt-item-label';
+    label.textContent = String(it.label ?? '');
+    const pill = document.createElement('span');
+    pill.className = 'gt-pill';
+    pill.textContent = st.label;
+    li.append(gtTick(it.verified === true), label, pill);
+    const extra = it.verified === true ? it.proof : (it.check || it.note);
+    if (extra) {
+      const n = document.createElement('span');
+      n.className = 'gt-item-note';
+      n.textContent = (it.verified === true ? 'Verified: ' : '') + String(extra);
+      li.append(n);
+    }
+    ul.append(li);
+  });
+  det.append(sum, ul);
+  return det;
+}
+function gtRows(phase) {
+  const d = dash.data('steps');
+  if (d.status !== 'ok' || !Array.isArray(d.data)) return [];
+  return d.data.filter((r) => r.phase === phase)
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+function gtPhaseSteps(el, phase) {
+  const d = dash.data('steps');
+  if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+  el.classList.remove('dash-skeleton');
+  if (d.status !== 'ok') {
+    const li = document.createElement('li');
+    li.className = 'gt-error';
+    li.textContent = 'The steps could not be loaded. Reload the page to try again.';
+    el.replaceChildren(li);
+    return;
+  }
+  const rows = gtRows(phase);
+  if (!rows.length) {
+    const li = document.createElement('li');
+    li.className = 'gt-empty';
+    li.textContent = 'No steps yet. A session adds them when it updates this board.';
+    el.replaceChildren(li);
+    return;
+  }
+  el.replaceChildren(...rows.map((r) => {
+    const st = GT_STATUS[r.status] || GT_STATUS.not_started;
+    const kind = GT_KIND[r.kind] ? r.kind : 'do';
+    const li = document.createElement('li');
+    li.className = 'gt-step ' + st.cls + (r.focus === true ? ' gt-focus' : '');
+    li.id = 'step-' + String(r.id).replace(/[^A-Za-z0-9_-]/g, '');
+    li.setAttribute('data-kind', kind);
+    li.setAttribute('data-status', String(r.status || 'not_started'));
+    li.setAttribute('data-verified', r.verified === true ? 'true' : 'false');
+    li.setAttribute('data-yes', r.yes === true && r.status !== 'done' ? 'true' : 'false');
+    const head = document.createElement('span');
+    head.className = 'gt-head';
+    head.append(gtSpan(String(r.title ?? ''), 'title', r.id, 'gt-title'), gtTick(r.verified === true));
+    head.append(gtTag(GT_KIND[kind], 'gt-k-' + kind));
+    if (r.yes === true && r.status !== 'done') head.append(gtTag('Needs your yes', 'gt-yes'));
+    if (r.session) head.append(gtTag('Session: ' + String(r.session)));
+    li.append(gtSpan(String(r.id), 'id', r.id, 'gt-code'), head, gtSpan(st.label, 'status', r.id, 'gt-pill'));
+    const body = document.createElement('div');
+    body.className = 'gt-body';
+    if (r.focus === true || r.note) {
+      const note = document.createElement('div');
+      note.className = 'gt-note';
+      if (r.focus === true) {
+        const here = document.createElement('b');
+        here.className = 'gt-here';
+        here.textContent = 'You are here. ';
+        note.append(here);
+      }
+      if (r.note) note.append(gtSpan(String(r.note), 'note', r.id));
+      body.append(note);
+    }
+    body.append(gtVerifyLine(r));
+    const more = gtItems(r);
+    if (more) body.append(more);
+    li.append(body);
+    return li;
+  }));
+}
+function gtPhaseRow(phase) {
+  const c = dash.data('progress');
+  return c.status === 'ok' && Array.isArray(c.data) ? c.data.find((r) => r.phase === phase) : null;
+}
+function gtNum(row, key, source, where) {
+  const s = document.createElement('span');
+  s.className = 'gt-num';
+  s.textContent = String(row[key]);
+  return gtMark(s, source, key, where);
+}
+GT_PHASES.forEach((phase) => {
+  dash.draw('steps-' + phase, (el) => gtPhaseSteps(el, phase));
+  dash.draw('prog-' + phase, (el) => {
+    const c = dash.data('progress');
+    if (c.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+    el.classList.remove('dash-skeleton');
+    const row = gtPhaseRow(phase);
+    if (!row) { el.textContent = '—'; return; }
+    const w = 'phase=' + phase;
+    const parts = [gtNum(row, 'done', 'progress', w), ' of ', gtNum(row, 'total', 'progress', w), ' done · ', gtNum(row, 'verified', 'progress', w), ' verified'];
+    if (row.submit) parts.push(' · ', gtNum(row, 'submit', 'progress', w), " to submit to GitHub");
+    el.replaceChildren(...parts);
+  });
+  dash.draw('node-' + phase, (el) => {
+    const c = dash.data('progress');
+    if (c.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+    el.classList.remove('dash-skeleton');
+    const row = gtPhaseRow(phase);
+    let cls = 'gt-todo';
+    if (row && row.total && row.done === row.total) cls = 'gt-done';
+    else if (row && row.done > 0) cls = 'gt-prog';
+    const rows = gtRows(phase);
+    if (cls === 'gt-todo' && rows.some((r) => r.status === 'in_progress' || r.status === 'waiting')) cls = 'gt-prog';
+    el.className = 'gt-node ' + cls;
+    el.textContent = GT_LABELS[phase] || phase;
+  });
+});
+
+dash.draw('legend-tick-yes', (el) => { el.replaceChildren(...gtTick(true).childNodes); });
+dash.draw('legend-tick-no', (el) => { el.replaceChildren(...gtTick(false).childNodes); });
+
+dash.draw('summary', (el) => {
+  const d = dash.data('steps');
+  const c = dash.data('overall');
+  if (d.status === 'loading' || c.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+  el.classList.remove('dash-skeleton');
+  if (d.status !== 'ok' || c.status !== 'ok' || !Array.isArray(c.data) || !c.data[0]) { el.textContent = '—'; return; }
+  const o = c.data[0];
+  const n = (key) => gtNum(o, key, 'overall', 'total=' + o.total);
+  const parts = [];
+  const focus = d.data.filter((r) => r.focus === true)
+    .sort((a, b) => GT_PHASES.indexOf(a.phase) - GT_PHASES.indexOf(b.phase) || (Number(a.order) || 0) - (Number(b.order) || 0));
+  if (focus.length) {
+    parts.push('Next: ');
+    focus.forEach((f, i) => {
+      if (i) parts.push(i === focus.length - 1 ? ' and ' : ', ');
+      parts.push(gtSpan(String(f.id), 'id', f.id), ' ', gtSpan(String(f.title ?? ''), 'title', f.id));
+    });
+    parts.push('. ');
+  }
+  parts.push(n('done'), ' of ', n('total'), ' steps done, ', n('verified'), ' verified live. ', n('submit'), " steps go to GitHub, and ", n('yes'), ' open steps need your yes.');
+  el.replaceChildren(...parts);
+});
+
+dash.draw('last', (el) => {
+  const d = dash.data('steps');
+  if (d.status === 'loading') { el.classList.add('dash-skeleton'); return; }
+  el.classList.remove('dash-skeleton');
+  const rows = d.status === 'ok' && Array.isArray(d.data) ? d.data.filter((r) => typeof r.updated === 'string') : [];
+  if (!rows.length) { el.textContent = '—'; return; }
+  const latest = rows.slice().sort((a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : 0))[0];
+  const when = new Date(latest.updated);
+  const parts = [
+    gtSpan(isNaN(when.getTime()) ? latest.updated : gtTime(when), 'updated', latest.id),
+    ' · ',
+    gtSpan(String(latest.id), 'id', latest.id),
+    ' ',
+    gtSpan(String(latest.title ?? ''), 'title', latest.id)
+  ];
+  if (latest.by) parts.push(' · by ', gtSpan(String(latest.by), 'by', latest.id));
+  el.replaceChildren(...parts);
+});
+</script>
+
+</main>
+</body></html>
