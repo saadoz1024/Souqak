@@ -20,11 +20,12 @@ Object.assign(process.env, {
 const { server } = await preparePreview();
 assert.ok(!process.env.SOUQAK_PREVIEW_PASSWORD);
 
-async function send(path, status, { auth = true, method = "GET", cookie, body, from = origin } = {}) {
+async function send(path, status, { auth = true, method = "GET", cookie, body, instance, from = origin } = {}) {
   const headers = { host, "x-forwarded-proto": "https" };
   if (auth) headers.authorization = authorization;
   if (method === "POST") headers.origin = from;
   if (cookie) headers.cookie = cookie;
+  if (instance) headers["X-Session-Instance"] = instance;
   if (body) headers["content-type"] = "application/json";
   const result = await new Promise((resolve, reject) => {
     const req = request({
@@ -80,20 +81,37 @@ try {
   assert.ok(check.headers["x-session-instance"] &&
     check.headers["x-session-instance"] === start.headers["x-session-instance"]);
   assert.ok(Number(check.headers["x-session-remaining-ms"]) > 0);
-  const publish = { cookie, method: "POST", body: { action: "vendor.catalog.publish", id: "p1" } };
+  const instance = start.headers["x-session-instance"];
+  const publish = { cookie, instance, method: "POST", body: { action: "vendor.catalog.publish", id: "p1" } };
   await send(dashboard, 401, { ...publish, auth: false });
   await send(dashboard, 403, { ...publish, from: "https://other.invalid" });
+  const read = { method: "POST", body: { action: "vendor.catalog.read", id: "p1" } };
+  const draft = { id: "p1", slug: "cup", published: false };
+  assert.deepEqual(JSON.parse((await send(dashboard, 200, { ...read, cookie })).text), draft);
+  const fresh = await send(session, 204, { method: "POST" });
+  const replacement = fresh.headers["set-cookie"]?.find(value => value.startsWith("__Host-souqak-preview="))?.split(";")[0];
+  assert.ok(replacement && replacement !== cookie && instance !== fresh.headers["x-session-instance"]);
+  await send(dashboard, 403, { ...publish, cookie: replacement });
+  await send(dashboard, 403, { ...publish, instance: undefined });
+  for (const key of [cookie, replacement]) {
+    assert.deepEqual(JSON.parse((await send(dashboard, 200, { ...read, cookie: key })).text), draft);
+  }
   await send(dashboard, 200, publish);
   await send(dashboard, 404, publish);
   await send(catalog, 401, { auth: false, cookie });
-  for (const [key, count] of [[undefined, 19], [cookie, 20]]) {
+  for (const [key, count] of [[undefined, 19], [replacement, 19], [cookie, 20]]) {
     const list = await send(catalog, 200, { cookie: key });
     assert.equal(JSON.parse(list.text).count, count);
     const detail = await send("/?product=cup", 200, { cookie: key });
-    assert.equal(detail.text.includes('data-testid="product-title"'), !!key);
+    assert.equal(detail.text.includes('data-testid="product-title"'), count === 20);
     assert.ok(!detail.text.includes(cookie.split("=")[1]));
   }
-  console.log("Local production preview passed: gate, assets, secure session, publication and isolation");
+  console.log("Local production preview passed: gate, assets, secure session, stale write denial and isolation");
+} catch {
+  // The Next production handler installs its own uncaught exception listener.
+  // Always fail CI on a broken assertion without printing responses or credentials.
+  process.exitCode = 1;
+  console.error("Local production preview failed");
 } finally {
   server.close();
 }
