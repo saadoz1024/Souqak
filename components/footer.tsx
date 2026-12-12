@@ -28,6 +28,8 @@ export function Footer({
             <a id="footer-rating" href="?sort=rating">
               {ar ? "الأعلى تقييماً" : "Top rated"}
             </a>
+            <a href="/dashboards">{ar ? "لوحات التحكم" : "Dashboards"}</a>
+            <a href="/supplier/home">{ar ? "لوحة المورّد" : "Supplier dashboard"}</a>
             {["saved", "cart"].map((k) => (
               <button key={k} onClick={() => open(k)}>
                 {titles[k]}

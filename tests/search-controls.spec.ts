@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -19,7 +20,7 @@ for (const lang of ["ar", "en"]) {
       await page.evaluate(() => document.fonts.ready);
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 844 });
-        await form.locator("select").selectOption(ar ? "pets" : "beauty");
+        await choose(page,"catalog-category",ar ? "pets" : "beauty");
         const fits = () =>
           input.evaluate((el: HTMLInputElement) => {
             const s = getComputedStyle(el);
@@ -109,7 +110,7 @@ for (const lang of ["ar", "en"]) {
       await expect(page.getByTestId("search-submit")).toHaveAccessibleName(
         ar ? "ابحث" : "Search",
       );
-      await select.selectOption(ar ? "pets" : "beauty");
+      await choose(page,"catalog-category",ar ? "pets" : "beauty");
       const draft = (ar ? "Apple Watch" : "ساعة آبل").repeat(36);
       await input.fill(draft);
       await expect(input).toHaveValue(draft);
@@ -122,7 +123,7 @@ for (const lang of ["ar", "en"]) {
         const problems = await form.evaluate((el) => {
           const box = el.getBoundingClientRect();
           const controls = Array.from(
-            el.querySelectorAll("button, select, input[type=search]"),
+            el.querySelectorAll("button, select:not([hidden]), input[type=search]"),
           );
           return controls
             .filter((control) => {
@@ -159,7 +160,7 @@ for (const lang of ["ar", "en"]) {
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("");
       await expect(select).toHaveValue(ar ? "pets" : "beauty");
-      await select.selectOption("electronics");
+      await choose(page,"catalog-category","electronics");
       await input.fill("Apple Watch");
       await input.press("Enter");
       await expect(page.locator("#item-watch")).toBeVisible();
@@ -168,7 +169,7 @@ for (const lang of ["ar", "en"]) {
         "electronics",
       );
       await input.fill(draft);
-      await page.getByTestId("sort").selectOption("rating");
+      await choose(page,"sort-products","rating");
       await expect(page).toHaveURL(/sort=rating/);
       await expect(input).toHaveValue(draft);
       await clear.click();

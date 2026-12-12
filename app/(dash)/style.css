@@ -207,74 +207,45 @@ main {
   padding: 32px clamp(20px, 2.65vw, 40px) 48px;
   overflow-wrap: anywhere;
 }
-.directory {
-  padding-block: 16px;
+
+.dash-bar:has(+ .overview, + .dash-directory) > div {
+  width: min(94%, 1560px);
 }
-.directory h1,
-.directory h2,
-.directory p {
-  margin: 0 0 10px;
+main.overview {
+  width: 100%;
+  padding: 0;
 }
-.directory p,
-.directory a span {
-  color: var(--muted);
+main.dash-directory {
+  width: min(93%, 1400px);
+  padding-block: 32px 48px;
 }
-.directory > div {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-  margin-top: 24px;
+.overview > h1,
+.overview > [role="status"],
+.overview > .dash-recovery {
+  margin: 28px 4%;
 }
-.directory > div > a,
-.directory article {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  text-decoration: none;
-  padding: 28px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  column-gap: 20px;
-  align-items: center;
-}
-.directory > div > a:hover {
-  border-color: var(--purple);
-}
-.directory a strong {
-  color: var(--ink);
-  font-size: 1.15rem;
-}
-.directory a span {
-  grid-area: 2/2;
-  font-size: 0.875rem;
-}
-.directory a svg:first-child {
-  grid-row: span 2;
-}
-.dash-arrow {
-  grid-column: 3;
-  grid-row: 1/3;
-}
-[dir="ltr"] .dash-arrow {
-  transform: rotate(180deg);
-}
-.directory article {
-  grid-column: 1/-1;
-}
-.directory img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 12px;
-}
-.directory article bdi {
-  color: var(--purple);
-  font-weight: 700;
-}
-.dash-return,
-.directory button {
-  display: inline-flex;
+.dash-home-link {
   min-height: 44px;
+  padding: 10px 16px;
+  display: inline-flex;
   align-items: center;
+  color: var(--purple);
+  text-decoration: none;
+}
+.dash-home-link:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .dash-rail {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  main.dash-directory {
+    width: calc(100% - 32px);
+    padding-block-start: 20px;
+  }
 }
 @media (max-width: 840px) {
   .dash-bar > div {
@@ -282,9 +253,6 @@ main {
   }
   .dash-area {
     padding-inline-start: 14px;
-  }
-  .directory > div {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 760px) {
@@ -335,17 +303,5 @@ main {
   }
   main {
     padding-block: 20px;
-  }
-  .directory > div > a {
-    padding: 18px;
-    column-gap: 12px;
-  }
-  .directory article {
-    grid-template-columns: 1fr;
-    gap: 16px;
-    padding: 18px;
-  }
-  .directory h1 {
-    font-size: 1.5rem;
   }
 }

@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 async function openFilters(page: Page) {
@@ -78,12 +79,10 @@ for (const lang of ["ar", "en"]) {
     );
     await page.getByTestId("reset").click();
     await openFilters(page);
-    await page
-      .locator("aside select[name=category]")
-      .selectOption("electronics");
+    await choose(page,"filter-category","electronics");
     await page.locator("aside input[name=min]").fill("99.00");
-    await page.locator("aside form button").click();
-    await page.getByTestId("sort").selectOption("price-asc");
+    await page.locator("aside form button.primary").click();
+    await choose(page,"sort-products","price-asc");
     await expect(page.getByTestId("sort")).toHaveValue("price-asc");
     await inspect(page, info, "results");
     const product = page.locator("#item-iphone");
@@ -155,10 +154,10 @@ test("unavailable storage keeps changes in memory", async ({ page }) => {
   await page.getByTestId("add-cart").click();
   await expect(page.getByTestId("cart")).toHaveAttribute("data-count", "1");
   await page.locator(".gallery .save").click();
-  await page.locator("nav a").click();
+  await page.locator('nav a[href="?shop=1"]').click();
   await openFilters(page);
   await page.locator("aside input[name=min]").fill("99");
-  await page.locator("aside form button").click();
+  await page.locator("aside form button.primary").click();
   await expect(page).toHaveURL(/min=99/);
   await expect(page.getByTestId("cart")).toHaveAttribute("data-count", "1");
   await page.getByTestId("cart").click();
@@ -232,11 +231,11 @@ test("Arabic input survives sort and search refinement", async ({ page }) => {
   await openFilters(page);
   const min = page.locator("aside input[name=min]");
   await min.fill("١٤٫٩٥");
-  await page.getByTestId("sort").selectOption("price-asc");
+  await choose(page,"sort-products","price-asc");
   await expect(min).toHaveValue("١٤٫٩٥");
   await page.locator("aside input[name=max]").fill("١٤٫٩٥");
-  await page.locator("aside select[name=brand]").selectOption("Goodlands");
-  await page.locator("aside form button").click();
+  await page.locator('#brand-options [data-brand="Goodlands"]').click();
+  await page.locator("aside form button.primary").click();
   // The previous list can still be mounted while the route changes. Assert
   // the full result set before using a strict single-price locator.
   await expect(page.getByTestId("product-price")).toHaveCount(1);

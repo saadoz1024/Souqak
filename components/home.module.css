@@ -1,0 +1,377 @@
+/*!
+ * Magic Card and Interactive Hover Button, adapted for native Souqak links.
+ * https://magicui.design/r/magic-card.json
+ * https://magicui.design/r/interactive-hover-button.json
+ * MIT License
+ * Copyright (c) Magic UI
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+.stage:global(.hero) {
+  --origin: 26%;
+  aspect-ratio: auto;
+  height: auto;
+  border-radius: clamp(18px, 2vw, 32px);
+  background:
+    radial-gradient(ellipse 52% 140% at var(--origin) 85%, #8874cb 0%, #442e74 39%, transparent 78%),
+    linear-gradient(120deg, #17142f, var(--dark) 76%);
+}
+
+.stage:dir(ltr) {
+  --origin: 74%;
+}
+
+.stage::before,
+.stage::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  pointer-events: none;
+  border: 1px solid rgb(236 225 255 / 25%);
+  border-radius: 50%;
+  width: 54%;
+  aspect-ratio: 1;
+  inset-inline-end: 0;
+  top: 6%;
+  background: linear-gradient(125deg, #ffffff12, transparent 42%);
+}
+
+.stage::after {
+  width: 67%;
+  inset-inline-end: -6.5%;
+  top: -12%;
+  opacity: 0.55;
+}
+
+.stage:global(.hero) img:global(.glow) {
+  inset: auto;
+  inset-inline-end: -10%;
+  top: -50%;
+  width: 76%;
+  height: 200%;
+  opacity: 0.64;
+  z-index: -3;
+}
+
+.stage:global(.hero) img:global(.heroPhone) {
+  inset: auto;
+  inset-inline-end: -4%;
+  width: 62%;
+  top: -16%;
+  height: auto;
+  filter: drop-shadow(0 16px 18px rgb(11 9 33 / 24%));
+}
+
+.stage .copy {
+  position: relative;
+  inset: auto;
+  width: 40%;
+  margin-inline-start: 5%;
+  padding-block: clamp(32px, 3.25cqw, 56px);
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.model {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e1d6ff;
+  font-size: clamp(14px, 1.15cqw, 18px);
+  font-weight: 600;
+}
+
+.stage .copy h1 {
+  margin-block: 0.25em;
+  font-size: clamp(30px, 4.05cqw, 65px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.stage .copy h1 span {
+  color: #d0baff;
+}
+
+.stage .copy:global(.heroCopy) p {
+  margin: 0 0 clamp(18px, 1.8cqw, 30px);
+  max-width: min(100%, 34ch);
+  color: #eeeaf9;
+  font-size: clamp(14px, 1.24cqw, 19px);
+  font-weight: 400;
+  line-height: 1.7;
+}
+
+.copy a {
+  max-width: 100%;
+  border-radius: 14px;
+}
+
+a .action:global(.explore) {
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
+  background: white;
+  color: var(--dark);
+  gap: 14px;
+  border-radius: 14px;
+  box-shadow: none;
+  font-size: clamp(14px, 1.05vw, 17px);
+  font-weight: 600;
+  min-height: 48px;
+  padding: 10px clamp(14px, 1.5vw, 24px);
+}
+
+.action::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  inset-inline-end: calc(clamp(14px, 1.5vw, 24px) + 5px);
+  background: var(--light);
+}
+
+.action svg {
+  opacity: 0;
+}
+
+.action:dir(ltr) svg,
+.controls:dir(rtl) button svg,
+.tile:dir(ltr) > svg {
+  transform: scaleX(-1);
+}
+
+a:is(:focus-visible, :active) .action::before {
+  transform: scale(70);
+}
+
+a:is(:focus-visible, :active) .action svg {
+  opacity: 1;
+}
+
+.collections:global(.block) {
+  margin-block-start: clamp(24px, 2.6vw, 46px);
+}
+
+.collections .heading {
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 16px;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid #cbc4da;
+  background: white;
+  color: var(--purple);
+}
+
+.controls button:is(:disabled, [aria-disabled="true"]) {
+  background: var(--soft);
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 1;
+}
+
+.controls button:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--purple);
+  color: white;
+}
+
+.collections .rail {
+  --gap: 14px;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 5 * var(--gap)) / 6);
+  gap: var(--gap);
+  padding: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+
+.magic {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+
+.magic::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(175px circle at var(--spot-x, 50%) var(--spot-y, 50%), #fff, transparent);
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.rail a.tile {
+  --wash: #f1eafa;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  min-width: 0;
+  padding: 18px 16px 0;
+  aspect-ratio: auto;
+  background: linear-gradient(140deg, color-mix(in srgb, var(--wash) 64%, white), var(--wash));
+  border-radius: 20px;
+  font-size: clamp(15px, 1.15vw, 19px);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rail .tile:nth-child(6n + 2) { --wash: #dceff8; }
+.rail .tile:nth-child(6n + 3) { --wash: #fae5e2; }
+.rail .tile:nth-child(6n + 4) { --wash: #feebcb; }
+.rail .tile:nth-child(6n + 5) { --wash: #e3e5fc; }
+.rail .tile:nth-child(6n) { --wash: #d9f0e9; }
+
+.rail .tile > span {
+  margin: 0;
+  max-width: 100%;
+}
+
+.tile small {
+  font-size: 0.82rem;
+  font-weight: 450;
+  color: #524962;
+  margin-block: 3px 4px;
+}
+
+.rail .tile > img {
+  position: relative;
+  inset: auto;
+  align-self: flex-end;
+  margin-block: auto -6px;
+  margin-inline-end: -10px;
+  width: 88%;
+  height: clamp(112px, 9.1vw, 160px);
+  object-position: center bottom;
+  filter: drop-shadow(0 9px 9px rgb(29 18 54 / 14%));
+}
+
+.tile > svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  bottom: 12px;
+  padding: 7px;
+  width: 32px;
+  height: 32px;
+  background: white;
+  border-radius: 50%;
+  color: var(--purple);
+}
+
+.rail .tile:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -3px;
+}
+
+.tile:is(:focus-visible, :active) > svg {
+  background: var(--purple);
+  color: white;
+}
+
+.stores .magic {
+  background: linear-gradient(white 30%, #faf8fe);
+  border-radius: 18px;
+}
+
+.stores .magic:is(:focus-visible, :active) b {
+  color: white;
+  background: var(--purple);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .magic:hover::before { opacity: 0.9; }
+  .tile:hover > svg,
+  .stores .magic:hover b,
+  .controls button:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--purple);
+    color: white;
+  }
+
+  a:hover .action::before { transform: scale(70); }
+  a:hover .action svg { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action::before { transition: transform 320ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+  .action svg, .magic::before { transition: opacity 160ms ease-out; }
+  .tile > svg, .stores .magic b, .controls button {
+    transition: background-color 160ms ease-out, color 160ms ease-out;
+  }
+  .rail { scroll-behavior: smooth; }
+}
+
+@media (max-width: 1100px) {
+  .collections .rail { grid-auto-columns: calc((100% - 3 * var(--gap)) / 4); }
+}
+
+@media (max-width: 760px) {
+  .collections .rail {
+    --gap: 10px;
+    grid-auto-columns: clamp(142px, 42vw, 195px);
+  }
+  .rail a.tile { padding: 14px 12px 0; border-radius: 16px; }
+  .tile > svg { inset-inline-start: 9px; bottom: 9px; }
+  .controls { gap: 6px; }
+  .collections .heading { margin-bottom: 12px; }
+}
+
+@media (max-width: 600px) {
+  .stage .copy { width: 47%; padding-block: 24px; }
+  .stage .copy h1 { font-size: clamp(23px, 7.4cqw, 32px); }
+  .stage .copy:global(.heroCopy) p { font-size: 13px; line-height: 1.65; }
+  .stage:global(.hero) img:global(.heroPhone) {
+    width: 97%;
+    inset-inline-end: -45%;
+    top: auto;
+    bottom: -10%;
+    max-height: 110%;
+    object-position: center bottom;
+  }
+  .stage::before { width: 105%; top: 20%; inset-inline-end: -53%; }
+  .stage::after { width: 128%; top: 8%; inset-inline-end: -64%; }
+  .stage:global(.hero) img:global(.glow) { width: 140%; inset-inline-end: -62%; }
+  .copy .action:global(.explore) { font-size: 13px; gap: 7px; padding-inline: 11px; }
+  .copy .action::before { inset-inline-end: 16px; }
+}

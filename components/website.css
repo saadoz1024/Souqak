@@ -11,8 +11,12 @@
   border-top: 1px solid var(--line);
   padding: 8px 0 0;
 }
-.results .priceChart {
-  margin: 10px 22px 0;
+.results .priceChart,
+.results .emptyPriceBars {
+  margin: 10px 22px -22px;
+}
+.emptyPriceBars {
+  height: 64px;
 }
 .priceBars {
   display: flex;
@@ -20,98 +24,143 @@
   gap: 4px;
   align-items: end;
   height: 64px;
-  background: repeating-linear-gradient(
-    to top,
-    transparent 0 19px,
-    var(--soft) 19px 20px
-  );
 }
-.priceBars span {
+.priceBars > span {
+  display: flex;
+  align-items: end;
   flex: 1;
   max-width: 24px;
+  background: var(--line);
+  border-radius: 2px 2px 0 0;
+  overflow: hidden;
+}
+.priceBars > span > span {
+  width: 100%;
   background: var(--purple);
-  border-radius: 3px 3px 0 0;
 }
-.priceBars span.outside {
-  background: #a5a2bc;
-}
-.priceBars span:only-child {
+.priceBars > span:only-child {
   margin-inline: auto;
 }
-.priceTrack {
-  position: relative;
-  height: 44px;
-  margin-top: -10px;
+.priceFacet .priceChart:not(:has(+ .priceTrack)) {
+  margin-bottom: 8px;
 }
-.priceTrack.separated {
-  height: 88px;
+.priceTrack {
+  height: 44px;
+  position: relative;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
 }
 .priceLine {
   position: absolute;
-  inset-inline: 22px;
+  left: 22px;
+  right: 22px;
   top: calc(50% - 2px);
   height: 4px;
   background: var(--line);
+  border-radius: 4px;
 }
-.priceLine span {
+.priceLine > span {
   position: absolute;
   height: 100%;
   background: var(--purple);
 }
-.filter .priceTrack input {
+.filter .priceTrack input[type="range"] {
   position: absolute;
-  inset-inline: 0;
-  top: 0;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  height: 44px;
+  top: 50%;
+  transform: translate(-50%, -50%);
   appearance: none;
+  padding: 0;
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  /* The rail chooses one bound. A native touch on an overlapping handle
+     would also change the other bound after pointerdown. */
   pointer-events: none;
-}
-.filter .priceTrack.separated input:last-child {
-  top: 44px;
+  background:
+    linear-gradient(var(--purple), var(--purple)) calc(50% - 2px) center / 1px
+      9px no-repeat,
+    linear-gradient(var(--purple), var(--purple)) calc(50% + 2px) center / 1px
+      9px no-repeat,
+    radial-gradient(
+      circle,
+      white 9px,
+      var(--purple) 10px 11px,
+      transparent 12px
+    );
 }
 .priceTrack input::-webkit-slider-thumb {
+  pointer-events: none;
   appearance: none;
-  height: 44px;
+  background: transparent;
   width: 44px;
-  background: radial-gradient(
-    circle,
-    white 8px,
-    var(--purple) 9px 11px,
-    transparent 12px
-  );
-  cursor: grab;
-  pointer-events: auto;
+  height: 44px;
 }
 .priceTrack input::-moz-range-thumb {
-  height: 44px;
+  pointer-events: none;
+  background: transparent;
+  border: 0;
   width: 44px;
-  border: none;
-  background: radial-gradient(
-    circle,
-    white 8px,
-    var(--purple) 9px 11px,
-    transparent 12px
-  );
-  cursor: grab;
-  pointer-events: auto;
+  height: 44px;
 }
-.priceTrack input:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--purple);
+.priceTrack input:focus {
+  z-index: 1;
+}
+.filter .priceTrack input:focus-visible {
+  outline: 3px solid var(--purple);
   outline-offset: -7px;
-  border-radius: 50%;
+  box-shadow: none;
 }
-.priceTrack input:focus-visible::-moz-range-thumb {
-  outline: 2px solid var(--purple);
-  outline-offset: -7px;
-  border-radius: 50%;
+.filter .priceTrack:active {
+  cursor: grabbing;
 }
-.results .range {
+.priceFacet .range input {
   font-variant-numeric: tabular-nums;
 }
+.priceFacet .range label[dir="rtl"] input {
+  text-align: right;
+}
+.priceHint:not(:empty),
+.priceFacet [role="alert"] {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.priceFacet [role="alert"] {
+  color: var(--ink);
+}
+.priceFacet #clear-price {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (forced-colors: active) {
+  .filter .priceTrack input[type="range"] {
+    forced-color-adjust: none;
+    background: radial-gradient(
+      circle,
+      Canvas 9px,
+      ButtonText 10px 11px,
+      transparent 12px
+    );
+  }
+  .priceTrack .priceLine,
+  .priceBars > span {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .priceLine > span,
+  .priceBars > span > span {
+    background: Highlight;
+  }
+  .filter .priceTrack input:focus-visible {
+    outline-color: Highlight;
+  }
+}
+
 .brandSearch {
   position: relative;
 }
@@ -125,34 +174,71 @@
 .filter .brandSearch input {
   padding-inline-start: 38px;
 }
-.filter .brandFacet select {
-  padding: 0;
+
+#brand-options {
+  max-height: 274px;
   overflow-y: auto;
-  border-color: var(--line);
+  overscroll-behavior: contain;
+  margin-top: 9px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #aaa0ba transparent;
 }
-.brandFacet option {
-  padding-inline: 12px;
-  height: 44px;
-  line-height: 44px;
+#brand-options [role="option"] {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-height: 44px;
+  cursor: pointer;
+  padding: 6px 9px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
 }
-.brandFacet option::before {
-  content: "";
-  border: 1px solid var(--muted);
-  width: 14px;
-  height: 14px;
+#brand-options [role="option"][aria-disabled="true"] {
+  cursor: default;
+  color: var(--muted);
+}
+#brand-options .brandIndicator {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
   border-radius: 50%;
+  border: 1px solid var(--muted);
 }
-.brandFacet option:checked {
-  color: var(--purple);
-  background: var(--soft);
+#brand-options [aria-selected="true"] {
+  background: var(--selection);
+  color: #4d2978;
   font-weight: 600;
 }
-.brandFacet option:checked::before {
-  border-color: currentColor;
-  background: radial-gradient(circle, currentColor 4px, transparent 5px);
+#brand-options [aria-selected="true"] .brandIndicator {
+  background: var(--purple);
+  color: white;
+  border-color: var(--purple);
+}
+#brand-options [aria-selected="true"] .facetCount {
+  background: white;
+}
+#brand-options:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+#brand-options:focus-visible [aria-selected="true"] {
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+@media (hover: hover) {
+  #brand-options [aria-selected="false"][aria-disabled="false"]:hover {
+    background: var(--soft);
+  }
+}
+@media (forced-colors: active) {
+  #brand-options:focus-visible,
+  #brand-options [aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
 }
 .ratingFacet label {
   display: flex;
@@ -210,8 +296,7 @@
   font-variant-numeric: tabular-nums;
 }
 @media (forced-colors: active) {
-  .filter .ratingFacet input,
-  .filter .priceTrack input {
+  .filter .ratingFacet input {
     appearance: auto;
   }
   .ratingFacet .stars {
@@ -250,7 +335,8 @@
   .results .filter [role="alert"] {
     grid-column: 1 / -1;
   }
-  .priceBars {
+  .priceBars,
+  .emptyPriceBars {
     height: 44px;
   }
 }

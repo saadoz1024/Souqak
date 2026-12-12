@@ -1,0 +1,250 @@
+.grid .card {
+  --gutter: clamp(12px, 1.15vw, 18px);
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 0;
+  box-shadow: 0 3px 10px rgb(34 22 63 / 4%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card .link {
+  flex: 1;
+  min-width: 0;
+  border-radius: inherit;
+}
+
+.card .photo {
+  border-radius: 17px 17px 0 0;
+  background: radial-gradient(ellipse at 50% 30%, #fff 0%, #f5f4fa 62%, #eeedf5);
+}
+
+.card .photo img {
+  width: 88%;
+  height: 82%;
+  filter: drop-shadow(0 6px 6px rgb(32 19 50 / 9%));
+}
+
+.photo :global(.badge) {
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .summary {
+  padding: 14px var(--gutter) 0;
+}
+
+.summary > :global(.between) {
+  gap: 6px;
+  font-weight: 500;
+}
+
+.summary .rating {
+  flex: none;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #684308;
+  background: #fff5db;
+  border-radius: 8px;
+  padding: 2px 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rating svg {
+  color: #995f00;
+}
+
+.card .summary :is(h2, h3) {
+  margin-block-start: 9px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.card .purchase {
+  padding: 12px var(--gutter) 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.purchase :global(.price) {
+  flex: 1 1 0;
+  min-width: min(100%, 78px);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.45;
+  font-size: clamp(16px, 1.3vw, 20px);
+  font-weight: 700;
+}
+
+.purchase :global(.price) del {
+  color: var(--muted);
+  font-size: 0.78em;
+  text-decoration-thickness: 1px;
+}
+
+.purchase button {
+  margin-inline-start: auto;
+  flex: none;
+}
+
+.card .compare {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 17px 17px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.compare svg {
+  flex: none;
+}
+
+.compare[aria-haspopup="dialog"],
+.card .compare[aria-pressed="true"] {
+  color: var(--purple);
+  font-weight: 650;
+}
+
+.card:has(.compare[aria-pressed="true"]) {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 1px var(--purple);
+}
+
+.card .compare[aria-pressed="true"],
+.card .compare:focus-visible {
+  background: var(--selection);
+}
+
+.card .compare:focus-visible,
+.facts:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -3px;
+}
+
+.grid .card .compare:active {
+  background: var(--purple);
+  color: white;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 720px);
+  padding: 0;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 24px 80px rgb(12 10 32 / 22%);
+}
+
+.dialog .heading {
+  margin: 0;
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.heading h2 {
+  font-size: clamp(18px, 2vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.dialog .facts {
+  margin: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.facts table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts :is(td, th) {
+  text-align: start;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts th:first-child {
+  width: 24%;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.facts thead {
+  background: var(--soft);
+}
+
+.facts tbody tr:first-child td {
+  color: var(--purple);
+  font-weight: 700;
+  background: var(--selection);
+}
+
+.facts tbody tr:last-child > * {
+  border: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .grid .card:hover {
+    border-color: #bbacd4;
+    box-shadow: 0 9px 24px rgb(48 25 79 / 10%);
+  }
+  .card .compare:hover {
+    color: var(--purple);
+    background: var(--selection);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grid .card {
+    transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
+  }
+  .card .compare {
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+  }
+}
+
+@media (max-width: 680px) {
+  .grid .card { --gutter: 9px; }
+  .card .photo img { height: 72%; }
+  .card .summary { padding-block-start: 10px; }
+  .summary .rating { font-size: 12px; padding: 2px 5px; }
+  .card .purchase { padding-block: 9px; gap: 4px; }
+  .card .purchase :global(.price) { font-size: 14px; min-width: 0; }
+  .card .compare { font-size: 12px; gap: 5px; padding-inline: 4px; }
+  .dialog .heading { padding: 12px; }
+  .facts :is(td, th) { padding: 12px 8px; font-size: 13px; }
+  .photo :global(.badge) { font-size: 11px; padding: 4px 6px; }
+}

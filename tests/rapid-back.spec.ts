@@ -18,7 +18,7 @@ test("immediate Back returns to the Apple rating filter even when the products d
   const removed = new URL(original);
   removed.searchParams.delete("rating");
   const chip = page.locator("#remove-rating");
-  await page.getByTestId("sort").focus();
+  await page.locator("button#sort-products").focus();
   await page.keyboard.press("Tab");
   await expect(page.locator("#remove-category")).toBeFocused();
   await page.keyboard.press("Tab");

@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 test.use({ reducedMotion: "reduce" });
@@ -33,7 +34,7 @@ for (const lang of ["ar", "en"]) {
       expect.soft(await search.count()).toBe(1);
       expect.soft(await rows.count()).toBe(5);
       await expect(brands).toBeVisible();
-      await expect(brands.locator("option")).toHaveText([
+      await expect(brands.getByRole("option")).toHaveText([
         ar ? "كل العلامات" : "All brands",
         "Apple (5)",
         "Studio (1)",
@@ -47,52 +48,52 @@ for (const lang of ["ar", "en"]) {
         (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
       ).toEqual([]);
       await search.fill("sTu");
-      await expect(brands.locator("option")).toHaveText([
+      await expect(brands.getByRole("option")).toHaveText([
         ar ? "كل العلامات" : "All brands",
         "Studio (1)",
       ]);
       await search.fill("");
-      await brands.selectOption("Apple");
+      await page.locator('#brand-options [data-brand="Apple"]').click();
       const min = filters.locator("[name=min]"),
         max = filters.locator("[name=max]");
       await max.fill(ar ? "٧٢٩٫٠٠" : "729.00");
       await expect(sliders.last()).toHaveValue("729");
       await sliders.last().press("ArrowUp");
-      await expect(max).toHaveValue("729.01");
+      await expect(max).toHaveValue("730.00");
       await sliders.last().press("ArrowDown");
       await expect(max).toHaveValue("729.00");
       await sliders.first().press("ArrowUp");
-      await expect(min).toHaveValue("99.01");
+      await expect(min).toHaveValue("100.00");
       await min.fill(ar ? "٩٩٫٠٠" : "99.00");
       await expect(sliders.first()).toHaveValue("99");
-      await filters.locator("form button").press("Enter");
+      await filters.locator("form button.primary").press("Enter");
       await expect(page.getByTestId("product-link")).toHaveCount(2);
       await expand(page);
-      await expect(brands.locator("option")).toHaveText([
+      await expect(brands.getByRole("option")).toHaveText([
         ar ? "كل العلامات" : "All brands",
         "Apple (2)",
         "Studio (1)",
       ]);
       await expect(sliders.last()).toHaveAttribute("max", "3899");
-      await brands.selectOption("");
+      await page.locator('#brand-options [data-brand=""]').click();
       const rating = filters.locator('input[name=rating][value="4.5"]');
       await rating.press("Space");
       await expect(rating).toBeChecked();
       await expect(rating).toBeFocused();
-      await filters.locator("form button").press("Enter");
+      await filters.locator("form button.primary").press("Enter");
       await expect(page).toHaveURL(/rating=4.5/);
       await expect(page.locator("article h2")).toHaveCount(2);
       await expect(page.locator("#item-cases")).toHaveCount(0);
       await expand(page);
-      await expect(brands.locator("option")).toHaveText([
+      await expect(brands.getByRole("option")).toHaveText([
         ar ? "كل العلامات" : "All brands",
         "Apple (2)",
       ]);
       await expect(rating).toHaveAccessibleName(/4\.5.*2/);
-      await page.getByTestId("sort").focus();
-      await page.getByTestId("sort").press("End");
+      await page.locator("button#sort-products").focus();
+      await page.locator("button#sort-products").press("End");
       await expect(page.getByTestId("sort")).toHaveValue("rating");
-      await expect(page.getByTestId("sort")).toBeFocused();
+      await expect(page.locator("button#sort-products")).toBeFocused();
       await expect(page.getByTestId("product-link").first()).toHaveAttribute(
         "id",
         "item-airpods",
@@ -120,11 +121,11 @@ test("immediate sort uses the just-applied filters through detail and Back", asy
   await page.goto("/?shop=1");
   await page.getByTestId("language").click();
   await expand(page);
-  await page.locator("aside select[name=category]").selectOption("electronics");
+  await choose(page,"filter-category","electronics");
   await page.locator("aside input[name=min]").fill("99.00");
   // Force both events into the same task, before the router publishes new search params.
   await page.evaluate(() => {
-    const sort = document.querySelector<HTMLSelectElement>("#sort-products")!;
+    const sort = document.querySelector<HTMLSelectElement>('select[data-testid="sort"]')!;
     document.querySelector<HTMLFormElement>("#filter-fields")!.requestSubmit();
     sort.value = "price-asc";
     sort.dispatchEvent(new Event("change", { bubbles: true }));
@@ -182,10 +183,10 @@ test("rating counts ignore their own threshold while sort keeps unsubmitted draf
     path: info.outputPath("rating.png"),
     fullPage: true,
   });
-  await list.selectOption("Apple");
+  await page.locator('#brand-options [data-brand="Apple"]').click();
   await page.locator("aside input[name=max]").fill("٧٣٠٫٢٥");
   await page.locator("aside input[value='4.7']").press("Space");
-  await page.getByTestId("sort").selectOption("price-desc");
+  await choose(page,"sort-products","price-desc");
   await expect(page).toHaveURL(/sort=price-desc/);
   await expect(page.getByTestId("product-link")).toHaveCount(1);
   await expect(list).toHaveValue("Apple");

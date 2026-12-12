@@ -12,6 +12,9 @@ import { selectedBrand, visibleLabels } from "../lib/labels";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
 import { AppliedFilters, BrandFilter, RatingFilter } from "./result-filters";
 import { PriceFilter } from "./price-filter";
+import { Choice } from "./choice";
+import { CompareButton, ProductCompare } from "./product-compare";
+import styles from "./product-cards.module.css";
 import "./website.css";
 
 export type Shop = {
@@ -58,37 +61,45 @@ export function Cards({
   const Title = surface === "results" ? "h2" : "h3";
   const { lang, basket } = shop,
     ar = lang === "ar";
+  const [selection, setSelection] = useState<string[]>([]);
+  const canCompare = surface === "results" && list.length > 1;
+  const first = list.find((item) => item.slug === selection[0]);
+  const second = list.find((item) => item.slug === selection[1]);
   return (
-    <div className="cards">
+    <div className={`cards ${styles.grid}`}>
       {list.map((p) => {
         const n = basket.items[p.slug] || 0;
         return (
-          <article key={p.slug}>
+          <article key={p.slug} className={styles.card}>
             <a
+              className={styles.link}
               id={(surface === "saved" ? "saved-item-" : "item-") + p.slug}
               data-testid="product-link"
               href={"?product=" + p.slug}
             >
-              <div className="photo">
+              <div className={`photo ${styles.photo}`}>
                 <img loading="lazy" src={p.image} alt="" />
                 {p.originalHalalas > p.priceHalalas && <span className="badge">
                   {ar ? "خصم " : "−"}
                   {Math.round(100 * (1 - p.priceHalalas / p.originalHalalas))}%
                 </span>}
               </div>
-              <div className="summary">
+              <div className={`summary ${styles.summary}`}>
                 <span className="between">
-                  {p.rating > 0 && <span className="rating">
-                    <Star size={16} fill="currentColor" />
-                    {p.rating}
-                  </span>}
+                  {p.rating > 0 && (
+                    <span className={`rating ${styles.rating}`}>
+                      <Star size={14} fill="currentColor" aria-hidden="true" />
+                      <span className={styles.sr}>{ar ? "التقييم " : "Rating "}</span>
+                      {p.rating}
+                    </span>
+                  )}
                   <bdi>{p.brand}</bdi>
                 </span>
                 <Title>{p.name[lang]}</Title>
               </div>
             </a>
             <Save p={p} shop={shop} />
-            <div className="purchase">
+            <div className={`purchase ${styles.purchase}`}>
               <Price p={p} lang={lang} />
               <LimitButton
                 className="icon"
@@ -101,9 +112,33 @@ export function Cards({
                 <Plus size={20} />
               </LimitButton>
             </div>
+            {canCompare && (
+              <CompareButton
+                product={p}
+                lang={lang}
+                first={first}
+                onSelect={() => setSelection(
+                  first?.slug === p.slug ? [] : first ? [first.slug, p.slug] : [p.slug],
+                )}
+              />
+            )}
           </article>
         );
       })}
+      {canCompare && (
+        <span className={styles.sr} role="status">
+          {first && !second && (ar
+            ? `اختر منتجاً آخر لمقارنته مع ${first.name.ar}`
+            : `Select another product to compare with ${first.name.en}`)}
+        </span>
+      )}
+      {canCompare && first && second && (
+        <ProductCompare
+          pair={[first, second]}
+          lang={lang}
+          onClose={() => setSelection([])}
+        />
+      )}
     </div>
   );
 }
@@ -211,7 +246,7 @@ export function Results({
   const catalogEmpty = empty && products.length === 0;
   const centered = empty && (catalogEmpty || !!query.trim() || !filtered);
   const facet = (exclude: "price" | "brand" | "rating") =>
-    invalid || badFilter || list === null
+    (invalid && exclude !== "price") || badFilter || list === null
       ? []
       : filterProducts(products, params, exclude);
   const [show, setShow] = useState(false);
@@ -289,9 +324,11 @@ export function Results({
             unknown={unknown.rating}
             list={facet("rating")}
           />
-          <label>
-            {ar ? "القسم" : "Category"}
-            <select
+          <div className="filterChoice">
+            <label htmlFor="filter-category">{ar ? "القسم" : "Category"}</label>
+            <Choice
+              id="filter-category"
+              aria-label={ar ? "القسم" : "Category"}
               aria-invalid={unknown.category}
               aria-describedby={unknown.category ? "filter-error" : undefined}
               name="category"
@@ -308,11 +345,13 @@ export function Results({
                   {c[lang]}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
-            {ar ? "المتجر" : "Store"}
-            <select
+            </Choice>
+          </div>
+          <div className="filterChoice">
+            <label htmlFor="filter-store">{ar ? "المتجر" : "Store"}</label>
+            <Choice
+              id="filter-store"
+              aria-label={ar ? "المتجر" : "Store"}
               aria-invalid={unknown.store}
               aria-describedby={unknown.store ? "filter-error" : undefined}
               name="store"
@@ -329,8 +368,8 @@ export function Results({
                   {s[lang]}
                 </option>
               ))}
-            </select>
-          </label>
+            </Choice>
+          </div>
           {badFilter && (
             <p id="filter-error" role="alert">
               {ar
@@ -385,7 +424,7 @@ export function Results({
               </>
             )}
           </h1>
-          <select
+          <Choice
             hidden={empty}
             aria-label={ar ? "ترتيب حسب" : "Sort by"}
             id="sort-products"
@@ -403,7 +442,7 @@ export function Results({
             <option value="rating">
               {ar ? "أعلى تقييم" : "Highest rated"}
             </option>
-          </select>
+          </Choice>
         </div>
         {!empty && !invalid && !badFilter && (
           <AppliedFilters lang={lang} params={params} products={products} />
@@ -436,7 +475,12 @@ export function Results({
             </button>
           </div>
         ) : list.length ? (
-          <Cards surface="results" list={list} shop={shop} />
+          <Cards
+            key={list.map((product) => product.slug).join(",")}
+            surface="results"
+            list={list}
+            shop={shop}
+          />
         ) : catalogEmpty ? (
           <p>{ar ? "جرّب زيارة المتجر لاحقًا." : "Please check back later."}</p>
         ) : (

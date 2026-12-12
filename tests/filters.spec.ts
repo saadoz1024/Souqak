@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
 test("changing sort retains keyboard control and scroll", async ({ page }) => {
   await page.goto("/?shop=1");
-  const sort = page.getByTestId("sort");
+  const sort = page.locator("button#sort-products");
   await sort.focus();
   await sort.press("ArrowDown");
-  await expect(sort).toHaveValue("price-asc");
+  await expect(page.getByTestId("sort")).toHaveValue("price-asc");
   await expect(sort).toBeFocused();
   await sort.press("ArrowDown");
-  await expect(sort).toHaveValue("price-desc");
+  await expect(page.getByTestId("sort")).toHaveValue("price-desc");
 });
 test("invalid price strings mark both fields and explain the format", async ({
   page,

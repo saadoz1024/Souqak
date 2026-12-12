@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { test, expect } from "@playwright/test";
 for (const lang of ["ar", "en"]) {
   test(
@@ -14,7 +15,7 @@ for (const lang of ["ar", "en"]) {
       await expect(page.locator(".information dl")).toContainText(
         lang === "ar" ? "الحيوانات الأليفة" : "Pet care",
       );
-      await page.locator("nav a").click();
+      await page.locator('nav a[href="?shop=1"]').click();
       await expect(page.locator("select[name=category]")).toHaveCount(1);
       const status = page.getByTestId("result-status");
       await expect(status).toContainText("19");
@@ -42,8 +43,8 @@ for (const lang of ["ar", "en"]) {
       });
       expect(contrast).toBeGreaterThanOrEqual(3);
       await page.screenshot({ path: info.outputPath("expanded.png") });
-      await page.locator("aside select[name=category]").selectOption("pets");
-      await page.locator("aside form button").click();
+      await choose(page,"filter-category","pets");
+      await page.locator("aside form button.primary").click();
       await expect(status).toContainText("1");
       await expect(page.getByTestId("product-link")).toHaveCount(1);
       await page.getByTestId("search").fill("absent-demo");
