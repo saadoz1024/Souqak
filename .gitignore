@@ -1,0 +1,46 @@
+# Local inputs and captures
+*.[pP][nN][gG]
+*.fig
+*.postman_collection
+*.postman_collection.json
+*.postman_environment.json
+screenshots/
+captures/
+traces/
+
+# Local tools and credentials
+.codex/
+.t3/
+.worktrees/
+.vercel/
+.render/
+.gcloud/
+.npmrc
+.env*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.pfx
+*.p12
+*.local.json
+secrets/
+*.sql.gz
+*.dump
+playwright/.auth/
+storageState.json
+
+# Dependencies, build output and test artifacts
+node_modules/
+.next/
+out/
+dist/
+next-env.d.ts
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+blob-report/
+*.log
+.DS_Store
+Thumbs.db
