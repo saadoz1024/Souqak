@@ -14,7 +14,7 @@ Follow the project's existing style first. These rules fill the gaps.
 ## Server code
 Each endpoint works in this order:
 1. Check the method.
-2. Check the person is signed in.
+2. Require a signed-in person unless the request qualifies for [guest catalog access](CODE-APPROVAL.md#guest-catalog-access). Resolve that request as a guest with only the approved read permission.
 3. Validate the input.
 4. Check the permission.
 5. Do the work.

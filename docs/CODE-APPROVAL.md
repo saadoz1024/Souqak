@@ -51,3 +51,13 @@ The same permission is used in all three.
 **Never decide access by** a person's name, email or id, a role's name, or a check that exists only in the browser.
 
 **A switch isn't a permission.** A switch says whether the app may do something at all. A permission says who may do it.
+
+## Guest catalog access
+
+On 2026-12-12 the owner approved browsing and search for published products from active stores. A guest may open the same products by direct link. This is the only approved exception to the general sign-in requirement.
+
+- Check the catalog read permission on the server. When a database supplies the catalog, enforce the same visibility rule there.
+- Select only published products from active stores **before** search, counts, sorting, pagination or detail lookup. Expose only public fields, including inside translations and related records.
+- Treat a hidden item like a missing one. Never expose drafts, private records, verification documents or internal fields to a guest.
+- Refuse every guest write. Signed-in actions still need their own permissions and ownership checks. Local demo preferences on a device do not grant server access.
+- Test active and inactive stores, draft and published products, direct links, result counts, private fields and denied writes using synthetic records.
