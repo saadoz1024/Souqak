@@ -139,8 +139,13 @@ export async function command(request: Request) {
   } catch {
     return denied(400);
   }
-  // Body parsing can outlive the session checked at request entry.
-  if (lookup(request.headers)?.fixture !== fixture) return denied();
+  // Parsing can outlive the session. A second tab may also have replaced the
+  // cookie before this request began. Bind publication to the reviewed draft.
+  const current = lookup(request.headers);
+  if (!current || current.fixture !== fixture) return denied();
+  if (input && typeof input === "object" && "action" in input &&
+      input.action === "vendor.catalog.publish" &&
+      request.headers.get("X-Session-Instance") !== current.instance) return denied();
   const result = dashboardAction(fixture, input);
   return result ? Response.json(result, { headers }) : denied(404);
 }

@@ -70,6 +70,39 @@ test("an opaque tag distinguishes replacement sessions without granting access",
   assert.ok(fresh.headers.get(tag) && fresh.headers.get(tag) !== instance);
 });
 
+test("a pending confirmation cannot publish in a replacement session before a passive check", async () => {
+  async function open() {
+    const res = await bootstrap(request("POST"));
+    return { cookie: res.headers.get("set-cookie")!.split(";")[0], tag: res.headers.get("X-Session-Instance")! };
+  }
+  const send = (cookie: string, action: string, tag?: string) => {
+    const headers = request("POST", cookie).headers;
+    headers.set("content-type", "application/json");
+    if (tag !== undefined) headers.set("X-Session-Instance", tag);
+    return command(new Request(origin + "/api/dashboard", {
+      method: "POST", headers, body: JSON.stringify({ action, id: "p1" }),
+    }));
+  };
+  const read = async (cookie: string) => (await send(cookie, "vendor.catalog.read")).json();
+  const a = await open();
+  const draft = { id: "p1", slug: "cup", published: false };
+  assert.deepEqual(await read(a.cookie), draft);
+  const b = await open();
+  assert.ok(a.tag && b.tag && a.tag !== b.tag);
+  const publish = "vendor.catalog.publish";
+  for (const stale of [a.tag, undefined, "", b.tag.slice(1), b.tag + "x", b.tag + ", " + b.tag]) {
+    const denied = await send(b.cookie, publish, stale);
+    check(denied, null);
+    assert.deepEqual(await denied.json(), { error: "unavailable" });
+    assert.deepEqual(await read(b.cookie), draft);
+    assert.deepEqual(await read(a.cookie), draft);
+  }
+  check(await send("", publish, b.tag), null);
+  assert.equal((await send(b.cookie, publish, b.tag)).status, 200);
+  assert.equal((await send(b.cookie, publish, b.tag)).status, 404);
+  assert.deepEqual(await read(a.cookie), draft);
+});
+
 test("passive checks never create a session or accept ambiguous or foreign requests", async () => {
   const start = await bootstrap(request("POST"));
   const cookie = start.headers.get("set-cookie")!.split(";")[0];

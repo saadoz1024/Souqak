@@ -5,11 +5,14 @@ import { bootstrap, command, catalog } from "../lib/dashboard-server.ts";
 const origin = "http://127.0.0.1:3140";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
 const publish = { action: "vendor.catalog.publish", id: "p1" };
+const observed = new Map<string, string>();
 const req = (cookie = "", data?: unknown, from = origin) =>
   new Request(origin + "/api/dashboard", {
     method: "POST",
     headers: {
       cookie,
+      ...(data && typeof data === "object" && "action" in data && data.action === publish.action && observed.has(cookie)
+        ? { "X-Session-Instance": observed.get(cookie)! } : {}),
       origin: from,
       host: "127.0.0.1:3140",
       "content-type": "application/json",
@@ -25,7 +28,9 @@ async function start() {
   assert.match(header, /SameSite=Strict/i);
   // Server-rendered product and search routes also need the opaque cookie.
   assert.match(header, /Path=\/;/i);
-  return header.split(";")[0];
+  const cookie = header.split(";")[0];
+  observed.set(cookie, res.headers.get("x-session-instance")!);
+  return cookie;
 }
 function search(cookie: string, q = "cup") {
   return catalog(

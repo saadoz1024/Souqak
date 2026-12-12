@@ -6,13 +6,16 @@ import { selectedBrand, visibleLabels } from "../lib/labels.ts";
 
 const origin = "http://127.0.0.1:3142";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
-function request(path: string, cookie = "", body?: object) {
+const observed = new Map<string, string>();
+function request(path: string, cookie = "", body?: { action: string; id: string }) {
   return new Request(origin + path, {
     method: path.startsWith("/api/dashboard") ? "POST" : "GET",
     headers: {
       host: "127.0.0.1:3142",
       origin,
       cookie,
+      ...(body?.action === "vendor.catalog.publish" && observed.has(cookie)
+        ? { "X-Session-Instance": observed.get(cookie)! } : {}),
       "content-type": "application/json",
     },
     body: JSON.stringify(body),
@@ -21,7 +24,9 @@ function request(path: string, cookie = "", body?: object) {
 async function start() {
   const res = await bootstrap(request("/api/dashboard/session"));
   assert.equal(res.status, 204);
-  return res.headers.get("set-cookie")!.split(";")[0];
+  const cookie = res.headers.get("set-cookie")!.split(";")[0];
+  observed.set(cookie, res.headers.get("x-session-instance")!);
+  return cookie;
 }
 async function count(cookie: string, q = "") {
   const res = catalog(request("/api/catalog" + q, cookie));
