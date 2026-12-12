@@ -10,16 +10,22 @@ test("only a confirmed publication of the requested record refreshes other tabs"
   );
   const publish = { action: "vendor.catalog.publish", id: "p1" };
   let result: unknown;
-  t.mock.method(globalThis, "fetch", async (path: string) =>
-    path === "/api/dashboard/session"
-      ? new Response(null, {
+  const observed: (string | null)[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (path: string, init: RequestInit) => {
+      if (path === "/api/dashboard/session")
+        return new Response(null, {
           status: 204,
           headers: {
             "X-Session-Remaining-Ms": "60000",
             "X-Session-Instance": "a".repeat(32),
           },
-        })
-      : Response.json(result),
+        });
+      observed.push(new Headers(init.headers).get("X-Session-Instance"));
+      return Response.json(result);
+    },
   );
   for (result of [
     { id: "p2", published: true },
@@ -32,8 +38,10 @@ test("only a confirmed publication of the requested record refreshes other tabs"
   }
   result = { id: "p1", published: true };
   await run({ action: "vendor.catalog.read", id: "p1" });
+  assert.equal(observed.at(-1), null);
   assert.equal(send.mock.callCount(), 0);
   await run(publish);
+  assert.equal(observed.at(-1), "a".repeat(32));
   assert.equal(send.mock.callCount(), 1);
   assert.deepEqual(send.mock.calls[0].arguments, ["refresh"]);
 });

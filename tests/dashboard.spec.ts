@@ -195,19 +195,21 @@ test("browser-scoped publication cannot alter a second browser or its public sea
   }
   await page.goto("/vendor");
   await expect(page.locator("main article")).toBeVisible();
+  const session = await page.request.get("/api/dashboard/session");
+  expect(session.status()).toBe(204);
   const publish = () =>
     page.evaluate(
-      async () =>
+      async instance =>
         (
           await fetch("/api/dashboard", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-Session-Instance": instance },
             body: JSON.stringify({
               action: "vendor.catalog.publish",
               id: "p1",
             }),
           })
-        ).status,
+        ).status, session.headers()["x-session-instance"],
     );
   expect(await publish()).toBe(200);
   expect(await publish()).toBe(404);
@@ -225,7 +227,7 @@ test("no caller-selected identities, extra grants or cross-merchant data", async
   request,
   baseURL,
 }) => {
-  const headers = { Origin: baseURL! };
+  const headers: Record<string,string> = { Origin: baseURL! };
   const post = (data: object) =>
     request.post("/api/dashboard", { headers, data });
   expect((await post({ action: "investor.metrics.read" })).status()).toBe(403);
@@ -237,9 +239,9 @@ test("no caller-selected identities, extra grants or cross-merchant data", async
       })
     ).status(),
   ).toBe(400);
-  expect(
-    (await request.post("/api/dashboard/session", { headers })).status(),
-  ).toBe(204);
+  const session = await request.post("/api/dashboard/session", { headers });
+  expect(session.status()).toBe(204);
+  headers["X-Session-Instance"] = session.headers()["x-session-instance"];
   for (const input of [
     { action: "vendor.catalog.publish", id: "p2" },
     { action: "supplier.order.read", id: "o2" },

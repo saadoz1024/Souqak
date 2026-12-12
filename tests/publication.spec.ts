@@ -9,15 +9,17 @@ for (const lang of ["ar", "en"] as const) {
       await page.goto("/");
       if (lang === "en") await page.getByTestId("language").click();
       const headers = { Origin: baseURL! };
-      expect(
-        (
-          await context.request.post("/api/dashboard/session", { headers })
-        ).status(),
-      ).toBe(204);
+      const session = await context.request.post("/api/dashboard/session", {
+        headers,
+      });
+      expect(session.status()).toBe(204);
       expect(
         (
           await context.request.post("/api/dashboard", {
-            headers,
+            headers: {
+              ...headers,
+              "X-Session-Instance": session.headers()["x-session-instance"],
+            },
             data: { action: "vendor.catalog.publish", id: "p1" },
           })
         ).status(),

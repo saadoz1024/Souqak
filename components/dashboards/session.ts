@@ -143,9 +143,12 @@ function ready() {
   return opening;
 }
 function send(command: Command) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (command.action === "vendor.catalog.publish" && instance)
+    headers.set("X-Session-Instance", instance);
   return fetch("/api/dashboard", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(command),
     cache: "no-store",
   });
@@ -163,7 +166,11 @@ export async function run(command: Command): Promise<Result | null> {
   await ready();
   if (!valid()) return null;
   const response = await send(command);
-  if (!valid()) return null;
+  if (!valid()) {
+    // Finish the prior request without interpreting a late reply.
+    await response.arrayBuffer().catch(() => {});
+    return null;
+  }
   if (response.status === 403) {
     invalidate();
     // Preserve the parent permission check for a refused child. Once the

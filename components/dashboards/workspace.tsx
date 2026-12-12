@@ -79,7 +79,12 @@ function SessionRecovery({
     investor: ar ? "عدد الطلبات غير متاح" : "Order count unavailable",
   };
   const label = ar ? "بدء جلسة تجريبية جديدة" : "Start a new demo session";
-  const title = screens[area][lang];
+  const title = {
+    vendor: ar ? "تفاصيل المنتج" : "Product details",
+    supplier: ar ? "حالة الطلب" : "Order status",
+    factory: ar ? "حالة طلب التصنيع" : "Production request status",
+    investor: screens.investor[lang],
+  }[area];
   useEffect(() => {
     recovery.current?.focus();
   }, []);
