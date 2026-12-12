@@ -58,3 +58,19 @@ export function dashboardAction(fixture: DashboardFixture | null, input: unknown
 export function dashboardProducts(fixture: DashboardFixture | null): Product[] {
   return fixture?.products() ?? [];
 }
+
+/** One existing read per area. Resolve the fixture server-side for every request. */
+export function dashboardSummary(fixture: DashboardFixture | null, area: unknown) {
+  switch (area) {
+    case "vendor":
+      return dashboardAction(fixture, { action: "vendor.catalog.read", id: "p1" });
+    case "supplier":
+      return dashboardAction(fixture, { action: "supplier.order.read", id: "o1" });
+    case "investor":
+      return dashboardAction(fixture, { action: "investor.metrics.read" });
+    case "factory":
+      return dashboardAction(fixture, { action: "factory.request.read", id: "r1" });
+    default:
+      return null;
+  }
+}
