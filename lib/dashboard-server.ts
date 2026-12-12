@@ -79,34 +79,41 @@ function lookup(input: RequestHeaders) {
   const found = records.get(raw[0].slice(key.length + 1));
   return found && found.expires > Date.now() ? found : null;
 }
+
+function lifetimeResponse(record: RecordState | null, setCookie?: string) {
+  const remaining = record ? record.expires - Date.now() : 0;
+  if (remaining <= 0) return denied();
+  const response = new Headers(headers);
+  response.set("X-Session-Remaining-Ms", String(Math.min(remaining, ttl * 1000)));
+  if (setCookie) response.set("Set-Cookie", setCookie);
+  return new Response(null, { status: 204, headers: response });
+}
+
+export function checkSession(request: Request) {
+  const origin = request.headers.get("origin");
+  if (request.method !== "GET" || !local(request) || new URL(request.url).search ||
+      (origin !== null && origin !== process.env.SOUQAK_DASHBOARD_ORIGIN)) return denied();
+  return lifetimeResponse(lookup(request.headers));
+}
+
 export async function bootstrap(request: Request) {
   if (!local(request) || request.method !== "POST") return denied();
   if (request.body !== null && (await request.text()).length > 0)
     return denied(400);
-  if (lookup(request.headers))
-    return new Response(null, { status: 204, headers });
+  const existing = lookup(request.headers);
+  if (existing) return lifetimeResponse(existing);
   const now = Date.now();
   for (const [id, record] of records)
     if (record.expires <= now) records.delete(id);
   if (records.size >= 256) return denied(503);
   const id = randomBytes(32).toString("hex");
-  records.set(id, {
+  const record = {
     fixture: createDashboardFixture(draft),
     expires: now + ttl * 1000,
-  });
-  return new Response(null, {
-    status: 204,
-    headers: {
-      ...headers,
-      "Set-Cookie":
-        cookieKey() +
-        "=" +
-        id +
-        "; Path=/; Max-Age=" +
-        ttl +
-        "; HttpOnly; SameSite=Strict",
-    },
-  });
+  };
+  records.set(id, record);
+  return lifetimeResponse(record,
+    `${cookieKey()}=${id}; Path=/; Max-Age=${ttl}; HttpOnly; SameSite=Strict`);
 }
 
 export async function command(request: Request) {
