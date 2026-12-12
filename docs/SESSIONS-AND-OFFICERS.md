@@ -10,7 +10,7 @@ Owner  (decides, says yes, signs in)
                  └─ Task threads  (one fix, check or release, then closed)
 ```
 
-The owner can open and talk to any of them directly.
+The owner can open and talk to any session directly. Only the Head raises questions and decisions with the owner. Frontend and Quality include [the UI guide](UI-SKILLS.md) in every screen brief.
 
 Vice heads review first reports, route work and check handoffs within their areas. They report to the head. They cannot approve money, access or releases for the owner. See [the roster](../ROSTER.md) for responsibilities.
 
@@ -19,7 +19,7 @@ Vice heads review first reports, route work and check handoffs within their area
 |---|---|---|---|
 | Owns | The whole picture | One job | One piece of work |
 | Lives | Always | Until the job ends | Until done and checked |
-| Reports to | Owner | Assigned vice head | Its officer |
+| Reports to | Owner | Assigned vice head | Assigned vice head |
 | Writes code | No | Small things only | Yes, in its own worktree |
 | Record | `ROSTER.md` | Its handoff file | One line in the officer's handoff |
 
@@ -31,8 +31,8 @@ Start small: the head and two or three officers. Add one when a job keeps coming
 ## How work flows
 1. The owner tells the head or an officer what is needed.
 2. The officer opens a task thread with a clear brief.
-3. The task thread builds, tests and reports.
-4. The officer checks the result itself, not only the report.
+3. The task thread builds, tests and reports to the assigned vice head. Share the result with the responsible officer for review.
+4. The officer checks the actual result and reports to the same vice head. The vice head verifies the evidence and reports to the Head.
 5. The head checks the important facts (the version running, the file, the test result) before telling the owner it is done.
 6. The task thread is closed, not deleted.
 

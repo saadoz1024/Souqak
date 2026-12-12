@@ -6,7 +6,7 @@ These rules apply to every AI session and every person working here. Project fac
 | Before | Read |
 |---|---|
 | Any change | `PROJECT.md`, `docs/DEVELOPMENT.md`, `docs/CODE-STYLE.md` |
-| Any screen | `docs/SCREEN-APPROVAL.md`, `docs/SCREEN-CHECKS.md` |
+| Any screen or UI review | [UI skills](docs/UI-SKILLS.md), `docs/SCREEN-APPROVAL.md`, `docs/SCREEN-CHECKS.md` |
 | Any access change | `docs/CODE-APPROVAL.md` |
 | Any release | `docs/DEPLOYMENT.md` |
 | Opening or briefing sessions | `docs/SESSIONS-AND-OFFICERS.md` |
