@@ -19,7 +19,7 @@ function fixtures(...permissions: string[]) {
     id: "p1", merchantId: "merchant-a", published: false, activeStore: true,
     slug: "cup", name: { ar: "كوب", en: "Cup" }, description: { ar: "أزرق", en: "Blue" },
     category: "kitchen", brand: "Sample", priceHalalas: 1299, originalHalalas: 1400,
-    image: "/cup.png", rating: 4, store: "Example", costHalalas: 500,
+    image: "/images/cup.png", rating: 4, store: "Example", costHalalas: 500,
   };
   return {
     memberships: [
@@ -136,6 +136,14 @@ test("ambiguous product IDs do not let array order determine ownership", () => {
   data.products[1].id = "p1";
   assert.equal(execute(data, session, { action: publish, id: "p1" }), null);
   assert.deepEqual(data.products.map(row => row.published), [false, false]);
+});
+
+test("publication cannot displace another merchant's detail link", () => {
+  const data = fixtures(publish);
+  data.products[1].slug = "cup";
+  data.products[1].published = true;
+  assert.equal(execute(data, session, { action: publish, id: "p1" }), null);
+  assert.equal(data.products[0].published, false);
 });
 
 test("publication changes guest search and detail together without exposing the source record", async () => {

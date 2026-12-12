@@ -41,6 +41,7 @@ export function execute(data: MerchantData, session: Session | null, input: unkn
     if (!product || !allowed(action, product.merchantId)) return null;
     if (action === "vendor.catalog.read") return { id, slug: product.slug, published: product.published };
     if (product.activeStore !== true || product.published !== false) return null;
+    if (data.products.some(row => row.published && row.slug === product.slug)) return null;
     product.published = true;
     return { id, published: true };
   }

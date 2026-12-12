@@ -8,7 +8,8 @@ type CatalogFilters = Pick<
 >;
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const localImage = /^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|avif|gif)$/;
+// The synthetic catalog reserves this flat directory for public raster assets.
+const localImage = /^\/images\/[a-zA-Z0-9_-]+\.(?:png|jpe?g|webp|avif|gif)$/;
 
 // Only read stored values. Inherited properties and getters cannot authorize a listing.
 function hasDataFields(value: unknown, keys: readonly string[]): boolean {
@@ -93,7 +94,11 @@ export function handleCatalog(request: Request, entries: readonly CatalogEntry[]
   const filters = parseFilters(url);
   if (!filters) return invalidFilters();
 
-  const visible = publicCatalog(entries.filter(isValidEntry));
+  const published = publicCatalog(entries.filter(isValidEntry));
+  // A slug must resolve to the same product even after filtering by text or price.
+  const counts = new Map<string, number>();
+  for (const { slug } of published) counts.set(slug, (counts.get(slug) ?? 0) + 1);
+  const visible = published.filter(item => counts.get(item.slug) === 1);
   if (detail) {
     const product = visible.find((item) => item.slug === detail);
     return product ? Response.json({ product }) : notFound();

@@ -160,3 +160,21 @@ test("rejects images outside simple local asset paths", async () => {
     assert.equal(get("/catalog/blue-cup", entries).status, 404, image);
   }
 });
+
+test("a local path alone cannot expose a private file in a catalog card", async () => {
+  for (const image of ["/private/documents/p1.png", "/images/private/id.png", "/receipts/scan.jpg"]) {
+    const entries = [{ ...listed, image }];
+    assert.deepEqual(await get("/catalog", entries).json(), { products: [], count: 0 });
+    assert.equal(get("/catalog/blue-cup", entries).status, 404);
+  }
+});
+
+test("public slug collisions fail closed before search while hidden duplicates have no effect", async () => {
+  const duplicate = { ...listed, merchantId: "merchant-b", brand: "Another" };
+  for (const path of ["/catalog", "/catalog?q=Dune"]) {
+    assert.deepEqual(await get(path, [listed, duplicate]).json(), { products: [], count: 0 });
+    assert.deepEqual(await get(path, [listed, { ...duplicate, published: false }]).json(),
+      { products: [cup], count: 1 });
+  }
+  assert.equal(get("/catalog/blue-cup", [duplicate, listed]).status, 404);
+});
