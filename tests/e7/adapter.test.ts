@@ -43,6 +43,14 @@ test("base records, duplicate slugs, unsafe images and non-data fields cannot be
   assert.equal(catalogEntries([...invalid, row]).length, 1);
 });
 
+test("trusted merchandising order preserves ties without creating absent or hidden items", () => {
+  const lamp = { ...row, slug: "lamp", image: "/design/lamp.webp" };
+  const hidden = { ...row, slug: "draft", image: "/design/draft.webp", published: false };
+  const data = [row, lamp, hidden];
+  assert.deepEqual(catalogEntries(data, ["draft", "lamp", "missing"]).map(item => item.slug), ["lamp", "cup"]);
+  assert.deepEqual(catalogEntries(data).map(item => item.slug), ["cup", "lamp"]);
+});
+
 test("merchant results match the four scoped contracts, including publication", () => {
   const product = { id: "p1", slug: "cup", published: false };
   assert.deepEqual(merchantResult({ action: "vendor.catalog.read", id: "p1" }, [product]), product);

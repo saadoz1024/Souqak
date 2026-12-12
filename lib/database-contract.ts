@@ -41,7 +41,7 @@ function decimalRating(value: string): number | null {
 }
 
 /** Server only. Accept rows from publicCatalogSql, never raw products or client input. */
-export function catalogEntries(rows: readonly unknown[]): Entry[] {
+export function catalogEntries(rows: readonly unknown[], displayOrder: readonly string[] = []): Entry[] {
   const entries: Entry[] = [];
   for (const row of rows) {
     if (!textRow(row)) continue;
@@ -56,7 +56,13 @@ export function catalogEntries(rows: readonly unknown[]): Entry[] {
       priceHalalas, originalHalalas, rating, image: row.image, activeStore: true, published: true,
     });
   }
-  return publicCatalog(entries).map(product => ({ ...product, activeStore: true, published: true }));
+  const products = publicCatalog(entries);
+  if (displayOrder.length) {
+    // A public merchandising list can order eligible rows but cannot introduce products.
+    const rank = new Map(displayOrder.map((slug, index) => [slug, index]));
+    products.sort((a, b) => (rank.get(a.slug) ?? displayOrder.length) - (rank.get(b.slug) ?? displayOrder.length));
+  }
+  return products.map(product => ({ ...product, activeStore: true, published: true }));
 }
 
 // Bind $1 as text. Use only inside an already-authorized, tenant-scoped transaction.
