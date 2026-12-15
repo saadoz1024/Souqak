@@ -143,6 +143,34 @@
 .home .record { display: inline-flex; align-items: center; text-align: start; gap: 5px; font-weight: 600; color: var(--purple); }
 .record span { min-width: 0; }
 .record:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.productSelection, .productRecord { display: flex; align-items: center; gap: 8px; }
+.productSelection { flex-wrap: wrap; margin-block-start: 10px; border-block-start: 1px solid var(--line); padding-block-start: 8px; }
+.productSelection .results { flex: 1 1 auto; }
+.home .productSelection button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.productCheckbox { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.productCheckbox:has(input:disabled) { cursor: default; color: var(--muted); }
+.productCheckboxTarget { position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+.productCheckboxTarget input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: inherit; }
+.productCheckboxMark {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  color: white;
+  pointer-events: none;
+}
+.productCheckboxTarget input:is(:checked, :indeterminate) + .productCheckboxMark {
+  border-color: var(--purple);
+  background: var(--purple);
+}
+.productCheckboxTarget input:focus-visible + .productCheckboxMark { outline: 3px solid var(--purple); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .productCheckboxMark { border-color: ButtonText; }
+  .productCheckboxTarget input:is(:checked, :indeterminate) + .productCheckboxMark { color: Highlight; border-color: Highlight; }
+  .productCheckboxTarget input:focus-visible + .productCheckboxMark { outline-color: Highlight; }
+}
 .badge {
   display: inline-block;
   background: #f4effb;
