@@ -155,7 +155,7 @@ test("M1 catalog identity regressions", async t => {
   const migrations = new URL("../db/migrations/", import.meta.url);
   const basketMigration = "2026-12-14-shopper-basket.sql";
   const availabilityMigration = "2026-12-15-shopper-basket-availability.sql";
-  const delayed = [basketMigration, availabilityMigration];
+  const delayed = [basketMigration, availabilityMigration, "2026-12-15-stock-reservation.sql"];
   for (const file of (await readdir(migrations)).filter(f => f.endsWith(".sql") && !delayed.includes(f)).sort())
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
   await db.exec(`
