@@ -1,17 +1,18 @@
-import { useEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type PointerEvent } from "react";
 import { ArrowLeft, ArrowUpLeft, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { stores, visibleLabels } from "../lib/labels";
 import { LimitButton } from "./basket";
 import { Cards, type Shop } from "./products";
+import GlassFolder from "./ui/glass-folder-cards";
 import styles from "./home.module.css";
 
 // Magic UI Magic Card and Interactive Hover Button adaptations. See the CSS for MIT terms.
-function MagicCard({ className, ...props }: ComponentPropsWithoutRef<"a">) {
+function MagicCard({ className, ...props }: ComponentPropsWithoutRef<"a"> & { href: string }) {
   return (
-    <a
+    <GlassFolder
       {...props}
       className={`${styles.magic} ${className ?? ""}`}
-      onPointerMove={(event) => {
+      onPointerMove={(event: PointerEvent<HTMLAnchorElement>) => {
         if (event.pointerType === "touch" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const card = event.currentTarget;
         const rect = card.getBoundingClientRect();

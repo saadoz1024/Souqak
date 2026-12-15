@@ -1,4 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
+import type { createCatalogReader } from "./server/catalog-connection.ts";
+import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
 import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
@@ -34,6 +36,7 @@ const runtime = globalThis as typeof globalThis & {
   souqakLocalDashboards?: Map<string, RecordState>;
   // Set by the authenticated launcher only. Never read this from a request.
   readonly souqakGatedOrigin?: string;
+  readonly souqakCatalogRead?: ReturnType<typeof createCatalogReader>["read"];
 };
 const records = (runtime.souqakLocalDashboards ??= new Map<
   string,
@@ -82,6 +85,23 @@ function lookup(input: RequestHeaders) {
   if (raw.length !== 1) return null;
   const found = records.get(raw[0].slice(key.length + 1));
   return found && found.origin === trustedOrigin() && found.expires > Date.now() ? found : null;
+}
+
+export function localAppearanceEnabled() {
+  return process.env.SOUQAK_LOCAL_APPEARANCE === "1" &&
+    !runtime.souqakGatedOrigin && !databaseMode() && !!trustedOrigin();
+}
+
+export function localAppearanceSession(input: RequestHeaders) {
+  if (!localAppearanceEnabled()) return null;
+  const record = lookup(input);
+  return record ? { fixture: record.fixture, instance: record.instance } : null;
+}
+
+export function localAppearanceWriteSession(request: Request) {
+  if (request.method !== "POST" || !trustedRequest(request)) return null;
+  const session = localAppearanceSession(request.headers);
+  return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
@@ -145,7 +165,7 @@ export async function command(request: Request) {
   if (!current || current.fixture !== fixture) return denied();
   if (input && typeof input === "object" && "action" in input &&
       input.action === "vendor.catalog.publish" &&
-      request.headers.get("X-Session-Instance") !== current.instance) return denied();
+      (databaseMode() || request.headers.get("X-Session-Instance") !== current.instance)) return denied();
   const result = dashboardAction(fixture, input);
   return result ? Response.json(result, { headers }) : denied(404);
 }
@@ -153,6 +173,7 @@ export async function command(request: Request) {
 // Build a request-local source. Both rendering and GET run the same
 // duplicate, visibility and field checks before any filtering or counting.
 export function catalogSnapshot(input: RequestHeaders) {
+  if (databaseMode()) throw new Error("Catalog unavailable");
   const current = lookup(input);
   const additions = dashboardProducts(current?.fixture ?? null).map(
     (product) => ({
@@ -176,24 +197,53 @@ export function catalogSnapshot(input: RequestHeaders) {
   };
 }
 
-export function catalog(request: Request) {
+// The marker also reaches workers. A missing capability there must never select demo.
+function databaseMode() {
+  return process.env.SOUQAK_LOCAL_CATALOG !== undefined || Object.hasOwn(runtime, "souqakCatalogRead");
+}
+
+type Snapshot = ReturnType<typeof catalogSnapshot>;
+
+export async function publicSnapshot(input: RequestHeaders): Promise<Snapshot> {
+  if (!databaseMode()) return catalogSnapshot(input);
+  if (process.env.SOUQAK_LOCAL_CATALOG !== "local" || runtime.souqakGatedOrigin ||
+      !trustedHost(input) || !runtime.souqakCatalogRead)
+    throw new Error("Catalog unavailable");
+  return { ...await runtime.souqakCatalogRead(), expires: undefined };
+}
+
+function catalogInput(request: Request) {
   if (!trustedRequest(request) || request.method !== "GET") return denied();
   const params = new URL(request.url).searchParams;
   if (params.getAll("q").length > 1) return denied(400);
+  if (priceRange(params).invalid)
+    return Response.json({ error: "invalid-price" }, { status: 400, headers });
+  return params;
+}
+
+function catalogResponse(snapshot: Snapshot, params: URLSearchParams) {
+  const selection = snapshot.query(params);
+  const missing = params.has("product") && selection.count === 0;
+  return Response.json(selection, {
+    status: missing ? 404 : 200,
+    headers: { ...headers, "X-Catalog-Revision": snapshot.revision },
+  });
+}
+
+export function catalog(request: Request) {
+  const params = catalogInput(request);
+  if (params instanceof Response) return params;
+  if (databaseMode()) return denied(503);
+  return catalogResponse(catalogSnapshot(request.headers), params);
+}
+
+export async function catalogGet(request: Request) {
+  if (!databaseMode()) return catalog(request);
+  const params = catalogInput(request);
+  if (params instanceof Response) return params;
   try {
-    const snapshot = catalogSnapshot(request.headers);
-    const selection = snapshot.query(params);
-    const missing = params.has("product") && selection.count === 0;
-    return Response.json(selection, {
-      status: missing ? 404 : 200,
-      headers: { ...headers, "X-Catalog-Revision": snapshot.revision },
-    });
-  } catch (error) {
-    if (error instanceof RangeError)
-      return Response.json(
-        { error: "invalid-price" },
-        { status: 400, headers },
-      );
-    throw error;
+    return catalogResponse(await publicSnapshot(request.headers), params);
+  } catch {
+    return denied(503);
   }
 }

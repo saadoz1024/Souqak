@@ -1,6 +1,7 @@
 import { cookies, headers } from "next/headers";
-import { catalogSnapshot } from "../../lib/dashboard-server";
+import { publicSnapshot } from "../../lib/dashboard-server";
 import { priceRange } from "../../lib/filters";
+import { LocalCatalog } from "../../components/local-catalog";
 import { Storefront } from "../../components/storefront";
 
 export const dynamic = "force-dynamic";
@@ -17,19 +18,41 @@ export default async function Home({
     if (value !== undefined)
       params.set(name, Array.isArray(value) ? value[0] : value);
   }
-  const snapshot = catalogSnapshot(await headers());
+  const input = await headers();
+  const snapshot = await publicSnapshot(input).catch(() => null);
+  if (!snapshot) {
+    return (
+      <main lang={locale} dir={locale === "ar" ? "rtl" : "ltr"}>
+        <p role="alert">
+          {locale === "ar" ? "تعذّر تحميل المنتجات الآن." : "Products are temporarily unavailable."}
+        </p>
+        <a href="">{locale === "ar" ? "حاول مرة أخرى" : "Try again"}</a>
+      </main>
+    );
+  }
   const { items } = snapshot.query(new URLSearchParams());
   const selection =
     params.size && !params.has("product") && !priceRange(params).invalid
       ? snapshot.query(params)
       : undefined;
-  return (
+  const local = process.env.SOUQAK_LOCAL_CATALOG === "local";
+  const shop = (
     <Storefront
+      local={local}
       revision={snapshot.revision}
       expires={snapshot.expires}
       initialLocale={locale}
       products={items}
       initialList={selection?.items}
     />
+  );
+  if (!local) return shop;
+  return (
+    <LocalCatalog
+      revision={snapshot.revision}
+      available={items.some((item) => item.slug === params.get("product"))}
+    >
+      {shop}
+    </LocalCatalog>
   );
 }

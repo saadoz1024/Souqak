@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Workspace from "../../../../components/dashboards/workspace";
+import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
 
 export default async function DashboardHome({
   params,
@@ -30,5 +31,5 @@ export default async function DashboardHome({
     }
     redirect("/" + area + "/home" + (query.size ? "?" + query : ""));
   }
-  return <Workspace area={area} overview />;
+  return <Workspace area={area} overview appearance={area === "vendor" && localAppearanceEnabled()} />;
 }

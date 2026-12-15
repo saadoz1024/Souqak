@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CircleAlert, Heart, LoaderCircle, Plus, RotateCw, Star, ShoppingBag } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
   filterProducts,
@@ -23,11 +23,14 @@ export type Shop = {
   basket: Basket;
   go: (url: string) => void;
 };
+type Presentation = "grid" | "list";
+
 function Save({ p, shop }: { p: Product; shop: Shop }) {
   const { basket, lang } = shop;
   const saved = basket.saved.includes(p.slug);
   return (
     <button
+      type="button"
       className="save icon"
       aria-label={(lang === "ar" ? "المفضلة " : "Favorite ") + p.name[lang]}
       aria-pressed={saved}
@@ -53,22 +56,31 @@ export function Cards({
   shop,
   list,
   surface = "section",
+  presentation = "grid",
 }: {
   shop: Shop;
   list: Product[];
   surface?: "section" | "results" | "saved";
+  presentation?: Presentation;
 }) {
   const Title = surface === "results" ? "h2" : "h3";
   const { lang, basket } = shop,
     ar = lang === "ar";
+  const { stores } = visibleLabels(list);
+  const quantityPrefix = useId();
   const [selection, setSelection] = useState<string[]>([]);
   const canCompare = surface === "results" && list.length > 1;
   const first = list.find((item) => item.slug === selection[0]);
   const second = list.find((item) => item.slug === selection[1]);
   return (
-    <div className={`cards ${styles.grid}`}>
+    <div className={`cards ${styles.grid}`} data-presentation={presentation}>
       {list.map((p) => {
         const n = basket.items[p.slug] || 0;
+        const quantityId = n > 0 ? `${quantityPrefix}-${p.slug}` : undefined;
+        const seller = stores.find((store) => store.slug === p.store)?.[lang];
+        const cartLabel = n >= 99
+          ? ar ? "وصلت للحد الأقصى" : "Cart limit reached"
+          : ar ? "أضف إلى السلة" : "Add to cart";
         return (
           <article key={p.slug} className={styles.card}>
             <a
@@ -79,38 +91,57 @@ export function Cards({
             >
               <div className={`photo ${styles.photo}`}>
                 <img loading="lazy" src={p.image} alt="" />
-                {p.originalHalalas > p.priceHalalas && <span className="badge">
-                  {ar ? "خصم " : "−"}
-                  {Math.round(100 * (1 - p.priceHalalas / p.originalHalalas))}%
-                </span>}
+                {p.originalHalalas > p.priceHalalas && (
+                  <span className="badge">
+                    <span className={styles.sr}>{ar ? "خصم " : "Discount "}</span>
+                    <bdi dir="ltr">−{Math.round(100 * (1 - p.priceHalalas / p.originalHalalas))}%</bdi>
+                  </span>
+                )}
               </div>
               <div className={`summary ${styles.summary}`}>
+                <Title><bdi>{p.name[lang]}</bdi></Title>
                 <span className="between">
+                  <bdi>{p.brand}</bdi>
                   {p.rating > 0 && (
-                    <span className={`rating ${styles.rating}`}>
-                      <Star size={14} fill="currentColor" aria-hidden="true" />
-                      <span className={styles.sr}>{ar ? "التقييم " : "Rating "}</span>
+                    <span
+                      className={`rating ${styles.rating}`}
+                      role="img"
+                      aria-label={ar ? `التقييم ${p.rating} من 5` : `Rating ${p.rating} out of 5`}
+                    >
+                      <Star size={13} fill="currentColor" aria-hidden="true" />
                       {p.rating}
                     </span>
                   )}
-                  <bdi>{p.brand}</bdi>
                 </span>
-                <Title>{p.name[lang]}</Title>
+                {seller && (
+                  <span className={styles.seller}>
+                    {ar ? "يُباع بواسطة" : "Sold by"} <bdi>{seller}</bdi>
+                  </span>
+                )}
               </div>
             </a>
             <Save p={p} shop={shop} />
             <div className={`purchase ${styles.purchase}`}>
               <Price p={p} lang={lang} />
-              <LimitButton
-                className="icon"
-                disabled={n >= 99}
-                aria-label={
-                  (ar ? "أضف إلى السلة " : "Add to cart ") + p.name[lang]
-                }
-                onClick={() => basket.quantity(p.slug, n + 1)}
-              >
-                <Plus size={20} />
-              </LimitButton>
+              <div className={styles.cartAction}>
+                <LimitButton
+                  type="button"
+                  className={`primary ${styles.buy}`}
+                  disabled={n >= 99}
+                  aria-label={`${cartLabel} ${p.name[lang]}`}
+                  aria-describedby={quantityId}
+                  onClick={() => basket.quantity(p.slug, n + 1)}
+                >
+                  <ShoppingBag size={16} aria-hidden="true" />
+                  <span>{cartLabel}</span>
+                </LimitButton>
+                {quantityId && (
+                  <span className={styles.cartQuantity} id={quantityId}>
+                    <span className={styles.sr}>{ar ? "في السلة: " : "In cart: "}</span>
+                    <bdi dir="ltr">{n}</bdi>
+                  </span>
+                )}
+              </div>
             </div>
             {canCompare && (
               <CompareButton
@@ -250,6 +281,7 @@ export function Results({
       ? []
       : filterProducts(products, params, exclude);
   const [show, setShow] = useState(false);
+  const [presentation, setPresentation] = useState<Presentation>("grid");
   const expanded = show || invalid || badFilter;
   const unavailable = ar ? "غير متاح" : "Unavailable";
   const sorted = (value: string) => {
@@ -386,7 +418,7 @@ export function Results({
         className={empty ? "emptySearch" : undefined}
         data-testid={empty ? "empty" : undefined}
       >
-        <div className={empty ? "emptyHeading" : "between sort"}>
+        <div className={empty ? "emptyHeading" : `between sort ${styles.toolbar}`}>
           {empty && (
             <span className="emptySymbol" aria-hidden="true">
               <img src="/design/search.svg" alt="" />
@@ -420,29 +452,54 @@ export function Results({
             ) : (
               <>
                 {ar ? "نتائج البحث" : "Results"}{" "}
-                {list && !badFilter && !invalid ? "(" + list.length + ")" : ""}
+                {list && !badFilter && !invalid && (
+                  <bdi className={styles.resultCount}>({list.length})</bdi>
+                )}
               </>
             )}
           </h1>
-          <Choice
-            hidden={empty}
-            aria-label={ar ? "ترتيب حسب" : "Sort by"}
-            id="sort-products"
-            data-testid="sort"
-            value={sort || ""}
-            onChange={(e) => sorted(e.target.value)}
-          >
-            <option value="">{ar ? "الأهمية" : "Relevance"}</option>
-            <option value="price-asc">
-              {ar ? "الأقل سعراً" : "Lowest price"}
-            </option>
-            <option value="price-desc">
-              {ar ? "الأعلى سعراً" : "Highest price"}
-            </option>
-            <option value="rating">
-              {ar ? "أعلى تقييم" : "Highest rated"}
-            </option>
-          </Choice>
+          <div className={styles.toolbarActions} hidden={empty}>
+            <Choice
+              hidden={empty}
+              className={styles.sortChoice}
+              aria-label={ar ? "ترتيب حسب" : "Sort by"}
+              id="sort-products"
+              data-testid="sort"
+              value={sort || ""}
+              onChange={(e) => sorted(e.target.value)}
+            >
+              <option value="">{ar ? "الأهمية" : "Relevance"}</option>
+              <option value="price-asc">
+                {ar ? "الأقل سعراً" : "Lowest price"}
+              </option>
+              <option value="price-desc">
+                {ar ? "الأعلى سعراً" : "Highest price"}
+              </option>
+              <option value="rating">
+                {ar ? "أعلى تقييم" : "Highest rated"}
+              </option>
+            </Choice>
+            {list && list.length > 0 && !badFilter && !invalid && (
+              <div className={styles.viewSwitch} role="group" aria-label={ar ? "عرض المنتجات" : "Product view"}>
+                <button
+                  type="button"
+                  aria-label={ar ? "عرض شبكي" : "Grid view"}
+                  aria-pressed={presentation === "grid"}
+                  onClick={() => setPresentation("grid")}
+                >
+                  <LayoutGrid size={18} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={ar ? "عرض قائمة" : "List view"}
+                  aria-pressed={presentation === "list"}
+                  onClick={() => setPresentation("list")}
+                >
+                  <List size={20} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
         {!empty && !invalid && !badFilter && (
           <AppliedFilters lang={lang} params={params} products={products} />
@@ -478,6 +535,7 @@ export function Results({
           <Cards
             key={list.map((product) => product.slug).join(",")}
             surface="results"
+            presentation={presentation}
             list={list}
             shop={shop}
           />
@@ -495,6 +553,102 @@ export function Results({
     </section>
   );
 }
+function imageUnavailable(lang: Locale) {
+  return lang === "ar" ? "صورة المنتج غير متاحة" : "Product image unavailable";
+}
+
+function DetailGallery({
+  p,
+  shop,
+  enlarge,
+}: {
+  p: Product;
+  shop: Shop;
+  enlarge: (trigger: HTMLButtonElement) => void;
+}) {
+  const [imageState, setImageState] = useState<"loading" | "loaded" | "failed">("loading");
+  const src = p.image.trim();
+  return (
+    <div className="gallery">
+      {src && imageState !== "failed" ? (
+        <img
+          ref={(image) => {
+            if (image?.complete) setImageState(image.naturalWidth ? "loaded" : "failed");
+          }}
+          src={src}
+          alt={p.name[shop.lang]}
+          onLoad={() => setImageState("loaded")}
+          onError={() => setImageState("failed")}
+        />
+      ) : (
+        <p className="detailImageUnavailable">{imageUnavailable(shop.lang)}</p>
+      )}
+      <Save shop={shop} p={p} />
+      {src && imageState === "loaded" && (
+        <button
+          type="button"
+          data-testid="enlarge"
+          aria-label={shop.lang === "ar" ? "تكبير الصورة" : "Enlarge image"}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            enlarge(event.currentTarget);
+          }}
+          className="icon enlarge"
+        >
+          <Expand aria-hidden="true" size={20} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function DetailImagePreview({ p, lang }: { p: Product; lang: Locale }) {
+  const ar = lang === "ar";
+  const [zoomed, setZoomed] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const zoomLabel = ar ? "تكبير" : "Zoom in";
+  const resetLabel = ar ? "إعادة ضبط التكبير" : "Reset zoom";
+
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    // Start at the middle of the image in either reading direction.
+    const centerY = (element.scrollHeight - element.clientHeight) / 2;
+    const centerX = (element.scrollWidth - element.clientWidth) / 2;
+    element.scrollTop = zoomed ? centerY : 0;
+    element.scrollLeft = zoomed ? centerX * (ar ? -1 : 1) : 0;
+  }, [ar, zoomed]);
+
+  if (failed) return <p role="status">{imageUnavailable(lang)}</p>;
+
+  return (
+    <div className="detailImagePreview">
+      <button
+        type="button"
+        className="outline"
+        aria-controls={id}
+        onClick={() => setZoomed(!zoomed)}
+      >
+        {zoomed ? resetLabel : zoomLabel}
+      </button>
+      <div
+        id={id}
+        ref={viewport}
+        className="detailImageViewport"
+        role="region"
+        aria-label={ar ? "معاينة صورة المنتج" : "Product image preview"}
+        tabIndex={zoomed ? 0 : -1}
+        data-zoomed={zoomed}
+      >
+        <img src={p.image.trim()} alt={p.name[lang]} onError={() => setFailed(true)} />
+      </div>
+    </div>
+  );
+}
+
 export function Detail({
   shop,
   id,
@@ -502,7 +656,7 @@ export function Detail({
 }: {
   shop: Shop;
   id: string;
-  enlarge: () => void;
+  enlarge: (trigger: HTMLButtonElement) => void;
 }) {
   const { lang, products, basket } = shop,
     ar = lang === "ar";
@@ -531,18 +685,7 @@ export function Detail({
   return (
     <>
       <section className="detail">
-        <div className="gallery">
-          <img src={p.image} alt={p.name[lang]} />
-          <Save shop={shop} p={p} />
-          <button
-            data-testid="enlarge"
-            aria-label={ar ? "تكبير الصورة" : "Enlarge image"}
-            onClick={enlarge}
-            className="icon enlarge"
-          >
-            <Expand size={20} />
-          </button>
-        </div>
+        <DetailGallery key={p.image} p={p} shop={shop} enlarge={enlarge} />
         <div className="info">
           <h1 data-testid="product-title">{p.name[lang]}</h1>
           <Price p={p} lang={lang} />
