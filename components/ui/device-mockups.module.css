@@ -1,0 +1,84 @@
+.phone {
+  position: relative;
+  inline-size: min(100%, 350px);
+  margin-inline: auto;
+  padding: 8px;
+  border: 1px solid #74717e;
+  border-radius: 34px;
+  background: linear-gradient(120deg, #605d6a, #25232d 38%, #17151c 75%, #514957);
+  box-shadow: 0 14px 28px rgb(31 21 49 / 18%);
+}
+
+.phone::before {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 13px;
+  inset-inline: 0;
+  inline-size: 54px;
+  block-size: 13px;
+  margin-inline: auto;
+  border-radius: 12px;
+  background: #191721;
+  content: "";
+  pointer-events: none;
+}
+
+.phoneScreen {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 10 / 17;
+  overflow: hidden;
+  padding-block-start: 20px;
+  border-radius: 27px;
+  background: white;
+}
+
+.laptop {
+  inline-size: min(100%, 760px);
+  margin-inline: auto;
+}
+
+.lid {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  aspect-ratio: 16 / 10;
+  inline-size: 92%;
+  min-inline-size: 0;
+  min-block-size: 240px;
+  margin-inline: 4%;
+  padding: 13px 7px 9px;
+  overflow: hidden;
+  border: 1px solid #ad9e89;
+  border-radius: 13px 13px 4px 4px;
+  background: #26232b;
+}
+
+.lid::before {
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline: 0;
+  inline-size: 4px;
+  block-size: 4px;
+  margin-inline: auto;
+  border-radius: 50%;
+  background: #ac9db5;
+  content: "";
+}
+
+.laptopScreen {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 4px;
+  background: white;
+}
+
+.laptop::after {
+  display: block;
+  block-size: 12px;
+  border-radius: 0 0 60% 60%;
+  background: linear-gradient(#f2ded0 0%, #c6ae93 52%, #9a8371 54%, #cfb8a1 100%);
+  box-shadow: 0 6px 12px rgb(31 21 49 / 16%);
+  content: "";
+}

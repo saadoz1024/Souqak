@@ -61,9 +61,11 @@ function position(
 // and default selection after hydration instead of reinterpreting option JSX.
 export function Choice({
   categoryInfo,
+  swatches,
   ...props
 }: ComponentPropsWithoutRef<"select"> & {
   categoryInfo?: ReadonlyMap<string, { image: string; count: number }>;
+  swatches?: ReadonlyMap<string, string>;
 }) {
   const menuWidth = categoryInfo ? 312 : 220;
   const {
@@ -262,7 +264,16 @@ export function Choice({
           onKeyDown={keyboard}
           onBlur={() => setActive(null)}
         >
-          <span>{items[selected]?.label}</span>
+          <span className={swatches ? styles.swatchLabel : undefined}>
+            {swatches && (
+              <span
+                aria-hidden="true"
+                className={styles.swatch}
+                style={{ backgroundColor: swatches.get(items[selected]?.value) }}
+              />
+            )}
+            {items[selected]?.label}
+          </span>
           <ChevronDown size={17} aria-hidden="true" />
         </button>
       )}
@@ -295,11 +306,13 @@ export function Choice({
             className={styles.list}
             role="listbox"
             id={listId}
-            aria-labelledby={id ?? uid}
+            aria-label={props["aria-label"]}
+            aria-labelledby={props["aria-label"] ? undefined : (id ?? uid)}
             onMouseDown={(e) => e.preventDefault()}
           >
             {items.map(({ label, disabled, value }, i) => {
               const cover = categoryInfo?.get(value);
+              const swatch = swatches?.get(value);
               return (
                 <div
                   data-category={cover ? value : undefined}
@@ -320,7 +333,16 @@ export function Choice({
                   {cover && (
                     <img src={cover.image} width={38} height={38} alt="" />
                   )}
-                  <span>{label}</span>
+                  <span className={swatch ? styles.swatchLabel : undefined}>
+                    {swatch && (
+                      <span
+                        aria-hidden="true"
+                        className={styles.swatch}
+                        style={{ backgroundColor: swatch }}
+                      />
+                    )}
+                    {label}
+                  </span>
                   {cover && <small aria-hidden="true">{cover.count}</small>}
                   {i === selected && <Check size={18} aria-hidden="true" />}
                 </div>

@@ -57,6 +57,13 @@ export function ProductCompare({
   const facts = useRef<HTMLDivElement>(null);
   const ar = lang === "ar";
   const { stores, categories } = visibleLabels(pair);
+  const [first, second] = pair;
+  const lowerPrice = first.priceHalalas === second.priceHalalas
+    ? undefined
+    : first.priceHalalas < second.priceHalalas ? first : second;
+  const higherRating = first.rating <= 0 || second.rating <= 0 || first.rating === second.rating
+    ? undefined
+    : first.rating > second.rating ? first : second;
 
   useLayoutEffect(() => {
     const dialog = modal.current;
@@ -72,12 +79,21 @@ export function ProductCompare({
     };
   }, []);
 
-  function row(label: string, read: (product: Product) => string | undefined) {
+  function row(
+    label: string,
+    read: (product: Product) => string | undefined,
+    highlight?: { product: Product; label: string },
+  ) {
     return (
       <tr>
         <th scope="row">{label}</th>
         {pair.map((product) => (
-          <td key={product.slug}><bdi>{read(product) ?? "—"}</bdi></td>
+          <td key={product.slug}>
+            <bdi>{read(product) ?? "—"}</bdi>
+            {highlight?.product === product && (
+              <span className={styles.comparisonHint}>{highlight.label}</span>
+            )}
+          </td>
         ))}
       </tr>
     );
@@ -127,20 +143,31 @@ export function ProductCompare({
             <tr>
               <th scope="col">{ar ? "المنتج" : "Product"}</th>
               {pair.map((p) => (
-                <th key={p.slug} scope="col"><bdi>{p.name[lang]}</bdi></th>
+                <th key={p.slug} scope="col">
+                  <div className={styles.comparisonPhoto}>
+                    <img src={p.image} alt="" />
+                  </div>
+                  <bdi>{p.name[lang]}</bdi>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {row(ar ? "السعر" : "Price", (p) => money(p.priceHalalas, lang))}
+            {row(
+              ar ? "السعر" : "Price",
+              (p) => money(p.priceHalalas, lang),
+              lowerPrice && { product: lowerPrice, label: ar ? "السعر الأقل" : "Lower price" },
+            )}
             {pair.some((p) => p.originalHalalas > p.priceHalalas) &&
               row(ar ? "التوفير" : "Savings", (p) =>
                 p.originalHalalas > p.priceHalalas
                   ? money(p.originalHalalas - p.priceHalalas, lang)
                   : undefined,
               )}
-            {row(ar ? "التقييم" : "Rating", (p) =>
-              p.rating > 0 ? `${p.rating} / 5` : ar ? "بلا تقييم" : "Unrated",
+            {row(
+              ar ? "التقييم" : "Rating",
+              (p) => p.rating > 0 ? `${p.rating} / 5` : ar ? "بلا تقييم" : "Unrated",
+              higherRating && { product: higherRating, label: ar ? "التقييم الأعلى" : "Higher rating" },
             )}
             {row(ar ? "العلامة" : "Brand", (p) => p.brand)}
             {row(ar ? "القسم" : "Category", (p) =>

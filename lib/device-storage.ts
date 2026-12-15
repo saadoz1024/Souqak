@@ -1,10 +1,12 @@
 import { restore } from "./basket.ts";
 import type { Product } from "./catalog.ts";
 import {
-  clearPending,
+  hasStoredEdits,
+  pendingForClear,
   reconcile,
   retire,
   stageEdit,
+  withClearReceipts,
   type Edit,
 } from "./device-journal.ts";
 export const key = "souqak.demo.v1";
@@ -40,6 +42,17 @@ export async function accessDevice(
   change?: "clear" | ((raw: string | null) => string | null),
   tickets: string[] = [],
 ): Promise<string | null> {
+  return (await transactDevice(products, change, tickets)).raw;
+}
+
+async function transactDevice(
+  products: Product[],
+  change?:
+    | "clear"
+    | { basketRevision: string }
+    | ((raw: string | null) => string | null),
+  tickets: string[] = [],
+): Promise<{ raw: string | null; cleared: boolean }> {
   const legacy = localStorage.getItem(key);
   const db = await openDatabase();
   try {
@@ -49,6 +62,9 @@ export async function accessDevice(
       const read = store.get(key);
       let result: string | null = null;
       let invalidLegacy = false;
+      let cleared = false;
+      let canceled: string[] = [];
+      let legacyToRestore: string | null = null;
       read.onsuccess = () => {
         try {
           let previous: string | null = read.result ?? null;
@@ -66,26 +82,63 @@ export async function accessDevice(
               invalidLegacy = true;
             }
           }
-          // Even an empty device needs a distinct revision so stale tabs
-          // cannot mistake a clear for an unchanged, initially empty basket.
-          result =
-            change === "clear"
-              ? JSON.stringify({
-                  items: {},
-                  saved: [],
-                  revision: crypto.randomUUID(),
-                })
-              : reconcile(previous, products, tickets, change);
+          const clearAll = change === "clear";
+          if (
+            clearAll ||
+            (typeof change === "object" && previous === change.basketRevision)
+          ) {
+            // Exercise removal permission without touching an existing value.
+            if (clearAll && localStorage.getItem(key) === null)
+              localStorage.removeItem(key);
+            // Snapshot while writing. A ticket staged after this point is
+            // independent, even if it arrives before oncomplete.
+            canceled = pendingForClear(!clearAll);
+            const device = clearAll ? { saved: [] } : JSON.parse(previous!);
+            // Store cancellation receipts with the clear so another tab
+            // cannot replay a ticket before Web Storage cleanup finishes.
+            result = withClearReceipts(
+              JSON.stringify({
+                ...device,
+                items: {},
+                revision: crypto.randomUUID(),
+              }),
+              clearAll ? null : previous,
+              canceled,
+            );
+            cleared = true;
+          } else {
+            result = reconcile(
+              previous,
+              products,
+              tickets,
+              typeof change === "function" ? change : undefined,
+            );
+          }
           // A malformed import must remain a failed read until a real edit
           // or clear commits. Never turn it into a successful empty read.
           if (
             result !== previous ||
             (read.result === undefined && previous !== null)
           ) {
-            store.put(result, key);
-            if (change === "clear") {
-              localStorage.removeItem(key);
-              clearPending();
+            const write = store.put(result, key);
+            if (clearAll) {
+              write.onsuccess = () => {
+                try {
+                  const current = localStorage.getItem(key);
+                  if (current === null) return;
+                  if (current !== legacy) {
+                    transaction.abort();
+                    return;
+                  }
+                  // Wait for the final request to succeed. If removal fails,
+                  // the transaction can still abort without clearing IndexedDB.
+                  legacyToRestore = current;
+                  localStorage.removeItem(key);
+                  if (localStorage.getItem(key) !== null) transaction.abort();
+                } catch {
+                  transaction.abort();
+                }
+              };
             }
           }
         } catch {
@@ -93,15 +146,46 @@ export async function accessDevice(
         }
       };
       transaction.oncomplete = () => {
-        retire(tickets);
+        const retired = [...tickets, ...canceled];
+        retire(retired);
+        if (change === "clear") {
+          try {
+            if (localStorage.getItem(key) !== null || hasStoredEdits(retired))
+              throw new Error("Web Storage still contains device data");
+          } catch {
+            // IndexedDB is already cleared, but the device wipe is incomplete.
+            reject(new Error("Device cleanup incomplete"));
+            return;
+          }
+        }
         if (invalidLegacy && result === null)
           reject(new Error("Unreadable previous basket"));
-        else resolve(result);
+        else resolve({ raw: result, cleared });
       };
-      transaction.onabort = () =>
+      transaction.onabort = () => {
+        try {
+          // Keep a replacement written while the clear was in flight.
+          if (legacyToRestore !== null && localStorage.getItem(key) === null)
+            localStorage.setItem(key, legacyToRestore);
+        } catch {
+          reject(
+            new Error(
+              "Device clear aborted and legacy basket could not be restored",
+            ),
+          );
+          return;
+        }
         reject(transaction.error ?? new Error("Device update failed"));
+      };
     });
   } finally {
     db.close();
   }
+}
+
+export async function clearBasketAtRevision(
+  products: Product[],
+  expected: string,
+) {
+  return transactDevice(products, { basketRevision: expected });
 }

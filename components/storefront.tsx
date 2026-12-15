@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
@@ -9,24 +9,30 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
-import { priceRange } from "../lib/filters";
+import { CatalogUpdate } from "./local-catalog";
+import { filterProducts, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, Results, formLink } from "./products";
 
 export function Storefront({
+  local,
   initialLocale,
   initialList,
   revision,
   expires,
   products,
 }: {
+  local?: boolean;
   initialLocale: Locale;
   initialList?: Product[];
   revision: string;
   expires?: number;
   products: Product[];
 }) {
-  const { categories } = visibleLabels(products);
+  const update = useContext(CatalogUpdate);
+  if (update) ({ products, revision } = update);
+  const labels = visibleLabels(products);
+  const { categories } = labels;
   const categoryInfo = new Map<string, { image: string; count: number }>();
   for (const { category, image } of products) {
     const cover = categoryInfo.get(category);
@@ -35,6 +41,7 @@ export function Storefront({
   }
   const router = useRouter();
   useEffect(() => {
+    if (local) return;
     const channel =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("souqak-catalog")
@@ -55,7 +62,7 @@ export function Storefront({
       window.clearTimeout(timer);
       window.removeEventListener("pageshow", restorePage);
     };
-  }, [router, expires]);
+  }, [router, expires, local]);
   const [lang, setLang] = useState(initialLocale);
   const ar = lang === "ar",
     t = (a: string, e: string) => (ar ? a : e);
@@ -109,6 +116,12 @@ export function Storefront({
     dialog.current?.showModal();
   }
   async function go(url: string) {
+    // Local documents are dynamic. Native history restores the exact search
+    // and never resolves a new detail from a previous client projection.
+    if (local) {
+      location.assign(url);
+      return;
+    }
     // A published session can expire or be cleared between a result and
     // its detail. Verify the public snapshot before using in-memory prices.
     const slug = new URL(url, location.href).searchParams.get("product");
@@ -139,6 +152,7 @@ export function Storefront({
     history.pushState(null, "", url);
   }
   useEffect(() => {
+    if (local) return;
     const pop = (e: PopStateEvent) => {
       // A rapid Back can return to the same rendered key. Schedule a
       // restoration even when the router coalesces both URL changes.
@@ -153,10 +167,14 @@ export function Storefront({
     window.addEventListener("popstate", pop);
     history.scrollRestoration = "manual";
     return () => window.removeEventListener("popstate", pop);
-  }, []);
+  }, [local]);
   const key = current.toString();
   const query = id === null && !priceRange(params).invalid ? key : "";
-  const results = useResults(query, initialList, revision);
+  const fetched = useResults(update ? "" : query, initialList, revision);
+  const results =
+    update && query
+      ? { ...fetched, list: filterProducts(products, params) }
+      : fetched;
   useEffect(() => {
     const modal = dialog.current;
     if (modal?.open && !modal.contains(document.activeElement)) {
@@ -419,11 +437,31 @@ export function Storefront({
           />
         ) : key ? (
           <Results shop={shop} params={params} {...results} />
+        ) : local ? (
+          <section className="block offers">
+            <h1>{t("المنتجات", "Products")}</h1>
+            {products.length ? (
+              <Cards shop={shop} list={products} surface="results" />
+            ) : (
+              <p role="status">
+                {t(
+                  "لا توجد منتجات متاحة حالياً.",
+                  "No products are available right now.",
+                )}
+              </p>
+            )}
+          </section>
         ) : (
           <Home shop={shop} />
         )}
       </main>
-      <Footer open={open} titles={titles} lang={lang} logo={logo} />
+      <Footer
+        labels={local ? labels : undefined}
+        open={open}
+        titles={titles}
+        lang={lang}
+        logo={logo}
+      />
       <dialog
         className={
           panel === "gallery"

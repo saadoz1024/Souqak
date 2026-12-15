@@ -23,7 +23,7 @@ export function applyEdit(previous: Device, edit: Edit): Device {
 }
 
 // A navigation can discard a queued lock request. The tab keeps only opaque
-// IDs across reload. A device clear in any tab removes the actual edits.
+// IDs across reload. A clear can cancel pending edits from any tab.
 const queue = "souqak.demo.v1.pending";
 const prefix = queue + ".";
 const isId = (value: unknown): value is string =>
@@ -61,28 +61,58 @@ export function retire(ids: string[]) {
     // A committed receipt prevents replay if cleanup was interrupted.
   }
 }
-export function clearPending() {
-  const names: string[] = [];
+export function pendingForClear(quantityOnly: boolean): string[] {
+  const ids: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const name = localStorage.key(i);
-    if (name?.startsWith(prefix) && isId(name.slice(prefix.length)))
-      names.push(name);
+    if (!name?.startsWith(prefix)) continue;
+    const id = name.slice(prefix.length);
+    if (!isId(id)) continue;
+    if (quantityOnly) {
+      const edit = decode(localStorage.getItem(name) ?? "");
+      if (!edit || !("delta" in edit)) continue;
+    }
+    ids.push(id);
   }
-  for (const name of names) localStorage.removeItem(name);
+  return ids;
 }
 
-function decode(value: string, products: Product[]): Edit | undefined {
+export function hasStoredEdits(ids: string[]): boolean {
+  return ids.some((id) => localStorage.getItem(prefix + id) !== null);
+}
+
+function decode(value: string): Edit | undefined {
   let edit;
   try {
     edit = JSON.parse(value);
   } catch {
     return;
   }
-  if (!edit || !products.some((p) => p.slug === edit.slug)) return;
+  if (!edit || typeof edit.slug !== "string") return;
   if (typeof edit.saved === "boolean")
     return { slug: edit.slug, saved: edit.saved };
   if (Number.isInteger(edit.delta) && Math.abs(edit.delta) <= 99)
     return { slug: edit.slug, delta: edit.delta };
+}
+
+function liveReceipts(raw: string | null): string[] {
+  const prior = raw ? JSON.parse(raw).receipts : undefined;
+  return Array.isArray(prior)
+    ? prior
+        .filter(isId)
+        .filter((id) => localStorage.getItem(prefix + id) !== null)
+    : [];
+}
+
+export function withClearReceipts(
+  value: string,
+  previous: string | null,
+  canceled: string[],
+) {
+  const receipts = [...new Set([...liveReceipts(previous), ...canceled])];
+  return receipts.length
+    ? JSON.stringify({ ...JSON.parse(value), receipts })
+    : value;
 }
 
 // Keep receipts in the same transaction as the basket. If a reload occurs
@@ -94,19 +124,14 @@ export function reconcile(
   modify?: (raw: string | null) => string | null,
 ) {
   if (!modify && !ids.length) return raw;
-  const prior = raw ? JSON.parse(raw).receipts : undefined;
-  const receipts: string[] = Array.isArray(prior)
-    ? prior
-        .filter(isId)
-        .filter((id) => localStorage.getItem(prefix + id) !== null)
-    : [];
+  const receipts = liveReceipts(raw);
   let value = raw;
   if (modify && !ids.length) value = modify(raw);
   for (const id of ids) {
     const encoded = localStorage.getItem(prefix + id);
     if (!encoded || receipts.includes(id)) continue;
-    const edit = decode(encoded, products);
-    if (!edit) continue;
+    const edit = decode(encoded);
+    if (!edit || !products.some((p) => p.slug === edit.slug)) continue;
     if (modify) value = modify(value);
     else {
       const previous = value

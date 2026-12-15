@@ -1139,13 +1139,97 @@ dialog.collection[open] {
 .collection .devicePrivacy {
   margin-block-start: 12px;
 }
-.collection .subtotal {
+.basketSeller {
+  margin-block-start: 12px;
+}
+.basketSeller > .basketSelect {
+  background: var(--soft);
+  border-radius: 8px;
+  font-weight: 700;
+  padding-inline-end: 12px;
+}
+.basketSelect {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.basketCheckbox {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.basketCheckbox input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.basketCheckbox > span {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  background: white;
+}
+.basketCheckbox input:is(:checked, :indeterminate) + span {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: white;
+}
+.basketCheckbox input:checked + span::after {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.basketCheckbox input:indeterminate + span::after {
+  content: "";
+  width: 8px;
+  border-top: 2px solid currentColor;
+}
+.basketCheckbox input:focus-visible + span {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  .basketCheckbox input {
+    opacity: 1;
+    position: static;
+    width: 20px;
+    height: 20px;
+  }
+  .basketCheckbox > span {
+    display: none;
+  }
+}
+.basketEstimate {
+  margin-block: 16px;
+}
+.basketEstimate dl {
+  display: grid;
+  gap: 8px;
+  margin-block: 8px 0;
+}
+.basketEstimate dl > div {
   display: flex;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
   font-variant-numeric: tabular-nums;
-  margin-block: 16px;
+}
+.basketEstimate dd {
+  margin: 0;
+  font-weight: 700;
 }
 .collectionBody > .primary {
   width: 100%;
