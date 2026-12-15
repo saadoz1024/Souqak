@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowUpRight,
@@ -60,7 +61,7 @@ const periods = {
   all: ["الكل", "All time"],
 } as const;
 
-type State = { key: string; data: DemoHome | "denied" | "failed" };
+type State = { key: string; revision: number; data: DemoHome | "denied" | "failed" };
 
 export function RoleHome({
   area,
@@ -96,6 +97,8 @@ export function RoleHome({
   useEffect(() => {
     if (area !== "vendor") return;
     const update = () => refresh((n) => n + 1);
+    // Commit the pending state before the session check unhides the workspace.
+    const returned = () => flushSync(update);
     const channel =
       typeof BroadcastChannel === "undefined"
         ? null
@@ -104,10 +107,10 @@ export function RoleHome({
       channel.onmessage = (event) => {
         if (event.data === "refresh") update();
       };
-    window.addEventListener("souqak-session-returned", update);
+    window.addEventListener("souqak-session-returned", returned);
     return () => {
       channel?.close();
-      window.removeEventListener("souqak-session-returned", update);
+      window.removeEventListener("souqak-session-returned", returned);
     };
   }, [area]);
   useEffect(() => {
@@ -115,9 +118,9 @@ export function RoleHome({
     async function load() {
       try {
         const result = await readHome(area, period);
-        if (current) setRequest({ key, data: result ?? "denied" });
+        if (current) setRequest({ key, revision, data: result ?? "denied" });
       } catch {
-        if (current) setRequest({ key, data: "failed" });
+        if (current) setRequest({ key, revision, data: "failed" });
       }
     }
     void load();
@@ -257,6 +260,9 @@ export function RoleHome({
                   onTab={navigate}
                   onPeriod={(p) => navigate(tab, status, p)}
                   loadSuppliers={readSuppliers}
+                  {...(area === "vendor" && tab === "products"
+                    ? { productsRevalidating: request?.revision !== revision }
+                    : {})}
                 />
               )}
             </div>

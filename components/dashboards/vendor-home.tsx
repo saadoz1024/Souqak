@@ -2,14 +2,15 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ArrowDownUp, ArrowUpRight, Bell, ChevronDown, ChevronRight, CircleDollarSign,
-  MapPin, Package, Search, ShoppingBag, Star, Store, Truck, X,
+  ArrowDownUp, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CircleDollarSign,
+  MapPin, Minus, Package, Search, ShoppingBag, Star, Store, Truck, X,
 } from "lucide-react";
 import type {
   DemoItem, DemoKpi, DemoPoint, DemoTab, DemoText, SupplierDirectory, SupplierProfile,
 } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
+import { selectedVendorProducts, toggleVendorProducts, type ProductSelection } from "./vendor-home-selection";
 import styles from "./vendor-home.module.css";
 
 type Lang = DashboardHomeProps["lang"];
@@ -33,6 +34,9 @@ const labels = {
     days: "يوم", return: "رجوع", compare: "مقارنة", remove: "إزالة من المقارنة", selection: "اختر مورّدين للمقارنة",
     reset: "مسح الاختيار", noProducts: "لا توجد منتجات مدرجة.", other: "غير مصنّف", asOf: "حتى",
     period: "إجمالي الفترة", supplier: "المورّد", activity: "أحدث النشاطات",
+    selectVisible: "تحديد المنتجات الظاهرة", selectProduct: "تحديد المنتج", selectedProducts: "المحدد",
+    hiddenProducts: "المحدد خارج النتائج", clearProducts: "إلغاء تحديد الكل",
+    refreshingProducts: "جارٍ تحديث المنتجات…",
   },
   en: {
     home: "Overview", sample: "Sample data", suppliers: "Discover suppliers",
@@ -50,6 +54,9 @@ const labels = {
     days: "days", return: "Back", compare: "Compare", remove: "Remove from comparison", selection: "Choose two suppliers to compare",
     reset: "Clear selection", noProducts: "No products listed.", other: "Unclassified", asOf: "As of",
     period: "Period total", supplier: "Supplier", activity: "Recent activity",
+    selectVisible: "Select visible products", selectProduct: "Select product", selectedProducts: "Selected",
+    hiddenProducts: "Hidden by filters", clearProducts: "Clear selection",
+    refreshingProducts: "Refreshing products…",
   },
 };
 
@@ -176,8 +183,28 @@ function SearchBox({ label, prompt = label, value, onChange, testId, lang }: {
   );
 }
 
-function RecordRows({ lang, items, tab, compact = false }: {
+function ProductCheckbox({ label, showLabel, checked, mixed = false, disabled, onChange }: {
+  label: string; showLabel?: boolean; checked: boolean; mixed?: boolean; disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className={styles.productCheckbox}>
+      <span className={styles.productCheckboxTarget}>
+        <input type="checkbox" aria-label={showLabel ? undefined : label} checked={checked} disabled={disabled}
+          ref={node => { if (node) node.indeterminate = mixed; }}
+          onChange={event => onChange(event.currentTarget.checked)} />
+        <span className={styles.productCheckboxMark} aria-hidden="true">
+          {mixed ? <Minus size={14} /> : checked && <Check size={14} />}
+        </span>
+      </span>
+      {showLabel && <span>{label}</span>}
+    </label>
+  );
+}
+
+function RecordRows({ lang, items, tab, compact = false, productSelection }: {
   lang: Lang; items: DemoItem[]; tab: DemoTab; compact?: boolean;
+  productSelection?: { ids: ReadonlySet<string>; toggle: (id: string, checked: boolean) => void };
 }) {
   const t = labels[lang];
   const [selected, setSelected] = useState("");
@@ -201,7 +228,13 @@ function RecordRows({ lang, items, tab, compact = false }: {
         </tr></thead>
         <tbody>{items.map(row => (
           <tr key={row.id}>
-            <td>{action(row)}</td>
+            <td>{productSelection ? (
+              <div className={styles.productRecord}>
+                <ProductCheckbox label={`${t.selectProduct} ${row.title[lang]}`} checked={productSelection.ids.has(row.id)}
+                  onChange={checked => productSelection.toggle(row.id, checked)} />
+                {action(row)}
+              </div>
+            ) : action(row)}</td>
             <td data-label={t.day}>{date(row.date, lang, true)}</td>
             {amounts && <td data-label={t.value}>{row.amountHalalas === undefined ? "—" : money(row.amountHalalas, lang)}</td>}
             {quantities && <td data-label={t.quantity}>{row.quantity === undefined ? "—" : number(row.quantity, lang)}</td>}
@@ -229,17 +262,30 @@ function RecordRows({ lang, items, tab, compact = false }: {
   );
 }
 
-function Records({ lang, tab, status, onTab }: {
-  lang: Lang; tab: DemoTab; status: string; onTab: Navigate;
+function Records({ lang, tab, status, onTab, revalidating }: {
+  lang: Lang; tab: DemoTab; status: string; onTab: Navigate; revalidating: boolean;
 }) {
   const t = labels[lang];
   const [query, setQuery] = useState("");
   const [oldest, setOldest] = useState(false);
+  const [selection, setSelection] = useState<ProductSelection | null>(null);
+  const products = tab.id === "products" && !revalidating ? tab : null;
+  const selectedIds = selectedVendorProducts(selection, products);
+  if (selection && selectedIds.size !== selection.ids.size) {
+    setSelection(products && selectedIds.size ? { source: products, ids: selectedIds } : null);
+  }
+  if (revalidating) return <p className={styles.panel} role="status">{t.refreshingProducts}</p>;
   const active = status === "all" ? "" : status;
   const options = Array.from(new Set(tab.items.map(row => row.status)));
   const rows = tab.items.filter(row => (!active || row.status === active) &&
     matches(query, row.title, row.detail, statusLabel(row.status, lang)))
     .sort((a, b) => (oldest ? 1 : -1) * a.date.localeCompare(b.date));
+  const visibleIds = new Set(rows.map(row => row.id));
+  const visibleSelected = [...visibleIds].filter(id => selectedIds.has(id)).length;
+  const allVisibleSelected = visibleIds.size > 0 && visibleSelected === visibleIds.size;
+  function toggleProducts(ids: readonly string[], checked: boolean) {
+    if (products) setSelection(previous => toggleVendorProducts(previous, products, ids, checked));
+  }
   return (
     <section className={styles.panel}>
       <div className={styles.tools}>
@@ -256,7 +302,22 @@ function Records({ lang, tab, status, onTab }: {
         ))}
       </div>
       <div className={styles.results} role="status">{t.results} · {number(rows.length, lang)}</div>
-      {rows.length ? <RecordRows items={rows} tab={tab} lang={lang} /> : (
+      {products && (products.items.length > 0 || selectedIds.size > 0) && (
+        <div className={styles.productSelection}>
+          <ProductCheckbox label={t.selectVisible} showLabel checked={allVisibleSelected}
+            mixed={visibleSelected > 0 && !allVisibleSelected} disabled={visibleIds.size === 0}
+            onChange={checked => toggleProducts([...visibleIds], checked)} />
+          <p className={styles.results} role="status" data-testid="product-selection-count">
+            {t.selectedProducts} · {number(selectedIds.size, lang)}
+            {" · "}{t.hiddenProducts} · {number(selectedIds.size - visibleSelected, lang)}
+          </p>
+          <button type="button" className={styles.secondary} aria-disabled={selectedIds.size === 0}
+            onClick={() => { if (selectedIds.size) setSelection(null); }}>{t.clearProducts}</button>
+        </div>
+      )}
+      {rows.length ? <RecordRows items={rows} tab={tab} lang={lang} productSelection={products ? {
+        ids: selectedIds, toggle: (id, checked) => toggleProducts([id], checked),
+      } : undefined} /> : (
         <div className={styles.empty}>
           <p>{query || active ? t.noMatch : t.empty}</p>
           {(query || active) && <button type="button" data-testid="clear-filters" className={styles.secondary}
@@ -513,7 +574,8 @@ function Overview({ lang, data, onTab }: Pick<DashboardHomeProps, "lang" | "data
   );
 }
 
-export default function VendorHome({ lang, data, tab, status, onTab, loadSuppliers }: DashboardHomeProps) {
+export default function VendorHome({ lang, data, tab, status, onTab, loadSuppliers, productsRevalidating = false }:
+  DashboardHomeProps & { productsRevalidating?: boolean }) {
   const t = labels[lang];
   if (data.area !== "vendor" || data.illustrative !== true) return <h1>{t.unavailable}</h1>;
   const current = data.tabs.find(item => item.id === tab);
@@ -530,7 +592,8 @@ export default function VendorHome({ lang, data, tab, status, onTab, loadSupplie
           onClick={() => onTab("suppliers")}><Store size={19} aria-hidden="true" />{t.suppliers}</button>}
       </div>
       {directory ? <Directory lang={lang} load={loadSuppliers} key={data.asOf + data.period} /> :
-        current ? <Records key={current.id} lang={lang} tab={current} status={status} onTab={onTab} /> :
+        current ? <Records key={current.id} lang={lang} tab={current} status={status} onTab={onTab}
+          revalidating={current.id === "products" && productsRevalidating} /> :
         tab === "home" ? <Overview lang={lang} data={data} onTab={onTab} /> : <p role="status">{t.empty}</p>}
     </div>
   );
