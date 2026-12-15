@@ -1,0 +1,81 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function visit(page: Page, tab = "home") {
+  await page.goto(`/factory/home?tab=${tab}`);
+  await expect(page.getByTestId("factory-home")).toBeVisible();
+}
+
+for (const width of [390, 1366]) {
+  for (const lang of ["ar", "en"] as const) {
+    test(`factory overview, drill-down and search · ${lang} · ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await visit(page);
+      if (lang === "en") await page.getByTestId("language").click();
+      const home = page.getByTestId("factory-home");
+      await expect(home.getByRole("heading", { level: 1 })).toHaveText(
+        lang === "ar" ? "لوحة المصنع" : "Factory dashboard",
+      );
+      await expect(home).toHaveCSS("direction", lang === "ar" ? "rtl" : "ltr");
+      const kpis = home.locator('[data-testid^="kpi-"]');
+      await expect(kpis.first()).toBeVisible();
+      await expect(home.getByTestId("factory-chart")).toBeVisible();
+      await expect(home.getByTestId("factory-quick")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+      const card = kpis.first();
+      const target = await card.getAttribute("data-tab");
+      const filter = await card.getAttribute("data-status");
+      await card.press("Enter");
+      await expect.poll(() => new URL(page.url()).searchParams.get("tab")).toBe(target);
+      if (filter) await expect.poll(() => new URL(page.url()).searchParams.get("status")).toBe(filter);
+      const search = home.getByRole("searchbox");
+      await search.fill("NoMatch".repeat(8));
+      await expect(home.locator('[data-testid^="row-"]')).toHaveCount(0);
+      await home.getByTestId("factory-reset").click();
+      await expect(search).toHaveValue("");
+      await expect(home.locator('[data-testid^="row-"]').first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  }
+}
+
+for (const tab of ["requests", "quotes", "products", "notifications"]) {
+  test(`factory ${tab} filters records and restores focus on drawer close`, async ({ page }) => {
+    await visit(page, tab);
+    const home = page.getByTestId("factory-home");
+    const rows = home.locator('[data-testid^="row-"]');
+    await expect(rows.first()).toBeVisible();
+    const firstStatus = home.locator("[data-filter]").first();
+    const status = await firstStatus.getAttribute("data-filter");
+    await firstStatus.click();
+    await expect(firstStatus).toHaveAttribute("aria-pressed", "true");
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-status"))))
+      .toEqual(Array(await rows.count()).fill(status));
+    const id = (await rows.first().getAttribute("data-testid"))!.slice(4);
+    const search = home.getByRole("searchbox");
+    await search.fill(id);
+    const trigger = home.getByTestId("row-" + id);
+    await trigger.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(id, { exact: true })).toBeVisible();
+    await expect(dialog.locator("input, select, [download]")).toHaveCount(0);
+    await expect(dialog.locator('a[href^="/factory"]')).toHaveCount(tab === "requests" && id === "r1" ? 1 : 0);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(search).toHaveValue(id);
+    await expect(firstStatus).toHaveAttribute("aria-pressed", "true");
+  });
+}
+
+test("factory opens only the known protected request through its own route", async ({ page }) => {
+  await visit(page, "requests");
+  const home = page.getByTestId("factory-home");
+  await home.getByTestId("row-r1").click();
+  const link = page.getByRole("dialog").locator('a[href="/factory"]');
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/factory(?:\?.*)?$/);
+  await expect(page.getByRole("dialog").getByText("r1", { exact: true })).toBeVisible();
+});

@@ -1,0 +1,337 @@
+import { useRef, useState } from "react";
+import { Check, Search, X } from "lucide-react";
+import type { Locale, Product } from "../lib/catalog";
+import { selectedBrand, visibleLabels } from "../lib/labels";
+import { priceRange, ratingLevels } from "../lib/filters";
+import { money } from "./basket";
+import { priceDistribution } from "./price-distribution";
+
+type ResultsProps = { lang: Locale; list: Product[] };
+
+export function PriceChart({
+  prices,
+  selected,
+  start,
+  end,
+  lang,
+}: {
+  prices: number[];
+  selected: number[];
+  start: number;
+  end: number;
+  lang: Locale;
+}) {
+  const buckets = priceDistribution(prices, start, end);
+  const active = priceDistribution(selected, start, end);
+  const peak = Math.max(...buckets.map((b) => b.count));
+  const title = lang === "ar" ? "توزيع الأسعار" : "Price distribution";
+  const first = Math.min(...selected);
+  const last = Math.max(...selected);
+  const summary =
+    first === last
+      ? money(first, lang)
+      : money(first, lang) + " – " + money(last, lang);
+  const labels = active.map(({ from, to, count }) => {
+    if (!count) return "";
+    const low = Math.max(from, first),
+      high = Math.min(to, last);
+    return (
+      money(low, lang) +
+      (low === high ? "" : " – " + money(high, lang)) +
+      " (" +
+      count +
+      ")"
+    );
+  });
+  return (
+    <div
+      className="priceChart"
+      role="img"
+      aria-label={
+        title +
+        " — " +
+        summary +
+        " · " +
+        labels.filter(Boolean).join(lang === "ar" ? "، " : ", ")
+      }
+    >
+      <div className="priceBars" dir="ltr">
+        {buckets.map(({ from, count }, i) => (
+          <span
+            key={from}
+            className={active[i].count ? "" : "outside"}
+            title={labels[i]}
+            style={{ height: (100 * count) / peak + "%" }}
+          >
+            {count > 0 && (
+              <span style={{ height: (100 * active[i].count) / count + "%" }} />
+            )}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function BrandFilter({
+  list,
+  lang,
+  initial,
+  unknown,
+}: ResultsProps & { initial: string; unknown: boolean }) {
+  // Keep the current draft selected across a sort while the next list loads.
+  const [brand, setBrand] = useState(initial);
+  const [search, setSearch] = useState("");
+  const counts = new Map<string, number>();
+  for (const p of list) counts.set(p.brand, (counts.get(p.brand) ?? 0) + 1);
+  const ar = lang === "ar";
+  const visible = [...counts]
+    .filter(
+      ([name]) =>
+        name === brand ||
+        name.toLowerCase().includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => b[1] - a[1]);
+  const title = ar ? "العلامة التجارية" : "Brand";
+  const hint = ar ? "ابحث عن علامة تجارية" : "Search brands";
+  const missing = brand && !counts.has(brand);
+  const field = useRef<HTMLInputElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const choices = [
+    {
+      name: "",
+      label: ar ? "كل العلامات" : "All brands",
+      count: null,
+      disabled: false,
+    },
+    ...(missing
+      ? [
+          {
+            name: brand,
+            label: unknown ? (ar ? "غير متاح" : "Unavailable") : brand,
+            count: unknown ? null : 0,
+            disabled: unknown,
+          },
+        ]
+      : []),
+    ...visible.map(([name, count]) => ({
+      name,
+      label: name,
+      count,
+      disabled: false,
+    })),
+  ];
+  const selected = choices.findIndex((item) => item.name === brand);
+  function select(index: number) {
+    const option = choices[index];
+    if (!option || option.disabled) return;
+    setBrand(option.name);
+    options.current?.focus({ preventScroll: true });
+    options.current?.children[index]?.scrollIntoView({ block: "nearest" });
+  }
+  const firstMatch = choices.findIndex(
+    (item) =>
+      item.name &&
+      !item.disabled &&
+      item.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  return (
+    <fieldset className="brandFacet">
+      <legend>{title}</legend>
+      <div className="brandSearch">
+        <Search size={17} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label={hint}
+          ref={field}
+          aria-controls="brand-options"
+          aria-invalid={unknown && brand === initial}
+          aria-describedby={
+            unknown && brand === initial ? "filter-error" : undefined
+          }
+          placeholder={hint}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" ||
+              e.key === "ArrowDown" ||
+              e.key === "ArrowUp"
+            ) {
+              e.preventDefault();
+              if (e.key === "ArrowUp") select(choices.length - 1);
+              else if (firstMatch > 0) select(firstMatch);
+              else options.current?.focus();
+            }
+          }}
+        />
+      </div>
+      <select
+        id="brand-list"
+        name="brand"
+        hidden
+        value={brand}
+        onChange={(e) => setBrand(e.target.value)}
+      >
+        {choices.map((item) => (
+          <option key={item.name} value={item.name} disabled={item.disabled}>
+            {item.label}
+            {item.count === null ? "" : " (" + item.count + ")"}
+          </option>
+        ))}
+      </select>
+      <div
+        role="listbox"
+        id="brand-options"
+        aria-label={title}
+        ref={options}
+        tabIndex={0}
+        aria-activedescendant={
+          selected >= 0 ? "brand-option-" + selected : undefined
+        }
+        onKeyDown={(e) => {
+          const direction =
+            e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (direction) {
+            e.preventDefault();
+            let next = selected + direction;
+            while (choices[next]?.disabled) next += direction;
+            select(next);
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            select(e.key === "Home" ? 0 : choices.length - 1);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            field.current?.focus();
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            select(selected);
+          }
+        }}
+      >
+        {choices.map((item, index) => (
+          <div
+            key={item.name}
+            role="option"
+            id={"brand-option-" + index}
+            data-brand={item.name}
+            aria-selected={item.name === brand}
+            aria-disabled={item.disabled}
+            onClick={() => select(index)}
+          >
+            <span className="brandIndicator" aria-hidden="true">
+              {item.name === brand && <Check size={13} strokeWidth={3} />}
+            </span>
+            <bdi>{item.label}</bdi>{" "}
+            {item.count !== null && (
+              <span className="facetCount">({item.count})</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {search && firstMatch < 0 && (
+        <p role="status">{ar ? "لا توجد علامة مطابقة" : "No matching brand"}</p>
+      )}
+    </fieldset>
+  );
+}
+
+export function RatingFilter({
+  lang,
+  list,
+  initial,
+  unknown,
+}: ResultsProps & { initial: string; unknown: boolean }) {
+  const ar = lang === "ar";
+  return (
+    <fieldset className="ratingFacet">
+      <legend>{ar ? "التقييمات" : "Ratings"}</legend>
+      {[0, ...ratingLevels].map((level) => {
+        const count = list.filter((p) => p.rating >= level).length;
+        const value = level ? String(level) : "";
+        const title = level
+          ? value + (ar ? " فأعلى" : " & up")
+          : ar
+            ? "كل التقييمات"
+            : "All ratings";
+        return (
+          <label key={level}>
+            <input
+              type="radio"
+              name="rating"
+              value={value}
+              defaultChecked={unknown ? !level : initial === value}
+              aria-invalid={!level && unknown}
+              aria-describedby={!level && unknown ? "filter-error" : undefined}
+            />
+            <span className="ratingName">{title}</span>
+            {level > 0 && (
+              <span
+                aria-hidden="true"
+                className="stars"
+                dir="ltr"
+                style={{ backgroundSize: level * 20 + "% 100%" }}
+              >
+                ★★★★★
+              </span>
+            )}
+            <span className="facetCount">{count}</span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+export function AppliedFilters({
+  lang,
+  params,
+  products,
+}: {
+  lang: Locale;
+  params: URLSearchParams;
+  products: Product[];
+}) {
+  const { categories, stores } = visibleLabels(products);
+  const ar = lang === "ar";
+  const { min, max } = priceRange(params);
+  const filters = [
+    [
+      "category",
+      categories.find((c) => c.slug === params.get("category"))?.[lang],
+    ],
+    ["brand", selectedBrand(products, params.get("brand") ?? "")],
+    [
+      "rating",
+      params.get("rating") && params.get("rating") + (ar ? " فأعلى" : " & up"),
+    ],
+    ["store", stores.find((s) => s.slug === params.get("store"))?.[lang]],
+    ["min", min !== undefined && (ar ? "من " : "From ") + money(min, lang)],
+    ["max", max !== undefined && (ar ? "حتى " : "Up to ") + money(max, lang)],
+  ] as const;
+  if (!filters.some(([, label]) => label)) return null;
+  return (
+    <div
+      className="appliedFilters"
+      role="group"
+      aria-label={ar ? "الفلاتر المطبقة" : "Applied filters"}
+    >
+      {filters.map(([key, label]) => {
+        if (!label) return null;
+        const rest = new URLSearchParams(params);
+        rest.delete(key);
+        return (
+          <a
+            key={key}
+            id={"remove-" + key}
+            href={"?" + (rest.toString() || "shop=1")}
+            aria-label={(ar ? "إزالة فلتر " : "Remove filter ") + label}
+          >
+            <bdi>{label}</bdi>
+            <X size={16} aria-hidden="true" />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
