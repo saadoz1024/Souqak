@@ -14,6 +14,13 @@ import { filterProducts, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
 
+type CloseTouch = Pick<Touch, "identifier" | "clientX" | "clientY">;
+
+function isCloseTap(start: CloseTouch, touch: CloseTouch) {
+  return touch.identifier === start.identifier &&
+    Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) <= 10;
+}
+
 export function Storefront({
   local,
   initialLocale,
@@ -77,6 +84,7 @@ export function Storefront({
   const moreButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const galleryTrigger = useRef<HTMLButtonElement>(null);
+  const galleryCloseTouch = useRef<CloseTouch | null>(null);
   useEffect(() => {
     if (panel === "gallery" && !galleryProduct) dialog.current?.close();
   }, [panel, galleryProduct]);
@@ -480,12 +488,16 @@ export function Storefront({
         }
         ref={dialog}
         aria-labelledby="panel"
+        onTouchStartCapture={panel === "gallery" ? (event) => {
+          if (event.touches.length > 1) galleryCloseTouch.current = null;
+        } : undefined}
         onClose={(event) => {
           // A queued close can arrive after this dialog reopened for another panel.
           if (event.currentTarget.open) return;
           if (panel === "gallery") {
             galleryTrigger.current?.focus({ preventScroll: true });
             galleryTrigger.current = null;
+            galleryCloseTouch.current = null;
           }
           setPanel("");
         }}
@@ -496,6 +508,32 @@ export function Storefront({
             autoFocus
             className="icon"
             aria-label={t("إغلاق", "Close")}
+            onTouchStart={panel === "gallery" ? (event) => {
+              const touch = event.changedTouches[0];
+              galleryCloseTouch.current = event.touches.length === 1 ? touch : null;
+            } : undefined}
+            onTouchMove={panel === "gallery" ? (event) => {
+              const start = galleryCloseTouch.current;
+              if (start && !isCloseTap(start, event.changedTouches[0])) galleryCloseTouch.current = null;
+            } : undefined}
+            onTouchCancel={panel === "gallery" ? () => {
+              galleryCloseTouch.current = null;
+            } : undefined}
+            onTouchEnd={panel === "gallery" ? (event) => {
+              const start = galleryCloseTouch.current;
+              galleryCloseTouch.current = null;
+              if (event.touches.length > 0) return;
+
+              // Chromium can deliver a tap during a fling without synthesizing a click.
+              // Handle the completed touch and suppress a compatibility click if one would follow.
+              if (event.cancelable) event.preventDefault();
+              const touch = event.changedTouches[0];
+              const button = event.currentTarget;
+              if (start && event.changedTouches.length === 1 && isCloseTap(start, touch) &&
+                button.contains(button.ownerDocument.elementFromPoint(touch.clientX, touch.clientY))) {
+                dialog.current?.close();
+              }
+            } : undefined}
             onClick={() => dialog.current?.close()}
           >
             <X />

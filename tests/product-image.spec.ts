@@ -166,6 +166,116 @@ for (const lang of ["ar", "en"] as const) {
       expect(errors).toEqual([]);
     });
 
+    test("Close handles a valid touch without a compatibility click", async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(!isMobile);
+      await page.goto("/?product=iphone");
+      const trigger = page.getByTestId("enlarge");
+      const dialog = page.getByRole("dialog", { name: labels.dialog });
+      const close = dialog.getByRole("button", { name: labels.close });
+      await trigger.tap();
+      await expect(close).toBeFocused();
+
+      const client = await page.context().newCDPSession(page);
+      const rect = (await close.boundingBox())!;
+      const center = {
+        x: rect.x + rect.width / 2,
+        y: rect.y + rect.height / 2,
+        id: 0,
+      };
+      const edge = { ...center, x: rect.x + 2 };
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [edge],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ ...edge, x: edge.x - 4 }],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(dialog).toBeVisible();
+
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ ...center, x: center.x + 15 }],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(dialog).toBeVisible();
+
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchCancel",
+        touchPoints: [],
+      });
+      await expect(dialog).toBeVisible();
+
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center, { ...center, y: center.y + 100, id: 1 }],
+      });
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await expect(dialog).toBeVisible();
+
+      const clickListeners = await close.evaluateHandle((button) => {
+        const controller = new AbortController();
+        const { signal } = controller;
+        button.addEventListener(
+          "click",
+          (event) => event.stopImmediatePropagation(),
+          { capture: true, signal },
+        );
+        document.addEventListener(
+          "click",
+          () => {
+            document.documentElement.dataset.touchClick = "true";
+          },
+          { capture: true, once: true, signal },
+        );
+        return controller;
+      });
+      await close.tap();
+      await expect(dialog).toBeHidden({ timeout: 1500 });
+      await expect(trigger).toBeFocused();
+      expect(
+        await page.locator("html").getAttribute("data-touch-click"),
+      ).toBeNull();
+      await clickListeners.evaluate((controller) => controller.abort());
+      await clickListeners.dispose();
+
+      await trigger.press("Enter");
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+
+      await trigger.click();
+      await close.click();
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    });
+
     test("unavailable images and products have no enlarge action", async ({
       page,
     }) => {
