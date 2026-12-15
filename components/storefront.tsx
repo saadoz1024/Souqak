@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
@@ -9,24 +9,37 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
-import { priceRange } from "../lib/filters";
+import { CatalogUpdate } from "./local-catalog";
+import { filterProducts, priceRange } from "../lib/filters";
 import { Home } from "./home";
-import { Cards, Detail, Results, formLink } from "./products";
+import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
+
+type CloseTouch = Pick<Touch, "identifier" | "clientX" | "clientY">;
+
+function isCloseTap(start: CloseTouch, touch: CloseTouch) {
+  return touch.identifier === start.identifier &&
+    Math.hypot(touch.clientX - start.clientX, touch.clientY - start.clientY) <= 10;
+}
 
 export function Storefront({
+  local,
   initialLocale,
   initialList,
   revision,
   expires,
   products,
 }: {
+  local?: boolean;
   initialLocale: Locale;
   initialList?: Product[];
   revision: string;
   expires?: number;
   products: Product[];
 }) {
-  const { categories } = visibleLabels(products);
+  const update = useContext(CatalogUpdate);
+  if (update) ({ products, revision } = update);
+  const labels = visibleLabels(products);
+  const { categories } = labels;
   const categoryInfo = new Map<string, { image: string; count: number }>();
   for (const { category, image } of products) {
     const cover = categoryInfo.get(category);
@@ -35,6 +48,7 @@ export function Storefront({
   }
   const router = useRouter();
   useEffect(() => {
+    if (local) return;
     const channel =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("souqak-catalog")
@@ -55,7 +69,7 @@ export function Storefront({
       window.clearTimeout(timer);
       window.removeEventListener("pageshow", restorePage);
     };
-  }, [router, expires]);
+  }, [router, expires, local]);
   const [lang, setLang] = useState(initialLocale);
   const ar = lang === "ar",
     t = (a: string, e: string) => (ar ? a : e);
@@ -64,10 +78,16 @@ export function Storefront({
   const params = new URLSearchParams(current);
   const id = params.get("product");
   const selected = products.find((p) => p.slug === id);
+  const galleryProduct = selected?.image.trim() ? selected : undefined;
   const [panel, setPanel] = useState("");
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const galleryTrigger = useRef<HTMLButtonElement>(null);
+  const galleryCloseTouch = useRef<CloseTouch | null>(null);
+  useEffect(() => {
+    if (panel === "gallery" && !galleryProduct) dialog.current?.close();
+  }, [panel, galleryProduct]);
   const main = useRef<HTMLElement>(null);
   const [restore, setRestore] = useState<{
     key: string;
@@ -109,6 +129,12 @@ export function Storefront({
     dialog.current?.showModal();
   }
   async function go(url: string) {
+    // Local documents are dynamic. Native history restores the exact search
+    // and never resolves a new detail from a previous client projection.
+    if (local) {
+      location.assign(url);
+      return;
+    }
     // A published session can expire or be cleared between a result and
     // its detail. Verify the public snapshot before using in-memory prices.
     const slug = new URL(url, location.href).searchParams.get("product");
@@ -139,6 +165,7 @@ export function Storefront({
     history.pushState(null, "", url);
   }
   useEffect(() => {
+    if (local) return;
     const pop = (e: PopStateEvent) => {
       // A rapid Back can return to the same rendered key. Schedule a
       // restoration even when the router coalesces both URL changes.
@@ -153,10 +180,14 @@ export function Storefront({
     window.addEventListener("popstate", pop);
     history.scrollRestoration = "manual";
     return () => window.removeEventListener("popstate", pop);
-  }, []);
+  }, [local]);
   const key = current.toString();
   const query = id === null && !priceRange(params).invalid ? key : "";
-  const results = useResults(query, initialList, revision);
+  const fetched = useResults(update ? "" : query, initialList, revision);
+  const results =
+    update && query
+      ? { ...fetched, list: filterProducts(products, params) }
+      : fetched;
   useEffect(() => {
     const modal = dialog.current;
     if (modal?.open && !modal.contains(document.activeElement)) {
@@ -415,15 +446,38 @@ export function Storefront({
             shop={shop}
             key={id}
             id={id}
-            enlarge={() => open("gallery")}
+            enlarge={(trigger) => {
+              galleryTrigger.current = trigger;
+              open("gallery");
+            }}
           />
         ) : key ? (
           <Results shop={shop} params={params} {...results} />
+        ) : local ? (
+          <section className="block offers">
+            <h1>{t("المنتجات", "Products")}</h1>
+            {products.length ? (
+              <Cards shop={shop} list={products} surface="results" />
+            ) : (
+              <p role="status">
+                {t(
+                  "لا توجد منتجات متاحة حالياً.",
+                  "No products are available right now.",
+                )}
+              </p>
+            )}
+          </section>
         ) : (
           <Home shop={shop} />
         )}
       </main>
-      <Footer open={open} titles={titles} lang={lang} logo={logo} />
+      <Footer
+        labels={local ? labels : undefined}
+        open={open}
+        titles={titles}
+        lang={lang}
+        logo={logo}
+      />
       <dialog
         className={
           panel === "gallery"
@@ -434,9 +488,18 @@ export function Storefront({
         }
         ref={dialog}
         aria-labelledby="panel"
+        onTouchStartCapture={panel === "gallery" ? (event) => {
+          if (event.touches.length > 1) galleryCloseTouch.current = null;
+        } : undefined}
         onClose={(event) => {
           // A queued close can arrive after this dialog reopened for another panel.
-          if (!event.currentTarget.open) setPanel("");
+          if (event.currentTarget.open) return;
+          if (panel === "gallery") {
+            galleryTrigger.current?.focus({ preventScroll: true });
+            galleryTrigger.current = null;
+            galleryCloseTouch.current = null;
+          }
+          setPanel("");
         }}
       >
         <div className="between">
@@ -445,13 +508,43 @@ export function Storefront({
             autoFocus
             className="icon"
             aria-label={t("إغلاق", "Close")}
+            onTouchStart={panel === "gallery" ? (event) => {
+              const touch = event.changedTouches[0];
+              galleryCloseTouch.current = event.touches.length === 1 ? touch : null;
+            } : undefined}
+            onTouchMove={panel === "gallery" ? (event) => {
+              const start = galleryCloseTouch.current;
+              if (start && !isCloseTap(start, event.changedTouches[0])) galleryCloseTouch.current = null;
+            } : undefined}
+            onTouchCancel={panel === "gallery" ? () => {
+              galleryCloseTouch.current = null;
+            } : undefined}
+            onTouchEnd={panel === "gallery" ? (event) => {
+              const start = galleryCloseTouch.current;
+              galleryCloseTouch.current = null;
+              if (event.touches.length > 0) return;
+
+              // Chromium can deliver a tap during a fling without synthesizing a click.
+              // Handle the completed touch and suppress a compatibility click if one would follow.
+              if (event.cancelable) event.preventDefault();
+              const touch = event.changedTouches[0];
+              const button = event.currentTarget;
+              if (start && event.changedTouches.length === 1 && isCloseTap(start, touch) &&
+                button.contains(button.ownerDocument.elementFromPoint(touch.clientX, touch.clientY))) {
+                dialog.current?.close();
+              }
+            } : undefined}
             onClick={() => dialog.current?.close()}
           >
             <X />
           </button>
         </div>
-        {panel === "gallery" && selected ? (
-          <img src={selected.image} alt={selected.name[lang]} />
+        {panel === "gallery" && galleryProduct ? (
+          <DetailImagePreview
+            key={JSON.stringify([galleryProduct.slug, galleryProduct.image])}
+            p={galleryProduct}
+            lang={lang}
+          />
         ) : panel === "cart" || panel === "saved" ? (
           <div className="collectionBody" key={panel}>
             {panel === "cart" ? (

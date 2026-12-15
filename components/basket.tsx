@@ -8,7 +8,15 @@ import {
 } from "../lib/device-journal";
 import { restore, total, visibleDevice, type Device } from "../lib/basket";
 import type { Locale, Product } from "../lib/catalog";
-import { key, withDeviceLock, accessDevice } from "../lib/device-storage";
+import { visibleLabels } from "../lib/labels";
+import {
+  accessDevice,
+  clearBasketAtRevision,
+  key,
+  withDeviceLock,
+} from "../lib/device-storage";
+
+type BasketClearResult = "cleared" | "changed" | "failed";
 const empty: Device = { items: {}, saved: [] };
 export function useBasket(products: Product[]) {
   const [device, set] = useState(empty);
@@ -16,6 +24,24 @@ export function useBasket(products: Product[]) {
     () => visibleDevice(device, products),
     [device, products],
   );
+  // Selection belongs to this page. A removed line is selected if added again.
+  const [excluded, setExcluded] = useState(() => new Set<string>());
+  useEffect(() => {
+    setExcluded((previous) => {
+      const current = new Set([...previous].filter((slug) => Object.hasOwn(data.items, slug)));
+      return current.size === previous.size ? previous : current;
+    });
+  }, [data.items]);
+  function selectLines(slugs: string[], selected: boolean) {
+    setExcluded((previous) => {
+      const next = new Set(previous);
+      for (const slug of slugs) {
+        if (selected) next.delete(slug);
+        else next.add(slug);
+      }
+      return next;
+    });
+  }
   const [error, setError] = useState(false);
   const [before, setBefore] = useState<{
     device: Device;
@@ -172,6 +198,38 @@ export function useBasket(products: Product[]) {
       return false;
     }
   }
+  function prepareBasketClear() {
+    const expected =
+      snapshot.current.data === device && !snapshot.current.unsaved
+        ? snapshot.current.raw
+        : null;
+    return async (): Promise<BasketClearResult> => {
+      if (expected === null) {
+        if (snapshot.current.data !== device) return "changed";
+        setError(true);
+        return "failed";
+      }
+      try {
+        return await withDeviceLock(async () => {
+          if (snapshot.current.raw !== expected || snapshot.current.unsaved)
+            return "changed";
+          const { raw, cleared } = await clearBasketAtRevision(
+            products,
+            expected,
+          );
+          present(raw ? restore(raw, products) : empty, raw);
+          setBefore(undefined);
+          if (!cleared) return "changed";
+          channel.current?.postMessage("refresh");
+          return "cleared";
+        });
+      } catch {
+        setError(true);
+        return "failed";
+      }
+    };
+  }
+
   function submit(intent: Edit) {
     update((previous) => applyEdit(previous, intent), undefined, intent);
   }
@@ -187,10 +245,13 @@ export function useBasket(products: Product[]) {
   return {
     ...data,
     count,
+    excluded,
+    selectLines,
     error,
     quantity,
     toggle,
     clear,
+    prepareBasketClear,
     undo:
       before && !stale
         ? () => {
@@ -261,6 +322,136 @@ export function Quantity({
     </div>
   );
 }
+function ClearBasket({ basket, lang }: { basket: Basket; lang: Locale }) {
+  const ar = lang === "ar";
+  const [confirm, setConfirm] = useState<() => Promise<BasketClearResult>>();
+  const [working, setWorking] = useState(false);
+  const [result, setResult] = useState<BasketClearResult>();
+  const start = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const feedback = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (confirm) cancel.current?.focus();
+    else if (result) feedback.current?.focus();
+  }, [confirm, result]);
+
+  function dismiss() {
+    setConfirm(undefined);
+    requestAnimationFrame(() => start.current?.focus());
+  }
+
+  return (
+    <div
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !confirm || working) return;
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      }}
+    >
+      {confirm ? (
+        <>
+          <p id="basket-clear-warning">
+            {ar
+              ? "هل تريد إزالة كل المنتجات من السلة التجريبية؟ ستبقى المفضلة محفوظة."
+              : "Remove all items from the demo basket? Your saved items will stay."}
+          </p>
+          <div className="clearActions">
+            <button
+              type="button"
+              className="outline"
+              disabled={working}
+              ref={cancel}
+              onClick={dismiss}
+            >
+              {ar ? "إلغاء" : "Cancel"}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              disabled={working}
+              aria-describedby="basket-clear-warning"
+              onClick={async () => {
+                setWorking(true);
+                const outcome = await confirm();
+                setConfirm(undefined);
+                setWorking(false);
+                setResult(outcome);
+              }}
+            >
+              {ar ? "تأكيد مسح السلة" : "Confirm clear basket"}
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          {result && (
+            <p ref={feedback} tabIndex={-1} role="status">
+              {result === "changed"
+                ? ar
+                  ? "تغيّرت السلة. راجع المنتجات قبل مسحها."
+                  : "The basket changed. Review its items before clearing it."
+                : result === "cleared"
+                  ? ar
+                    ? "تم مسح السلة التجريبية."
+                    : "Demo basket cleared."
+                  : ar
+                    ? "تعذّر مسح السلة."
+                    : "The basket could not be cleared."}
+            </p>
+          )}
+          {basket.count > 0 && (
+            <button
+              className="outline"
+              type="button"
+              ref={start}
+              onClick={() => {
+                setResult(undefined);
+                const confirm = basket.prepareBasketClear();
+                setConfirm(() => confirm);
+              }}
+            >
+              {ar ? "مسح السلة" : "Clear basket"}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+function BasketCheckbox({
+  name,
+  label,
+  checked,
+  mixed = false,
+  onChange,
+}: {
+  name: string;
+  label?: string;
+  checked: boolean;
+  mixed?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="basketSelect">
+      <span className="basketCheckbox">
+        <input
+          type="checkbox"
+          aria-label={name}
+          checked={checked}
+          ref={(input) => {
+            if (input) input.indeterminate = mixed;
+          }}
+          onChange={(event) => onChange(event.currentTarget.checked)}
+        />
+        <span aria-hidden="true" />
+      </span>
+      {label}
+    </label>
+  );
+}
+
 export function Cart({
   lang,
   basket,
@@ -271,48 +462,111 @@ export function Cart({
   products: Product[];
 }) {
   const ar = lang === "ar";
+  const lines = products.filter((product) => Object.hasOwn(basket.items, product.slug));
+  const bySeller = new Map<string, Product[]>();
+  for (const product of lines) {
+    const group = bySeller.get(product.store);
+    if (group) group.push(product);
+    else bySeller.set(product.store, [product]);
+  }
+  const { stores } = visibleLabels(lines);
+  const selected = lines.filter((product) => !basket.excluded.has(product.slug));
+  const subtotal = total(basket.items, selected);
+  const savings = selected.reduce(
+    (sum, product) =>
+      sum +
+      (basket.items[product.slug] ?? 0) *
+        Math.max(0, product.originalHalalas - product.priceHalalas),
+    0,
+  );
+  const unavailable = ar ? "غير متاح" : "Unavailable";
   return (
     <>
-      {!basket.count ? (
+      <ClearBasket basket={basket} lang={lang} />
+      {!lines.length ? (
         <p className="collectionEmpty">
           <ShoppingCart size={32} aria-hidden="true" />
           {ar ? "السلة فارغة" : "Your cart is empty"}
         </p>
       ) : (
         <>
-          {products
-            .filter((p) => basket.items[p.slug])
-            .map((p) => (
-              <div
-                key={p.slug}
-                role="group"
-                aria-label={p.name[lang]}
-                className="line"
-                data-testid="cart-item"
-              >
-                <img width="72" height="72" src={p.image} alt="" />
-                <div>
-                  <a href={"?product=" + p.slug}>{p.name[lang]}</a>
-                  <p>{money(p.priceHalalas * basket.items[p.slug], lang)}</p>
-                  <Quantity
-                    lang={lang}
-                    n={basket.items[p.slug]}
-                    set={(n) => basket.quantity(p.slug, n)}
-                  />
-                </div>
-                <button
-                  className="icon"
-                  aria-label={(ar ? "إزالة " : "Remove ") + p.name[lang]}
-                  onClick={() => basket.quantity(p.slug, 0)}
-                >
-                  <Trash2 size={18} />
-                </button>
+          {Array.from(bySeller, ([store, sellerLines]) => {
+            const seller = stores.find((entry) => entry.slug === store)?.[lang] ?? store;
+            const slugs = sellerLines.map((product) => product.slug);
+            const selectedCount = slugs.filter((slug) => !basket.excluded.has(slug)).length;
+            return (
+              <div key={store} role="group" aria-label={seller} className="basketSeller">
+                <BasketCheckbox
+                  name={ar ? `اختيار منتجات ${seller}` : `Select items from ${seller}`}
+                  label={seller}
+                  checked={selectedCount === slugs.length}
+                  mixed={selectedCount > 0 && selectedCount < slugs.length}
+                  onChange={(checked) => basket.selectLines(slugs, checked)}
+                />
+                {sellerLines.map((p) => (
+                  <div
+                    key={p.slug}
+                    role="group"
+                    aria-label={p.name[lang]}
+                    className="line"
+                    data-testid="cart-item"
+                  >
+                    <BasketCheckbox
+                      name={(ar ? "اختيار " : "Select ") + p.name[lang]}
+                      checked={!basket.excluded.has(p.slug)}
+                      onChange={(checked) => basket.selectLines([p.slug], checked)}
+                    />
+                    <img width="72" height="72" src={p.image} alt="" />
+                    <div>
+                      <a href={"?product=" + p.slug}>{p.name[lang]}</a>
+                      <p>{money(p.priceHalalas * basket.items[p.slug], lang)}</p>
+                      <Quantity
+                        lang={lang}
+                        n={basket.items[p.slug]}
+                        set={(n) => basket.quantity(p.slug, n)}
+                      />
+                    </div>
+                    <button
+                      className="icon"
+                      aria-label={(ar ? "إزالة " : "Remove ") + p.name[lang]}
+                      onClick={() => basket.quantity(p.slug, 0)}
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          <h3 className="subtotal">
-            {ar ? "المجموع الفرعي" : "Subtotal"}{" "}
-            <bdi>{money(total(basket.items, products), lang)}</bdi>
-          </h3>
+            );
+          })}
+          <section className="basketEstimate" aria-labelledby="basket-estimate">
+            <h3 id="basket-estimate">{ar ? "تقدير السلة" : "Basket estimate"}</h3>
+            <dl>
+              <div>
+                <dt>{ar ? "المجموع الفرعي" : "Subtotal"}{" "}</dt>
+                <dd>
+                  <bdi>{money(subtotal, lang)}</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "التوفير" : "Savings"}{" "}</dt>
+                <dd>
+                  <bdi>{money(savings, lang)}</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{ar ? "الشحن" : "Shipping"}{" "}</dt>
+                <dd>{unavailable}</dd>
+              </div>
+              <div>
+                <dt>{ar ? "الضريبة" : "Tax"}{" "}</dt>
+                <dd>{unavailable}</dd>
+              </div>
+              <div>
+                <dt>{ar ? "الإجمالي النهائي" : "Final total"}{" "}</dt>
+                <dd>{unavailable}</dd>
+              </div>
+            </dl>
+          </section>
           <button className="primary" disabled aria-describedby="demo-ordering">
             {ar ? "إتمام الطلب" : "Checkout"}
           </button>

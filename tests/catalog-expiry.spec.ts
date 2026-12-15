@@ -77,7 +77,17 @@ for (const lang of ["ar", "en"]) {
         "href",
         "?product=iphone",
       );
-      await expect(modal.locator("h3")).toContainText("3,899.00");
+      const ar = lang === "ar";
+      const estimate = modal.getByRole("region", {
+        name: ar ? "تقدير السلة" : "Basket estimate",
+        exact: true,
+      });
+      const subtotal = estimate.locator("dl > div").filter({
+        has: page.getByText(ar ? "المجموع الفرعي" : "Subtotal", { exact: true }),
+      });
+      await expect(subtotal.locator("dd")).toHaveText(
+        ar ? "3,899.00 ر.س" : "3,899.00 SAR",
+      );
       await expect(undo).toHaveCount(0);
       await expect(modal.locator(":focus")).toHaveCount(1);
       await page.keyboard.press("Escape");

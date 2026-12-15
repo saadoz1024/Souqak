@@ -1,11 +1,13 @@
 import { categories, stores } from "../lib/labels";
 import type { Locale } from "../lib/catalog";
 export function Footer({
+  labels = { categories, stores },
   lang,
   open,
   logo,
   titles,
 }: {
+  labels?: { categories: typeof categories; stores: typeof stores };
   lang: Locale;
   open: (name: string) => void;
   logo: React.ReactNode;
@@ -36,18 +38,20 @@ export function Footer({
               </button>
             ))}
           </section>
-          <section>
-            <h2>{ar ? "متاجر" : "Stores"}</h2>
-            {stores.map((s) => (
-              <a
-                id={"footer-store-" + s.slug}
-                key={s.slug}
-                href={"?store=" + s.slug}
-              >
-                {s[lang]}
-              </a>
-            ))}
-          </section>
+          {labels.stores.length > 0 && (
+            <section>
+              <h2>{ar ? "متاجر" : "Stores"}</h2>
+              {labels.stores.map((s) => (
+                <a
+                  id={"footer-store-" + s.slug}
+                  key={s.slug}
+                  href={"?store=" + s.slug}
+                >
+                  {s[lang]}
+                </a>
+              ))}
+            </section>
+          )}
           <section>
             <h2>{ar ? "معلومات عنا" : "About Souqak"}</h2>
             {["about", "membership", "contact", "codes"].map((k) => (
@@ -56,18 +60,20 @@ export function Footer({
               </button>
             ))}
           </section>
-          <section>
-            <h2>{ar ? "تسوق حسب القسم" : "Shop by category"}</h2>
-            {categories.slice(0, 4).map((c) => (
-              <a
-                id={"footer-category-" + c.slug}
-                key={c.slug}
-                href={"?category=" + c.slug}
-              >
-                {c[lang]}
-              </a>
-            ))}
-          </section>
+          {labels.categories.length > 0 && (
+            <section>
+              <h2>{ar ? "تسوق حسب القسم" : "Shop by category"}</h2>
+              {labels.categories.slice(0, 4).map((c) => (
+                <a
+                  id={"footer-category-" + c.slug}
+                  key={c.slug}
+                  href={"?category=" + c.slug}
+                >
+                  {c[lang]}
+                </a>
+              ))}
+            </section>
+          )}
         </div>
         <div className="footerBottom">
           <small>© 2026 {ar ? "سوقك" : "Souqak"}</small>

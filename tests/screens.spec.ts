@@ -123,7 +123,7 @@ for (const lang of ["ar", "en"]) {
     await expect(dialog).toHaveAccessibleName(
       lang === "ar" ? "سلة التسوق" : "Shopping cart",
     );
-    await expect(dialog.getByRole("group")).toHaveCount(2);
+    await expect(dialog.getByTestId("cart-item")).toHaveCount(2);
     await inspect(page, info, "cart");
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Tab");

@@ -24,6 +24,17 @@
   flex: none;
   color: var(--purple);
 }
+.swatchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.swatch {
+  flex: 0 0 16px;
+  block-size: 16px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+}
 .trigger[aria-expanded="true"] {
   border-color: var(--purple);
   box-shadow: 0 0 0 1px var(--purple);

@@ -181,6 +181,51 @@
 .chips .reset { margin-inline-start: auto; border-color: transparent; color: var(--purple); }
 .empty { padding: 18px; border-top: 1px solid var(--line); }
 
+.pagination, .pagination nav, .pagination label, .pageNumber {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination {
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.pagination nav { gap: 6px; }
+
+.pagination :is(button, select) {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pagination button:hover:not([aria-disabled="true"], [aria-current="page"]) {
+  background: var(--violet);
+}
+
+.pagination button[aria-current="page"] {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: white;
+}
+
+.pagination button[aria-disabled="true"] {
+  background: var(--canvas);
+  color: var(--muted);
+  cursor: default;
+}
+
 .records, .compact {
   table-layout: fixed;
   width: 100%;
@@ -287,6 +332,8 @@
   .quick button svg:last-child { display: none; }
   .bar { padding-inline: 13px; }
   .filters { padding-inline: 13px; }
+  .pagination { padding-inline: 13px; }
+  .pagination nav { flex-basis: 100%; }
   .chips { gap: 6px; }
   .chips button { padding-inline: 10px; }
   .card table, .card tbody { display: block; }
