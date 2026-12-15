@@ -157,7 +157,7 @@ function ready() {
   });
   return opening;
 }
-function send(command: Command) {
+function send(command: Command, signal?: AbortSignal) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (command.action === "vendor.catalog.publish" && instance)
     headers.set("X-Session-Instance", instance);
@@ -166,10 +166,14 @@ function send(command: Command) {
     headers,
     body: JSON.stringify(command),
     cache: "no-store",
+    signal,
   });
 }
 
-async function request(command: Command | DemoRead): Promise<unknown> {
+async function request(
+  command: Command | DemoRead,
+  signal?: AbortSignal,
+): Promise<unknown> {
   if (blocked) return null;
   const issued = generation;
   const valid = () => {
@@ -178,32 +182,51 @@ async function request(command: Command | DemoRead): Promise<unknown> {
     invalidate();
     return false;
   };
-  await ready();
-  if (!valid()) return null;
-  const response = await send(command);
-  if (!valid()) {
-    // Finish the prior request without interpreting a late reply.
-    await response.arrayBuffer().catch(() => {});
+  if (signal?.aborted) {
+    // An abandoned read need not open a session, but an existing one can expire.
+    if (deadline) valid();
     return null;
   }
-  if (response.status === 403) {
-    invalidate();
-    // Preserve the parent permission check for a refused child. Once the
-    // session is lost, even a late successful parent reply must be discarded.
-    const parent =
-      command.action === "factory.attachment.read"
-        ? "factory.request.read"
-        : command.action === "supplier.document.read"
-          ? "supplier.order.read"
-          : null;
-    if (parent && "parentId" in command && command.parentId)
-      await send({ action: parent, id: command.parentId }).catch(() => null);
+  let result: Result;
+  try {
+    await ready();
+    if (!valid() || signal?.aborted) return null;
+    const response = await send(command, signal);
+    const active = valid();
+    if (signal?.aborted) {
+      // Fetch can deliver a reply despite abort. Discard it before it can
+      // affect the session or expose the payload.
+      void response.body?.cancel().catch(() => {});
+      return null;
+    }
+    if (!active) {
+      // Finish the prior request without interpreting a late reply.
+      await response.arrayBuffer().catch(() => {});
+      return null;
+    }
+    if (response.status === 403) {
+      invalidate();
+      // Preserve the parent permission check for a refused child. Once the
+      // session is lost, even a late successful parent reply must be discarded.
+      const parent =
+        command.action === "factory.attachment.read"
+          ? "factory.request.read"
+          : command.action === "supplier.document.read"
+            ? "supplier.order.read"
+            : null;
+      if (parent && "parentId" in command && command.parentId)
+        await send({ action: parent, id: command.parentId }).catch(() => null);
+      return null;
+    }
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Dashboard unavailable");
+    result = await response.json();
+    if (!valid() || signal?.aborted) return null;
+  } catch (error) {
+    if (!signal?.aborted) throw error;
+    if (deadline) valid();
     return null;
   }
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error("Dashboard unavailable");
-  const result: Result = await response.json();
-  if (!valid()) return null;
   if (
     command.action === "vendor.catalog.publish" &&
     "id" in command &&
@@ -221,8 +244,18 @@ async function request(command: Command | DemoRead): Promise<unknown> {
   return result;
 }
 
-export async function run(command: Command): Promise<Result | null> {
-  return (await request(command)) as Result | null;
+export function run(
+  command: Command,
+  signal?: AbortSignal,
+): Promise<Result | null> {
+  // Cancellation is opt-in for the two Factory reads. Writes must still
+  // report the outcome of a command the server may already have processed.
+  const cancellable =
+    command.action === "factory.request.read" ||
+    command.action === "factory.attachment.read";
+  return request(command, cancellable ? signal : undefined) as Promise<
+    Result | null
+  >;
 }
 
 function canonicalDay(date: unknown): date is string {
