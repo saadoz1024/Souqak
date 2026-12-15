@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, ArrowUpLeft, Bell, Boxes, CalendarDays, ChevronLeft, CircleCheck,
   ClipboardList, Clock3, FileText, Search, X,
@@ -8,6 +9,7 @@ import {
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
+import { factoryRequestPage, requestPageSizes } from "./factory-pagination";
 import styles from "./factory-home.module.css";
 
 type Lang = DashboardHomeProps["lang"];
@@ -167,8 +169,70 @@ function RecordDetail({ item, tab, lang, close }: {
   );
 }
 
-function RecordList({ tab, lang, status, onTab, preview = false }: {
+function updateRequestList(changes: Record<string, string>, replace = false) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href === location.href) return;
+  if (replace) history.replaceState(null, "", url);
+  else history.pushState(null, "", url);
+}
+
+function RequestPagination({ pagination, lang }: {
+  pagination: ReturnType<typeof factoryRequestPage<DemoItem>>; lang: Lang;
+}) {
+  const ar = lang === "ar";
+  const { page, pageCount, size, total, first, last } = pagination;
+  const pages = [...new Set([1, page - 1, page, page + 1, pageCount])]
+    .filter(number => number >= 1 && number <= pageCount)
+    .sort((a, b) => a - b);
+
+  function go(number: number) {
+    if (number !== page && number >= 1 && number <= pageCount) {
+      updateRequestList({ page: number === 1 ? "" : String(number) });
+    }
+  }
+
+  return (
+    <footer className={styles.pagination}>
+      <p role="status" aria-atomic="true">
+        {ar ? `عرض ${first}–${last} من ${total}` : `Showing ${first}–${last} of ${total}`}
+      </p>
+      <nav aria-label={ar ? "صفحات طلبات التصنيع" : "Manufacturing request pages"}>
+        <button type="button" aria-disabled={page === 1} onClick={() => go(page - 1)}>
+          {ar ? "السابق" : "Previous"}
+        </button>
+        {total > 0 && pages.map((number, index) => (
+          <span key={number} className={styles.pageNumber}>
+            {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true">…</span>}
+            <button type="button" aria-current={number === page ? "page" : undefined}
+              aria-label={ar ? `الصفحة ${number}` : `Page ${number}`} onClick={() => go(number)}>
+              {number}
+            </button>
+          </span>
+        ))}
+        <button type="button" aria-disabled={page === pageCount} onClick={() => go(page + 1)}>
+          {ar ? "التالي" : "Next"}
+        </button>
+      </nav>
+      <label>
+        {ar ? "طلبات لكل صفحة" : "Requests per page"}
+        <select value={size} onChange={event => {
+          const value = event.currentTarget.value;
+          updateRequestList({ page: "", pageSize: value === String(requestPageSizes[0]) ? "" : value });
+        }}>
+          {requestPageSizes.map(value => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+    </footer>
+  );
+}
+
+function RecordList({ tab, lang, status, onTab, preview = false, requestParams }: {
   tab: DemoTab; lang: Lang; status: string; onTab: Navigate; preview?: boolean;
+  requestParams?: Pick<URLSearchParams, "get">;
 }) {
   const ar = lang === "ar";
   const [query, setQuery] = useState("");
@@ -183,7 +247,8 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
     (!filter || item.status === filter) &&
     [item.id, item.title[lang], item.detail[lang]].some(value => value.toLowerCase().includes(needle)),
   ).sort((a, b) => oldest ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
-  const visible = preview ? rows.slice(0, tab.id === "notifications" ? 3 : 4) : rows;
+  const pagination = requestParams && factoryRequestPage(rows, requestParams);
+  const visible = pagination?.items ?? (preview ? rows.slice(0, tab.id === "notifications" ? 3 : 4) : rows);
   const current = visible.find(item => item === selected);
   const compact = preview && tab.id !== "requests";
   const hasQuantity = !compact && tab.items.some(item => item.quantity !== undefined);
@@ -191,15 +256,23 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
 
   useLayoutEffect(() => {
     if (!current && origin.current) {
-      origin.current.focus();
+      if (requestParams && !origin.current.isConnected) search.current?.focus();
+      else origin.current.focus();
       origin.current = null;
+      if (requestParams) setSelected(null);
     }
-  }, [current]);
+  }, [current, requestParams]);
+
+  function changeStatus(value = "") {
+    if (!requestParams) onTab(tab.id, value);
+    else if (filter !== value) updateRequestList({ status: value, page: "" });
+  }
 
   function reset() {
     setQuery("");
     setOldest(false);
-    if (filter) onTab(tab.id);
+    if (filter) changeStatus();
+    else if (requestParams) updateRequestList({ page: "" }, true);
     search.current?.focus();
   }
 
@@ -207,13 +280,16 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
     <section className={styles.card} aria-label={tab.label[lang]}>
       <div className={styles.bar}>
         {preview ? <h2>{tab.id === "requests" ? (ar ? "أحدث طلبات التصنيع" : "Recent requests") : tab.label[lang]}</h2>
-          : <h2 aria-live="polite">{ar ? "النتائج" : "Results"} · {rows.length}</h2>}
+          : <h2 aria-live={pagination ? undefined : "polite"}>{ar ? "النتائج" : "Results"} · {rows.length}</h2>}
         {preview ? (
           <button className={styles.link} onClick={() => onTab(tab.id)}>
             {ar ? "عرض الكل" : "View all"}<ChevronLeft size={16} aria-hidden="true" />
           </button>
         ) : (
-          <button className={styles.sort} onClick={() => setOldest(!oldest)}>
+          <button className={styles.sort} onClick={() => {
+            setOldest(!oldest);
+            if (requestParams) updateRequestList({ page: "" }, true);
+          }}>
             <ArrowDownUp size={16} aria-hidden="true" />
             {oldest ? (ar ? "الأقدم أولاً" : "Oldest first") : (ar ? "الأحدث أولاً" : "Newest first")}
           </button>
@@ -223,15 +299,18 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
         <div className={styles.filters}>
           <label className={styles.search}>
             <Search size={19} aria-hidden="true" />
-            <input type="search" ref={search} value={query} onChange={event => setQuery(event.currentTarget.value)}
+            <input type="search" ref={search} value={query} onChange={event => {
+              setQuery(event.currentTarget.value);
+              if (requestParams) updateRequestList({ page: "" }, true);
+            }}
               aria-label={ar ? "البحث في النتائج" : "Search results"}
               placeholder={ar ? "ابحث بالمرجع أو الاسم أو الوصف" : "Search by reference, name or description"} />
           </label>
           <div className={styles.chips} role="group" aria-label={ar ? "الحالة" : "Status"}>
-            <button aria-pressed={!filter} onClick={() => onTab(tab.id)}>{ar ? "الكل" : "All"}</button>
+            <button aria-pressed={!filter} onClick={() => changeStatus()}>{ar ? "الكل" : "All"}</button>
             {statuses.map(value => (
               <button key={value} data-filter={value} aria-pressed={filter === value}
-                onClick={() => onTab(tab.id, value)}>{statusLabel(value, lang)}</button>
+                onClick={() => changeStatus(value)}>{statusLabel(value, lang)}</button>
             ))}
             {(filter || query || oldest) && (
               <button className={styles.reset} data-testid="factory-reset" onClick={reset}>
@@ -284,6 +363,7 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
           </tbody>
         </table>
       )}
+      {pagination && <RequestPagination pagination={pagination} lang={lang} />}
       {current && <RecordDetail tab={tab} item={current} lang={lang} close={() => setSelected(null)} />}
     </section>
   );
@@ -291,6 +371,7 @@ function RecordList({ tab, lang, status, onTab, preview = false }: {
 
 export default function FactoryHome({ lang, data, tab, status, onTab }: DashboardHomeProps) {
   const ar = lang === "ar";
+  const params = useSearchParams();
   const home = tab === "home";
   const current = data.tabs.find(section => section.id === tab);
   const title = home ? (ar ? "لوحة المصنع" : "Factory dashboard") : current?.label[lang];
@@ -355,7 +436,8 @@ export default function FactoryHome({ lang, data, tab, status, onTab }: Dashboar
           </div>
         </>
       ) : current ? (
-        <RecordList key={current.id + ":" + data.period} tab={current} lang={lang} status={status} onTab={onTab} />
+        <RecordList key={current.id + ":" + data.period} tab={current} lang={lang} status={status} onTab={onTab}
+          requestParams={current.id === "requests" ? params : undefined} />
       ) : (
         <button className={styles.link} onClick={() => onTab("home")}>{ar ? "العودة إلى اللوحة" : "Back to dashboard"}</button>
       )}
