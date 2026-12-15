@@ -1,15 +1,23 @@
-# Local input from the owner
 /Project Rules Kit/
+# Local inputs and captures
 *.[pP][nN][gG]
+*.fig
 *.postman_collection
 *.postman_collection.json
 *.postman_environment.json
-*.fig
+screenshots/
+captures/
+traces/
 
-# Per-machine state and credentials
+# Local tools and credentials
+.codex/
+.t3/
 .worktrees/
-.env
-.env.*
+.vercel/
+.render/
+.gcloud/
+.npmrc
+.env*
 !.env.example
 *.dpapi
 *.pem
@@ -17,18 +25,37 @@
 *.pfx
 *.p12
 *.local.json
-**/secrets/
-.gcloud/
+secrets/
 *.sql.gz
 *.dump
+playwright/.auth/
+storageState.json
 
-# Generated content
+# Dependencies, build output and test artifacts
 node_modules/
 .next/
+out/
 dist/
+next-env.d.ts
+*.tsbuildinfo
 coverage/
 test-results/
 playwright-report/
+blob-report/
 *.log
 .DS_Store
 Thumbs.db
+
+# Private coordination and planning inputs
+/ROSTER.md
+/handoffs/head*.md
+/docs/track-board
+/docs/SOUQAK-TRACK.md
+/docs/superpowers/plans/
+/docs/superpowers/specs/
+/docs/plans/
+/docs/local/
+/plans/
+/planning/
+/.planning/
+*.local.md

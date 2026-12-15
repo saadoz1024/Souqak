@@ -11,6 +11,10 @@ These rules apply to every AI session and every person working here. Project fac
 | Any release | `docs/DEPLOYMENT.md` |
 | Opening or briefing sessions | `docs/SESSIONS-AND-OFFICERS.md` |
 
+## Coordination
+
+Vice heads plan, delegate, track progress and review evidence. Assign hands-on work and independent checks to different single-purpose GPT-6.2 Sol Medium sessions. See [role boundaries](.claude/agents/README.md).
+
 ## Always
 1. Work in your own worktree and branch. Never edit another session's files.
 2. Every feature has a permission, checked on the server or in the database.

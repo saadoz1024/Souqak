@@ -14,6 +14,8 @@ The owner can open and talk to any of them directly.
 
 Vice heads review first reports, route work and check handoffs within their areas. They report to the head. They cannot approve money, access or releases for the owner. See [the roster](../ROSTER.md) for responsibilities.
 
+Vice heads coordinate only. Follow the current [role boundaries](../.claude/agents/README.md) and [worker guide](workers/README.md).
+
 ## Who does what
 | | Head session | Officer | Task thread |
 |---|---|---|---|

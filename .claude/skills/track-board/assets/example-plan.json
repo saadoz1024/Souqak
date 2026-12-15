@@ -1,0 +1,49 @@
+{
+  "title": "Online payments track board",
+  "platform": "the payment provider",
+  "logFile": "PAYMENTS-TRACK.md",
+  "by": "Payments plan (main session)",
+  "intro": {
+    "flow": {
+      "title": "What payments are connected to",
+      "steps": [
+        { "title": "Checkout screen", "text": "Where the customer presses Pay" },
+        { "title": "Our server", "text": "Creates the payment and keeps the order" },
+        { "title": "Payment provider", "text": "Takes the card and sends back the result" }
+      ],
+      "side": [
+        { "title": "Orders screen", "text": "Shows paid, failed and refunded" },
+        { "title": "Not connected", "text": "The accounting system" }
+      ]
+    },
+    "cards": {
+      "title": "Where we stopped",
+      "cards": [
+        { "title": "Building", "text": "Checkout is built and switched off." },
+        { "title": "Testing", "text": "No test payment has been made yet." },
+        { "title": "Approval", "text": "The provider has not reviewed the account yet." }
+      ]
+    }
+  },
+  "phases": [
+    { "id": "P0", "label": "0", "title": "Already in place", "sub": "What exists today, each part checked live." },
+    { "id": "A", "title": "Finish the test setup", "sub": "What is needed before the first test payment." },
+    { "id": "B", "title": "Submit the provider's review", "sub": "Until it passes, real cards are refused." }
+  ],
+  "steps": [
+    { "id": "G0-1", "phase": "P0", "title": "Checkout screen is on the test site", "status": "done", "verified": true,
+      "proof": "Example proof: opened the test checkout page on 1 Jan and saw the Pay button.",
+      "note": "Switched off for customers." },
+    { "id": "A1", "phase": "A", "title": "Make one test payment", "focus": true,
+      "session": "payments-test", "note": "Uses the provider's test card, no real money.",
+      "check": "The order shows Paid on the test site and in the provider's test console." },
+    { "id": "A2", "phase": "A", "title": "Choose which cards to accept", "kind": "decide", "yes": true,
+      "check": "The owner's choice is written in the track file." },
+    { "id": "B1", "phase": "B", "title": "Submit the account for review", "kind": "submit", "yes": true,
+      "check": "The provider's console shows In review.",
+      "items": [
+        { "label": "Company registration details", "status": "not_started", "check": "Match the official register." },
+        { "label": "Refund policy page", "status": "not_started" }
+      ] }
+  ]
+}

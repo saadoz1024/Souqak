@@ -1,29 +1,61 @@
 # Souqak
 
-Saudi marketplace with a storefront and separate vendor, supplier, investor and factory dashboards. This branch prepares development infrastructure. The application is still to be built.
+Souqak is a bilingual marketplace prototype for shoppers, vendors, suppliers, investors and factories. The local demo uses synthetic records. Customer sign-in, ordering and real payments are not enabled.
 
-## Local setup on Windows
+## Start development
 
-Use Windows with hardware virtualization, WSL 2, Git and Docker Desktop with the Linux engine and Docker Compose v2 or newer. The helper expects the local desktop-linux Docker context and Windows PowerShell 5.1 or PowerShell 7. Use a shell where local scripts are allowed by the machine policy. If execution is restricted, consult the machine administrator. Do not disable the policy.
-
-Start Docker Desktop. Confirm the Linux engine is running and ports 55432, 11025 and 18025 are free before the first start. From the checked-out setup branch, run the following in PowerShell.
+Use Node 24.10 or newer in the 24.x line. In PowerShell, run these commands from the repository root.
 
 ```powershell
-.\tools\local.ps1 start
-.\tools\local.ps1 check
-.\tools\local.tests.ps1
+npm.cmd ci --include=dev
+$env:SOUQAK_DASHBOARD_ORIGIN = 'http://127.0.0.1:3160'
+$env:SOUQAK_LOCAL_APPEARANCE = '1'
+npm.cmd run dev -- --webpack --port 3160
 ```
 
-The check starts a short-lived PostgreSQL client on the local Compose network, confirms password authentication and verifies a rollback. The temporary client exits after the check.
+Open the [shop](http://127.0.0.1:3160/) or [dashboard directory](http://127.0.0.1:3160/dashboards). Start at [Vendor home](http://127.0.0.1:3160/vendor/home) before opening Store appearance. Local publication lasts for the demo session. The development server refreshes when files in this checkout change. Restart it for environment changes. Other branches need to be integrated before their changes appear here.
 
-Use `.\tools\local.ps1 status` to see container health and `.\tools\local.ps1 stop` to stop the services without removing the database volume. After rebooting, run the start command again when needed.
+## Repository map
 
-- PostgreSQL listens on `127.0.0.1:55432`. The database is `souqak_dev`. The setup account `souqak_local` is for local administration only. Give the application a separate restricted role when implementing the schema.
-- Mailpit captures messages sent to `127.0.0.1:11025`. Open [the local test inbox](http://127.0.0.1:18025) to inspect them. Only use synthetic messages. Mail is temporary.
-- All worktrees on this machine share the same development containers. Coordinate restarts and schema changes in the handoff. Use isolated test databases when implementing automated tests.
+| Path | Responsibility |
+| --- | --- |
+| [app](app) | Next.js pages, layouts and [HTTP routes](app/api) |
+| [components](components) | Storefront, [business dashboards](components/dashboards) and [shared UI](components/ui) |
+| [lib](lib) | Catalog, filters, guest storage and application rules |
+| [lib/server](lib/server) | Server-side identity, merchant access, inventory and basket modules |
+| [db/migrations](db/migrations) | Ordered database changes for isolated test environments |
+| [public](public) | Storefront media |
+| [tests](tests) | Node, browser and database checks |
+| [scripts](scripts) and [tools](tools) | Local catalog and protected preview launchers |
+| [.cloud](.cloud/README.md) | Hosting boundaries and recovery guide |
+| [.claude/agents](.claude/agents/README.md) and [worker guide](docs/workers/README.md) | Responsibilities, task ownership and review |
+| [.claude/skills](.claude/skills) | Reusable project tooling |
 
-The helper creates a random database password on first use. Windows protects the saved copy with DPAPI for the current user. Keep the encrypted file paired with the database volume. Compose supplies the password through a secret file inside the database container. Anyone with Docker administration rights can still access local data. Avoid printing resolved Compose configuration or container environment variables. Use made-up data only.
+## Optional Windows development services
 
-## Team workflow
+The storefront demo runs independently of Docker. For an isolated local database and mail sandbox, see [project settings](PROJECT.md) and [infrastructure](docs/INFRASTRUCTURE.md). The Windows helper uses Docker Desktop with Linux containers, Windows PowerShell and a local protected credential. Use Docker Compose with support for --wait and --wait-timeout. Check availability of ports 55432, 11025 and 18025 first.
 
-For roles, current services and the cloud plan, see [Souqak infrastructure](docs/INFRASTRUCTURE.md). Read [the rules](AGENTS.md), [project facts](PROJECT.md) and [roster](ROSTER.md) before taking a task. See [infrastructure progress](handoffs/infrastructure.md) for current checks and outstanding work.
+Start and check both services from the repository root when authorized. The helper verifies the database with an authenticated client. Stop keeps the named volume.
+
+~~~powershell
+.\tools\local.ps1 start
+.\tools\local.ps1 check
+.\tools\local.ps1 status
+.\tools\local.ps1 stop
+~~~
+
+## Check a change
+
+Run `npm.cmd test` and `npm.cmd run typecheck`. The default test command covers TypeScript unit tests. See the [preview guide](docs/TEST-PREVIEW.md) for a clean production build and serial browser checks. Use a separate checkout for production builds while development is running.
+
+Database integration tests require separate dependencies and disposable fixtures. With the reviewed PGlite 0.3.14 test dependency available in an isolated environment, run the following from the project root.
+
+```powershell
+node --test tests/shopper-basket.mjs tests/inventory.mjs tests/basket-price-inventory.mjs
+```
+
+The price and availability checks operate on persisted test baskets. The storefront still uses a device basket. Passing embedded database tests does not establish native concurrency behavior.
+
+## Review workflow
+
+Start independent changes in separate branches from the agreed base. Record the exact revision and test evidence in each pull request. Keep generated captures, operational credentials, local boards and worker session history outside Git. Merge into `main` only after independent review and required checks.

@@ -1,0 +1,107 @@
+/* The lock follows the native open state, including unmount and Strict Mode replay. */
+:global(html):has(.drawer[open]),
+:global(body):has(.drawer[open]) {
+  overflow: hidden;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0;
+  inset-inline-start: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: max(31vw, 380px);
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100%;
+  color: inherit;
+  background: white;
+  box-shadow: 0 0 30px #16152412;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.drawer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.drawer::backdrop {
+  background: rgb(26 24 43 / 18%);
+}
+
+.header,
+.tools,
+.tools button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 20px 22px;
+}
+
+.header h1 {
+  flex: 1 1 9rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.4;
+}
+
+.tools {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.tools button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 10px;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.tools .close {
+  padding: 0;
+  color: var(--muted);
+  background: var(--soft);
+}
+
+.tools button:hover {
+  border-color: var(--purple);
+  background: #f3eef9;
+}
+
+.content {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+.content:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: -4px;
+}
+
+@media (max-width: 980px) {
+  .header { padding-inline: 16px; }
+}
+
+@media (max-width: 740px) {
+  .drawer { width: 100%; }
+  .content { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
+}
