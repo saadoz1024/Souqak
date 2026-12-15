@@ -39,21 +39,79 @@ export function minimumRating(params: URLSearchParams) {
   return ratingLevels.find((level) => String(level) === value) ?? NaN;
 }
 
+export const discountLimits = ["15", "25", "50", "65", "75"] as const;
+export type Discount = "" | "any" | (typeof discountLimits)[number];
+
+export function selectedDiscount(params: URLSearchParams): Discount | null {
+  const value = params.get("discount") ?? "";
+  if (value === "" || value === "any") return value;
+  return discountLimits.find((limit) => value === limit) ?? null;
+}
+
+export function hasOnlyDiscountChange(from: URL, to: URL) {
+  if (
+    from.origin !== to.origin ||
+    from.pathname !== to.pathname ||
+    from.hash !== to.hash ||
+    from.searchParams.has("product") ||
+    to.searchParams.has("product") ||
+    from.searchParams.get("discount") === to.searchParams.get("discount")
+  ) {
+    return false;
+  }
+
+  const remaining = [from, to].map(({ searchParams }) => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("discount");
+    // This marker keeps the results screen open with an otherwise empty query.
+    params.delete("shop", "1");
+    params.sort();
+    return params.toString();
+  });
+  return remaining[0] === remaining[1];
+}
+
+export function matchesDiscount(
+  { priceHalalas, originalHalalas }: Product,
+  discount: Discount,
+) {
+  if (!discount) return true;
+  if (
+    !Number.isSafeInteger(priceHalalas) ||
+    !Number.isSafeInteger(originalHalalas) ||
+    priceHalalas < 0 ||
+    originalHalalas <= priceHalalas
+  ) {
+    return false;
+  }
+  if (discount === "any") return true;
+
+  // Cross-multiply with integers so a single halala can decide a boundary.
+  const original = BigInt(originalHalalas);
+  return (original - BigInt(priceHalalas)) * 100n <= original * BigInt(discount);
+}
+
 // The caller supplies only the public projection. Each facet can show
 // alternatives without losing restrictions applied by the other filters.
 export function filterProducts(
   products: Product[],
   params: URLSearchParams,
-  exclude?: "price" | "brand" | "rating",
+  exclude?: "price" | "brand" | "rating" | "discount",
 ) {
   const { min, max, invalid } = priceRange(params);
   if (invalid && exclude !== "price")
     throw new RangeError("Invalid price range");
   const rating = exclude === "rating" ? 0 : minimumRating(params);
-  if (Number.isNaN(rating)) return [];
+  const discount = exclude === "discount" ? "" : selectedDiscount(params);
+  if (Number.isNaN(rating) || discount === null) return [];
   const store = params.get("store");
   return searchProducts(
-    products.filter((p) => (!store || p.store === store) && p.rating >= rating),
+    products.filter(
+      (p) =>
+        (!store || p.store === store) &&
+        p.rating >= rating &&
+        matchesDiscount(p, discount),
+    ),
     {
       minHalalas: exclude === "price" ? undefined : min,
       maxHalalas: exclude === "price" ? undefined : max,
