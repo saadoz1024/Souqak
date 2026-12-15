@@ -4,10 +4,22 @@
 - Owner: Backend Vice Head
 - Branch and worktree: locate `coordination/vice-backend` with `git worktree list`.
 - E6 base: `dd92ead`, including main at `5f478e3`.
-- Updated: 2026-12-13 01:16 Asia/Amman
-- Scope: Local synthetic dashboard reads, directories and store comparison. Earlier preview, database and policy checks follow.
+- Updated: 2026-12-15 Asia/Amman
+- Scope: Local basket pricing and separate inventory verification. Earlier dashboard, preview, database and policy checks follow.
 
 ## Current status
+
+Owner priority verified at Head entry 5266. The API officer supplied a two-file price check. Frozen local candidate `06a1caa` has the single parent `41384b7`. Quality independently passed 12/12 checks with no objection to the synthetic estimate. Apply only the candidate to that base. The coordination history is separate.
+
+Run `node --test tests/basket-price-check.test.ts` (7/7), `node --test tests/*.test.ts` (231/231) and `node node_modules/typescript/bin/tsc --noEmit --incremental false`. With the isolated PGlite 0.3.14 fixture, `node --test tests/shopper-basket.mjs` passed 13 checks. A separate read-only SQL probe with the original 11 migrations verified two principals, selection, stale and revoked access, hidden and replaced listings, repricing to zero and up, arithmetic overflow and unchanged basket state.
+
+The previous server-side price snapshot is optional comparison evidence. A current price alone cannot prove that a shopper previously accepted it. An unavailable or replaced selection suppresses the estimate. Inventory stays unknown. No checkout, reservations, order writes, routes, live accounts or deployment.
+
+Separate inventory candidate `d21bb49` has the single parent `41384b7`. Permissions provided only `db/migrations/2026-12-15-inventory.sql`, `lib/server/inventory.ts`, `tests/inventory.test.ts` and `tests/inventory.mjs`. All 11 original migration blobs and their original exported bytes matched. The migration assigns no entitlements. Distinct merchant-scoped `inventory.read` and `inventory.adjust` are denied by default. Catalog permissions alone never suffice. The adjustment permission alone can change a count with a known revision but cannot read it. Only active stores and published products qualify. A missing count has revision zero and a null value. A recorded zero has a positive revision.
+
+The project typecheck passed. With the same offline dependencies, run `node --test tests/*.test.ts` (227/227) and `node --test tests/inventory.test.ts tests/inventory.mjs tests/shopper-basket.mjs` (22/22). Quality matched all four blobs and reported 14/14 including guest denial. Additional isolated in-memory probes covered cross-merchant selection, a second account, changed membership, revocation, slug reuse and competing first and subsequent writes. Two callers using the same revision produced one success and one stale rejection each time. PGlite serialized database leases. Native PostgreSQL lock contention remains unverified here and requires coordination with Infrastructure. Neither candidate changes the running application or connects stock to estimates.
+
+## Earlier dashboard work
 
 Owner entries 2587, 2610 and 2661 verified. Head selected local synthetic implementation with separate demo-only grants. The first dashboard expansion is checked against isolated `e05090c` and `493d9fa` exports. The [feature and permission matrix](../docs/DASHBOARD-DATA.md) distinguishes available fields, navigation, protected actions and open decisions. Frontend owns the UI, shell, price interaction and filters. No deployed access, route, schema, package, browser or preview changes here.
 
