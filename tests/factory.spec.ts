@@ -40,9 +40,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
       await expect(detail.getByText("f1", { exact: true })).toBeVisible();
       await expect(detail.getByText(lang === "ar" ? "مفتوح" : "Open", { exact: true })).toBeVisible();
       await expect(detail.locator("select, [download], input")).toHaveCount(0);
-      await expect(detail.getByRole("button")).toHaveCount(3); // Close, language, check
+      await expect(detail.getByRole("button")).toHaveCount(4); // Close, language, check, prepare
       await expect(page.locator("main [data-testid=open-record]")).toHaveCount(1);
-      expect(commands).toEqual([requestRead, attachmentRead]);
+      expect(commands).toEqual([requestRead, requestRead, attachmentRead]);
 
       const fileLink = detail.getByRole("link", { name: lang === "ar" ? "صلاحية المرفق" : "Attachment access" });
       await fileLink.press("Enter");
@@ -95,6 +95,7 @@ test("factory refusal persists through Back, re-entry, language change and reloa
   const denied = page.getByRole("dialog").getByText("الطلب غير متاح", { exact: true });
   await expect(denied).toBeVisible();
   await expectPrivateDataHidden(page);
+  await expect(page.getByTestId("factory-quote-start")).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "رجوع" }).press("Enter");
   const entry = page.getByRole("button", { name: "عرض حالة الطلب" });
   await expect(entry).toBeFocused();
@@ -127,7 +128,7 @@ for (const lang of ["ar", "en"] as const) {
     await visit(page, lang);
     await expect(page.getByRole("dialog").getByText(lang === "ar" ? "الطلب غير متاح" : "Request unavailable", {exact:true})).toBeVisible();
     await expectPrivateDataHidden(page);
-    expect(calls).toEqual([requestRead, attachmentRead, requestRead]);
+    expect(calls).toEqual([requestRead]); // Session already lost before the first anchored read.
   });
 }
 
@@ -196,7 +197,7 @@ test("factory shows only the readable request when the file check fails temporar
   const detail = page.getByRole("dialog");
   await expect(detail.getByText("مفتوح", { exact: true })).toBeVisible();
   await expect(detail).not.toContainText(/f1|مرفق|مسموح/);
-  expect(commands).toEqual([requestRead, attachmentRead, requestRead]);
+  expect(commands).toEqual([requestRead, requestRead, attachmentRead, requestRead]);
   failFile = false;
   commands.length = 0;
   await detail.getByRole("button", { name: "إعادة المحاولة" }).press("Enter");
@@ -221,7 +222,7 @@ test("factory rechecks the request before showing the previously open record", a
   await page.getByTestId("open-record").press("Enter");
   await expect(dialog.getByText("Request unavailable", { exact: true })).toBeVisible();
   await expectPrivateDataHidden(page);
-  expect(calls).toEqual([requestRead, attachmentRead, requestRead]);
+  expect(calls).toEqual([requestRead, requestRead, attachmentRead, requestRead]);
 });
 
 for (const width of [320, 390, 768, 1024, 1366]) {

@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { DashboardProps } from "./contract";
 import Drawer, { useRecordTrigger } from "./drawer";
+import FactoryQuoteDraft from "./factory-quote-draft";
+import { sessionState } from "./session";
 import styles from "./factory.module.css";
 
 const requestId = "r1";
 const attachmentId = "f1";
+const requestRead = { action: "factory.request.read", id: requestId };
 
 const copy = {
   ar: {
@@ -66,74 +70,146 @@ const copy = {
 };
 
 type View = "loading" | "denied" | "entry" | "failed" | "open" | "permitted" | "incomplete";
+type RunFactoryRead = (
+  command: Parameters<DashboardProps["run"]>[0],
+  signal?: AbortSignal,
+) => ReturnType<DashboardProps["run"]>;
 
-function useFactoryRead(run: DashboardProps["run"]) {
+function canRead(view: View) {
+  return view === "open" || view === "permitted" || view === "incomplete";
+}
+
+async function readSessionInstance(signal: AbortSignal) {
+  const response = await fetch("/api/dashboard/session", {
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+  });
+  if (response.status === 403) return null;
+  if (response.status !== 204) throw new Error("Session check unavailable");
+  const instance = response.headers.get("X-Session-Instance");
+  return instance && /^[a-f0-9]{32}$/.test(instance) ? instance : null;
+}
+
+async function readFactory(run: RunFactoryRead, signal: AbortSignal): Promise<View | null> {
+  const request = await run(requestRead, signal);
+  if (signal.aborted) return null;
+  if (request?.id !== requestId || request.status !== "open") return "denied";
+
+  // A refused attachment can also mean the parent grant has changed.
+  let fallback: View = "open";
+  try {
+    const file = await run({ action: "factory.attachment.read", id: attachmentId, parentId: request.id }, signal);
+    if (signal.aborted) return null;
+    if (file?.id === attachmentId) return "permitted";
+  } catch {
+    fallback = "incomplete";
+  }
+  if (signal.aborted) return null;
+  const parent = await run(requestRead, signal);
+  if (signal.aborted) return null;
+  return parent?.id === requestId && parent.status === "open" ? fallback : "denied";
+}
+
+function useFactoryRead(run: RunFactoryRead) {
   const [view, setView] = useState<View>("loading");
   const [open, setOpen] = useState(true);
-
-  useEffect(() => {
-    if (!open || view !== "loading") return;
-    let current = true;
-
-    async function read() {
-      if (!current) return;
-      let request;
-      try {
-        request = await run({ action: "factory.request.read", id: requestId });
-      } catch {
-        if (current) setView("failed");
-        return;
+  const [draftVersion, setDraftVersion] = useState(0);
+  const parked = useRef(false);
+  const operation = useRef<AbortController | null>(null);
+  const session = useRef<string | null>(null);
+  const check = useCallback(async () => {
+    if (parked.current) return false;
+    operation.current?.abort();
+    const controller = new AbortController();
+    const { signal } = controller;
+    operation.current = controller;
+    setView("loading");
+    try {
+      await Promise.resolve();
+      if (signal.aborted) return false;
+      if (!session.current) {
+        // The first command opens the normal shared session. Its payload
+        // cannot be shown until fresh reads are bracketed by a session check.
+        const bootstrap = await run(requestRead, signal);
+        if (signal.aborted) return false;
+        if (!bootstrap) {
+          setView("denied");
+          return false;
+        }
       }
-      if (!current) return;
-      if (request?.id !== requestId || request.status !== "open") {
+      const expected = await readSessionInstance(signal);
+      if (signal.aborted) return false;
+      if (!expected || (session.current && session.current !== expected)) {
         setView("denied");
-        return;
+        return false;
       }
-
-      // A refusal can mean loss of the parent grant, not just the file grant.
-      // Keep the private details hidden until the server confirms the parent.
-      let fallback: "open" | "incomplete" = "open";
-      try {
-        const file = await run({
-          action: "factory.attachment.read",
-          id: attachmentId,
-          parentId: request.id,
-        });
-        if (!current) return;
-        if (file?.id === attachmentId) {
-          setView("permitted");
-          return;
+      session.current = expected;
+      const result = await readFactory(run, signal);
+      if (signal.aborted || !result) return false;
+      if (canRead(result)) {
+        // A refreshed request can have the same ID in a replacement session.
+        const after = await readSessionInstance(signal);
+        if (signal.aborted) return false;
+        if (after !== expected) {
+          setView("denied");
+          return false;
         }
-      } catch {
-        fallback = "incomplete";
       }
-      if (!current) return;
-      try {
-        const parent = await run({ action: "factory.request.read", id: requestId });
-        if (current) {
-          setView(parent?.id === requestId && parent.status === "open" ? fallback : "denied");
-        }
-      } catch {
-        if (current) setView("failed");
-      }
+      setView(result);
+      return canRead(result);
+    } catch {
+      if (!signal.aborted) setView("failed");
+      return false;
+    } finally {
+      if (operation.current === controller) operation.current = null;
     }
-
-    // A discarded mount must not start a read or publish an old decision.
-    queueMicrotask(read);
-    return () => { current = false; };
-  }, [run, view, open]);
+  }, [run]);
 
   const close = useCallback(() => {
+    operation.current?.abort();
     setOpen(false);
     setView(previous => previous === "loading" ? "entry" : previous);
   }, []);
 
-  function check() {
-    setView("loading");
+  useEffect(() => {
+    void check();
+    return () => operation.current?.abort();
+  }, [check]);
+
+  useEffect(() => {
+    const leave = () => {
+      // Clear form state and rendered private data before a history snapshot.
+      parked.current = true;
+      flushSync(() => {
+        operation.current?.abort();
+        operation.current = null;
+        setDraftVersion(value => value + 1);
+        setView("loading");
+      });
+    };
+    const restore = () => {
+      if (!parked.current) return;
+      parked.current = false;
+      // The shared watcher normally supplies the authorization event. A page
+      // parked during its first bootstrap may not yet have a session to check.
+      queueMicrotask(() => {
+        if (sessionState() === "active" && !operation.current) void check();
+      });
+    };
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [check]);
+
+  function show() {
     setOpen(true);
+    void check();
   }
 
-  return { view, open, close, check };
+  return { view, open, close, check, show, draftVersion, parked };
 }
 
 const lock = (
@@ -145,9 +221,39 @@ const lock = (
 
 export default function Factory({ lang, run }: DashboardProps) {
   const text = copy[lang];
-  const { view, open, close, check } = useFactoryRead(run);
+  const { view, open, close, check, show, draftVersion, parked } = useFactoryRead(run);
   const trigger = useRecordTrigger(open);
-  const readable = view === "open" || view === "permitted" || view === "incomplete";
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const recoveryFocus = useRef(false);
+  function dismiss() {
+    recoveryFocus.current = false;
+    close();
+  }
+  const recheck = useCallback(() => {
+    if (document.activeElement?.closest("[data-factory-protected]") || document.activeElement === document.body)
+      recoveryFocus.current = true;
+    return check();
+  }, [check]);
+  useEffect(() => {
+    const returned = () => {
+      if (parked.current) return;
+      // The shared session can become visible before the request check resolves.
+      if (open) recoveryFocus.current = true;
+      flushSync(() => { void recheck(); });
+    };
+    window.addEventListener("souqak-session-returned", returned);
+    return () => window.removeEventListener("souqak-session-returned", returned);
+  }, [open, parked, recheck]);
+  useLayoutEffect(() => {
+    const button = checkButton.current;
+    if (!open || !recoveryFocus.current || !button?.getClientRects().length) return;
+    if (view === "loading") button.focus();
+    else {
+      recoveryFocus.current = false;
+      if (!canRead(view)) button.focus();
+    }
+  });
+  const readable = canRead(view);
   const retry = view === "failed" || view === "incomplete";
   const status = <span className={styles.chip}>{text.open}</span>;
 
@@ -171,7 +277,7 @@ export default function Factory({ lang, run }: DashboardProps) {
                 <td>{readable ? status : view === "denied" ? text.unavailable : "—"}</td>
                 <td>
                   <button ref={trigger} type="button" data-testid="open-record" aria-haspopup="dialog"
-                    className={styles.trigger} onClick={check}>
+                    className={styles.trigger} onClick={show}>
                     <span>{view === "denied" || view === "entry" ? text.view : text.show}</span>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>
                   </button>
@@ -184,19 +290,19 @@ export default function Factory({ lang, run }: DashboardProps) {
       </section>
 
       {open && (
-        <Drawer lang={lang} onClose={close} title={text.title}>
+        <Drawer lang={lang} onClose={dismiss} title={text.title}>
           <div className={styles.content}>
             <p className={styles.read}>{lock}{text.readOnly}</p>
             <div aria-live="polite" aria-atomic="true">
               {readable ? (
                 <>
                   <h2>{text.production}</h2>
-                  <dl>
+                  <dl data-factory-protected>
                     <div><dt>{text.request}</dt><dd><bdi dir="ltr">{requestId}</bdi></dd></div>
                     <div><dt>{text.statusLink}</dt><dd>{status}</dd></div>
                   </dl>
                   {view === "permitted" && (
-                    <section className={styles.attachment}>
+                    <section className={styles.attachment} data-factory-protected>
                       <h2>
                         <a href="#factory-attachment" onClick={event => {
                           event.preventDefault();
@@ -227,16 +333,21 @@ export default function Factory({ lang, run }: DashboardProps) {
               )}
             </div>
             <button
+              ref={checkButton}
               type="button"
               className={styles.check}
               aria-disabled={view === "loading"}
               onClick={() => {
-                if (view === "denied") close();
-                else if (view !== "loading") check();
+                if (view === "denied") dismiss();
+                else if (view !== "loading") void recheck();
               }}
             >
               {view === "denied" ? text.back : retry ? text.retry : text.check}
             </button>
+            {view !== "denied" && (
+              <FactoryQuoteDraft key={requestId + "-" + draftVersion} lang={lang}
+                readable={readable} recheck={recheck} />
+            )}
           </div>
         </Drawer>
       )}
