@@ -37,16 +37,24 @@ if (!(Test-Path -LiteralPath $secret)) {
 }
 $previous = $env:SOUQAK_LOCAL_DB_PASSWORD
 try {
-    $protected = Get-Content -LiteralPath $secret -Raw | ConvertTo-SecureString
+    try {
+        $protected = Get-Content -LiteralPath $secret -Raw | ConvertTo-SecureString
+        if (!$protected -or !$protected.Length) { throw 'Empty credential' }
+    } catch {
+        throw 'Cannot read the local database credential. Recover the original file for this Windows user.'
+    }
     $env:SOUQAK_LOCAL_DB_PASSWORD = [Net.NetworkCredential]::new('', $protected).Password
     Invoke-SouqakCompose config --quiet
-    switch ($Action) {
-        'start' { Invoke-SouqakCompose up -d --wait --wait-timeout 120 }
-        'stop' { Invoke-SouqakCompose stop }
-        'check' {
-            # Check a savepoint inside a transaction so even a failed check leaves no changes.
-            $query = @'
-SELECT system_user, inet_client_addr() <> inet_server_addr();
+    if ($Action -eq 'start') {
+        Invoke-SouqakCompose up -d --wait --wait-timeout 120 database mailpit
+    }
+    if ($Action -eq 'stop') { Invoke-SouqakCompose stop }
+
+    if ($Action -in 'start','check') {
+        # Readiness alone cannot prove the saved credential matches the database volume.
+        $query = 'SELECT system_user, inet_client_addr() <> inet_server_addr();'
+        if ($Action -eq 'check') {
+            $query += "`n" + @'
 BEGIN;
 CREATE TEMP TABLE probe (stock integer);
 INSERT INTO probe VALUES (4);
@@ -58,15 +66,18 @@ ROLLBACK TO SAVEPOINT before_update;
 SELECT stock FROM probe;
 ROLLBACK;
 '@
-            # A local connection inside the server can silently use trust authentication.
-            Invoke-SouqakCompose exec -T database sh -ec 'test -r /run/secrets/db_password && test -s /run/secrets/db_password'
-            $command = 'password=$(cat /run/secrets/db_password); test -n "$password"; export PGPASSWORD=$password; exec psql -w -X -h database -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq'
-            $result = $query | & $docker @compose run --rm --no-deps -T --entrypoint sh database -ec $command
-            if ($LASTEXITCODE -ne 0 -or $result[0] -ne 'scram-sha-256:souqak_local|t') {
-                throw 'Expected password authentication from a separate PostgreSQL client.'
-            }
-            Write-Output 'PostgreSQL SCRAM authentication verified from a separate client.'
-            if (($result[1..3] -join ',') -ne 'souqak_dev|4,3,4' -or $result.Count -ne 4) {
+        }
+        Invoke-SouqakCompose exec -T database sh -ec 'test -r /run/secrets/db_password && test -s /run/secrets/db_password'
+        # Shell assignments preserve whitespace and glob characters without quotes in Windows PowerShell's native argv.
+        $command = 'PGPASSWORD=$(cat /run/secrets/db_password); PGPASSWORD=${PGPASSWORD:?Empty database credential}; export PGPASSWORD; exec psql -w -X -h database -U souqak_local -d souqak_dev -v ON_ERROR_STOP=1 -Atq'
+        $result = @($query | & $docker @compose run --rm --no-deps -T database-client -ec $command)
+        if ($LASTEXITCODE -ne 0 -or $result.Count -eq 0 -or ($Action -eq 'start' -and $result.Count -ne 1) -or
+            $result[0] -cne 'scram-sha-256:souqak_local|t') {
+            throw 'Expected password authentication from a separate PostgreSQL client.'
+        }
+        Write-Output 'PostgreSQL SCRAM authentication verified from a separate client.'
+        if ($Action -eq 'check') {
+            if ($result.Count -ne 4 -or ($result[1..3] -join ',') -ne 'souqak_dev|4,3,4') {
                 throw 'Database check failed. Expected stock to change from 4 to 3 and return to 4.'
             }
             Write-Output 'Stock before update, after update, after rollback: 4, 3, 4'

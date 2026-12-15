@@ -17,6 +17,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+  database-client:
+    image: postgres:17.12-bookworm
+    profiles: ["checks"]
+    secrets:
+      - db_password
+    environment:
+      PGCONNECT_TIMEOUT: "5"
+    entrypoint: ["sh"]
   mailpit:
     image: axllent/mailpit:v1.35.0
     ports:
