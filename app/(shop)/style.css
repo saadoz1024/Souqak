@@ -1003,10 +1003,52 @@ legend {
 }
 .enlarged {
   width: min(90vw, 920px);
+  padding: clamp(12px, 3vw, 26px);
 }
-.enlarged > img {
-  width: 100%;
-  height: 65dvh;
+.enlarged > .between {
+  margin-block-end: 12px;
+}
+.enlarged > .between > .icon {
+  flex: none;
+}
+.detailImagePreview {
+  display: grid;
+  gap: 12px;
+  margin-block-end: 0;
+}
+.detailImagePreview > button {
+  justify-self: start;
+  min-block-size: 44px;
+}
+.detailImageViewport {
+  min-inline-size: 0;
+  block-size: 60dvh;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 12px;
+}
+.detailImageViewport[data-zoomed="true"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.detailImageViewport:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 2px;
+}
+.detailImageViewport > img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.detailImageViewport[data-zoomed="true"] > img {
+  inline-size: 200%;
+  block-size: 200%;
+  max-width: none;
+}
+.detailImageUnavailable {
+  padding-inline: 52px;
+  text-align: center;
+  color: var(--muted);
 }
 .tabs {
   display: flex;

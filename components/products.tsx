@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { CircleAlert, Heart, LayoutGrid, List, LoaderCircle, RotateCw, Star, ShoppingBag } from "lucide-react";
 import type { Product, Locale } from "../lib/catalog";
 import {
@@ -553,6 +553,102 @@ export function Results({
     </section>
   );
 }
+function imageUnavailable(lang: Locale) {
+  return lang === "ar" ? "صورة المنتج غير متاحة" : "Product image unavailable";
+}
+
+function DetailGallery({
+  p,
+  shop,
+  enlarge,
+}: {
+  p: Product;
+  shop: Shop;
+  enlarge: (trigger: HTMLButtonElement) => void;
+}) {
+  const [imageState, setImageState] = useState<"loading" | "loaded" | "failed">("loading");
+  const src = p.image.trim();
+  return (
+    <div className="gallery">
+      {src && imageState !== "failed" ? (
+        <img
+          ref={(image) => {
+            if (image?.complete) setImageState(image.naturalWidth ? "loaded" : "failed");
+          }}
+          src={src}
+          alt={p.name[shop.lang]}
+          onLoad={() => setImageState("loaded")}
+          onError={() => setImageState("failed")}
+        />
+      ) : (
+        <p className="detailImageUnavailable">{imageUnavailable(shop.lang)}</p>
+      )}
+      <Save shop={shop} p={p} />
+      {src && imageState === "loaded" && (
+        <button
+          type="button"
+          data-testid="enlarge"
+          aria-label={shop.lang === "ar" ? "تكبير الصورة" : "Enlarge image"}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            enlarge(event.currentTarget);
+          }}
+          className="icon enlarge"
+        >
+          <Expand aria-hidden="true" size={20} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function DetailImagePreview({ p, lang }: { p: Product; lang: Locale }) {
+  const ar = lang === "ar";
+  const [zoomed, setZoomed] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const zoomLabel = ar ? "تكبير" : "Zoom in";
+  const resetLabel = ar ? "إعادة ضبط التكبير" : "Reset zoom";
+
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    // Start at the middle of the image in either reading direction.
+    const centerY = (element.scrollHeight - element.clientHeight) / 2;
+    const centerX = (element.scrollWidth - element.clientWidth) / 2;
+    element.scrollTop = zoomed ? centerY : 0;
+    element.scrollLeft = zoomed ? centerX * (ar ? -1 : 1) : 0;
+  }, [ar, zoomed]);
+
+  if (failed) return <p role="status">{imageUnavailable(lang)}</p>;
+
+  return (
+    <div className="detailImagePreview">
+      <button
+        type="button"
+        className="outline"
+        aria-controls={id}
+        onClick={() => setZoomed(!zoomed)}
+      >
+        {zoomed ? resetLabel : zoomLabel}
+      </button>
+      <div
+        id={id}
+        ref={viewport}
+        className="detailImageViewport"
+        role="region"
+        aria-label={ar ? "معاينة صورة المنتج" : "Product image preview"}
+        tabIndex={zoomed ? 0 : -1}
+        data-zoomed={zoomed}
+      >
+        <img src={p.image.trim()} alt={p.name[lang]} onError={() => setFailed(true)} />
+      </div>
+    </div>
+  );
+}
+
 export function Detail({
   shop,
   id,
@@ -560,7 +656,7 @@ export function Detail({
 }: {
   shop: Shop;
   id: string;
-  enlarge: () => void;
+  enlarge: (trigger: HTMLButtonElement) => void;
 }) {
   const { lang, products, basket } = shop,
     ar = lang === "ar";
@@ -589,18 +685,7 @@ export function Detail({
   return (
     <>
       <section className="detail">
-        <div className="gallery">
-          <img src={p.image} alt={p.name[lang]} />
-          <Save shop={shop} p={p} />
-          <button
-            data-testid="enlarge"
-            aria-label={ar ? "تكبير الصورة" : "Enlarge image"}
-            onClick={enlarge}
-            className="icon enlarge"
-          >
-            <Expand size={20} />
-          </button>
-        </div>
+        <DetailGallery key={p.image} p={p} shop={shop} enlarge={enlarge} />
         <div className="info">
           <h1 data-testid="product-title">{p.name[lang]}</h1>
           <Price p={p} lang={lang} />

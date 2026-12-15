@@ -12,7 +12,7 @@ import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
 import { filterProducts, priceRange } from "../lib/filters";
 import { Home } from "./home";
-import { Cards, Detail, Results, formLink } from "./products";
+import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
 
 export function Storefront({
   local,
@@ -71,10 +71,15 @@ export function Storefront({
   const params = new URLSearchParams(current);
   const id = params.get("product");
   const selected = products.find((p) => p.slug === id);
+  const galleryProduct = selected?.image.trim() ? selected : undefined;
   const [panel, setPanel] = useState("");
   const [more, setMore] = useState(false);
   const moreButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const galleryTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (panel === "gallery" && !galleryProduct) dialog.current?.close();
+  }, [panel, galleryProduct]);
   const main = useRef<HTMLElement>(null);
   const [restore, setRestore] = useState<{
     key: string;
@@ -433,7 +438,10 @@ export function Storefront({
             shop={shop}
             key={id}
             id={id}
-            enlarge={() => open("gallery")}
+            enlarge={(trigger) => {
+              galleryTrigger.current = trigger;
+              open("gallery");
+            }}
           />
         ) : key ? (
           <Results shop={shop} params={params} {...results} />
@@ -474,7 +482,12 @@ export function Storefront({
         aria-labelledby="panel"
         onClose={(event) => {
           // A queued close can arrive after this dialog reopened for another panel.
-          if (!event.currentTarget.open) setPanel("");
+          if (event.currentTarget.open) return;
+          if (panel === "gallery") {
+            galleryTrigger.current?.focus({ preventScroll: true });
+            galleryTrigger.current = null;
+          }
+          setPanel("");
         }}
       >
         <div className="between">
@@ -488,8 +501,12 @@ export function Storefront({
             <X />
           </button>
         </div>
-        {panel === "gallery" && selected ? (
-          <img src={selected.image} alt={selected.name[lang]} />
+        {panel === "gallery" && galleryProduct ? (
+          <DetailImagePreview
+            key={JSON.stringify([galleryProduct.slug, galleryProduct.image])}
+            p={galleryProduct}
+            lang={lang}
+          />
         ) : panel === "cart" || panel === "saved" ? (
           <div className="collectionBody" key={panel}>
             {panel === "cart" ? (
