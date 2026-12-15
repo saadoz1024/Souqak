@@ -30,7 +30,7 @@ Review this branch independently before merging. GitHub returned HTTP 403 for pr
 
 ## Review follow-up
 
-This setup worktree owns the local check, its regression checks, README, secrets configuration, ignore rules and session onboarding corrections. The Head owns the separate local roster and its private links. The four vice heads finished their initial read-only reports. No application implementation or external integration has started.
+This setup worktree owns the local check, its regression checks, README, secrets configuration, ignore rules and session onboarding corrections. The Head owns the separate local roster and its private links. The four vice heads finished their initial read-only reports. By 15 December 2026 the repository included the storefront, dashboards and server modules. The protected staging preview serves synthetic data. See [project facts](../PROJECT.md) for current scope.
 
 ## Local checkpoint
 

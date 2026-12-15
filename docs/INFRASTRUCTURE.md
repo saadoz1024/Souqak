@@ -23,7 +23,7 @@ The Head maintains the private roster and handoff links. A vice head checks an o
 | GitHub | Private source repository | Review changes on branches and use pull requests |
 | Figma | Design reference | Use the approved screen and state for each change |
 
-Use the [Windows setup guide](../README.md) for local startup. There is no storefront, hosted API, test URL or production environment yet. The local Postman collection contains examples. It is not a working backend.
+Use the [Windows setup guide](../README.md) for local startup. The storefront and four dashboards run locally and in the protected [synthetic preview](https://souqak-test.onrender.com/). The staging branch controls that preview. See the [preview guide](TEST-PREVIEW.md) for its boundaries. There is no production environment. The local Postman collection contains examples only.
 
 ## Proposed application and hosting
 
