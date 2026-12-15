@@ -1,3 +1,4 @@
+import { choose } from "./choose";
 import { expect, test, type Page } from '@playwright/test';
 
 async function expectLanguage(page: Page, language: 'ar' | 'en') {
@@ -37,7 +38,7 @@ async function prices(page: Page) {
 
 async function openIPhone(page: Page, name: 'آيفون' | 'iPhone') {
   await search(page, 'iPhone');
-  await expect(page.getByTestId('sort')).toBeVisible();
+  await expect(page.locator("button#sort-products")).toBeVisible();
   const result = products(page).filter({ hasText: name }).first();
   await expect(result).toBeVisible();
   await expectNoOverflow(page);
@@ -57,7 +58,7 @@ test.beforeEach(async ({ page }) => {
 test('Enter finds an Arabic iPhone listing and Back restores the results', async ({ page }) => {
   await openIPhone(page, 'آيفون');
   await page.goBack();
-  await expect(page.getByTestId('sort')).toBeVisible();
+  await expect(page.locator("button#sort-products")).toBeVisible();
   await expect(products(page).filter({ hasText: 'آيفون' }).first()).toBeVisible();
   await expect(page.getByTestId('search')).toHaveValue('iPhone');
   await expectNoOverflow(page);
@@ -78,7 +79,7 @@ test('reset recovers from a search with no matches', async ({ page }) => {
 test('electronics narrows the catalogue and reset allows sorting all prices', async ({ page }) => {
   await page.getByTestId('category-electronics').click();
   const sort = page.getByTestId('sort');
-  await expect(sort).toBeVisible();
+  await expect(page.locator("button#sort-products")).toBeVisible();
   await expect(products(page).filter({ hasText: 'آيفون' }).first()).toBeVisible();
   const electronicsCount = await products(page).count();
   await expectNoOverflow(page);
@@ -90,7 +91,7 @@ test('electronics narrows the catalogue and reset allows sorting all prices', as
   expect(original.every(Number.isSafeInteger)).toBe(true);
   expect(new Set(original).size).toBeGreaterThan(1);
 
-  await sort.selectOption('price-asc');
+  await choose(page,'sort-products','price-asc');
   await expect(sort).toHaveValue('price-asc');
   const ascending = [...original].sort((a, b) => a - b);
   await expect.poll(() => prices(page)).toEqual(ascending);

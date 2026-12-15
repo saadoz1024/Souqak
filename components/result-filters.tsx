@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Search, X } from "lucide-react";
 import type { Locale, Product } from "../lib/catalog";
 import { selectedBrand, visibleLabels } from "../lib/labels";
 import { priceRange, ratingLevels } from "../lib/filters";
@@ -9,20 +9,35 @@ import { priceDistribution } from "./price-distribution";
 type ResultsProps = { lang: Locale; list: Product[] };
 
 export function PriceChart({
-  list,
+  prices,
+  selected,
+  start,
+  end,
   lang,
-  low,
-  high,
-  summary,
-}: ResultsProps & { low: number; high: number; summary: string }) {
-  if (!list.length) return null;
-  const buckets = priceDistribution(list.map((p) => p.priceHalalas));
-  const peak = Math.max(...buckets.map((bucket) => bucket.count));
+}: {
+  prices: number[];
+  selected: number[];
+  start: number;
+  end: number;
+  lang: Locale;
+}) {
+  const buckets = priceDistribution(prices, start, end);
+  const active = priceDistribution(selected, start, end);
+  const peak = Math.max(...buckets.map((b) => b.count));
   const title = lang === "ar" ? "توزيع الأسعار" : "Price distribution";
-  const labels = buckets.map(({ from, to, count }) => {
-    const start = money(from, lang);
+  const first = Math.min(...selected);
+  const last = Math.max(...selected);
+  const summary =
+    first === last
+      ? money(first, lang)
+      : money(first, lang) + " – " + money(last, lang);
+  const labels = active.map(({ from, to, count }) => {
+    if (!count) return "";
+    const low = Math.max(from, first),
+      high = Math.min(to, last);
     return (
-      (from === to ? start : start + " – " + money(to, lang)) +
+      money(low, lang) +
+      (low === high ? "" : " – " + money(high, lang)) +
       " (" +
       count +
       ")"
@@ -36,20 +51,22 @@ export function PriceChart({
         title +
         " — " +
         summary +
-        (lang === "ar" ? "، قبل تحديد السعر " : " before price filtering ") +
-        labels.filter((_, i) => buckets[i].count).join(", ")
+        " · " +
+        labels.filter(Boolean).join(lang === "ar" ? "، " : ", ")
       }
     >
-      <div className="priceBars">
+      <div className="priceBars" dir="ltr">
         {buckets.map(({ from, count }, i) => (
           <span
             key={from}
-            className={
-              from > high || buckets[i].to < low ? "outside" : undefined
-            }
+            className={active[i].count ? "" : "outside"}
             title={labels[i]}
-            style={{ height: (count / peak) * 100 + "%" }}
-          />
+            style={{ height: (100 * count) / peak + "%" }}
+          >
+            {count > 0 && (
+              <span style={{ height: (100 * active[i].count) / count + "%" }} />
+            )}
+          </span>
         ))}
       </div>
     </div>
@@ -78,7 +95,46 @@ export function BrandFilter({
   const title = ar ? "العلامة التجارية" : "Brand";
   const hint = ar ? "ابحث عن علامة تجارية" : "Search brands";
   const missing = brand && !counts.has(brand);
-  const rows = Math.min(6, visible.length + 1 + (missing ? 1 : 0));
+  const field = useRef<HTMLInputElement>(null);
+  const options = useRef<HTMLDivElement>(null);
+  const choices = [
+    {
+      name: "",
+      label: ar ? "كل العلامات" : "All brands",
+      count: null,
+      disabled: false,
+    },
+    ...(missing
+      ? [
+          {
+            name: brand,
+            label: unknown ? (ar ? "غير متاح" : "Unavailable") : brand,
+            count: unknown ? null : 0,
+            disabled: unknown,
+          },
+        ]
+      : []),
+    ...visible.map(([name, count]) => ({
+      name,
+      label: name,
+      count,
+      disabled: false,
+    })),
+  ];
+  const selected = choices.findIndex((item) => item.name === brand);
+  function select(index: number) {
+    const option = choices[index];
+    if (!option || option.disabled) return;
+    setBrand(option.name);
+    options.current?.focus({ preventScroll: true });
+    options.current?.children[index]?.scrollIntoView({ block: "nearest" });
+  }
+  const firstMatch = choices.findIndex(
+    (item) =>
+      item.name &&
+      !item.disabled &&
+      item.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return (
     <fieldset className="brandFacet">
       <legend>{title}</legend>
@@ -87,49 +143,95 @@ export function BrandFilter({
         <input
           type="search"
           aria-label={hint}
-          aria-controls="brand-list"
+          ref={field}
+          aria-controls="brand-options"
+          aria-invalid={unknown && brand === initial}
+          aria-describedby={
+            unknown && brand === initial ? "filter-error" : undefined
+          }
           placeholder={hint}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (
+              e.key === "Enter" ||
+              e.key === "ArrowDown" ||
+              e.key === "ArrowUp"
+            ) {
               e.preventDefault();
-              document.getElementById("brand-list")?.focus();
+              if (e.key === "ArrowUp") select(choices.length - 1);
+              else if (firstMatch > 0) select(firstMatch);
+              else options.current?.focus();
             }
           }}
         />
       </div>
       <select
         id="brand-list"
-        aria-label={title}
-        size={Math.max(2, rows)}
-        style={{ height: rows * 44 + 2 }}
         name="brand"
+        hidden
         value={brand}
         onChange={(e) => setBrand(e.target.value)}
-        aria-invalid={unknown}
-        aria-describedby={unknown ? "filter-error" : undefined}
       >
-        <option value="">{ar ? "كل العلامات" : "All brands"}</option>
-        {missing && (
-          <option value={brand} disabled={unknown}>
-            {unknown ? (ar ? "غير متاح" : "Unavailable") : brand + " (0)"}
-          </option>
-        )}
-        {visible.map(([name, count]) => (
-          <option key={name} value={name}>
-            {name} ({count})
+        {choices.map((item) => (
+          <option key={item.name} value={item.name} disabled={item.disabled}>
+            {item.label}
+            {item.count === null ? "" : " (" + item.count + ")"}
           </option>
         ))}
       </select>
-      {search &&
-        !visible.some(([name]) =>
-          name.toLowerCase().includes(search.trim().toLowerCase()),
-        ) && (
-          <p role="status">
-            {ar ? "لا توجد علامة مطابقة" : "No matching brand"}
-          </p>
-        )}
+      <div
+        role="listbox"
+        id="brand-options"
+        aria-label={title}
+        ref={options}
+        tabIndex={0}
+        aria-activedescendant={
+          selected >= 0 ? "brand-option-" + selected : undefined
+        }
+        onKeyDown={(e) => {
+          const direction =
+            e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+          if (direction) {
+            e.preventDefault();
+            let next = selected + direction;
+            while (choices[next]?.disabled) next += direction;
+            select(next);
+          } else if (e.key === "Home" || e.key === "End") {
+            e.preventDefault();
+            select(e.key === "Home" ? 0 : choices.length - 1);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            field.current?.focus();
+          } else if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            select(selected);
+          }
+        }}
+      >
+        {choices.map((item, index) => (
+          <div
+            key={item.name}
+            role="option"
+            id={"brand-option-" + index}
+            data-brand={item.name}
+            aria-selected={item.name === brand}
+            aria-disabled={item.disabled}
+            onClick={() => select(index)}
+          >
+            <span className="brandIndicator" aria-hidden="true">
+              {item.name === brand && <Check size={13} strokeWidth={3} />}
+            </span>
+            <bdi>{item.label}</bdi>{" "}
+            {item.count !== null && (
+              <span className="facetCount">({item.count})</span>
+            )}
+          </div>
+        ))}
+      </div>
+      {search && firstMatch < 0 && (
+        <p role="status">{ar ? "لا توجد علامة مطابقة" : "No matching brand"}</p>
+      )}
     </fieldset>
   );
 }
@@ -190,7 +292,7 @@ export function AppliedFilters({
   params: URLSearchParams;
   products: Product[];
 }) {
-  const {categories,stores} = visibleLabels(products);
+  const { categories, stores } = visibleLabels(products);
   const ar = lang === "ar";
   const { min, max } = priceRange(params);
   const filters = [

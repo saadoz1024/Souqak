@@ -6,8 +6,14 @@ function bounds(value: string | null) {
     .trim()
     .replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) % 16))
     .replace("٫", ".");
-  if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(normalized)) return NaN;
-  const [whole, decimal = ""] = normalized.split(".");
+  // A pasted thousands separator must repeat consistently in groups of three.
+  if (
+    !/^(?:[0-9]+|[0-9]{1,3}([,٬])[0-9]{3}(?:\1[0-9]{3})*)(?:\.[0-9]{1,2})?$/.test(
+      normalized,
+    )
+  )
+    return NaN;
+  const [whole, decimal = ""] = normalized.replace(/[,٬]/g, "").split(".");
   const n = Number(whole + decimal.padEnd(2, "0"));
   return Number.isSafeInteger(n) ? n : NaN;
 }
@@ -41,7 +47,8 @@ export function filterProducts(
   exclude?: "price" | "brand" | "rating",
 ) {
   const { min, max, invalid } = priceRange(params);
-  if (invalid) throw new RangeError("Invalid price range");
+  if (invalid && exclude !== "price")
+    throw new RangeError("Invalid price range");
   const rating = exclude === "rating" ? 0 : minimumRating(params);
   if (Number.isNaN(rating)) return [];
   const store = params.get("store");

@@ -48,9 +48,9 @@ for (const lang of ["ar", "en"]) {
       expect(
         (await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id),
       ).toEqual([]);
-      await brands.selectOption("Apple");
+      await page.locator('#brand-options [data-brand="Apple"]').click();
       await page.locator("aside input[name=max]").fill(ar ? "٧٢٩" : "729");
-      await page.locator("aside form button").press("Enter");
+      await page.locator("aside form button.primary").press("Enter");
       await expect(page.getByTestId("product-link")).toHaveCount(2);
       await expand(page);
       await expect(chart).toHaveAccessibleName(/145\.00.*729\.00/);
@@ -80,7 +80,7 @@ for (const lang of ["ar", "en"]) {
       const chart = page.locator("aside [role=img]");
       await expect(chart).toHaveAccessibleName(/14\.95/);
       await page.locator("aside input[name=min]").fill("15");
-      await page.locator("aside form button").press("Enter");
+      await page.locator("aside form button.primary").press("Enter");
       await expect(page.getByTestId("empty")).toBeVisible();
       await expand(page);
       await expect(chart).toHaveCount(0);

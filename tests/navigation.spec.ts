@@ -48,7 +48,7 @@ for (const lang of ["ar", "en"]) {
         await page.locator('footer a[href="?shop=1"]').press("Enter");
         const toggle = page.getByTestId("filter-switch");
         await toggle.press("Enter");
-        await page.locator("#filter-fields button").press("Enter");
+        await page.locator("#filter-fields button.primary").press("Enter");
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
         await expect.soft(toggle).toBeFocused();
         await page.goBack();

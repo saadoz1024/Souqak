@@ -1,4 +1,16 @@
 import type { Command, Result } from "./contract";
+import type {
+  DiscoveryRead,
+  FactoryDirectory,
+  StoreComparison,
+} from "../../lib/demo-discovery-contract";
+import type {
+  DemoArea,
+  DemoHome,
+  DemoPeriod,
+  DemoRead,
+  SupplierDirectory,
+} from "../../lib/demo-contract";
 let opening: Promise<void> | undefined;
 let deadline = 0;
 let generation = 0;
@@ -80,8 +92,11 @@ async function recheck(onReturn = false) {
       cache: "no-store",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     });
-    if (issued === generation && checking === request)
+    if (issued === generation && checking === request) {
       lifetime(response, started);
+      if (!blocked && onReturn)
+        window.dispatchEvent(new Event("souqak-session-returned"));
+    }
   } catch {
     if (issued === generation && checking === request) invalidate();
   } finally {
@@ -154,7 +169,7 @@ function send(command: Command) {
   });
 }
 
-export async function run(command: Command): Promise<Result | null> {
+async function request(command: Command | DemoRead): Promise<unknown> {
   if (blocked) return null;
   const issued = generation;
   const valid = () => {
@@ -181,7 +196,7 @@ export async function run(command: Command): Promise<Result | null> {
         : command.action === "supplier.document.read"
           ? "supplier.order.read"
           : null;
-    if (parent && command.parentId)
+    if (parent && "parentId" in command && command.parentId)
       await send({ action: parent, id: command.parentId }).catch(() => null);
     return null;
   }
@@ -191,6 +206,7 @@ export async function run(command: Command): Promise<Result | null> {
   if (!valid()) return null;
   if (
     command.action === "vendor.catalog.publish" &&
+    "id" in command &&
     command.id &&
     result?.id === command.id &&
     result.published === true
@@ -203,4 +219,159 @@ export async function run(command: Command): Promise<Result | null> {
     }
   }
   return result;
+}
+
+export async function run(command: Command): Promise<Result | null> {
+  return (await request(command)) as Result | null;
+}
+
+function canonicalDay(date: unknown): date is string {
+  return (
+    typeof date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().slice(0, 10) === date
+  );
+}
+
+const day = 86_400_000;
+
+function homeDates({ asOf, series, tabs, period }: DemoHome) {
+  if (
+    !canonicalDay(asOf) ||
+    !series.length ||
+    (period !== "all" && series.length !== Number(period.slice(0, -1)))
+  )
+    return false;
+  const start = Date.parse(asOf) - (series.length - 1) * day;
+  return (
+    series.every(
+      (point, i) =>
+        canonicalDay(point?.date) &&
+        Date.parse(point.date) === start + i * day &&
+        Number.isSafeInteger(point.value) &&
+        point.value >= 0,
+    ) &&
+    tabs.every((tab) =>
+      tab.items.every(
+        (item) =>
+          canonicalDay(item?.date) &&
+          item.date >= series[0].date &&
+          item.date <= asOf,
+      ),
+    )
+  );
+}
+
+export async function readHome(area: DemoArea, period: DemoPeriod) {
+  const command: DemoRead = { action: `${area}.home.read`, period };
+  const data = (await request(command)) as DemoHome | null;
+  if (data === null) return null;
+  if (
+    data?.illustrative !== true ||
+    data.area !== area ||
+    data.period !== period ||
+    !Array.isArray(data.kpis) ||
+    !Array.isArray(data.series) ||
+    !Array.isArray(data.tabs) ||
+    !data.tabs.every(
+      (t) => t && Array.isArray(t.items) && t.label?.ar && t.label.en,
+    ) ||
+    !homeDates(data) ||
+    !data.kpis.every(
+      (k) => k?.label?.ar && k.label.en && Number.isFinite(k.value),
+    )
+  ) {
+    throw new Error("Dashboard response unavailable");
+  }
+  return data;
+}
+
+export async function readSuppliers(): Promise<SupplierDirectory | null> {
+  const data = (await request({
+    action: "vendor.suppliers.read",
+  })) as SupplierDirectory | null;
+  if (data === null) return null;
+  if (
+    data?.illustrative !== true ||
+    !Array.isArray(data.items) ||
+    !data.items.every(
+      (p) => p?.name?.ar && p.name.en && Array.isArray(p.products),
+    )
+  ) {
+    throw new Error("Supplier directory unavailable");
+  }
+  return data;
+}
+
+export async function readFactories(): Promise<FactoryDirectory | null> {
+  const command: DiscoveryRead = { action: "supplier.factories.read" };
+  const data = (await request(command)) as FactoryDirectory | null;
+  if (data === null) return null;
+  if (
+    data?.illustrative !== true ||
+    !Array.isArray(data.items) ||
+    !data.items.every(
+      (p) =>
+        p?.name?.ar &&
+        p.name.en &&
+        p.city?.ar &&
+        p.city.en &&
+        Array.isArray(p.products) &&
+        Array.isArray(p.capabilities) &&
+        Number.isFinite(p.minimumUnits) &&
+        Number.isFinite(p.leadDays),
+    )
+  ) {
+    throw new Error("Factory directory unavailable");
+  }
+  return data;
+}
+
+function comparisonWindow({ from, asOf, period }: StoreComparison) {
+  if (!canonicalDay(from) || !canonicalDay(asOf) || from > asOf) return false;
+  if (period === "all") return from === "2026-08-15";
+  return (
+    Date.parse(asOf) - Date.parse(from) ===
+    (Number(period.slice(0, -1)) - 1) * day
+  );
+}
+
+export async function readComparison(
+  period: DemoPeriod,
+  expectedDay: string,
+): Promise<StoreComparison | null> {
+  const command: DiscoveryRead = { action: "investor.compare.read", period };
+  const data = (await request(command)) as StoreComparison | null;
+  if (data === null) return null;
+  if (
+    data?.illustrative !== true ||
+    data.period !== period ||
+    data.source !== "synthetic-order-samples" ||
+    data.asOf !== expectedDay ||
+    !comparisonWindow(data) ||
+    !Array.isArray(data.items) ||
+    new Set(data.items.map((store) => store?.id)).size !== data.items.length ||
+    !data.items.every(
+      (store) =>
+        typeof store?.id === "string" &&
+        store.id.length > 0 &&
+        store?.name?.ar &&
+        store.name.en &&
+        typeof store.available === "boolean" &&
+        [
+          store.orderCount,
+          store.totalHalalas,
+          store.averageOrderHalalas,
+          store.activeDays,
+        ].every(
+          (n) =>
+            n === null ||
+            (store.available && Number.isSafeInteger(n) && n >= 0),
+        ),
+    )
+  ) {
+    throw new Error("Comparison unavailable");
+  }
+  return data;
 }

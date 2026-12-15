@@ -1,0 +1,364 @@
+"use client";
+
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  ArrowDownUp, ArrowUpLeft, Bell, Boxes, CalendarDays, ChevronLeft, CircleCheck,
+  ClipboardList, Clock3, FileText, Search, X,
+} from "lucide-react";
+import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
+import type { DashboardHomeProps } from "./home-contract";
+import Drawer from "./drawer";
+import styles from "./factory-home.module.css";
+
+type Lang = DashboardHomeProps["lang"];
+type Navigate = DashboardHomeProps["onTab"];
+
+const labels: Record<string, [string, string]> = {
+  new: ["جديد", "New"],
+  open: ["مفتوح", "Open"],
+  review: ["قيد المراجعة", "Under review"],
+  ready: ["جاهز للتسعير", "Ready to quote"],
+  processing: ["قيد الإعداد", "In preparation"],
+  completed: ["مكتمل", "Completed"],
+  cancelled: ["ملغى", "Cancelled"],
+  low: ["مخزون منخفض", "Low stock"],
+  available: ["متاح", "Available"],
+  unread: ["غير مقروء", "Unread"],
+  read: ["مقروء", "Read"],
+};
+
+function statusLabel(status: string, lang: Lang) {
+  const key = status.replaceAll("-", "_");
+  return Object.hasOwn(labels, key) ? labels[key][lang === "ar" ? 0 : 1] : key.replaceAll("_", " ");
+}
+
+function dateLabel(date: string, lang: Lang, full = true) {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", {
+    day: "numeric", month: "short", year: full ? "numeric" : undefined, timeZone: "UTC",
+  }).format(new Date(date));
+}
+
+function amount(value: number, unit: DemoKpi["unit"], lang: Lang) {
+  const ar = lang === "ar";
+  const number = new Intl.NumberFormat(ar ? "ar-u-nu-latn" : "en", { maximumFractionDigits: 2 });
+  if (unit === "halalas") return number.format(value / 100) + (ar ? " ر.س" : " SAR");
+  if (unit === "percent") return number.format(value) + "%";
+  if (unit === "days") return number.format(value) + (ar ? " يوم" : value === 1 ? " day" : " days");
+  return number.format(value);
+}
+
+function tabIcon(tab: string) {
+  switch (tab) {
+    case "quotes": return FileText;
+    case "notifications": return Bell;
+    case "products": return Boxes;
+    default: return ClipboardList;
+  }
+}
+
+function kpiIcon(kpi: DemoKpi) {
+  switch (kpi.status) {
+    case "review": return Clock3;
+    case "ready": return FileText;
+    case "completed": return CircleCheck;
+    default: return tabIcon(kpi.tab);
+  }
+}
+
+function ActivityChart({ series, lang }: { series: DemoPoint[]; lang: Lang }) {
+  const gradient = useId();
+  const ar = lang === "ar";
+  const peak = Math.max(1, ...series.map(point => point.value));
+  const top = Math.ceil(peak / 4) * 4;
+  const x = (index: number) => series.length === 1 ? 300 : 8 + (index * 584) / (series.length - 1);
+  const y = (value: number) => 150 - (value * 140) / top;
+  const line = series.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
+  const ticks = [...new Set([0, Math.floor(series.length / 2), series.length - 1])];
+  const title = ar ? "طلبات التصنيع اليومية" : "Daily production requests";
+
+  return (
+    <section className={styles.card} data-testid="factory-chart">
+      <div className={styles.bar}>
+        <h2>{title}</h2>
+        {series.length > 0 && <span className={styles.subtle}>{ar ? "عدد الطلبات" : "Request count"}</span>}
+      </div>
+      {series.length === 0 ? (
+        <p className={styles.empty}>{ar ? "لا توجد بيانات لهذه الفترة." : "No data for this period."}</p>
+      ) : (
+        <>
+          <div className={styles.plot} dir="ltr">
+            <div className={styles.axis} aria-hidden="true">
+              {[4, 3, 2, 1, 0].map(tick => <span key={tick}>{tick * top / 4}</span>)}
+            </div>
+            <svg viewBox="0 0 600 160" role="img" aria-label={title} preserveAspectRatio="none">
+              <defs>
+                <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                  <stop stopColor="currentColor" stopOpacity=".21" />
+                  <stop offset="1" stopColor="currentColor" stopOpacity=".015" />
+                </linearGradient>
+              </defs>
+              {[10, 45, 80, 115, 150].map(row => (
+                <path key={row} d={`M8 ${row}H592`} stroke="var(--line)" strokeDasharray="4 4" />
+              ))}
+              <polygon points={`8,150 ${line} 592,150`} fill={`url(#${gradient})`} />
+              <polyline points={line} stroke="currentColor" strokeWidth="2.5" fill="none"
+                strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              {series.map((point, index) => (
+                <circle key={point.date} cx={x(index)} cy={y(point.value)}
+                  r={series.length < 12 || index === series.length - 1 ? 4 : 2} fill="currentColor">
+                  <title>{dateLabel(point.date, lang)} · {point.value}</title>
+                </circle>
+              ))}
+            </svg>
+            <div className={styles.dates}>
+              {ticks.map(index => <bdi key={index}>{dateLabel(series[index].date, lang, false)}</bdi>)}
+            </div>
+          </div>
+          <details className={styles.daily}>
+            <summary>{ar ? "عرض الأعداد اليومية" : "View daily counts"}</summary>
+            <dl tabIndex={0} aria-label={title}>
+              {series.map(point => (
+                <div key={point.date}><dt>{dateLabel(point.date, lang)}</dt><dd>{point.value}</dd></div>
+              ))}
+            </dl>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Status({ item, lang }: { item: DemoItem; lang: Lang }) {
+  return <span className={styles.badge} data-state={item.status}>{statusLabel(item.status, lang)}</span>;
+}
+
+function RecordDetail({ item, tab, lang, close }: {
+  item: DemoItem; tab: DemoTab; lang: Lang; close: () => void;
+}) {
+  const ar = lang === "ar";
+  const known = tab.id === "requests" && item.id === "r1";
+  return (
+    <Drawer lang={lang} onClose={close} title={item.title[lang]}>
+      <div className={styles.detail}>
+        <div className={styles.bar}>
+          <h2>{tab.label[lang]}</h2>
+          <Status item={item} lang={lang} />
+        </div>
+        <p>{item.detail[lang]}</p>
+        <dl>
+          <div><dt>{ar ? "المرجع" : "Reference"}</dt><dd><bdi dir="ltr">{item.id}</bdi></dd></div>
+          <div><dt>{ar ? "التاريخ" : "Date"}</dt><dd>{dateLabel(item.date, lang)}</dd></div>
+          {item.quantity !== undefined && (
+            <div><dt>{ar ? "الكمية" : "Quantity"}</dt><dd>{amount(item.quantity, "count", lang)}</dd></div>
+          )}
+          {item.amountHalalas !== undefined && (
+            <div><dt>{ar ? "القيمة" : "Amount"}</dt><dd>{amount(item.amountHalalas, "halalas", lang)}</dd></div>
+          )}
+        </dl>
+        {known && (
+          <a className={styles.protected} href="/factory">
+            {ar ? "التحقق من حالة الطلب وصلاحية المرفق" : "Check request status and attachment access"}
+            <ArrowUpLeft size={18} aria-hidden="true" />
+          </a>
+        )}
+        <p className={styles.subtle}>{ar ? "بيانات تجريبية للقراءة فقط." : "Read-only sample data."}</p>
+      </div>
+    </Drawer>
+  );
+}
+
+function RecordList({ tab, lang, status, onTab, preview = false }: {
+  tab: DemoTab; lang: Lang; status: string; onTab: Navigate; preview?: boolean;
+}) {
+  const ar = lang === "ar";
+  const [query, setQuery] = useState("");
+  const [oldest, setOldest] = useState(false);
+  const [selected, setSelected] = useState<DemoItem | null>(null);
+  const origin = useRef<HTMLButtonElement | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const statuses = [...new Set(tab.items.map(item => item.status))];
+  const filter = status === "all" ? "" : status;
+  const needle = query.trim().toLowerCase();
+  const rows = tab.items.filter(item =>
+    (!filter || item.status === filter) &&
+    [item.id, item.title[lang], item.detail[lang]].some(value => value.toLowerCase().includes(needle)),
+  ).sort((a, b) => oldest ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
+  const visible = preview ? rows.slice(0, tab.id === "notifications" ? 3 : 4) : rows;
+  const current = visible.find(item => item === selected);
+  const compact = preview && tab.id !== "requests";
+  const hasQuantity = !compact && tab.items.some(item => item.quantity !== undefined);
+  const hasAmount = !compact && tab.items.some(item => item.amountHalalas !== undefined);
+
+  useLayoutEffect(() => {
+    if (!current && origin.current) {
+      origin.current.focus();
+      origin.current = null;
+    }
+  }, [current]);
+
+  function reset() {
+    setQuery("");
+    setOldest(false);
+    if (filter) onTab(tab.id);
+    search.current?.focus();
+  }
+
+  return (
+    <section className={styles.card} aria-label={tab.label[lang]}>
+      <div className={styles.bar}>
+        {preview ? <h2>{tab.id === "requests" ? (ar ? "أحدث طلبات التصنيع" : "Recent requests") : tab.label[lang]}</h2>
+          : <h2 aria-live="polite">{ar ? "النتائج" : "Results"} · {rows.length}</h2>}
+        {preview ? (
+          <button className={styles.link} onClick={() => onTab(tab.id)}>
+            {ar ? "عرض الكل" : "View all"}<ChevronLeft size={16} aria-hidden="true" />
+          </button>
+        ) : (
+          <button className={styles.sort} onClick={() => setOldest(!oldest)}>
+            <ArrowDownUp size={16} aria-hidden="true" />
+            {oldest ? (ar ? "الأقدم أولاً" : "Oldest first") : (ar ? "الأحدث أولاً" : "Newest first")}
+          </button>
+        )}
+      </div>
+      {!preview && (
+        <div className={styles.filters}>
+          <label className={styles.search}>
+            <Search size={19} aria-hidden="true" />
+            <input type="search" ref={search} value={query} onChange={event => setQuery(event.currentTarget.value)}
+              aria-label={ar ? "البحث في النتائج" : "Search results"}
+              placeholder={ar ? "ابحث بالمرجع أو الاسم أو الوصف" : "Search by reference, name or description"} />
+          </label>
+          <div className={styles.chips} role="group" aria-label={ar ? "الحالة" : "Status"}>
+            <button aria-pressed={!filter} onClick={() => onTab(tab.id)}>{ar ? "الكل" : "All"}</button>
+            {statuses.map(value => (
+              <button key={value} data-filter={value} aria-pressed={filter === value}
+                onClick={() => onTab(tab.id, value)}>{statusLabel(value, lang)}</button>
+            ))}
+            {(filter || query || oldest) && (
+              <button className={styles.reset} data-testid="factory-reset" onClick={reset}>
+                <X size={16} aria-hidden="true" />{ar ? "مسح الفلاتر" : "Clear filters"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {visible.length === 0 ? (
+        <p className={styles.empty}>{query || filter
+          ? (ar ? "لا توجد نتائج مطابقة. جرّب مسح الفلاتر." : "No matches. Try clearing filters.")
+          : (ar ? "لا توجد سجلات لهذه الفترة." : "No records for this period.")}</p>
+      ) : (
+        <table className={compact ? styles.compact : styles.records} aria-label={tab.label[lang]}>
+          <thead>
+            <tr>
+              <th scope="col">{tab.label[lang]}</th>
+              {!compact && <th scope="col">{ar ? "التاريخ" : "Date"}</th>}
+              {hasQuantity && <th scope="col">{ar ? "الكمية" : "Quantity"}</th>}
+              {hasAmount && <th scope="col">{ar ? "القيمة" : "Amount"}</th>}
+              <th scope="col">{ar ? "الحالة" : "Status"}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(item => (
+              <tr key={item.id}>
+                <td>
+                  <button className={styles.record} data-testid={`row-${item.id}`} data-status={item.status}
+                    aria-haspopup="dialog" onClick={event => {
+                      origin.current = event.currentTarget;
+                      setSelected(item);
+                    }}>
+                    <span>{item.title[lang]}<small><bdi dir="ltr">{item.id}</bdi>
+                      {compact && <> · {dateLabel(item.date, lang, false)}</>}
+                    </small></span>
+                    <ChevronLeft size={16} aria-hidden="true" />
+                  </button>
+                </td>
+                {!compact && <td data-label={ar ? "التاريخ" : "Date"}>{dateLabel(item.date, lang)}</td>}
+                {hasQuantity && <td data-label={ar ? "الكمية" : "Quantity"}>
+                  {item.quantity === undefined ? "—" : amount(item.quantity, "count", lang)}
+                </td>}
+                {hasAmount && <td data-label={ar ? "القيمة" : "Amount"}>
+                  {item.amountHalalas === undefined ? "—" : amount(item.amountHalalas, "halalas", lang)}
+                </td>}
+                <td><Status item={item} lang={lang} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {current && <RecordDetail tab={tab} item={current} lang={lang} close={() => setSelected(null)} />}
+    </section>
+  );
+}
+
+export default function FactoryHome({ lang, data, tab, status, onTab }: DashboardHomeProps) {
+  const ar = lang === "ar";
+  const home = tab === "home";
+  const current = data.tabs.find(section => section.id === tab);
+  const title = home ? (ar ? "لوحة المصنع" : "Factory dashboard") : current?.label[lang];
+  const shortcuts = ["requests", "products", "quotes", "notifications"]
+    .flatMap(id => data.tabs.filter(section => section.id === id));
+  const requests = shortcuts.find(section => section.id === "requests");
+  const notifications = shortcuts.find(section => section.id === "notifications");
+  const list = (section: DemoTab) => (
+    <RecordList key={section.id} tab={section} lang={lang} onTab={onTab} status="" preview />
+  );
+
+  return (
+    <div className={styles.home} data-testid="factory-home" dir={ar ? "rtl" : "ltr"} lang={lang}>
+      <div className={styles.heading}>
+        <h1>{title ?? (ar ? "القسم غير متاح" : "Section unavailable")}</h1>
+        <span className={styles.asOf}>
+          <CalendarDays size={16} aria-hidden="true" />
+          {ar ? "بيانات توضيحية · حتى" : "Illustrative data · As of"} {dateLabel(data.asOf, lang)}
+        </span>
+      </div>
+      {home ? (
+        <>
+          {data.kpis.length > 0 && (
+            <div className={styles.metrics}>
+              {data.kpis.map(kpi => {
+                const Icon = kpiIcon(kpi);
+                return (
+                  <button key={kpi.id} data-testid={`kpi-${kpi.id}`} data-tab={kpi.tab} data-status={kpi.status}
+                    onClick={() => onTab(kpi.tab, kpi.status)}>
+                    <Icon size={21} aria-hidden="true" />
+                    <span>{kpi.label[lang]}</span>
+                    <strong>{amount(kpi.value, kpi.unit, lang)}</strong>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {shortcuts.length > 0 && (
+            <section className={styles.card} data-testid="factory-quick">
+              <h2 className={styles.quickTitle}>{ar ? "إجراءات سريعة" : "Quick actions"}</h2>
+              <div className={styles.quick}>
+                {shortcuts.map(section => {
+                  const Icon = tabIcon(section.id);
+                  return (
+                    <button key={section.id} onClick={() => onTab(section.id)}>
+                      <Icon size={21} aria-hidden="true" />
+                      <span>{section.label[lang]}</span>
+                      <ChevronLeft size={16} aria-hidden="true" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+          {requests && list(requests)}
+          <div className={notifications ? styles.analysis : undefined}>
+            <ActivityChart series={data.series} lang={lang} />
+            {notifications && list(notifications)}
+          </div>
+          <div className={styles.pair}>
+            {shortcuts.filter(section => section.id === "products" || section.id === "quotes").map(list)}
+          </div>
+        </>
+      ) : current ? (
+        <RecordList key={current.id + ":" + data.period} tab={current} lang={lang} status={status} onTab={onTab} />
+      ) : (
+        <button className={styles.link} onClick={() => onTab("home")}>{ar ? "العودة إلى اللوحة" : "Back to dashboard"}</button>
+      )}
+    </div>
+  );
+}

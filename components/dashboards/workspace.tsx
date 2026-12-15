@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ArrowLeft,
   Boxes,
   ChartNoAxesColumn,
   Factory as FactoryIcon,
@@ -9,6 +8,8 @@ import {
   Search,
   Store,
 } from "lucide-react";
+import { Directory } from "./directory";
+import { RoleHome } from "./role-home";
 import Vendor from "./vendor";
 import Supplier from "./supplier";
 import Investor from "./investor";
@@ -134,7 +135,15 @@ function SessionRecovery({
   );
 }
 
-function Dashboard({ area, lang }: { area: keyof typeof screens; lang: Lang }) {
+function Dashboard({
+  area,
+  lang,
+  overview = false,
+}: {
+  area: keyof typeof screens;
+  lang: Lang;
+  overview?: boolean;
+}) {
   const status = useSyncExternalStore(
     watchSession,
     sessionState,
@@ -143,7 +152,8 @@ function Dashboard({ area, lang }: { area: keyof typeof screens; lang: Lang }) {
   const last = useRef(status);
   useEffect(() => {
     if (status === "active" && last.current !== "active") {
-      if (area === "investor")
+      if (overview) document.getElementById("workspace")?.focus();
+      else if (area === "investor")
         document.getElementById("order-summary")?.focus();
       else if (document.activeElement === document.body)
         document
@@ -153,7 +163,7 @@ function Dashboard({ area, lang }: { area: keyof typeof screens; lang: Lang }) {
           ?.focus();
     }
     last.current = status;
-  }, [status, area]);
+  }, [status, area, overview]);
   const View = screens[area].view;
   return status === "blocked" ? (
     <SessionRecovery area={area} lang={lang} />
@@ -165,37 +175,27 @@ function Dashboard({ area, lang }: { area: keyof typeof screens; lang: Lang }) {
         </p>
       )}
       <div hidden={status === "checking"}>
-        <View lang={lang} run={run} />
+        {overview ? (
+          <RoleHome
+            area={area}
+            lang={lang}
+            recordLabel={screens[area].task[lang === "ar" ? 0 : 1]}
+          />
+        ) : (
+          <View lang={lang} run={run} />
+        )}
       </div>
     </>
   );
 }
 
-function Directory({ lang }: { lang: Lang }) {
-  const ar = lang === "ar";
-  return (
-    <section className="directory">
-      <h1>{ar ? "لوحات التحكم" : "Dashboards"}</h1>
-      <p>
-        {ar
-          ? "بيانات تجريبية خاصة بهذا المتصفح."
-          : "Sample data is private to this browser."}
-      </p>
-      <div>
-        {Object.entries(screens).map(([key, entry]) => (
-          <a key={key} href={"/" + key}>
-            <entry.icon aria-hidden="true" size={32} />
-            <strong>{entry[lang]}</strong>
-            <span>{entry.task[ar ? 0 : 1]}</span>
-            <ArrowLeft aria-hidden="true" className="dash-arrow" />
-          </a>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-export default function Workspace({ area }: { area: Area }) {
+export default function Workspace({
+  area,
+  overview = false,
+}: {
+  area: Area;
+  overview?: boolean;
+}) {
   const [lang, setLang] = useState<Lang>("ar");
   const [compact, setCompact] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -276,9 +276,18 @@ export default function Workspace({ area }: { area: Area }) {
           {!compact && toggle}
         </div>
       </header>
-      {selected && area !== "home" ? (
+      {overview && area !== "home" ? (
+        <main className="overview" id="workspace" tabIndex={-1}>
+          <DashboardLanguage.Provider value={toggleLanguage}>
+            <Dashboard area={area} lang={lang} overview />
+          </DashboardLanguage.Provider>
+        </main>
+      ) : selected && area !== "home" ? (
         <div className="dash-shell">
           <aside className="dash-rail" aria-label={title}>
+            <a className="dash-home-link" href={"/" + area + "/home"}>
+              {ar ? "الرئيسية" : "Overview"}
+            </a>
             <div aria-current="page">
               <selected.icon aria-hidden="true" size={20} />
               {selected.section[lang]}
@@ -298,7 +307,7 @@ export default function Workspace({ area }: { area: Area }) {
           </main>
         </div>
       ) : (
-        <main id="workspace" tabIndex={-1}>
+        <main className="dash-directory" id="workspace" tabIndex={-1}>
           <Directory lang={lang} />
         </main>
       )}

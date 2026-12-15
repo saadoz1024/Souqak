@@ -1,7 +1,8 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, X, Heart } from "lucide-react";
+import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
+import { Choice } from "./choice";
 import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
@@ -26,6 +27,12 @@ export function Storefront({
   products: Product[];
 }) {
   const { categories } = visibleLabels(products);
+  const categoryInfo = new Map<string, { image: string; count: number }>();
+  for (const { category, image } of products) {
+    const cover = categoryInfo.get(category);
+    if (cover) cover.count++;
+    else categoryInfo.set(category, { image, count: 1 });
+  }
   const router = useRouter();
   useEffect(() => {
     const channel =
@@ -58,6 +65,8 @@ export function Storefront({
   const id = params.get("product");
   const selected = products.find((p) => p.slug === id);
   const [panel, setPanel] = useState("");
+  const [more, setMore] = useState(false);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLElement>(null);
   const [restore, setRestore] = useState<{
@@ -242,13 +251,62 @@ export function Storefront({
       <header>
         <div className="stripe">
           <div className="wrap between">
-            <nav>
+            <nav aria-label={t("روابط سوقك", "Souqak links")}>
+              <a href="/dashboards" className="dashboardLink">
+                <LayoutGrid size={16} aria-hidden="true" />
+                {t("لوحات التحكم", "Dashboards")}
+              </a>
+              <a
+                href="/supplier/home"
+                aria-label={t("لوحة المورّد", "Supplier dashboard")}
+              >
+                {t("المورّد", "Supplier")}
+              </a>
               <a href="?shop=1">{t("مول", "Mall")}</a>
-              {["membership", "about", "contact", "codes"].map((k) => (
-                <button key={k} onClick={() => open(k)}>
-                  {titles[k]}
+              <div
+                className="navExtras"
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget))
+                    setMore(false);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && more) {
+                    e.preventDefault();
+                    setMore(false);
+                    moreButton.current?.focus();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  className="navMore"
+                  ref={moreButton}
+                  data-testid="more-links"
+                  aria-label={t("المزيد من الروابط", "More links")}
+                  aria-controls="extra-links"
+                  aria-expanded={more}
+                  onClick={() => setMore(!more)}
+                >
+                  <Ellipsis size={20} aria-hidden="true" />
                 </button>
-              ))}
+                <div id="extra-links">
+                  {["membership", "about", "contact", "codes"].map((k) => (
+                    <button
+                      type="button"
+                      key={k}
+                      onClick={() => {
+                        if (more) {
+                          moreButton.current?.focus();
+                          setMore(false);
+                        }
+                        open(k);
+                      }}
+                    >
+                      {titles[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </nav>
             <button
               className="lang"
@@ -289,7 +347,9 @@ export function Storefront({
               />
             ) : (
               <div className="searchCategory">
-                <select
+                <Choice
+                  id="catalog-category"
+                  categoryInfo={categoryInfo}
                   aria-label={t("فئة البحث", "Search category")}
                   name="category"
                   defaultValue={params.get("category") || ""}
@@ -300,11 +360,11 @@ export function Storefront({
                       {c[lang]}
                     </option>
                   ))}
-                </select>
-                <ChevronDown size={16} aria-hidden="true" />
+                </Choice>
               </div>
             )}
             <SearchField
+              revision={revision}
               key={JSON.stringify(
                 ["min", "max", "brand", "store", "rating"].map((k) =>
                   params.get(k),

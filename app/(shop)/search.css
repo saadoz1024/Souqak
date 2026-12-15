@@ -6,9 +6,13 @@ header form.search {
   border-color: var(--search-border);
   background: white;
   color: var(--ink);
+  border-radius: 15px;
+  padding: 3px;
+  background-color: #faf9fd;
 }
 header form.search:focus-within {
   border-color: var(--purple);
+  background-color: white;
   box-shadow: 0 0 0 2px var(--purple);
 }
 .search .searchCategory {
@@ -35,14 +39,25 @@ header form.search:focus-within {
   background: transparent;
   cursor: pointer;
 }
-.search .searchCategory svg {
+.search .searchCategory button[role="combobox"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 12px;
+  min-height: 48px;
+}
+.search .searchCategory button[role="combobox"] svg {
+  flex: none;
+}
+.search .searchCategory > svg {
   position: absolute;
   inset-inline-end: 12px;
   pointer-events: none;
 }
 .search .searchEntry {
   /* Move the category above the field before it crowds the query and Clear. */
-  flex: 100 0 min(100%, 252px);
+  flex: 100 0 min(100%, 258px);
   display: flex;
   align-items: center;
   min-width: 0;
@@ -58,6 +73,7 @@ header form.search:focus-within {
 .search .searchSubmit {
   background: var(--purple);
   color: white;
+  box-shadow: 0 2px 4px #35175220;
 }
 .search .searchEntry input {
   min-width: 44px;
@@ -65,6 +81,10 @@ header form.search:focus-within {
   font-size: 16px;
   color: var(--ink);
   border-radius: 6px;
+}
+html[dir="rtl"] .search .searchEntry input:placeholder-shown {
+  direction: rtl;
+  text-align: start;
 }
 .search .searchEntry input::-webkit-search-cancel-button {
   appearance: none;
