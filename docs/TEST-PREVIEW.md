@@ -57,6 +57,8 @@ When phone finishes, stop only your own app process with Ctrl+C in shell A. Keep
 
 ## Render Free web service
 
+The original initial setup below used manual deployments. On 15 December the owner approved automated updates on the dedicated staging branch. For the existing service, promote only screened, tested and approved changes from main. Keep automatic PR previews disabled.
+
 The [Hobby workspace owner](https://render.com/docs/team-members) needs a [Git provider connection](https://render.com/docs/git-provider) limited to this private repository. Use only the intended project. Select one Free Node web service, repository root and the reviewed branch. Set [Auto-Deploy to Off](https://render.com/docs/deploys) and disable automatic PR previews before creation. The first build can start on creation, so verify the exact gated branch tip and settings first. Never use a public repository or a paid fallback.
 
 | Setting | Required value |
@@ -77,4 +79,4 @@ Use Basic authentication with username `owner`. The operator supplies `SOUQAK_PR
 
 Manually deploy the checked SHA and verify the running revision. Before sharing, check anonymous and wrong-password requests to pages, APIs, framework paths and assets. Require a challenge and no application content on the assigned HTTPS host. Verify authenticated pages, rejected cross-origin writes and deliberate session re-entry without replaying writes.
 
-[Free limits](https://render.com/docs/free) include idle sleep after 15 minutes, cold starts, ephemeral storage and shared usage quotas. Sessions can disappear on restart. Keep billing and paid add-ons off. If access fails open, suspend the preview immediately. In Events, [roll back manually](https://render.com/docs/rollbacks) only to a verified gated deploy. Free retains up to two previous deploys. Recheck the origin, credential validity, gate and SHA. Leave auto-deploy off. If no safe deploy is available, keep the service suspended.
+[Free limits](https://render.com/docs/free) include idle sleep after 15 minutes, cold starts, ephemeral storage and shared usage quotas. Sessions can disappear on restart. Keep billing and paid add-ons off. If access fails open, suspend the preview immediately. In Events, [roll back manually](https://render.com/docs/rollbacks) only to a verified gated deploy. Free retains up to two previous deploys. Recheck the origin, credential validity, gate and SHA. Keep auto-deploy off during initial setup and incident response. If no safe deploy is available, keep the service suspended.

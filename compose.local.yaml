@@ -1,0 +1,39 @@
+name: souqak-local
+services:
+  database:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_USER: souqak_local
+      POSTGRES_DB: souqak_dev
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U souqak_local -d souqak_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  database-client:
+    image: postgres:17.12-bookworm
+    profiles: ["checks"]
+    secrets:
+      - db_password
+    environment:
+      PGCONNECT_TIMEOUT: "5"
+    entrypoint: ["sh"]
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    ports:
+      - "127.0.0.1:11025:1025"
+      - "127.0.0.1:18025:8025"
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+volumes:
+  postgres_data:
+secrets:
+  db_password:
+    environment: SOUQAK_LOCAL_DB_PASSWORD

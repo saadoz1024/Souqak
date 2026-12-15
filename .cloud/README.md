@@ -10,7 +10,7 @@ This directory contains documentation only. It does not provision infrastructure
 
 ## Staging policy
 
-Keep preview deployment manual until the owner approves automation. A future staging job should build only a reviewed revision after checks succeed, exercise the access gate and verify the served build identifier. Retain the previous verified build for rollback. Keep database changes and production releases separate.
+The existing protected preview automatically deploys commits on the dedicated staging branch. Promote only reviewed revisions from main after checks succeed. Exercise the access gate and verify the served build identifier. Retain the previous verified build for rollback. Keep database changes and production releases separate.
 
 ## Recovery
 

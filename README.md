@@ -31,6 +31,19 @@ Open the [shop](http://127.0.0.1:3160/) or [dashboard directory](http://127.0.0.
 | [.claude/agents](.claude/agents/README.md) and [worker guide](docs/workers/README.md) | Responsibilities, task ownership and review |
 | [.claude/skills](.claude/skills) | Reusable project tooling |
 
+## Optional Windows development services
+
+The storefront demo runs independently of Docker. For an isolated local database and mail sandbox, see [project settings](PROJECT.md) and [infrastructure](docs/INFRASTRUCTURE.md). The Windows helper uses Docker Desktop with Linux containers, Windows PowerShell and a local protected credential. Use Docker Compose with support for --wait and --wait-timeout. Check availability of ports 55432, 11025 and 18025 first.
+
+Start and check both services from the repository root when authorized. The helper verifies the database with an authenticated client. Stop keeps the named volume.
+
+~~~powershell
+.\tools\local.ps1 start
+.\tools\local.ps1 check
+.\tools\local.ps1 status
+.\tools\local.ps1 stop
+~~~
+
 ## Check a change
 
 Run `npm.cmd test` and `npm.cmd run typecheck`. The default test command covers TypeScript unit tests. See the [preview guide](docs/TEST-PREVIEW.md) for a clean production build and serial browser checks. Use a separate checkout for production builds while development is running.
