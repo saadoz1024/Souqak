@@ -6,11 +6,17 @@ import {
   minimumRating,
   orderBy,
   priceRange,
+  selectedDiscount,
 } from "../lib/filters";
-import { Expand, SlidersHorizontal } from "lucide-react";
+import { Check, Expand, SlidersHorizontal, Zap } from "lucide-react";
 import { selectedBrand, visibleLabels } from "../lib/labels";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
-import { AppliedFilters, BrandFilter, RatingFilter } from "./result-filters";
+import {
+  AppliedFilters,
+  BrandFilter,
+  DiscountFilter,
+  RatingFilter,
+} from "./result-filters";
 import { PriceFilter } from "./price-filter";
 import { Choice } from "./choice";
 import { CompareButton, ProductCompare } from "./product-compare";
@@ -245,11 +251,13 @@ export function Results({
   params,
   list,
   retry,
+  onClearDiscount,
 }: {
   shop: Shop;
   params: URLSearchParams;
   list: Product[] | null | undefined;
   retry: () => void;
+  onClearDiscount?: (url: string) => void;
 }) {
   const { products, lang, go } = shop,
     ar = lang === "ar";
@@ -258,17 +266,19 @@ export function Results({
   const { invalid } = priceRange(params);
   const sort = orderBy(params);
   const brand = selectedBrand(products, get("brand"));
+  const discount = selectedDiscount(params);
   const unknown = {
     store: !!get("store") && !stores.some((s) => s.slug === get("store")),
     category:
       !!get("category") && !categories.some((c) => c.slug === get("category")),
     brand: !!get("brand").trim() && !brand,
     rating: Number.isNaN(minimumRating(params)),
+    discount: discount === null,
   };
   const badFilter = Object.values(unknown).some(Boolean);
   const empty = !invalid && !badFilter && list?.length === 0;
   const query = get("q");
-  const filterKeys = ["store", "brand", "category", "min", "max", "rating"];
+  const filterKeys = ["store", "brand", "category", "min", "max", "rating", "discount"];
   const filtered = filterKeys.some((key) => get(key).trim() !== "");
   const recovery = new URLSearchParams();
   if (filtered && query.trim()) recovery.set("q", query);
@@ -276,7 +286,7 @@ export function Results({
   const resetHref = "?" + (recovery.toString() || "shop=1");
   const catalogEmpty = empty && products.length === 0;
   const centered = empty && (catalogEmpty || !!query.trim() || !filtered);
-  const facet = (exclude: "price" | "brand" | "rating") =>
+  const facet = (exclude: "price" | "brand" | "rating" | "discount") =>
     (invalid && exclude !== "price") || badFilter || list === null
       ? []
       : filterProducts(products, params, exclude);
@@ -355,6 +365,11 @@ export function Results({
             initial={get("rating")}
             unknown={unknown.rating}
             list={facet("rating")}
+          />
+          <DiscountFilter
+            lang={lang}
+            initial={discount}
+            list={facet("discount")}
           />
           <div className="filterChoice">
             <label htmlFor="filter-category">{ar ? "القسم" : "Category"}</label>
@@ -459,6 +474,25 @@ export function Results({
             )}
           </h1>
           <div className={styles.toolbarActions} hidden={empty}>
+            <button
+              type="button"
+              className="outline"
+              id="offers-only"
+              aria-pressed={!!discount}
+              onClick={() => {
+                const next = new URLSearchParams(location.search);
+                if (selectedDiscount(next)) next.delete("discount");
+                else next.set("discount", "any");
+                go("?" + (next.toString() || "shop=1"));
+              }}
+            >
+              {discount ? (
+                <Check size={17} aria-hidden="true" />
+              ) : (
+                <Zap size={17} aria-hidden="true" />
+              )}
+              {ar ? "العروض فقط" : "Offers only"}
+            </button>
             <Choice
               hidden={empty}
               className={styles.sortChoice}
@@ -501,8 +535,13 @@ export function Results({
             )}
           </div>
         </div>
-        {!empty && !invalid && !badFilter && (
-          <AppliedFilters lang={lang} params={params} products={products} />
+        {(!empty || discount) && !invalid && !badFilter && (
+          <AppliedFilters
+            lang={lang}
+            params={params}
+            products={products}
+            onClearDiscount={onClearDiscount}
+          />
         )}
         {invalid || badFilter ? null : list === undefined ? (
           <p className="catalogNotice" data-testid="loading" role="status">
@@ -653,10 +692,12 @@ export function Detail({
   shop,
   id,
   enlarge,
+  basketFeedback,
 }: {
   shop: Shop;
   id: string;
   enlarge: (trigger: HTMLButtonElement) => void;
+  basketFeedback: React.ReactNode;
 }) {
   const { lang, products, basket } = shop,
     ar = lang === "ar";
@@ -710,7 +751,7 @@ export function Detail({
             data-testid="add-cart"
             disabled={!max}
             onClick={() => {
-              basket.quantity(id, count + Math.min(n, max));
+              basket.add(id, Math.min(n, max));
               set(1);
             }}
           >
@@ -723,6 +764,7 @@ export function Detail({
                 ? "أضف إلى السلة"
                 : "Add to cart"}
           </LimitButton>
+          {basketFeedback}
           <h2>{ar ? "عن المتجر" : "Sold by"}</h2>
           <a id="product-store" className="merchant" href={"?store=" + p.store}>
             <img alt="" src={p.store === "clay-house" ? p.image : "/design/" + p.store + ".webp"} />

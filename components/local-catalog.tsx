@@ -11,6 +11,7 @@ import {
 import { isProduct, type Product } from "../lib/catalog";
 
 type Update = { revision: string; products: Product[] };
+type DiscountHistoryView = { top: number; focus?: string };
 export const CatalogUpdate = createContext<Update | null>(null);
 
 // A document restored from browser history can outlive the public projection.
@@ -25,6 +26,7 @@ export function LocalCatalog({
 }) {
   const view = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const discountHistoryView = useRef<DiscountHistoryView | null>(null);
   const [validation, setValidation] = useState<{
     state: "ready" | "checking" | "failed";
     update: Update | null;
@@ -37,7 +39,16 @@ export function LocalCatalog({
     if (!root) return;
     root.hidden = validation.state !== "ready";
     if (validation.state === "checking") return;
-    const target = returnFocus.current;
+    const restored = discountHistoryView.current;
+    discountHistoryView.current = null;
+    const savedFocus = restored?.focus ? document.getElementById(restored.focus) : null;
+    let target = returnFocus.current;
+    if (restored) {
+      target = savedFocus?.checkVisibility?.()
+        ? savedFocus
+        : root.querySelector<HTMLElement>("#main");
+      if (validation.state === "ready") window.scrollTo(0, restored.top);
+    }
     returnFocus.current = null;
     // Keep the original node and its native selection, even after repricing.
     if (
@@ -174,6 +185,13 @@ export function LocalCatalog({
       leaving = false;
       void validate();
     }
+    function restoreDiscount(event: PopStateEvent) {
+      const saved: DiscountHistoryView | undefined =
+        event.state?.discountHistoryView;
+      if (!saved) return;
+      discountHistoryView.current = saved;
+      void validate();
+    }
     // A tab may regain focus between server paint and hydration.
     if (new URLSearchParams(location.search).has("product")) void validate();
     if (navigation) {
@@ -188,6 +206,7 @@ export function LocalCatalog({
     document.addEventListener("keydown", onKey, true);
     window.addEventListener("pagehide", pageHide);
     window.addEventListener("pageshow", restore);
+    window.addEventListener("popstate", restoreDiscount);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       cancelFocus();
@@ -200,6 +219,8 @@ export function LocalCatalog({
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pagehide", pageHide);
       window.removeEventListener("pageshow", restore);
+      window.removeEventListener("popstate", restoreDiscount);
+      discountHistoryView.current = null;
       document.removeEventListener("visibilitychange", visibility);
       pending?.abort();
       pending = undefined;

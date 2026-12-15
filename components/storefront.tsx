@@ -10,7 +10,7 @@ import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
-import { filterProducts, priceRange } from "../lib/filters";
+import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
 
@@ -128,10 +128,45 @@ export function Storefront({
     setPanel(name);
     dialog.current?.showModal();
   }
+  const discountRead = useRef<AbortController | null>(null);
   async function go(url: string) {
     // Local documents are dynamic. Native history restores the exact search
     // and never resolves a new detail from a previous client projection.
     if (local) {
+      discountRead.current?.abort();
+      discountRead.current = null;
+      const from = new URL(location.href);
+      if (hasOnlyDiscountChange(from, new URL(url, from))) {
+        const request = new AbortController();
+        discountRead.current = request;
+        const response = await fetch("/api/catalog", {
+          cache: "no-store",
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+        }).catch(() => null);
+        if (discountRead.current !== request || location.href !== from.href) return;
+        discountRead.current = null;
+        if (response?.ok && response.headers.get("X-Catalog-Revision") === revision) {
+          // Keep the unapplied draft in this document only after checking its catalog.
+          history.replaceState(
+            {
+              ...history.state,
+              discountHistoryView: {
+                top: scrollY,
+                focus: document.activeElement?.id,
+              },
+            },
+            "",
+          );
+          history.scrollRestoration = "manual";
+          history.pushState(
+            { discountHistoryView: { top: 0, focus: "main" } },
+            "",
+            url,
+          );
+          history.scrollRestoration = "manual";
+          return;
+        }
+      }
       location.assign(url);
       return;
     }
@@ -165,8 +200,18 @@ export function Storefront({
     history.pushState(null, "", url);
   }
   useEffect(() => {
-    if (local) return;
+    function cancelDiscountRead() {
+      discountRead.current?.abort();
+      discountRead.current = null;
+    }
     const pop = (e: PopStateEvent) => {
+      if (local) {
+        cancelDiscountRead();
+        // LocalCatalog restores the view after its public catalog read.
+        if (e.state?.discountHistoryView)
+          last.current = new URLSearchParams(location.search).toString();
+        return;
+      }
       // A rapid Back can return to the same rendered key. Schedule a
       // restoration even when the router coalesces both URL changes.
       const view = e.state?.view;
@@ -178,8 +223,15 @@ export function Storefront({
       dialog.current?.close();
     };
     window.addEventListener("popstate", pop);
-    history.scrollRestoration = "manual";
-    return () => window.removeEventListener("popstate", pop);
+    if (local) window.addEventListener("pagehide", cancelDiscountRead);
+    else history.scrollRestoration = "manual";
+    return () => {
+      window.removeEventListener("popstate", pop);
+      if (local) {
+        window.removeEventListener("pagehide", cancelDiscountRead);
+        cancelDiscountRead();
+      }
+    };
   }, [local]);
   const key = current.toString();
   const query = id === null && !priceRange(params).invalid ? key : "";
@@ -238,23 +290,58 @@ export function Storefront({
     </a>
   );
   const saved = products.filter((p) => basket.saved.includes(p.slug));
+  const added = basket.added;
+  const addedProduct = added && products.find((p) => p.slug === added.slug);
+  const inlineFeedback = !panel && addedProduct &&
+    selected?.slug === addedProduct.slug;
+  const addFeedback = useRef<HTMLDivElement>(null);
+  const shownAddition = useRef<typeof added>(undefined);
+  useEffect(() => {
+    if (!inlineFeedback || shownAddition.current === added) return;
+    shownAddition.current = added;
+    addFeedback.current?.scrollIntoView({ block: "nearest" });
+  }, [added, inlineFeedback]);
+
+  const storageWarning = basket.error && (
+    <p role="alert">
+      {t(
+        "تعذّر الوصول إلى الحفظ المحلي. قد تفقد تغييراتك عند إعادة التحميل.",
+        "Device storage is unavailable. Reloading may lose changes.",
+      )}
+    </p>
+  );
   const feedback = (
-    <>
-      {basket.error && (
-        <p role="alert">
-          {t(
-            "تعذّر الوصول إلى الحفظ المحلي. قد تفقد تغييراتك عند إعادة التحميل.",
-            "Device storage is unavailable. Reloading may lose changes.",
-          )}
-        </p>
-      )}
+    <div
+      className={basket.undo ? "feedback" : undefined}
+      ref={inlineFeedback ? addFeedback : undefined}
+      style={addedProduct && {
+        maxWidth: inlineFeedback ? "100%" : "calc(100% - 24px)",
+        whiteSpace: "normal",
+        overflowWrap: "anywhere",
+        ...(inlineFeedback && {
+          position: "static",
+          transform: "none",
+          width: "fit-content",
+          marginBlockStart: "8px",
+          scrollMarginBlockEnd: "8px",
+        }),
+      }}
+    >
+      <span role="status" aria-atomic="true">
+        {basket.undo &&
+          (added && addedProduct ? (
+            <span key={`${added.slug}:${added.total}`}>
+              {t("أُضيف إلى السلة", "Added")} <bdi>{added.quantity.toLocaleString(lang)} ×</bdi>{" "}
+              <bdi>{addedProduct.name[lang]}</bdi>{ar ? "." : " to your cart."}
+            </span>
+          ) : (
+            t("تم التعديل", "Updated")
+          ))}
+      </span>
       {basket.undo && (
-        <div className="feedback">
-          <span role="status">{t("تم التعديل", "Updated")}</span>
-          <button onClick={basket.undo}>{t("تراجع", "Undo")}</button>
-        </div>
+        <button onClick={basket.undo}>{t("تراجع", "Undo")}</button>
       )}
-    </>
+    </div>
   );
   return (
     <div
@@ -362,7 +449,7 @@ export function Storefront({
               go(formLink(e.currentTarget));
             }}
           >
-            {["min", "max", "brand", "store", "rating", "sort"].map((k) => (
+            {["min", "max", "brand", "store", "rating", "discount", "sort"].map((k) => (
               <input
                 type="hidden"
                 key={k}
@@ -396,6 +483,7 @@ export function Storefront({
             )}
             <SearchField
               revision={revision}
+              discount={params.get("discount") ?? ""}
               key={JSON.stringify(
                 ["min", "max", "brand", "store", "rating"].map((k) =>
                   params.get(k),
@@ -440,19 +528,26 @@ export function Storefront({
         </div>
       </header>
       <main className="wrap" tabIndex={-1} ref={main} id="main">
-        {!panel && feedback}
+        {!panel && storageWarning}
+        {!panel && !selected && feedback}
         {id !== null ? (
           <Detail
             shop={shop}
             key={id}
             id={id}
+            basketFeedback={!panel && selected && feedback}
             enlarge={(trigger) => {
               galleryTrigger.current = trigger;
               open("gallery");
             }}
           />
         ) : key ? (
-          <Results shop={shop} params={params} {...results} />
+          <Results
+            shop={shop}
+            params={params}
+            onClearDiscount={local ? go : undefined}
+            {...results}
+          />
         ) : local ? (
           <section className="block offers">
             <h1>{t("المنتجات", "Products")}</h1>
@@ -562,7 +657,12 @@ export function Storefront({
         ) : (
           <p>{messages[panel]}</p>
         )}
-        {panel && panel !== "gallery" && feedback}
+        {panel && panel !== "gallery" && (
+          <>
+            {storageWarning}
+            {feedback}
+          </>
+        )}
       </dialog>
     </div>
   );

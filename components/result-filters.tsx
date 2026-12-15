@@ -2,7 +2,14 @@ import { useRef, useState } from "react";
 import { Check, Search, X } from "lucide-react";
 import type { Locale, Product } from "../lib/catalog";
 import { selectedBrand, visibleLabels } from "../lib/labels";
-import { priceRange, ratingLevels } from "../lib/filters";
+import {
+  discountLimits,
+  matchesDiscount,
+  priceRange,
+  ratingLevels,
+  selectedDiscount,
+  type Discount,
+} from "../lib/filters";
 import { money } from "./basket";
 import { priceDistribution } from "./price-distribution";
 
@@ -283,18 +290,65 @@ export function RatingFilter({
   );
 }
 
+function discountLabel(value: Discount, ar: boolean) {
+  if (value === "") return ar ? "كل المنتجات" : "All products";
+  if (value === "any") return ar ? "أي خصم" : "Any discount";
+  return (ar ? "حتى " : "Up to ") + value + "%";
+}
+
+export function DiscountFilter({
+  lang,
+  list,
+  initial,
+}: ResultsProps & { initial: Discount | null }) {
+  const ar = lang === "ar";
+  return (
+    <fieldset className="ratingFacet">
+      <legend>{ar ? "الخصم" : "Discount"}</legend>
+      {(["", "any", ...discountLimits] as const).map((value) => (
+        <label key={value}>
+          <input
+            type="radio"
+            name="discount"
+            value={value}
+            defaultChecked={(initial ?? "") === value}
+            aria-invalid={initial === null && value === ""}
+            aria-describedby={
+              initial === null && value === "" ? "filter-error" : undefined
+            }
+          />
+          <span>
+            {value && value !== "any" ? (
+              <>
+                {ar ? "حتى " : "Up to "}
+                <bdi dir="ltr">{value}%</bdi>
+              </>
+            ) : discountLabel(value, ar)}
+          </span>
+          <bdi className="facetCount">
+            {list.filter((p) => matchesDiscount(p, value)).length}
+          </bdi>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export function AppliedFilters({
   lang,
   params,
   products,
+  onClearDiscount,
 }: {
   lang: Locale;
   params: URLSearchParams;
   products: Product[];
+  onClearDiscount?: (url: string) => void;
 }) {
   const { categories, stores } = visibleLabels(products);
   const ar = lang === "ar";
   const { min, max } = priceRange(params);
+  const discount = selectedDiscount(params);
   const filters = [
     [
       "category",
@@ -308,6 +362,7 @@ export function AppliedFilters({
     ["store", stores.find((s) => s.slug === params.get("store"))?.[lang]],
     ["min", min !== undefined && (ar ? "من " : "From ") + money(min, lang)],
     ["max", max !== undefined && (ar ? "حتى " : "Up to ") + money(max, lang)],
+    ["discount", discount && discountLabel(discount, ar)],
   ] as const;
   if (!filters.some(([, label]) => label)) return null;
   return (
@@ -320,11 +375,21 @@ export function AppliedFilters({
         if (!label) return null;
         const rest = new URLSearchParams(params);
         rest.delete(key);
+        const href = "?" + (rest.toString() || "shop=1");
         return (
           <a
             key={key}
             id={"remove-" + key}
-            href={"?" + (rest.toString() || "shop=1")}
+            href={href}
+            onClick={(event) => {
+              if (
+                key !== "discount" || !onClearDiscount ||
+                event.button !== 0 || event.metaKey || event.ctrlKey ||
+                event.shiftKey || event.altKey
+              ) return;
+              event.preventDefault();
+              onClearDiscount(href);
+            }}
             aria-label={(ar ? "إزالة فلتر " : "Remove filter ") + label}
           >
             <bdi>{label}</bdi>

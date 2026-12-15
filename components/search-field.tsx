@@ -41,13 +41,17 @@ function step(index: number, count: number, delta: number) {
     : (index + delta + count) % count;
 }
 
+type SuggestionRequest = { query: string; revision: string; discount: string };
+
 export function SearchField({
   applied,
+  discount,
   lang,
   main,
   revision,
 }: {
   applied: string;
+  discount: string;
   lang: Locale;
   main: RefObject<HTMLElement | null>;
   revision: string;
@@ -55,24 +59,22 @@ export function SearchField({
   const ar = lang === "ar";
   const [draft, setDraft] = useState(applied);
   const field = useRef<HTMLInputElement>(null);
-  const [request, setRequest] = useState<{
-    query: string;
-    revision: string;
-  }>();
-  const [matches, setMatches] = useState<Product[]>([]);
-  const items = request && request.revision === revision ? matches : [];
+  const [request, setRequest] = useState<SuggestionRequest>();
+  const [matches, setMatches] = useState<{ request: SuggestionRequest; items: Product[] }>();
+  const current = request?.revision === revision && request.discount === discount;
+  const items = current && matches?.request === request ? matches.items : [];
   const [active, setActive] = useState(-1);
   const open = items.length > 0;
   const list = useRef<HTMLUListElement>(null);
   const dismiss = useCallback(() => {
     setRequest(undefined);
     setActive(-1);
-    setMatches([]);
+    setMatches(undefined);
   }, []);
 
   useEffect(() => {
-    if (request && request.revision !== revision) dismiss();
-  }, [request, revision, dismiss]);
+    if (request && !current) dismiss();
+  }, [request, current, dismiss]);
 
   useEffect(() => {
     const form = field.current?.form;
@@ -95,7 +97,7 @@ export function SearchField({
   }, [dismiss]);
 
   useEffect(() => {
-    if (!request || request.revision !== revision) return;
+    if (!request || !current) return;
     const controller = new AbortController();
     const { signal } = controller;
     const timer = window.setTimeout(async () => {
@@ -106,7 +108,7 @@ export function SearchField({
           cache: "no-store",
         });
         const latest = response.headers.get("X-Catalog-Revision");
-        if (!response.ok || revision !== latest) return;
+        if (!response.ok || request.revision !== latest) return;
         const rows = suggestions(
           await response.json(),
           new URLSearchParams(request.query),
@@ -116,7 +118,7 @@ export function SearchField({
           !document.hidden &&
           field.current === document.activeElement
         )
-          setMatches(rows);
+          setMatches({ request, items: rows });
       } catch {
         // Suggestions are optional. Keep the draft and normal search usable.
       } finally {
@@ -127,7 +129,7 @@ export function SearchField({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [request, revision]);
+  }, [request, current]);
 
   useEffect(() => {
     if (active >= 0)
@@ -148,12 +150,13 @@ export function SearchField({
       "brand",
       "store",
       "rating",
+      "discount",
       "sort",
     ]) {
       const value = form.get(key);
       if (typeof value === "string" && value) query.set(key, value);
     }
-    setRequest({ query: query.toString(), revision });
+    setRequest({ query: query.toString(), revision, discount });
   }
 
   function choose(item: Product) {

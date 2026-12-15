@@ -43,10 +43,12 @@ export function useBasket(products: Product[]) {
     });
   }
   const [error, setError] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [before, setBefore] = useState<{
     device: Device;
     expected: string | null;
     origin: Element | null;
+    added?: { slug: string; quantity: number; total: number };
   }>();
   const undoTarget = useRef<Element | null>(null);
   const stale =
@@ -79,6 +81,7 @@ export function useBasket(products: Product[]) {
     snapshot.current = { data: device, raw, unsaved };
     set(device);
     setError(unsaved);
+    if (!unsaved) setLoaded(true);
   }
   useEffect(() => {
     let active = true;
@@ -92,6 +95,7 @@ export function useBasket(products: Product[]) {
         }
         if (!active) return;
         if (raw === snapshot.current.raw) {
+          setLoaded(true);
           setError(snapshot.current.unsaved);
           return;
         }
@@ -121,6 +125,7 @@ export function useBasket(products: Product[]) {
     apply: (previous: Device) => Device,
     expected?: string | null,
     intent?: Edit,
+    announceAddition = false,
   ) {
     const origin = document.activeElement;
     let started = false;
@@ -169,10 +174,20 @@ export function useBasket(products: Product[]) {
         setBefore(undefined);
         return;
       }
-      present(next ?? apply(previous), committed, failed);
+      const updated = next ?? apply(previous);
+      const slug = announceAddition ? intent?.slug : undefined;
+      const total = slug ? (updated.items[slug] ?? 0) : 0;
+      // The persisted revision can have fewer available units than the detail showed.
+      const quantity = slug ? total - (previous.items[slug] ?? 0) : 0;
+      present(updated, committed, failed);
       setBefore(
         expected === undefined
-          ? { device: previous, expected: committed, origin }
+          ? {
+              device: previous,
+              expected: committed,
+              origin,
+              added: slug && quantity > 0 ? { slug, quantity, total } : undefined,
+            }
           : undefined,
       );
       if (!failed) channel.current?.postMessage("refresh");
@@ -230,8 +245,16 @@ export function useBasket(products: Product[]) {
     };
   }
 
-  function submit(intent: Edit) {
-    update((previous) => applyEdit(previous, intent), undefined, intent);
+  function submit(intent: Edit, announceAddition = false) {
+    update(
+      (previous) => applyEdit(previous, intent),
+      undefined,
+      intent,
+      announceAddition,
+    );
+  }
+  function add(id: string, delta: number) {
+    submit({ slug: id, delta }, true);
   }
   function quantity(id: string, n: number) {
     const delta = n - (data.items[id] ?? 0);
@@ -248,6 +271,9 @@ export function useBasket(products: Product[]) {
     excluded,
     selectLines,
     error,
+    loaded,
+    added: stale ? undefined : before?.added,
+    add,
     quantity,
     toggle,
     clear,
@@ -483,12 +509,13 @@ export function Cart({
   return (
     <>
       <ClearBasket basket={basket} lang={lang} />
-      {!lines.length ? (
+      {!lines.length && basket.loaded && !basket.error && (
         <p className="collectionEmpty">
           <ShoppingCart size={32} aria-hidden="true" />
           {ar ? "السلة فارغة" : "Your cart is empty"}
         </p>
-      ) : (
+      )}
+      {lines.length > 0 && (
         <>
           {Array.from(bySeller, ([store, sellerLines]) => {
             const seller = stores.find((entry) => entry.slug === store)?.[lang] ?? store;
