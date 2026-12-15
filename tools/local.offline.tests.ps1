@@ -5,6 +5,12 @@ if (!$dockerCli) { $dockerCli = Join-Path $env:LOCALAPPDATA 'Programs\DockerDesk
 $manifest = Join-Path (Split-Path $PSScriptRoot) 'compose.local.yaml'
 $model = & $dockerCli compose --file $manifest --profile '*' config --no-interpolate --format json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or !$model.services.database) { throw 'Cannot validate Compose configuration' }
+$readiness = $model.services.database.healthcheck.test
+if ($readiness.Count -ne 2 -or $readiness[0] -cne 'CMD-SHELL' -or
+    $readiness[1] -cne 'pg_isready -h 127.0.0.1 -p 5432 -U souqak_local -d souqak_dev') {
+    throw 'Database readiness must use TCP on 127.0.0.1:5432 to avoid the initialization socket'
+}
+Write-Output 'PASS database readiness targets TCP 127.0.0.1:5432'
 
 function Test-LocalAction($action, $scenario, $expectedError) {
     # Even if command interception breaks, the helper cannot discover Docker via PATH or its fallback.
