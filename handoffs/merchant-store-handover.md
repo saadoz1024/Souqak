@@ -23,3 +23,13 @@ The local `follow-up/merchant-handover-entrypoint` branch starts at the pinned P
 The built app passed the loopback HTTP test with PostgreSQL 17.12. It checked the disabled route, both credential checks, origin and store isolation, a single persisted acceptance across concurrent requests, replay denial and membership revocation. Typecheck and the local unit, tracker and embedded suites passed.
 
 Fixture sign-in is process-local. Hosted identity, recovery across app restarts, and the merchant-facing invitation and store screens remain pending.
+
+## Local startup follow-up
+
+`follow-up/merchant-handover-local-startup` starts at PR #14's pinned head `282da8ed1ede3588370b9d28e2e9507c26deefe2`. This branch owns `tools/local-handover-preview.mjs` and the related HTTP fixture. It uses the existing `team_private.state` migration in a dedicated synthetic database.
+
+The launcher requires `SOUQAK_PREVIEW_MODE=local-handover`, the existing gate credential, and `SOUQAK_LOCAL_HANDOVER` with the isolated database port and password, configured store slugs, and expiring session digests bound to existing synthetic account UUIDs. It validates the fixture role and every store before listening on loopback. The test creates this configuration in memory and provisions the team state. Run the build and HTTP test with the dependencies described above to exercise the launcher. Clients in this fixture use the Basic gate and send the synthetic bearer separately as `x-souqak-handover-session`.
+
+`createAuth` assigns account UUIDs at registration and keeps accounts and sessions in process memory. `team_private.state` stores the UUID in its membership and invitation payloads. The merchant-boundaries migration also maps database login roles to user IDs, which gives no browser session source. The loopback launcher reuses `SessionResolver` with trusted synthetic bindings so it can recover the same account IDs after restarting. Hosted account and session issuance, revocation and recovery still require persistent identity wiring.
+
+The production build passed the loopback HTTP suite against native PostgreSQL 17.12. The suite denied missing configuration and missing stores at startup, rejected absent, expired and duplicate recipient credentials, and accepted exactly one concurrent invitation request. A second launcher process preserved the recipient's store grant, rejected replay and cross-store access, and enforced membership removal. Typecheck, 314 unit tests, four tracker tests and 34 embedded integration tests passed. This follow-up is local pending PR review and Head approval.
