@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -153,8 +153,22 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(sql(`SELECT EXISTS (SELECT FROM pg_largeobject_metadata WHERE oid = ${largeObject}),
     to_regclass('pilot_bootstrap.history') IS NULL, to_regrole('sq_pilot_owner') IS NULL`), "t|t|t");
   sql(`SELECT lo_unlink(${largeObject})`);
-  await Promise.all([bootstrap(runner, "--initialize"), bootstrap(runner, "--initialize")]);
+  const previous = join(root, "previous");
+  const appearanceMigration = "2026-12-21-appearance-drafts.sql";
+  await cp(new URL("../db", import.meta.url), join(previous, "db"), {
+    recursive: true,
+    filter: source => !source.endsWith(appearanceMigration),
+  });
+  const previousRunner = join(previous, "tools", "merchant-pilot-db.mjs");
+  await cp(runner, previousRunner);
+  const manifest = join(previous, "db", "pilot", "migrations.json");
+  const steps = JSON.parse(await readFile(manifest, "utf8"));
+  const [migration, digest] = steps.pop();
+  assert.equal(migration, appearanceMigration);
+  await writeFile(manifest, JSON.stringify(steps));
+  await Promise.all([bootstrap(previousRunner, "--initialize"), bootstrap(previousRunner, "--initialize")]);
   assert.equal(sql("SELECT count(*) FROM pilot_bootstrap.history"), "15");
+  assert.equal(sql("SELECT to_regnamespace('appearance_private') IS NULL"), "t");
   assert.equal(sql("SELECT count(*) FROM team_private.state"), "2");
   assert.equal(sql("SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'team_private'"), "sq_pilot_owner");
 
@@ -198,7 +212,7 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   const before = state();
   const originalHistory = history();
   assert.match(originalHistory, /\n15\|2026-12-20-fictional-stores\.sql\|[a-f0-9]{64}$/);
-  await bootstrap();
+  await bootstrap(previousRunner);
   assert.equal(state(), before);
   assert.equal(history(), originalHistory);
   await stopServer();
@@ -206,28 +220,18 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(state(), before);
   assert.equal(history(), originalHistory);
 
-  const upgraded = join(root, "upgrade");
-  await cp(new URL("../db", import.meta.url), join(upgraded, "db"), { recursive: true });
-  const upgradedRunner = join(upgraded, "tools", "merchant-pilot-db.mjs");
-  await cp(runner, upgradedRunner);
-  const migration = "2099-01-01-pilot-upgrade-test.sql";
-  const body = "BEGIN;\nCREATE TABLE team_private.upgrade_test (id integer);\nCOMMIT;\n";
-  await writeFile(join(upgraded, "db", "migrations", migration), body);
-  const manifest = join(upgraded, "db", "pilot", "migrations.json");
-  const steps = JSON.parse(await readFile(manifest, "utf8"));
-  const digest = createHash("sha256").update(body).digest("hex");
-  steps.push([migration, digest]);
-  await writeFile(manifest, JSON.stringify(steps));
-  await bootstrap(upgradedRunner);
-  assert.equal(history(), originalHistory + `\n16|${migration}|${digest}`);
-  assert.equal(sql("SELECT to_regclass('team_private.upgrade_test') IS NOT NULL"), "t");
+  await bootstrap();
+  const upgradedHistory = originalHistory + `\n16|${migration}|${digest}`;
+  assert.equal(history(), upgradedHistory);
+  assert.equal(sql("SELECT count(*) FROM appearance_private.drafts"), "0");
   assert.equal(state(), before);
-  await bootstrap(upgradedRunner);
+  await bootstrap();
+  assert.equal(history(), upgradedHistory);
   assert.equal(state(), before);
 
   sql("UPDATE pilot_bootstrap.history SET sha256 = 'changed' WHERE position = 1");
   const changed = history();
-  await assert.rejects(bootstrap(upgradedRunner), /Pilot migration history is not a valid prefix/);
+  await assert.rejects(bootstrap(), /Pilot migration history is not a valid prefix/);
   assert.equal(state(), before);
   assert.equal(history(), changed);
 });

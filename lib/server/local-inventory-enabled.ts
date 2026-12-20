@@ -1,5 +1,4 @@
-﻿function localOrigin() {
-  const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+function localOrigin(origin: string | undefined) {
   const match = /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(origin ?? "");
   return match && Number(match[1]) >= 1024 && Number(match[1]) <= 65535
     ? origin
@@ -15,12 +14,10 @@ function matchesIfPresent(
   return value === null || value === expected;
 }
 
-// This page is only for loopback review until the merchant inventory route is wired.
-export function localInventoryEnabled(headers: Pick<Headers, "get">): boolean {
-  const origin = localOrigin();
+export function localReviewRequest(headers: Pick<Headers, "get">, configuredOrigin: string | undefined): boolean {
+  const origin = localOrigin(configuredOrigin);
   const suppliedOrigin = headers.get("origin");
   return (
-    process.env.SOUQAK_LOCAL_INVENTORY === "1" &&
     process.env.RENDER === undefined &&
     process.env.VERCEL === undefined &&
     process.env.SOUQAK_PREVIEW_MODE === undefined &&
@@ -42,4 +39,10 @@ export function localInventoryEnabled(headers: Pick<Headers, "get">): boolean {
     matchesIfPresent(headers, "x-forwarded-proto", "http") &&
     matchesIfPresent(headers, "x-forwarded-for", "127.0.0.1")
   );
+}
+
+// This page is only for loopback review until the merchant inventory route is wired.
+export function localInventoryEnabled(headers: Pick<Headers, "get">): boolean {
+  return process.env.SOUQAK_LOCAL_INVENTORY === "1" &&
+    localReviewRequest(headers, process.env.SOUQAK_DASHBOARD_ORIGIN);
 }
