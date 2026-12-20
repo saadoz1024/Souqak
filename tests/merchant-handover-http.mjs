@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
@@ -113,12 +113,17 @@ test("accepts a protected merchant handover and keeps identity and store state a
   }
   const merchantId = "prebuilt";
   const owner = signIn("owner"), recipient = signIn("recipient"), other = signIn("other"), expired = signIn("expired");
+  const candidate = signIn("candidate"), manager = signIn("manager");
   const grant = { permissions: ["vendor.catalog.read"], owner: false, manage: false };
+  const scopedPermissions = [...grant.permissions, "vendor.team.invite"];
   const team = createTeamRepository(pool, auth, merchantId, Date.now, (_recipient, proof) => {
     invitation = proof;
     return true;
   });
-  assert.ok(await team.initialize([{ ...grant, merchantId, userId: owner.userId, owner: true, manage: true }]));
+  assert.ok(await team.initialize([
+    { merchantId, userId: owner.userId, permissions: scopedPermissions, owner: true, manage: true },
+    { merchantId, userId: manager.userId, permissions: scopedPermissions, owner: false, manage: true },
+  ]));
   assert.ok(await team.invite("0", owner.bearer, recipient.userId, grant));
   const secondStore = "second-store";
   const second = createTeamRepository(pool, auth, secondStore, Date.now, () => false);
@@ -133,16 +138,21 @@ test("accepts a protected merchant handover and keeps identity and store state a
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   let port = server.address().port;
-  async function request({ session, proof, store = merchantId, authorization = gate, requestOrigin = origin } = {}) {
+  async function request({ session, proof, issue, store = merchantId, authorization = gate,
+    requestOrigin = origin } = {}) {
+    const bodyToSend = issue === undefined ? proof : JSON.stringify(issue);
     const headers = { host, "x-forwarded-proto": "https", authorization };
     if (session) headers["x-souqak-handover-session"] = session;
-    if (proof !== undefined) Object.assign(headers, { origin: requestOrigin, "content-type": "text/plain" });
+    if (bodyToSend !== undefined) Object.assign(headers, {
+      origin: requestOrigin, "content-type": issue === undefined ? "text/plain" : "application/json",
+    });
     const req = httpRequest({ hostname: "127.0.0.1", port,
-      path: `/api/vendor/handover/${store}`, headers, method: proof === undefined ? "GET" : "POST",
+      path: `/api/vendor/handover/${store}` + (issue === undefined ? "" : "/invitations"),
+      headers, method: bodyToSend === undefined ? "GET" : "POST",
     });
     req.setTimeout(10_000, () => req.destroy(new Error("Preview request timed out")));
     const received = once(req, "response");
-    req.end(proof);
+    req.end(bodyToSend);
     const [response] = await received;
     const body = Buffer.concat(await Array.fromAsync(response));
     return {
@@ -158,7 +168,8 @@ test("accepts a protected merchant handover and keeps identity and store state a
 
   const config = {
     dbPort, dbPassword, stores: [merchantId, secondStore],
-    sessions: [owner.binding, recipient.binding, other.binding, { ...expired.binding, expiresAt: Date.now() }],
+    sessions: [owner.binding, recipient.binding, other.binding, manager.binding, candidate.binding,
+      { ...expired.binding, expiresAt: Date.now() }],
   };
   const env = {
     ...process.env, SOUQAK_PREVIEW_MODE: "local-handover", SOUQAK_PREVIEW_PASSWORD: gatePassword,
@@ -173,6 +184,11 @@ test("accepts a protected merchant handover and keeps identity and store state a
   }
   preview = await openPreview(env);
   port = preview.port;
+
+  const issue = { session: manager.bearer, issue: { accountId: candidate.userId, grant } };
+  const issuanceDisabled = await request(issue);
+  assert.equal(issuanceDisabled.status, 404);
+  assert.match(issuanceDisabled.headers.get("cache-control"), /no-store/);
 
   const submit = { session: recipient.bearer, proof: invitation };
   assert.equal((await request({ ...submit, authorization: "Bearer " + recipient.bearer })).status, 401);
@@ -193,7 +209,9 @@ test("accepts a protected merchant handover and keeps identity and store state a
   assert.match(view.headers.get("cache-control"), /no-store/);
   assert.deepEqual(view.json(), { merchantId });
   await preview.stop();
-  preview = await openPreview(env);
+  preview = await openPreview({
+    ...env, SOUQAK_LOCAL_HANDOVER: JSON.stringify({ ...config, issueInvitations: true }),
+  });
   port = preview.port;
   assert.deepEqual((await request({ session: recipient.bearer })).json(), { merchantId });
   assert.equal((await request({ ...submit, store: secondStore })).status, 403);
@@ -205,4 +223,45 @@ test("accepts a protected merchant handover and keeps identity and store state a
   assert.equal(accepted.audit.filter(event => event.action === "accept").length, 1);
   assert.ok(await team.remove("2", owner.bearer, recipient.userId));
   assert.equal((await request({ session: recipient.bearer })).status, 403);
+
+  const status = async options => (await request({ ...issue, ...options })).status;
+  assert.equal(await status({ session: undefined }), 401);
+  assert.equal(await status({ session: expired.bearer }), 401);
+  assert.equal(await status({ requestOrigin: "https://other.test" }), 403);
+  assert.equal(await status({ session: other.bearer }), 403);
+  assert.equal(await status({ store: secondStore }), 403);
+  assert.equal(await status({ store: secondStore, session: other.bearer }), 403);
+  assert.equal(await status({ issue: { ...issue.issue, owner: true } }), 400);
+  assert.equal(await status({ issue: { ...issue.issue, padding: "x".repeat(2048) } }), 400);
+  assert.equal(await status({ issue: { ...issue.issue, accountId: randomUUID() } }), 403);
+  assert.equal(await status({ issue: { ...issue.issue, grant: { ...grant, owner: true, manage: true } } }), 403);
+  assert.equal(await status({
+    issue: { ...issue.issue, grant: { ...grant, permissions: ["vendor.catalog.publish"] } },
+  }), 403);
+  assert.equal((await team.read()).revision, "3");
+  assert.equal((await second.read()).revision, "0");
+
+  const attempts = await Promise.all([request(issue), request(issue)]);
+  assert.deepEqual(attempts.map(response => response.status).sort(), [201, 403]);
+  const issued = attempts.find(response => response.status === 201);
+  assert.match(issued.headers.get("cache-control"), /no-store/);
+  const candidateProof = issued.json().proof;
+  assert.match(candidateProof, /^[a-f0-9]{64}$/);
+  assert.equal(await status({ session: candidate.bearer, issue: undefined, proof: candidateProof,
+    store: secondStore }), 403);
+  assert.equal(await status({ session: other.bearer, issue: undefined, proof: candidateProof }), 403);
+  const accept = { session: candidate.bearer, proof: candidateProof };
+  assert.equal((await request(accept)).status, 204);
+  assert.equal((await request(accept)).status, 403);
+  assert.equal(await status(), 403);
+
+  const revocable = await request({ ...issue, issue: { accountId: recipient.userId, grant } });
+  assert.equal(revocable.status, 201);
+  assert.ok(await team.change("6", owner.bearer, manager.userId, { ...grant, manage: true }));
+  assert.equal(await status({ issue: { accountId: recipient.userId, grant } }), 403);
+  assert.equal((await request({ session: recipient.bearer, proof: revocable.json().proof })).status, 403);
+  const final = await team.read();
+  assert.equal(final.revision, "7");
+  assert.deepEqual(final.memberships.find(member => member.userId === candidate.userId).permissions, grant.permissions);
+  assert.equal(final.audit.filter(event => event.action === "invite").length, 3);
 });
