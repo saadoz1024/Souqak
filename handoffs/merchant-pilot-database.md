@@ -97,6 +97,26 @@ object and privileges are preserved, and no pilot owner or history is created.
 The same run passed concurrent fresh bootstrap and the restart and upgrade
 checks. The Docker Desktop Linux engine was unavailable for a container check.
 
+## VEN-054 inventory inspection
+
+21 December 2026. The database worktree `database/ven-054-inventory-inspection`
+starts at reviewed main `f06cd26b64afef3a978608423ac6c189a904591a`.
+Run `node --test tests/merchant-pilot-db.mjs` with
+`SOUQAK_PILOT_PG_BIN` pointing to PostgreSQL 17. The VEN-054 subtest uses the
+reviewed pilot roles and adds fixtures only to its disposable database.
+
+Under each merchant role in read-only transactions, the subtest checks the
+exact set of own catalog products and stock responses for all three published
+products. It distinguishes positive stock, an uninitialized item
+(`null` at revision `0`) and recorded zero stock. A draft with stock, a
+missing product and products assigned to the other merchant return no stock
+row. A direct catalog read of the other merchant's products returns no rows,
+including after changing the merchant setting. A direct stock table read
+fails with permission denied.
+
+VEN-054 is inspection evidence. The pre-existing adjustment assertions in
+the pilot suite stay separate from this subtest and from VEN-057 acceptance.
+
 ## Hosted acceptance
 
 Obtain the recorded environment approval before provisioning. Verify the
