@@ -31,7 +31,7 @@ async function listen(server) {
   return server.address().port;
 }
 
-async function serve({ dbPort, enable, fixtures }) {
+async function serve({ dbPort, enable, fixtures, expiringSessionDigest }) {
   const next = createRequire(import.meta.url)("next");
   let app;
   const server = createServer((request, response) => app.getRequestHandler()(request, response));
@@ -48,6 +48,14 @@ async function serve({ dbPort, enable, fixtures }) {
       sessions.set(sessionDigest, { selection: Object.freeze(selection), expiresAt });
       pools.set(selection.accountId, openPool(dbPort, role, password));
     }
+    const expiringSession = { ...sessions.get(fixtures[0].sessionDigest) };
+    sessions.set(expiringSessionDigest, expiringSession);
+    process.on("message", message => {
+      if (message === "expire fixture session") {
+        expiringSession.expiresAt = Date.now();
+        process.send("fixture session expired");
+      }
+    });
     Object.defineProperty(globalThis, "souqakMerchantAppearance", { value: Object.freeze({
       origin,
       resolve(session) {
@@ -56,6 +64,20 @@ async function serve({ dbPort, enable, fixtures }) {
       },
       queryAs(accountId, sql, params) {
         return pools.get(accountId).query(sql, params);
+      },
+      async transactionAs(accountId, run) {
+        const client = await pools.get(accountId).connect();
+        try {
+          await client.query("BEGIN");
+          const result = await run((sql, params) => client.query(sql, params));
+          await client.query("COMMIT");
+          return result;
+        } catch (error) {
+          await client.query("ROLLBACK");
+          throw error;
+        } finally {
+          client.release();
+        }
       },
     }) });
   }
@@ -183,13 +205,14 @@ if (process.argv[2] === "serve") {
       await cedarLogin.end();
     }
 
+    const expiringSession = generate();
     async function startApp(enable) {
       child = fork(fileURLToPath(import.meta.url), ["serve"], { env, stdio: ["ignore", "ignore", "inherit", "ipc"] });
       const origin = Promise.race([
         once(child, "message").then(([value]) => value),
         once(child, "exit").then(() => { throw Error("Production appearance fixture exited"); }),
       ]);
-      child.send({ dbPort, enable, fixtures });
+      child.send({ dbPort, enable, fixtures, expiringSessionDigest: digest(expiringSession) });
       return origin;
     }
     let origin;
@@ -246,6 +269,34 @@ if (process.argv[2] === "serve") {
     await load(cedar, 404, "?preview=1");
     assert.deepEqual(await (await load(cedar, 200)).json(), { revision: 0, draft: null });
     assert.deepEqual(await (await save(cedar, 200, { revision: 0, draft })).json(), { revision: 1, draft });
+    const lockedDraft = await owner.connect();
+    let expiredSave;
+    try {
+      await lockedDraft.query("BEGIN");
+      await lockedDraft.query("SELECT 1 FROM appearance_private.drafts WHERE merchant_id = $1 FOR UPDATE", [cedar]);
+      expiredSave = save(cedar, 403, { revision: 1, draft: { ...draft, theme: "grove" } }, cedar,
+        { authorization: "Bearer " + expiringSession });
+      let blocked = false;
+      for (let attempt = 0; attempt < 50 && !blocked; attempt++) {
+        const { rows } = await owner.query(`SELECT EXISTS (
+          SELECT FROM pg_stat_activity WHERE usename = $1 AND wait_event_type = 'Lock'
+            AND query LIKE 'SELECT * FROM appearance_private.access_draft%'
+        ) AS blocked`, [fixtures[0].role]);
+        blocked = rows[0].blocked;
+        if (!blocked) await delay(50);
+      }
+      assert.ok(blocked, "Save must wait for the draft lock before its session expires");
+      const expired = once(child, "message");
+      child.send("expire fixture session");
+      const [confirmation] = await expired;
+      assert.equal(confirmation, "fixture session expired");
+    } finally {
+      await lockedDraft.query("ROLLBACK");
+      lockedDraft.release();
+    }
+    await expiredSave;
+    const afterExpiry = await owner.query("SELECT revision::integer, layout FROM appearance_private.drafts WHERE merchant_id = $1", [cedar]);
+    assert.deepEqual(afterExpiry.rows, [{ revision: 1, layout: draft }]);
     await save(cedar, 409, { revision: 0, draft });
     const alternative = { ...draft, theme: "signature" };
     const writes = await Promise.all([draft, alternative].map(candidate => fetch(origin + draftPath(cedar), {

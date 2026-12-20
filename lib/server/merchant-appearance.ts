@@ -10,15 +10,20 @@ type Selection = Readonly<{
   source: Store;
 }>;
 
+type AppearanceQuery = (sql: string, params: (string | null)[]) =>
+  Promise<{ rows: Record<string, unknown>[] }>;
+
 export type MerchantAppearanceBinding = Readonly<{
   origin: string;
   resolve: (session: string) => Selection | null;
-  queryAs: (accountId: string, sql: string, params: (string | null)[]) =>
-    Promise<{ rows: Record<string, unknown>[] }>;
+  queryAs: (accountId: string, ...args: Parameters<AppearanceQuery>) => ReturnType<AppearanceQuery>;
+  // Roll back when the callback throws and return its value only after commit.
+  transactionAs?: <T>(accountId: string, run: (query: AppearanceQuery) => Promise<T>) => Promise<T>;
 }>;
 
 const headers = { "Cache-Control": "no-store" };
 const failure = (status: number) => new Response(null, { status, headers });
+const sessionEnded = Symbol();
 
 function revision(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -58,29 +63,34 @@ export async function merchantAppearance(request: Request, merchantId: string) {
       draft = JSON.stringify(layout);
     }
 
-    // A trusted launcher returns the same immutable selection while a session is live.
-    if (binding.resolve(session) !== selected) return failure(403);
-    const { rows } = await binding.queryAs(selected.accountId,
-      "SELECT * FROM appearance_private.access_draft($1,$2,$3,$4::bigint,$5::jsonb)",
-      [selected.accountId, selected.merchantId, selected.membershipVersion, expected, draft]);
-    if (binding.resolve(session) !== selected) return failure(403);
-    const row = rows[0];
-    if (rows.length !== 1 || !row) return failure(503);
-    if (row.outcome === "denied") return failure(403);
-    if (row.outcome === "stale") return failure(409);
-    if (row.outcome !== "ok" || typeof row.revision !== "string") return failure(503);
-    const savedRevision = Number(row.revision);
-    if (!revision(savedRevision)) return failure(503);
-    if (row.layout === null && savedRevision === 0)
-      return preview ? failure(404) : Response.json({ revision: 0, draft: null }, { headers });
-    if (preview && savedRevision !== Number(preview[1])) return failure(409);
-    const layout = validateLayout(row.layout, selected.source);
-    if (!layout || savedRevision === 0) return failure(503);
-    if (preview) {
-      return Response.json({ revision: savedRevision, layout, shop: appearanceSource(selected.source) }, { headers });
-    }
-    return Response.json({ revision: savedRevision, draft: layout }, { headers });
-  } catch {
-    return failure(503);
+    const access = async (query: AppearanceQuery) => {
+      // Recheck the immutable selection inside the save transaction so expiry rolls back the write.
+      if (binding.resolve(session) !== selected) throw sessionEnded;
+      const { rows } = await query(
+        "SELECT * FROM appearance_private.access_draft($1,$2,$3,$4::bigint,$5::jsonb)",
+        [selected.accountId, selected.merchantId, selected.membershipVersion, expected, draft]);
+      if (binding.resolve(session) !== selected) throw sessionEnded;
+      const row = rows[0];
+      if (rows.length !== 1 || !row) throw new Error("Invalid draft result");
+      if (row.outcome === "denied") return failure(403);
+      if (row.outcome === "stale") return failure(409);
+      if (row.outcome !== "ok" || typeof row.revision !== "string") throw new Error("Invalid draft result");
+      const savedRevision = Number(row.revision);
+      if (!revision(savedRevision)) throw new Error("Invalid saved revision");
+      if (row.layout === null && savedRevision === 0)
+        return preview ? failure(404) : Response.json({ revision: 0, draft: null }, { headers });
+      if (preview && savedRevision !== Number(preview[1])) return failure(409);
+      const layout = validateLayout(row.layout, selected.source);
+      if (!layout || savedRevision === 0) throw new Error("Invalid saved draft");
+      if (preview) {
+        return Response.json({ revision: savedRevision, layout, shop: appearanceSource(selected.source) }, { headers });
+      }
+      return Response.json({ revision: savedRevision, draft: layout }, { headers });
+    };
+    if (!write) return await access((sql, params) => binding.queryAs(selected.accountId, sql, params));
+    if (!binding.transactionAs) return failure(503);
+    return await binding.transactionAs(selected.accountId, access);
+  } catch (error) {
+    return failure(error === sessionEnded ? 403 : 503);
   }
 }

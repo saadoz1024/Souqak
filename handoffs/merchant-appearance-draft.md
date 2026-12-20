@@ -28,6 +28,11 @@ require `appearance.read`; saving requires `appearance.save`. The database
 gate binds both to the login, active store, active membership, and live team
 membership version. It compares the revision atomically when saving and
 exposes only the guarded function to the existing member role.
+The launcher now runs saves in an account-scoped transaction. If the
+session expires while PostgreSQL is processing the save, the transaction
+rolls back before the API returns 403. The smoke test holds a draft row
+lock, waits for a save to block, expires that session, and checks both the
+HTTP denial and the stored layout and revision.
 
 ## Replay
 
