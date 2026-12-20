@@ -10,20 +10,22 @@ Use the fixture-backed app with synthetic data. The Compose service `souqak-prev
 
 ## Build and start on loopback
 
-Run from a clean checkout of the approved revision. Set `SOUQAK_RUNTIME_ENV` to the absolute path of the private runtime env file in the deployment shell. Keep the persistent deployment copy of this Compose definition and the Caddy site file with the release record. Before replacing an active release, record its full revision, image ID and any configuration needed to restore it. Retain its tested local image.
+Run from a clean checkout of the approved revision. Confirm that `souqak-preview` is unused as a Compose project name before the first deployment. Set `SOUQAK_RUNTIME_ENV` to the absolute path of the private runtime env file in the deployment shell. Keep the deployment copy of this Compose definition and the Caddy site file with the release record. Before replacing an active release, record its full revision, image reference, image ID and any configuration needed to restore it. Retain its tested local image.
 
 ```sh
-export SOUQAK_REVISION="$(git rev-parse HEAD)"
-docker compose -f deploy/hostinger/compose.yaml config --quiet
+SOUQAK_REVISION="$(git rev-parse HEAD)"
 docker pull node:24-bookworm-slim
 NODE_IMAGE="$(docker image inspect node:24-bookworm-slim --format '{{index .RepoDigests 0}}')"
-docker build --file deploy/hostinger/Dockerfile \
-  --build-arg NODE_IMAGE="$NODE_IMAGE" --build-arg REVISION="$SOUQAK_REVISION" \
-  --tag "souqak-preview:$SOUQAK_REVISION" .
+SOUQAK_IMAGE_ID="$(docker build --quiet --file deploy/hostinger/Dockerfile \
+  --build-arg NODE_IMAGE="$NODE_IMAGE" --build-arg REVISION="$SOUQAK_REVISION" .)"
+export SOUQAK_IMAGE="souqak-preview:$SOUQAK_REVISION-${SOUQAK_IMAGE_ID#sha256:}"
+docker image tag "$SOUQAK_IMAGE_ID" "$SOUQAK_IMAGE"
+test "$(docker image inspect --format '{{.Id}}' "$SOUQAK_IMAGE")" = "$SOUQAK_IMAGE_ID"
+docker compose -f deploy/hostinger/compose.yaml config --quiet
 docker compose -f deploy/hostinger/compose.yaml up -d --no-build
 ```
 
-Stop on any failed command. The build uses the lockfile and a recorded Node image digest. Record the resulting image ID and its `org.opencontainers.image.revision` label. Check the running container uses that image and lists only the loopback binding. From outside the VPS, verify port 3180 is unreachable on its public IP addresses. Check the logs for startup errors without printing runtime environment variables.
+Stop on any failed command, including the image ID comparison. The build uses the lockfile and a recorded Node image digest. The tag includes the image ID so a later rebuild of the same revision preserves the earlier image reference. Record the image reference, ID and `org.opencontainers.image.revision` label. Check the running container uses that image and lists only the loopback binding. From outside the VPS, verify port 3180 is unreachable on its public IP addresses. Check the logs for startup errors without printing runtime environment variables.
 
 On the VPS, send requests to `http://127.0.0.1:3180` with the approved hostname in `Host` and `X-Forwarded-Proto: https`. This exercises the app from the proxy side. Use `curl --user owner` for authenticated checks so curl prompts for the password. Any POST that should succeed must carry the exact configured HTTPS origin in `Origin`.
 
@@ -43,6 +45,6 @@ Repeat the page, API, asset and origin checks at the approved HTTPS URL with TLS
 
 ## Roll back
 
-If a build fails before `compose up`, leave the current container running. If a replacement fails its checks, set `SOUQAK_REVISION` to the last verified protected revision and rerun `docker compose -f deploy/hostinger/compose.yaml up -d --no-build` using that release's verified Compose definition and current approved credentials. Confirm the image ID, binding, HTTPS origin, and gate checks again. Fixture sessions reset on restart.
+If a build fails before `compose up`, leave the current container running. If a replacement fails its checks, export `SOUQAK_IMAGE` as the last verified image reference. Compare `docker image inspect --format '{{.Id}}' "$SOUQAK_IMAGE"` with that release's recorded image ID. Proceed only if they match. Rerun `docker compose -f deploy/hostinger/compose.yaml up -d --no-build` using the verified Compose definition and current approved credentials. Confirm the running image ID, binding, HTTPS origin and gate checks again. Fixture sessions reset on restart.
 
 On the first rollout, if no verified image exists, or if access fails open, disable only the new Caddy site and reload the validated configuration. Stop only `souqak-preview-app` with `docker compose -f deploy/hostinger/compose.yaml stop souqak-preview-app`. If a gate failure occurred, keep the site disabled until a verified rollback passes the loopback checks. Preserve the release record, retained images and existing host services.

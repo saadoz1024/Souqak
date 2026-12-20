@@ -1,7 +1,7 @@
 name: souqak-preview
 services:
   souqak-preview-app:
-    image: souqak-preview:${SOUQAK_REVISION:?Set the approved revision}
+    image: ${SOUQAK_IMAGE:?Set the verified preview image reference}
     pull_policy: never
     init: true
     restart: unless-stopped
