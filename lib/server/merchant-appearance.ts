@@ -29,10 +29,18 @@ function revision(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-export async function merchantAppearance(request: Request, merchantId: string) {
-  const binding = (globalThis as typeof globalThis & {
+function appearanceBinding() {
+  return (globalThis as typeof globalThis & {
     readonly souqakMerchantAppearance?: MerchantAppearanceBinding;
   }).souqakMerchantAppearance;
+}
+
+function bearerSession(request: Request) {
+  return request.headers.get("authorization")?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+}
+
+export async function merchantAppearance(request: Request, merchantId: string) {
+  const binding = appearanceBinding();
   if (!binding || process.env.SOUQAK_LOCAL_APPEARANCE_DRAFT !== "1" ||
       !localReviewRequest(request.headers, binding.origin)) return failure(404);
   if (request.method !== "GET" && request.method !== "POST")
@@ -41,7 +49,7 @@ export async function merchantAppearance(request: Request, merchantId: string) {
   if (write && request.headers.get("origin") !== binding.origin) return failure(403);
 
   try {
-    const session = request.headers.get("authorization")?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+    const session = bearerSession(request);
     const selected = session && binding.resolve(session);
     if (!session || !selected) return failure(401);
     if (selected.merchantId !== merchantId) return failure(403);
@@ -90,6 +98,46 @@ export async function merchantAppearance(request: Request, merchantId: string) {
     if (!write) return await access((sql, params) => binding.queryAs(selected.accountId, sql, params));
     if (!binding.transactionAs) return failure(503);
     return await binding.transactionAs(selected.accountId, access);
+  } catch (error) {
+    return failure(error === sessionEnded ? 403 : 503);
+  }
+}
+
+export async function publishMerchantAppearance(request: Request, merchantId: string) {
+  const binding = appearanceBinding();
+  if (!binding?.transactionAs || process.env.SOUQAK_LOCAL_APPEARANCE_PUBLISH !== "1" ||
+      !localReviewRequest(request.headers, binding.origin)) return failure(404);
+  if (request.method !== "POST")
+    return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
+  if (request.headers.get("origin") !== binding.origin) return failure(403);
+
+  try {
+    const session = bearerSession(request);
+    const selected = session && binding.resolve(session);
+    if (!session || !selected) return failure(401);
+    if (selected.merchantId !== merchantId) return failure(403);
+    if (new URL(request.url).search) return failure(400);
+    if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+      return failure(415);
+    const input = await readCommand(request);
+    if (!shape(input, ["revision"]) || !revision(input.revision) || input.revision === 0)
+      return failure(400);
+    const expected = String(input.revision);
+
+    return await binding.transactionAs(selected.accountId, async query => {
+      if (binding.resolve(session) !== selected) throw sessionEnded;
+      const { rows } = await query(
+        "SELECT * FROM appearance_private.publish_draft($1,$2,$3,$4::bigint)",
+        [selected.accountId, selected.merchantId, selected.membershipVersion, expected]);
+      if (binding.resolve(session) !== selected) throw sessionEnded;
+      const row = rows[0];
+      if (rows.length !== 1 || !row) throw new Error("Invalid publish result");
+      if (row.outcome === "denied") return failure(403);
+      if (row.outcome === "stale" || row.outcome === "unreviewed") return failure(409);
+      if (row.outcome !== "ok" || row.published_revision !== expected)
+        throw new Error("Invalid published revision");
+      return Response.json({ publishedRevision: input.revision }, { headers });
+    });
   } catch (error) {
     return failure(error === sessionEnded ? 403 : 503);
   }
