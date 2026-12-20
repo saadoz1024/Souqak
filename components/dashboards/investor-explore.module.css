@@ -81,10 +81,93 @@
   font-size: .92rem;
 }
 
-.period { gap: 8px; margin-block-end: 18px; }
+.period { gap: 8px; }
 .period svg { color: var(--purple); }
 .options, .notice { flex-wrap: wrap; }
 .between, .notice { justify-content: space-between; }
+
+.reportToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 18px;
+}
+
+.comparisonPanel:has(.report[open]) > :not(.reportToolbar) {
+  visibility: hidden;
+}
+
+:global(html):has(.report[open]),
+:global(body):has(.report[open]) {
+  overflow: hidden;
+}
+
+.report {
+  inline-size: min(48rem, calc(100% - 32px));
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  color: inherit;
+  background: white;
+}
+
+.report[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.report::backdrop { background: rgb(26 24 43 / 35%); }
+
+.reportHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px;
+  border-block-end: 1px solid var(--line);
+}
+
+.reportHeader h2 { font-size: 1.25rem; }
+.reportPeriod { color: var(--muted); font-size: .92rem; }
+
+.reportBody {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 20px 24px;
+}
+
+.reportBody:focus-visible { outline-offset: -4px; }
+
+.reportCoverage {
+  margin-block-start: 20px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+}
+
+.reportCoverage h3 { margin: 0; font-size: 1rem; }
+
+.reportCoverage dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.reportCoverage dl > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.reportCoverage dt { font-weight: 600; }
+.reportCoverage dd { margin: 0; }
+.reportCoverage p, .reportCoverage dd { color: var(--muted); font-size: .92rem; }
+.reportCoverage p + p { margin-block-start: 6px; }
 
 .chooser {
   border: 1px solid var(--line);
@@ -145,4 +228,6 @@
   .options button { width: 100%; justify-content: flex-start; }
   .period, .note { font-size: .85rem; }
   .chooser { padding: 10px; }
+  .reportHeader, .reportBody { padding: 16px 12px; }
+  .reportCoverage dl { grid-template-columns: 1fr; }
 }
