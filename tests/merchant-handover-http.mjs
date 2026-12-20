@@ -173,6 +173,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
     return {
       status: response.statusCode,
       headers: new Headers(response.headers),
+      body,
       json: () => JSON.parse(body.toString("utf8")),
     };
   }
@@ -214,10 +215,13 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal((await request({ ...submit, session: other.bearer })).status, 403);
   assert.equal((await request({ ...submit, store: "other" })).status, 403);
   assert.equal((await request({ ...submit, store: secondStore })).status, 403);
-  assert.equal((await request({ store: secondStore, session: other.bearer })).status, 200);
+  const otherView = await request({ store: secondStore, session: other.bearer });
+  assert.equal(otherView.status, 200);
+  assert.deepEqual(otherView.json(), { merchantId: secondStore });
   assert.equal((await request({ session: recipient.bearer })).status, 403);
   const outcomes = await Promise.all([request(submit), request(submit)]);
   assert.deepEqual(outcomes.map(response => response.status).sort(), [204, 403]);
+  assert.equal(outcomes.find(response => response.status === 204).body.length, 0);
   assert.equal((await request(submit)).status, 403);
   const view = await request({ session: recipient.bearer });
   assert.equal(view.status, 200);
@@ -261,7 +265,8 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.deepEqual(attempts.map(response => response.status).sort(), [201, 403]);
   const issued = attempts.find(response => response.status === 201);
   assert.match(issued.headers.get("cache-control"), /no-store/);
-  const candidateProof = issued.json().proof;
+  const { proof: candidateProof } = issued.json();
+  assert.deepEqual(issued.json(), { proof: candidateProof });
   assert.match(candidateProof, /^[a-f0-9]{64}$/);
   assert.equal(await status({ session: candidate.bearer, issue: undefined, proof: candidateProof,
     store: secondStore }), 403);
@@ -270,7 +275,15 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   const pending = await team.read();
   assert.equal(pending.revision, "4");
   assert.equal(pending.memberships.some(member => member.userId === candidate.userId), false);
-  assert.equal(pending.audit.filter(event => event.action === "invite" && event.target === candidate.userId).length, 1);
+  assert.deepEqual(pending.audit.map(({ at, ...event }) => {
+    assert.ok(Number.isSafeInteger(at) && at > 0);
+    return event;
+  }), [
+    { action: "invite", merchantId, actor: owner.userId, target: recipient.userId },
+    { action: "accept", merchantId, actor: recipient.userId, target: recipient.userId },
+    { action: "remove", merchantId, actor: owner.userId, target: recipient.userId },
+    { action: "invite", merchantId, actor: manager.userId, target: candidate.userId },
+  ]);
 
   await preview.stop();
   const restartedPool = await restart();
@@ -281,6 +294,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal((await request({ session: candidate.bearer })).status, 403);
   const accepts = await Promise.all([request(accept), request(accept)]);
   assert.deepEqual(accepts.map(response => response.status).sort(), [204, 403]);
+  assert.equal(accepts.find(response => response.status === 204).body.length, 0);
   assert.equal((await request(accept)).status, 403);
   const consumed = await restartedTeam.read();
   assert.equal(consumed.revision, "5");
@@ -289,16 +303,21 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.deepEqual(candidateMemberships[0].permissions, grant.permissions);
   const acceptanceEvents = consumed.audit.slice(pending.audit.length);
   assert.equal(acceptanceEvents.length, 1);
-  assert.equal(acceptanceEvents[0].action, "accept");
-  assert.equal(acceptanceEvents[0].actor, candidate.userId);
+  const { at, ...acceptanceEvent } = acceptanceEvents[0];
+  assert.ok(Number.isSafeInteger(at) && at > 0);
+  assert.deepEqual(acceptanceEvent, {
+    action: "accept", merchantId, actor: candidate.userId, target: candidate.userId,
+  });
   assert.deepEqual((await request({ session: candidate.bearer })).json(), { merchantId });
   assert.equal(await status(), 403);
 
   const revocable = await request({ ...issue, issue: { accountId: recipient.userId, grant } });
   assert.equal(revocable.status, 201);
+  const { proof: revocableProof } = revocable.json();
+  assert.deepEqual(revocable.json(), { proof: revocableProof });
   assert.ok(await restartedTeam.change("6", owner.bearer, manager.userId, { ...grant, manage: true }));
   assert.equal(await status({ issue: { accountId: recipient.userId, grant } }), 403);
-  assert.equal((await request({ session: recipient.bearer, proof: revocable.json().proof })).status, 403);
+  assert.equal((await request({ session: recipient.bearer, proof: revocableProof })).status, 403);
   const final = await restartedTeam.read();
   assert.equal(final.revision, "7");
   assert.deepEqual(final.memberships.find(member => member.userId === candidate.userId).permissions, grant.permissions);
