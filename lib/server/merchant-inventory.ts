@@ -9,6 +9,13 @@ type Selection = Readonly<{
 }>;
 
 const headers = { "Cache-Control": "no-store" };
+const instanceHeader = "X-Session-Instance";
+
+export function configuredMerchantInventory() {
+  return (globalThis as typeof globalThis & {
+    readonly souqakMerchantInventory?: ReturnType<typeof createMerchantInventory>;
+  }).souqakMerchantInventory;
+}
 
 async function readAdjustment(request: Request) {
   const reader = request.body?.getReader();
@@ -60,7 +67,8 @@ export function createMerchantInventory(
     let working = false;
     try {
       const selected = await resolve(request.headers);
-      if (!selected || (write && request.headers.get("X-Session-Instance") !== selected.instance))
+      const suppliedInstance = request.headers.get(instanceHeader);
+      if (!selected || ((write || suppliedInstance !== null) && suppliedInstance !== selected.instance))
         return failure(403);
       if (new URL(request.url).search) return failure(400);
 
@@ -69,7 +77,9 @@ export function createMerchantInventory(
       if (!write) {
         working = true;
         const stock = await inventory.read(session, generation, productId);
-        return Response.json({ productName, ...stock }, { headers });
+        return Response.json({ productName, ...stock }, {
+          headers: { ...headers, [instanceHeader]: instance },
+        });
       }
 
       if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")

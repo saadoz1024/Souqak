@@ -87,7 +87,13 @@ type Focus = "edit" | "input" | "refresh" | "retry";
 type Operation =
   { action: "saving"; quantity: number } | { action: "refreshing" };
 
-export function VendorInventory({ initialLang }: { initialLang: Locale }) {
+export function VendorInventory({
+  initialLang,
+  merchantSession,
+}: {
+  initialLang: Locale;
+  merchantSession: boolean;
+}) {
   const [lang, setLang] = useState(initialLang);
   const [state, setState] = useState<State>({ view: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -115,6 +121,8 @@ export function VendorInventory({ initialLang }: { initialLang: Locale }) {
     const controller = new AbortController();
     void openInventory(
       AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+      fetch,
+      merchantSession,
     ).then((result) => {
       if (controller.signal.aborted) return;
       if (result.status === "ready") {
@@ -137,7 +145,7 @@ export function VendorInventory({ initialLang }: { initialLang: Locale }) {
       controller.abort();
       active.current?.abort();
     };
-  }, [attempt]);
+  }, [attempt, merchantSession]);
 
   useEffect(() => {
     const target = nextFocus.current;
@@ -182,7 +190,7 @@ export function VendorInventory({ initialLang }: { initialLang: Locale }) {
             operation.quantity,
             signal,
           )
-        : await readInventory(signal);
+        : await readInventory(signal, fetch, merchantSession ? current.instance : undefined);
     if (controller.signal.aborted) return;
     active.current = null;
     setPending(null);
