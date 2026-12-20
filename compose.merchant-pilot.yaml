@@ -10,7 +10,7 @@ services:
     secrets:
       - pilot_admin
     ports:
-      - "127.0.0.1:55433:5432"
+      - "127.0.0.1:${SOUQAK_PILOT_PORT:-55433}:5432"
     volumes:
       - pilot_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
       retries: 12
 volumes:
   pilot_data:
-    name: souqak-merchant-pilot-postgres17
+    name: ${COMPOSE_PROJECT_NAME}-postgres17
 secrets:
   pilot_admin:
     environment: SOUQAK_PILOT_ADMIN_PASSWORD

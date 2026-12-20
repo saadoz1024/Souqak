@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,31 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 const runAsync = promisify(execFile);
+const runner = fileURLToPath(new URL("../tools/merchant-pilot-db.mjs", import.meta.url));
+
+test("Compose projects use distinct pilot volumes and loopback ports", () => {
+  const compose = fileURLToPath(new URL("../compose.merchant-pilot.yaml", import.meta.url));
+  const { COMPOSE_PROJECT_NAME: _project, ...env } = process.env;
+  const config = (projectArgs, port) => JSON.parse(execFileSync("docker", [
+    "compose", "-f", compose, ...projectArgs, "config", "--format", "json",
+  ], { env: { ...env, COMPOSE_DISABLE_ENV_FILE: "1", SOUQAK_PILOT_PORT: port,
+    SOUQAK_PILOT_ADMIN_PASSWORD: "synthetic-config-check" },
+    encoding: "utf8", timeout: 10_000 }));
+  const first = config(["-p", "pilot-test-a"], "55434");
+  const second = config(["-p", "pilot-test-b"], "55435");
+  for (const [result, project, port] of [
+    [first, "pilot-test-a", "55434"],
+    [second, "pilot-test-b", "55435"],
+  ]) {
+    assert.equal(result.volumes.pilot_data.name, project + "-postgres17");
+    assert.equal(result.services.database.volumes[0].source, "pilot_data");
+    assert.equal(result.services.database.ports[0].host_ip, "127.0.0.1");
+    assert.equal(result.services.database.ports[0].published, port);
+  }
+  const defaultProject = config([], "");
+  assert.equal(defaultProject.volumes.pilot_data.name, "souqak-merchant-pilot-postgres17");
+  assert.equal(defaultProject.services.database.ports[0].published, "55433");
+});
 
 test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_000 }, async t => {
   const bin = process.env.SOUQAK_PILOT_PG_BIN;
@@ -25,13 +50,16 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   const secret = randomBytes(32).toString("hex");
   const passwordFile = join(root, "init-password");
   let server, log;
+  const stopServer = async () => {
+    if (server?.pid && server.exitCode === null && server.signalCode === null) {
+      const closed = once(server, "exit");
+      execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
+      await closed;
+    }
+  };
   t.after(async () => {
     try {
-      if (server?.pid && server.exitCode === null && server.signalCode === null) {
-        const closed = once(server, "exit");
-        execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-        await closed;
-      }
+      await stopServer();
     } finally {
       await log?.close();
       await rm(root, { recursive: true, force: true, maxRetries: 3 });
@@ -47,31 +75,42 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   const port = String(socket.address().port);
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
-  server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", port,
-    "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
-  await once(server, "spawn");
-
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
   Object.assign(env, { PGPASSWORD: secret, PGCONNECT_TIMEOUT: "2", PGCLIENTENCODING: "UTF8",
     SOUQAK_PILOT_PORT: port, SOUQAK_PILOT_ADMIN_PASSWORD: secret });
   const sql = (text, database = db) => execFileSync(exe("psql"), [
     "-qXAtw", "-v", "ON_ERROR_STOP=1", "-h", host, "-p", port, "-U", admin, "-d", database, "-c", text,
-  ], { env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).trim();
-  for (let attempt = 0; ; attempt++) {
-    try {
-      t.diagnostic("Native PostgreSQL " + sql("SHOW server_version", "postgres"));
-      break;
-    } catch (error) {
-      if (server.exitCode !== null || attempt === 29) throw error;
-      await delay(150);
+  ], { env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
+  const startServer = async () => {
+    server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", port,
+      "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
+    await once(server, "spawn");
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return sql("SHOW server_version", "postgres");
+      } catch (error) {
+        if (server.exitCode !== null || attempt === 29) throw error;
+        await delay(150);
+      }
     }
-  }
+  };
+  t.diagnostic("Native PostgreSQL " + await startServer());
   sql("CREATE DATABASE " + db, "postgres");
   assert.equal(sql("SELECT to_regnamespace('team_private') IS NULL"), "t");
-  const bootstrap = () => runAsync(process.execPath, [
-    fileURLToPath(new URL("../tools/merchant-pilot-db.mjs", import.meta.url)),
-  ], { env, timeout: 30_000 });
-  await Promise.all([bootstrap(), bootstrap()]);
+  const bootstrap = (script = runner, ...args) => runAsync(process.execPath, [script, ...args],
+    { env, timeout: 30_000 });
+  const privileges = () => sql(`SELECT datacl FROM pg_database WHERE datname = current_database();
+    SELECT nspacl FROM pg_namespace WHERE nspname = 'public';`);
+  const originalPrivileges = privileges();
+  await assert.rejects(bootstrap(), /Pilot history is missing/);
+  assert.equal(privileges(), originalPrivileges);
+  sql("CREATE TABLE public.unrelated (id integer)");
+  await assert.rejects(bootstrap(runner, "--initialize"), /requires an empty database/);
+  assert.equal(privileges(), originalPrivileges);
+  assert.equal(sql(`SELECT to_regclass('public.unrelated') IS NOT NULL,
+    to_regclass('pilot_bootstrap.history') IS NULL, to_regrole('sq_pilot_owner') IS NULL`), "t|t|t");
+  sql("DROP TABLE public.unrelated");
+  await Promise.all([bootstrap(runner, "--initialize"), bootstrap(runner, "--initialize")]);
   assert.equal(sql("SELECT count(*) FROM pilot_bootstrap.history"), "15");
   assert.equal(sql("SELECT count(*) FROM team_private.state"), "2");
   assert.equal(sql("SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'team_private'"), "sq_pilot_owner");
@@ -111,13 +150,41 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
     SELECT outcome FROM inventory.adjust_stock('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1',
       'pilot-cedar-cup', '1', '9')`), "ok");
   const state = () => sql(`SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
-    SELECT product_id, revision, on_hand FROM inventory.stock ORDER BY product_id;
-    SELECT * FROM pilot_bootstrap.history ORDER BY position`);
+    SELECT product_id, revision, on_hand FROM inventory.stock ORDER BY product_id`);
+  const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
   const before = state();
+  const originalHistory = history();
+  assert.match(originalHistory, /\n15\|2026-12-20-fictional-stores\.sql\|[a-f0-9]{64}$/);
   await bootstrap();
   assert.equal(state(), before);
+  assert.equal(history(), originalHistory);
+  await stopServer();
+  await startServer();
+  assert.equal(state(), before);
+  assert.equal(history(), originalHistory);
+
+  const upgraded = join(root, "upgrade");
+  await cp(new URL("../db", import.meta.url), join(upgraded, "db"), { recursive: true });
+  const upgradedRunner = join(upgraded, "tools", "merchant-pilot-db.mjs");
+  await cp(runner, upgradedRunner);
+  const migration = "2099-01-01-pilot-upgrade-test.sql";
+  const body = "BEGIN;\nCREATE TABLE team_private.upgrade_test (id integer);\nCOMMIT;\n";
+  await writeFile(join(upgraded, "db", "migrations", migration), body);
+  const manifest = join(upgraded, "db", "pilot", "migrations.json");
+  const steps = JSON.parse(await readFile(manifest, "utf8"));
+  const digest = createHash("sha256").update(body).digest("hex");
+  steps.push([migration, digest]);
+  await writeFile(manifest, JSON.stringify(steps));
+  await bootstrap(upgradedRunner);
+  assert.equal(history(), originalHistory + `\n16|${migration}|${digest}`);
+  assert.equal(sql("SELECT to_regclass('team_private.upgrade_test') IS NOT NULL"), "t");
+  assert.equal(state(), before);
+  await bootstrap(upgradedRunner);
+  assert.equal(state(), before);
+
   sql("UPDATE pilot_bootstrap.history SET sha256 = 'changed' WHERE position = 1");
-  const changed = state();
-  await assert.rejects(bootstrap(), /Pilot migration history is not a valid prefix/);
-  assert.equal(state(), changed);
+  const changed = history();
+  await assert.rejects(bootstrap(upgradedRunner), /Pilot migration history is not a valid prefix/);
+  assert.equal(state(), before);
+  assert.equal(history(), changed);
 });

@@ -54,5 +54,10 @@
   [
     "2026-12-15-stock-reservation.sql",
     "4f9943e890eea5cca70f7e859315fbe7793666edbb79ac11d155e9cd178dba30"
+  ],
+  [
+    "2026-12-20-fictional-stores.sql",
+    "be323aac4f2a4d1c6a7140a6d7ae54bd7fc9361e36d90d24208a44202df1576d",
+    "fixture"
   ]
 ]

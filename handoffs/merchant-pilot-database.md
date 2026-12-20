@@ -14,12 +14,22 @@ Compose. Keep the original credential for a reused volume. Set
 
 ```powershell
 docker compose -f compose.merchant-pilot.yaml up -d --wait database
-node tools/merchant-pilot-db.mjs
+node tools/merchant-pilot-db.mjs --initialize
 ```
 
-The target is `souqak_merchant_pilot` at `127.0.0.1:55433` with named volume
-`souqak-merchant-pilot-postgres17`. For a disposable native cluster, set
-`SOUQAK_PILOT_PORT` to the assigned loopback port. The CLI uses
+Use `--initialize` once on an empty, dedicated pilot database. Run
+`node tools/merchant-pilot-db.mjs` for upgrades and subsequent checks.
+A database without pilot history requires explicit initialization and the
+runner checks for unexpected schemas, public objects and extensions before
+setting up roles or grants.
+
+The default target is `souqak_merchant_pilot` at `127.0.0.1:55433` with volume
+`souqak-merchant-pilot-postgres17`, including volumes created by the previous
+runner. For each additional copy, choose a unique Compose project with `-p`
+and set `SOUQAK_PILOT_PORT` in the shell running both Compose and the CLI.
+Compose names the volume after that project. Use the same `-p` for subsequent
+Compose commands. For a disposable native cluster, set `SOUQAK_PILOT_PORT` to the
+assigned loopback port. The CLI uses
 `sq_pilot_admin`; a private `PGPASSFILE` can supply its credential for an
 already initialized cluster. Stop the service with
 `docker compose -f compose.merchant-pilot.yaml stop database` to retain the
@@ -35,8 +45,10 @@ The sandbox checks assume these identities in a disposable admin session.
 
 The runner confirms the ordered LF-normalized checksums, serializes bootstrap
 with a transaction-level lock, validates that history is a matching prefix,
-and applies pending SQL and history together. Running it again preserves
-team and stock revisions. The fixture produces `pilot-cedar` and
+and applies pending SQL and history together. Append new migrations to
+`db/pilot/migrations.json` after the existing entries so the fixture retains
+its recorded position. Running the tool again preserves team and stock
+revisions. The fixture produces `pilot-cedar` and
 `pilot-dune`, each with one distinct owner and stocked product. Both published
 products are intentionally visible through the public catalog view.
 
@@ -48,7 +60,7 @@ additional draft migration are outside this pilot scope.
 
 ## Verification
 
-Run `node --test tests/merchant-pilot-db.mjs` with
+Run `node --test tests/merchant-pilot-db.mjs` with Docker Compose installed and
 `SOUQAK_PILOT_PG_BIN` pointing to PostgreSQL 17's server and client binaries.
 The test starts its own loopback server with a disposable data directory.
 Native PostgreSQL 17.12 exercised fresh bootstrap, two concurrent bootstrap
@@ -63,6 +75,14 @@ production build passed in a clean copy with locally installed dependencies.
 Compose configuration validation passed. The Docker engine was unavailable for
 a container launch, so volume persistence across Compose shutdown and restart
 remains unverified. Hosted operation and application startup remain unverified.
+
+The PR #17 follow-up passed the Compose configuration check for two projects
+with distinct volumes and loopback ports, plus the existing default volume
+name. Native PostgreSQL 17.12 refused implicit first-time initialization and
+refused explicit initialization on an occupied database before changing
+privileges. After a native stop and restart, an appended migration ran once
+at position 16. It preserved the fixture at position 15 and the edited team
+and stock state. The rerun and altered-history checks also passed.
 
 ## Hosted acceptance
 
