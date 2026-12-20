@@ -97,7 +97,7 @@ function loopbackOrigin(value: string) {
 
 async function select(
   merchant: Merchant,
-  productId: string,
+  productId: string | null,
   expectedStatus = 204,
 ) {
   const control = loopbackOrigin(required("SOUQAK_VEN054_CONTROL_ORIGIN"));
@@ -113,7 +113,7 @@ async function select(
   });
   expect(
     response.status,
-    "fixture selection for " + merchant + "/" + productId,
+    "fixture selection for " + merchant + "/" + (productId ?? "clear"),
   ).toBe(expectedStatus);
 }
 
@@ -122,6 +122,7 @@ async function readStock(
   origin: string,
   action: () => Promise<unknown>,
   expected: PublishedStock | 403 | 404,
+  session: { name: string; pair: string } | null,
 ) {
   const [response] = await Promise.all([
     page.waitForResponse((response) => {
@@ -135,9 +136,19 @@ async function readStock(
     action(),
   ]);
   expect(response.url()).toBe(origin + inventoryPath);
-  expect(response.request().headers()["x-session-instance"] === undefined).toBe(
-    true,
-  );
+  const request = response.request();
+  expect((await request.headerValue("x-session-instance")) === null).toBe(true);
+  const cookies = ((await request.headerValue("cookie")) ?? "")
+    .split(";")
+    .map((pair) => pair.trim());
+  for (const name of [cookieName, demoCookieName(origin)]) {
+    const matches = cookies.filter((pair) => pair.startsWith(name + "="));
+    const correct =
+      session?.name === name
+        ? matches.length === 1 && matches[0] === session.pair
+        : matches.length === 0;
+    expect(correct, "inventory GET cookie check for " + name).toBe(true);
+  }
   expect(await response.headerValue("cache-control")).toBe("no-store");
   const hasInstance = Boolean(await response.headerValue("x-session-instance"));
   if (typeof expected === "number") {
@@ -153,6 +164,10 @@ async function readStock(
     onHand: expected.onHand,
     revision: expected.revision,
   });
+}
+
+function demoCookieName(origin: string) {
+  return "souqak-dashboard-preview-" + new URL(origin).port;
 }
 
 async function openPage(page: Page, origin: string, lang: Locale) {
@@ -226,12 +241,14 @@ for (const lang of ["ar", "en"] as const) {
       baseURL,
     }, info) => {
       const origin = loopbackOrigin(baseURL ?? "");
+      const value = required(
+        "SOUQAK_VEN054_" + merchant.toUpperCase() + "_SESSION",
+      );
+      const session = { name: cookieName, pair: cookieName + "=" + value };
       await context.addCookies([
         {
           name: cookieName,
-          value: required(
-            "SOUQAK_VEN054_" + merchant.toUpperCase() + "_SESSION",
-          ),
+          value,
           url: origin + "/",
           httpOnly: true,
           sameSite: "Strict",
@@ -239,9 +256,13 @@ for (const lang of ["ar", "en"] as const) {
       ]);
       const fixture = merchants[merchant];
       const open = () => openPage(page, origin, lang);
+      const reopen = () =>
+        page
+          .getByRole("button", { name: copy[lang].reopen, exact: true })
+          .click();
       for (const stock of fixture.published) {
         await select(merchant, stock.id);
-        await readStock(page, origin, open, stock);
+        await readStock(page, origin, open, stock, session);
         await showStock(page, lang, stock);
         if (stock.onHand === 0 || stock.onHand === null) {
           const state = stock.onHand === 0 ? "zero" : "unknown";
@@ -253,21 +274,34 @@ for (const lang of ["ar", "en"] as const) {
       }
       for (const state of ["draft", "missing"]) {
         await select(merchant, merchant + "-" + state);
-        await readStock(page, origin, open, 404);
+        await readStock(page, origin, open, 404, session);
         await showFailure(page, lang, "unavailable");
       }
+      const documentHandle = await page.evaluateHandle(() => document);
+      await select(merchant, null);
+      await readStock(page, origin, reopen, 403, session);
+      await showFailure(page, lang, "denied");
+      expect(
+        await page.evaluate(
+          (original) => original === document,
+          documentHandle,
+        ),
+      ).toBe(true);
+
       const [positive] = fixture.published;
       await select(merchant, positive.id);
-      await readStock(
-        page,
-        origin,
-        () => page.getByRole("button", { name: copy[lang].reopen }).click(),
-        positive,
-      );
+      await readStock(page, origin, reopen, positive, session);
       await showStock(page, lang, positive);
+      expect(
+        await page.evaluate(
+          (original) => original === document,
+          documentHandle,
+        ),
+      ).toBe(true);
+      await documentHandle.dispose();
 
       await select(merchant, fixture.foreign, 403);
-      await readStock(page, origin, open, 403);
+      await readStock(page, origin, open, 403, session);
       await showFailure(page, lang, "denied");
     });
   }
@@ -278,6 +312,7 @@ for (const lang of ["ar", "en"] as const) {
       baseURL,
     }) => {
       const origin = loopbackOrigin(baseURL ?? "");
+      let demoSession = null;
       if (session === "dashboard demo") {
         const demo = await page.request.post(
           origin + "/api/dashboard/session",
@@ -287,9 +322,23 @@ for (const lang of ["ar", "en"] as const) {
           },
         );
         expect(demo.status()).toBe(204);
-        expect(Boolean(demo.headers()["set-cookie"])).toBe(true);
+        const name = demoCookieName(origin);
+        const pair = demo.headers()["set-cookie"]?.split(";", 1)[0];
+        expect(
+          Boolean(
+            pair?.startsWith(name + "=") && pair.length > name.length + 1,
+          ),
+          "dashboard bootstrap issued its loopback session cookie",
+        ).toBe(true);
+        demoSession = { name, pair: pair ?? "" };
       }
-      await readStock(page, origin, () => openPage(page, origin, lang), 403);
+      await readStock(
+        page,
+        origin,
+        () => openPage(page, origin, lang),
+        403,
+        demoSession,
+      );
       await showFailure(page, lang, "denied");
     });
   }
