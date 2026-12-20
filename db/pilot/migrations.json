@@ -67,5 +67,13 @@
   [
     "2026-12-21-appearance-publish.sql",
     "f5b5a37fb50b971a054e8fff01354b4b07481364d652df0a3dbf7fc7f004086c"
+  ],
+  [
+    "2026-12-21-supplier-order-activity.sql",
+    "b38a255e0f3b8be33f9fac2578b3c555d37be3df3dca1c72aa68acdc125910e5"
+  ],
+  [
+    "2026-12-21-synthetic-checkout.sql",
+    "f82abcd76e88869a88355043ff35e806d4a7974ecd7b0433645aa2c278d64bb4"
   ]
 ]
