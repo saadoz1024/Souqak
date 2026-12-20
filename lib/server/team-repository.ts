@@ -62,11 +62,11 @@ export function createTeamRepository(pool: Pool, auth: SessionResolver, merchant
     });
   }
 
-  async function write(expected: string, apply: (team: Engine["team"]) => boolean) {
+  async function write(apply: (team: Engine["team"]) => boolean, expected?: { revision: string }) {
     let delivery: (() => boolean) | undefined;
     const committed = await transaction(async client => {
       const { revision, stored } = await load(client, true);
-      if (revision !== expected) return false;
+      if (expected && revision !== expected.revision) return false;
       const engine = teamEngine(auth, merchantId, [], clock, (id, proof) => {
         delivery = () => deliver(id, proof);
         return true;
@@ -93,14 +93,17 @@ export function createTeamRepository(pool: Pool, auth: SessionResolver, merchant
   return {
     initialize, read,
     invite: (revision: string, ...args: Parameters<Engine["team"]["invite"]>) =>
-      write(revision, team => team.invite(...args)),
+      write(team => team.invite(...args), { revision }),
     accept: (revision: string, ...args: Parameters<Engine["team"]["accept"]>) =>
-      write(revision, team => team.accept(...args)),
+      write(team => team.accept(...args), { revision }),
+    // The proof is consumed against the latest locked state. Recipients have no team revision.
+    acceptInvitation: (...args: Parameters<Engine["team"]["accept"]>) =>
+      write(team => team.accept(...args)),
     cancel: (revision: string, ...args: Parameters<Engine["team"]["cancel"]>) =>
-      write(revision, team => team.cancel(...args)),
+      write(team => team.cancel(...args), { revision }),
     change: (revision: string, ...args: Parameters<Engine["team"]["change"]>) =>
-      write(revision, team => team.change(...args)),
+      write(team => team.change(...args), { revision }),
     remove: (revision: string, ...args: Parameters<Engine["team"]["remove"]>) =>
-      write(revision, team => team.remove(...args)),
+      write(team => team.remove(...args), { revision }),
   };
 }

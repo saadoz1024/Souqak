@@ -14,6 +14,7 @@ const groups = {
   integration: () => [
     "tests/basket-price-inventory.mjs",
     "tests/inventory.mjs",
+    "tests/merchant-handover.mjs",
     "tests/shopper-basket.mjs",
     "tests/stock-reservation.mjs",
   ],
