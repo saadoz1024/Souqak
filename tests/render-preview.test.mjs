@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { request } from "node:http";
 import { test } from "node:test";
 import { guardedServer, previewConfig } from "../tools/render-preview.mjs";
+import { hostingerPreviewConfig } from "../tools/hostinger-preview.mjs";
 
 const host = "sample-preview.onrender.com";
 const origin = "https://" + host;
@@ -52,6 +53,38 @@ test("an unsafe launch exits before starting Next and never logs credentials", (
   for (const value of [secret, authorization]) {
     assert.ok(!result.stdout.includes(value) && !result.stderr.includes(value));
   }
+});
+
+test("Hostinger requires an explicit HTTPS DNS origin and production-only configuration", () => {
+  const origin = "https://sample-preview.example.com";
+  const config = {
+    SOUQAK_PREVIEW_MODE: "hostinger", SOUQAK_PREVIEW_ORIGIN: origin, SOUQAK_PREVIEW_PASSWORD: secret,
+  };
+  const accepted = hostingerPreviewConfig(config);
+  assert.equal(accepted.origin, origin);
+  assert.equal(accepted.host, "sample-preview.example.com");
+  assert.equal(accepted.port, 3180);
+  assert.ok(accepted.accepts(authorization));
+  assert.ok(!JSON.stringify(accepted).includes(secret));
+  assert.throws(() => previewConfig(config), /configuration/);
+  assert.throws(() => hostingerPreviewConfig(env), /configuration/);
+  for (const patch of [
+    ...Object.keys(config).map(name => ({ [name]: undefined })),
+    { NODE_ENV: "development" }, { RENDER: "true" }, { RENDER_EXTERNAL_HOSTNAME: host },
+    { SOUQAK_DASHBOARD_ORIGIN: origin }, { NEXT_PUBLIC_OTHER: secret },
+    ...["http://preview.example.com", "https://127.0.0.1", "https://localhost", "https://*.example.com",
+      "https://PREVIEW.example.com", origin + ".", origin + "/", origin + ":443", origin + "?a",
+      origin + "#fragment", origin + "\n", "https://user@preview.example.com", "render-external",
+      "https://" + host].map(value => ({ SOUQAK_PREVIEW_ORIGIN: value })),
+  ]) {
+    assert.throws(() => hostingerPreviewConfig({ ...config, ...patch }), /configuration/);
+  }
+  const result = spawnSync(process.execPath, ["tools/hostinger-preview.mjs"], {
+    env: { ...config, SOUQAK_PREVIEW_ORIGIN: origin + "/" }, encoding: "utf8", timeout: 5000,
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Private preview startup failed/);
+  assert.ok(!result.stdout.includes(secret) && !result.stderr.includes(secret));
 });
 
 async function localGate(t) {

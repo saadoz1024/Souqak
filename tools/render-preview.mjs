@@ -12,15 +12,22 @@ function verifier(expected) {
 export function previewConfig(env) {
   const host = env.RENDER_EXTERNAL_HOSTNAME;
   const origin = "https://" + host;
-  const password = env.SOUQAK_PREVIEW_PASSWORD;
   const port = Number(env.PORT);
   if (env.RENDER !== "true" || env.RENDER_SERVICE_TYPE !== "web" ||
-      env.SOUQAK_PREVIEW_MODE !== "render-free" || env.SOUQAK_DASHBOARD_ORIGIN !== undefined ||
-      (env.NODE_ENV !== undefined && env.NODE_ENV !== "production") ||
+      env.SOUQAK_PREVIEW_MODE !== "render-free" ||
       !host || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.onrender\.com$/.test(host) ||
       env.RENDER_EXTERNAL_URL !== origin ||
       !["render-external", origin].includes(env.SOUQAK_PREVIEW_ORIGIN) ||
-      !/^[1-9]\d{0,4}$/.test(env.PORT) || port > 65535 || [18012, 18013, 19099].includes(port) ||
+      !/^[1-9]\d{0,4}$/.test(env.PORT) || port > 65535 || [18012, 18013, 19099].includes(port)) {
+    throw new Error("Invalid preview configuration");
+  }
+  return protectedPreviewConfig(env, host, origin, port);
+}
+
+export function protectedPreviewConfig(env, host, origin, port) {
+  const password = env.SOUQAK_PREVIEW_PASSWORD;
+  if (env.SOUQAK_DASHBOARD_ORIGIN !== undefined ||
+      (env.NODE_ENV !== undefined && env.NODE_ENV !== "production") ||
       !password || !/^[a-zA-Z0-9_-]{43}$/.test(password) || new Set(password).size < 12 ||
       Buffer.from(password, "base64url").toString("base64url") !== password ||
       Object.entries(env).some(([name, value]) => name.startsWith("NEXT_PUBLIC_") &&
@@ -92,8 +99,7 @@ export function guardedServer(config, handle) {
 }
 
 // The only external listener is the gate. Next runs in the same process.
-export async function preparePreview() {
-  const config = previewConfig(process.env);
+export async function preparePreview(config = previewConfig(process.env)) {
   delete process.env.SOUQAK_PREVIEW_PASSWORD;
   process.env.NODE_ENV = "production";
   Object.defineProperty(globalThis, "souqakGatedOrigin", { value: config.origin });
@@ -103,16 +109,18 @@ export async function preparePreview() {
   return { server: guardedServer(config, app.getRequestHandler()), port: config.port };
 }
 
-if (import.meta.main) {
+export async function startPreview(configure, bind) {
   const fail = () => {
     console.error("Private preview startup failed. Check the build and staging configuration.");
     process.exit(1);
   };
   try {
-    const { server, port } = await preparePreview();
+    const { server, port } = await preparePreview(configure(process.env));
     server.on("error", fail);
-    server.listen(port, "0.0.0.0");
+    server.listen(port, bind);
   } catch {
     fail();
   }
 }
+
+if (import.meta.main) await startPreview(previewConfig, "0.0.0.0");

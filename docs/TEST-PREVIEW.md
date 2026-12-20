@@ -17,6 +17,7 @@ node --test tests/*.test.ts tests/*.test.mjs
 node --test .claude/skills/track-board/scripts/build.test.js
 npm.cmd run build
 node tests/render-production.mjs
+node tests/render-production.mjs hostinger
 ```
 
 ### Run desktop, then phone
@@ -56,6 +57,8 @@ npm.cmd run test:browser -- --project=phone --workers=1 --output=test-results/ph
 When phone finishes, stop only your own app process with Ctrl+C in shell A. Keep both result folders for review.
 
 ## Render Free web service
+
+For the separate self-hosted environment, see [protected Hostinger staging](HOSTINGER-STAGING.md).
 
 The original initial setup below used manual deployments. On 15 December the owner approved automated updates on the dedicated staging branch. For the existing service, promote only screened, tested and approved changes from main. Keep automatic PR previews disabled.
 
