@@ -47,6 +47,11 @@ export function createDashboardFixture(draft: Entry) {
       }
       return execute(data, session, command);
     },
+    supplierPreviewIdentity() {
+      const home = readDemo(session, demoMemberships, demoData, { action: "supplier.home.read" }, false);
+      if (!home || !("area" in home) || home.area !== "supplier") return null;
+      return Object.freeze({ accountId: session.userId, merchantId: session.merchantId });
+    },
     products: () => publicCatalog(data.products),
   });
 }
