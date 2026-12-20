@@ -1,7 +1,8 @@
 # Merchant pilot database
 
 Database owns `compose.merchant-pilot.yaml`, `db/pilot/`,
-`tools/merchant-pilot-db.mjs`, and `tests/merchant-pilot-db.mjs` on
+`tools/merchant-pilot-db.mjs`, `tools/merchant-pilot-start.mjs`, and
+`tests/merchant-pilot-db.mjs` on
 `database/merchant-pilot`. Backend owns identity, sessions and application
 startup. The review base is `2da4fd50332d9a7f132a7b4746c772b0c28cadbf`.
 
@@ -13,22 +14,26 @@ Compose. Keep the original credential for a reused volume. Set
 `SOUQAK_PILOT_PG_BIN` to the bin directory if `psql` is outside PATH.
 
 ```powershell
-docker compose -f compose.merchant-pilot.yaml up -d --wait database
+node tools/merchant-pilot-start.mjs
 node tools/merchant-pilot-db.mjs --initialize
 ```
 
 Use `--initialize` once on an empty, dedicated pilot database. Run
 `node tools/merchant-pilot-db.mjs` for upgrades and subsequent checks.
 A database without pilot history requires explicit initialization and the
-runner checks for unexpected schemas, public objects and extensions before
+runner checks for unexpected schemas, public objects, extensions and large objects before
 setting up roles or grants.
 
 The default target is `souqak_merchant_pilot` at `127.0.0.1:55433` with volume
-`souqak-merchant-pilot-postgres17`, including volumes created by the previous
-runner. For each additional copy, choose a unique Compose project with `-p`
-and set `SOUQAK_PILOT_PORT` in the shell running both Compose and the CLI.
-Compose names the volume after that project. Use the same `-p` for subsequent
-Compose commands. For a disposable native cluster, set `SOUQAK_PILOT_PORT` to the
+`souqak-merchant-pilot-postgres17`. Always start with the Node command above.
+It verifies the volume's Compose project and `pilot_data` labels before starting
+PostgreSQL. Existing volumes with matching labels keep their data and original
+credential. Startup stops on missing or mismatched labels. A legacy custom
+project that used the fixed default volume name must keep its original Compose
+project and volume together. To start a separate pilot, choose a fresh project
+with `node tools/merchant-pilot-start.mjs -p PROJECT` and set `SOUQAK_PILOT_PORT`
+to an unused port in the shell running both startup and bootstrap. Use the same
+`-p` for subsequent Compose commands. For a disposable native cluster, set `SOUQAK_PILOT_PORT` to the
 assigned loopback port. The CLI uses
 `sq_pilot_admin`; a private `PGPASSFILE` can supply its credential for an
 already initialized cluster. Stop the service with
@@ -83,6 +88,14 @@ refused explicit initialization on an occupied database before changing
 privileges. After a native stop and restart, an appended migration ran once
 at position 16. It preserved the fixture at position 15 and the edited team
 and stock state. The rerun and altered-history checks also passed.
+
+The startup regression uses fake Docker calls to verify that foreign, missing,
+or mismatched ownership labels prevent Compose startup. New volumes and
+existing volumes with matching labels proceed. On native PostgreSQL 17.12,
+a database with only an empty large object now rejects initialization. The
+object and privileges are preserved, and no pilot owner or history is created.
+The same run passed concurrent fresh bootstrap and the restart and upgrade
+checks. The Docker Desktop Linux engine was unavailable for a container check.
 
 ## Hosted acceptance
 

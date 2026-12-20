@@ -65,6 +65,8 @@ BEGIN
         WHERE refclassid = 'pg_namespace'::regclass AND refobjid = 'public'::regnamespace
     ) OR EXISTS (
         SELECT FROM pg_extension WHERE extname <> 'plpgsql'
+    ) OR EXISTS (
+        SELECT FROM pg_largeobject_metadata
     ) THEN
         RAISE EXCEPTION 'Pilot initialization requires an empty database';
     END IF;

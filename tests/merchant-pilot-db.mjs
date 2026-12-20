@@ -10,6 +10,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { startPilot } from "../tools/merchant-pilot-start.mjs";
 
 const runAsync = promisify(execFile);
 const runner = fileURLToPath(new URL("../tools/merchant-pilot-db.mjs", import.meta.url));
@@ -36,6 +37,42 @@ test("Compose projects use distinct pilot volumes and loopback ports", () => {
   const defaultProject = config([], "");
   assert.equal(defaultProject.volumes.pilot_data.name, "souqak-merchant-pilot-postgres17");
   assert.equal(defaultProject.services.database.ports[0].published, "55433");
+});
+
+test("pilot startup checks volume ownership before Compose up", () => {
+  const project = "pilot-ownership-test";
+  const volume = `${project}-postgres17`;
+  const expected = { "com.docker.compose.project": project, "com.docker.compose.volume": "pilot_data" };
+  for (const [labels, shouldStart] of [
+    [undefined, true],
+    [expected, true],
+    [{ ...expected, "com.docker.compose.project": "pilot-legacy-test" }, false],
+    [{ ...expected, "com.docker.compose.volume": "unrelated" }, false],
+    [null, false],
+  ]) {
+    const calls = [];
+    const fakeDocker = args => {
+      calls.push(args);
+      if (args.includes("config")) {
+        return JSON.stringify({ name: project, volumes: { pilot_data: { name: volume } } });
+      }
+      if (args[1] === "inspect") {
+        const createdLabels = Object.fromEntries([calls[1][3], calls[1][5]].map(label => label.split("=")));
+        return JSON.stringify([{ Labels: labels === undefined ? createdLabels : labels }]);
+      }
+    };
+    const start = () => startPilot(["-p", project], fakeDocker);
+    if (shouldStart) start();
+    else assert.throws(start, /does not belong to Compose project/);
+    assert.deepEqual(calls[0].slice(3), ["-p", project, "config", "--format", "json"]);
+    assert.deepEqual(calls[1], ["volume", "create", "--label", `com.docker.compose.project=${project}`,
+      "--label", "com.docker.compose.volume=pilot_data", volume]);
+    assert.deepEqual(calls[2], ["volume", "inspect", volume]);
+    if (shouldStart) {
+      assert.deepEqual(calls[3].slice(3), ["-p", project, "up", "-d", "--wait", "database"]);
+    }
+    assert.equal(calls.length, shouldStart ? 4 : 3);
+  }
 });
 
 test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_000 }, async t => {
@@ -110,6 +147,12 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(sql(`SELECT to_regclass('public.unrelated') IS NOT NULL,
     to_regclass('pilot_bootstrap.history') IS NULL, to_regrole('sq_pilot_owner') IS NULL`), "t|t|t");
   sql("DROP TABLE public.unrelated");
+  const largeObject = sql("SELECT lo_create(0)");
+  await assert.rejects(bootstrap(runner, "--initialize"), /requires an empty database/);
+  assert.equal(privileges(), originalPrivileges);
+  assert.equal(sql(`SELECT EXISTS (SELECT FROM pg_largeobject_metadata WHERE oid = ${largeObject}),
+    to_regclass('pilot_bootstrap.history') IS NULL, to_regrole('sq_pilot_owner') IS NULL`), "t|t|t");
+  sql(`SELECT lo_unlink(${largeObject})`);
   await Promise.all([bootstrap(runner, "--initialize"), bootstrap(runner, "--initialize")]);
   assert.equal(sql("SELECT count(*) FROM pilot_bootstrap.history"), "15");
   assert.equal(sql("SELECT count(*) FROM team_private.state"), "2");
