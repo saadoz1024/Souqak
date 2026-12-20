@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -14,32 +14,134 @@ import { createAuth } from "../lib/server/auth.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { preparePreview, protectedPreviewConfig } from "../tools/render-preview.mjs";
 
+const loopback = "127.0.0.1";
+
+async function within(label, milliseconds, work) {
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " timed out")), milliseconds);
+    });
+    return await Promise.race([deadline, Promise.resolve().then(work)]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function closeServer(server) {
+  const closed = new Promise((resolve, reject) => {
+    server.close(error => error ? reject(error) : resolve());
+  });
+  server.closeAllConnections?.();
+  await within("Loopback server close", 5000, () => closed);
+}
+
+async function assertPortReleased(port) {
+  const probe = createServer();
+  const listening = once(probe, "listening");
+  probe.listen({ host: loopback, port, exclusive: true });
+  try {
+    await within("Loopback port release", 5000, () => listening);
+  } finally {
+    if (probe.listening) await closeServer(probe);
+  }
+}
+
+function running(child) {
+  return child?.pid && child.exitCode === null && child.signalCode === null;
+}
+
+function trackExit(child) {
+  const exited = once(child, "exit");
+  void exited.catch(() => {});
+  return exited;
+}
+
 async function openDatabase(t) {
   const bin = process.env.SOUQAK_HANDOVER_TEST_PG_BIN;
   assert.ok(bin, "Set SOUQAK_HANDOVER_TEST_PG_BIN to the PostgreSQL 17 bin directory");
   const { Pool } = await import("pg");
-  const root = await mkdtemp(join(tmpdir(), "souqak-handover-http-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "souqak-handover-http-"));
+  const identity = await lstat(root);
   const data = join(root, "data");
   const executable = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
-  const run = (name, args) => execFileSync(executable(name), args, { timeout: 30_000, stdio: "ignore" });
+  const run = (name, args, timeout = 30_000) =>
+    execFileSync(executable(name), args, { timeout, killSignal: "SIGKILL", stdio: "ignore" });
   const password = randomBytes(32).toString("hex");
   const passwordFile = join(root, "fixture-password");
   const user = "fixture_bootstrap";
-  let postgres, exit, admin, pool, log;
+  let postgres, exit, admin, pool, log, port;
+  async function assertScratchIdentity() {
+    const current = await lstat(root);
+    assert.ok(current.isDirectory() && current.dev === identity.dev && current.ino === identity.ino,
+      "PostgreSQL scratch directory identity changed");
+  }
+  async function stopOwnedPostgres(mode) {
+    await within("PostgreSQL stop ownership check", 5000, async () => {
+      await assertScratchIdentity();
+      assert.equal(relative(data, await realpath(data)), "", "PostgreSQL data directory was redirected");
+      const [pid, directory] = (await readFile(join(data, "postmaster.pid"), "utf8")).split(/\r?\n/);
+      assert.equal(Number(pid), postgres.pid, "PostgreSQL PID file does not match the owned child");
+      assert.equal(relative(data, directory), "", "PostgreSQL PID file belongs to a different cluster");
+    });
+    if (running(postgres)) run("pg_ctl", ["-D", data, "-m", mode, "-w", "-t", "5", "stop"], 8000);
+  }
   async function stopPostgres() {
-    if (postgres?.pid && postgres.exitCode === null && postgres.signalCode === null) {
-      run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
-      await exit;
+    if (!postgres?.pid) return;
+    try {
+      if (running(postgres)) {
+        try {
+          await stopOwnedPostgres("fast");
+          await within("Owned PostgreSQL exit", 5000, () => exit);
+        } catch (error) {
+          try {
+            if (running(postgres)) await stopOwnedPostgres("immediate");
+          } finally {
+            await within("Owned PostgreSQL exit after fallback", 5000, () => exit);
+          }
+          throw error;
+        }
+      }
+      await within("Owned PostgreSQL exit", 5000, () => exit);
+    } finally {
+      postgres.unref();
     }
+  }
+  async function closePools() {
+    const results = await Promise.allSettled([
+      within("Handover pool drain", 5000, () => pool?.end()),
+      within("Handover admin pool drain", 5000, () => admin?.end()),
+    ]);
+    pool = admin = undefined;
+    const failures = results.filter(result => result.status === "rejected");
+    if (failures.length) throw new AggregateError(failures.map(result => result.reason), "Handover pool cleanup failed");
+  }
+  async function assertDatabaseReleased() {
+    if (!postgres?.pid) return;
+    assert.ok(!running(postgres), "Owned PostgreSQL child is still running");
+    assert.throws(() => process.kill(postgres.pid, 0), { code: "ESRCH" });
+    await within("PostgreSQL PID file removal", 5000, () =>
+      assert.rejects(lstat(join(data, "postmaster.pid")), { code: "ENOENT" }));
+    await assertPortReleased(port);
   }
   t.after(async () => {
     try {
-      await pool?.end();
-      await admin?.end();
-      await stopPostgres();
-    } finally {
-      await log?.close();
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      try {
+        await closePools();
+      } finally {
+        try {
+          await stopPostgres();
+        } finally {
+          await within("PostgreSQL log close", 5000, () => log?.close());
+          await assertDatabaseReleased();
+          await within("PostgreSQL scratch identity check", 5000, assertScratchIdentity);
+          await within("PostgreSQL scratch removal", 5000, () => rm(root, { recursive: true, maxRetries: 3 }));
+          await assert.rejects(lstat(root), { code: "ENOENT" });
+        }
+      }
+    } catch (error) {
+      throw new Error(`PostgreSQL cleanup failed (PID ${postgres?.pid ?? "unavailable"}, ${loopback}:${port ?? "unassigned"}, scratch ${root})`,
+        { cause: error });
     }
   });
   await writeFile(passwordFile, password + "\n", { mode: 0o600 });
@@ -47,17 +149,17 @@ async function openDatabase(t) {
     "--no-locale", "-E", "UTF8"]);
   await rm(passwordFile);
 
-  const host = "127.0.0.1";
+  const host = loopback;
   const socket = createServer().listen(0, host);
   await once(socket, "listening");
-  const { port } = socket.address();
-  await new Promise(resolve => socket.close(resolve));
+  port = socket.address().port;
+  await closeServer(socket);
   log = await open(join(root, "postgres.log"), "w");
   async function startPostgres() {
     postgres = spawn(executable("postgres"), ["-D", data, "-h", host, "-p", String(port),
       "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
+    exit = trackExit(postgres);
     await once(postgres, "spawn");
-    exit = once(postgres, "exit");
     admin = new Pool({ host, port, user, password, database: "postgres", max: 2,
       connectionTimeoutMillis: 1500, statement_timeout: 5000 });
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -80,11 +182,12 @@ async function openDatabase(t) {
   pool = openPool();
   await pool.query(await readFile(new URL("../db/migrations/2026-12-13-team-state.sql", import.meta.url), "utf8"));
   async function restart() {
-    await pool.end();
-    pool = undefined;
-    await admin.end();
-    admin = undefined;
-    await stopPostgres();
+    try {
+      await closePools();
+    } finally {
+      await stopPostgres();
+    }
+    await assertDatabaseReleased();
     await startPostgres();
     pool = openPool();
     return pool;
@@ -96,17 +199,51 @@ const launcher = "tools/local-handover-preview.mjs";
 
 async function openPreview(env) {
   const child = spawn(process.execPath, [launcher], { env, stdio: ["ignore", "pipe", "inherit"] });
-  const exited = once(child, "exit");
+  const exited = trackExit(child);
+  let port;
   async function stop() {
-    if (child.exitCode === null && child.signalCode === null) child.kill();
-    await exited;
+    try {
+      if (!child.pid) return;
+      if (running(child)) child.kill();
+      try {
+        await within("Owned preview child exit", 5000, () => exited);
+      } catch (error) {
+        if (running(child)) child.kill("SIGKILL");
+        await within("Owned preview child exit after fallback", 5000, () => exited);
+        throw error;
+      } finally {
+        if (!running(child)) {
+          assert.throws(() => process.kill(child.pid, 0), { code: "ESRCH" });
+          if (port) await assertPortReleased(port);
+        }
+      }
+    } catch (error) {
+      throw new Error(`Preview cleanup failed (PID ${child.pid ?? "unavailable"}, ${loopback}:${port ?? "unassigned"})`,
+        { cause: error });
+    } finally {
+      child.stdout.destroy();
+      child.unref();
+    }
   }
   const lines = createInterface({ input: child.stdout });
-  for await (const line of lines) {
-    const port = line.match(/^Local handover preview listening on (\d+)$/)?.[1];
-    if (port) return { port: Number(port), stop };
+  try {
+    await within("Local handover preview startup", 15_000, async () => {
+      for await (const line of lines) {
+        const announced = line.match(/^Local handover preview listening on (\d+)$/)?.[1];
+        if (announced) {
+          port = Number(announced);
+          return;
+        }
+      }
+      assert.fail("Local handover preview exited before listening");
+    });
+    return { port, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  } finally {
+    lines.close();
   }
-  assert.fail("Local handover preview exited before listening");
 }
 
 test("accepts a protected merchant handover and consumes an issued proof once after restart", { timeout: 120_000 }, async t => {
@@ -149,8 +286,14 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   const gatePassword = randomBytes(32).toString("base64url");
   const gate = "Basic " + Buffer.from("owner:" + gatePassword).toString("base64");
   const { server } = await preparePreview(protectedPreviewConfig({ SOUQAK_PREVIEW_PASSWORD: gatePassword }, host, origin, 0));
-  t.after(() => server.listening && new Promise(resolve => server.close(resolve)));
-  server.listen(0, "127.0.0.1");
+  t.after(async () => {
+    if (server.listening) {
+      const { port } = server.address();
+      await closeServer(server);
+      await assertPortReleased(port);
+    }
+  });
+  server.listen(0, loopback);
   await once(server, "listening");
   let port = server.address().port;
   async function request({ session, proof, issue, store = merchantId, authorization = gate,
@@ -161,7 +304,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
     if (bodyToSend !== undefined) Object.assign(headers, {
       origin: requestOrigin, "content-type": issue === undefined ? "text/plain" : "application/json",
     });
-    const req = httpRequest({ hostname: "127.0.0.1", port,
+    const req = httpRequest({ hostname: loopback, port,
       path: `/api/vendor/handover/${store}` + (issue === undefined ? "" : "/invitations"),
       headers, method: bodyToSend === undefined ? "GET" : "POST",
     });
@@ -170,6 +313,9 @@ test("accepts a protected merchant handover and consumes an issued proof once af
     req.end(bodyToSend);
     const [response] = await received;
     const body = Buffer.concat(await Array.fromAsync(response));
+    if (response.statusCode >= 400 && response.statusCode < 500) {
+      assert.equal(body.length, 0, `Expected an empty ${response.statusCode} response body`);
+    }
     return {
       status: response.statusCode,
       headers: new Headers(response.headers),
@@ -192,7 +338,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
     SOUQAK_LOCAL_HANDOVER: JSON.stringify(config),
   };
   for (const invalid of [undefined, { ...config, stores: ["missing-store"] }]) {
-    const result = spawnSync(process.execPath, [launcher], { encoding: "utf8", timeout: 15_000,
+    const result = spawnSync(process.execPath, [launcher], { encoding: "utf8", timeout: 15_000, killSignal: "SIGKILL",
       env: { ...env, SOUQAK_LOCAL_HANDOVER: JSON.stringify(invalid) } });
     assert.equal(result.status, 1);
     assert.equal(result.stdout, "");
@@ -298,6 +444,7 @@ test("accepts a protected merchant handover and consumes an issued proof once af
   assert.equal((await request(accept)).status, 403);
   const consumed = await restartedTeam.read();
   assert.equal(consumed.revision, "5");
+  assert.deepEqual(consumed.audit.slice(0, pending.audit.length), pending.audit);
   const candidateMemberships = consumed.memberships.filter(member => member.userId === candidate.userId);
   assert.equal(candidateMemberships.length, 1);
   assert.deepEqual(candidateMemberships[0].permissions, grant.permissions);
