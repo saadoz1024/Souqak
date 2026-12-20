@@ -8,6 +8,8 @@ import {
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
+import SupplierQuotePreview from "./supplier-quote-preview";
+import { supplierPreviewQuoteId } from "../../lib/supplier-quote-preview-contract";
 import styles from "./supplier-home.module.css";
 
 type Lang = DashboardHomeProps["lang"];
@@ -309,6 +311,9 @@ function ItemDetail({ lang, item, tab, close }: {
         {tab.id === "orders" && item.id === "o1" && <a href="/supplier">{text.openOrder}</a>}
         <small>{text.sample}</small>
       </div>
+      {tab.id === "quotes" && item.id === supplierPreviewQuoteId && (
+        <SupplierQuotePreview key={item.id} lang={lang} quoteId={item.id} />
+      )}
     </Drawer>
   );
 }

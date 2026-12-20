@@ -104,6 +104,17 @@ export function localAppearanceWriteSession(request: Request) {
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
+/** Read the current synthetic supplier selection without creating or extending a session. */
+export function localSupplierPreviewSession(request: Request) {
+  if (process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW !== "1" ||
+      runtime.souqakGatedOrigin || databaseMode() ||
+      request.method !== "POST" || !trustedRequest(request)) return null;
+  const record = lookup(request.headers);
+  if (!record) return null;
+  const identity = record.fixture.supplierPreviewIdentity();
+  return identity ? Object.freeze({ ...identity, instance: record.instance, expires: record.expires }) : null;
+}
+
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
   if (!record) return denied();
   const remaining = record.expires - Date.now();
