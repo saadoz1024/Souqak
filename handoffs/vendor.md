@@ -23,3 +23,9 @@ Backend must supply the merchant-scoped inventory transport and confirm the curr
 - Chrome opened the production build at 1366 × 900 and 390 × 844 in both languages. The fixture exercised loading, invalid input, conflict, refresh with draft preserved, an unconfirmed save, saved zero, reopen, denial, service failure and unset inventory. The suite checked focus, touch targets, horizontal overflow, axe and page errors.
 - With the opt-in off, the preview returned 404. The existing authorized-stock and publication-freshness browser checks also passed. TypeScript, production build, 314 unit tests, four tracker tests and both local production preview smoke runs passed.
 - Gitleaks and manual review found no credentials or customer records in the branch diff. Merchant database writes, physical phones, screen readers and deployed environments were outside the local fixture checks.
+
+## Draft PR follow-up
+
+PR #16 incorporates `2da4fd5` from `main` for the protected handover fixture. Its default-off inventory guard and the separate Backend inventory binding remain in place. Review the GitHub `verify` run for the current draft head, the local inventory and protected handover HTTP results, and the four Arabic and English Chrome fixture cases before handing the draft back to Head.
+
+The archived bilingual captures and 21st.dev links are available for review of the editor. A comparison with the live Vendor Figma file and verification in a dedicated Souqak Chrome profile require access to those sources. Screen acceptance and enabling inventory for merchants remain separate decisions.
