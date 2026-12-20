@@ -1,0 +1,13 @@
+name: souqak-preview
+services:
+  souqak-preview-app:
+    image: ${SOUQAK_IMAGE:?Set the verified preview image reference}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    env_file:
+      - ${SOUQAK_RUNTIME_ENV:?Set the path to the private runtime env file}
+    environment:
+      SOUQAK_PREVIEW_MODE: hostinger
+    ports:
+      - "127.0.0.1:3180:3180"

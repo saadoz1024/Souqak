@@ -3,27 +3,35 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { request } from "node:http";
 import { preparePreview } from "../tools/render-preview.mjs";
+import { hostingerPreviewConfig } from "../tools/hostinger-preview.mjs";
 
-if (process.env.RENDER || process.env.SOUQAK_PREVIEW_PASSWORD || process.env.SOUQAK_DASHBOARD_ORIGIN) {
+if (Object.keys(process.env).some(name => name === "RENDER" || name.startsWith("RENDER_") ||
+    name.startsWith("SOUQAK_PREVIEW_") || name === "SOUQAK_DASHBOARD_ORIGIN")) {
   throw new Error("Run the preview check in a clean local process");
 }
-const host = "sample-preview.onrender.com";
+const hostinger = process.argv[2] === "hostinger";
+const host = hostinger ? "sample-preview.example.com" : "sample-preview.onrender.com";
 const origin = "https://" + host;
 const password = randomBytes(32).toString("base64url");
 const authorization = "Basic " + Buffer.from("owner:" + password).toString("base64");
 Object.assign(process.env, {
-  NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", RENDER: "true", RENDER_SERVICE_TYPE: "web",
-  RENDER_EXTERNAL_HOSTNAME: host, RENDER_EXTERNAL_URL: origin, PORT: "10000",
-  SOUQAK_PREVIEW_MODE: "render-free", SOUQAK_PREVIEW_ORIGIN: "render-external",
+  NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
+  ...(hostinger ? {
+    SOUQAK_PREVIEW_MODE: "hostinger", SOUQAK_PREVIEW_ORIGIN: origin,
+  } : {
+    RENDER: "true", RENDER_SERVICE_TYPE: "web", RENDER_EXTERNAL_HOSTNAME: host,
+    RENDER_EXTERNAL_URL: origin, PORT: "10000", SOUQAK_PREVIEW_MODE: "render-free",
+    SOUQAK_PREVIEW_ORIGIN: "render-external",
+  }),
   SOUQAK_PREVIEW_PASSWORD: password,
 });
-const { server } = await preparePreview();
+const { server } = await preparePreview(hostinger ? hostingerPreviewConfig(process.env) : undefined);
 assert.ok(!process.env.SOUQAK_PREVIEW_PASSWORD);
 
-async function send(path, status, { auth = true, method = "GET", cookie, body, instance, from = origin } = {}) {
-  const headers = { host, "x-forwarded-proto": "https" };
-  if (auth) headers.authorization = authorization;
-  if (method === "POST") headers.origin = from;
+async function send(path, status, { auth = authorization, method = "GET", cookie, body, instance, from = origin } = {}) {
+  const headers = { host, "x-forwarded-host": host, "x-forwarded-proto": "https" };
+  if (auth) headers.authorization = auth;
+  if (method === "POST" && from !== null) headers.origin = from;
   if (cookie) headers.cookie = cookie;
   if (instance) headers["X-Session-Instance"] = instance;
   if (body) headers["content-type"] = "application/json";
@@ -43,7 +51,7 @@ async function send(path, status, { auth = true, method = "GET", cookie, body, i
   assert.equal(result.status, status, method + " " + path + " got " + result.status);
   assert.match(result.headers["cache-control"], /no-store/);
   for (const value of [authorization, password]) assert.ok(!JSON.stringify(result).includes(value));
-  if (!auth) {
+  if (status === 401) {
     assert.match(result.headers["www-authenticate"], /^Basic /);
     assert.ok(!result.text && !result.headers["set-cookie"]);
   }
@@ -66,10 +74,13 @@ try {
     await send(path, 401, { auth: false });
   }
   await send(chunk, 200);
+  await send(chunk, 401, { auth: "Basic invalid" });
   await send("/design/cup.webp", 200);
   await send("/vendor", 200);
   await send(session, 403);
   await send(session, 401, { auth: false, method: "POST" });
+  await send(session, 403, { method: "POST", from: null });
+  await send(session, 403, { method: "POST", from: "http://" + host });
   await send(session, 403, { method: "POST", from: "https://other.invalid" });
   const start = await send(session, 204, { method: "POST" });
   const issued = start.headers["set-cookie"]?.find(value => value.startsWith("__Host-souqak-preview="));

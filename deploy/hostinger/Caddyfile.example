@@ -1,0 +1,6 @@
+https://staging.example.invalid {
+	reverse_proxy 127.0.0.1:3180 {
+		header_up X-Forwarded-Proto {http.request.scheme}
+		header_up X-Forwarded-Host {http.request.host}
+	}
+}
