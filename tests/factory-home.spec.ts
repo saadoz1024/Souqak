@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Response } from "@playwright/test";
 
 async function visit(page: Page, tab = "home") {
   await page.goto(`/factory/home?tab=${tab}`);
@@ -78,4 +78,72 @@ test("factory opens only the known protected request through its own route", asy
   await link.click();
   await expect(page).toHaveURL(/\/factory(?:\?.*)?$/);
   await expect(page.getByRole("dialog").getByText("r1", { exact: true })).toBeVisible();
+});
+
+test("factory keeps the newest period view after an older read for that period is refused", async ({ page }) => {
+  const captured = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (...args) => {
+      const pending = fetch(...args);
+      void pending.then(response => {
+        if (response.status === 404 && new URL(response.url).pathname === "/api/dashboard") {
+          document.documentElement.dataset.factoryRefusalReceived = "true";
+        }
+      }, () => {});
+      return pending;
+    };
+  });
+  let intercepted = false;
+  await page.route("**/api/dashboard", async route => {
+    const command = route.request().postDataJSON();
+    if (intercepted || command.action !== "factory.home.read" || command.period !== "7d") {
+      return route.continue();
+    }
+
+    intercepted = true;
+    captured.resolve();
+    await held.promise;
+    await route.fulfill({ status: 404, headers: { "cache-control": "no-store" }, json: { error: "unavailable" } });
+  });
+
+  function homeResponse(response: Response, period: string, status: number) {
+    if (new URL(response.url()).pathname !== "/api/dashboard" || response.status() !== status) return false;
+    const command = response.request().postDataJSON();
+    return command?.action === "factory.home.read" && command.period === period;
+  }
+
+  const view = page.getByTestId("home-view");
+  const row = page.getByTestId("row-r1");
+  try {
+    await page.goto("/factory/home?tab=requests&period=all");
+    await expect(view).toHaveAttribute("data-period", "all");
+
+    await page.getByTestId("period-7d").click();
+    await expect(view).toHaveCount(0);
+    await captured.promise;
+    const returned = page.waitForResponse(response => homeResponse(response, "all", 200));
+    await page.goBack();
+    expect(await (await returned).finished()).toBeNull();
+    await expect(view).toHaveAttribute("data-period", "all");
+
+    // Use 7d again so a stale update cannot be hidden by the period key.
+    await page.getByTestId("period-7d").click();
+    await expect(view).toHaveAttribute("data-period", "7d");
+    await expect(row).toBeVisible();
+
+    const refusal = page.waitForResponse(response => homeResponse(response, "7d", 404));
+    held.resolve();
+    expect((await refusal).headers()["cache-control"]).toBe("no-store");
+    await expect(page.locator("html")).toHaveAttribute("data-factory-refusal-received", "true");
+    await page.evaluate(() => new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await expect(page.getByTestId("period-7d")).toHaveAttribute("aria-pressed", "true");
+    await expect(view).toHaveAttribute("data-period", "7d");
+    await expect(row).toBeVisible();
+  } finally {
+    held.resolve();
+  }
 });
