@@ -191,6 +191,34 @@ test("native J1/J2 homes, scope, revocation and rollback", async () => {
           }
         }
       }
+      const db = clients.get(a.userId);
+      const clean = async () => assert.deepEqual((await db.query(
+        "SELECT current_setting('souqak.merchant_id',true) AS scope, current_setting('transaction_read_only') AS ro"
+      )).rows, [{ scope: "", ro: "off" }]);
+      const factoryInput = { action: "factory.home.read", period: "7d" };
+      const factoryBefore = await read(a.session, ga, factoryInput);
+      const otherFactoryBefore = await read(b.session, gb, factoryInput);
+      assert.ok(factoryBefore && otherFactoryBefore);
+      try {
+        after = async () => {
+          const { rowCount } = await admin.query(
+            "DELETE FROM dashboard.entitlements WHERE user_id=$1 AND merchant_id='a' AND area='factory' AND tab='requests'",
+            [a.userId]);
+          assert.equal(rowCount, 1);
+        };
+        assert.equal(await read(a.session, ga, factoryInput), null);
+        await clean();
+        after = async () => {};
+        assert.equal(await read(a.session, ga, factoryInput), null);
+        assert.equal(commands.at(-1), "ROLLBACK");
+        await clean();
+        assert.deepEqual(await read(b.session, gb, factoryInput), otherFactoryBefore);
+      } finally {
+        after = async () => {};
+        await admin.query("INSERT INTO dashboard.entitlements VALUES ($1,'a','factory','requests') ON CONFLICT DO NOTHING",
+          [a.userId]);
+      }
+      assert.deepEqual(await read(a.session, ga, factoryInput), factoryBefore);
       const input = { action: "vendor.home.read" };
       const home = () => read(a.session, ga, input);
       assert.equal(await read(a.session, gb, input), null);
@@ -201,10 +229,6 @@ test("native J1/J2 homes, scope, revocation and rollback", async () => {
       wrong = true;
       assert.equal(await home(), null);
       wrong = false;
-      const db = clients.get(a.userId);
-      const clean = async () => assert.deepEqual((await db.query(
-        "SELECT current_setting('souqak.merchant_id',true) AS scope, current_setting('transaction_read_only') AS ro"
-      )).rows, [{ scope: "", ro: "off" }]);
       await clean();
       await admin.query("REVOKE SELECT ON dashboard.activity FROM k2_reader");
       await assert.rejects(home(), { message: "Dashboard unavailable" });
