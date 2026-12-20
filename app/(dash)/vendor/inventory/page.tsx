@@ -2,6 +2,7 @@ import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { VendorInventory } from "../../../../components/dashboards/vendor-inventory";
 import { localInventoryEnabled } from "../../../../lib/server/local-inventory-enabled";
+import { configuredMerchantInventory } from "../../../../lib/server/merchant-inventory";
 
 export const dynamic = "force-dynamic";
 
@@ -17,5 +18,10 @@ export default async function InventoryPage({
     (lang !== "ar" && (await cookies()).get("souqak-lang")?.value === "en")
       ? "en"
       : "ar";
-  return <VendorInventory initialLang={locale} />;
+  return (
+    <VendorInventory
+      initialLang={locale}
+      merchantSession={!!configuredMerchantInventory()}
+    />
+  );
 }
