@@ -129,14 +129,19 @@ export function Storefront({
     dialog.current?.showModal();
   }
   const discountRead = useRef<AbortController | null>(null);
-  async function go(url: string) {
+  async function go(url: string, paginate = false) {
+    const destination = new URL(url, location.href);
+    const pageView = paginate ? { top: 0, focus: "results-title" } : null;
+    const restorePage = () => {
+      if (pageView) setRestore({ ...pageView, key: destination.searchParams.toString() });
+    };
     // Local documents are dynamic. Native history restores the exact search
     // and never resolves a new detail from a previous client projection.
     if (local) {
       discountRead.current?.abort();
       discountRead.current = null;
       const from = new URL(location.href);
-      if (hasOnlyDiscountChange(from, new URL(url, from))) {
+      if (paginate || hasOnlyDiscountChange(from, destination)) {
         const request = new AbortController();
         discountRead.current = request;
         const response = await fetch("/api/catalog", {
@@ -159,11 +164,12 @@ export function Storefront({
           );
           history.scrollRestoration = "manual";
           history.pushState(
-            { discountHistoryView: { top: 0, focus: "main" } },
+            { discountHistoryView: pageView ?? { top: 0, focus: "main" } },
             "",
             url,
           );
           history.scrollRestoration = "manual";
+          restorePage();
           return;
         }
       }
@@ -197,7 +203,8 @@ export function Storefront({
       },
       "",
     );
-    history.pushState(null, "", url);
+    history.pushState(pageView ? { view: pageView } : null, "", url);
+    restorePage();
   }
   useEffect(() => {
     function cancelDiscountRead() {
@@ -545,6 +552,7 @@ export function Storefront({
           <Results
             shop={shop}
             params={params}
+            onPage={(href) => void go(href, true)}
             onClearDiscount={local ? go : undefined}
             {...results}
           />

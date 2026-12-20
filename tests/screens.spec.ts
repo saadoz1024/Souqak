@@ -185,7 +185,59 @@ test("invalid filters and product ids recover and halala boundaries stay inclusi
   await page.goto("/?product=unknown");
   await expect(page.getByTestId("add-cart")).toHaveCount(0);
   await page.locator("main a").click();
-  await expect(page.getByTestId("product-link")).toHaveCount(19);
+  const main = page.getByRole("main");
+  const heading = main.getByRole("heading", { level: 1 });
+  const cards = main.getByTestId("product-link");
+  const nav = main.getByRole("navigation", { name: /^(صفحات النتائج|Result pages)$/ });
+  const nextPage = nav.getByRole("link", { name: /^(التالي|Next)$/ });
+  const previousPage = nav.getByRole("link", { name: /^(السابق|Previous)$/ });
+  const first = [
+    "airpods", "perfume", "chair", "sweater", "goodlands", "hoodie",
+    "vacuum", "dove", "iphone", "watch", "cases", "charger",
+  ];
+  const last = ["ipad", "baby", "dairy", "produce", "frozen", "snacks", "home"];
+  const identities = () => cards.evaluateAll((links) =>
+    links.map((link) => new URL((link as HTMLAnchorElement).href).searchParams.get("product")),
+  );
+
+  await expect(heading).toContainText("(19)");
+  await expect(cards).toHaveCount(12);
+  await expect.poll(identities).toEqual(first);
+  await expect(nav.getByRole("button", { name: /^(السابق|Previous)$/ })).toBeDisabled();
+  await expect(nextPage).toHaveAttribute("href", "?shop=1&page=2");
+  const seenFirst = await identities();
+
+  await nextPage.press("Enter");
+  await expect(page).toHaveURL(/\?shop=1&page=2$/);
+  await expect(heading).toBeFocused();
+  await expect(heading).toContainText("(19)");
+  await expect(cards).toHaveCount(7);
+  await expect.poll(identities).toEqual(last);
+  await expect(previousPage).toHaveAttribute("href", "?shop=1");
+  await expect(nav.getByRole("button", { name: /^(التالي|Next)$/ })).toBeDisabled();
+  const seen = [...seenFirst, ...(await identities())];
+  expect(seen).toEqual([...first, ...last]);
+  expect(new Set(seen).size).toBe(19);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\?shop=1$/);
+  await expect.poll(identities).toEqual(first);
+  await expect(nextPage).toBeFocused();
+  await page.goForward();
+  await expect(page).toHaveURL(/\?shop=1&page=2$/);
+  await expect.poll(identities).toEqual(last);
+  await expect(heading).toBeFocused();
+
+  await openFilters(page);
+  await main.locator('aside input[name="min"]').fill("99");
+  await main.locator("aside form button.primary").click();
+  await expect(page).toHaveURL(/\?min=99$/);
+  await expect(heading).toContainText("(11)");
+  await expect.poll(identities).toEqual([
+    "airpods", "perfume", "chair", "sweater", "hoodie", "vacuum",
+    "iphone", "watch", "cases", "charger", "ipad",
+  ]);
+  await expect(nav).toHaveCount(0);
 });
 
 test("Arabic decimal prices", async ({ page }) => {

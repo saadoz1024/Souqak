@@ -485,6 +485,13 @@
 }
 
 @media (max-width: 680px) {
+  .toolbar .toolbarActions > .sortChoice[role="combobox"],
+  .toolbar .toolbarActions > select.sortChoice {
+    /* Keep the actions width and row breaks steady when Choice enhances. */
+    inline-size: 8rem;
+    flex: 0 1 9rem;
+  }
+
   .grid .card {
     --gutter: 9px;
     --photo-inset: 5px;

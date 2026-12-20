@@ -63,6 +63,8 @@ export function hasOnlyDiscountChange(from: URL, to: URL) {
   const remaining = [from, to].map(({ searchParams }) => {
     const params = new URLSearchParams(searchParams);
     params.delete("discount");
+    // A changed filter resets the page without changing the other criteria.
+    params.delete("page");
     // This marker keeps the results screen open with an otherwise empty query.
     params.delete("shop", "1");
     params.sort();
