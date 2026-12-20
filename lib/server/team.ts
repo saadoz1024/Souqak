@@ -10,7 +10,7 @@ function issueMember(grant: Grant): Member {
 }
 
 type Seed = Grant & { userId: string; merchantId: string };
-type Invitation = { inviter: string; grant: Grant; digest: string; expires: number };
+type Invitation = { inviter: string; grant: Grant; digest: string; expires: number; requiresInvitePermission?: true };
 type Action = "invite" | "accept" | "cancel" | "change" | "remove";
 type Event = { action: Action; merchantId: string; actor: string; target: string; at: number };
 type State = {
@@ -45,6 +45,15 @@ export function teamEngine(auth: SessionResolver, merchantId: string, seeds: rea
   clock: () => number, deliver: (recipient: string, code: string) => boolean, stored?: Snapshot) {
   const row = (userId: string, grant: Grant): Membership =>
     ({ userId, merchantId, active: true, permissions: [...grant.permissions] });
+
+  function canIssue(userId: string, member: Member | undefined) {
+    return !!member && permits({ userId, merchantId }, [row(userId, member)], "vendor.team.invite", merchantId);
+  }
+
+  function coversInvitation(members: State["members"], item: Invitation) {
+    const issuer = members.get(item.inviter);
+    return covers(issuer, item.grant) && (!item.requiresInvitePermission || canIssue(item.inviter, issuer));
+  }
 
   function parse(userId: string, input: unknown): Grant | null {
     if (!input || typeof input !== "object" || Object.getPrototypeOf(input) !== Object.prototype
@@ -106,15 +115,19 @@ export function teamEngine(auth: SessionResolver, merchantId: string, seeds: rea
     }
   }
 
-  function invite(session: string, target: string, input: unknown) {
+  function invite(session: string, target: string, input: unknown, requiresInvitePermission: boolean) {
     return transact(session, "invite", target, ({ members, pending }, { actor, at }) => {
       // J1 account IDs are UUIDs. Only J1 resolution at acceptance proves ownership.
       if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(target)
         || members.has(target) || pending.has(target)) return false;
       const grant = parse(target, input);
-      if (!grant || !covers(members.get(actor), grant)) return false;
+      const issuer = members.get(actor);
+      if (!grant || !covers(issuer, grant) || (requiresInvitePermission && !canIssue(actor, issuer))) return false;
       const code = randomBytes(32).toString("hex");
-      pending.set(target, { inviter: actor, grant, digest: digest(code), expires: at + 3_600_000 });
+      pending.set(target, {
+        inviter: actor, grant, digest: digest(code), expires: at + 3_600_000,
+        ...(requiresInvitePermission ? { requiresInvitePermission: true } : {}),
+      });
       return deliver(target, code) === true;
     });
   }
@@ -123,7 +136,7 @@ export function teamEngine(auth: SessionResolver, merchantId: string, seeds: rea
     return transact(session, "accept", null, ({ members, pending }, { actor }) => {
       const item = pending.get(actor);
       if (!item || members.has(actor) || typeof code !== "string" || !/^[a-f0-9]{64}$/.test(code)
-        || digest(code) !== item.digest || !covers(members.get(item.inviter), item.grant)) return false;
+        || digest(code) !== item.digest || !coversInvitation(members, item)) return false;
       pending.delete(actor);
       members.set(actor, issueMember(item.grant));
       return true;
@@ -151,14 +164,16 @@ export function teamEngine(auth: SessionResolver, merchantId: string, seeds: rea
         members.set(target, issueMember(grant));
       }
       for (const [id, item] of pending) {
-        if (item.inviter === target && !covers(members.get(target), item.grant)) pending.delete(id);
+        if (item.inviter === target && !coversInvitation(members, item)) pending.delete(id);
       }
       return true;
     });
   }
 
   const team = {
-    invite, accept, cancel,
+    invite: (session: string, target: string, input: unknown) => invite(session, target, input, false),
+    issueInvitation: (session: string, target: string, input: unknown) => invite(session, target, input, true),
+    accept, cancel,
     change: (session: string, target: string, input: unknown) => edit(session, target, "change", input),
     remove: (session: string, target: string) => edit(session, target, "remove"),
     memberships: (): Membership[] => Array.from(state.members, ([id, member]) => ({
