@@ -1,33 +1,55 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { access, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import pg from "pg";
 import { createAuth } from "../lib/server/auth.ts";
 import { createActorResolver } from "../lib/server/actor.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { createDashboardService } from "../lib/server/dashboard-service.ts";
 
 async function checked(path, digest) {
-  const sql = await readFile(new URL(path, import.meta.url), "utf8");
+  const sql = (await readFile(new URL(path, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
   assert.equal(createHash("sha256").update(sql).digest("hex"), digest);
   return sql;
 }
 
-async function runServer(bin, host, work) {
+async function runDarwin(pg, work) {
+  const bin = resolve("node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const host = await mkdtemp(resolve("db-"));
+  const socket = join(host, ".s.PGSQL.5432");
   const data = join(host, "data");
+  try {
+    assert.ok(Buffer.byteLength(socket) < 104);
+    execFileSync(join(bin, "initdb"), ["-D", data, "-U", "fixture",
+      "--auth-local=trust", "--auth-host=reject", "--no-locale", "-E", "UTF8"],
+    { env: { LC_ALL: "C" }, timeout: 30000 });
+    await runDarwinServer(pg, bin, host, socket, data, work);
+  } finally {
+    await removeFixture(host, data);
+  }
+}
+
+async function removeFixture(root, data) {
+  await assert.rejects(access(join(data, "postmaster.pid")), { code: "ENOENT" });
+  await rm(root, { recursive: true, maxRetries: 3 });
+}
+
+async function runDarwinServer(pg, bin, host, socket, data, work) {
   const child = spawn(join(bin, "postgres"), [
     "-D", data, "-c", "listen_addresses=", "-k", host, "-p", "5432",
     "-c", "unix_socket_permissions=0700",
   ], { env: { LC_ALL: "C" }, stdio: ["ignore", "ignore", "pipe"] });
   const exited = once(child, "exit");
-  const socket = join(host, ".s.PGSQL.5432");
-  const admin = new pg.Client({ host, port: 5432, database: "postgres", user: "fixture",
-    ssl: false, connectionTimeoutMillis: 3000, query_timeout: 5000 });
+  const connection = { host, port: 5432, database: "postgres", ssl: false };
+  const admin = new pg.Client({ ...connection, user: "fixture",
+    connectionTimeoutMillis: 3000, query_timeout: 5000 });
   try {
     let ready = false;
     child.stderr.on("data", chunk => {
@@ -41,7 +63,7 @@ async function runServer(bin, host, work) {
              current_setting('listen_addresses') AS listen, inet_server_addr() AS addr,
              current_setting('data_directory') AS dir`);
     assert.deepEqual(rows, [{ major: 17, listen: "", addr: null, dir: data }]);
-    await work(admin);
+    await work(admin, connection);
   } finally {
     try {
       await admin.end();
@@ -53,11 +75,80 @@ async function runServer(bin, host, work) {
       } finally {
         clearTimeout(timer);
       }
-      for (const file of [socket, join(data, "postmaster.pid")])
-        await assert.rejects(access(file), { code: "ENOENT" });
+      await assert.rejects(access(socket), { code: "ENOENT" });
       console.log("Verified server exit and socket removal");
     }
   }
+}
+
+async function runWindows(pg, work) {
+  const bin = process.env.SOUQAK_PILOT_PG_BIN;
+  assert.ok(bin && isAbsolute(bin), "Set SOUQAK_PILOT_PG_BIN to an absolute PostgreSQL 17.12 bin directory");
+  const exe = name => join(bin, name + ".exe");
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
+  assert.match(execFileSync(exe("postgres"), ["--version"], { env, encoding: "utf8", timeout: 5000 }),
+    /PostgreSQL\) 17\.12\b/);
+  await access(exe("pg_ctl"));
+  const root = await mkdtemp(join(tmpdir(), "souqak-dashboard-service-"));
+  const data = join(root, "data");
+  const password = randomBytes(32).toString("hex");
+  const passwordFile = join(root, "init-password");
+  const host = "127.0.0.1";
+  try {
+    try {
+      await writeFile(passwordFile, password + "\n", { mode: 0o600 });
+      execFileSync(exe("initdb"), ["-D", data, "-U", "fixture", "--auth=scram-sha-256",
+        "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8"], { env, timeout: 30000 });
+    } finally {
+      await rm(passwordFile, { force: true });
+    }
+    const reservation = createServer().listen(0, host);
+    await once(reservation, "listening");
+    const { port } = reservation.address();
+    await new Promise((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()));
+    const child = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", String(port),
+      "-c", "unix_socket_directories=", "-c", "lc_messages=C"],
+    { env, stdio: ["ignore", "ignore", "pipe"] });
+    let ready = false;
+    child.stderr.setEncoding("utf8");
+    let tail = "";
+    child.stderr.on("data", chunk => {
+      tail += chunk;
+      if (tail.includes("ready to accept connections")) ready = true;
+      tail = tail.slice(-64);
+    });
+    const connection = { host, port, database: "postgres", password, ssl: false };
+    const admin = new pg.Client({ ...connection, user: "fixture",
+      connectionTimeoutMillis: 3000, query_timeout: 5000 });
+    try {
+      await once(child, "spawn");
+      for (let i = 0; !ready && i < 400 && child.exitCode === null; i++) await delay(50);
+      assert.ok(ready, "startup failed");
+      await admin.connect();
+      const { rows } = await admin.query(`
+        SELECT current_setting('listen_addresses') AS listen, inet_server_addr() AS addr,
+               inet_server_port() AS port, current_setting('data_directory') AS dir`);
+      assert.equal(rows[0].listen, host);
+      assert.equal(rows[0].addr, host);
+      assert.equal(rows[0].port, port);
+      assert.equal(resolve(rows[0].dir), data);
+      await work(admin, connection);
+    } finally {
+      try {
+        await admin.end();
+      } finally {
+        if (child.pid && child.exitCode === null && child.signalCode === null) {
+          const exited = once(child, "exit");
+          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "-t", "15", "stop"],
+            { env, timeout: 20000 });
+          assert.deepEqual(await exited, [0, null]);
+        }
+      }
+    }
+  } finally {
+    await removeFixture(root, data);
+  }
+  console.log("Verified Windows PostgreSQL shutdown and fixture removal");
 }
 
 const groups = {
@@ -109,13 +200,12 @@ async function seed(db, first, second) {
 }
 
 test("native J1/J2 homes, scope, revocation and rollback", async () => {
-  const bin = resolve("node_modules/@embedded-postgres/darwin-arm64/native/bin");
-  const host = await mkdtemp(resolve("db-"));
-  assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
-  execFileSync(join(bin, "initdb"), ["-D", join(host, "data"), "-U", "fixture",
-    "--auth-local=trust", "--auth-host=reject", "--no-locale", "-E", "UTF8"],
-    { env: { LC_ALL: "C" }, timeout: 30000 });
-  await runServer(bin, host, async admin => {
+  const windows = process.platform === "win32";
+  const deps = process.env.SOUQAK_DASHBOARD_PG_DEPS;
+  if (windows) assert.ok(deps && isAbsolute(deps), "Set SOUQAK_DASHBOARD_PG_DEPS to a local directory with pg installed");
+  const pg = windows ? createRequire(join(deps, "package.json"))("pg") : (await import("pg")).default;
+  const run = windows ? runWindows : runDarwin;
+  await run(pg, async (admin, connection) => {
     assert.equal((await admin.query("SHOW server_version_num")).rows[0].server_version_num, "170012");
     const clock = () => Date.parse(asOf + "T00:00:00Z");
     let code;
@@ -128,9 +218,13 @@ test("native J1/J2 homes, scope, revocation and rollback", async () => {
     }
     const a = login(), b = login();
     await seed(admin, a.userId, b.userId);
+    if (windows) {
+      await admin.query(`ALTER ROLE k2_a PASSWORD '${connection.password}';
+        ALTER ROLE k2_b PASSWORD '${connection.password}'`);
+    }
     const grant = { permissions: ["vendor.catalog.read"], manage: true, owner: true };
     await admin.query(await file("2026-12-13-team-state"));
-    const pool = new pg.Pool({ host, port: 5432, database: "postgres", user: "fixture", ssl: false, max: 1 });
+    const pool = new pg.Pool({ ...connection, user: "fixture", max: 1 });
     const clients = new Map();
     try {
       const team = createTeamRepository(pool, auth, "a", clock, () => true);
@@ -148,7 +242,7 @@ test("native J1/J2 homes, scope, revocation and rollback", async () => {
       let wrong = false, after = async () => {};
       const commands = [];
       for (const [id, user] of [[a.userId, "k2_a"], [b.userId, "k2_b"]]) {
-        const db = new pg.Client({ host, port: 5432, database: "postgres", user, ssl: false });
+        const db = new pg.Client({ ...connection, user });
         await db.connect();
         clients.set(id, db);
       }
@@ -267,5 +361,4 @@ test("native J1/J2 homes, scope, revocation and rollback", async () => {
       await Promise.all([pool.end(), ...Array.from(clients.values(), db => db.end())]);
     }
   });
-  await rm(host, { recursive: true });
 });
