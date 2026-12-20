@@ -26,14 +26,17 @@ async function openDatabase(t) {
   const passwordFile = join(root, "fixture-password");
   const user = "fixture_bootstrap";
   let postgres, exit, admin, pool, log;
+  async function stopPostgres() {
+    if (postgres?.pid && postgres.exitCode === null && postgres.signalCode === null) {
+      run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
+      await exit;
+    }
+  }
   t.after(async () => {
     try {
       await pool?.end();
       await admin?.end();
-      if (postgres?.pid && postgres.exitCode === null && postgres.signalCode === null) {
-        run("pg_ctl", ["-D", data, "-m", "fast", "-w", "stop"]);
-        await exit;
-      }
+      await stopPostgres();
     } finally {
       await log?.close();
       await rm(root, { recursive: true, force: true, maxRetries: 3 });
@@ -50,31 +53,43 @@ async function openDatabase(t) {
   const { port } = socket.address();
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
-  postgres = spawn(executable("postgres"), ["-D", data, "-h", host, "-p", String(port),
-    "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
-  await once(postgres, "spawn");
-  exit = once(postgres, "exit");
-  admin = new Pool({ host, port, user, password, database: "postgres", max: 2,
-    connectionTimeoutMillis: 1500, statement_timeout: 5000 });
-  let version;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    try {
-      version = (await admin.query("SHOW server_version")).rows[0].server_version;
-      break;
-    } catch (error) {
-      if (postgres.exitCode !== null || attempt === 29) throw error;
-      await delay(150);
+  async function startPostgres() {
+    postgres = spawn(executable("postgres"), ["-D", data, "-h", host, "-p", String(port),
+      "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
+    await once(postgres, "spawn");
+    exit = once(postgres, "exit");
+    admin = new Pool({ host, port, user, password, database: "postgres", max: 2,
+      connectionTimeoutMillis: 1500, statement_timeout: 5000 });
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        const { rows } = await admin.query("SHOW server_version");
+        assert.match(rows[0].server_version, /^17\./);
+        return rows[0].server_version;
+      } catch (error) {
+        if (postgres.exitCode !== null || attempt === 29) throw error;
+        await delay(150);
+      }
     }
   }
-  assert.match(version, /^17\./);
-  t.diagnostic("Isolated PostgreSQL " + version);
+  t.diagnostic("Isolated PostgreSQL " + await startPostgres());
   const dbPassword = randomBytes(32).toString("hex");
   await admin.query(`CREATE ROLE handover_fixture LOGIN PASSWORD '${dbPassword}'`);
   await admin.query("CREATE DATABASE souqak_handover_fixture OWNER handover_fixture");
-  pool = new Pool({ host, port, user: "handover_fixture", password: dbPassword,
+  const openPool = () => new Pool({ host, port, user: "handover_fixture", password: dbPassword,
     database: "souqak_handover_fixture", max: 2, connectionTimeoutMillis: 1500, statement_timeout: 5000 });
+  pool = openPool();
   await pool.query(await readFile(new URL("../db/migrations/2026-12-13-team-state.sql", import.meta.url), "utf8"));
-  return { pool, dbPort: port, dbPassword };
+  async function restart() {
+    await pool.end();
+    pool = undefined;
+    await admin.end();
+    admin = undefined;
+    await stopPostgres();
+    await startPostgres();
+    pool = openPool();
+    return pool;
+  }
+  return { pool, dbPort: port, dbPassword, restart };
 }
 
 const launcher = "tools/local-handover-preview.mjs";
@@ -94,10 +109,10 @@ async function openPreview(env) {
   assert.fail("Local handover preview exited before listening");
 }
 
-test("accepts a protected merchant handover and keeps identity and store state across startup", { timeout: 120_000 }, async t => {
+test("accepts a protected merchant handover and consumes an issued proof once after restart", { timeout: 120_000 }, async t => {
   let preview;
   t.after(() => preview?.stop());
-  const { pool, dbPort, dbPassword } = await openDatabase(t);
+  const { pool, dbPort, dbPassword, restart } = await openDatabase(t);
   let confirmation, invitation;
   const auth = createAuth(Date.now, (_recipient, _purpose, proof) => { confirmation = proof; });
   function signIn(name) {
@@ -209,9 +224,10 @@ test("accepts a protected merchant handover and keeps identity and store state a
   assert.match(view.headers.get("cache-control"), /no-store/);
   assert.deepEqual(view.json(), { merchantId });
   await preview.stop();
-  preview = await openPreview({
+  const issuanceEnv = {
     ...env, SOUQAK_LOCAL_HANDOVER: JSON.stringify({ ...config, issueInvitations: true }),
-  });
+  };
+  preview = await openPreview(issuanceEnv);
   port = preview.port;
   assert.deepEqual((await request({ session: recipient.bearer })).json(), { merchantId });
   assert.equal((await request({ ...submit, store: secondStore })).status, 403);
@@ -251,16 +267,39 @@ test("accepts a protected merchant handover and keeps identity and store state a
     store: secondStore }), 403);
   assert.equal(await status({ session: other.bearer, issue: undefined, proof: candidateProof }), 403);
   const accept = { session: candidate.bearer, proof: candidateProof };
-  assert.equal((await request(accept)).status, 204);
+  const pending = await team.read();
+  assert.equal(pending.revision, "4");
+  assert.equal(pending.memberships.some(member => member.userId === candidate.userId), false);
+  assert.equal(pending.audit.filter(event => event.action === "invite" && event.target === candidate.userId).length, 1);
+
+  await preview.stop();
+  const restartedPool = await restart();
+  const restartedTeam = createTeamRepository(restartedPool, auth, merchantId, Date.now, () => false);
+  assert.deepEqual(await restartedTeam.read(), pending);
+  preview = await openPreview(issuanceEnv);
+  port = preview.port;
+  assert.equal((await request({ session: candidate.bearer })).status, 403);
+  const accepts = await Promise.all([request(accept), request(accept)]);
+  assert.deepEqual(accepts.map(response => response.status).sort(), [204, 403]);
   assert.equal((await request(accept)).status, 403);
+  const consumed = await restartedTeam.read();
+  assert.equal(consumed.revision, "5");
+  const candidateMemberships = consumed.memberships.filter(member => member.userId === candidate.userId);
+  assert.equal(candidateMemberships.length, 1);
+  assert.deepEqual(candidateMemberships[0].permissions, grant.permissions);
+  const acceptanceEvents = consumed.audit.slice(pending.audit.length);
+  assert.equal(acceptanceEvents.length, 1);
+  assert.equal(acceptanceEvents[0].action, "accept");
+  assert.equal(acceptanceEvents[0].actor, candidate.userId);
+  assert.deepEqual((await request({ session: candidate.bearer })).json(), { merchantId });
   assert.equal(await status(), 403);
 
   const revocable = await request({ ...issue, issue: { accountId: recipient.userId, grant } });
   assert.equal(revocable.status, 201);
-  assert.ok(await team.change("6", owner.bearer, manager.userId, { ...grant, manage: true }));
+  assert.ok(await restartedTeam.change("6", owner.bearer, manager.userId, { ...grant, manage: true }));
   assert.equal(await status({ issue: { accountId: recipient.userId, grant } }), 403);
   assert.equal((await request({ session: recipient.bearer, proof: revocable.json().proof })).status, 403);
-  const final = await team.read();
+  const final = await restartedTeam.read();
   assert.equal(final.revision, "7");
   assert.deepEqual(final.memberships.find(member => member.userId === candidate.userId).permissions, grant.permissions);
   assert.equal(final.audit.filter(event => event.action === "invite").length, 3);
