@@ -47,12 +47,41 @@ adapter. The demo identity was denied. The trusted flow loaded and saved
 stock, mapped a stale revision to a conflict, and refused the first product's
 instance after switching products and rotating the actor generation.
 
-The next isolated check is to start the real editor and API together with a
-verified synthetic merchant session and disposable PostgreSQL. Supply the
-editor's instance through a trusted bootstrap instead of the demo session
-endpoint. On each product switch, reselect the merchant in the actor resolver
-and bind the new generation, instance, and merchant-scoped product together.
-Repeat load, save, and stale-instance checks with separate scoped team and
-inventory leases. The current HTTP check exercised the client module, and
-browser composition and a durable launcher still need verification. Pilot
-activation remains a separate owner decision.
+## Local editor rehearsal
+
+Branch `backend/merchant-stock-rehearsal` starts at the PR #18 merge on main
+(`3b426b729b1e31c96805c40f4f3228a75941e4eb`). That merge has the same
+tree as the local rehearsal's original base, `28a92ef`. Replaying the
+rehearsal produced the same tree as the tested commit
+`662e46ef53481fdbcfcc0cdf95178f8737482b98`
+(`afaf8f01398d93d23e53ae3b06d4096d05ae70a5`) before this handoff update.
+The handoff is the sole file that differs from the tested tree, so the
+native run below is reused for the draft review.
+
+The loopback Vendor page uses the installed inventory handler to
+bootstrap the editor. The stock read returns the session instance alongside
+the selected product. Refresh and save send that instance back. The cookie
+for the dashboard sample cannot authorize either operation in the rehearsal.
+
+With Node 24 and dependencies installed (`npm.cmd ci --include=dev`), run
+`npm.cmd run build` from a clean shell. Set
+`SOUQAK_REHEARSAL_PG_BIN` to the absolute path of the native PostgreSQL 17
+bin directory and `SOUQAK_REHEARSAL_PG_DEPS` to an absolute path containing a
+local installation of the Node `pg` package. Run
+`node --test tests/merchant-stock-rehearsal.mjs`. The runner initializes a
+new temporary cluster and empty database, applies the inventory prerequisites,
+starts the built Next.js application on loopback, and cleans up its own
+processes and database. The test owns all synthetic sessions. Team and
+inventory connections use separate scoped logins.
+
+Native PostgreSQL 17.12 and production Next.js exercised default closure,
+Vendor page rendering, the editor client's fresh load and save/reopen,
+stale revisions, durable membership revocation, and cross-store refusal.
+The rehearsal paused a write after SQL applied it and before commit, switched
+to another product in the same store, and verified that the old transaction
+rolled back. Both product quantities and revisions were verified afterward.
+
+The React editor's rendered HTML and client transport were checked over HTTP.
+Browser hydration, interactions and responsive checks require a verified
+Souqak test profile and remain pending. Pilot activation is a separate
+owner decision.

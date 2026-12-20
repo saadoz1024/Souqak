@@ -5,7 +5,8 @@ export type Inventory = {
 };
 
 type Failure = { status: "invalid" | "denied" | "conflict" | "unavailable" };
-type Result = { status: "ready"; inventory: Inventory } | Failure;
+type Ready = { status: "ready"; inventory: Inventory };
+type Result = (Ready & { instance?: string }) | Failure;
 
 const inventoryUrl = "/api/vendor/inventory";
 const sessionHeader = "X-Session-Instance";
@@ -57,7 +58,10 @@ async function inventoryRequest(
     if (response.status === 409) return { status: "conflict" };
     if (!response.ok) return { status: "unavailable" };
     const inventory: unknown = await response.json();
-    if (isInventory(inventory)) return { status: "ready", inventory };
+    if (isInventory(inventory)) {
+      const instance = response.headers.get(sessionHeader);
+      return instance ? { status: "ready", inventory, instance } : { status: "ready", inventory };
+    }
   } catch {
     // A dropped response may follow a committed write. The editor requires a read.
   }
@@ -67,16 +71,27 @@ async function inventoryRequest(
 export function readInventory(
   signal: AbortSignal,
   request: typeof fetch = fetch,
+  instance?: string,
 ) {
-  return inventoryRequest(request, { method: "GET", signal });
+  return inventoryRequest(request, {
+    method: "GET",
+    headers: instance ? { [sessionHeader]: instance } : undefined,
+    signal,
+  });
 }
 
 export async function openInventory(
   signal: AbortSignal,
   request: typeof fetch = fetch,
-): Promise<
-  (Extract<Result, { status: "ready" }> & { instance: string }) | Failure
-> {
+  merchantSession = false,
+): Promise<(Ready & { instance: string }) | Failure> {
+  if (merchantSession) {
+    const result = await readInventory(signal, request);
+    if (result.status !== "ready") return result;
+    return result.instance
+      ? { ...result, instance: result.instance }
+      : { status: "denied" };
+  }
   try {
     const response = await request("/api/dashboard/session", {
       ...options,

@@ -1,13 +1,9 @@
-import type { createMerchantInventory } from "../../../../lib/server/merchant-inventory";
+import { configuredMerchantInventory } from "../../../../lib/server/merchant-inventory.ts";
 
 export const runtime = "nodejs";
 
-const server = globalThis as typeof globalThis & {
-  readonly souqakMerchantInventory?: ReturnType<typeof createMerchantInventory>;
-};
-
 function inventory(request: Request) {
-  const handle = server.souqakMerchantInventory;
+  const handle = configuredMerchantInventory();
   if (!handle) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
   return handle(request);
 }
