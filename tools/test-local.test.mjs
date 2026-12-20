@@ -9,6 +9,7 @@ const tracker = ".claude/skills/track-board/scripts/build.test.js";
 const integration = [
   "tests/basket-price-inventory.mjs",
   "tests/inventory.mjs",
+  "tests/merchant-handover.mjs",
   "tests/shopper-basket.mjs",
   "tests/stock-reservation.mjs",
 ];
@@ -61,7 +62,7 @@ test("lists nested unit, tracker and embedded suites in stable order without dep
     "  tests/z.test.ts",
     "tracker (1 file)",
     "  " + tracker,
-    "integration (4 files)",
+    "integration (5 files)",
     ...integration.map(path => "  " + path),
   ]);
 });
@@ -72,7 +73,7 @@ test("runs all selected cases when the synthetic package resolves", t => {
   write("node_modules/@electric-sql/pglite/index.mjs", "export {};");
   const result = run();
   assert.equal(result.status, 0, result.output);
-  assert.equal(result.stdout.match(/synthetic case/g)?.length, 7);
+  assert.equal(result.stdout.match(/synthetic case/g)?.length, 8);
 });
 
 test("reports missing PGlite and still runs the other groups", t => {
