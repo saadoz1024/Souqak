@@ -1,0 +1,26 @@
+name: souqak-merchant-pilot
+services:
+  database:
+    image: postgres:17.12-bookworm
+    environment:
+      POSTGRES_USER: sq_pilot_admin
+      POSTGRES_DB: souqak_merchant_pilot
+      POSTGRES_PASSWORD_FILE: /run/secrets/pilot_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets:
+      - pilot_admin
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - pilot_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sq_pilot_admin", "-d", "souqak_merchant_pilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+volumes:
+  pilot_data:
+    name: souqak-merchant-pilot-postgres17
+secrets:
+  pilot_admin:
+    environment: SOUQAK_PILOT_ADMIN_PASSWORD
