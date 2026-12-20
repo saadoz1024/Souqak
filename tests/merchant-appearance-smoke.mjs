@@ -31,7 +31,7 @@ async function listen(server) {
   return server.address().port;
 }
 
-async function serve({ dbPort, enable, fixtures, expiringSessionDigest }) {
+async function serve({ dbPort, enable, fixtures, expiringSessionDigests }) {
   const next = createRequire(import.meta.url)("next");
   let app;
   const server = createServer((request, response) => app.getRequestHandler()(request, response));
@@ -41,6 +41,7 @@ async function serve({ dbPort, enable, fixtures, expiringSessionDigest }) {
   process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
   process.env.SOUQAK_LOCAL_APPEARANCE = "1";
   if (enable === "on") process.env.SOUQAK_LOCAL_APPEARANCE_DRAFT = "1";
+  if (enable !== "off") process.env.SOUQAK_LOCAL_APPEARANCE_PUBLISH = "1";
   if (enable !== "unbound") {
     const sessions = new Map();
     const pools = new Map();
@@ -48,11 +49,11 @@ async function serve({ dbPort, enable, fixtures, expiringSessionDigest }) {
       sessions.set(sessionDigest, { selection: Object.freeze(selection), expiresAt });
       pools.set(selection.accountId, openPool(dbPort, role, password));
     }
-    const expiringSession = { ...sessions.get(fixtures[0].sessionDigest) };
-    sessions.set(expiringSessionDigest, expiringSession);
+    for (const key of expiringSessionDigests)
+      sessions.set(key, { ...sessions.get(fixtures[0].sessionDigest) });
     process.on("message", message => {
-      if (message === "expire fixture session") {
-        expiringSession.expiresAt = Date.now();
+      if (expiringSessionDigests.includes(message.expire)) {
+        sessions.get(message.expire).expiresAt = Date.now();
         process.send("fixture session expired");
       }
     });
@@ -94,12 +95,13 @@ if (process.argv[2] === "serve") {
     });
   });
 } else {
-  test("production appearance draft with two isolated PostgreSQL stores", { timeout: 120_000 }, async t => {
+  test("production appearance draft and publish with two isolated PostgreSQL stores", { timeout: 180_000 }, async t => {
     const bin = process.env.SOUQAK_PILOT_PG_BIN;
     const deps = process.env.SOUQAK_APPEARANCE_PG_DEPS;
     assert.ok(bin && isAbsolute(bin) && deps && isAbsolute(deps),
       "Set absolute paths for PostgreSQL 17 binaries and a local pg package installation");
-    for (const name of ["RENDER", "VERCEL", "SOUQAK_PREVIEW_MODE", "SOUQAK_LOCAL_APPEARANCE_DRAFT"])
+    for (const name of ["RENDER", "VERCEL", "SOUQAK_PREVIEW_MODE", "SOUQAK_LOCAL_APPEARANCE_DRAFT",
+      "SOUQAK_LOCAL_APPEARANCE_PUBLISH"])
       assert.equal(process.env[name], undefined, "Use a clean local process");
     const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
     const root = await mkdtemp(join(tmpdir(), "souqak-appearance-smoke-"));
@@ -134,7 +136,8 @@ if (process.argv[2] === "serve") {
     });
     await writeFile(passwordFile, credential + "\n", { mode: 0o600 });
     execFileSync(exe("initdb"), ["-D", data, "-U", admin, "--auth=scram-sha-256",
-      "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8"], { env, timeout: 30_000 });
+      "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8",
+      "--set=shared_buffers=16MB", "--set=max_connections=20"], { env, timeout: 90_000 });
     await rm(passwordFile);
     const reservation = createServer();
     const dbPort = await listen(reservation);
@@ -188,35 +191,45 @@ if (process.argv[2] === "serve") {
     const cedar = "pilot-cedar", dune = "pilot-dune";
     const grant = id => owner.query("INSERT INTO appearance_private.entitlements VALUES ($1,$2,$3,'appearance.save')",
       [id + "-owner", id, id + "-v1"]);
+    const grantPublish = id => owner.query("INSERT INTO appearance_private.publish_entitlements VALUES ($1,$2,$3)",
+      [id + "-owner", id, id + "-v1"]);
     await grant(cedar);
+    await grantPublish(dune);
 
     // Exercise the database gates directly on a merchant login.
     const cedarLogin = openPool(dbPort, fixtures[0].role, fixtures[0].password);
     try {
-      for (const table of ["drafts", "entitlements"])
+      for (const table of ["drafts", "entitlements", "publish_entitlements", "reviewed_drafts", "published_versions"])
         await assert.rejects(cedarLogin.query("SELECT * FROM appearance_private." + table), { code: "42501" });
       for (const accountId of [cedar + "-owner", dune + "-owner"]) {
         const { rows } = await cedarLogin.query(
           "SELECT * FROM appearance_private.access_draft($1,$2,$3,0,$4)",
           [accountId, dune, dune + "-v1", {}]);
         assert.equal(rows[0].outcome, "denied");
+        const publication = await cedarLogin.query(
+          "SELECT * FROM appearance_private.publish_draft($1,$2,$3,1)",
+          [accountId, dune, dune + "-v1"]);
+        assert.equal(publication.rows[0].outcome, "denied");
       }
     } finally {
       await cedarLogin.end();
     }
 
-    const expiringSession = generate();
+    const expiringSaveSession = generate();
+    const expiringPublishSession = generate();
     async function startApp(enable) {
       child = fork(fileURLToPath(import.meta.url), ["serve"], { env, stdio: ["ignore", "ignore", "inherit", "ipc"] });
       const origin = Promise.race([
         once(child, "message").then(([value]) => value),
         once(child, "exit").then(() => { throw Error("Production appearance fixture exited"); }),
       ]);
-      child.send({ dbPort, enable, fixtures, expiringSessionDigest: digest(expiringSession) });
+      child.send({ dbPort, enable, fixtures,
+        expiringSessionDigests: [expiringSaveSession, expiringPublishSession].map(digest) });
       return origin;
     }
     let origin;
     const draftPath = id => "/api/vendor/appearance/" + id + "/draft";
+    const publishPath = id => "/api/vendor/appearance/" + id + "/publish";
     async function request(path, status, { method, headers, body } = {}) {
       const response = await fetch(origin + path, {
         method, headers, body: body === undefined ? undefined : JSON.stringify(body),
@@ -232,6 +245,41 @@ if (process.argv[2] === "serve") {
     const save = (id, status, body, session = id, headers = {}) => request(draftPath(id), status, {
       method: "POST", body, headers: { ...identity(session), origin, "content-type": "application/json", ...headers },
     });
+    const publish = (id, status, body, session = id, headers = {}, search = "") =>
+      request(publishPath(id) + search, status, {
+        method: "POST", body, headers: { ...identity(session), origin, "content-type": "application/json", ...headers },
+      });
+    const review = id => owner.query(`INSERT INTO appearance_private.reviewed_drafts
+      SELECT merchant_id, revision, layout FROM appearance_private.drafts WHERE merchant_id = $1`, [id]);
+    const versions = async () => (await owner.query(`SELECT merchant_id, revision::integer, layout
+      FROM appearance_private.published_versions ORDER BY merchant_id, revision`)).rows;
+    async function expireWhileBlocked(operation, session, submit) {
+      const lockedDraft = await owner.connect();
+      let response;
+      try {
+        await lockedDraft.query("BEGIN");
+        await lockedDraft.query("SELECT 1 FROM appearance_private.drafts WHERE merchant_id = $1 FOR UPDATE", [cedar]);
+        response = submit({ authorization: "Bearer " + session });
+        let blocked = false;
+        for (let attempt = 0; attempt < 50 && !blocked; attempt++) {
+          const { rows } = await owner.query(`SELECT EXISTS (
+            SELECT FROM pg_stat_activity WHERE usename = $1 AND wait_event_type = 'Lock'
+              AND query LIKE $2
+          ) AS blocked`, [fixtures[0].role, "SELECT * FROM appearance_private." + operation + "%"]);
+          blocked = rows[0].blocked;
+          if (!blocked) await delay(50);
+        }
+        assert.ok(blocked, "Command must wait for the draft lock before its session expires");
+        const expired = once(child, "message");
+        child.send({ expire: digest(session) });
+        const [confirmation] = await expired;
+        assert.equal(confirmation, "fixture session expired");
+      } finally {
+        await lockedDraft.query("ROLLBACK");
+        lockedDraft.release();
+      }
+      await response;
+    }
     const draft = {
       theme: "linen", heading: { ar: "مجموعة الأرز التجريبية", en: "Fictional Cedar collection" },
       sections: [...sections].reverse().map(id => ({ id, visible: id !== "about" })), products: ["chair"],
@@ -242,6 +290,7 @@ if (process.argv[2] === "serve") {
       origin = await startApp(enable);
       await load(cedar, 404);
       await save(cedar, 404, { revision: 0, draft });
+      await publish(cedar, 404, { revision: 1 });
       await stopApp();
     }
 
@@ -250,6 +299,15 @@ if (process.argv[2] === "serve") {
     const cookie = demoSession.headers.get("set-cookie").split(";")[0];
     const demoPath = "/api/vendor/appearance/living";
     const demoBefore = await (await request(demoPath, 200, { headers: { cookie } })).json();
+    await publish(cedar, 401, { revision: 1 }, cedar, { authorization: "", cookie });
+    await request(publishPath(cedar), 403, {
+      method: "POST", body: { revision: 1 }, headers: { ...identity(cedar), "content-type": "application/json" },
+    });
+    await publish(cedar, 404, { revision: 1 }, cedar, { forwarded: "for=192.0.2.5" });
+    await publish(cedar, 415, { revision: 1 }, cedar, { "content-type": "text/plain" });
+    await publish(cedar, 400, { revision: 1, draft });
+    await publish(cedar, 400, { revision: 0 });
+    await publish(cedar, 400, { revision: 1 }, cedar, {}, "?preview=1");
     await request(draftPath(cedar), 401, { headers: { cookie } });
     await request(draftPath(cedar), 401, {
       method: "POST", headers: { cookie, origin, "content-type": "application/json",
@@ -269,34 +327,14 @@ if (process.argv[2] === "serve") {
     await load(cedar, 404, "?preview=1");
     assert.deepEqual(await (await load(cedar, 200)).json(), { revision: 0, draft: null });
     assert.deepEqual(await (await save(cedar, 200, { revision: 0, draft })).json(), { revision: 1, draft });
-    const lockedDraft = await owner.connect();
-    let expiredSave;
-    try {
-      await lockedDraft.query("BEGIN");
-      await lockedDraft.query("SELECT 1 FROM appearance_private.drafts WHERE merchant_id = $1 FOR UPDATE", [cedar]);
-      expiredSave = save(cedar, 403, { revision: 1, draft: { ...draft, theme: "grove" } }, cedar,
-        { authorization: "Bearer " + expiringSession });
-      let blocked = false;
-      for (let attempt = 0; attempt < 50 && !blocked; attempt++) {
-        const { rows } = await owner.query(`SELECT EXISTS (
-          SELECT FROM pg_stat_activity WHERE usename = $1 AND wait_event_type = 'Lock'
-            AND query LIKE 'SELECT * FROM appearance_private.access_draft%'
-        ) AS blocked`, [fixtures[0].role]);
-        blocked = rows[0].blocked;
-        if (!blocked) await delay(50);
-      }
-      assert.ok(blocked, "Save must wait for the draft lock before its session expires");
-      const expired = once(child, "message");
-      child.send("expire fixture session");
-      const [confirmation] = await expired;
-      assert.equal(confirmation, "fixture session expired");
-    } finally {
-      await lockedDraft.query("ROLLBACK");
-      lockedDraft.release();
-    }
-    await expiredSave;
+    await expireWhileBlocked("access_draft", expiringSaveSession, headers =>
+      save(cedar, 403, { revision: 1, draft: { ...draft, theme: "grove" } }, cedar, headers));
     const afterExpiry = await owner.query("SELECT revision::integer, layout FROM appearance_private.drafts WHERE merchant_id = $1", [cedar]);
     assert.deepEqual(afterExpiry.rows, [{ revision: 1, layout: draft }]);
+    await review(cedar);
+    await publish(cedar, 403, { revision: 1 });
+    await grantPublish(cedar);
+    await publish(dune, 409, { revision: 1 });
     await save(cedar, 409, { revision: 0, draft });
     const alternative = { ...draft, theme: "signature" };
     const writes = await Promise.all([draft, alternative].map(candidate => fetch(origin + draftPath(cedar), {
@@ -315,6 +353,35 @@ if (process.argv[2] === "serve") {
     await save(dune, 200, { revision: 0, draft: second });
     const dunePreview = await (await load(dune, 200, "?preview=1")).json();
     assert.deepEqual(dunePreview.layout, second);
+    await publish(dune, 403, { revision: 1 }, cedar);
+    await publish(cedar, 409, { revision: 1 });
+    await publish(cedar, 409, { revision: 2 });
+    await publish(dune, 409, { revision: 1 });
+    assert.deepEqual(await versions(), []);
+    await review(cedar);
+    await expireWhileBlocked("publish_draft", expiringPublishSession, headers =>
+      publish(cedar, 403, { revision: 2 }, cedar, headers));
+    assert.deepEqual(await versions(), []);
+    await owner.query(`CREATE FUNCTION appearance_private.reject_fixture_publish() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'synthetic publish failure'; END $$;
+      CREATE TRIGGER reject_fixture_publish AFTER INSERT ON appearance_private.published_versions
+      FOR EACH ROW EXECUTE FUNCTION appearance_private.reject_fixture_publish()`);
+    await publish(cedar, 503, { revision: 2 });
+    assert.deepEqual(await versions(), []);
+    await owner.query(`DROP TRIGGER reject_fixture_publish ON appearance_private.published_versions;
+      DROP FUNCTION appearance_private.reject_fixture_publish()`);
+    const receipts = await Promise.all([publish(cedar, 200, { revision: 2 }), publish(cedar, 200, { revision: 2 })]);
+    for (const receipt of receipts) assert.deepEqual(await receipt.json(), { publishedRevision: 2 });
+    const cedarVersion = { merchant_id: cedar, revision: 2, layout: current.draft };
+    assert.deepEqual(await versions(), [cedarVersion]);
+    await review(dune);
+    await owner.query("DELETE FROM appearance_private.publish_entitlements WHERE merchant_id = $1", [dune]);
+    await publish(dune, 403, { revision: 1 });
+    await grantPublish(dune);
+    await publish(dune, 200, { revision: 1 });
+    const duneVersion = { merchant_id: dune, revision: 1, layout: second };
+    assert.deepEqual(await versions(), [cedarVersion, duneVersion]);
     assert.deepEqual(await (await request(demoPath, 200, { headers: { cookie } })).json(), demoBefore);
 
     await owner.query(
@@ -322,15 +389,18 @@ if (process.argv[2] === "serve") {
       [cedar, "pilot-cedar-replacement"]);
     await load(cedar, 403, "?preview=2");
     await save(cedar, 403, { revision: 2, draft });
+    await publish(cedar, 403, { revision: 2 });
     await owner.query("UPDATE souqak.memberships SET active = false WHERE merchant_id = $1", [dune]);
     await load(dune, 403);
     await save(dune, 403, { revision: 1, draft: second });
+    await publish(dune, 403, { revision: 1 });
     // An old session must stay denied even if the merchant's membership returns with a new version.
     await owner.query(
       "UPDATE team_private.state SET payload = jsonb_set(payload, '{members,0,1,membershipVersion}', to_jsonb($2::text)) WHERE merchant_id = $1",
       [dune, dune + "-v2"]);
     await owner.query("UPDATE souqak.memberships SET active = true WHERE merchant_id = $1", [dune]);
     await load(dune, 403, "?preview=1");
+    await publish(dune, 403, { revision: 1 });
     await owner.query("UPDATE appearance_private.entitlements SET membership_version = $2 WHERE merchant_id = $1",
       [dune, dune + "-v2"]);
 
@@ -349,6 +419,8 @@ if (process.argv[2] === "serve") {
     assert.deepEqual((await (await load(dune, 200, "?preview=1")).json()).layout, second);
     await load(cedar, 403);
     owner = openPool(dbPort, admin, credential);
+    await publish(dune, 403, { revision: 1 });
+    assert.deepEqual(await versions(), [cedarVersion, duneVersion]);
     const { rows } = await owner.query("SELECT merchant_id, revision::integer, layout FROM appearance_private.drafts ORDER BY merchant_id");
     assert.deepEqual(rows, [
       { merchant_id: cedar, revision: 2, layout: current.draft },

@@ -155,14 +155,17 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   sql(`SELECT lo_unlink(${largeObject})`);
   const previous = join(root, "previous");
   const appearanceMigration = "2026-12-21-appearance-drafts.sql";
+  const publishMigration = "2026-12-21-appearance-publish.sql";
   await cp(new URL("../db", import.meta.url), join(previous, "db"), {
     recursive: true,
-    filter: source => !source.endsWith(appearanceMigration),
+    filter: source => !source.endsWith(appearanceMigration) && !source.endsWith(publishMigration),
   });
   const previousRunner = join(previous, "tools", "merchant-pilot-db.mjs");
   await cp(runner, previousRunner);
   const manifest = join(previous, "db", "pilot", "migrations.json");
   const steps = JSON.parse(await readFile(manifest, "utf8"));
+  const [publishFile, publishDigest] = steps.pop();
+  assert.equal(publishFile, publishMigration);
   const [migration, digest] = steps.pop();
   assert.equal(migration, appearanceMigration);
   await writeFile(manifest, JSON.stringify(steps));
@@ -220,13 +223,25 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(state(), before);
   assert.equal(history(), originalHistory);
 
-  await bootstrap();
+  await cp(new URL("../db/migrations/" + migration, import.meta.url), join(previous, "db", "migrations", migration));
+  await writeFile(manifest, JSON.stringify([...steps, [migration, digest]]));
+  await bootstrap(previousRunner);
   const upgradedHistory = originalHistory + `\n16|${migration}|${digest}`;
   assert.equal(history(), upgradedHistory);
   assert.equal(sql("SELECT count(*) FROM appearance_private.drafts"), "0");
   assert.equal(state(), before);
+  sql("INSERT INTO appearance_private.drafts VALUES ('pilot-cedar', 3, '{\"theme\":\"linen\"}')");
+  const drafts = () => sql("SELECT merchant_id, revision, layout FROM appearance_private.drafts");
+  const savedDrafts = drafts();
   await bootstrap();
-  assert.equal(history(), upgradedHistory);
+  const publishHistory = upgradedHistory + `\n17|${publishFile}|${publishDigest}`;
+  assert.equal(history(), publishHistory);
+  assert.equal(drafts(), savedDrafts);
+  for (const table of ["published_versions", "reviewed_drafts", "publish_entitlements"])
+    assert.equal(sql("SELECT count(*) FROM appearance_private." + table), "0");
+  await bootstrap();
+  assert.equal(history(), publishHistory);
+  assert.equal(drafts(), savedDrafts);
   assert.equal(state(), before);
 
   sql("UPDATE pilot_bootstrap.history SET sha256 = 'changed' WHERE position = 1");
