@@ -1,0 +1,829 @@
+{
+  "note": "Review previews with sample data. Not accepted screens.",
+  "screens": [
+    {
+      "id": "f001",
+      "frames": [
+        "F001"
+      ],
+      "area": "Factory",
+      "title": "Factory overview",
+      "titleAr": "نظرة عامة على المصنع",
+      "pr": 149,
+      "commit": "97720b9d62ab544872a91b698914b99e8344a81e",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/f001/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/f001/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "s006",
+      "frames": [
+        "S006"
+      ],
+      "area": "Supplier",
+      "title": "Quote confirmation",
+      "titleAr": "تأكيد عرض السعر",
+      "pr": 143,
+      "commit": "25916bd752b027e52f88ecd466382a76b715700c",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/s006/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/s006/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v015",
+      "frames": [
+        "V015"
+      ],
+      "area": "Vendor",
+      "title": "Block confirmation",
+      "titleAr": "تأكيد الحظر",
+      "pr": 141,
+      "commit": "c4e296f1ccf636a70ae6770521b66b24ffd56d36",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v015/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v015/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v021",
+      "frames": [
+        "V021"
+      ],
+      "area": "Vendor",
+      "title": "Digital products and services",
+      "titleAr": "المنتجات الرقمية والخدمات",
+      "pr": 146,
+      "commit": "5d966b21d9e825711c39bab4aa4442e1bb2ce9a2",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v021/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v021/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v022-v025",
+      "frames": [
+        "V022",
+        "V023",
+        "V024",
+        "V025"
+      ],
+      "area": "Vendor",
+      "title": "Categories, attributes, brands and tags",
+      "titleAr": "الفئات والسمات والعلامات التجارية والعلامات",
+      "pr": 147,
+      "commit": "08c6ec7ae335dea09f22e0f60608aea04cc2ae56",
+      "pages": [
+        {
+          "label": "V022 Categories",
+          "labelAr": "V022 الفئات",
+          "lang": "ar",
+          "href": "/review-gallery/v022-v025/index.html?view=categories&lang=ar"
+        },
+        {
+          "label": "V022 Categories",
+          "labelAr": "V022 الفئات",
+          "lang": "en",
+          "href": "/review-gallery/v022-v025/index.html?view=categories&lang=en"
+        },
+        {
+          "label": "V023 Attributes",
+          "labelAr": "V023 السمات",
+          "lang": "ar",
+          "href": "/review-gallery/v022-v025/index.html?view=attributes&lang=ar"
+        },
+        {
+          "label": "V023 Attributes",
+          "labelAr": "V023 السمات",
+          "lang": "en",
+          "href": "/review-gallery/v022-v025/index.html?view=attributes&lang=en"
+        },
+        {
+          "label": "V024 Brands",
+          "labelAr": "V024 العلامات التجارية",
+          "lang": "ar",
+          "href": "/review-gallery/v022-v025/index.html?view=brands&lang=ar"
+        },
+        {
+          "label": "V024 Brands",
+          "labelAr": "V024 العلامات التجارية",
+          "lang": "en",
+          "href": "/review-gallery/v022-v025/index.html?view=brands&lang=en"
+        },
+        {
+          "label": "V025 Tags",
+          "labelAr": "V025 العلامات",
+          "lang": "ar",
+          "href": "/review-gallery/v022-v025/index.html?view=tags&lang=ar"
+        },
+        {
+          "label": "V025 Tags",
+          "labelAr": "V025 العلامات",
+          "lang": "en",
+          "href": "/review-gallery/v022-v025/index.html?view=tags&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v033-v034",
+      "frames": [
+        "V033",
+        "V034"
+      ],
+      "area": "Vendor",
+      "title": "Investment list and request details",
+      "titleAr": "قائمة الاستثمار وتفاصيل الطلب",
+      "pr": 148,
+      "commit": "43dab27423237ba68cea421cec8a16fdb5293b32",
+      "pages": [
+        {
+          "label": "V033 List",
+          "labelAr": "V033 القائمة",
+          "lang": "ar",
+          "href": "/review-gallery/v033-v034/index.html?lang=ar"
+        },
+        {
+          "label": "V033 List",
+          "labelAr": "V033 القائمة",
+          "lang": "en",
+          "href": "/review-gallery/v033-v034/index.html?lang=en"
+        },
+        {
+          "label": "V034 Details",
+          "labelAr": "V034 التفاصيل",
+          "lang": "ar",
+          "href": "/review-gallery/v033-v034/index.html?frame=detail&lang=ar"
+        },
+        {
+          "label": "V034 Details",
+          "labelAr": "V034 التفاصيل",
+          "lang": "en",
+          "href": "/review-gallery/v033-v034/index.html?frame=detail&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v037",
+      "frames": [
+        "V037"
+      ],
+      "area": "Vendor",
+      "title": "Shipping companies",
+      "titleAr": "شركات الشحن",
+      "pr": 98,
+      "commit": "b650f7234880372ca6606c9b5197ff9c360f10f9",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v037/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v037/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v043",
+      "frames": [
+        "V043"
+      ],
+      "area": "Vendor",
+      "title": "Shipping settings",
+      "titleAr": "إعدادات الشحن",
+      "pr": 107,
+      "commit": "e1f614f28bbecb43d4ad3ecc9933b0c14ced8b83",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v043/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v043/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v044",
+      "frames": [
+        "V044"
+      ],
+      "area": "Vendor",
+      "title": "Security settings",
+      "titleAr": "إعدادات الأمان",
+      "pr": 106,
+      "commit": "1a49a16ab6b554241f40efd28bc30b0f6663d10d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v044/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v044/index.html?lang=en"
+        }
+      ],
+      "adaptations": [
+        "Alexandria font files added from the pinned package, as in the fixture preview."
+      ]
+    },
+    {
+      "id": "v047",
+      "frames": [
+        "V047"
+      ],
+      "area": "Vendor",
+      "title": "Appearance customization state",
+      "titleAr": "حالة تخصيص المظهر",
+      "pr": 111,
+      "commit": "86214655a95bda8d3f49b7069b76c9a4bc1be969",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v047/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v047/index.html?lang=en"
+        }
+      ],
+      "adaptations": [
+        "Font paths changed from /fonts/ to fonts/.",
+        "Alexandria font files added from the pinned package, as in the fixture preview."
+      ]
+    },
+    {
+      "id": "v052",
+      "frames": [
+        "V052"
+      ],
+      "area": "Vendor",
+      "title": "Investment profile store details",
+      "titleAr": "بيانات المتجر في الملف الاستثماري",
+      "pr": 108,
+      "commit": "d012f9edec1caae584e99f9dbdf281ebffb0fdb2",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v052/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v052/index.html?lang=en"
+        }
+      ],
+      "adaptations": [
+        "Alexandria font files added from the pinned package, as in the fixture preview."
+      ]
+    },
+    {
+      "id": "v057",
+      "frames": [
+        "V057"
+      ],
+      "area": "Vendor",
+      "title": "Product basics",
+      "titleAr": "بيانات المنتج الأساسية",
+      "pr": 142,
+      "commit": "bc52047a951f495ad45d0eb884761237b47241de",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v057/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v057/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v058",
+      "frames": [
+        "V058"
+      ],
+      "area": "Vendor",
+      "title": "Product images",
+      "titleAr": "صور المنتج",
+      "pr": 132,
+      "commit": "829f5e71a21aa16e8f31cc90248e7130f4baf16b",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v058/ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v058/en.html"
+        }
+      ],
+      "adaptations": [
+        "Font paths changed from the package folder to fonts/."
+      ]
+    },
+    {
+      "id": "v059",
+      "frames": [
+        "V059"
+      ],
+      "area": "Vendor",
+      "title": "Product shipping",
+      "titleAr": "شحن المنتج",
+      "pr": 131,
+      "commit": "5393f388336bc288cba949c32b93012f2e4409a2",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v059/index.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v059/en.html"
+        }
+      ]
+    },
+    {
+      "id": "v061",
+      "frames": [
+        "V061"
+      ],
+      "area": "Vendor",
+      "title": "Product options",
+      "titleAr": "خيارات المنتج",
+      "pr": 133,
+      "commit": "04b5f80532c71a6cfb4b4708db0e0c256a553bf6",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v061/ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v061/en.html"
+        }
+      ]
+    },
+    {
+      "id": "v062",
+      "frames": [
+        "V062"
+      ],
+      "area": "Vendor",
+      "title": "Add option",
+      "titleAr": "إضافة خيار",
+      "pr": 125,
+      "commit": "d432611543d7db7c62a2ff3eca5da75d753a486e",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v062/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v062/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w002",
+      "frames": [
+        "W002"
+      ],
+      "area": "Website",
+      "title": "Account menu",
+      "titleAr": "قائمة الحساب",
+      "pr": 97,
+      "commit": "c7ca287530af2b9b83d3f97ce5465fa59d126bba",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w002/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w002/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w004",
+      "frames": [
+        "W004"
+      ],
+      "area": "Website",
+      "title": "Sign-out confirmation",
+      "titleAr": "تأكيد تسجيل الخروج",
+      "pr": 117,
+      "commit": "ae11c0aff50e04b4e6a4ac8810915ef3c3e4477d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w004/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w004/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w005",
+      "frames": [
+        "W005"
+      ],
+      "area": "Website",
+      "title": "Empty search",
+      "titleAr": "البحث الفارغ",
+      "pr": 135,
+      "commit": "4fa49956fa3f426d790c31b25c975fdc5a06e82d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w005/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w005/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w006",
+      "frames": [
+        "W006"
+      ],
+      "area": "Website",
+      "title": "Filled search suggestions",
+      "titleAr": "اقتراحات البحث",
+      "pr": 139,
+      "commit": "19e8c2ad4efb1125699a418d2e41b34baa4f69ec",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w006/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w006/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w009",
+      "frames": [
+        "W009"
+      ],
+      "area": "Website",
+      "title": "Notifications",
+      "titleAr": "الإشعارات",
+      "pr": 140,
+      "commit": "37aada36ff72fea2ec9c9227436137aaa65cc55d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w009/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w009/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w023",
+      "frames": [
+        "W023"
+      ],
+      "area": "Website",
+      "title": "Product specifications",
+      "titleAr": "مواصفات المنتج",
+      "pr": 127,
+      "commit": "d953717ceb6175af71c534b7bd95c29385c8a2da",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w023/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w023/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w026",
+      "frames": [
+        "W026"
+      ],
+      "area": "Website",
+      "title": "Product comparison",
+      "titleAr": "مقارنة المنتجات",
+      "pr": 144,
+      "commit": "0e719eab9f09b95695f2e2310174d4ec66625ed1",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w026/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w026/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w028",
+      "frames": [
+        "W028"
+      ],
+      "area": "Website",
+      "title": "Basket feedback",
+      "titleAr": "تأكيد الإضافة إلى السلة",
+      "pr": 145,
+      "commit": "9c2a36228612d5adce9e9a5a8581ff2dd0e972b4",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w028/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w028/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w035",
+      "frames": [
+        "W035"
+      ],
+      "area": "Website",
+      "title": "Store locations",
+      "titleAr": "مواقع المتجر",
+      "pr": 137,
+      "commit": "457fd3200476766203fa94700774bae1f9a005b5",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w035/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w035/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w036",
+      "frames": [
+        "W036"
+      ],
+      "area": "Website",
+      "title": "Populated basket",
+      "titleAr": "السلة وفيها منتجات",
+      "pr": 119,
+      "commit": "7a5d84c215762cf01600b6c0d5479470177c1bf6",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w036/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w036/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w037",
+      "frames": [
+        "W037"
+      ],
+      "area": "Website",
+      "title": "Empty basket",
+      "titleAr": "السلة الفارغة",
+      "pr": 118,
+      "commit": "0b06bb5cd0c3395018a36fba12c2cc2933295653",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w037/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w037/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w039-w040",
+      "frames": [
+        "W039",
+        "W040"
+      ],
+      "area": "Website",
+      "title": "Checkout shipping and add address",
+      "titleAr": "الشحن وإضافة عنوان",
+      "pr": 138,
+      "commit": "1db9dbd8dc08d14fe21b7a50373e582964ebea27",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w039-w040/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w039-w040/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w041-w042",
+      "frames": [
+        "W041",
+        "W042"
+      ],
+      "area": "Website",
+      "title": "Checkout payment and promo applied",
+      "titleAr": "الدفع ورمز الخصم",
+      "pr": 129,
+      "commit": "ca42e944acbf0ecae80f1458d0569bd9de82c9a3",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w041-w042/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w041-w042/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w043-w044",
+      "frames": [
+        "W043",
+        "W044"
+      ],
+      "area": "Website",
+      "title": "Payment processing and order summary",
+      "titleAr": "معالجة الدفع وملخص الطلب",
+      "pr": 126,
+      "commit": "38eac32960805cf6f9e7a21c83165baeffed2777",
+      "pages": [
+        {
+          "label": "W043 Processing",
+          "labelAr": "W043 المعالجة",
+          "lang": "ar",
+          "href": "/review-gallery/w043-w044/index.html?lang=ar"
+        },
+        {
+          "label": "W043 Processing",
+          "labelAr": "W043 المعالجة",
+          "lang": "en",
+          "href": "/review-gallery/w043-w044/index.html?lang=en"
+        },
+        {
+          "label": "W044 Summary",
+          "labelAr": "W044 الملخص",
+          "lang": "ar",
+          "href": "/review-gallery/w043-w044/index.html?view=receipt&lang=ar"
+        },
+        {
+          "label": "W044 Summary",
+          "labelAr": "W044 الملخص",
+          "lang": "en",
+          "href": "/review-gallery/w043-w044/index.html?view=receipt&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w049",
+      "frames": [
+        "W049"
+      ],
+      "area": "Website",
+      "title": "Customer payment methods",
+      "titleAr": "طرق الدفع للعميل",
+      "pr": 130,
+      "commit": "e30691d934e68c79efffb14aa49bdcbe9246f4bc",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w049/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w049/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w050",
+      "frames": [
+        "W050"
+      ],
+      "area": "Website",
+      "title": "Customer addresses",
+      "titleAr": "عناوين العميل",
+      "pr": 120,
+      "commit": "637ba4dbdc85f037a3be63302cd612eb9676cc56",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w050/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w050/index.html?lang=en"
+        }
+      ]
+    }
+  ],
+  "omitted": [],
+  "files": {
+    "en.html": "2fd0d679d790c06a93507bd7389fe6d496563fa21e4fbc5a15ba7370bb1bf41f",
+    "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
+    "index.html": "2e02ebbfa74f9a89b30066c400764c66b33db3587205d029de8995ab574edf63",
+    "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
+    "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
+    "v021/index.html": "07edb7b745f892b7fd0d34d4aada3ca29a45ff528d6431321ab8b6c26821e84b",
+    "v021/screen.css": "1b8441b6f7ab9c345a4af535cd28abcda0732269db331ff9458ea9c230ea21ad",
+    "v021/screen.js": "4b154adfb2c0556d13f3b74b820584eb39efc4eeba7fa2a020c1a545a816842b",
+    "v022-v025/fixture.js": "cbf8103a77b46f8a6f0b97fbb30b76000492f77108c87ab82db9471332511b81",
+    "v022-v025/index.html": "a7c6260afa7fe152beca8da109fb130605018156b5d9f12ee67138aa6c252bd2",
+    "v033-v034/index.html": "2c6af23d145b5d74f46f0456fbe2bbd5f850568fa11819a48413393b9c4a70fa",
+    "v037/fixture.js": "b2f10385978b0f1ad60850c3f7921c1638ef1efa26d82c33129170160f7a19dc",
+    "v037/index.html": "a4cc69e49f573976c44e44b6e7f266c5876e52cbc063b76183da276eb13c13cd",
+    "v043/index.html": "9c4a6104c07909ddea2d1ec6162543f06522551d898cd3d27718e97b2b14f614",
+    "v044/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+    "v044/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
+    "v044/index.html": "a44726dcfc21348ae653f03714b9c709aea9fa3394b4de6a95b29f90a2ffcf33",
+    "v047/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+    "v047/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
+    "v047/index.html": "0f8b69d1e3e9d57eeca119d9d51b1aaa6f26a86686669fb2f138ac9f95bfc09f",
+    "v052/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+    "v052/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
+    "v052/index.html": "3f407caf41a5f7907e823ecb4210e5bc4150eb9656c64607fc4d48b64dbd60c6",
+    "v057/fixture.css": "10987eabf487a7d04fca1d0dee016ea92182d75606542b75efae7265d51eedf3",
+    "v057/fixture.js": "7ead513247b16ea4ad6f084471f16b727e710b3449bb4f0ba80f517b17854f3b",
+    "v057/index.html": "29525618cb2c5314f9c91a70d3c6493a0911664fd9b55c7998d7b8b922869fe9",
+    "v058/ar.html": "7537565c128b375e0534f9d6fb6fb23766af0646959e91000c2928939cda81ed",
+    "v058/en.html": "8cb3573fdbcb0d527893bf4da6282829e8695f54084b04b7aff6f066f1532841",
+    "v058/fixture.js": "6df3e419496015fb95874cac1c6550f84b943570ac2e5d68cb601d95280f53b3",
+    "v058/fonts/alexandria-arabic-wght-normal.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+    "v058/fonts/alexandria-latin-wght-normal.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
+    "v058/fonts/inter-latin-wght-normal.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
+    "v058/styles.css": "33ae443ea563476f3f219d0a3f055143982b2132fe558941fdb80cf50b8b5306",
+    "v059/en.html": "62781f111d39cfc0795e05701c64444c803068c70230583bb23c5fc4b9cc05c4",
+    "v059/index.html": "1725696878b0581f4b720f6e388e2e55b3ef231b12d292496db461839a31663f",
+    "v059/shipping.css": "12db6873347b1cfb850a9a52174270316cf98641a30d68b5d4000b6368675fd8",
+    "v061/ar.html": "423c3dee4cd476da5a9c9c9f75370322bf11271606ae01632c3b4ec110324d72",
+    "v061/en.html": "86e8e3497890efef2e54d79832711bb4d90d0a5167da8ca483e8da082073deae",
+    "v061/product-options.css": "6be4527098d1de02c38e55332f56b60edb89e37486c180253d397dd52340d841",
+    "v062/index.html": "5a547f8ef6a5dcad90ac4b5e57c0af72f708bdca0e49535b9e7f9a79f01e21c0",
+    "w002/index.html": "03be4fc74d9c9b3e86052782949d63057839f3b5d562ed4ed07ead00f84f1fa7",
+    "w004/index.html": "e1ca19c8c75d848f3e9d8dafe6aee3713b7f97cd34ac9cc3a2b0f8a0e3765423",
+    "w005/index.html": "e2bf0438ddf4c1b6e11f30ce35014953dc4893f301e178e4d289ff8857600dc1",
+    "w006/index.html": "48f7400c55175088b6e8095d3cd88c44aa0655e555ac86a3af27a3c40617e958",
+    "w009/index.html": "76d5478c34c13021cadd2cea103f2880c0164fa99a3a87f27d8c4b3fc00da845",
+    "w023/index.html": "a8c015d334cdd62a5f47e5378bc07540fde1e4ef975be8c888bfd7300069699e",
+    "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
+    "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
+    "w028/index.html": "7a09348043f22501c9cbb0bfbe82e2c366d0689df312587d68e5d82d513eed33",
+    "w035/index.html": "b2a0e4ac69c935477721aefb7a340aebf80df7b31667edacf182a898b2d8166c",
+    "w036/index.html": "873dbfab41034f2078ca1bef3572c545d57d6dfab7cafa33a76d448a5451410c",
+    "w037/index.html": "b4b8ca6283cb15a1e135fb5a682d7c25e6a6e6b55bf2bcf9b9c37e41629ea9db",
+    "w039-w040/index.html": "cc6000b8517783068d266c38400e0492a154a4b4269e3e4b56f133f55af38b2c",
+    "w041-w042/index.html": "5c3955baca07805a5bc3e85dccb8bc62d23e124395a98bf9d44404f2a68f7dd0",
+    "w043-w044/index.html": "6f26070fe0d2f9d28c6e13a5d130ecabb08d7ec93e6193c4ac8bc9eaf85f4dbc",
+    "w049/index.html": "672870a3275629492f73e42f64bc119f26def3abcdd5fd0be0e7266c2669b475",
+    "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464"
+  }
+}

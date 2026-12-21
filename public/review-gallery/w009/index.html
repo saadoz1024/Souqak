@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>إشعار</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #0f1217;
+        background: #f7f7fb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      button:focus-visible {
+        outline: 2px solid #7444a4;
+        outline-offset: 2px;
+      }
+      .preview {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 16px clamp(16px, 2.8vw, 40px);
+        background: #fff;
+        border-block-end: 1px solid #e9ebf0;
+      }
+      .preview button,
+      #close {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        padding: 0 12px;
+        border: 1px solid #d5d7e0;
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+      }
+      dialog {
+        position: fixed;
+        inset: 110px 0 auto;
+        inset-inline-end: clamp(16px, 2.8vw, 40px);
+        margin: 0;
+        margin-inline-start: auto;
+        inline-size: min(462px, calc(100% - 32px));
+        max-inline-size: none;
+        max-block-size: calc(100dvh - 126px);
+        padding: 0;
+        border: 1px solid #e9ebf0;
+        border-radius: 12px;
+        box-shadow: 0 10px 28px #0c0a2026;
+      }
+      @media (min-height: 590px) {
+        dialog {
+          overflow: visible;
+        }
+        dialog::before {
+          content: "";
+          position: absolute;
+          inset-block-start: -12px;
+          inset-inline-end: 74px;
+          border-inline: 7px solid transparent;
+          border-block-end: 12px solid #e9ebf0;
+        }
+      }
+      dialog::backdrop {
+        background: linear-gradient(transparent 121px, #0c0a2033 121px);
+      }
+      .heading {
+        min-block-size: 52px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 8px;
+        padding-inline: 16px 8px;
+        border-block-end: 1px solid #e9ebf0;
+      }
+      h1 {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #read {
+        border: 0;
+        padding: 6px 0;
+        background: transparent;
+        color: #626879;
+        font-size: 13px;
+      }
+      #close {
+        border: 0;
+        padding: 0;
+        font-size: 24px;
+      }
+      .categories {
+        display: flex;
+        flex-direction: row-reverse;
+      }
+      .categories > * {
+        display: grid;
+        place-items: center;
+        flex: 1;
+        min-block-size: 56px;
+        margin: 0;
+        border: 0;
+        border-block-end: 1px solid #e9ebf0;
+        background: none;
+        color: #626879;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .categories .current {
+        color: #7444a4;
+        border-block-end: 2px solid #7444a4;
+        background: linear-gradient(transparent, #9762fc29);
+      }
+      .empty {
+        min-block-size: min(350px, max(144px, calc(100dvh - 260px)));
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 12px;
+        padding: 16px;
+        text-align: center;
+      }
+      .empty p {
+        margin: 0;
+        color: #626879;
+        font-size: 15px;
+      }
+      .illustration {
+        position: relative;
+        width: 64px;
+        height: 64px;
+      }
+      .bell,
+      .bell-base,
+      .muted {
+        position: absolute;
+      }
+      .bell {
+        left: 12px;
+        top: 10px;
+        width: 34px;
+        height: 34px;
+        border-radius: 20px 20px 7px 7px;
+        background: #9fa5b2;
+      }
+      .bell::before {
+        content: "";
+        position: absolute;
+        inset: -6px 12px auto;
+        height: 8px;
+        border-radius: 8px;
+        background: inherit;
+      }
+      .bell-base {
+        left: 4px;
+        top: 39px;
+        width: 48px;
+        height: 18px;
+        border: 5px solid #f1f3f7;
+        border-radius: 20px;
+        background: #686e7d;
+      }
+      .muted {
+        display: grid;
+        place-items: center;
+        top: 8px;
+        right: 4px;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #f1f3f7;
+        color: #686e7d;
+        font:
+          600 20px/1 system-ui,
+          sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="page-title"></h1>
+      <div class="preview">
+        <button id="locale" type="button" lang="en">English</button>
+        <button
+          id="open"
+          type="button"
+          aria-haspopup="dialog"
+          aria-controls="notifications"
+        ></button>
+      </div>
+      <dialog
+        id="notifications"
+        closedby="any"
+        aria-labelledby="title"
+        aria-describedby="empty-message"
+      >
+        <header class="heading">
+          <h2 id="title"></h2>
+          <div class="actions">
+            <button id="read" type="button" disabled></button>
+            <button id="close" type="button" autofocus>×</button>
+          </div>
+        </header>
+        <div class="categories">
+          <p class="current" id="all" aria-current="true"></p>
+          <button id="offers" type="button" disabled></button>
+        </div>
+        <div class="empty">
+          <div class="illustration" aria-hidden="true">
+            <span class="bell"></span><span class="bell-base"></span
+            ><span class="muted">×</span>
+          </div>
+          <p id="empty-message"></p>
+        </div>
+      </dialog>
+    </main>
+    <script>
+      const dialog = document.querySelector("#notifications");
+      const opener = document.querySelector("#open");
+      const closer = document.querySelector("#close");
+      const locale = document.querySelector("#locale");
+      const labels = {
+        ar: {
+          "page-title": "معاينة الإشعارات",
+          open: "فتح معاينة الإشعارات",
+          title: "إشعار",
+          read: "تحديد الكل كمقروء",
+          all: "الكل",
+          offers: "عروض",
+          "empty-message": "يبدو أن إشعارك فارغ",
+          close: "إغلاق المعاينة",
+        },
+        en: {
+          "page-title": "Notifications preview",
+          open: "Open notifications preview",
+          title: "Notifications",
+          read: "Mark all as read",
+          all: "All",
+          offers: "Offers",
+          "empty-message": "It looks like you have no notifications",
+          close: "Close preview",
+        },
+      };
+
+      function setLanguage(language) {
+        const arabic = language === "ar";
+        document.documentElement.lang = language;
+        document.documentElement.dir = arabic ? "rtl" : "ltr";
+        document.title = labels[language].title;
+        for (const [id, value] of Object.entries(labels[language])) {
+          if (id === "close") closer.setAttribute("aria-label", value);
+          else document.getElementById(id).textContent = value;
+        }
+        locale.lang = arabic ? "en" : "ar";
+        locale.textContent = arabic ? "English" : "العربية";
+      }
+
+      setLanguage(
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
+      );
+      locale.addEventListener("click", () => setLanguage(locale.lang));
+
+      // Preview adaptation: the modal owns focus until Close, Escape, or light dismissal.
+      opener.addEventListener("click", () => dialog.showModal());
+      closer.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => opener.focus());
+    </script>
+  </body>
+</html>

@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-b0iTG/yyRj4UoEV6dmsQ9uXyvtRUC4xyAy0hVf/5qr0='; script-src 'sha256-db78mg13gnPzmyrRCu2+F2FLxOefs41VYtp424DhKZY='; base-uri 'none'; form-action 'none'"
+    />
+    <title>سوقك | عنواني</title>
+    <style>
+      :root {
+        font-family: Tahoma, Arial, sans-serif;
+        color: #1f242e;
+        background: #fff;
+        --ink: #0c0a20;
+        --muted: #656b79;
+        --line: #e4e7ee;
+        --pale: #f9fafc;
+        --control: #f1f3f7;
+        --purple: #7444a4;
+        --gutter: clamp(16px, 3.333334vw, 48px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+      }
+      button,
+      a {
+        font: inherit;
+      }
+      button:disabled {
+        opacity: 1;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--purple);
+        outline-offset: 2px;
+      }
+      .utility,
+      .store {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 60px;
+        padding-inline: clamp(16px, 2.78vw, 40px);
+        border-block-end: 1px solid var(--line);
+      }
+      .utility-items,
+      .store-icons {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        color: var(--muted);
+      }
+      .utility-items {
+        font-size: 0.875rem;
+      }
+      .language {
+        display: grid;
+        place-items: center;
+        min-width: 44px;
+        min-height: 44px;
+        color: var(--purple);
+      }
+      .store {
+        min-height: 100px;
+        gap: clamp(16px, 3.5vw, 52px);
+      }
+      .brand {
+        flex: 0 0 173px;
+        font-size: 1.625rem;
+        color: var(--ink);
+      }
+      .search {
+        display: flex;
+        flex: 0 1 840px;
+        align-items: stretch;
+        min-height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      .search span {
+        align-content: center;
+        padding: 10px 12px;
+      }
+      .search span:first-child {
+        background: #f6f8fa;
+        border-radius: inherit;
+      }
+      .store-icons span {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--control);
+      }
+      main {
+        max-width: 1440px;
+        margin-inline: auto;
+        padding-inline: var(--gutter);
+      }
+      .crumb {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 100px;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      .crumb [aria-current] {
+        color: var(--purple);
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 24px;
+        padding-block-end: 48px;
+      }
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        min-height: 716px;
+      }
+      .sidebar h2 {
+        margin-block-end: 24px;
+        font-size: 1.5rem;
+        line-height: 28px;
+      }
+      .sidebar ul {
+        display: grid;
+        gap: 8px;
+      }
+      .side-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 48px;
+        padding: 8px 12px;
+        border-radius: 12px;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      .side-item[aria-current] {
+        background: var(--control);
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .count {
+        display: grid;
+        place-items: center;
+        min-width: 20px;
+        height: 20px;
+        margin-inline-start: auto;
+        border-radius: 50%;
+        color: #fff;
+        background: var(--purple);
+        font-size: 0.6875rem;
+      }
+      .logout {
+        margin-block-start: auto;
+        color: #ad3429;
+      }
+      .panel {
+        grid-column: 2;
+        grid-row: 1;
+        align-self: start;
+        border-radius: 16px;
+        box-shadow: inset 0 0 0 1px var(--line);
+        overflow: hidden;
+      }
+      .panel-header {
+        min-height: 106px;
+        padding: 24px;
+        background: var(--pale);
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+      .panel-header h1 {
+        margin-block-end: 8px;
+        font-size: 1.25rem;
+        line-height: 30px;
+      }
+      .panel-header p {
+        color: var(--muted);
+        font-size: 0.875rem;
+        line-height: 20px;
+      }
+      .address-list {
+        padding: 24px 24px 34px;
+      }
+      .address-list h2 {
+        margin-block-end: 24px;
+        font-size: 1.125rem;
+        line-height: 28px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas: "office home" "add pickup";
+        gap: 16px;
+      }
+      .card,
+      .add {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 240px;
+        padding: 16px;
+        border: 0;
+        border-radius: 16px;
+        box-shadow:
+          inset 0 0 0 1px var(--line),
+          0 2px 4px #0c0a2010;
+      }
+      .home {
+        grid-area: home;
+      }
+      .office {
+        grid-area: office;
+      }
+      .pickup {
+        grid-area: pickup;
+      }
+      .identity {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 8px;
+        min-height: 24px;
+      }
+      .identity h3 {
+        color: var(--ink);
+        font-size: 1.125rem;
+        line-height: 24px;
+      }
+      .default {
+        flex: none;
+        padding: 4px 10px;
+        border-radius: 8px;
+        background: #ebf0fe;
+        color: #3427ac;
+        font-size: 0.75rem;
+        line-height: 16px;
+      }
+      .details {
+        display: grid;
+        gap: 12px;
+        margin-block: 20px 24px;
+        color: var(--muted);
+        font-style: normal;
+        line-height: 24px;
+      }
+      .info {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .location {
+        min-height: 48px;
+      }
+      .icon {
+        flex: 0 0 20px;
+        width: 20px;
+        text-align: center;
+      }
+      .pin {
+        flex: 0 0 12px;
+        width: 12px;
+        height: 12px;
+        margin-inline: 4px;
+        border: 2px solid currentColor;
+        border-radius: 50% 50% 50% 0;
+        transform: rotate(-45deg);
+      }
+      .actions {
+        display: flex;
+        gap: 12px;
+        margin-block-start: auto;
+      }
+      .actions button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 6px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--control);
+        font-size: 0.875rem;
+        line-height: 18px;
+      }
+      .actions button:not(.delete) {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      .actions .delete {
+        flex: 0 0 48px;
+        color: #ad3429;
+        background: #fdf4f3;
+      }
+      .trash {
+        width: 11px;
+        height: 12px;
+        position: relative;
+        border: 2px solid currentColor;
+        border-top: 0;
+        border-radius: 0 0 2px 2px;
+      }
+      .trash::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        left: -4px;
+        width: 15px;
+        border-top: 2px solid;
+      }
+      .add {
+        grid-area: add;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: var(--pale);
+      }
+      .plus {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-size: 1.25rem;
+      }
+      @media (max-width: 950px) {
+        .layout {
+          grid-template-columns: 190px minmax(0, 1fr);
+        }
+        .store {
+          gap: 16px;
+        }
+        .brand {
+          flex-basis: auto;
+        }
+      }
+      @media (max-width: 760px) {
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .panel {
+          grid-column: 1;
+        }
+        .sidebar {
+          min-height: auto;
+        }
+        .sidebar h2 {
+          margin-block-end: 12px;
+        }
+        .sidebar ul {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .logout {
+          margin-block-start: 8px;
+        }
+        .utility {
+          min-height: 48px;
+        }
+        .utility-items {
+          display: none;
+        }
+        .language {
+          margin-inline-start: auto;
+        }
+        .store {
+          min-height: 64px;
+        }
+        .search {
+          display: none;
+        }
+        .store-icons {
+          gap: 4px;
+        }
+        .crumb {
+          min-height: 48px;
+        }
+        .panel-header,
+        .address-list {
+          padding: 16px;
+        }
+        .address-list h2 {
+          margin-block-end: 16px;
+        }
+        .cards {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "home" "office" "pickup" "add";
+        }
+        .add {
+          min-height: 152px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="utility">
+        <div class="utility-items" id="utility"></div>
+        <a class="language" id="language" href="?lang=en" lang="en">English</a>
+      </div>
+      <div class="store">
+        <strong class="brand" id="brand"></strong>
+        <div class="search">
+          <span id="categories"></span><span id="search"></span>
+        </div>
+        <div class="store-icons" aria-hidden="true">
+          <span>♙</span><span>♧</span><span>▤</span>
+        </div>
+      </div>
+    </header>
+    <main>
+      <p class="crumb">
+        <span id="home"></span><span aria-hidden="true">›</span
+        ><span id="current" aria-current="page"></span>
+      </p>
+      <div class="layout">
+        <section class="panel" aria-labelledby="title">
+          <header class="panel-header">
+            <h1 id="title"></h1>
+            <p id="notice"></p>
+          </header>
+          <section class="address-list" aria-labelledby="address-title">
+            <h2 id="address-title"></h2>
+            <div class="cards" id="cards">
+              <button
+                class="add"
+                type="button"
+                aria-describedby="notice"
+                disabled
+              >
+                <span class="plus" aria-hidden="true">+</span
+                ><span id="add"></span>
+              </button>
+            </div>
+          </section>
+        </section>
+        <aside class="sidebar" aria-labelledby="profile">
+          <h2 id="profile"></h2>
+          <ul id="sidebar"></ul>
+          <p class="side-item logout">
+            <span class="icon" aria-hidden="true">⇥</span
+            ><span id="logout"></span>
+          </p>
+        </aside>
+      </div>
+    </main>
+    <template id="card-template">
+      <article class="card">
+        <div class="identity">
+          <h3></h3>
+          <span class="default"></span>
+        </div>
+        <address class="details">
+          <p class="info location">
+            <span class="pin" aria-hidden="true"></span
+            ><span class="street"></span>
+          </p>
+          <p class="info">
+            <span class="icon" aria-hidden="true">☏</span
+            ><bdi class="phone" dir="ltr"></bdi>
+          </p>
+        </address>
+        <div class="actions">
+          <button
+            class="make-default"
+            type="button"
+            aria-describedby="notice"
+            disabled
+          ></button>
+          <button class="edit" type="button" aria-describedby="notice" disabled>
+            <span class="icon" aria-hidden="true">✎</span><span></span>
+          </button>
+          <button
+            class="delete"
+            type="button"
+            aria-describedby="notice"
+            disabled
+          >
+            <span class="trash" aria-hidden="true"></span>
+          </button>
+        </div>
+      </article>
+    </template>
+    <script>
+      const copy = {
+        ar: {
+          brand: "سوقك",
+          categories: "جميع الفئات",
+          search: "ابحث عن منتج أو علامة تجارية هنا",
+          home: "الرئيسية",
+          current: "عنواني",
+          title: "قدّم العنوان",
+          notice:
+            "عناوين شحن تجريبية للعرض فقط. إجراءات العناوين والتنقّل في الحساب غير متاحة.",
+          addressTitle: "عنوانك (3)",
+          add: "إضافة عنوان جديد",
+          profile: "الملف الشخصي",
+          logout: "تسجيل الخروج",
+          utility: ["مول", "عضويتنا", "من نحن", "اتصل بنا", "أكواد خصم"],
+          sidebar: [
+            "حسابي",
+            "طلباتي",
+            "طريقة الدفع",
+            "عنواني",
+            "المساعدة والدعم",
+          ],
+          edit: "تعديل",
+          remove: "حذف العنوان",
+          setDefault: "تعيين كافتراضي",
+          defaultLabel: "افتراضي",
+          addresses: [
+            ["عنوان المنزل", "10 شارع المثال، حي النموذج، مدينة العرض"],
+            ["عنوان المكتب", "20 شارع التجربة، حي النموذج، مدينة العرض"],
+            ["عنوان الاستلام", "30 شارع العرض، حي النموذج، مدينة العرض"],
+          ],
+        },
+        en: {
+          brand: "Souqak",
+          categories: "All categories",
+          search: "Search for a product or brand",
+          home: "Home",
+          current: "My addresses",
+          title: "Customer addresses",
+          notice:
+            "Sample shipping addresses for display only. Address actions and account navigation are unavailable.",
+          addressTitle: "Your addresses (3)",
+          add: "Add new address",
+          profile: "Profile",
+          logout: "Sign out",
+          utility: [
+            "Mall",
+            "Membership",
+            "About us",
+            "Contact us",
+            "Discount codes",
+          ],
+          sidebar: [
+            "My account",
+            "My orders",
+            "Payment method",
+            "My addresses",
+            "Help and support",
+          ],
+          edit: "Edit",
+          remove: "Delete address",
+          setDefault: "Set as default",
+          defaultLabel: "Default",
+          addresses: [
+            ["Home address", "10 Example Street, Sample District, Demo City"],
+            ["Office address", "20 Sample Street, Sample District, Demo City"],
+            ["Pickup address", "30 Demo Street, Sample District, Demo City"],
+          ],
+        },
+      };
+      const lang =
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+      const labels = copy[lang];
+      const byId = (id) => document.getElementById(id);
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.title = labels.brand + " | " + labels.current;
+      const language = byId("language");
+      if (lang === "en") {
+        language.href = "?lang=ar";
+        language.lang = "ar";
+        language.textContent = "العربية";
+      }
+      for (const id of [
+        "brand",
+        "categories",
+        "search",
+        "home",
+        "current",
+        "title",
+        "notice",
+        "add",
+        "profile",
+        "logout",
+      ]) {
+        byId(id).textContent = labels[id];
+      }
+      byId("address-title").textContent = labels.addressTitle;
+      for (const label of labels.utility) {
+        const item = document.createElement("span");
+        item.textContent = label;
+        byId("utility").append(item);
+      }
+      for (const [index, label] of labels.sidebar.entries()) {
+        const row = document.createElement("li");
+        row.className = "side-item";
+        const glyph = document.createElement("span");
+        glyph.className = "icon";
+        glyph.setAttribute("aria-hidden", "true");
+        glyph.textContent = ["♙", "▤", "▱", "⌖", "ⓘ"][index];
+        row.append(glyph, document.createTextNode(label));
+        if (index === 1) {
+          const badge = document.createElement("span");
+          badge.className = "count";
+          badge.textContent = "4";
+          row.append(badge);
+        }
+        if (index === 3) row.setAttribute("aria-current", "page");
+        byId("sidebar").append(row);
+      }
+      const cardKinds = ["home", "office", "pickup"];
+      for (const [index, [name, street]] of labels.addresses.entries()) {
+        const card =
+          byId("card-template").content.firstElementChild.cloneNode(true);
+        const kind = cardKinds[index];
+        card.classList.add(kind);
+        const heading = card.querySelector("h3");
+        heading.id = kind + "-name";
+        heading.textContent = name;
+        card.setAttribute("aria-labelledby", heading.id);
+        card.querySelector(".street").textContent = street;
+        card.querySelector(".phone").textContent = "202-555-01" + (10 + index);
+        const badge = card.querySelector(".default");
+        const makeDefault = card.querySelector(".make-default");
+        if (index === 0) {
+          badge.textContent = labels.defaultLabel;
+          makeDefault.remove();
+        } else {
+          badge.remove();
+          makeDefault.textContent = labels.setDefault;
+        }
+        card.querySelector(".edit span:last-child").textContent = labels.edit;
+        card
+          .querySelector(".delete")
+          .setAttribute("aria-label", labels.remove + ": " + name);
+        byId("cards").insertBefore(card, byId("cards").lastElementChild);
+      }
+    </script>
+  </body>
+</html>
