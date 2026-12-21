@@ -20,6 +20,7 @@ import {
 import { PriceFilter } from "./price-filter";
 import { Choice } from "./choice";
 import { CompareButton, ProductCompare } from "./product-compare";
+import { ProductShare } from "./product-share";
 import styles from "./product-cards.module.css";
 import "./website.css";
 
@@ -693,11 +694,13 @@ export function Detail({
   id,
   enlarge,
   basketFeedback,
+  shareOrigin,
 }: {
   shop: Shop;
   id: string;
   enlarge: (trigger: HTMLButtonElement) => void;
   basketFeedback: React.ReactNode;
+  shareOrigin?: string;
 }) {
   const { lang, products, basket } = shop,
     ar = lang === "ar";
@@ -729,6 +732,7 @@ export function Detail({
         <DetailGallery key={p.image} p={p} shop={shop} enlarge={enlarge} />
         <div className="info">
           <h1 data-testid="product-title">{p.name[lang]}</h1>
+          {shareOrigin && <ProductShare origin={shareOrigin} product={p} lang={lang} />}
           <Price p={p} lang={lang} />
           {p.rating > 0 && <span className="rating">
             <Star fill="currentColor" size={20} />
