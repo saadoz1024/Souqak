@@ -1,8 +1,8 @@
 # WEB-011 guest storefront header
 
-- Status: PR #79 passed Verify on `b1a7a5e`. The local refresh is held until Head assigns the serial merge slot after #63.
+- Status: PR #79 refreshed in the assigned slot after #63. The refreshed branch passed the production build and all eight focused WEB-011 Chrome cases.
 - Branch: `website/web-011-header`
-- Base: `6ce7b7e` locally, `83ddf08` on the published PR
+- Base: `b681276` (Vendor #63)
 - Updated: 2026-12-21, Asia/Amman
 
 ## Scope
@@ -33,3 +33,5 @@ The archive placed popovers over the header in the current Chrome build. The mou
 ## Merge queue
 
 The local merge from `6ce7b7e` left the tested header files and browser specs byte-identical. Whitespace and secret scans passed. Simulated merges of WEB-011 with #63, #25 and #80 each succeeded. A separate #25 vs #80 simulation conflicts in `components/local-catalog.tsx` at hydration-time validation and in `components/storefront.tsx` where Results return state meets canonical product navigation. The conflicts are outside the WEB-011 header hunks.
+
+The merge from `b681276` retained the WEB-011 implementation and spec byte-for-byte. All eight cases passed against the refreshed production build in Arabic and English at both viewport sizes. Evidence is in `test-results/web011-slot`.
