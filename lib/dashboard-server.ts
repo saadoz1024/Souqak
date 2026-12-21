@@ -242,7 +242,19 @@ export async function command(request: Request) {
       input.action === "vendor.catalog.publish" &&
       (databaseMode() || request.headers.get("X-Session-Instance") !== current.instance)) return denied();
   const result = dashboardAction(fixture, input);
-  return result ? Response.json(result, { headers }) : denied(404);
+  if (!result) return denied(404);
+  if (!runtime.souqakGatedOrigin && !databaseMode() &&
+      "area" in result && result.area === "supplier" && "tabs" in result) {
+    const ordersPreview = process.env.SOUQAK_LOCAL_SUPPLIER_ORDERS_PREVIEW === "1";
+    const quoteJourney = process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1" &&
+      process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW === "1";
+    return Response.json({
+      ...result,
+      ...(ordersPreview && { supplierOrdersPreview: true }),
+      ...(quoteJourney && { supplierQuoteJourney: true }),
+    }, { headers });
+  }
+  return Response.json(result, { headers });
 }
 
 // Build a request-local source. Both rendering and GET run the same
