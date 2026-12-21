@@ -32,11 +32,21 @@ function fixture(enabled?: boolean) {
 }
 
 test("the synthetic reconnect binding defaults off before consulting authority", async () => {
+  let authorityCalls = 0;
+  let detailCalls = 0;
   const reader = createLocalConversationReconnect({
-    resolveAuthority: () => assert.fail("authority should stay idle"),
-    readDetail: () => assert.fail("reader should stay idle"),
+    resolveAuthority: () => {
+      authorityCalls += 1;
+      return active;
+    },
+    readDetail: () => {
+      detailCalls += 1;
+      return null;
+    },
   });
-  assert.equal(await reader.reconnect(threadId), null);
+  const result = await reader.reconnect(threadId);
+  assert.equal(result, null);
+  assert.deepEqual({ authorityCalls, detailCalls }, { authorityCalls: 0, detailCalls: 0 });
 });
 
 test("a fresh session for the same participant and thread resumes after the last message", async () => {
