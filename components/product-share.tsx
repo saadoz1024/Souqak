@@ -1,9 +1,18 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Share2 } from "lucide-react";
+import { Copy, Share2, X } from "lucide-react";
 import type { Locale, Product } from "../lib/catalog";
 import styles from "./product-share.module.css";
+
+const destinations = [
+  { ar: "واتساب", en: "WhatsApp" },
+  { ar: "إنستغرام", en: "Instagram" },
+  { ar: "فيسبوك", en: "Facebook" },
+  { ar: "X (تويتر)", en: "X (Twitter)" },
+  { ar: "ماسنجر", en: "Messenger" },
+  { ar: "لينكد إن", en: "LinkedIn" },
+];
 
 export function ProductShare({
   origin,
@@ -11,7 +20,7 @@ export function ProductShare({
   lang,
 }: {
   origin: string;
-  product: Pick<Product, "slug" | "name">;
+  product: Pick<Product, "slug">;
   lang: Locale;
 }) {
   const ar = lang === "ar";
@@ -21,10 +30,11 @@ export function ProductShare({
   const url = permalink.href;
   const titleId = useId();
   const urlId = useId();
+  const availabilityId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
   const request = useRef(0);
   const [status, setStatus] = useState<"copied" | "manual" | null>(null);
 
@@ -55,7 +65,7 @@ export function ProductShare({
           ++request.current;
           setStatus(null);
           dialog.current?.showModal();
-          cancel.current?.focus();
+          close.current?.focus();
         }}
       >
         <Share2 size={18} aria-hidden="true" />
@@ -71,29 +81,49 @@ export function ProductShare({
           if (!event.currentTarget.open) trigger.current?.focus({ preventScroll: true });
         }}
       >
-        <h2 id={titleId}>{title}</h2>
-        <p><bdi>{product.name[lang]}</bdi></p>
-        <label htmlFor={urlId}>{ar ? "رابط المنتج" : "Product link"}</label>
-        <input id={urlId} ref={field} type="text" dir="ltr" value={url} readOnly />
-        <p role="status" className={styles.status}>
-          {status === "copied"
-            ? ar ? "تم نسخ الرابط." : "Link copied."
-            : status === "manual"
-              ? ar ? "حدّد الرابط وانسخه يدويًا." : "Select and copy the link manually."
-              : null}
-        </p>
-        <div className={styles.actions}>
-          <button
-            ref={cancel}
-            type="button"
-            className="outline"
-            onClick={() => dialog.current?.close()}
-          >
-            {ar ? "إلغاء" : "Cancel"}
-          </button>
-          <button type="button" className="primary" onClick={copy}>
-            {ar ? "نسخ الرابط" : "Copy link"}
-          </button>
+        <div className={styles.content}>
+          <header className={styles.header}>
+            <h2 id={titleId}>{title}</h2>
+            <button
+              ref={close}
+              type="button"
+              className={styles.iconButton}
+              aria-label={ar ? "إغلاق" : "Close"}
+              onClick={() => dialog.current?.close()}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </header>
+          <label htmlFor={urlId}>{ar ? "رابط المنتج" : "Product link"}</label>
+          <div className={styles.link}>
+            <input id={urlId} ref={field} type="text" dir="ltr" value={url} readOnly />
+            <button
+              type="button"
+              className={styles.iconButton}
+              aria-label={ar ? "نسخ الرابط" : "Copy link"}
+              onClick={copy}
+            >
+              <Copy size={20} aria-hidden="true" />
+            </button>
+          </div>
+          <p role="status" className={styles.status}>
+            {status === "copied"
+              ? ar ? "تم نسخ الرابط." : "Link copied."
+              : status === "manual"
+                ? ar ? "حدّد الرابط وانسخه يدويًا." : "Select and copy the link manually."
+                : null}
+          </p>
+          <p className={styles.divider}>{ar ? "أو شارك إلى" : "Or share to"}</p>
+          <div className={styles.destinations}>
+            {destinations.map((destination) => (
+              <button key={destination.en} type="button" aria-describedby={availabilityId} disabled>
+                <bdi>{destination[lang]}</bdi>
+              </button>
+            ))}
+          </div>
+          <p id={availabilityId} className={styles.availability}>
+            {ar ? "المشاركة المباشرة غير متاحة. يمكنك نسخ الرابط." : "Direct sharing is unavailable. You can copy the link."}
+          </p>
         </div>
       </dialog>
     </>
