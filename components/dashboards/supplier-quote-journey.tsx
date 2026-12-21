@@ -11,13 +11,13 @@ import styles from "./supplier-home.module.css";
 const copy = {
   ar: {
     exit: "إغلاق المعاينة التجريبية",
-    products: "معاينة المنتجات المخصصة", review: "عرض السعر جاهز للمراجعة",
+    products: "إضافة منتج جديد", review: "عرض السعر جاهز للمراجعة",
     selected: "اختيارات المعاينة", selectionHint: "اختيار المعاينة لا يغير بنود الحساب التجريبية.",
     currency: "ر.س", total: "الإجمالي المحسوب", awaiting: "احسب الإجمالي في خطوة المنتجات.",
   },
   en: {
     exit: "Close demo preview",
-    products: "Assigned product preview", review: "Quote ready for review",
+    products: "Add a product", review: "Quote ready for review",
     selected: "Preview selection", selectionHint: "Picker selections leave the assigned calculation lines as they are.",
     currency: "SAR", total: "Calculated total", awaiting: "Calculate the total in the products step.",
   },
@@ -94,9 +94,8 @@ function QuoteFrames({ lang, preview, calculate }: EditorProps) {
         </Drawer>
       )}
       {overlay === "S007" && (
-        <Drawer lang={lang} title={text.products} centered={{ width: 852, height: 1046, headerHeight: 88, titleInBody: true }}
+        <Drawer lang={lang} title={text.products} centered={{ width: 852, height: 1046, headerHeight: 88, description: text.selectionHint }}
           onClose={() => setOverlay(null)}>
-          <p className={styles.pickerScope}>{text.selectionHint}</p>
           <SupplierQuoteProductPicker lang={lang} products={products} selectedIds={pickingProducts}
             onToggle={id => setPickingProducts(current => current.includes(id)
               ? current.filter(item => item !== id) : [...current, id])}

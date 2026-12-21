@@ -1,4 +1,4 @@
-﻿import { expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 const enabled = process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW === "1";
 const journeyEnabled = enabled && process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1";
@@ -139,14 +139,49 @@ for (const lang of ["ar", "en"] as const) {
     await expect(home.locator('[data-frame="S003"]')).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("quote-lines.png") });
     const picker = lines.getByRole("button", { name: ar ? "إضافة منتج جديد" : "Add a product" });
+    const pickerRequests: string[] = [];
+    const recordRequest = (request: { method(): string; url(): string }) => {
+      if (request.method() !== "GET" || new URL(request.url()).pathname.startsWith("/api/")) {
+        pickerRequests.push(new URL(request.url()).pathname);
+      }
+    };
+    page.on("request", recordRequest);
     await picker.press("Enter");
-    const overlay = page.getByRole("dialog");
+    const overlay = page.getByRole("dialog", { name: ar ? "إضافة منتج جديد" : "Add a product" });
     await expect(overlay).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    const closePicker = overlay.getByTestId("drawer-close");
+    await expect(closePicker).toBeFocused();
     const apply = overlay.getByRole("button", { name: ar ? "إضافة المنتجات المحددة" : "Add selected products" });
-    const firstProduct = overlay.locator('button[aria-pressed="false"]').first();
+    const firstProduct = overlay.getByRole("button", { name: ar ? "علبة تغليف قياسية" : "Standard packing box" });
+    const filter = overlay.getByRole("searchbox");
+    const options = overlay.locator("button[aria-pressed]");
+    await expect(options).toHaveCount(2);
+    await expect(overlay.getByRole("button", { name: ar ? /التصنيفات/ : /Categories/ })).toBeDisabled();
+    await expect(overlay.getByRole("button", { name: ar ? "إلغاء" : "Cancel", exact: true })).toBeDisabled();
     await expect(apply).toBeDisabled();
-    await firstProduct.click();
+    for (const control of [closePicker, filter, firstProduct, apply]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    const region = overlay.getByRole("region");
+    expect(await region.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("picker-open.png") });
+    await filter.fill("No matching fictional item");
+    await expect(options).toHaveCount(0);
+    await expect(overlay.getByText(ar ? "لا توجد منتجات مطابقة." : "No matching products.")).toBeVisible();
+    await expect(apply).toBeDisabled();
+    await filter.fill(ar ? "قياسية" : "Standard");
+    await expect(options).toHaveCount(1);
+    await filter.press("Tab");
+    await expect(firstProduct).toBeFocused();
+    await firstProduct.press("Space");
+    await expect(firstProduct).toHaveAttribute("aria-pressed", "true");
+    expect(await firstProduct.evaluate(element => getComputedStyle(element).position)).toBe("absolute");
+    expect(await firstProduct.evaluate(element => getComputedStyle(element.querySelector("svg")!).color)).toBe("rgb(255, 255, 255)");
+    await filter.fill("No matching fictional item");
     await expect(apply).toBeEnabled();
+    await filter.clear();
     await page.screenshot({ path: testInfo.outputPath("assigned-products.png") });
     await page.keyboard.press("Escape");
     await expect(picker).toBeFocused();
@@ -157,8 +192,10 @@ for (const lang of ["ar", "en"] as const) {
     await expect(picker).toBeFocused();
     await picker.press("Enter");
     await expect(overlay.locator('button[aria-pressed="true"]')).toHaveCount(1);
-    await overlay.getByTestId("drawer-close").click();
+    await closePicker.click();
     await expect(picker).toBeFocused();
+    expect(pickerRequests).toEqual([]);
+    page.off("request", recordRequest);
 
     const next = lines.getByRole("button", { name: ar ? "التالي" : "Next", exact: true });
     await next.press("Enter");
@@ -174,7 +211,7 @@ for (const lang of ["ar", "en"] as const) {
     await page.screenshot({ path: testInfo.outputPath("quote-terms.png") });
     const review = terms.getByRole("button", { name: ar ? "مراجعة عرض السعر" : "Review quote", exact: true });
     await review.press("Enter");
-    await expect(overlay).toContainText(ar ? "لم يُحفظ العرض" : "hasn’t been saved or sent");
+    await expect(page.getByRole("dialog")).toContainText(ar ? "لم يُحفظ العرض" : "hasn’t been saved or sent");
     await page.screenshot({ path: testInfo.outputPath("unsent-review.png") });
     await page.keyboard.press("Escape");
     await expect(review).toBeFocused();
