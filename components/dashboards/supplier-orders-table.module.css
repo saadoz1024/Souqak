@@ -1,0 +1,49 @@
+.table {
+  inline-size: calc(100% - 40px);
+  margin-inline: 20px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .875rem;
+}
+
+.table th, .table td { padding: 8px; text-align: start; }
+.table thead { background: #f6f1fa; }
+.table thead th { block-size: 40px; color: var(--ink); }
+.table thead th:first-child { inline-size: 23%; }
+.table thead th:last-child { inline-size: 8%; }
+.table tbody tr { border-block-end: 1px solid var(--line); block-size: 64px; }
+.product strong { display: block; }
+.actions button { min-inline-size: 44px; min-block-size: 44px; }
+.cardLabel { display: none; }
+
+@container (max-width: 850px) {
+  .table {
+    display: block;
+    inline-size: auto;
+    margin-inline: 14px;
+  }
+
+  .table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody { display: grid; gap: 12px; }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+    block-size: auto;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+
+  .table th, .table td { display: block; padding: 0; }
+  .product { grid-column: 1; grid-row: 1; }
+  .actions { grid-column: 2; grid-row: 1; justify-self: end; }
+  .cardLabel { display: block; color: var(--muted); font-size: .8rem; }
+}
