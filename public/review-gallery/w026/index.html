@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-9JivXVH7Of4Ml9+Lau0BV6ImgWNMSY4DUD8+QhiiYWg='; script-src 'sha256-dw0bLkP1Gc4BtPqAKirDgEkX03/1p2g9zC19+FcJUFE='; base-uri 'none'; form-action 'none'"
+    />
+    <title>مقارنة المنتجات</title>
+    <style>
+      :root {
+        color: #1f242e;
+        background: #fff;
+        font:
+          16px/1.5 system-ui,
+          "Segoe UI",
+          Tahoma,
+          sans-serif;
+        --line: #e2e5eb;
+        --soft: #f9fafc;
+        --accent: #4a32e3;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-inline-size: 1344px;
+        margin-inline: auto;
+        padding: 48px 24px;
+      }
+      .comparison {
+        max-inline-size: 816px;
+      }
+      h1 {
+        margin: 0 0 16px;
+        font-size: 1.5rem;
+      }
+      p {
+        margin: 0;
+      }
+      .notice {
+        margin-block-end: 16px;
+        color: #505a6b;
+        font-size: 0.875rem;
+      }
+      ul {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        border-block-end: 1px solid var(--line);
+      }
+      li {
+        display: flex;
+      }
+      button {
+        inline-size: 100%;
+        min-block-size: 48px;
+        border: 0;
+        border-block-end: 2px solid transparent;
+        padding: 4px;
+        background: transparent;
+        color: #505a6b;
+        opacity: 1;
+        font: inherit;
+        font-size: 0.875rem;
+        overflow-wrap: anywhere;
+      }
+      [aria-current="true"] {
+        border-block-end-color: var(--accent);
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .panel {
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-block-start: 0;
+      }
+      table {
+        border-collapse: collapse;
+        table-layout: fixed;
+        inline-size: 100%;
+      }
+      th,
+      td {
+        padding: 16px;
+        text-align: start;
+        vertical-align: top;
+        border: 1px solid var(--line);
+        overflow-wrap: anywhere;
+        font-size: 0.875rem;
+      }
+      thead th {
+        padding: 0;
+        vertical-align: top;
+      }
+      thead th:first-child {
+        vertical-align: bottom;
+      }
+      thead span {
+        display: block;
+      }
+      .column-label,
+      .product-name {
+        padding: 12px 16px;
+        background: var(--soft);
+      }
+      tbody th {
+        color: #505a6b;
+        font-weight: 600;
+      }
+      .product-tile {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        margin: 4px;
+        background: #f1f3f7;
+        border-radius: 6px;
+      }
+      .device {
+        inline-size: 72%;
+        position: relative;
+        padding-block-end: 5%;
+      }
+      .device::before,
+      .device::after {
+        content: "";
+        display: block;
+      }
+      .device::before {
+        aspect-ratio: 16 / 10;
+        inline-size: 86%;
+        margin-inline: auto;
+        border: clamp(2px, 0.4vw, 7px) solid #303642;
+        border-radius: 5% 5% 1% 1%;
+        background: linear-gradient(
+          150deg,
+          var(--display-light),
+          var(--display-dark)
+        );
+      }
+      .device::after {
+        position: absolute;
+        inset-inline: 0;
+        block-size: 7%;
+        background: #555c6a;
+        border-radius: 0 0 50% 50%;
+      }
+      .indigo {
+        --display-light: #b9b2e8;
+        --display-dark: #575087;
+      }
+      .slate {
+        --display-light: #a3c3ce;
+        --display-dark: #3b526f;
+      }
+      .sand {
+        --display-light: #e3c4a4;
+        --display-dark: #8b687c;
+      }
+
+      @media (max-width: 560px) {
+        main {
+          padding: 24px 12px;
+        }
+        .panel {
+          padding: 0;
+          border: 0;
+        }
+        html[lang="en"] ul {
+          grid-template-columns: 0.78fr 1.4fr 0.94fr 0.94fr 0.94fr;
+        }
+        th,
+        td,
+        .column-label,
+        .product-name {
+          padding: 8px 5px;
+          font-size: 0.8125rem;
+        }
+        .product-tile {
+          margin: 3px;
+        }
+        .product-name {
+          min-block-size: 56px;
+        }
+        button {
+          font-size: 0.8125rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="comparison" aria-labelledby="title">
+        <h1 id="title">مقارنة المنتجات</h1>
+        <p class="notice" id="notice">
+          بيانات خيالية للمعاينة. التنقل والشراء غير متاحين.
+        </p>
+        <ul id="sections" aria-label="أقسام تفاصيل المنتج"></ul>
+        <div class="panel">
+          <table aria-labelledby="title" aria-describedby="notice">
+            <thead>
+              <tr id="products"></tr>
+            </thead>
+            <tbody id="specifications"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+    <script>
+      "use strict";
+
+      const copy = {
+        ar: {
+          title: "مقارنة المنتجات",
+          notice: "بيانات خيالية للمعاينة. التنقل والشراء غير متاحين.",
+          sectionsLabel: "أقسام تفاصيل المنتج",
+          sections: ["حول", "المواصفات", "المراجعات", "تحذيرات", "قارن"],
+          heading: "المواصفات الرئيسية",
+          products: ["رواق برو 14", "رواق استوديو 16", "رواق إير 13"],
+          rows: [
+            [
+              "المعالج",
+              "أطلس 8 (8 نوى)",
+              "أطلس 12 (12 نواة)",
+              "أطلس 6 (6 نوى)",
+            ],
+            ["الذاكرة (RAM)", "24 جيجابايت", "32 جيجابايت", "16 جيجابايت"],
+            ["التخزين (SSD)", "512 جيجابايت", "1 تيرابايت", "256 جيجابايت"],
+            [
+              "الرسومات",
+              "مدمجة، 12 نواة",
+              "منفصلة، 8 جيجابايت",
+              "مدمجة، 8 نوى",
+            ],
+            ["حجم الشاشة", "14 بوصة", "16 بوصة", "13 بوصة"],
+            ["عمر البطارية", "حتى 15 ساعة", "حتى 11 ساعة", "حتى 17 ساعة"],
+            ["الوزن", "1.5 كجم", "2.1 كجم", "1.2 كجم"],
+            [
+              "الأفضل لـ",
+              "البرمجة والتصميم",
+              "تحرير الفيديو",
+              "الدراسة والتنقل",
+            ],
+            ["مستوى الأداء", "أداء متوازن", "أحمال عمل ثقيلة", "استخدام يومي"],
+            ["سعر التجزئة التقريبي", "3,199 ر.س", "4,799 ر.س", "2,449 ر.س"],
+            ["أين تشتري", "متجر الأفق", "متجر المدار", "متجر الساحة"],
+          ],
+        },
+        en: {
+          title: "Product comparison",
+          notice:
+            "Fictional preview data. Navigation and purchasing are disabled.",
+          sectionsLabel: "Product detail sections",
+          sections: [
+            "About",
+            "Specifications",
+            "Reviews",
+            "Warnings",
+            "Compare",
+          ],
+          heading: "Key specs",
+          products: ["Riwaq Pro 14", "Riwaq Studio 16", "Riwaq Air 13"],
+          rows: [
+            [
+              "Processor",
+              "Atlas 8 (8 cores)",
+              "Atlas 12 (12 cores)",
+              "Atlas 6 (6 cores)",
+            ],
+            ["Memory (RAM)", "24 GB", "32 GB", "16 GB"],
+            ["Storage (SSD)", "512 GB", "1 TB", "256 GB"],
+            [
+              "Graphics",
+              "Integrated, 12 cores",
+              "Dedicated, 8 GB",
+              "Integrated, 8 cores",
+            ],
+            ["Screen size", "14 inches", "16 inches", "13 inches"],
+            [
+              "Battery life",
+              "Up to 15 hours",
+              "Up to 11 hours",
+              "Up to 17 hours",
+            ],
+            ["Weight", "1.5 kg", "2.1 kg", "1.2 kg"],
+            [
+              "Best for",
+              "Coding and design",
+              "Video editing",
+              "Study and travel",
+            ],
+            [
+              "Performance level",
+              "Balanced workloads",
+              "Heavy workloads",
+              "Everyday use",
+            ],
+            ["Approximate retail price", "3,199 SAR", "4,799 SAR", "2,449 SAR"],
+            ["Where to buy", "Horizon Shop", "Orbit Shop", "Square Shop"],
+          ],
+        },
+      };
+
+      const lang =
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+      const content = copy[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.title = content.title;
+      document.getElementById("title").textContent = content.title;
+      document.getElementById("notice").textContent = content.notice;
+
+      const sections = document.getElementById("sections");
+      sections.setAttribute("aria-label", content.sectionsLabel);
+      content.sections.forEach((label, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.disabled = true;
+        button.textContent = label;
+        if (index === content.sections.length - 1)
+          button.setAttribute("aria-current", "true");
+        sections.appendChild(document.createElement("li")).append(button);
+      });
+
+      const products = document.getElementById("products");
+      const heading = products.appendChild(document.createElement("th"));
+      heading.scope = "col";
+      const columnLabel = heading.appendChild(document.createElement("span"));
+      columnLabel.className = "column-label";
+      columnLabel.textContent = content.heading;
+
+      content.products.forEach((name, index) => {
+        const header = products.appendChild(document.createElement("th"));
+        header.scope = "col";
+        const tile = header.appendChild(document.createElement("span"));
+        tile.className = "product-tile";
+        tile.setAttribute("aria-hidden", "true");
+        tile.appendChild(document.createElement("span")).className =
+          "device " + ["indigo", "slate", "sand"][index];
+        const label = header.appendChild(document.createElement("span"));
+        label.className = "product-name";
+        label.appendChild(document.createElement("bdi")).textContent = name;
+      });
+
+      const specifications = document.getElementById("specifications");
+      for (const [label, ...values] of content.rows) {
+        const row = specifications.insertRow();
+        const header = row.appendChild(document.createElement("th"));
+        header.scope = "row";
+        header.textContent = label;
+        for (const value of values) {
+          row
+            .insertCell()
+            .appendChild(document.createElement("bdi")).textContent = value;
+        }
+      }
+    </script>
+  </body>
+</html>

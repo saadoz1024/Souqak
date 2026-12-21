@@ -1,0 +1,82 @@
+.panel {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  max-height: min(20rem, 42dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  border: 1px solid var(--search-border);
+  border-radius: 13px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 10px 26px rgb(12 10 32 / 15%);
+  font-size: 14px;
+  text-align: start;
+}
+
+.title,
+.empty {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: inherit;
+}
+
+.empty {
+  color: var(--muted);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.panel .rows button.row,
+section.panel button.clear {
+  height: auto;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.panel .rows button.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.row svg {
+  color: var(--purple);
+  flex: none;
+}
+
+.row bdi {
+  min-width: 0;
+}
+
+:global(.search) .trigger,
+section.panel button.clear {
+  color: var(--purple);
+}
+
+:global(.search) .trigger[aria-expanded="true"] {
+  background: var(--selection);
+}
+
+@media (hover: hover) {
+  :global(.search) .trigger:hover,
+  .panel button:hover {
+    background: var(--soft);
+  }
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+}

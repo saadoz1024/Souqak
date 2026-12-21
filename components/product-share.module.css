@@ -1,0 +1,130 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 44px;
+}
+
+.dialog {
+  inline-size: min(480px, calc(100% - 2rem));
+  max-block-size: calc(100dvh - 2rem);
+  padding: min(24px, 5vw);
+  overflow-wrap: anywhere;
+}
+
+.dialog > .content,
+.header h2,
+.status,
+.divider,
+.availability {
+  margin: 0;
+}
+
+.header,
+.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.header {
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+
+.header h2 {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.dialog label {
+  display: block;
+  margin-block-end: 8px;
+  font-size: 14px;
+}
+
+.dialog input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.5rem;
+  font: inherit;
+  text-align: start;
+}
+
+.iconButton,
+.destinations button {
+  border: 0;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.link .iconButton {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.iconButton:hover {
+  background: var(--selection);
+}
+
+.iconButton:focus-visible,
+.dialog input:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 4px 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}
+
+.destinations {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  direction: ltr;
+}
+
+.destinations button {
+  min-block-size: 48px;
+  color: var(--muted);
+  font: inherit;
+  cursor: default;
+}
+
+.status {
+  min-block-size: 20px;
+}
+
+.status,
+.availability {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.availability {
+  margin-block-start: 12px;
+}

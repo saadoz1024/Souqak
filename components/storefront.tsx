@@ -1,12 +1,14 @@
 "use client";
 import { useContext, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
+import { X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
 import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
+import { GuestHeaderPanels } from "./guest-header-panels";
+import { HeaderLanguage } from "./header-language";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
@@ -28,6 +30,9 @@ export function Storefront({
   revision,
   expires,
   products,
+  canonicalSlug,
+  shareOrigin,
+  shareableSlugs,
 }: {
   local?: boolean;
   initialLocale: Locale;
@@ -35,6 +40,9 @@ export function Storefront({
   revision: string;
   expires?: number;
   products: Product[];
+  canonicalSlug?: string;
+  shareOrigin?: string;
+  shareableSlugs?: readonly string[];
 }) {
   const update = useContext(CatalogUpdate);
   if (update) ({ products, revision } = update);
@@ -71,12 +79,17 @@ export function Storefront({
     };
   }, [router, expires, local]);
   const [lang, setLang] = useState(initialLocale);
+  useEffect(() => {
+    if (!canonicalSlug) return;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [canonicalSlug, lang]);
   const ar = lang === "ar",
     t = (a: string, e: string) => (ar ? a : e);
   const basket = useBasket(products);
   const current = useSearchParams();
-  const params = new URLSearchParams(current);
-  const id = params.get("product");
+  const params = new URLSearchParams(canonicalSlug ? undefined : current);
+  const id = canonicalSlug ?? params.get("product");
   const selected = products.find((p) => p.slug === id);
   const galleryProduct = selected?.image.trim() ? selected : undefined;
   const [panel, setPanel] = useState("");
@@ -99,14 +112,12 @@ export function Storefront({
     gallery: t("صورة المنتج", "Product image"),
     cart: t("سلة التسوق", "Shopping cart"),
     saved: t("المفضلة", "Saved items"),
-    notices: t("التنبيهات", "Notifications"),
     about: t("من نحن", "About us"),
     membership: t("عضويتنا", "Membership"),
     contact: t("اتصل بنا", "Contact us"),
     codes: t("أكواد خصم", "Discount codes"),
   };
   const messages: Record<string, string> = {
-    notices: t("لا توجد تنبيهات حالياً.", "You have no notifications."),
     about: t(
       "سوقك منصة سعودية تجمع المتاجر في مكان واحد. المنتجات والأسعار المعروضة هنا للتجربة.",
       "Souqak brings Saudi stores together. Products and prices in this preview are examples.",
@@ -130,6 +141,10 @@ export function Storefront({
   }
   const discountRead = useRef<AbortController | null>(null);
   async function go(url: string) {
+    if (canonicalSlug) {
+      location.assign(url.startsWith("?") ? "/" + url : url);
+      return;
+    }
     // Local documents are dynamic. Native history restores the exact search
     // and never resolves a new detail from a previous client projection.
     if (local) {
@@ -275,15 +290,17 @@ export function Storefront({
     el?.focus({ preventScroll: true });
     window.scrollTo(0, restore?.top || 0);
   }, [key, query, results.list, restore]);
-  function switchLang() {
-    const next = ar ? "en" : "ar";
+  function switchLang(next: Locale) {
+    if (next === lang) return;
     document.documentElement.lang = next;
-    document.documentElement.dir = ar ? "ltr" : "rtl";
+    document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
     document.cookie =
       "souqak-lang=" + next + "; Path=/; SameSite=Lax; Max-Age=31536000";
     setLang(next);
   }
   const shop = { lang, basket, go, products };
+  const shareable = shareOrigin && id !== null &&
+    (shareableSlugs === undefined || shareableSlugs.includes(id));
   const logo = (
     <a href="/" className="logo">
       <img alt={t("سوقك", "Souqak")} src="/design/logo.svg" />
@@ -345,6 +362,8 @@ export function Storefront({
   );
   return (
     <div
+      lang={canonicalSlug ? lang : undefined}
+      dir={canonicalSlug ? (ar ? "rtl" : "ltr") : undefined}
       onClick={(e) => {
         if (
           e.defaultPrevented ||
@@ -426,16 +445,7 @@ export function Storefront({
                 </div>
               </div>
             </nav>
-            <button
-              className="lang"
-              data-testid="language"
-              onClick={switchLang}
-              dir="ltr"
-            >
-              <img alt="" width="20" height="20" src="/design/flag.svg" />
-              {ar ? "EN" : "العربية"}
-              <ChevronDown size={15} />
-            </button>
+            <HeaderLanguage lang={lang} onSelect={switchLang} />
           </div>
         </div>
         <div className="wrap header">
@@ -505,13 +515,7 @@ export function Storefront({
               <img alt="" src="/design/cart.svg" />
               {basket.count > 0 && <span>{basket.count}</span>}
             </button>
-            <button
-              className="icon"
-              aria-label={titles.notices}
-              onClick={() => open("notices")}
-            >
-              <img alt="" src="/design/bell.svg" />
-            </button>
+            <GuestHeaderPanels lang={lang} />
             <button
               className="icon"
               data-testid="saved"
@@ -536,6 +540,7 @@ export function Storefront({
             key={id}
             id={id}
             basketFeedback={!panel && selected && feedback}
+            shareOrigin={shareable ? shareOrigin : undefined}
             enlarge={(trigger) => {
               galleryTrigger.current = trigger;
               open("gallery");

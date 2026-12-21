@@ -1,0 +1,422 @@
+.entry,
+.walkthrough {
+  width: 100%;
+  max-width: none;
+  min-height: 100svh;
+  margin: 0;
+  padding: 0;
+  background: white;
+  color: #1f242e;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  direction: ltr;
+}
+
+.entry img,
+.walkthrough img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.photos {
+  display: grid;
+  align-items: center;
+  background: #f9fafc;
+  overflow: hidden;
+}
+
+.photos img {
+  width: 100%;
+}
+
+.entryPanel {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.entryContent {
+  width: min(432px, 100%);
+  padding-block: 40px 24px;
+}
+
+.entryContent > img:first-child {
+  margin-inline: auto;
+  margin-bottom: 32px;
+}
+
+.intro h1,
+.intro p {
+  margin: 0;
+}
+
+.intro h1:focus {
+  outline: none;
+}
+
+.intro p {
+  margin-top: 12px;
+}
+
+.intro img {
+  margin-inline: auto;
+}
+
+.paintedButton {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  text-align: center;
+}
+
+.paintedButton:disabled {
+  opacity: 1;
+}
+
+.providers {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.entryDivider {
+  margin: 24px auto;
+}
+
+.entryContinue {
+  margin-top: 24px;
+}
+
+.entryFooter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.entryFooter button {
+  min-height: 44px;
+  margin-block: -12px;
+}
+
+.walkthrough {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.entry[lang="en"],
+.walkthrough[lang="en"] {
+  font-family: "Inter Variable", "Alexandria Variable", sans-serif;
+  line-height: 1.5;
+}
+
+.entry[lang="en"] .intro,
+.entry[lang="en"] .entryDivider,
+.walkthrough[lang="en"] .intro {
+  text-align: center;
+}
+
+.primaryText,
+.secondaryText {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid #7444a4;
+  border-radius: 12px;
+  background: #7444a4;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+}
+
+.primaryText:disabled,
+.secondaryText:disabled {
+  border-color: #e9ebf0;
+  background: #f1f3f7;
+  color: #545b69;
+}
+
+.createAccount {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4f2582;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.header {
+  height: 80px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  direction: ltr;
+  padding-inline: clamp(16px, 4.444vw, 64px);
+}
+
+.header button {
+  justify-self: start;
+}
+
+.header > img {
+  justify-self: center;
+}
+
+.header > .logo {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.header .arabicLanguage {
+  font-family: "Alexandria Variable", sans-serif;
+}
+
+.englishStep {
+  justify-self: center;
+  text-align: center;
+}
+
+@media (min-width: 681px) {
+  .header > .step {
+    transform: translateX(19.833px);
+  }
+}
+
+.progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  flex: 0 0 4px;
+  border: 0;
+  background: #f1f3f7;
+}
+
+.progress::-webkit-progress-bar {
+  background: #f1f3f7;
+}
+
+.progress::-webkit-progress-value {
+  background: #7444a4;
+}
+
+.progress::-moz-progress-bar {
+  background: #7444a4;
+}
+
+.account,
+.details {
+  margin: auto;
+}
+
+.account {
+  width: min(866px, calc(100% - 32px));
+  padding-block: 40px 24px;
+}
+
+.cards[dir] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  direction: ltr;
+  gap: 16px;
+  margin-block: 40px;
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  box-shadow: 0 1px 1.5px rgb(12 10 32 / 8%);
+}
+
+.radioHit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+
+.radioPaint {
+  pointer-events: none;
+}
+
+.card:has(.radioHit:focus-visible) {
+  outline: 3px solid #4f2582;
+  outline-offset: 3px;
+}
+
+.walkthrough[lang="en"] .account {
+  text-align: center;
+}
+
+.walkthrough[lang="en"] .intro h1 {
+  font-size: 1.75rem;
+  line-height: 1.18;
+}
+
+.walkthrough[lang="en"] .intro p {
+  max-width: 58ch;
+  margin-inline: auto;
+}
+
+.walkthrough[lang="en"] .cards[dir] {
+  align-items: stretch;
+}
+
+.translatedCard {
+  border: 1px solid #e9ebf0;
+  overflow-wrap: anywhere;
+}
+
+.translatedCard:has(.radioHit[data-state="checked"]) {
+  border-color: #7444a4;
+  background: #f7f3fa;
+}
+
+.croppedArt {
+  aspect-ratio: 278 / 150;
+  overflow: hidden;
+  border-radius: 15px 15px 0 0;
+}
+
+.croppedArt img {
+  width: 100%;
+}
+
+.translatedCopy {
+  padding: 12px 10px;
+}
+
+.translatedCopy p {
+  margin: 6px 0 0;
+  color: #686e7d;
+  font-size: 0.875rem;
+}
+
+.englishContinue {
+  color: white;
+  font-weight: 600;
+}
+
+.account > button {
+  width: 100%;
+  min-height: 48px;
+  overflow: hidden;
+  background: #7444a4;
+}
+
+.contact {
+  position: absolute;
+  bottom: 58px;
+  right: clamp(16px, 4.444vw, 64px);
+}
+
+.contact img {
+  pointer-events: none;
+}
+
+.details {
+  width: min(644px, calc(100% - 32px));
+  padding: 39px 23px 23px;
+  border: 1px solid #e9ebf0;
+  border-radius: 24px;
+}
+
+.detailsFields {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.field strong {
+  font-weight: 500;
+}
+
+.fieldBox {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 16px;
+  border: 1px solid #d5d8e0;
+  border-radius: 12px;
+  background: white;
+  color: #545b69;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+input.fieldBox {
+  color: #1f242e;
+}
+
+input.fieldBox:focus-visible,
+.primaryText:focus-visible,
+.createAccount:focus-visible {
+  outline: 2px solid #4f2582;
+  outline-offset: 2px;
+}
+
+.detailsContinue {
+  margin-top: 32px;
+}
+
+@media (max-width: 960px) {
+  .contact {
+    position: static;
+    display: flex;
+    justify-content: flex-start;
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 680px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .entryPanel {
+    grid-row: 1;
+  }
+
+  .cards[dir] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account > button {
+    display: block;
+    position: relative;
+  }
+
+  .account > button img {
+    max-width: none;
+    width: 866px;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+}

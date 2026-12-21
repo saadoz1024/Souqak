@@ -1,0 +1,1622 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- Offline review sample: the policy blocks every request, form post and external asset. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title data-en="Shipping settings (review sample)">
+      إعدادات الشحن (نموذج مراجعة)
+    </title>
+    <style>
+      :root {
+        --ink: #1f242e;
+        --muted: #5d6372;
+        --brand: #7444a4;
+        --tint: #f8f5fb;
+        --line: #edeff3;
+        --field: #f9fafc;
+        --off-bg: #e9ebf0;
+        --off-ink: #4b5160;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font:
+          14px/20px "Segoe UI",
+          Tahoma,
+          Arial,
+          sans-serif;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: not-allowed;
+      }
+      input {
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .skip {
+        position: absolute;
+        inset-inline-start: 8px;
+        top: -100px;
+        z-index: 2;
+        background: #fff;
+        border: 2px solid var(--brand);
+        border-radius: 8px;
+        padding: 12px 16px;
+        color: var(--brand);
+      }
+      .skip:focus {
+        top: 8px;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .page {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+        grid-template-areas: "head head" "side main" "side foot";
+        grid-template-rows: 160px minmax(984px, auto) minmax(88px, auto);
+      }
+      header {
+        grid-area: head;
+        border-bottom: 1px solid var(--line);
+      }
+      .top {
+        height: 60px;
+        padding: 0 40px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+      .top ul {
+        display: flex;
+        gap: 20px;
+      }
+      .top button {
+        color: var(--muted);
+        min-height: 32px;
+      }
+      .bar {
+        height: 99px;
+        padding: 0 40px;
+        display: flex;
+        align-items: center;
+        gap: 40px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 173px;
+        flex: none;
+        color: var(--brand);
+        font-size: 26px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .logo b {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 56px;
+        border-radius: 12px;
+        background: var(--brand);
+        color: #fff;
+        font-size: 34px;
+      }
+      .search {
+        flex: 1;
+        min-width: 0;
+        max-width: 840px;
+        margin-inline: auto;
+        display: flex;
+        height: 48px;
+        border: 1px solid var(--off-bg);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .search button {
+        width: 126px;
+        flex: none;
+        background: #f6f8fa;
+        color: var(--off-ink);
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        padding: 0 16px;
+        font-size: 16px;
+      }
+      .search input::placeholder {
+        color: var(--muted);
+      }
+      .icons {
+        display: flex;
+        gap: 12px;
+      }
+      .icons button {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        border: 1px solid #d1d5de;
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      .icons i {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 20px;
+        height: 20px;
+        border-radius: 10px;
+        background: #c81e45;
+        color: #fff;
+        font-style: normal;
+        font-size: 12px;
+      }
+
+      nav {
+        grid-area: side;
+        border-inline-end: 1px solid var(--line);
+        padding-block: 28px 24px;
+        padding-inline: 40px 24px;
+        display: flex;
+        flex-direction: column;
+      }
+      [dir="ltr"] .flip,
+      [dir="rtl"] .flip-ltr {
+        transform: scaleX(-1);
+      }
+      nav button {
+        width: 100%;
+        min-height: 36px;
+        justify-content: flex-start;
+        text-align: start;
+        padding: 0 12px;
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      nav .back {
+        margin-bottom: 32px;
+      }
+      nav > ul > li > button {
+        min-height: 48px;
+        margin-bottom: 8px;
+      }
+      nav .open > button {
+        background: var(--tint);
+        color: var(--brand);
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      nav .open > button svg:last-child {
+        margin-inline-start: auto;
+      }
+      nav .sub {
+        margin-bottom: 8px;
+      }
+      nav .sub button {
+        padding-inline-start: 46px;
+      }
+      nav .sub button::before {
+        content: "•";
+      }
+      nav .sub [aria-current] {
+        color: var(--brand);
+      }
+      nav .why {
+        margin-top: 16px;
+        padding: 0 12px;
+      }
+      nav .out {
+        margin-top: auto;
+        color: #c01710;
+      }
+
+      main {
+        grid-area: main;
+        background: var(--field);
+        padding-block: 24px;
+        padding-inline: 24px 40px;
+      }
+      [dir="ltr"] main {
+        padding-inline: 40px 24px;
+      }
+      .title {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+        margin-bottom: 20px;
+        min-height: 52px;
+      }
+      h1 {
+        font-size: 18px;
+        line-height: 28px;
+      }
+      h2 {
+        font-size: 16px;
+        line-height: 20px;
+      }
+      .sub-text,
+      .title p {
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .title .why {
+        max-width: 420px;
+        margin-top: 4px;
+      }
+      .why {
+        font-size: 12px;
+        line-height: 18px;
+        color: var(--muted);
+      }
+
+      .row1 {
+        display: grid;
+        grid-template-columns: minmax(0, 732fr) minmax(0, 358fr);
+        gap: 16px;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .row2 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 16px;
+      }
+      .block {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        min-width: 0;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .pair .card {
+        min-height: 416px;
+      }
+      .row2 .card {
+        min-height: 328px;
+      }
+      .card > .head {
+        min-height: 86px;
+        padding: 20px;
+        border-bottom: 1px solid var(--line);
+      }
+      .card > .body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px;
+      }
+
+      .enable {
+        min-height: 88px;
+        flex-direction: row;
+        align-items: center;
+        gap: 16px;
+        padding: 0 20px;
+        overflow: hidden;
+        background: linear-gradient(to left, #fff 30%, #f1eefb);
+      }
+      [dir="ltr"] .enable {
+        background: linear-gradient(to right, #fff 30%, #f1eefb);
+      }
+      .enable .art {
+        margin-inline-start: auto;
+        width: 150px;
+        height: 60px;
+        stroke-width: 1.4;
+        color: var(--brand);
+      }
+
+      .switch {
+        width: 44px;
+        height: 44px;
+        flex: none;
+      }
+      .switch::before {
+        content: "";
+        width: 44px;
+        height: 24px;
+        border-radius: 12px;
+        background: radial-gradient(
+            circle at var(--knob) 50%,
+            #fff 0 9px,
+            transparent 10px
+          )
+          #9a80b8;
+      }
+      .switch[aria-checked="true"] {
+        --knob: 32px;
+      }
+      .label {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        margin-bottom: 8px;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--field);
+        overflow: hidden;
+      }
+      .field input {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        background: transparent;
+        padding: 0 12px;
+        color: var(--muted);
+      }
+      .field > span,
+      .field > button {
+        flex: none;
+        height: 24px;
+        padding: 0 12px;
+        border-inline-end: 1px solid #dfe2e8;
+        color: var(--muted);
+      }
+      .note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        margin-top: auto;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        line-height: 16px;
+        background: #f3fef6;
+        color: #067647;
+      }
+      .note.info {
+        background: #f0f9ff;
+        color: #075985;
+      }
+      .note.plain {
+        min-height: 26px;
+        padding-block: 0;
+        background: none;
+        color: var(--muted);
+        justify-content: center;
+      }
+
+      .choice {
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .choice.on {
+        background: var(--tint);
+        border-color: #e3d9ee;
+      }
+      .choice label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 36px;
+      }
+      .choice input[type="radio"] {
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        margin: 0;
+        flex: none;
+        order: 1;
+        margin-inline-start: auto;
+        border: 1px solid #b7bcc8;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .choice input[type="radio"]:checked {
+        border: 5px solid var(--brand);
+      }
+      .choice .text {
+        display: flex;
+        flex-direction: column;
+        font-size: 12px;
+        line-height: 16px;
+        gap: 4px;
+      }
+      .choice .text small {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .choice.on b {
+        color: var(--brand);
+      }
+      .choice .field {
+        margin-top: 12px;
+        background: #fff;
+      }
+      .method .block {
+        gap: 12px;
+      }
+      .method .choice {
+        padding: 14px 16px;
+      }
+      .method label svg {
+        width: 36px;
+        height: 36px;
+        padding: 8px;
+        border-radius: 50%;
+        background: var(--off-bg);
+        color: var(--muted);
+      }
+      .method .on label svg {
+        background: #eee8f5;
+        color: var(--brand);
+      }
+
+      .zones > .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        border: 0;
+        border-radius: 16px 16px 0 0;
+        background: linear-gradient(#f0effc, #fff);
+      }
+      .zones > .body {
+        gap: 0;
+        padding-block: 0 16px;
+      }
+      .outline {
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid #c9b8da;
+        border-radius: 10px;
+        color: var(--off-ink);
+        font-weight: 600;
+      }
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .list li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto 44px;
+        align-items: center;
+        gap: 8px;
+        min-height: 67px;
+        padding-block: 8px;
+        padding-inline: 12px 4px;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .list li:last-child {
+        border: 0;
+      }
+      .list li span {
+        display: block;
+        color: var(--muted);
+      }
+      .list li span.badge {
+        padding: 4px 8px;
+        border-radius: 12px;
+        background: #ecfdf3;
+        color: #067647;
+      }
+      .list li span.badge.stop {
+        background: #fdf6f8;
+        border: 1px solid #eab1bf;
+        color: #a51f42;
+      }
+      .list li button {
+        width: 44px;
+        height: 44px;
+        color: var(--muted);
+      }
+      .wide {
+        width: 100%;
+        min-height: 44px;
+        margin-top: 16px;
+        border-radius: 10px;
+        background: var(--off-bg);
+        color: var(--off-ink);
+        font-weight: 600;
+      }
+      .method .wide {
+        min-height: 40px;
+        margin-top: auto;
+      }
+
+      .setting {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 68px;
+        padding: 8px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .setting p {
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .time {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: 162px;
+        border-radius: 12px;
+        background: var(--tint);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .time svg {
+        width: 30px;
+        height: 30px;
+        color: var(--brand);
+      }
+      .time strong {
+        font-size: 20px;
+        line-height: 30px;
+        color: var(--brand);
+      }
+
+      footer {
+        grid-area: foot;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 40px;
+        border-top: 1px solid var(--line);
+      }
+      .actions {
+        display: flex;
+        gap: 16px;
+        flex: none;
+      }
+      .actions button {
+        height: 48px;
+        min-width: 76px;
+        padding: 0 24px;
+        border-radius: 12px;
+        font-weight: 600;
+        color: var(--off-ink);
+        border: 1px solid #c4c8d2;
+      }
+      .actions .save {
+        background: var(--off-bg);
+        min-width: 195px;
+      }
+
+      @media (max-width: 1100px) {
+        .row1,
+        .row2 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .bar {
+          gap: 16px;
+          padding: 0 16px;
+        }
+        .logo {
+          width: auto;
+        }
+      }
+      @media (max-width: 800px) {
+        .page {
+          display: block;
+        }
+        .top {
+          height: auto;
+          padding: 8px 16px;
+          flex-wrap: wrap;
+          gap: 4px;
+        }
+        .top ul {
+          flex-wrap: wrap;
+          gap: 4px 12px;
+        }
+        .top button {
+          min-height: 44px;
+          min-width: 44px;
+        }
+        .bar {
+          height: auto;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          padding: 12px 16px;
+        }
+        .search {
+          order: 3;
+          flex: 1 0 100%;
+        }
+        .search button {
+          width: 104px;
+        }
+        nav {
+          border: 0;
+          border-bottom: 1px solid var(--line);
+          padding: 12px 16px;
+        }
+        nav button,
+        nav > ul > li > button {
+          min-height: 44px;
+          margin-bottom: 0;
+        }
+        nav .back {
+          margin-bottom: 8px;
+        }
+        nav .out {
+          margin-top: 8px;
+        }
+        nav > ul,
+        nav .sub {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0 4px;
+        }
+        nav .open {
+          flex: 1 0 100%;
+        }
+        nav button {
+          width: auto;
+        }
+        nav .sub button {
+          padding-inline-start: 12px;
+        }
+        main,
+        [dir="ltr"] main {
+          padding: 16px;
+        }
+        .title {
+          flex-direction: column;
+        }
+        .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .pair .card,
+        .row2 .card {
+          min-height: 0;
+        }
+        .enable {
+          padding: 12px 16px;
+        }
+        .enable .art {
+          display: none;
+        }
+        .outline {
+          min-height: 44px;
+        }
+        .method .wide {
+          min-height: 44px;
+        }
+        .field button {
+          height: 44px;
+          min-width: 44px;
+        }
+        .choice label {
+          min-height: 44px;
+        }
+        footer {
+          flex-direction: column;
+          align-items: stretch;
+          padding: 16px;
+        }
+        .actions {
+          flex-wrap: wrap;
+        }
+        .actions button {
+          flex: 1 1 auto;
+          padding: 0 12px;
+          white-space: nowrap;
+        }
+        .actions .save {
+          min-width: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="sr" aria-hidden="true" focusable="false">
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 8v8M8 12h8" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24">
+        <path d="M6 17v-6a6 6 0 0 1 12 0v6l2 1H4zM10 21h4" />
+      </symbol>
+      <symbol id="i-cart" viewBox="0 0 24 24">
+        <path d="M3 4h2l2 11h11l3-8H6M9 20h.01M17 20h.01" />
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c1-5 15-5 16 0" />
+      </symbol>
+      <symbol id="i-truck" viewBox="0 0 24 24">
+        <path d="M3 6h11v10H3zM14 9h4l3 4v3h-7" />
+        <circle cx="7" cy="17" r="2" />
+        <circle cx="17" cy="17" r="2" />
+      </symbol>
+      <symbol id="i-bike" viewBox="0 0 24 24">
+        <circle cx="6" cy="16" r="3" />
+        <circle cx="18" cy="16" r="3" />
+        <path d="M6 16l4-6h5l3 6M14 7h3" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7h.01" />
+      </symbol>
+      <symbol id="i-timer" viewBox="0 0 24 24">
+        <circle cx="12" cy="14" r="7" />
+        <path d="M12 14l3-3M9 3h6" />
+      </symbol>
+      <symbol id="i-store" viewBox="0 0 24 24">
+        <path d="M4 10v10h16V10M3 9l2-5h14l2 5zM10 20v-5h4v5" />
+      </symbol>
+      <symbol id="i-card" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="M3 10h18" />
+      </symbol>
+      <symbol id="i-palette" viewBox="0 0 24 24">
+        <path
+          d="M12 3a9 9 0 1 0 0 18c3 0 0-4 3-4h3c5 0 3-14-6-14zM8 10h.01M12 7h.01M16 10h.01"
+        />
+      </symbol>
+      <symbol id="i-back" viewBox="0 0 24 24">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </symbol>
+      <symbol id="i-out" viewBox="0 0 24 24">
+        <path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4" />
+      </symbol>
+      <symbol id="i-save" viewBox="0 0 24 24">
+        <path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6" />
+      </symbol>
+    </svg>
+
+    <a class="skip" href="#main" data-en="Skip to settings"
+      >تخطَّ إلى الإعدادات</a
+    >
+    <div class="page">
+      <header>
+        <div class="top">
+          <ul>
+            <li>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+                data-en="Mall"
+              >
+                مول
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+                data-en="Membership"
+              >
+                عضويتنا
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+                data-en="About us"
+              >
+                من نحن
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+                data-en="Contact us"
+              >
+                اتصل بنا
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+                data-en="Discount codes"
+              >
+                اكواد خصم
+              </button>
+            </li>
+          </ul>
+          <button type="button" aria-disabled="true" aria-describedby="why-nav">
+            <bdi lang="en" data-en="AR">EN</bdi
+            ><svg aria-hidden="true"><use href="#i-down" /></svg>
+          </button>
+        </div>
+        <div class="bar">
+          <div class="logo" role="img" aria-label="سوقك" data-en-label="Souqak">
+            <b aria-hidden="true">S</b
+            ><span aria-hidden="true" data-en="Souqak">سوقك</span>
+          </div>
+          <div class="search">
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <span data-en="All categories">جميع الفئات</span
+              ><svg aria-hidden="true"><use href="#i-down" /></svg>
+            </button>
+            <input
+              type="text"
+              readonly
+              aria-disabled="true"
+              aria-describedby="why-nav"
+              aria-label="البحث في المنتجات"
+              data-en-label="Search products"
+              placeholder="ابحث عن منتج أو علامة تجارية هنا"
+              data-en-placeholder="Search for a product or brand"
+            />
+          </div>
+          <div class="icons">
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+              aria-label="السلة، 0"
+              data-en-label="Basket, 0"
+            >
+              <svg aria-hidden="true"><use href="#i-cart" /></svg
+              ><i aria-hidden="true">0</i>
+            </button>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+              aria-label="الإشعارات، 0"
+              data-en-label="Notifications, 0"
+            >
+              <svg aria-hidden="true"><use href="#i-bell" /></svg
+              ><i aria-hidden="true">0</i>
+            </button>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+              aria-label="الحساب"
+              data-en-label="Account"
+            >
+              <svg aria-hidden="true"><use href="#i-user" /></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <nav aria-label="إعدادات المتجر" data-en-label="Store settings">
+        <button
+          class="back"
+          type="button"
+          aria-disabled="true"
+          aria-describedby="why-nav"
+        >
+          <svg aria-hidden="true" class="flip"><use href="#i-back" /></svg
+          ><span data-en="Back to dashboard">العودة للوحة التحكم</span>
+        </button>
+        <ul>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-store" /></svg
+              ><span data-en="Store details">بيانات المتجر</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-card" /></svg
+              ><span data-en="Plans and billing">الباقات والدفع</span>
+            </button>
+          </li>
+          <li class="open">
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-truck" /></svg
+              ><span data-en="Shipping">الشحن</span
+              ><svg aria-hidden="true"><use href="#i-down" /></svg>
+            </button>
+            <ul class="sub">
+              <li>
+                <button
+                  type="button"
+                  aria-current="page"
+                  aria-disabled="true"
+                  aria-describedby="why-nav"
+                  data-en="Shipping settings"
+                >
+                  إعدادات الشحن
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  aria-describedby="why-nav"
+                  data-en="Shipping companies"
+                >
+                  إدارة شركات الشحن
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  aria-disabled="true"
+                  aria-describedby="why-nav"
+                  data-en="Shipping zones"
+                >
+                  مناطق الشحن
+                </button>
+              </li>
+            </ul>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-bell" /></svg
+              ><span data-en="Notifications">الإشعارات</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-shield" /></svg
+              ><span data-en="Security">الأمان</span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby="why-nav"
+            >
+              <svg aria-hidden="true"><use href="#i-palette" /></svg
+              ><span data-en="Appearance">المظهر</span>
+            </button>
+          </li>
+        </ul>
+        <p
+          class="why"
+          id="why-nav"
+          data-en="Links and header tools are off: this review sample has no connected pages."
+        >
+          الروابط وأدوات الرأس معطّلة: لا توجد صفحات موصولة بنموذج المراجعة.
+        </p>
+        <button
+          class="out"
+          type="button"
+          aria-disabled="true"
+          aria-describedby="why-nav"
+        >
+          <svg aria-hidden="true"><use href="#i-out" /></svg
+          ><span data-en="Sign out">تسجيل الخروج</span>
+        </button>
+      </nav>
+
+      <main id="main" tabindex="-1">
+        <div class="title">
+          <div>
+            <h1 data-en="Shipping settings">إعدادات الشحن</h1>
+            <p
+              data-en="Manage delivery methods and shipping costs for your customers"
+            >
+              إدارة طرق التوصيل وتكاليف الشحن لعملائك
+            </p>
+          </div>
+          <p
+            class="why"
+            id="why-edit"
+            data-en="Editing is off: no shipping service or permission is connected. All places and amounts are made up and hidden."
+          >
+            التعديل معطّل: لا توجد خدمة شحن أو صلاحية موصولة. الأماكن والمبالغ
+            وهمية ومخفية.
+          </p>
+        </div>
+
+        <div class="row1">
+          <div class="block">
+            <section class="card enable" aria-labelledby="t-enable">
+              <button
+                class="switch"
+                type="button"
+                role="switch"
+                aria-checked="true"
+                aria-disabled="true"
+                aria-labelledby="t-enable"
+                aria-describedby="d-enable why-edit"
+              ></button>
+              <div>
+                <h2 id="t-enable" data-en="Enable shipping">تفعيل الشحن</h2>
+                <p
+                  class="why"
+                  id="d-enable"
+                  data-en="You can turn shipping on or off for your store"
+                >
+                  يمكنك تفعيل أو إيقاف الشحن من متجرك
+                </p>
+              </div>
+              <svg class="art" aria-hidden="true" viewBox="0 0 24 24">
+                <use href="#i-truck" />
+              </svg>
+            </section>
+
+            <div class="pair">
+              <section class="card" aria-labelledby="t-rules">
+                <div class="head">
+                  <h2 id="t-rules" data-en="Shipping conditions">شروط الشحن</h2>
+                  <p
+                    class="sub-text"
+                    data-en="Set the shipping conditions for your store"
+                  >
+                    حدد شروط الشحن في متجرك
+                  </p>
+                </div>
+                <div class="body">
+                  <div>
+                    <label
+                      class="label"
+                      for="free-min"
+                      data-en="Minimum for free shipping"
+                      >الحد الأدنى للشحن المجاني</label
+                    >
+                    <div class="field">
+                      <span data-en="SAR">ر.س</span
+                      ><input
+                        id="free-min"
+                        type="text"
+                        readonly
+                        aria-disabled="true"
+                        aria-describedby="why-edit"
+                        value="•••.••"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label
+                      class="label"
+                      for="weight"
+                      data-en="Maximum weight (optional)"
+                      >الحد الأقصى للوزن (اختياري)</label
+                    >
+                    <div class="field">
+                      <button
+                        type="button"
+                        aria-disabled="true"
+                        aria-describedby="why-edit"
+                        aria-label="وحدة الوزن: كجم"
+                        data-en-label="Weight unit: kg"
+                      >
+                        <span aria-hidden="true" data-en="kg">كجم</span
+                        ><svg aria-hidden="true">
+                          <use href="#i-down" />
+                        </svg></button
+                      ><input
+                        id="weight"
+                        type="text"
+                        readonly
+                        aria-disabled="true"
+                        aria-describedby="why-edit"
+                        value="••"
+                      />
+                    </div>
+                  </div>
+                  <p class="note">
+                    <svg aria-hidden="true"><use href="#i-shield" /></svg
+                    ><span data-en="The conditions apply to all shipping zones."
+                      >تطبق الشروط على جميع مناطق الشحن.</span
+                    >
+                  </p>
+                </div>
+              </section>
+
+              <section class="card" aria-labelledby="t-price">
+                <div class="head">
+                  <h2 id="t-price" data-en="Shipping price">تسعير الشحن</h2>
+                  <p
+                    class="sub-text"
+                    data-en="Choose how shipping cost is calculated"
+                  >
+                    اختر طريقة حساب تكلفة الشحن لعملائك
+                  </p>
+                </div>
+                <div
+                  class="body"
+                  role="radiogroup"
+                  aria-labelledby="t-price"
+                  aria-describedby="why-edit"
+                >
+                  <div class="choice on">
+                    <label
+                      ><input
+                        type="radio"
+                        name="price"
+                        checked
+                        disabled
+                        aria-describedby="why-edit"
+                      /><span class="text"
+                        ><b data-en="Flat rate">سعر ثابت</b
+                        ><small data-en="The same shipping price for every zone"
+                          >نفس سعر الشحن لجميع المناطق</small
+                        ></span
+                      ></label
+                    >
+                    <div class="field">
+                      <span data-en="SAR">ر.س</span
+                      ><input
+                        type="text"
+                        readonly
+                        aria-disabled="true"
+                        aria-describedby="why-edit"
+                        aria-label="السعر الثابت"
+                        data-en-label="Flat rate price"
+                        value="••.••"
+                      />
+                    </div>
+                  </div>
+                  <div class="choice">
+                    <label
+                      ><input
+                        type="radio"
+                        name="price"
+                        disabled
+                        aria-describedby="why-edit"
+                      /><span class="text"
+                        ><b data-en="By zone">حسب المنطقة</b
+                        ><small data-en="Set a different price for each zone"
+                          >تحديد سعر مختلف لكل منطقة</small
+                        ></span
+                      ></label
+                    >
+                  </div>
+                  <div class="choice">
+                    <label
+                      ><input
+                        type="radio"
+                        name="price"
+                        disabled
+                        aria-describedby="why-edit"
+                      /><span class="text"
+                        ><b data-en="Free shipping">شحن مجاني</b
+                        ><small data-en="Free shipping above a set amount"
+                          >تقديم شحن مجاني عند مبلغ معين</small
+                        ></span
+                      ></label
+                    >
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <section class="card zones" aria-labelledby="t-zones">
+            <div class="head">
+              <div>
+                <h2 id="t-zones" data-en="Shipping zones">مناطق الشحن</h2>
+                <p class="sub-text" data-en="Set your shipping zones">
+                  حدد مناطق الشحن
+                </p>
+              </div>
+              <button
+                class="outline"
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-edit"
+              >
+                <svg aria-hidden="true"><use href="#i-plus" /></svg
+                ><span data-en="New zone">منطقة جديدة</span>
+              </button>
+            </div>
+            <div class="body">
+              <ul class="list">
+                <li>
+                  <div>
+                    <b data-en="Sample city A">مدينة تجريبية أ</b
+                    ><span data-en="Sample country 1">دولة تجريبية 1</span>
+                  </div>
+                  <bdi data-en="SAR ••.••">••.•• ر.س</bdi
+                  ><span class="badge" data-en="Active">نشطة</span
+                  ><button
+                    type="button"
+                    aria-disabled="true"
+                    aria-describedby="why-edit"
+                    aria-label="خيارات مدينة تجريبية أ"
+                    data-en-label="Options for Sample city A"
+                  >
+                    <svg aria-hidden="true"><use href="#i-more" /></svg>
+                  </button>
+                </li>
+                <li>
+                  <div>
+                    <b data-en="Sample city B">مدينة تجريبية ب</b
+                    ><span data-en="Sample country 1">دولة تجريبية 1</span>
+                  </div>
+                  <bdi data-en="SAR ••.••">••.•• ر.س</bdi
+                  ><span class="badge" data-en="Active">نشطة</span
+                  ><button
+                    type="button"
+                    aria-disabled="true"
+                    aria-describedby="why-edit"
+                    aria-label="خيارات مدينة تجريبية ب"
+                    data-en-label="Options for Sample city B"
+                  >
+                    <svg aria-hidden="true"><use href="#i-more" /></svg>
+                  </button>
+                </li>
+                <li>
+                  <div>
+                    <b data-en="Sample city C">مدينة تجريبية ج</b
+                    ><span data-en="Sample country 1">دولة تجريبية 1</span>
+                  </div>
+                  <bdi data-en="SAR ••.••">••.•• ر.س</bdi
+                  ><span class="badge stop" data-en="Inactive">غير نشطة</span
+                  ><button
+                    type="button"
+                    aria-disabled="true"
+                    aria-describedby="why-edit"
+                    aria-label="خيارات مدينة تجريبية ج"
+                    data-en-label="Options for Sample city C"
+                  >
+                    <svg aria-hidden="true"><use href="#i-more" /></svg>
+                  </button>
+                </li>
+                <li>
+                  <div>
+                    <b data-en="Sample city D">مدينة تجريبية د</b
+                    ><span data-en="Sample country 1">دولة تجريبية 1</span>
+                  </div>
+                  <bdi data-en="SAR ••.••">••.•• ر.س</bdi
+                  ><span class="badge" data-en="Active">نشطة</span
+                  ><button
+                    type="button"
+                    aria-disabled="true"
+                    aria-describedby="why-edit"
+                    aria-label="خيارات مدينة تجريبية د"
+                    data-en-label="Options for Sample city D"
+                  >
+                    <svg aria-hidden="true"><use href="#i-more" /></svg>
+                  </button>
+                </li>
+                <li>
+                  <div>
+                    <b data-en="Sample city E">مدينة تجريبية هـ</b
+                    ><span data-en="Sample country 2">دولة تجريبية 2</span>
+                  </div>
+                  <bdi data-en="SAR ••.••">••.•• ر.س</bdi
+                  ><span class="badge" data-en="Active">نشطة</span
+                  ><button
+                    type="button"
+                    aria-disabled="true"
+                    aria-describedby="why-edit"
+                    aria-label="خيارات مدينة تجريبية هـ"
+                    data-en-label="Options for Sample city E"
+                  >
+                    <svg aria-hidden="true"><use href="#i-more" /></svg>
+                  </button>
+                </li>
+              </ul>
+              <button
+                class="wide"
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+              >
+                <span data-en="View all zones">عرض جميع المناطق</span
+                ><svg aria-hidden="true" class="flip-ltr">
+                  <use href="#i-back" />
+                </svg>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <div class="row2">
+          <section class="card" aria-labelledby="t-order">
+            <div class="head">
+              <h2 id="t-order" data-en="Order and tracking settings">
+                إعدادات الطلب والتتبع
+              </h2>
+              <p
+                class="sub-text"
+                data-en="Control your customers' shipping experience"
+              >
+                تحكم في تجربة الشحن لعملائك
+              </p>
+            </div>
+            <div class="body">
+              <div class="setting">
+                <div>
+                  <b id="t-confirm" data-en="Confirm the order before shipping"
+                    >تأكيد الطلب قبل الشحن</b
+                  >
+                  <p id="d-confirm" data-en="Confirm each order by hand first">
+                    يجب تأكيد الطلب يدويًا قبل الشحن
+                  </p>
+                </div>
+                <button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-disabled="true"
+                  aria-labelledby="t-confirm"
+                  aria-describedby="d-confirm why-edit"
+                ></button>
+              </div>
+              <div class="setting">
+                <div>
+                  <b id="t-notify" data-en="Customer shipping notices"
+                    >إشعارات الشحن للعميل</b
+                  >
+                  <p id="d-notify" data-en="Notify customers of status changes">
+                    إرسال إشعارات للعميل عند تحديث حالة الشحن
+                  </p>
+                </div>
+                <button
+                  class="switch"
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-disabled="true"
+                  aria-labelledby="t-notify"
+                  aria-describedby="d-notify why-edit"
+                ></button>
+              </div>
+              <p class="note info">
+                <svg aria-hidden="true"><use href="#i-shield" /></svg
+                ><span data-en="The customer gets a tracking link by email."
+                  >سيتم إرسال رابط تتبع الطلب للعميل عبر الإيميل.</span
+                >
+              </p>
+            </div>
+          </section>
+
+          <section class="card method" aria-labelledby="t-method">
+            <div class="head">
+              <h2 id="t-method" data-en="Available shipping methods">
+                طرق الشحن المتاحة
+              </h2>
+              <p
+                class="sub-text"
+                data-en="Choose the delivery methods that suit your store"
+              >
+                اختر طرق التوصيل المناسبة لمتجرك
+              </p>
+            </div>
+            <div class="body">
+              <div
+                role="radiogroup"
+                aria-labelledby="t-method"
+                aria-describedby="why-edit"
+                class="block"
+              >
+                <div class="choice on">
+                  <label
+                    ><svg aria-hidden="true"><use href="#i-truck" /></svg
+                    ><input
+                      type="radio"
+                      name="method"
+                      checked
+                      disabled
+                      aria-describedby="why-edit"
+                    /><span class="text"
+                      ><b data-en="External shipping companies"
+                        >شركات شحن خارجية</b
+                      ><small data-en="Delivery by available carriers"
+                        >التوصيل عبر شركات الشحن المتاحة</small
+                      ></span
+                    ></label
+                  >
+                </div>
+                <div class="choice">
+                  <label
+                    ><svg aria-hidden="true"><use href="#i-bike" /></svg
+                    ><input
+                      type="radio"
+                      name="method"
+                      disabled
+                      aria-describedby="why-edit"
+                    /><span class="text"
+                      ><b data-en="Own delivery">توصيل داخلي</b
+                      ><small data-en="Delivery by your own team"
+                        >التوصيل بواسطة فريقك الخاص</small
+                      ></span
+                    ></label
+                  >
+                </div>
+              </div>
+              <button
+                class="wide"
+                type="button"
+                aria-disabled="true"
+                aria-describedby="why-nav"
+              >
+                <span data-en="Manage shipping companies"
+                  >إدارة شركات الشحن</span
+                ><svg aria-hidden="true" class="flip-ltr">
+                  <use href="#i-back" />
+                </svg>
+              </button>
+            </div>
+          </section>
+
+          <section class="card" aria-labelledby="t-time">
+            <div class="head">
+              <h2 id="t-time" data-en="Expected delivery time">
+                مدة التوصيل المتوقعة
+              </h2>
+              <p
+                class="sub-text"
+                data-en="How long an order takes to reach the customer"
+              >
+                المدة التي يستغرقها توصيل الطلب للعميل
+              </p>
+            </div>
+            <div class="body">
+              <div class="time">
+                <svg aria-hidden="true"><use href="#i-timer" /></svg
+                ><strong data-en="• – • business days">• - • أيام عمل</strong
+                ><span data-en="From order confirmation"
+                  >من وقت تأكيد الطلب</span
+                >
+              </div>
+              <p class="note plain">
+                <svg aria-hidden="true"><use href="#i-info" /></svg
+                ><span data-en="An estimate. May vary by zone and carrier."
+                  >المدة تقديرية وقد تختلف حسب المنطقة والشحن.</span
+                >
+              </p>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <footer>
+        <p
+          class="why"
+          id="why-save"
+          data-en="Save and Cancel are off: nothing here is saved or sent."
+        >
+          الحفظ والإلغاء معطّلان: لا يُحفظ أي شيء هنا ولا يُرسل.
+        </p>
+        <div class="actions">
+          <button
+            type="button"
+            aria-disabled="true"
+            aria-describedby="why-save"
+            data-en="Cancel"
+          >
+            إلغاء
+          </button>
+          <button
+            class="save"
+            type="button"
+            aria-disabled="true"
+            aria-describedby="why-save"
+          >
+            <svg aria-hidden="true"><use href="#i-save" /></svg
+            ><span data-en="Save shipping settings">حفظ إعدادات الشحن</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      // Arabic is in the markup; ?lang=en swaps in the English copy. Nothing is stored.
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        for (const e of document.querySelectorAll("[data-en]"))
+          e.textContent = e.dataset.en;
+        for (const e of document.querySelectorAll("[data-en-label]"))
+          e.setAttribute("aria-label", e.dataset.enLabel);
+        for (const e of document.querySelectorAll("[data-en-placeholder]"))
+          e.placeholder = e.dataset.enPlaceholder;
+      }
+    </script>
+  </body>
+</html>
