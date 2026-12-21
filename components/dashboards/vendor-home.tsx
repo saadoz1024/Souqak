@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import {
   ArrowDownUp, ArrowUpRight, Bell, Check, ChevronDown, ChevronRight, CircleDollarSign,
-  MapPin, Minus, Package, Search, ShoppingBag, Star, Store, Truck, X,
+  Heart, MapPin, Minus, Package, Search, ShoppingBag, Star, Store, Truck, X,
 } from "lucide-react";
 import type {
   DemoItem, DemoKpi, DemoPoint, DemoTab, DemoText, SupplierDirectory, SupplierProfile,
@@ -353,7 +354,7 @@ function watchPhone(change: () => void) {
   return () => media.removeEventListener("change", change);
 }
 
-function Suppliers({ directory, lang }: { directory: SupplierDirectory; lang: Lang }) {
+function Suppliers({ directory, lang }: { directory: SupplierDirectory | null; lang: Lang }) {
   const t = labels[lang];
   const phone = useSyncExternalStore(watchPhone, () => window.matchMedia(phoneQuery).matches, () => false);
   const filterId = useId();
@@ -364,7 +365,33 @@ function Suppliers({ directory, lang }: { directory: SupplierDirectory; lang: La
   const [lowest, setLowest] = useState(false);
   const [selection, setSelection] = useState<string[]>([]);
   const [detail, setDetail] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<ReadonlySet<string>>(() => new Set());
+  const [previousDirectory, setPreviousDirectory] = useState(directory);
   const origin = useRef<HTMLButtonElement | null>(null);
+  if (!directory) return null;
+  if (directory !== previousDirectory) {
+    setPreviousDirectory(directory);
+    const listed = new Set(directory.items.map(item => item.id));
+    setFavorites(new Set([...favorites].filter(id => listed.has(id))));
+    setSelection(selection.filter(id => listed.has(id)));
+    if (detail.some(id => !listed.has(id))) setDetail([]);
+  }
+  function favorite(profile: SupplierProfile) {
+    const label = lang === "ar" ? "المفضلة" : "Favorite";
+    const pressed = favorites.has(profile.id);
+    return (
+      <button type="button" className={styles.secondary}
+        aria-label={label + " · " + profile.name[lang]} aria-pressed={pressed}
+        onClick={() => setFavorites(current => {
+          const next = new Set(current);
+          if (next.has(profile.id)) next.delete(profile.id);
+          else next.add(profile.id);
+          return next;
+        })}>
+        <Heart size={17} fill={pressed ? "currentColor" : "none"} aria-hidden="true" />{label}
+      </button>
+    );
+  }
   const categories = Array.from(new Map(directory.items.map(item => [item.category.en, item.category])).values());
   const selectedCategory = categories.find(option => option.en === category);
   function chooseCategory(value: string) {
@@ -448,6 +475,7 @@ function Suppliers({ directory, lang }: { directory: SupplierDirectory; lang: La
                 <div className={styles.actions}>
                   <button type="button" className={styles.secondary} data-testid="view-profile" aria-haspopup="dialog"
                     onClick={event => open(event.currentTarget, [profile.id])}>{t.profile}</button>
+                  {favorite(profile)}
                   {(chosen || selection.length < 2) && (
                     <button type="button" className={styles.textButton} aria-pressed={chosen}
                       onClick={() => setSelection(chosen ? selection.filter(id => id !== profile.id) : [...selection, profile.id])}>
@@ -463,7 +491,12 @@ function Suppliers({ directory, lang }: { directory: SupplierDirectory; lang: La
       {profiles.length > 0 && (
         <Drawer lang={lang} title={profiles.length === 1 ? profiles[0].name[lang] : t.compare} onClose={close}>
           <div className={styles.detail}>
-            {profiles.length === 1 ? <SupplierFacts profile={profiles[0]} lang={lang} /> : (
+            {profiles.length === 1 ? (
+              <>
+                <SupplierFacts profile={profiles[0]} lang={lang} />
+                {favorite(profiles[0])}
+              </>
+            ) : (
               <table className={styles.compare}>
                 <thead><tr><th scope="col">{t.supplier}</th>
                   {profiles.map(item => <th scope="col" key={item.id}>{item.name[lang]}</th>)}
@@ -491,31 +524,46 @@ function Directory({ lang, load }: { lang: Lang; load: Loader }) {
   const t = labels[lang];
   const [result, setResult] = useState<SupplierDirectory | "loading" | "failed" | "denied">("loading");
   const [attempt, setAttempt] = useState(0);
+  const generation = useRef(0);
   const loader = useRef(load);
   useEffect(() => { loader.current = load; }, [load]);
+  function refresh() {
+    setResult("loading");
+    setAttempt(++generation.current);
+  }
+  useEffect(() => {
+    // Hide the previous projection before the session gate reveals the workspace.
+    const returned = () => flushSync(refresh);
+    window.addEventListener("souqak-session-returned", returned);
+    return () => window.removeEventListener("souqak-session-returned", returned);
+  }, []);
   useEffect(() => {
     let active = true;
+    const current = () => active && attempt === generation.current;
     async function request() {
       try {
         const response = await loader.current();
-        if (active) setResult(response ?? "denied");
+        if (current()) setResult(response ?? "denied");
       } catch {
-        if (active) setResult("failed");
+        if (current()) setResult("failed");
       }
     }
-    queueMicrotask(() => { if (active) void request(); });
+    queueMicrotask(() => { if (current()) void request(); });
     return () => { active = false; };
   }, [attempt]);
-  if (typeof result !== "string") return <Suppliers directory={result} lang={lang} />;
-  if (result === "loading") return <p className={styles.panel} role="status">{t.loading}</p>;
+  if (result === "denied" || result === "failed") {
+    return (
+      <section className={styles.panel}>
+        <p role="alert">{t[result]}</p>
+        <button type="button" className={styles.secondary} onClick={refresh}>{t.retry}</button>
+      </section>
+    );
+  }
   return (
-    <section className={styles.panel}>
-      <p role="alert">{t[result]}</p>
-      <button type="button" className={styles.secondary} onClick={() => {
-        setResult("loading");
-        setAttempt(value => value + 1);
-      }}>{t.retry}</button>
-    </section>
+    <>
+      <Suppliers directory={result === "loading" ? null : result} lang={lang} />
+      {result === "loading" && <p className={styles.panel} role="status">{t.loading}</p>}
+    </>
   );
 }
 

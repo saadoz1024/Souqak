@@ -85,6 +85,14 @@ main {
   height: 40px;
   object-fit: contain;
 }
+.dash-brand-unavailable {
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
 .dash-area {
   border-inline-start: 1px solid var(--line);
   padding-inline-start: 24px;
