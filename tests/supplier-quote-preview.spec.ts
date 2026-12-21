@@ -34,6 +34,8 @@ for (const lang of ["ar", "en"] as const) {
     await expect(dialog).toHaveAttribute("dir", ar ? "rtl" : "ltr");
     await expect(dialog.getByRole("status")).toContainText(ar ? "السعر غير متوفر" : "Missing unit price");
     const price = dialog.getByLabel(ar ? "سعر الوحدة (ر.س)" : "Unit price (SAR)", { exact: true });
+    const quantityName = ar ? "الكمية" : "Quantity";
+    const quantity = dialog.getByLabel(quantityName, { exact: true });
     const editor = dialog.getByRole("region", { name: ar ? "معاينة عرض السعر" : "Quote preview", exact: true });
     const delivery = editor.getByRole("textbox", { name: ar ? "شروط التسليم" : "Delivery terms", exact: true });
     const localizedNotes = ar ? "ملاحظات" : "Notes";
@@ -48,10 +50,34 @@ for (const lang of ["ar", "en"] as const) {
     await expect(notes).toHaveCount(1);
     await expect(notes).toBeVisible();
     await expect(notes).toHaveValue("Local sample note");
+    await expect(delivery).toHaveValue("Illustrative delivery");
+    const invalidQuantity = ar ? "٢٫٥" : "2.5";
+    const zeroPrice = ar ? "٠٫٠٠" : "0.00";
+    await quantity.fill(invalidQuantity);
+    const requestsBeforeValidation = bodies.length;
     await calculate.press("Enter");
-    await expect(dialog.getByRole("status")).toContainText("240.00");
+    await expect(quantity).toBeFocused();
+    await expect(quantity).toHaveAttribute("aria-invalid", "true");
+    const quantityError = ar ? "أدخل عددًا صحيحًا موجبًا." : "Enter a positive whole number.";
+    await expect(dialog.locator("label").and(dialog.getByText(quantityName, { exact: true }))).toBeVisible();
+    await expect(quantity).toHaveAccessibleName(quantityName);
+    await expect(quantity).toHaveAccessibleDescription(quantityError);
+    await expect(dialog.getByText(quantityError, { exact: true })).toBeVisible();
+    await expect(quantity).toHaveValue(invalidQuantity);
+    await expect(price).toHaveValue(zeroPrice);
+    await expect(notes).toHaveValue("Local sample note");
+    expect(bodies).toHaveLength(requestsBeforeValidation);
+    await quantity.fill(ar ? "٨١" : "81");
+    await calculate.press("Enter");
+    const currency = ar ? "ر.س" : "SAR";
+    await expect(dialog.getByRole("status").locator("bdi")).toHaveText(`243.00 ${currency}`);
+    const standard = editor.getByRole("group", { name: ar ? "علبة تغليف قياسية" : "Standard packing box", exact: true });
+    const wide = editor.getByRole("group", { name: ar ? "علبة تغليف عريضة" : "Wide packing box", exact: true });
+    await expect(standard.getByText(`243.00 ${currency}`, { exact: true })).toBeVisible();
+    await expect(wide.getByText(`0.00 ${currency}`, { exact: true })).toBeVisible();
+    await expect(notes).toHaveValue("Local sample note");
     expect(bodies).toContainEqual(expect.objectContaining({
-      edits: [{ lineId: "wide-box", unitPriceHalalas: 0 }],
+      edits: [{ lineId: "standard-box", quantity: 81 }, { lineId: "wide-box", unitPriceHalalas: 0 }],
     }));
     for (const body of bodies) {
       expect(JSON.stringify(body)).not.toContain("Illustrative delivery");
