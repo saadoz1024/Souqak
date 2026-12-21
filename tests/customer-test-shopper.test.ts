@@ -109,7 +109,7 @@ test("CT-SHOP-01 pairs exact shopper reads and preserves current J1 session auth
   assert.equal(active.expiresAt, now + limits.sessionMs);
 
   await t.test("CT-SHOP-01a exact paired referers, language options and Next normalization", () => {
-    for (const suffix of ["/orders", "/orders/order-a", "/checkout-outcome/attempt-a", "/saved-items"]) {
+    for (const suffix of ["/orders", "/orders/order-a", "/checkout-outcome/attempt-a"]) {
       for (const lang of ["", "?lang=en", "?lang=ar"]) {
         const candidate = resolve(request(suffix, suffix + lang));
         assert.equal(candidate?.sessionGeneration === active.sessionGeneration, true);

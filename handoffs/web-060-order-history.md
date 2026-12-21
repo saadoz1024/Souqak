@@ -27,3 +27,11 @@ The native suite passed 8/8 on PostgreSQL 17.12 with the composition. It
 verified defaults off, unauthenticated and foreign denial, ID-only list,
 explicit detail status, unavailable missing status, and denial when the
 grant is revoked after the database SELECT.
+
+## Loopback mount on main's J1 fixture
+
+`startLocalShopperOrdersHttp` serves the reads on loopback only when both
+`SOUQAK_LOCAL_CUSTOMER_TEST` and `SOUQAK_LOCAL_SHOPPER` are set to `1`. It is
+not part of Next startup. Main's J1 profile and recovery fixture is kept, and
+gains the session generation that the shopper authority compares. Signing out
+or resetting the password ends that generation.
