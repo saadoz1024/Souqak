@@ -542,9 +542,9 @@ async function testNativePilot(t, prefix) {
   const failedBody = tailBody.replace(/\nCOMMIT;(?=\s*$)/, "\nSELECT 1 / 0;\nCOMMIT;");
   assert.notEqual(failedBody, tailBody);
   await writeFile(tail, failedBody);
-  await writeFile(manifest(failed), JSON.stringify([
-    ...expanded.slice(0, -2), [checkout, createHash("sha256").update(failedBody).digest("hex")], expanded.at(-1),
-  ]));
+  const failedDigest = createHash("sha256").update(failedBody).digest("hex");
+  await writeFile(manifest(failed), JSON.stringify(expanded.map(step =>
+    step[0] === checkout ? [checkout, failedDigest] : step)));
   await assert.rejects(bootstrap(failedRunner), /division by zero/);
   assert.equal(history(), expectedHistory(prefix));
   assert.equal(state(), before);
