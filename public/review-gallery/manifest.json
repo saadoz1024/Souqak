@@ -65,6 +65,57 @@
       ]
     },
     {
+      "id": "v018-v020",
+      "frames": [
+        "V018",
+        "V019",
+        "V020"
+      ],
+      "area": "Vendor",
+      "title": "Vendor wallet and withdrawal panel",
+      "titleAr": "محفظة البائع ولوحة سحب الرصيد",
+      "pr": 152,
+      "commit": "e828932f523e1425c03c6a2a13dc1620f9f95de0",
+      "pages": [
+        {
+          "label": "V018 Wallet",
+          "labelAr": "V018 المحفظة",
+          "lang": "ar",
+          "href": "/review-gallery/v018-v020/index.html?view=v018&lang=ar"
+        },
+        {
+          "label": "V018 Wallet",
+          "labelAr": "V018 المحفظة",
+          "lang": "en",
+          "href": "/review-gallery/v018-v020/index.html?view=v018&lang=en"
+        },
+        {
+          "label": "V019 Withdrawal panel",
+          "labelAr": "V019 لوحة السحب",
+          "lang": "ar",
+          "href": "/review-gallery/v018-v020/index.html?view=v019&lang=ar"
+        },
+        {
+          "label": "V019 Withdrawal panel",
+          "labelAr": "V019 لوحة السحب",
+          "lang": "en",
+          "href": "/review-gallery/v018-v020/index.html?view=v019&lang=en"
+        },
+        {
+          "label": "V020 Probable duplicate of V018",
+          "labelAr": "V020 نسخة مكررة محتملة من V018",
+          "lang": "ar",
+          "href": "/review-gallery/v018-v020/index.html?view=v020&lang=ar"
+        },
+        {
+          "label": "V020 Probable duplicate of V018",
+          "labelAr": "V020 نسخة مكررة محتملة من V018",
+          "lang": "en",
+          "href": "/review-gallery/v018-v020/index.html?view=v020&lang=en"
+        }
+      ]
+    },
+    {
       "id": "v021",
       "frames": [
         "V021"
@@ -1387,11 +1438,12 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "c53583b22953a9a97256362dde507cbc852ceafe5402e043592f02ddf1e0cb6e",
+    "en.html": "2ebd16ba271aeeb1c1e65e19f213dfdc3b932ca58ec498172c2b88fd443556f6",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
-    "index.html": "4b76d4dd7966fdc3fb0370d2f0916d5e7aece5e2d8a70b161bd9a84f9a531725",
+    "index.html": "587c790daef6fa876bc185cbc12c0a317b7a5bbb8487bf474ce76ca899bd83c1",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
+    "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
     "v021/index.html": "07edb7b745f892b7fd0d34d4aada3ca29a45ff528d6431321ab8b6c26821e84b",
     "v021/screen.css": "1b8441b6f7ab9c345a4af535cd28abcda0732269db331ff9458ea9c230ea21ad",
     "v021/screen.js": "4b154adfb2c0556d13f3b74b820584eb39efc4eeba7fa2a020c1a545a816842b",
