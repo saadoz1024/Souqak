@@ -3,6 +3,7 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -258,6 +259,7 @@ async function testNativePilot(t, prefix) {
           options: "-c role=sq_pilot_owner", connectionTimeoutMillis: 2_000, statement_timeout: 5_000 });
         const { createLocalShopperCancellationRepository } =
           await import("../lib/server/local-shopper-cancellation-repository.ts");
+        const { startLocalShopperCancellationHttp } = await import("../lib/server/local-shopper-cancellation-http.ts");
         const origin = "http://127.0.0.1:4372";
         const request = new Request(origin + "/api/local-shopper/aftercare/cancel", {
           method: "POST", headers: { host: "127.0.0.1:4372", origin, referer: origin + "/local-shopper/aftercare/cancel" },
@@ -280,8 +282,43 @@ async function testNativePilot(t, prefix) {
             : null,
         };
         const pool = openPool();
+        const fixtureCookie = "fixture-session=" + randomBytes(32).toString("hex");
+        const httpDeps = {
+          ...deps,
+          resolveIdentity: request => request.headers.get("cookie") === fixtureCookie ? deps.resolveIdentity() : null,
+          resolveGrant: (membership, scope) => (scope.action === "shopper.aftercare.cancel.read"
+            ? scope.parent.kind === "account" && scope.parent.id === accountId
+            : scope.parent.kind === "order" && scope.parent.id === input.orderRef)
+            ? deps.resolveGrant(membership, scope) : null,
+        };
+        let http;
+        const callHttp = (method, payload, headers = {}, suffix = "") => new Promise((resolve, reject) => {
+          const req = httpRequest({
+            hostname: host, port: http.port, method, path: new URL(request.url).pathname + suffix,
+            headers: { ...Object.fromEntries(request.headers), "content-type": "application/json",
+              cookie: fixtureCookie, ...headers },
+          }, async response => {
+            try {
+              assert.equal(response.headers["cache-control"], "private, no-store");
+              const chunks = [];
+              for await (const chunk of response) chunks.push(chunk);
+              resolve([response.statusCode, JSON.parse(Buffer.concat(chunks).toString("utf8"))]);
+            } catch (error) {
+              reject(error);
+            }
+          });
+          req.on("error", reject);
+          req.end(payload === undefined ? undefined : JSON.stringify(payload));
+        });
+        const originalSwitch = process.env.SOUQAK_LOCAL_SHOPPER;
+        delete process.env.SOUQAK_LOCAL_SHOPPER;
+        t.after(() => {
+          if (originalSwitch === undefined) delete process.env.SOUQAK_LOCAL_SHOPPER;
+          else process.env.SOUQAK_LOCAL_SHOPPER = originalSwitch;
+        });
         let committed;
         try {
+          await assert.rejects(startLocalShopperCancellationHttp(pool, httpDeps), /disabled/);
           const cancel = createLocalShopperCancellationRepository(pool, deps);
           const queryTarget = new Request(request.url + "?next=/api/local-shopper/aftercare/cancel", request);
           assert.deepEqual(await cancel(queryTarget, input), { status: "denied" });
@@ -303,11 +340,40 @@ async function testNativePilot(t, prefix) {
           action = "shopper.aftercare.cancel.read";
           assert.deepEqual(await cancel(request, input), { status: "denied" });
           action = "shopper.aftercare.cancel.submit";
-          checksBeforeRevocation = 3;
-          assert.deepEqual(await cancel(request, input), { status: "denied" });
-          checksBeforeRevocation = Infinity;
-          assert.equal(aftercareState(), fixtureState);
-          assert.deepEqual(await Promise.all([cancel(request, input), cancel(request, input)]), [result, result]);
+          process.env.SOUQAK_LOCAL_SHOPPER = "1";
+          await assert.rejects(startLocalShopperCancellationHttp(pool, {
+            ...httpDeps, env: { ...httpDeps.env, NODE_ENV: "production" },
+          }), /disabled/);
+          http = await startLocalShopperCancellationHttp(pool, httpDeps, { isolatedTestPort: true });
+          try {
+            const denied = [404, { error: "denied" }];
+            assert.deepEqual(await callHttp("POST", input, { cookie: "" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { origin: "http://localhost:4372" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { referer: "" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { "x-forwarded-for": "127.0.0.1" }), denied);
+            assert.deepEqual(await callHttp("POST", input, {}, "?scope=other"), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, orderRef: "ord_6kt9w3ze" }), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, attemptRef: "a".repeat(3_000) }), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, accountId: "foreign-buyer" }), [400, { error: "invalid" }]);
+            assert.deepEqual(await callHttp("POST", { ...input, expectedRevision: 3 }), [409, { error: "conflict" }]);
+            action = "shopper.aftercare.cancel.read";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [{ orderRef: input.orderRef, revision: 4 }] }]);
+            accountId = "foreign-buyer";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [] }]);
+            accountId = "aftercare-buyer";
+            action = "shopper.aftercare.cancel.submit";
+            checksBeforeRevocation = 3;
+            assert.deepEqual(await callHttp("POST", input), denied);
+            checksBeforeRevocation = Infinity;
+            assert.equal(aftercareState(), fixtureState);
+            assert.deepEqual(await Promise.all([callHttp("POST", input), callHttp("POST", input)]),
+              [[200, result], [200, result]]);
+            action = "shopper.aftercare.cancel.read";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [] }]);
+            action = "shopper.aftercare.cancel.submit";
+          } finally {
+            await http.close();
+          }
           committed = aftercareState();
           assert.equal(committed, fixtureState.replace("|4|pending|", "|5|cancelled|attempt-cancel"));
           for (const change of [{ expectedRevision: 5 }, { attemptRef: "new-attempt", expectedRevision: 5 },
@@ -324,7 +390,12 @@ async function testNativePilot(t, prefix) {
         const reopened = openPool();
         try {
           const cancel = createLocalShopperCancellationRepository(reopened, deps);
-          assert.deepEqual(await cancel(request, input), result);
+          http = await startLocalShopperCancellationHttp(reopened, httpDeps, { isolatedTestPort: true });
+          try {
+            assert.deepEqual(await callHttp("POST", input), [200, result]);
+          } finally {
+            await http.close();
+          }
           assert.equal(aftercareState(), committed);
           assert.equal(checkoutState(), beforeCheckout);
 

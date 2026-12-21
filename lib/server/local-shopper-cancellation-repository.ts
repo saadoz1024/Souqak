@@ -1,5 +1,5 @@
 import {
-  authorizeLocalShopper, isLocalShopperId, sameLocalShopperAuthorization,
+  authorizeLocalShopper, isLocalShopperId, localShopperDenied, localShopperResponse, sameLocalShopperAuthorization,
 } from "./local-shopper-authority.ts";
 import type { LocalShopperDependencies } from "./local-shopper-contract.ts";
 
@@ -14,19 +14,54 @@ type CancellationResult =
   | Readonly<{ status: "cancelled"; orderRef: string; revision: number }>
   | Readonly<{ status: "denied" | "conflict" | "invalid" | "unavailable" }>;
 
-const origin = "http://127.0.0.1:4372";
-const path = "/api/local-shopper/aftercare/cancel";
-const page = origin + "/local-shopper/aftercare/cancel";
+export const cancellationHost = "127.0.0.1:4372";
+export const cancellationOrigin = "http://" + cancellationHost;
+export const cancellationPath = "/api/local-shopper/aftercare/cancel";
+
+export function exactCancellationPath(request: Request) {
+  const page = cancellationOrigin + "/local-shopper/aftercare/cancel";
+  const referer = request.headers.get("referer");
+  const { pathname, search, hash, href } = new URL(request.url);
+  return pathname === cancellationPath && !search && !hash && href.endsWith(cancellationPath)
+    && (referer === page || referer === page + "?lang=ar" || referer === page + "?lang=en");
+}
+
+export async function readLocalShopperCancellationOrders(pool: Pool, deps: LocalShopperDependencies, request: Request) {
+  if (request.method !== "GET" || !exactCancellationPath(request)) return localShopperDenied();
+  const authorize = () => authorizeLocalShopper(request, deps, identity => ({
+    action: "shopper.aftercare.cancel.read", parent: { kind: "account", id: identity.accountId },
+  }));
+  const access = authorize();
+  if (!access) return localShopperDenied();
+  const current = () => {
+    const next = authorize();
+    return next !== null && sameLocalShopperAuthorization(access, next);
+  };
+
+  let client: Client | undefined;
+  let discard = false;
+  try {
+    client = await pool.connect();
+    if (!current()) return localShopperDenied();
+    const { rows } = await client.query(
+      `SELECT order_ref AS "orderRef", revision::text FROM aftercare_private.orders
+        WHERE tenant_id = $1 AND buyer_id = $2 AND status = 'pending' ORDER BY order_ref`,
+      [access.membership.tenantId, access.identity.accountId],
+    );
+    const items = rows.map(({ orderRef, revision }) => ({ orderRef, revision: Number(revision) }));
+    return current() ? localShopperResponse(200, { items }) : localShopperDenied();
+  } catch {
+    discard = true;
+    return current() ? localShopperResponse(503, { error: "unavailable" }) : localShopperDenied();
+  } finally {
+    client?.release(discard);
+  }
+}
 
 // Supply the trusted loopback fixture's dependencies and an isolated owner pool.
 export function createLocalShopperCancellationRepository(pool: Pool, deps: LocalShopperDependencies) {
   return async function cancel(request: Request, input: CancellationInput): Promise<CancellationResult> {
-    const referer = request.headers.get("referer");
-    const { pathname, search, hash, href } = new URL(request.url);
-    if (request.method !== "POST" || pathname !== path || search || hash || !href.endsWith(path)
-      || (referer !== page && referer !== page + "?lang=ar" && referer !== page + "?lang=en")) {
-      return { status: "denied" };
-    }
+    if (request.method !== "POST" || !exactCancellationPath(request)) return { status: "denied" };
 
     const { orderRef, expectedRevision, attemptRef } = input;
     const authorize = () => authorizeLocalShopper(request, deps, () => ({

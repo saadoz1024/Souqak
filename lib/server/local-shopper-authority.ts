@@ -15,8 +15,12 @@ const nextForwarding: Readonly<Record<string, readonly string[]>> = {
   "x-forwarded-proto": ["http"],
 };
 
+export function isLocalShopperEnabled(env: LocalShopperDependencies["env"]) {
+  return env.SOUQAK_LOCAL_SHOPPER === "1" && env.NODE_ENV !== "production" && !hosted.some(key => env[key]);
+}
+
 function localRequest(request: Request, env: LocalShopperDependencies["env"]) {
-  if (env.SOUQAK_LOCAL_SHOPPER !== "1" || env.NODE_ENV === "production" || hosted.some((key) => env[key])) return false;
+  if (!isLocalShopperEnabled(env)) return false;
   const { origin, username, password, pathname } = new URL(request.url);
   if (username || password || !pathname.startsWith("/api/local-shopper/")
     || (origin !== loopbackOrigin && origin !== "http://localhost:4372")
