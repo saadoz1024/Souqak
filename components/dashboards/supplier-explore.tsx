@@ -5,12 +5,14 @@ import { ArrowLeft, ArrowRight, Boxes, ChevronDown, Clock3, Factory, MapPin, Sea
 import type { DemoPeriod, DemoText } from "../../lib/demo-contract";
 import type { FactoryDirectory, FactoryProfile as Profile } from "../../lib/demo-discovery-contract";
 import Drawer from "./drawer";
+import { SupplierFactoryDirectory, SupplierFactoryProfile } from "./supplier-factory-frames";
 import styles from "./supplier-explore.module.css";
 
 type Props = {
   lang: "ar" | "en";
   period: DemoPeriod;
   load: () => Promise<FactoryDirectory | null>;
+  sourceBacked?: boolean;
 };
 
 type Lang = Props["lang"];
@@ -96,11 +98,12 @@ function Skills({ factory, lang }: { factory: Profile; lang: Lang }) {
   ) : <p>{labels[lang].none}</p>;
 }
 
-function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lang }) {
+function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirectory; lang: Lang; sourceBacked?: boolean }) {
   const text = labels[lang];
   const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const profileHeading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [capability, setCapability] = useState("");
@@ -133,6 +136,15 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
     }
   }, [selected]);
 
+  useLayoutEffect(() => {
+    if (sourceBacked && profile) profileHeading.current?.focus();
+  }, [sourceBacked, profile]);
+
+  function openProfile(id: string, button: HTMLButtonElement) {
+    trigger.current = button;
+    setSelected(id);
+  }
+
   function closeFilters() {
     if (!filterToggle.current?.offsetWidth) return;
     setExpanded(false);
@@ -151,81 +163,87 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
   if (!items.length) return <p role="status" className={styles.notice}>{text.empty}</p>;
   return (
     <>
-      <section className={styles.panel} aria-label={text.search}>
-        <div className={styles.toolbar}>
-          <div className={styles.search}>
-            <Search size={19} aria-hidden="true" />
-            <input type="search" ref={search} aria-label={text.search}
-              placeholder={lang === "ar" ? "ابحث عن مصنع" : "Search factories"}
-              value={query} onChange={event => setQuery(event.currentTarget.value)} />
-            {query && (
-              <button type="button" aria-label={text.clear}
-                onClick={() => { setQuery(""); search.current?.focus(); }}>
-                <X size={18} aria-hidden="true" />
+      <div hidden={sourceBacked && Boolean(profile)}>
+        <section className={styles.panel} aria-label={text.search}>
+          <div className={styles.toolbar}>
+            <div className={styles.search}>
+              <Search size={19} aria-hidden="true" />
+              <input type="search" ref={search} aria-label={text.search}
+                placeholder={lang === "ar" ? "ابحث عن مصنع" : "Search factories"}
+                value={query} onChange={event => setQuery(event.currentTarget.value)} />
+              {query && (
+                <button type="button" aria-label={text.clear}
+                  onClick={() => { setQuery(""); search.current?.focus(); }}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {(query || city || capability || sort) && (
+              <button type="button" className={styles.reset} data-testid="reset-factories" onClick={reset}>
+                {text.reset}
               </button>
             )}
           </div>
-          {(query || city || capability || sort) && (
-            <button type="button" className={styles.reset} data-testid="reset-factories" onClick={reset}>
-              {text.reset}
+          <div className={styles.filters} onKeyDown={event => {
+            if (event.key === "Escape" && expanded) closeFilters();
+          }}>
+            <button type="button" ref={filterToggle} data-testid="factory-filter-toggle"
+              className={styles.toggle} aria-expanded={expanded} aria-controls="factory-filters"
+              onClick={() => setExpanded(value => !value)}>
+              <span>{lang === "ar" ? "المدينة والتخصص" : "City and capability"}
+                {selectedFilters && <strong>{selectedFilters}</strong>}
+              </span>
+              <ChevronDown aria-hidden="true" size={18} />
             </button>
-          )}
-        </div>
-        <div className={styles.filters} onKeyDown={event => {
-          if (event.key === "Escape" && expanded) closeFilters();
-        }}>
-          <button type="button" ref={filterToggle} data-testid="factory-filter-toggle"
-            className={styles.toggle} aria-expanded={expanded} aria-controls="factory-filters"
-            onClick={() => setExpanded(value => !value)}>
-            <span>{lang === "ar" ? "المدينة والتخصص" : "City and capability"}
-              {selectedFilters && <strong>{selectedFilters}</strong>}
-            </span>
-            <ChevronDown aria-hidden="true" size={18} />
-          </button>
-          <div id="factory-filters" className={styles.options}>
-            <Filter id="factory-cities" title={text.city} lang={lang}
-              values={cities} selected={city} change={value => { setCity(value); closeFilters(); }} />
-            <Filter id="factory-capabilities" title={text.skills} lang={lang}
-              values={skills} selected={capability} change={value => { setCapability(value); closeFilters(); }} />
+            <div id="factory-filters" className={styles.options}>
+              <Filter id="factory-cities" title={text.city} lang={lang}
+                values={cities} selected={city} change={value => { setCity(value); closeFilters(); }} />
+              <Filter id="factory-capabilities" title={text.skills} lang={lang}
+                values={skills} selected={capability} change={value => { setCapability(value); closeFilters(); }} />
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.results}>
+          <p role="status">{text.count} · <bdi>{matches.length}</bdi></p>
+          <div className={styles.sort} role="group" aria-label={text.sort}>
+            <button type="button" data-testid="sort-lead" aria-pressed={sort === "lead"}
+              onClick={() => setSort(sort === "lead" ? null : "lead")}>{text.fastest}</button>
+            <button type="button" data-testid="sort-minimum" aria-pressed={sort === "minimum"}
+              onClick={() => setSort(sort === "minimum" ? null : "minimum")}>{text.smallest}</button>
           </div>
         </div>
-      </section>
 
-      <div className={styles.results}>
-        <p role="status">{text.count} · <bdi>{matches.length}</bdi></p>
-        <div className={styles.sort} role="group" aria-label={text.sort}>
-          <button type="button" data-testid="sort-lead" aria-pressed={sort === "lead"}
-            onClick={() => setSort(sort === "lead" ? null : "lead")}>{text.fastest}</button>
-          <button type="button" data-testid="sort-minimum" aria-pressed={sort === "minimum"}
-            onClick={() => setSort(sort === "minimum" ? null : "minimum")}>{text.smallest}</button>
-        </div>
-      </div>
-
-      {!matches.length && <p className={styles.notice}>{text.noMatch}</p>}
-      <div className={styles.grid}>
-        {matches.map(factory => (
-          <article key={factory.id} className={styles.card} data-testid="factory-card" data-days={factory.leadDays}>
-            <div className={styles.identity}>
-              <span className={styles.mark}><Factory size={24} aria-hidden="true" /></span>
-              <div>
-                <h2>{factory.name[lang]}</h2>
-                <p className={styles.city} data-testid="factory-city">
-                  <MapPin size={15} aria-hidden="true" />{factory.city[lang]}
-                </p>
+        {!matches.length && <p className={styles.notice}>{text.noMatch}</p>}
+        {sourceBacked ? <SupplierFactoryDirectory lang={lang} factories={matches} onOpen={openProfile} /> : (
+        <div className={styles.grid}>
+          {matches.map(factory => (
+            <article key={factory.id} className={styles.card} data-testid="factory-card" data-days={factory.leadDays}>
+              <div className={styles.identity}>
+                <span className={styles.mark}><Factory size={24} aria-hidden="true" /></span>
+                <div>
+                  <h2>{factory.name[lang]}</h2>
+                  <p className={styles.city} data-testid="factory-city">
+                    <MapPin size={15} aria-hidden="true" />{factory.city[lang]}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Skills factory={factory} lang={lang} />
-            <Facts factory={factory} lang={lang} />
-            <button type="button" data-testid="factory-open" aria-haspopup="dialog"
-              aria-label={text.open + " · " + factory.name[lang]}
-              onClick={event => { trigger.current = event.currentTarget; setSelected(factory.id); }}>
-              {text.open}<Arrow size={17} aria-hidden="true" />
-            </button>
-          </article>
-        ))}
+              <Skills factory={factory} lang={lang} />
+              <Facts factory={factory} lang={lang} />
+              <button type="button" data-testid="factory-open" aria-haspopup="dialog"
+                aria-label={text.open + " · " + factory.name[lang]}
+                onClick={event => openProfile(factory.id, event.currentTarget)}>
+                {text.open}<Arrow size={17} aria-hidden="true" />
+              </button>
+            </article>
+          ))}
+        </div>
+        )}
       </div>
 
-      {profile && (
+      {profile && (sourceBacked ? (
+        <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelected(null)} />
+      ) : (
         <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelected(null)}>
           <div className={styles.detail}>
             <p className={styles.city}><MapPin size={18} aria-hidden="true" />{profile.city[lang]}</p>
@@ -245,12 +263,12 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
             <small>{text.sample}</small>
           </div>
         </Drawer>
-      )}
+      ))}
     </>
   );
 }
 
-function Explore({ lang, load }: Props) {
+function Explore({ lang, load, sourceBacked }: Props) {
   const [result, setResult] = useState<Result>("loading");
   const [attempt, setAttempt] = useState(0);
   const currentLoad = useRef(load);
@@ -296,7 +314,7 @@ function Explore({ lang, load }: Props) {
           <button type="button" onClick={() => { setResult("loading"); setAttempt(n => n + 1); }}>{text.retry}</button>
         </div>
       )}
-      {typeof result === "object" && <Directory directory={result} lang={lang} />}
+      {typeof result === "object" && <Directory directory={result} lang={lang} sourceBacked={sourceBacked} />}
     </div>
   );
 }

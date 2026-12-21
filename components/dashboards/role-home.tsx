@@ -242,6 +242,7 @@ export function RoleHome({
                   lang={lang}
                   period={period}
                   load={readFactories}
+                  sourceBacked={Boolean(data.supplierUiDemo)}
                 />
               ) : area === "investor" && tab === "compare" ? (
                 <InvestorExplore

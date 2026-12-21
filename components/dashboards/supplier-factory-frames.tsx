@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Boxes, Eye, Factory, MapPin } from "lucide-react";
+import type { ReactNode, Ref } from "react";
+import { ArrowLeft, ArrowRight, Eye, MapPin } from "lucide-react";
 import type { FactoryProfile } from "../../lib/demo-discovery-contract";
 import styles from "./supplier-factory-frames.module.css";
 
@@ -19,6 +19,7 @@ type ProfileProps = {
   factory: FactoryProfile;
   onBack: () => void;
   actions?: ReactNode;
+  headingRef?: Ref<HTMLHeadingElement>;
 };
 
 const labels = {
@@ -93,7 +94,7 @@ export function SupplierFactoryDirectory({ lang, factories, controls, onOpen }: 
         <div className={styles.directory}>
           {factories.map(factory => (
             <article key={factory.id} className={styles.card} data-testid="factory-card" data-days={factory.leadDays}>
-              <div className={styles.cover} aria-hidden="true"><Factory size={32} /></div>
+              <div className={styles.cover} aria-hidden="true" />
               <div className={styles.cardBody}>
                 <FactoryIdentity factory={factory} lang={lang} Heading="h2" />
                 <Capabilities factory={factory} lang={lang} />
@@ -112,7 +113,7 @@ export function SupplierFactoryDirectory({ lang, factories, controls, onOpen }: 
   );
 }
 
-export function SupplierFactoryProfile({ lang, factory, onBack, actions }: ProfileProps) {
+export function SupplierFactoryProfile({ lang, factory, onBack, actions, headingRef }: ProfileProps) {
   const copy = labels[lang];
   const BackArrow = lang === "ar" ? ArrowRight : ArrowLeft;
 
@@ -123,11 +124,11 @@ export function SupplierFactoryProfile({ lang, factory, onBack, actions }: Profi
         <button className={styles.back} type="button" onClick={onBack} data-testid="factory-back">
           <BackArrow size={18} aria-hidden="true" />{copy.back}
         </button>
-        <h2 tabIndex={-1} data-testid="factory-profile-heading">{copy.details}</h2>
+        <h2 ref={headingRef} tabIndex={-1} data-testid="factory-profile-heading">{copy.details}</h2>
       </header>
 
       <div className={styles.summary}>
-        <div className={styles.profileCover} aria-hidden="true"><Factory size={40} /></div>
+        <div className={styles.profileCover} aria-hidden="true" />
         <div className={styles.summaryBody}>
           <FactoryIdentity factory={factory} lang={lang} Heading="h3" />
           <Capabilities factory={factory} lang={lang} />
@@ -142,7 +143,7 @@ export function SupplierFactoryProfile({ lang, factory, onBack, actions }: Profi
           <ul className={styles.products}>
             {factory.products.map((product, index) => (
               <li key={index} className={styles.card}>
-                <div className={styles.productCover} aria-hidden="true"><Boxes size={32} /></div>
+                <div className={styles.productCover} aria-hidden="true" />
                 <span>{product[lang]}</span>
               </li>
             ))}
