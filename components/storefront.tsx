@@ -7,6 +7,7 @@ import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
+import { GuestHeaderPanels } from "./guest-header-panels";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
@@ -110,14 +111,12 @@ export function Storefront({
     gallery: t("صورة المنتج", "Product image"),
     cart: t("سلة التسوق", "Shopping cart"),
     saved: t("المفضلة", "Saved items"),
-    notices: t("التنبيهات", "Notifications"),
     about: t("من نحن", "About us"),
     membership: t("عضويتنا", "Membership"),
     contact: t("اتصل بنا", "Contact us"),
     codes: t("أكواد خصم", "Discount codes"),
   };
   const messages: Record<string, string> = {
-    notices: t("لا توجد تنبيهات حالياً.", "You have no notifications."),
     about: t(
       "سوقك منصة سعودية تجمع المتاجر في مكان واحد. المنتجات والأسعار المعروضة هنا للتجربة.",
       "Souqak brings Saudi stores together. Products and prices in this preview are examples.",
@@ -524,13 +523,7 @@ export function Storefront({
               <img alt="" src="/design/cart.svg" />
               {basket.count > 0 && <span>{basket.count}</span>}
             </button>
-            <button
-              className="icon"
-              aria-label={titles.notices}
-              onClick={() => open("notices")}
-            >
-              <img alt="" src="/design/bell.svg" />
-            </button>
+            <GuestHeaderPanels lang={lang} />
             <button
               className="icon"
               data-testid="saved"
