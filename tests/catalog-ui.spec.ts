@@ -104,6 +104,8 @@ for (const lang of ["ar", "en"]) {
       await page.getByTestId("retry").press("Enter");
       await expect(page.locator("main h1")).toBeFocused();
       await page.keyboard.press("Tab");
+      await expect(page.locator("#offers-only")).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(page.locator("button#sort-products")).toBeFocused();
       await expect(page.getByTestId("product-link")).toHaveCount(6);
       await expect(page.locator("button#sort-products")).toBeFocused();
