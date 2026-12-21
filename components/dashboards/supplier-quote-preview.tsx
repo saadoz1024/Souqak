@@ -136,8 +136,8 @@ export function SupplierQuoteEditor({ lang, preview, calculate }: {
     const error = errors.includes(fieldKey);
     if (!editable) return <div><span>{label}</span><bdi>{value || text.missing}</bdi></div>;
     return (
-      <label htmlFor={id}>
-        <span>{label}</span>
+      <div>
+        <label htmlFor={id}>{label}</label>
         <input id={id} dir="ltr" type="text" inputMode={key === "quantity" ? "numeric" : "decimal"}
           maxLength={20} value={edits[fieldKey] ?? value}
           aria-invalid={error || undefined} aria-describedby={error ? id + "-error" : undefined}
@@ -147,7 +147,7 @@ export function SupplierQuoteEditor({ lang, preview, calculate }: {
             setResult(null);
           }} />
         {error && <small id={id + "-error"}>{key === "quantity" ? text.qtyError : text.priceError}</small>}
-      </label>
+      </div>
     );
   }
 
