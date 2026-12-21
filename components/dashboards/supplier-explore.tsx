@@ -1,20 +1,24 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight, Boxes, ChevronDown, Clock3, Factory, MapPin, Search, X } from "lucide-react";
 import type { DemoPeriod, DemoText } from "../../lib/demo-contract";
 import type { FactoryDirectory, FactoryProfile as Profile } from "../../lib/demo-discovery-contract";
 import Drawer from "./drawer";
+import { SupplierFactoryDirectory, SupplierFactoryProfile } from "./supplier-factory-frames";
+import SupplierManufacturingFrames from "./supplier-manufacturing-frames";
+import { currentDirectoryResult, selectedFactory, type DirectoryResponse } from "./supplier-request-draft-state";
 import styles from "./supplier-explore.module.css";
 
 type Props = {
   lang: "ar" | "en";
   period: DemoPeriod;
   load: () => Promise<FactoryDirectory | null>;
+  sourceBacked?: boolean;
 };
 
 type Lang = Props["lang"];
-type Result = "loading" | "denied" | "failed" | FactoryDirectory;
 
 const labels = {
   ar: {
@@ -96,19 +100,22 @@ function Skills({ factory, lang }: { factory: Profile; lang: Lang }) {
   ) : <p>{labels[lang].none}</p>;
 }
 
-function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lang }) {
+function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirectory | null; lang: Lang; sourceBacked?: boolean }) {
   const text = labels[lang];
   const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
   const search = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const profileHeading = useRef<HTMLHeadingElement>(null);
   const [query, setQuery] = useState("");
   const [city, setCity] = useState("");
   const [capability, setCapability] = useState("");
   const [expanded, setExpanded] = useState(false);
   const filterToggle = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<"lead" | "minimum" | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const { items } = directory;
+  const [selection, setSelection] = useState<{ id: string; view: "profile" | "draft" } | null>(null);
+  const draftTrigger = useRef<HTMLButtonElement>(null);
+  const returnToDraft = useRef(false);
+  const items = directory?.items ?? [];
   const skills = items.flatMap(factory => factory.capabilities);
   const cities = items.map(factory => factory.city);
   const selectedFilters = [
@@ -124,14 +131,41 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
   });
   if (sort === "lead") matches.sort((a, b) => a.leadDays - b.leadDays);
   if (sort === "minimum") matches.sort((a, b) => a.minimumUnits - b.minimumUnits);
-  const profile = matches.find(factory => factory.id === selected);
+  const profile = selectedFactory(directory, selection?.id ?? null);
+  const draftOpen = Boolean(profile && selection?.view === "draft");
+  const available = directory !== null;
 
   useLayoutEffect(() => {
-    if (selected === null && trigger.current) {
+    if (!available) {
+      trigger.current = null;
+      returnToDraft.current = false;
+      setSelection(null);
+    } else if (selection === null && trigger.current) {
       trigger.current.focus();
       trigger.current = null;
     }
-  }, [selected]);
+  }, [available, selection]);
+
+  useLayoutEffect(() => {
+    if (!draftOpen && returnToDraft.current) {
+      draftTrigger.current?.focus();
+      returnToDraft.current = false;
+    }
+  }, [draftOpen]);
+
+  function cancelDraft(id: string) {
+    returnToDraft.current = true;
+    setSelection({ id, view: "profile" });
+  }
+
+  useLayoutEffect(() => {
+    if (sourceBacked && profile) profileHeading.current?.focus();
+  }, [sourceBacked, profile]);
+
+  function openProfile(id: string, button: HTMLButtonElement) {
+    trigger.current = button;
+    setSelection({ id, view: "profile" });
+  }
 
   function closeFilters() {
     if (!filterToggle.current?.offsetWidth) return;
@@ -148,85 +182,109 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
     search.current?.focus();
   }
 
+  if (!available) return null;
   if (!items.length) return <p role="status" className={styles.notice}>{text.empty}</p>;
   return (
     <>
-      <section className={styles.panel} aria-label={text.search}>
-        <div className={styles.toolbar}>
-          <div className={styles.search}>
-            <Search size={19} aria-hidden="true" />
-            <input type="search" ref={search} aria-label={text.search}
-              placeholder={lang === "ar" ? "ابحث عن مصنع" : "Search factories"}
-              value={query} onChange={event => setQuery(event.currentTarget.value)} />
-            {query && (
-              <button type="button" aria-label={text.clear}
-                onClick={() => { setQuery(""); search.current?.focus(); }}>
-                <X size={18} aria-hidden="true" />
+      <div hidden={sourceBacked && Boolean(profile)}>
+        <section className={styles.panel} aria-label={text.search}>
+          <div className={styles.toolbar}>
+            <div className={styles.search}>
+              <Search size={19} aria-hidden="true" />
+              <input type="search" ref={search} aria-label={text.search}
+                placeholder={lang === "ar" ? "ابحث عن مصنع" : "Search factories"}
+                value={query} onChange={event => setQuery(event.currentTarget.value)} />
+              {query && (
+                <button type="button" aria-label={text.clear}
+                  onClick={() => { setQuery(""); search.current?.focus(); }}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {(query || city || capability || sort) && (
+              <button type="button" className={styles.reset} data-testid="reset-factories" onClick={reset}>
+                {text.reset}
               </button>
             )}
           </div>
-          {(query || city || capability || sort) && (
-            <button type="button" className={styles.reset} data-testid="reset-factories" onClick={reset}>
-              {text.reset}
+          <div className={styles.filters} onKeyDown={event => {
+            if (event.key === "Escape" && expanded) closeFilters();
+          }}>
+            <button type="button" ref={filterToggle} data-testid="factory-filter-toggle"
+              className={styles.toggle} aria-expanded={expanded} aria-controls="factory-filters"
+              onClick={() => setExpanded(value => !value)}>
+              <span>{lang === "ar" ? "المدينة والتخصص" : "City and capability"}
+                {selectedFilters && <strong>{selectedFilters}</strong>}
+              </span>
+              <ChevronDown aria-hidden="true" size={18} />
             </button>
-          )}
-        </div>
-        <div className={styles.filters} onKeyDown={event => {
-          if (event.key === "Escape" && expanded) closeFilters();
-        }}>
-          <button type="button" ref={filterToggle} data-testid="factory-filter-toggle"
-            className={styles.toggle} aria-expanded={expanded} aria-controls="factory-filters"
-            onClick={() => setExpanded(value => !value)}>
-            <span>{lang === "ar" ? "المدينة والتخصص" : "City and capability"}
-              {selectedFilters && <strong>{selectedFilters}</strong>}
-            </span>
-            <ChevronDown aria-hidden="true" size={18} />
-          </button>
-          <div id="factory-filters" className={styles.options}>
-            <Filter id="factory-cities" title={text.city} lang={lang}
-              values={cities} selected={city} change={value => { setCity(value); closeFilters(); }} />
-            <Filter id="factory-capabilities" title={text.skills} lang={lang}
-              values={skills} selected={capability} change={value => { setCapability(value); closeFilters(); }} />
+            <div id="factory-filters" className={styles.options}>
+              <Filter id="factory-cities" title={text.city} lang={lang}
+                values={cities} selected={city} change={value => { setCity(value); closeFilters(); }} />
+              <Filter id="factory-capabilities" title={text.skills} lang={lang}
+                values={skills} selected={capability} change={value => { setCapability(value); closeFilters(); }} />
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.results}>
+          <p role="status">{text.count} · <bdi>{matches.length}</bdi></p>
+          <div className={styles.sort} role="group" aria-label={text.sort}>
+            <button type="button" data-testid="sort-lead" aria-pressed={sort === "lead"}
+              onClick={() => setSort(sort === "lead" ? null : "lead")}>{text.fastest}</button>
+            <button type="button" data-testid="sort-minimum" aria-pressed={sort === "minimum"}
+              onClick={() => setSort(sort === "minimum" ? null : "minimum")}>{text.smallest}</button>
           </div>
         </div>
-      </section>
 
-      <div className={styles.results}>
-        <p role="status">{text.count} · <bdi>{matches.length}</bdi></p>
-        <div className={styles.sort} role="group" aria-label={text.sort}>
-          <button type="button" data-testid="sort-lead" aria-pressed={sort === "lead"}
-            onClick={() => setSort(sort === "lead" ? null : "lead")}>{text.fastest}</button>
-          <button type="button" data-testid="sort-minimum" aria-pressed={sort === "minimum"}
-            onClick={() => setSort(sort === "minimum" ? null : "minimum")}>{text.smallest}</button>
-        </div>
-      </div>
-
-      {!matches.length && <p className={styles.notice}>{text.noMatch}</p>}
-      <div className={styles.grid}>
-        {matches.map(factory => (
-          <article key={factory.id} className={styles.card} data-testid="factory-card" data-days={factory.leadDays}>
-            <div className={styles.identity}>
-              <span className={styles.mark}><Factory size={24} aria-hidden="true" /></span>
-              <div>
-                <h2>{factory.name[lang]}</h2>
-                <p className={styles.city} data-testid="factory-city">
-                  <MapPin size={15} aria-hidden="true" />{factory.city[lang]}
-                </p>
+        {!matches.length && <p className={styles.notice}>{text.noMatch}</p>}
+        {sourceBacked ? <SupplierFactoryDirectory lang={lang} factories={matches} onOpen={openProfile} /> : (
+        <div className={styles.grid}>
+          {matches.map(factory => (
+            <article key={factory.id} className={styles.card} data-testid="factory-card" data-days={factory.leadDays}>
+              <div className={styles.identity}>
+                <span className={styles.mark}><Factory size={24} aria-hidden="true" /></span>
+                <div>
+                  <h2>{factory.name[lang]}</h2>
+                  <p className={styles.city} data-testid="factory-city">
+                    <MapPin size={15} aria-hidden="true" />{factory.city[lang]}
+                  </p>
+                </div>
               </div>
-            </div>
-            <Skills factory={factory} lang={lang} />
-            <Facts factory={factory} lang={lang} />
-            <button type="button" data-testid="factory-open" aria-haspopup="dialog"
-              aria-label={text.open + " · " + factory.name[lang]}
-              onClick={event => { trigger.current = event.currentTarget; setSelected(factory.id); }}>
-              {text.open}<Arrow size={17} aria-hidden="true" />
-            </button>
-          </article>
-        ))}
+              <Skills factory={factory} lang={lang} />
+              <Facts factory={factory} lang={lang} />
+              <button type="button" data-testid="factory-open" aria-haspopup="dialog"
+                aria-label={text.open + " · " + factory.name[lang]}
+                onClick={event => openProfile(factory.id, event.currentTarget)}>
+                {text.open}<Arrow size={17} aria-hidden="true" />
+              </button>
+            </article>
+          ))}
+        </div>
+        )}
       </div>
 
-      {profile && (
-        <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelected(null)}>
+      {profile && (sourceBacked ? (
+        <>
+          <div hidden={draftOpen}>
+            <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelection(null)}
+              actions={<button type="button" ref={draftTrigger} className={styles.startDraft} data-testid="sup-016-start"
+                onClick={() => setSelection({ id: profile.id, view: "draft" })}>
+                {lang === "ar" ? "إنشاء طلب تصنيع" : "Create manufacturing request"}
+              </button>} />
+          </div>
+          {draftOpen && <div onKeyDown={event => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+              event.preventDefault();
+              cancelDraft(profile.id);
+            }
+          }}>
+            <SupplierManufacturingFrames key={profile.id} lang={lang} factory={profile.name[lang]}
+              onCancel={() => cancelDraft(profile.id)} />
+          </div>}
+        </>
+      ) : (
+        <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelection(null)}>
           <div className={styles.detail}>
             <p className={styles.city}><MapPin size={18} aria-hidden="true" />{profile.city[lang]}</p>
             <Facts factory={profile} lang={lang} />
@@ -245,39 +303,44 @@ function Directory({ directory, lang }: { directory: FactoryDirectory; lang: Lan
             <small>{text.sample}</small>
           </div>
         </Drawer>
-      )}
+      ))}
     </>
   );
 }
 
-function Explore({ lang, load }: Props) {
-  const [result, setResult] = useState<Result>("loading");
-  const [attempt, setAttempt] = useState(0);
-  const currentLoad = useRef(load);
+function Explore({ lang, load, sourceBacked }: Props) {
+  const [response, setResponse] = useState<DirectoryResponse>();
+  const [revision, setRevision] = useState(0);
+  const result = currentDirectoryResult(response, load, revision);
   const feedback = useRef<HTMLParagraphElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const text = labels[lang];
 
   useLayoutEffect(() => {
-    if (attempt > 0 && result !== "loading") (feedback.current ?? title.current)?.focus();
-  }, [attempt, result]);
+    if (revision > 0 && result !== "loading") (feedback.current ?? title.current)?.focus();
+  }, [revision, result]);
 
-  useEffect(() => { currentLoad.current = load; }, [load]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Conceal the old listing and discard any draft before the workspace reopens.
+    const returned = () => flushSync(() => setRevision(value => value + 1));
+    window.addEventListener("souqak-session-returned", returned);
+    return () => window.removeEventListener("souqak-session-returned", returned);
+  }, []);
+  useLayoutEffect(() => {
     let active = true;
     async function read() {
       await Promise.resolve();
       if (!active) return;
       try {
-        const directory = await currentLoad.current();
-        if (active) setResult(directory ?? "denied");
+        const directory = await load();
+        if (active) setResponse({ load, revision, value: directory ?? "denied" });
       } catch {
-        if (active) setResult("failed");
+        if (active) setResponse({ load, revision, value: "failed" });
       }
     }
     void read();
     return () => { active = false; };
-  }, [attempt]);
+  }, [load, revision]);
 
   return (
     <div className={styles.root} data-testid="supplier-explore" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -293,10 +356,12 @@ function Explore({ lang, load }: Props) {
       {result === "failed" && (
         <div className={styles.notice}>
           <p role="alert" ref={feedback} tabIndex={-1}>{text.failed}</p>
-          <button type="button" onClick={() => { setResult("loading"); setAttempt(n => n + 1); }}>{text.retry}</button>
+          <button type="button" onClick={() => setRevision(n => n + 1)}>{text.retry}</button>
         </div>
       )}
-      {typeof result === "object" && <Directory directory={result} lang={lang} />}
+      {typeof response?.value === "object" && (
+        <Directory directory={typeof result === "object" ? result : null} lang={lang} sourceBacked={sourceBacked} />
+      )}
     </div>
   );
 }

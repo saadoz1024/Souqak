@@ -320,3 +320,53 @@ test("a write denial still blocks without replay", async (t) => {
   assert.equal(await run(mutation), null);
   assert.deepEqual(calls, [mutation]);
 });
+
+test("Supplier directory binds to the confirmed instance and resumes only after restart", async (t) => {
+  const nextInstance = "b".repeat(32);
+  const directory = { illustrative: true, items: [] };
+  const staleReplies = [
+    Promise.withResolvers<Response>(),
+    Promise.withResolvers<Response>(),
+  ];
+  const outstanding = Promise.withResolvers<void>();
+  let opens = 0;
+  let reads = 0;
+  const { readFactories, restartSession, run, sessionState } = await setup(
+    t,
+    (command, init) => {
+      const headers = new Headers(init.headers);
+      if (command.action === mutation.action) {
+        assert.deepEqual(command, mutation);
+        assert.equal(headers.get("X-Session-Instance"), nextInstance);
+        return Response.json({ id: mutation.id, published: true });
+      }
+      assert.deepEqual(command, { action: "supplier.factories.read" });
+      assert.equal(init.method, "POST");
+      assert.equal(init.cache, "no-store");
+      assert.equal(headers.get("X-Session-Instance"), opens === 1 ? firstInstance : nextInstance);
+      const index = reads++;
+      if (index === 1) outstanding.resolve();
+      if (index === 2) return new Response(null, { status: 403 });
+      return staleReplies[index]?.promise ?? Response.json(directory);
+    },
+    () => sessionReply(++opens === 1 ? firstInstance : nextInstance),
+  );
+
+  const oldResults = [readFactories(), readFactories()];
+  await outstanding.promise;
+  assert.equal(await readFactories(), null);
+  assert.equal(sessionState(), "blocked");
+  assert.equal(await readFactories(), null);
+  assert.equal(opens, 1);
+  assert.equal(reads, 3);
+
+  restartSession();
+  assert.deepEqual(await readFactories(), directory);
+  staleReplies[0].resolve(Response.json(directory));
+  staleReplies[1].resolve(new Response(null, { status: 403 }));
+  assert.deepEqual(await Promise.all(oldResults), [null, null]);
+  assert.equal(sessionState(), "active");
+  assert.equal(opens, 2);
+  assert.equal(reads, 4);
+  assert.deepEqual(await run(mutation), { id: mutation.id, published: true });
+});

@@ -1,7 +1,7 @@
 import { publicCatalog, type Entry, type Product } from "./catalog.ts";
 import { execute, type MerchantData } from "./merchant.ts";
 import { demoData, demoMemberships } from "./demo-data.ts";
-import { readDemo } from "./demo-policy.ts";
+import { readDemo, selectedDemoMembership } from "./demo-policy.ts";
 import type { InvestorWatchlist } from "./demo-investor.ts";
 
 const commands = [
@@ -38,6 +38,9 @@ export function createDashboardFixture(draft: Entry, readWatchlist?: () => Inves
     ],
   };
   return Object.freeze({
+    selection() {
+      return { ...session, membership: selectedDemoMembership(session, demoMemberships) };
+    },
     action(input: unknown) {
       const command = knownCommand(input);
       if (!command) {

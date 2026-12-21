@@ -160,7 +160,11 @@ function ready() {
 }
 function send(command: Command, signal?: AbortSignal) {
   const headers = new Headers({ "Content-Type": "application/json" });
-  if (command.action === "vendor.catalog.publish" && instance)
+  if (
+    instance &&
+    (command.action === "vendor.catalog.publish" ||
+      command.action === "supplier.factories.read")
+  )
     headers.set("X-Session-Instance", instance);
   return fetch("/api/dashboard", {
     method: "POST",
