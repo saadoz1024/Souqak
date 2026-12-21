@@ -1,0 +1,110 @@
+.panel,
+.completion {
+  box-sizing: border-box;
+  width: min(644px, calc(100% - 32px));
+  margin: auto;
+  padding: 40px 24px 24px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px #e9ebf0;
+}
+
+.completion {
+  width: min(424px, calc(100% - 32px));
+}
+
+.paint {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.intro h1,
+.intro p {
+  margin: 0;
+}
+
+.intro h1:focus {
+  outline: none;
+}
+
+.intro p {
+  margin-top: 12px;
+}
+
+.intro .paint,
+.success .paint {
+  margin-inline: auto;
+}
+
+.success {
+  margin-bottom: 24px;
+}
+
+.fields,
+.documents {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  direction: ltr;
+}
+
+.documents {
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #f9fafc;
+}
+
+.actions {
+  display: flex;
+  gap: 16px;
+  direction: ltr;
+  margin-top: 32px;
+}
+
+.back,
+.primary {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.back {
+  flex: 0 0 109px;
+  background: #f1f3f7;
+}
+
+.primary {
+  flex: 1;
+  min-width: 0;
+  background: #7444a4;
+  color: white;
+}
+
+:lang(en) > .intro {
+  text-align: center;
+}
+
+.back:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid #7444a4;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .panel,
+  .completion {
+    padding-inline: 16px;
+  }
+}

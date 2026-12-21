@@ -1,0 +1,401 @@
+/* Fonts come from the repository's pinned packages, so no font files live here. */
+@font-face {
+  font-family: "Fixture Alexandria";
+  font-weight: 100 900;
+  src: url("fonts/alexandria-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Fixture Alexandria";
+  font-weight: 100 900;
+  src: url("fonts/alexandria-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+@font-face {
+  font-family: "Fixture Inter";
+  font-weight: 100 900;
+  src: url("fonts/inter-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+:root {
+  --ink: #161524;
+  --muted: #555866;
+  --line: #e5e7ee;
+  --purple: #674096;
+  --tint: #f4eef8;
+  --tint-ink: #4a2d64;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f9fafc;
+  color: var(--ink);
+  font:
+    14px/1.6 "Fixture Inter",
+    system-ui,
+    sans-serif;
+}
+:lang(ar) body {
+  font-family: "Fixture Alexandria", system-ui, sans-serif;
+}
+h1,
+h2,
+h3,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+ol,
+ul {
+  list-style: none;
+}
+h1 {
+  font-size: 1.875rem;
+  line-height: 1.3;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 16px;
+}
+button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+/* Lets drag events reach the parent, so a dropped file is always cancelled. */
+button:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.page {
+  display: grid;
+  gap: 20px;
+  max-width: 1170px;
+  margin-inline: auto;
+  padding: 32px;
+}
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.crumbs li + li::before {
+  content: "/";
+  margin-inline-end: 8px;
+}
+.card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.steps {
+  display: grid;
+  padding: 18px 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding-inline: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.steps li + li::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  inset-inline-end: calc(50% + 24px);
+  width: calc(100% - 48px);
+  height: 1px;
+  background: var(--line);
+}
+.disc {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--tint-ink);
+  font-weight: 700;
+}
+.steps li > span:last-child {
+  position: relative;
+  background: #fff;
+}
+.steps [aria-current] {
+  color: var(--purple);
+  font-weight: 700;
+}
+.steps [aria-current] .disc {
+  background: var(--purple);
+  color: #fff;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 716fr) minmax(0, 370fr);
+  align-items: start;
+  gap: 20px;
+}
+.editor,
+.images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.muted {
+  color: var(--muted);
+}
+.tinted {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--tint-ink);
+}
+.dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed #9484a1;
+  border-radius: 12px;
+  background: #fbf9fc;
+  text-align: center;
+}
+.dropzone > svg {
+  color: var(--purple);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 82px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #eaddf0;
+}
+.tile:nth-child(3n + 2) {
+  background: #e6dfd8;
+}
+.tile:nth-child(3n) {
+  background: #e5e4ee;
+}
+li.tile:first-child {
+  box-shadow: inset 0 0 0 2px var(--purple);
+}
+.remove {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.remove svg {
+  box-sizing: content-box;
+  padding: 5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.tile small {
+  position: absolute;
+  bottom: 4px;
+  inset-inline: 4px;
+  justify-self: center;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+}
+.add {
+  align-content: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px dashed #9484a1;
+  background: #fbf9fc;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.tile.add {
+  background: #fbf9fc;
+}
+
+/* A generic watch drawn in CSS: the element is the strap, then the case and two hands on top. */
+.watch {
+  position: relative;
+  width: 18px;
+  height: 72px;
+  border-radius: 6px;
+  background: #6d6685;
+}
+.tile:nth-child(1) .watch {
+  rotate: -12deg;
+}
+.tile:nth-child(2) .watch {
+  rotate: 9deg;
+}
+.tile:nth-child(3) .watch {
+  rotate: -4deg;
+}
+.tile:nth-child(4) .watch {
+  rotate: 16deg;
+}
+.tile:nth-child(5) .watch {
+  rotate: -18deg;
+}
+.watch::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: -11px;
+  width: 40px;
+  height: 40px;
+  border: 4px solid #3f3b52;
+  border-radius: 50%;
+  background: #fff;
+}
+.watch::after {
+  content: "";
+  position: absolute;
+  top: 27px;
+  left: 8px;
+  width: 9px;
+  height: 11px;
+  border-bottom: 2px solid #161524;
+  border-left: 2px solid #161524;
+}
+.tips {
+  display: grid;
+  gap: 8px;
+}
+.tips li {
+  display: flex;
+  gap: 8px;
+}
+.tips svg {
+  margin-top: 3px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.primary {
+  border-color: var(--tint);
+  background: var(--tint);
+  color: var(--tint-ink);
+}
+
+.preview {
+  display: grid;
+  gap: 12px;
+}
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 225px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #f4eef8, #dccbea);
+}
+.stage .watch {
+  rotate: -10deg;
+  scale: 2.2;
+}
+.stage bdi {
+  position: absolute;
+  bottom: 8px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: #fff;
+  font-size: 12px;
+}
+.price {
+  color: var(--purple);
+  font-size: 18px;
+  font-weight: 700;
+}
+dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  border-top: 1px solid var(--line);
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+/* Six columns would push tiles under 82px in the narrowest two-column widths. */
+@media (max-width: 600px), (min-width: 801px) and (max-width: 940px) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 800px) {
+  .page {
+    padding: 16px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card {
+    padding: 16px;
+  }
+}

@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+    <title>إنشاء سمة جديدة</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font: 14px/1.45 Tahoma, Arial, sans-serif;
+        color: #1f242e;
+        --purple: #7444a4;
+        --line: #e9ebf0;
+        --surface: #f1f3f7;
+        --muted: #686e7d;
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #fff; }
+      h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+      button, input { font: inherit; }
+      button { color: inherit; }
+
+      .backdrop {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      .topbar, .navigation {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-inline: 40px;
+      }
+
+      .topbar {
+        flex-direction: row-reverse;
+        height: 60px;
+        background: #faf7fd;
+      }
+
+      .navigation {
+        height: 100px;
+        justify-content: start;
+        gap: 80px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .navigation strong { color: var(--purple); font-size: 32px; }
+      .search {
+        width: min(62vw, 840px);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        color: var(--muted);
+      }
+
+      .dashboard {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 716px) minmax(0, 370px);
+        gap: 20px;
+        padding-inline: 40px;
+      }
+
+      .sidebar { border-inline-end: 1px solid var(--line); padding: 32px 24px; }
+      .sidebar h2 { margin-block: 4px 20px; }
+      .sidebar p { padding: 14px 12px; margin-block-end: 8px; }
+      .selected { border-radius: 10px; color: #60328c; background: #f6effc; }
+      .editor, .product { margin-block-start: 24px; }
+      .editor h2 { margin-block-end: 8px; }
+      .muted { color: var(--muted); }
+
+      .steps {
+        list-style: none;
+        padding: 0;
+        display: flex;
+        justify-content: space-around;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        margin-block: 32px 16px;
+        min-height: 120px;
+        align-items: center;
+        text-align: center;
+      }
+
+      .steps li { flex: 1; align-content: center; min-height: 76px; }
+      .steps b {
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        width: 32px;
+        line-height: 30px;
+        margin: 0 auto 8px;
+      }
+
+      .shipping, .product {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      .shipping-fields { margin-block: 60px 28px; }
+      .shipping-fields h3 { margin-bottom: 20px; }
+      .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      .shipping-fields p {
+        min-height: 48px;
+        margin-block: 8px 30px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+
+      .product { align-self: start; }
+      .product-image {
+        display: grid;
+        place-items: center;
+        height: 200px;
+        margin-block: 12px;
+        border-radius: 12px;
+        background: #eae2da;
+        overflow: hidden;
+      }
+
+      .watch {
+        display: grid;
+        place-items: center;
+        width: 45px;
+        height: 170px;
+        background: #583e30;
+        border-radius: 12px;
+        transform: rotate(-22deg);
+      }
+
+      .watch::before {
+        content: "";
+        width: 72px;
+        height: 72px;
+        border: 7px solid #aa967a;
+        border-radius: 50%;
+        background: radial-gradient(circle, #c2ad8a 2px, #292623 3px);
+      }
+
+      .price { margin-block: 12px; color: #60328c; font-weight: bold; }
+      .product dl { margin-top: 16px; }
+      .product dl div { display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+
+      .overlay {
+        position: relative;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 48px 16px;
+        background: rgb(12 10 32 / 20%);
+      }
+
+      .panel {
+        width: min(500px, 100%);
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: inset 0 0 0 1px var(--line);
+      }
+
+      .panel header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 20px 24px;
+        min-height: 76px;
+        gap: 12px;
+      }
+
+      .panel h1 { font-size: 18px; line-height: 28px; }
+      .panel button { border: 0; border-radius: 12px; font-weight: 600; min-height: 48px; }
+      .panel button:disabled { opacity: 1; }
+
+      .panel .close {
+        border: 1px solid #d1d5de;
+        border-radius: 50%;
+        width: 36px;
+        height: 36px;
+        min-height: 36px;
+        flex: none;
+        padding: 0;
+        background: #fff;
+        font-size: 24px;
+        line-height: 1;
+      }
+
+      .fields { display: grid; gap: 24px; padding: 32px 24px; }
+      .field { display: grid; gap: 8px; min-width: 0; }
+      .field label { line-height: 20px; }
+      .field input {
+        width: 100%;
+        min-width: 0;
+        height: 48px;
+        padding: 0 12px;
+        border: 1px solid #8f94a1;
+        border-radius: 12px;
+        background: #fff;
+        color: inherit;
+      }
+
+      .field input::placeholder { color: var(--muted); opacity: 1; }
+      .field input:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+      .value-row { display: grid; grid-template-columns: minmax(0, 1fr) 99px; align-items: end; gap: 12px; }
+      .add { display: flex; justify-content: center; align-items: center; gap: 9px; color: var(--purple); background: #f8f5fa; }
+      .add span:first-child { font-size: 21px; font-weight: 400; }
+      .values { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+      .values li { display: flex; justify-content: space-between; align-items: center; width: 100px; min-height: 42px; padding-inline: 12px 4px; border-radius: 12px; background: var(--surface); }
+      .values button { font-size: 18px; width: 30px; min-height: 42px; background: transparent; }
+
+      .close, .values button { position: relative; }
+      .close::before, .close::after, .values button::before, .values button::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 12px;
+        height: 2px;
+        border-radius: 1px;
+        background: currentColor;
+        transform: translate(-50%, -50%) rotate(45deg);
+      }
+      .close::after, .values button::after { transform: translate(-50%, -50%) rotate(-45deg); }
+      .values button::before, .values button::after { width: 9px; }
+
+      .panel footer {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        padding: 24px;
+        box-shadow: inset 0 1px var(--line);
+      }
+
+      .primary { background: var(--purple); color: #fff; }
+      .cancel { background: var(--surface); }
+      .offline-note {
+        position: absolute;
+        inset-block-end: 9px;
+        max-width: calc(100% - 32px);
+        padding: 4px 10px;
+        border-radius: 8px;
+        color: #343844;
+        background: #fff;
+        text-align: center;
+        font-size: 12px;
+      }
+
+      @media (max-width: 650px) {
+        .dashboard { grid-template-columns: minmax(0, 1fr); padding-inline: 16px; }
+        .sidebar, .product { display: none; }
+        .topbar, .navigation { padding-inline: 16px; }
+        .navigation { gap: 12px; }
+        .panel header { padding: 16px; }
+        .fields { padding: 24px 16px; }
+        .panel footer { padding: 16px; gap: 12px; }
+        .panel .close { width: 44px; height: 44px; }
+        .values li { padding-inline-end: 0; }
+        .values button { width: 44px; min-height: 44px; }
+        .value-row { grid-template-columns: minmax(0, 1fr) 76px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="backdrop" inert aria-hidden="true">
+      <div class="topbar"><span data-en="AR">EN</span><span data-en="Mall · Membership · About us · Contact us · Offers">مول · عضويتنا · من نحن · اتصل بنا · أكواد خصم</span></div>
+      <div class="navigation">
+        <strong data-en="Souqak">سوقك</strong>
+        <div class="search" data-en="Search for a product or brand">ابحث عن منتج أو علامة تجارية هنا</div>
+      </div>
+      <div class="dashboard">
+        <aside class="sidebar">
+          <h2 data-en="Dashboard">لوحة التحكم</h2>
+          <p data-en="Home">الرئيسية</p><p data-en="Orders">الطلبات</p><p class="selected" data-en="Products">المنتجات</p>
+          <p data-en="Suppliers">الموردين</p><p data-en="Investment">الاستثمار</p><p data-en="Factories">المصانع</p>
+          <p data-en="Digital products">المنتجات الرقمية</p><p data-en="Categories and attributes">الفئات والسمات</p>
+          <p data-en="Customers">العملاء</p><p data-en="Wallet">المحفظة</p><p data-en="Other stores">شراء من متاجر أخرى</p>
+        </aside>
+        <div class="editor">
+          <h2 data-en="Add new product">إضافة منتج جديد</h2>
+          <p class="muted" data-en="Products / Add new product">المنتجات / إضافة منتج جديد</p>
+          <ol class="steps">
+            <li><b>1</b><span data-en="Basic information">المعلومات الأساسية</span></li>
+            <li><b>2</b><span data-en="Images">الصور</span></li>
+            <li><b>3</b><span data-en="Price and inventory">السعر والمخزون</span></li>
+            <li class="selected"><b>7</b><span data-en="Shipping and publishing">الشحن والنشر</span></li>
+          </ol>
+          <div class="shipping">
+            <h3 data-en="Shipping information">معلومات الشحن</h3>
+            <p class="muted" data-en="Add product shipping and delivery details">أضف تفاصيل الشحن والتوصيل للمنتج</p>
+            <div class="shipping-fields">
+              <h3 data-en="Dimensions">الأبعاد</h3>
+              <div class="three">
+                <div><span data-en="Length">الطول</span><p data-en="22 cm">22 سم</p></div>
+                <div><span data-en="Width">العرض</span><p data-en="14 cm">14 سم</p></div>
+                <div><span data-en="Height">الارتفاع</span><p data-en="8 cm">8 سم</p></div>
+              </div>
+              <span data-en="Weight">الوزن</span><p data-en="0.4 kg">0.4 كجم</p>
+              <div class="three">
+                <div><span data-en="Shipping method">طريقة الشحن</span><p data-en="Standard shipping">شحن عادي</p></div>
+                <div><span data-en="Estimated delivery">مدة التوصيل المتوقعة</span><p data-en="3–6 business days">3–6 أيام عمل</p></div>
+                <div><span data-en="Shipping cost">تكلفة الشحن</span><p data-en="18.00 SAR">18.00 ر.س</p></div>
+              </div>
+            </div>
+            <button type="button" disabled data-en="Save as draft">حفظ كمسودة</button>
+            <button type="button" disabled data-en="Publish product">نشر المنتج</button>
+          </div>
+        </div>
+        <aside class="product">
+          <h3 data-en="Product preview">معاينة المنتج</h3>
+          <div class="product-image"><div class="watch"></div></div>
+          <p class="price" data-en="119.00 USD">119.00 دولار</p>
+          <h3 data-en="Dune field watch">ساعة ديون الميدانية</h3>
+          <p class="muted" data-en="A fictional watch with a simple dial and a woven strap.">ساعة افتراضية بميناء بسيط وسوار منسوج.</p>
+          <dl>
+            <div><dt data-en="Category">التصنيف</dt><dd data-en="Watches">الساعات</dd></div>
+            <div><dt data-en="Brand">العلامة التجارية</dt><dd data-en="Dune">ديون</dd></div>
+            <div><dt>SKU</dt><dd dir="ltr">DEMO-042</dd></div>
+            <div><dt data-en="Available quantity">الكمية المتاحة</dt><dd>18</dd></div>
+            <div><dt data-en="Weight">الوزن</dt><dd data-en="0.4 kg">0.4 كجم</dd></div>
+          </dl>
+        </aside>
+      </div>
+    </div>
+
+    <main class="overlay">
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="offline-note">
+        <header>
+          <h1 id="title" data-en="Create a new attribute">إنشاء سمة جديدة</h1>
+          <button class="close" type="button" disabled aria-label="إغلاق" data-en-label="Close">×</button>
+        </header>
+        <div class="fields">
+          <div class="field">
+            <label for="attribute" data-en="Attribute name">اسم السمة</label>
+            <input id="attribute" type="text" readonly placeholder="مثال: نوع النسيج" data-en-placeholder="Example: Fabric type">
+          </div>
+          <div class="value-row">
+            <div class="field">
+              <label for="value" data-en="Values">القيم</label>
+              <input id="value" type="text" readonly placeholder="أدخل قيمة (مثال: حرير)" data-en-placeholder="Enter a value (e.g. silk)">
+            </div>
+            <button class="add" type="button" disabled>
+              <span aria-hidden="true">+</span><span data-en="Add">إضافة</span>
+            </button>
+          </div>
+          <ul class="values">
+            <li><span data-en="Linen">كتان</span><button type="button" disabled aria-label="إزالة كتان" data-en-label="Remove linen">×</button></li>
+            <li><span data-en="Wool">صوف</span><button type="button" disabled aria-label="إزالة صوف" data-en-label="Remove wool">×</button></li>
+          </ul>
+        </div>
+        <footer>
+          <button class="primary" type="button" disabled data-en="Create options">إنشاء الخيارات</button>
+          <button class="cancel" type="button" disabled data-en="Cancel">إلغاء</button>
+        </footer>
+      </section>
+      <p class="offline-note" id="offline-note" data-en="Offline preview. Actions are unavailable.">معاينة دون اتصال. الإجراءات غير متاحة.</p>
+    </main>
+
+    <script>
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        for (const element of document.querySelectorAll("[data-en]")) {
+          element.textContent = element.dataset.en;
+        }
+        for (const input of document.querySelectorAll("[data-en-placeholder]")) {
+          input.placeholder = input.dataset.enPlaceholder;
+        }
+        for (const button of document.querySelectorAll("[data-en-label]")) {
+          button.setAttribute("aria-label", button.dataset.enLabel);
+        }
+        document.title = document.querySelector("h1").textContent;
+      }
+    </script>
+  </body>
+</html>

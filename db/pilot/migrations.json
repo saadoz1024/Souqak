@@ -59,5 +59,29 @@
     "2026-12-20-fictional-stores.sql",
     "be323aac4f2a4d1c6a7140a6d7ae54bd7fc9361e36d90d24208a44202df1576d",
     "fixture"
+  ],
+  [
+    "2026-12-21-appearance-drafts.sql",
+    "4b88db1f46f0b0f097721d5b254a324a49295d2dad8f029ef5bdb655ead614e5"
+  ],
+  [
+    "2026-12-21-appearance-publish.sql",
+    "f5b5a37fb50b971a054e8fff01354b4b07481364d652df0a3dbf7fc7f004086c"
+  ],
+  [
+    "2026-12-21-supplier-order-activity.sql",
+    "b38a255e0f3b8be33f9fac2578b3c555d37be3df3dca1c72aa68acdc125910e5"
+  ],
+  [
+    "2026-12-21-synthetic-checkout.sql",
+    "f82abcd76e88869a88355043ff35e806d4a7974ecd7b0433645aa2c278d64bb4"
+  ],
+  [
+    "2026-12-21-synthetic-order-aftercare.sql",
+    "a49332e182c8b72a6b93a17a0d7ee93cd7b3a72379ff302a932c1ad429ece855"
+  ],
+  [
+    "2026-12-21-synthetic-order-returns.sql",
+    "ef6bbf924511f29cf887c1d2b7897b610413ba42124a80a12d4b621c24cd1481"
   ]
 ]

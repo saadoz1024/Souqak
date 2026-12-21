@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -10,8 +10,12 @@ import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 
 test("M1 offline shopper contract", async t => {
   const dir = await mkdtemp(join(tmpdir(), "basket-"));
-  let db = new PGlite(dir);
-  t.after(() => db.close());
+  let db;
+  t.after(async () => {
+    await db?.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  db = new PGlite(dir);
   let proof;
   const auth = createAuth(Date.now, (_, __, code) => { proof = code; });
   function customer() {
@@ -153,10 +157,10 @@ test("M1 catalog identity regressions", async t => {
     CREATE ROLE sq_shopper; CREATE ROLE shopper_a IN ROLE sq_shopper;
     CREATE ROLE shopper_b IN ROLE sq_shopper;`);
   const migrations = new URL("../db/migrations/", import.meta.url);
-  const basketMigration = "2026-12-14-shopper-basket.sql";
-  const availabilityMigration = "2026-12-15-shopper-basket-availability.sql";
-  const delayed = [basketMigration, availabilityMigration, "2026-12-15-stock-reservation.sql"];
-  for (const file of (await readdir(migrations)).filter(f => f.endsWith(".sql") && !delayed.includes(f)).sort())
+  const files = (await readdir(migrations)).filter(file => file.endsWith(".sql")).sort();
+  const basketIndex = files.indexOf("2026-12-14-shopper-basket.sql");
+  assert.notEqual(basketIndex, -1, "Expected the basket migration to backfill the seeded catalog");
+  for (const file of files.slice(0, basketIndex))
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
   await db.exec(`
     INSERT INTO souqak.identities VALUES ('account-a','shopper_a'),('account-b','shopper_b');
@@ -173,7 +177,8 @@ test("M1 catalog identity regressions", async t => {
   const staleDraft = { slug: reusedBeforeMigration, saved: true, quantity: 3 };
   await db.query("DELETE FROM souqak.products WHERE id = $1", [formerSelection.productId]);
   await add("preseed-replacement", "new-shop", reusedBeforeMigration, 789);
-  for (const file of delayed) await db.exec(await readFile(new URL(file, migrations), "utf8"));
+  for (const file of files.slice(basketIndex))
+    await db.exec(await readFile(new URL(file, migrations), "utf8"));
   const accounts = new Map([["a", "account-a"], ["b", "account-b"]]);
   let afterCommit;
   const basket = createShopperBasket(

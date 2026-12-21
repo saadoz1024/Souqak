@@ -62,13 +62,14 @@ export function createTeamRepository(pool: Pool, auth: SessionResolver, merchant
     });
   }
 
-  async function write(apply: (team: Engine["team"]) => boolean, expected?: { revision: string }) {
+  async function write(apply: (team: Engine["team"]) => boolean, expected?: { revision: string },
+    onCommit = deliver) {
     let delivery: (() => boolean) | undefined;
     const committed = await transaction(async client => {
       const { revision, stored } = await load(client, true);
       if (expected && revision !== expected.revision) return false;
       const engine = teamEngine(auth, merchantId, [], clock, (id, proof) => {
-        delivery = () => deliver(id, proof);
+        delivery = () => onCommit(id, proof);
         return true;
       }, stored);
       if (!apply(engine.team)) return false;
@@ -94,6 +95,14 @@ export function createTeamRepository(pool: Pool, auth: SessionResolver, merchant
     initialize, read,
     invite: (revision: string, ...args: Parameters<Engine["team"]["invite"]>) =>
       write(team => team.invite(...args), { revision }),
+    async issueInvitation(...args: Parameters<Engine["team"]["issueInvitation"]>) {
+      let proof: string | null = null;
+      await write(team => team.issueInvitation(...args), undefined, (_recipient, code) => {
+        proof = code;
+        return true;
+      });
+      return proof;
+    },
     accept: (revision: string, ...args: Parameters<Engine["team"]["accept"]>) =>
       write(team => team.accept(...args), { revision }),
     // The proof is consumed against the latest locked state. Recipients have no team revision.

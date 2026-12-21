@@ -1,0 +1,142 @@
+﻿.root {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 20px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.root p,
+.editor :is(p, h3, dd) {
+  margin: 0;
+}
+
+.root button {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  justify-self: start;
+  padding: 8px 14px;
+  border: 1px solid var(--purple);
+  border-radius: 9px;
+  background: white;
+  color: var(--purple);
+  font: inherit;
+  font-weight: 650;
+  text-align: start;
+  cursor: pointer;
+}
+
+.root button.primary {
+  background: var(--purple);
+  color: white;
+}
+
+.root button[aria-disabled="true"] {
+  opacity: .65;
+  cursor: wait;
+}
+
+.root :is(button, input, textarea):focus-visible {
+  outline: 3px solid #503079;
+  outline-offset: 2px;
+}
+
+.editor,
+.editor form,
+.terms,
+.terms > div,
+.terms dl {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.terms [hidden] {
+  display: none;
+}
+
+.editor form {
+  justify-items: stretch;
+}
+
+.editor fieldset,
+.terms {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf8fc;
+}
+
+.editor legend,
+.terms h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+}
+
+.editor :is(label, .fields > div),
+.terms label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.terms label {
+  text-align: start;
+}
+
+.editor input,
+.terms textarea {
+  box-sizing: border-box;
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #776987;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+
+.terms textarea {
+  resize: vertical;
+}
+
+.editor :is(small, [aria-invalid="true"]) {
+  color: #84284b;
+}
+
+.editor input[aria-invalid="true"] {
+  border-color: #84284b;
+}
+
+.editor fieldset p {
+  margin-block-start: 10px;
+}
+
+.total {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.terms dd {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

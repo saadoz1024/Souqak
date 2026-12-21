@@ -16,8 +16,10 @@ body {
   margin: 0;
   color: var(--ink);
   background: white;
+  /* 21 December 2026: owner-approved Inter Tight for English storefront text. */
   font:
-    15px/1.6 "Inter Variable",
+    15px/1.6 "Inter Tight Variable",
+    "Inter Variable",
     "Alexandria Variable",
     sans-serif;
 }
@@ -1909,4 +1911,35 @@ footer .wrap {
   font-size: 14px;
   font-weight: 550;
   text-underline-offset: 4px;
+}
+
+.footerPolicies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.footerLinks .footerPolicies {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.footerPolicies a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.policyFooter {
+  background: var(--dark);
+  color: white;
+  margin: 0;
+  border-radius: 0;
+  padding-block: 14px;
+}
+
+.policyFooter a:is(:hover, :active, [aria-current="page"]) {
+  color: var(--light);
 }

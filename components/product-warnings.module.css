@@ -1,0 +1,9 @@
+.unavailable {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #f7f8fb;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

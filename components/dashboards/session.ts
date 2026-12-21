@@ -9,6 +9,7 @@ import type {
   DemoHome,
   DemoPeriod,
   DemoRead,
+  FactorySpecificationRead,
   SupplierDirectory,
 } from "../../lib/demo-contract";
 let opening: Promise<void> | undefined;
@@ -159,7 +160,11 @@ function ready() {
 }
 function send(command: Command, signal?: AbortSignal) {
   const headers = new Headers({ "Content-Type": "application/json" });
-  if (command.action === "vendor.catalog.publish" && instance)
+  if (
+    instance &&
+    (command.action === "vendor.catalog.publish" ||
+      command.action === "supplier.factories.read")
+  )
     headers.set("X-Session-Instance", instance);
   return fetch("/api/dashboard", {
     method: "POST",
@@ -265,6 +270,11 @@ function canonicalDay(date: unknown): date is string {
     Number.isFinite(Date.parse(date)) &&
     new Date(date).toISOString().slice(0, 10) === date
   );
+}
+
+export async function readFactorySpecifications(id: string, signal: AbortSignal) {
+  const data = (await request({ action: "factory.request.specifications.read", id }, signal)) as FactorySpecificationRead | null;
+  return data?.requestId === id && canonicalDay(data.date) ? data : null;
 }
 
 const day = 86_400_000;

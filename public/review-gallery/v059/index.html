@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>إضافة منتج جديد</title>
+    <link rel="stylesheet" href="shipping.css" />
+  </head>
+  <body>
+    <main class="basics screen" aria-labelledby="product-title">
+      <div class="basics-editor">
+        <header>
+          <p class="breadcrumb">المنتجات / إضافة منتج جديد</p>
+          <h1 id="product-title">إضافة منتج جديد</h1>
+        </header>
+        <ol class="steps" role="list">
+          <li><span aria-hidden="true">1</span>المعلومات الأساسية</li>
+          <li><span aria-hidden="true">2</span>الصور</li>
+          <li><span aria-hidden="true">3</span>السعر والمخزون</li>
+          <li aria-current="step">
+            <span aria-hidden="true">4</span>الشحن والنشر
+          </li>
+        </ol>
+        <section class="card form shipping" aria-labelledby="shipping-title">
+          <h2 id="shipping-title">معلومات الشحن</h2>
+          <p class="subtitle">تفاصيل الشحن والتوصيل للمنتج</p>
+          <p class="fixture-notice" id="fixture-notice">
+            معاينة محلية ببيانات تجريبية. الحفظ والنشر والتنقل غير متاحة.
+          </p>
+          <div class="fields">
+            <div class="shipping-dimensions">
+              <label>الطول<input readonly="" value="٢٤ سم" /> </label>
+              <label>العرض<input readonly="" value="٥ سم" /> </label>
+              <label>الارتفاع<input readonly="" value="٣ سم" /> </label>
+            </div>
+            <div class="field-pair">
+              <label>الوزن<input readonly="" value="٠٫٢٥ كجم" /> </label>
+              <label
+                >تكلفة الشحن<input readonly="" value="١٥٫٠٠ ر.س." />
+              </label>
+              <label>طريقة الشحن<input readonly="" value="شحن عادي" /> </label>
+              <label
+                >مدة التوصيل المتوقعة<input readonly="" value="٢–٥ أيام عمل" />
+              </label>
+            </div>
+          </div>
+          <p class="shipping-note subtitle">
+            تُحسب تكلفة الشحن للعميل بناءً على موقعه وطريقة الشحن المختارة.
+          </p>
+        </section>
+        <section
+          class="card form shipping-visibility"
+          aria-labelledby="shipping-visibility-title"
+        >
+          <h2 id="shipping-visibility-title">ظهور المنتج</h2>
+          <div class="field-pair">
+            <label
+              ><input
+                type="radio"
+                disabled=""
+                name="visibility"
+                checked=""
+              />مسودة</label
+            >
+            <label
+              ><input type="radio" disabled="" name="visibility" />منشور</label
+            >
+          </div>
+        </section>
+        <footer>
+          <div class="actions">
+            <button
+              class="primary"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              نشر المنتج
+            </button>
+            <button
+              class="control"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              العودة
+            </button>
+            <button
+              class="control"
+              type="button"
+              disabled=""
+              aria-describedby="fixture-notice"
+            >
+              حفظ كمسودة
+            </button>
+          </div>
+        </footer>
+      </div>
+      <aside class="card product-preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">معاينة المنتج</h2>
+        <div class="product-image" aria-hidden="true">◇</div>
+        <div class="product-details">
+          <p class="price">٨٤٩٫٩٩ دولار</p>
+          <h3>ساعة بسوار جلدي</h3>
+          <p class="subtitle">
+            ساعة تجريبية بقرص بسيط وسوار جلدي للاستخدام اليومي.
+          </p>
+          <dl>
+            <div>
+              <dt>التصنيف</dt>
+              <dd><bdi>الساعات</bdi></dd>
+            </div>
+            <div>
+              <dt>العلامة التجارية</dt>
+              <dd><bdi>علامة تجريبية</bdi></dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd><bdi>DEMO-WATCH-001</bdi></dd>
+            </div>
+            <div>
+              <dt>الكمية المتاحة</dt>
+              <dd><bdi>٢٥ قطعة</bdi></dd>
+            </div>
+            <div>
+              <dt>وزن المنتج</dt>
+              <dd><bdi>٠٫٢٥ كجم</bdi></dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled=""
+            aria-describedby="fixture-notice"
+          >
+            أضف إلى السلة
+          </button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>
