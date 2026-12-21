@@ -209,6 +209,102 @@
       ]
     },
     {
+      "id": "v038",
+      "frames": [
+        "V038"
+      ],
+      "area": "Vendor",
+      "title": "Add shipping company: choose a carrier",
+      "titleAr": "إضافة شركة شحن: اختيار الشركة",
+      "pr": 101,
+      "commit": "7d0aed91c91b872dcefa3304fe7897bbc5e271b0",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v038/v038-ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v038/v038-en.html"
+        }
+      ],
+      "adaptations": [
+        "Added <link rel=\"icon\" href=\"data:,\"> so the browser does not request a missing /favicon.ico"
+      ]
+    },
+    {
+      "id": "v039",
+      "frames": [
+        "V039"
+      ],
+      "area": "Vendor",
+      "title": "Add shipping company: connection details",
+      "titleAr": "إضافة شركة شحن: بيانات الربط",
+      "pr": 102,
+      "commit": "285c7006fd6ee4cce38e5676b073270022ebdd0e",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v039/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v039/index.html?lang=en"
+        }
+      ],
+      "adaptations": [
+        "Added a meta CSP equal to the server's header (it sent no frame-ancestors)",
+        "Root paths /app.js, /styles.css and /font/* rewritten to /review-gallery/v039/...",
+        "Language stays client-side through ?lang= on index.html",
+        "app.js is the fixture's own bundle, minified with the Terser in the pinned Next.js package"
+      ]
+    },
+    {
+      "id": "v040",
+      "frames": [
+        "V040"
+      ],
+      "area": "Vendor",
+      "title": "Add a custom shipping company",
+      "titleAr": "إضافة شركة شحن مخصصة",
+      "pr": 109,
+      "commit": "59f73ae160ede5b42ab513a1bbcf7cb2d2f84903",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v040/ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v040/en.html"
+        }
+      ]
+    },
+    {
+      "id": "v042",
+      "frames": [
+        "V042"
+      ],
+      "area": "Vendor",
+      "title": "Shipping company added",
+      "titleAr": "تمت إضافة شركة الشحن",
+      "pr": 105,
+      "commit": "ea1028f8fd16f79fa8d7c59c2070f6f590baccaf",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v042/v042-ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v042/v042-en.html"
+        }
+      ],
+      "adaptations": [
+        "Added <link rel=\"icon\" href=\"data:,\"> so the browser does not request a missing /favicon.ico"
+      ]
+    },
+    {
       "id": "v043",
       "frames": [
         "V043"
@@ -365,6 +461,27 @@
         {
           "lang": "en",
           "href": "/review-gallery/v059/en.html"
+        }
+      ]
+    },
+    {
+      "id": "v060",
+      "frames": [
+        "V060"
+      ],
+      "area": "Vendor",
+      "title": "Product published",
+      "titleAr": "تم نشر المنتج",
+      "pr": 115,
+      "commit": "00a3dab6b481f5f83fc700233a93fae54deaed75",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v060/ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v060/en.html"
         }
       ]
     },
@@ -724,6 +841,118 @@
       ]
     },
     {
+      "id": "w045",
+      "frames": [
+        "W045"
+      ],
+      "area": "Website",
+      "title": "My account",
+      "titleAr": "حسابي",
+      "pr": 134,
+      "commit": "4fe5426e108b084b4d8003254a549c8d6b180b7a",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w045/ar.html"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w045/en.html"
+        }
+      ],
+      "adaptations": [
+        "One file per language; language link rewritten to the real file",
+        "Server CSP header moved into a meta tag; frame-ancestors 'none' cannot be carried by a meta tag (covered by the gate's X-Frame-Options: DENY)",
+        "Server headers Cache-Control and X-Content-Type-Options are not carried by static files"
+      ]
+    },
+    {
+      "id": "w046",
+      "frames": [
+        "W046"
+      ],
+      "area": "Website",
+      "title": "My orders",
+      "titleAr": "طلباتي",
+      "pr": 136,
+      "commit": "571fa6400a1d85946939be63a23563e7ff6bb13d",
+      "pages": [
+        {
+          "label": "With orders",
+          "labelAr": "مع طلبات",
+          "lang": "ar",
+          "href": "/review-gallery/w046/ar-all.html"
+        },
+        {
+          "label": "With orders",
+          "labelAr": "مع طلبات",
+          "lang": "en",
+          "href": "/review-gallery/w046/en-all.html"
+        },
+        {
+          "label": "No orders",
+          "labelAr": "بدون طلبات",
+          "lang": "ar",
+          "href": "/review-gallery/w046/ar-all-empty.html"
+        },
+        {
+          "label": "No orders",
+          "labelAr": "بدون طلبات",
+          "lang": "en",
+          "href": "/review-gallery/w046/en-all-empty.html"
+        }
+      ],
+      "adaptations": [
+        "One file per language, filter and empty state (24); filter and language links rewritten to the real files",
+        "Server CSP header moved into a meta tag; frame-ancestors 'none' cannot be carried by a meta tag (covered by the gate's X-Frame-Options: DENY)",
+        "Server headers Cache-Control and X-Content-Type-Options are not carried by static files",
+        "The index links the two starting states; the order filters on the page open the other files"
+      ]
+    },
+    {
+      "id": "w047-w048",
+      "frames": [
+        "W047",
+        "W048"
+      ],
+      "area": "Website",
+      "title": "Order details",
+      "titleAr": "تفاصيل الطلب",
+      "pr": 128,
+      "commit": "795feaac4cd0e1d1af5f00c456d51f9cb00a045f",
+      "pages": [
+        {
+          "label": "W047 Order details",
+          "labelAr": "W047 تفاصيل الطلب",
+          "lang": "ar",
+          "href": "/review-gallery/w047-w048/ar-detail.html"
+        },
+        {
+          "label": "W047 Order details",
+          "labelAr": "W047 تفاصيل الطلب",
+          "lang": "en",
+          "href": "/review-gallery/w047-w048/en-detail.html"
+        },
+        {
+          "label": "W048 Completed order",
+          "labelAr": "W048 الطلب المكتمل",
+          "lang": "ar",
+          "href": "/review-gallery/w047-w048/ar-completed.html"
+        },
+        {
+          "label": "W048 Completed order",
+          "labelAr": "W048 الطلب المكتمل",
+          "lang": "en",
+          "href": "/review-gallery/w047-w048/en-completed.html"
+        }
+      ],
+      "adaptations": [
+        "One file per language and view (detail, completed); view and language links rewritten to the real files",
+        "Server CSP header moved into a meta tag; frame-ancestors 'none' cannot be carried by a meta tag (covered by the gate's X-Frame-Options: DENY)",
+        "Server headers Cache-Control and X-Content-Type-Options are not carried by static files"
+      ]
+    },
+    {
       "id": "w049",
       "frames": [
         "W049"
@@ -768,9 +997,9 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "2fd0d679d790c06a93507bd7389fe6d496563fa21e4fbc5a15ba7370bb1bf41f",
+    "en.html": "bece4d8021a11a14b841e0729c6084ceb597107cd1d637a54bd3397a84c3f42b",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
-    "index.html": "2e02ebbfa74f9a89b30066c400764c66b33db3587205d029de8995ab574edf63",
+    "index.html": "8279bdc6c537eb21eb0294f4e99adcfbff31713c3e4099632fc63c30cb17cd09",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v021/index.html": "07edb7b745f892b7fd0d34d4aada3ca29a45ff528d6431321ab8b6c26821e84b",
@@ -781,6 +1010,19 @@
     "v033-v034/index.html": "2c6af23d145b5d74f46f0456fbe2bbd5f850568fa11819a48413393b9c4a70fa",
     "v037/fixture.js": "b2f10385978b0f1ad60850c3f7921c1638ef1efa26d82c33129170160f7a19dc",
     "v037/index.html": "a4cc69e49f573976c44e44b6e7f266c5876e52cbc063b76183da276eb13c13cd",
+    "v038/v038-ar.html": "6833a62fa447737c40dba6a133baae784e4f5e02cfeccf27a74622b22d0c7b23",
+    "v038/v038-en.html": "0b410c662680b8b639627b2bc507a2ae029d08bcc13dc7ca810e762182aa78f4",
+    "v039/app.js": "6ab794033a829a3ecefe3a38b3e08547882f1504688c5b20cf384430ba07d6dc",
+    "v039/font/alexandria-arabic-wght-normal.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
+    "v039/font/alexandria-latin-ext-wght-normal.woff2": "e6bf8237f75aba690223ac20ab6a35bd37677aff57da6af9aad58c2d0f918e40",
+    "v039/font/alexandria-latin-wght-normal.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
+    "v039/font/alexandria-vietnamese-wght-normal.woff2": "ad5f96f2ed804f3a3ee0e4b41d5cb56eb52777adec0d9f838cd72fcabe78112a",
+    "v039/index.html": "d8d71c230d684d66cfcfbdc6a0888b08195853188b69bca519e84f25d1a24253",
+    "v039/styles.css": "04b0bf2566105551ec3b7cdc6a1153f8a9471dad2c7876cfb5eea060bbf19714",
+    "v040/ar.html": "3c48daf0d7062e24f9f14ea1fe7b296da0d04c5d11226faf477a5b6634d64bc2",
+    "v040/en.html": "cb22127d046f74a218a5a03e05f430f84d07e686a735811ff0bd0229ef2e36e0",
+    "v042/v042-ar.html": "b40eb2d721579a25659d47cf9b332f8a5bec207e6c314275ab97a88dc51caed2",
+    "v042/v042-en.html": "1e6b26c0e6b07e1962d6d1436ff49eb8e3902ebf8c0e19d7fb0946725f82bcaa",
     "v043/index.html": "9c4a6104c07909ddea2d1ec6162543f06522551d898cd3d27718e97b2b14f614",
     "v044/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
     "v044/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
@@ -804,6 +1046,8 @@
     "v059/en.html": "62781f111d39cfc0795e05701c64444c803068c70230583bb23c5fc4b9cc05c4",
     "v059/index.html": "1725696878b0581f4b720f6e388e2e55b3ef231b12d292496db461839a31663f",
     "v059/shipping.css": "12db6873347b1cfb850a9a52174270316cf98641a30d68b5d4000b6368675fd8",
+    "v060/ar.html": "2f0aeddd9cffd1ef1365d489ee4a9f7c8d28a9a0b4a4c973c38470aebf9f7004",
+    "v060/en.html": "0fe5dd1cb544064afaecbabd9ac25fc340c1b684c79e5fc5fea66beefaae035e",
     "v061/ar.html": "423c3dee4cd476da5a9c9c9f75370322bf11271606ae01632c3b4ec110324d72",
     "v061/en.html": "86e8e3497890efef2e54d79832711bb4d90d0a5167da8ca483e8da082073deae",
     "v061/product-options.css": "6be4527098d1de02c38e55332f56b60edb89e37486c180253d397dd52340d841",
@@ -823,6 +1067,36 @@
     "w039-w040/index.html": "cc6000b8517783068d266c38400e0492a154a4b4269e3e4b56f133f55af38b2c",
     "w041-w042/index.html": "5c3955baca07805a5bc3e85dccb8bc62d23e124395a98bf9d44404f2a68f7dd0",
     "w043-w044/index.html": "6f26070fe0d2f9d28c6e13a5d130ecabb08d7ec93e6193c4ac8bc9eaf85f4dbc",
+    "w045/ar.html": "48099310506123b9039ca539b4e9f93c21a191cc8df270b1872c317d48f1639e",
+    "w045/en.html": "dfa52ca7037538be2f9023f5eb4bd49028a2e8b876918bcddc389a764e81ed78",
+    "w046/ar-all-empty.html": "77caa7de22041ffd958dd8dc0566528301a23941676718dfc745c0c1ea1da4e8",
+    "w046/ar-all.html": "732820536f005658d67be0cf9642fbfb12dfbd2d6fa8bade67b4b9707d3824b1",
+    "w046/ar-cancelled-empty.html": "b6f2d8c41ef12f064e1624ddba64e70d0813c24aeaeb4defd250e4d6569b9b0c",
+    "w046/ar-cancelled.html": "363a06f58d659cff88de99b54e6f665f2d55358115ef8a9b47ac9ecc6988188c",
+    "w046/ar-completed-empty.html": "51a0635d5b251ca1364d3816afa88aa4bedf49447e917d2c9053388c94e42f7e",
+    "w046/ar-completed.html": "af521103049605f20b89ff0c95760de7eb4b10e8121626f9949a98adaf6fdfe9",
+    "w046/ar-confirmed-empty.html": "b67b3930853d8e5789b0a60133cf4060d8e6c9ccb68b30aad8b736b2872f8797",
+    "w046/ar-confirmed.html": "399c1fc45dbf921065863f4821fc00d67de5112a422c1e84cba2d2cc2f504a06",
+    "w046/ar-packing-empty.html": "7d8fe625d640ae37481f089210357dad74068532ea84dd737995721b323d904c",
+    "w046/ar-packing.html": "98a4aa5987e925ad80bb901179d76172a230c7c1823f720255cb2f98d779308d",
+    "w046/ar-shipped-empty.html": "c23ccd5c766735ca274e6a6ef2efd6990f0ee8e1ae9d051986411970c1a8e19a",
+    "w046/ar-shipped.html": "da57d6571d30f96f992198c96a427ad240a60a67b96f15fa5d633dd27efd4d1b",
+    "w046/en-all-empty.html": "95c29b3e464c800524e948e6d5bcf45a880b8e58dc625d7d5abe08c817fdf142",
+    "w046/en-all.html": "85d1770fc093661f0c03e192ac0d2fc84e2afbdbf6c56e345a27f6adb1f9e40f",
+    "w046/en-cancelled-empty.html": "392c4248dd26664652b05587803099b404b0a564ec792c015fff02b447cbe336",
+    "w046/en-cancelled.html": "f8bde1dd1005a2126884ea2fcfc7b7a580b46dd5bdfffae8d98cc60de6d311a4",
+    "w046/en-completed-empty.html": "5224e08f3ea88a0caa35696d82bd2f401e49daf580a5c80f5c6c1417662011d7",
+    "w046/en-completed.html": "40083e8c807baeba0d9a377be63e0623970c53057708b7f3b0b0f30ed8bdb1cb",
+    "w046/en-confirmed-empty.html": "96e5d68aa9d37629bf7e55c27a5089f709fd2b20c5068ff4ceb814096b85dd1d",
+    "w046/en-confirmed.html": "0b6b1f296d1aba2ce1415b4a32a7b345eadc678c165b4581f56e6f8d4f0ca286",
+    "w046/en-packing-empty.html": "9f8040eada80b1118ba7808d300aa22aedffe4f9f8ef3c9f8e302245e2443e3b",
+    "w046/en-packing.html": "40c70f2fbe1106c247b0017d485825679d1e11b430c0fc946c03455628f7c460",
+    "w046/en-shipped-empty.html": "74df521ad4e7930fe9256ff6f14579fcaff9dcd3d7a83e0210c6f2c9913d070b",
+    "w046/en-shipped.html": "ed140804345a27ec64c9bbac351fcebea0079f681f95b3a1ff20e1e8bed5e080",
+    "w047-w048/ar-completed.html": "0be2352b5fedcfd734117082b6acd83119be2e162e8d39ddb709dd791fcab408",
+    "w047-w048/ar-detail.html": "9c24c55d2d9e84db3afbb5ca7900dfedd6526583b2c1a05410cf0d0da23a2997",
+    "w047-w048/en-completed.html": "03ea043906c1def0093802e5c9c081b76e8e499c5cead03a4afb90ca205e6f22",
+    "w047-w048/en-detail.html": "ee6f6dc78f1605688bc80be63e803ae8289a48990f97f0343c9b0ea1e76eab15",
     "w049/index.html": "672870a3275629492f73e42f64bc119f26def3abcdd5fd0be0e7266c2669b475",
     "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464"
   }
