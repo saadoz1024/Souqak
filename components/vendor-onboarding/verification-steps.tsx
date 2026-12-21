@@ -50,8 +50,20 @@ export const initialActivities = activities
   .filter((row) => row[4])
   .map((row) => row[0]);
 
+const englishActivities: Record<Activity, string> = {
+  electronics: "Electronics",
+  fashion: "Fashion & accessories",
+  home: "Home & living",
+  sports: "Outdoor sports",
+  beauty: "Beauty & health",
+  grocery: "Grocery",
+  "grocery-english": "Groceries",
+  toys: "Toys & Baby",
+};
+
 type Props = {
   stage: "verification" | "activity";
+  english: boolean;
   artwork: VerificationArtwork;
   onAdvance: () => void;
   selectedActivities: readonly Activity[];
@@ -64,20 +76,31 @@ function Paint({ src, alt = "" }: { src: string; alt?: string }) {
   return <img src={src} alt={alt} draggable={false} />;
 }
 
-type BodyProps = Pick<Props, "artwork" | "onAdvance">;
+type BodyProps = Pick<Props, "artwork" | "english" | "onAdvance">;
 
-function VerificationBody({ artwork, onAdvance }: BodyProps) {
+function VerificationBody({ artwork, english, onAdvance }: BodyProps) {
   return (
     <>
       <div className={styles.email}>
-        <Paint src={artwork.v04Edit} alt="تعديل البريد الإلكتروني غير متاح" />
+        <Paint
+          src={artwork.v04Edit}
+          alt={
+            english
+              ? "Email editing is unavailable"
+              : "تعديل البريد الإلكتروني غير متاح"
+          }
+        />
         <bdi>vendor@example.test</bdi>
         <Paint src={artwork.v04Email} />
       </div>
       <div
         className={styles.code}
         role="img"
-        aria-label="خانات رمز التحقق في العرض التجريبي"
+        aria-label={
+          english
+            ? "Demo verification code boxes"
+            : "خانات رمز التحقق في العرض التجريبي"
+        }
       >
         {(
           [
@@ -98,18 +121,26 @@ function VerificationBody({ artwork, onAdvance }: BodyProps) {
         <button
           className={styles.primary}
           type="button"
-          aria-label="تأكيد واستمرار في العرض التجريبي"
+          aria-label={
+            english
+              ? "Confirm and continue in the demo"
+              : "تأكيد واستمرار في العرض التجريبي"
+          }
           onClick={onAdvance}
         >
-          <Paint src={artwork.v04Confirm} />
+          {english ? "Confirm" : <Paint src={artwork.v04Confirm} />}
         </button>
         <button
           className={styles.resend}
           type="button"
-          aria-label="إعادة إرسال الرمز غير متاحة في العرض التجريبي"
+          aria-label={
+            english
+              ? "Resend code unavailable in this demo"
+              : "إعادة إرسال الرمز غير متاحة في العرض التجريبي"
+          }
           disabled
         >
-          <Paint src={artwork.v04Resend} />
+          {english ? "Resend code" : <Paint src={artwork.v04Resend} />}
         </button>
       </div>
     </>
@@ -118,6 +149,7 @@ function VerificationBody({ artwork, onAdvance }: BodyProps) {
 
 function ActivityBody({
   artwork,
+  english,
   onAdvance,
   selectedActivities,
   onActivityChange,
@@ -142,7 +174,7 @@ function ActivityBody({
           ref={list}
           className={styles.activityList}
           role="group"
-          aria-label="خيارات النشاط"
+          aria-label={english ? "Activity options" : "خيارات النشاط"}
           onScroll={(event) => {
             activityScroll.current = event.currentTarget.scrollTop;
             setAtStart(activityScroll.current === 0);
@@ -151,7 +183,7 @@ function ActivityBody({
           {activities.map(([key, label, icon, lettering]) => (
             <label
               className={
-                key === "toys"
+                english || key === "toys"
                   ? `${styles.option} ${styles.englishOption}`
                   : styles.option
               }
@@ -162,7 +194,7 @@ function ActivityBody({
             >
               <input
                 type="checkbox"
-                aria-label={label}
+                aria-label={english ? englishActivities[key] : label}
                 checked={selectedActivities.includes(key)}
                 onChange={(event) =>
                   onActivityChange(key, event.currentTarget.checked)
@@ -179,7 +211,11 @@ function ActivityBody({
                 <Paint src={artwork.v05Checked} />
               </span>
               <span className={styles.optionLabel}>
-                <Paint src={artwork[lettering]} />
+                {english ? (
+                  englishActivities[key]
+                ) : (
+                  <Paint src={artwork[lettering]} />
+                )}
               </span>
               <span className={styles.optionIcon}>
                 <Paint src={artwork[icon]} />
@@ -196,10 +232,10 @@ function ActivityBody({
       <button
         className={`${styles.primary} ${styles.next}`}
         type="button"
-        aria-label="التالي"
+        aria-label={english ? "Next" : "التالي"}
         onClick={onAdvance}
       >
-        <Paint src={artwork.v05Next} />
+        {english ? "Next" : <Paint src={artwork.v05Next} />}
       </button>
     </>
   );
@@ -207,6 +243,7 @@ function ActivityBody({
 
 export function VerificationSteps({
   stage,
+  english,
   artwork,
   onAdvance,
   headingRef,
@@ -218,19 +255,29 @@ export function VerificationSteps({
   return (
     <section
       className={`${styles.panel} ${verifying ? styles.verification : styles.activity}`}
-      lang="ar"
-      dir="rtl"
     >
       <div className={styles.intro}>
         <h1 ref={headingRef} tabIndex={-1}>
-          {verifying ? (
+          {english ? (
+            verifying ? (
+              "Verify your account"
+            ) : (
+              "Choose your business activity"
+            )
+          ) : verifying ? (
             <Paint src={artwork.v04Title} alt="تأكيد الحساب" />
           ) : (
             <Paint src={artwork.v05Title} alt="اختر نشاطك" />
           )}
         </h1>
         <p>
-          {verifying ? (
+          {english ? (
+            verifying ? (
+              "The demo shows how an email verification step works."
+            ) : (
+              "Your selection helps us review your application."
+            )
+          ) : verifying ? (
             <Paint
               src={artwork.v04Description}
               alt="سنرسل رمز OTP إلى بريدك الإلكتروني لإعادة تعيين كلمة المرور الخاصة بك."
@@ -241,10 +288,15 @@ export function VerificationSteps({
         </p>
       </div>
       {verifying ? (
-        <VerificationBody artwork={artwork} onAdvance={onAdvance} />
+        <VerificationBody
+          artwork={artwork}
+          english={english}
+          onAdvance={onAdvance}
+        />
       ) : (
         <ActivityBody
           artwork={artwork}
+          english={english}
           onAdvance={onAdvance}
           selectedActivities={selectedActivities}
           onActivityChange={onActivityChange}

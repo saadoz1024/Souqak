@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { stepArtworkNames, type Artwork } from "./artwork";
 import styles from "./onboarding.module.css";
+import { PreviewField } from "./preview-field";
 import { RadioCard, RadioCardItem } from "./radio-card";
 import { SetupSteps } from "./setup-steps";
 import {
@@ -142,7 +143,7 @@ function OnboardingHeader({
         ) : (
           <PaintedButton src={artwork.language} label="الإنجليزية" />
         )}
-        {english ? (
+        {english && step !== null ? (
           <span className={`${styles.step} ${styles.englishStep}`}>
             Step {step} of 7
           </span>
@@ -167,7 +168,6 @@ function OnboardingHeader({
           value={step}
           max={7}
           aria-label={english ? "Registration progress" : "مراحل التسجيل"}
-          dir={english ? "rtl" : undefined}
         />
       )}
     </>
@@ -176,12 +176,13 @@ function OnboardingHeader({
 
 export function VendorOnboarding({
   artwork,
-  accountLanguage,
+  language,
 }: {
   artwork: Artwork;
-  accountLanguage: "ar" | "en";
+  language: "ar" | "en";
 }) {
   const [stage, setStage] = useState<Stage>("entry");
+  const [merchantName, setMerchantName] = useState("");
   const [selectedActivities, setSelectedActivities] =
     useState<readonly Activity[]>(initialActivities);
   const activityScroll = useRef(0);
@@ -248,81 +249,133 @@ export function VendorOnboarding({
       "",
     );
     setSelectedActivities(initialActivities);
+    setMerchantName("");
     activityScroll.current = 0;
     setStage("entry");
   }
 
+  const english = language === "en";
+  const direction = english ? "ltr" : "rtl";
+
   if (stage === "entry") {
     return (
-      <main lang="ar" dir="rtl" className={styles.entry}>
+      <main lang={language} dir={direction} className={styles.entry}>
         <div className={styles.photos}>
           <Paint src={artwork.entryPhotos} />
         </div>
-        <section className={styles.entryPanel}>
+        <section className={styles.entryPanel} dir={direction}>
           <div className={styles.entryContent}>
-            <Paint src={artwork.entryBadge} alt="سوقك" />
-            <CenteredIntro
-              heading={heading}
-              title={<Paint src={artwork.entryTitle} alt="مرحبًا بعودتك!" />}
-              description={
-                <Paint
-                  src={artwork.entryDescription}
-                  alt="قم بتسجيل الدخول الآن واشتري العناصر التي قمت بحفظها في سلة التسوق الخاصة بك."
+            <Paint src={artwork.entryBadge} alt={english ? "Souqak" : "سوقك"} />
+            {english ? (
+              <>
+                <CenteredIntro
+                  heading={heading}
+                  title="Welcome back"
+                  description="Sign in to buy the items you saved in your basket."
                 />
-              }
-            />
-            <div className={styles.providers}>
-              <PaintedButton
-                src={artwork.google}
-                label="تسجيل الدخول باستخدام جوجل"
-              />
-              <PaintedButton
-                src={artwork.apple}
-                label="تسجيل الدخول باستخدام آبل"
-              />
-              <PaintedButton
-                src={artwork.nafath}
-                label="تسجيل الدخول باستخدام نفاذ"
-              />
-            </div>
-            <Paint
-              className={styles.entryDivider}
-              src={artwork.entryDivider}
-              alt="أو تابع مع"
-            />
-            <Paint
-              src={artwork.entryEmail}
-              alt="البريد الإلكتروني. أدخل بريدك الإلكتروني."
-            />
-            <div className={styles.entryContinue}>
-              <PaintedButton
-                src={artwork.entryContinue}
-                label="استمرار تسجيل الدخول"
-              />
-            </div>
-            <div className={styles.entryFooter}>
-              <Paint src={artwork.entryQuestion} alt="ليس لديك حساب؟" />
-              <PaintedButton
-                src={artwork.createAccount}
-                label="إنشاء حساب"
-                onClick={advance}
-              />
-            </div>
+                <div className={styles.providers}>
+                  <button
+                    className={styles.secondaryText}
+                    type="button"
+                    disabled
+                  >
+                    Sign in with Google
+                  </button>
+                  <button
+                    className={styles.secondaryText}
+                    type="button"
+                    disabled
+                  >
+                    Sign in with Apple
+                  </button>
+                  <button
+                    className={styles.secondaryText}
+                    type="button"
+                    disabled
+                  >
+                    Sign in with Nafath
+                  </button>
+                </div>
+                <p className={styles.entryDivider}>Or continue with</p>
+                <PreviewField
+                  label="Email"
+                  example="Enter your email address"
+                />
+                <div className={styles.entryContinue}>
+                  <button className={styles.primaryText} type="button" disabled>
+                    Continue signing in
+                  </button>
+                </div>
+                <div className={styles.entryFooter}>
+                  <span>Don’t have an account?</span>
+                  <button
+                    type="button"
+                    className={styles.createAccount}
+                    onClick={advance}
+                  >
+                    Create account
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <CenteredIntro
+                  heading={heading}
+                  title={<Paint src={artwork.entryTitle} alt="مرحبًا بعودتك!" />}
+                  description={
+                    <Paint
+                      src={artwork.entryDescription}
+                      alt="قم بتسجيل الدخول الآن واشتري العناصر التي قمت بحفظها في سلة التسوق الخاصة بك."
+                    />
+                  }
+                />
+                <div className={styles.providers}>
+                  <PaintedButton
+                    src={artwork.google}
+                    label="تسجيل الدخول باستخدام جوجل"
+                  />
+                  <PaintedButton
+                    src={artwork.apple}
+                    label="تسجيل الدخول باستخدام آبل"
+                  />
+                  <PaintedButton
+                    src={artwork.nafath}
+                    label="تسجيل الدخول باستخدام نفاذ"
+                  />
+                </div>
+                <Paint
+                  className={styles.entryDivider}
+                  src={artwork.entryDivider}
+                  alt="أو تابع مع"
+                />
+                <Paint
+                  src={artwork.entryEmail}
+                  alt="البريد الإلكتروني. أدخل بريدك الإلكتروني."
+                />
+                <div className={styles.entryContinue}>
+                  <PaintedButton
+                    src={artwork.entryContinue}
+                    label="استمرار تسجيل الدخول"
+                  />
+                </div>
+                <div className={styles.entryFooter}>
+                  <Paint src={artwork.entryQuestion} alt="ليس لديك حساب؟" />
+                  <PaintedButton
+                    src={artwork.createAccount}
+                    label="إنشاء حساب"
+                    onClick={advance}
+                  />
+                </div>
+              </>
+            )}
           </div>
         </section>
       </main>
     );
   }
 
-  const english = stage === "account" && accountLanguage === "en";
-  const direction = english ? "ltr" : "rtl";
-
   return (
-    <main
-      lang={english ? "en" : "ar"}
-      dir={direction}
-      className={styles.walkthrough}
-    >
+    <main lang={language} dir={direction} className={styles.walkthrough}>
       <OnboardingHeader
         artwork={artwork}
         step={stepByStage[stage]}
@@ -423,34 +476,78 @@ export function VendorOnboarding({
         <section className={styles.details}>
           <CenteredIntro
             heading={heading}
-            title={<Paint src={artwork.detailsTitle} alt="ابدأ رحلتك كتاجر" />}
+            title={
+              english ? (
+                "Start your journey as a merchant"
+              ) : (
+                <Paint src={artwork.detailsTitle} alt="ابدأ رحلتك كتاجر" />
+              )
+            }
             description={
-              <Paint
-                src={artwork.detailsDescription}
-                alt="أنشئ حسابك لبدء تقديم طلب الانضمام كتاجر"
-              />
+              english ? (
+                "Create an account to start your merchant application."
+              ) : (
+                <Paint
+                  src={artwork.detailsDescription}
+                  alt="أنشئ حسابك لبدء تقديم طلب الانضمام كتاجر"
+                />
+              )
             }
           />
           <div className={styles.detailsFields}>
-            <Paint src={artwork.detailsName} alt="الاسم الكامل" />
-            <Paint src={artwork.detailsPhone} alt="رقم الهاتف" />
-            <Paint
-              src={artwork.detailsLanguage}
-              alt="اللغة المفضلة. الإنجليزية"
-            />
-            <Paint src={artwork.detailsPassword} alt="كلمة المرور" />
+            <label className={styles.field}>
+              <strong>{english ? "Full name" : "الاسم الكامل"}</strong>
+              <input
+                className={styles.fieldBox}
+                value={merchantName}
+                onChange={(event) => setMerchantName(event.currentTarget.value)}
+                placeholder={
+                  english ? "Enter a sample name" : "أدخل اسمًا تجريبيًا"
+                }
+                autoComplete="off"
+                dir="auto"
+                maxLength={120}
+              />
+            </label>
+            {english ? (
+              <>
+                <PreviewField label="Phone number" example="+62" />
+                <PreviewField label="Preferred language" example="English" />
+                <PreviewField label="Password" example="Enter your password" />
+              </>
+            ) : (
+              <>
+                <Paint src={artwork.detailsPhone} alt="رقم الهاتف" />
+                <Paint
+                  src={artwork.detailsLanguage}
+                  alt="اللغة المفضلة. الإنجليزية"
+                />
+                <Paint src={artwork.detailsPassword} alt="كلمة المرور" />
+              </>
+            )}
           </div>
           <div className={styles.detailsContinue}>
-            <PaintedButton
-              src={artwork.detailsContinue}
-              label="استمرار"
-              onClick={advance}
-            />
+            {english ? (
+              <button
+                className={styles.primaryText}
+                type="button"
+                onClick={advance}
+              >
+                Continue
+              </button>
+            ) : (
+              <PaintedButton
+                src={artwork.detailsContinue}
+                label="استمرار"
+                onClick={advance}
+              />
+            )}
           </div>
         </section>
       ) : stage === "verification" || stage === "activity" ? (
         <VerificationSteps
           stage={stage}
+          english={english}
           artwork={artwork}
           onAdvance={advance}
           selectedActivities={selectedActivities}
@@ -461,6 +558,7 @@ export function VendorOnboarding({
       ) : (
         <SetupSteps
           stage={stage}
+          english={english}
           artwork={artwork}
           onAdvance={advance}
           onBack={() => window.history.back()}

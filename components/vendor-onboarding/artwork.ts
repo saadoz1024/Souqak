@@ -36,7 +36,6 @@ const initialArtworkNames = [
   "contact",
   "detailsTitle",
   "detailsDescription",
-  "detailsName",
   "detailsPhone",
   "detailsLanguage",
   "detailsPassword",

@@ -111,11 +111,13 @@
 
 .primary {
   background: #7444a4;
+  color: white;
   cursor: pointer;
 }
 
 .resend:disabled {
   background: #f1f3f7;
+  color: #545b69;
   opacity: 1;
 }
 
@@ -204,6 +206,10 @@
 
 .englishOption .optionLabel {
   justify-self: start;
+}
+
+:lang(en) > .intro {
+  text-align: center;
 }
 
 .optionIcon {

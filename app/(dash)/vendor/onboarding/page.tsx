@@ -17,7 +17,7 @@ export default async function VendorOnboardingPage({
   return (
     <VendorOnboarding
       artwork={artwork}
-      accountLanguage={lang === "en" ? "en" : "ar"}
+      language={lang === "en" ? "en" : "ar"}
     />
   );
 }

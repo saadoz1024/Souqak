@@ -89,6 +89,11 @@
   flex: 1;
   min-width: 0;
   background: #7444a4;
+  color: white;
+}
+
+:lang(en) > .intro {
+  text-align: center;
 }
 
 .back:focus-visible,

@@ -36,7 +36,6 @@
 .entryPanel {
   display: grid;
   place-items: center;
-  direction: rtl;
   padding: 24px;
 }
 
@@ -114,9 +113,46 @@
   flex-direction: column;
 }
 
+.entry[lang="en"],
 .walkthrough[lang="en"] {
   font-family: "Inter Variable", "Alexandria Variable", sans-serif;
   line-height: 1.5;
+}
+
+.entry[lang="en"] .intro,
+.entry[lang="en"] .entryDivider,
+.walkthrough[lang="en"] .intro {
+  text-align: center;
+}
+
+.primaryText,
+.secondaryText {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 1px solid #7444a4;
+  border-radius: 12px;
+  background: #7444a4;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+}
+
+.primaryText:disabled,
+.secondaryText:disabled {
+  border-color: #e9ebf0;
+  background: #f1f3f7;
+  color: #545b69;
+}
+
+.createAccount {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #4f2582;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
 }
 
 .header {
@@ -305,6 +341,43 @@
   display: grid;
   gap: 16px;
   margin-top: 32px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.field strong {
+  font-weight: 500;
+}
+
+.fieldBox {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 13px 16px;
+  border: 1px solid #d5d8e0;
+  border-radius: 12px;
+  background: white;
+  color: #545b69;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+input.fieldBox {
+  color: #1f242e;
+}
+
+input.fieldBox:focus-visible,
+.primaryText:focus-visible,
+.createAccount:focus-visible {
+  outline: 2px solid #4f2582;
+  outline-offset: 2px;
 }
 
 .detailsContinue {

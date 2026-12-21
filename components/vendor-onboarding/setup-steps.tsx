@@ -2,12 +2,14 @@
 
 import type { Ref, ReactNode } from "react";
 import type { SetupArtwork } from "./artwork";
+import { PreviewField } from "./preview-field";
 import styles from "./setup-steps.module.css";
 
 type Stage = "store" | "address" | "documents" | "complete";
 
 type SetupStepsProps = {
   stage: Stage;
+  english: boolean;
   artwork: SetupArtwork;
   onAdvance: () => void;
   onBack: () => void;
@@ -45,11 +47,52 @@ const copy = {
   },
 } as const;
 
+const englishCopy = {
+  store: [
+    "Set up your store",
+    "Add your store details and branding for review.",
+    "Next",
+  ],
+  address: [
+    "Set your delivery address",
+    "This helps us verify your address and determine your service area.",
+    "Next",
+  ],
+  documents: [
+    "Upload documents",
+    "Add the documents required to review your application.",
+    "Submit demo application",
+  ],
+  complete: [
+    "Application walkthrough complete",
+    "You’ve reached the end of the demo.",
+    "Restart demo",
+  ],
+} as const;
+
 function Paint({ src, alt = "" }: { src: string; alt?: string }) {
   return <img className={styles.paint} src={src} alt={alt} draggable={false} />;
 }
 
-function StorePreview({ artwork }: { artwork: SetupArtwork }) {
+type PreviewProps = { artwork: SetupArtwork; english: boolean };
+
+function StorePreview({ artwork, english }: PreviewProps) {
+  if (english) {
+    return (
+      <div className={styles.fields}>
+        <PreviewField label="Store name" example="Enter your store name" />
+        <PreviewField label="Store URL" example="example.test/your-store" />
+        <div className={styles.pair}>
+          <PreviewField label="Store cover" example="Image preview" />
+          <PreviewField label="Store logo" example="Image preview" />
+        </div>
+        <PreviewField
+          label="Store description"
+          example="Enter a short description"
+        />
+      </div>
+    );
+  }
   return (
     <div className={styles.fields}>
       <Paint src={artwork.v06Name} alt="اسم المتجر. اكتب اسم متجرك." />
@@ -72,7 +115,24 @@ function StorePreview({ artwork }: { artwork: SetupArtwork }) {
   );
 }
 
-function AddressPreview({ artwork }: { artwork: SetupArtwork }) {
+function AddressPreview({ artwork, english }: PreviewProps) {
+  if (english) {
+    return (
+      <div className={styles.fields}>
+        <PreviewField label="Country or region" example="Indonesia" />
+        <div className={styles.pair}>
+          <PreviewField label="City" example="Select a city" />
+          <PreviewField label="Postal code" example="Enter your postal code" />
+        </div>
+        <PreviewField label="Building type" example="House" />
+        <PreviewField
+          label="Building number"
+          example="Enter the number if available"
+        />
+        <PreviewField label="Full address" example="Enter your full address" />
+      </div>
+    );
+  }
   return (
     <div className={styles.fields}>
       <Paint src={artwork.v07Country} alt="الدولة أو المنطقة. إندونيسيا." />
@@ -93,7 +153,16 @@ function AddressPreview({ artwork }: { artwork: SetupArtwork }) {
   );
 }
 
-function DocumentsPreview({ artwork }: { artwork: SetupArtwork }) {
+function DocumentsPreview({ artwork, english }: PreviewProps) {
+  if (english) {
+    return (
+      <div className={styles.documents}>
+        <PreviewField label="Document upload preview" example="Up to 5 GB" />
+        <PreviewField label="Sample PDF · 32 KB" example="90% complete" />
+        <PreviewField label="Sample PDF · 32 MB" />
+      </div>
+    );
+  }
   return (
     <div className={styles.documents}>
       <Paint
@@ -140,6 +209,7 @@ function Action({
 
 export function SetupSteps({
   stage,
+  english,
   artwork,
   onAdvance,
   onBack,
@@ -147,14 +217,13 @@ export function SetupSteps({
   headingRef,
 }: SetupStepsProps) {
   const screen = copy[stage];
+  const [title, description, action] = englishCopy[stage];
   const Preview = stage === "complete" ? null : previews[stage];
 
   return (
     <section
       className={stage === "complete" ? styles.completion : styles.panel}
-      lang="ar"
-      dir="rtl"
-      aria-label="عرض تجريبي لإعداد المتجر"
+      aria-label={english ? "Store setup demo" : "عرض تجريبي لإعداد المتجر"}
     >
       {stage === "complete" && (
         <div className={styles.success}>
@@ -163,27 +232,35 @@ export function SetupSteps({
       )}
       <div className={styles.intro}>
         <h1 ref={headingRef} tabIndex={-1}>
-          <Paint src={artwork[screen.title[0]]} alt={screen.title[1]} />
+          {english ? (
+            title
+          ) : (
+            <Paint src={artwork[screen.title[0]]} alt={screen.title[1]} />
+          )}
         </h1>
         <p>
-          <Paint
-            src={artwork[screen.description[0]]}
-            alt={screen.description[1]}
-          />
+          {english ? (
+            description
+          ) : (
+            <Paint
+              src={artwork[screen.description[0]]}
+              alt={screen.description[1]}
+            />
+          )}
         </p>
       </div>
-      {Preview && <Preview artwork={artwork} />}
+      {Preview && <Preview artwork={artwork} english={english} />}
       <div className={styles.actions}>
         {screen.back && (
-          <Action label="رجوع" onClick={onBack} secondary>
-            <Paint src={artwork[screen.back]} />
+          <Action label={english ? "Back" : "رجوع"} onClick={onBack} secondary>
+            {english ? "Back" : <Paint src={artwork[screen.back]} />}
           </Action>
         )}
         <Action
-          label={screen.action[1]}
+          label={english ? action : screen.action[1]}
           onClick={stage === "complete" ? onRestart : onAdvance}
         >
-          <Paint src={artwork[screen.action[0]]} />
+          {english ? action : <Paint src={artwork[screen.action[0]]} />}
         </Action>
       </div>
     </section>
