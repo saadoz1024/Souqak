@@ -1,0 +1,176 @@
+import { getLocalShopperOrder, listLocalShopperOrders } from "../lib/server/local-shopper-orders.ts";
+import { getLocalCheckoutOutcome } from "../lib/server/local-shopper-checkout-outcome.ts";
+import { GET as closedListRoute } from "../app/api/local-shopper/orders/route.ts";
+import type { LocalShopperDependencies, LocalShopperGrant, LocalShopperIdentity,
+  LocalShopperMembership, LocalShopperScope } from "../lib/server/local-shopper-contract.ts";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import * as customerTestHttp from "../lib/customer-test/http.ts";
+import { test } from "node:test";
+import { limits } from "../lib/server/auth.ts";
+
+const origin = "http://127.0.0.1:4372";
+const page = "/customer/test";
+const api = "/api/customer-test/";
+const sessionCookie = "souqak_customer_test_session";
+
+function client(handle: typeof customerTestHttp.customerTest) {
+  const cookies = new Map<string, string>();
+  let csrf = "";
+  async function request(path: string, form?: Record<string, string>, extra?: HeadersInit, url = origin) {
+    const headers = new Headers({
+      Host: "127.0.0.1:4372",
+      Cookie: [...cookies].map(([key, value]) => key + "=" + value).join("; "),
+    });
+    if (form) {
+      headers.set("Origin", origin);
+      headers.set("Sec-Fetch-Site", "same-origin");
+    }
+    new Headers(extra).forEach((value, key) => headers.set(key, value));
+    const response = await handle(new Request(url + path, {
+      method: form ? "POST" : "GET",
+      headers,
+      body: form ? new URLSearchParams({ csrf, ...form }) : undefined,
+    }));
+    for (const cookie of response.headers.getSetCookie()) {
+      assert.ok(/; Path=\/; HttpOnly; SameSite=Strict/.test(cookie));
+      assert.ok(!/domain=/i.test(cookie));
+      const [key, value] = cookie.split(";")[0].split("=");
+      if (value) cookies.set(key, value);
+      else cookies.delete(key);
+    }
+    return response;
+  }
+  async function open() {
+    const result = await request(page);
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+    const html = await result.text();
+    csrf = /name="csrf" value="([a-f0-9]{64})"/.exec(html)?.[1] ?? "";
+    return html;
+  }
+  async function act(action: string, form: Record<string, string> = {}) {
+    const result = await request(api + action, form);
+    assert.equal(result.status, 303);
+    assert.equal(result.headers.get("location"), page);
+    return open();
+  }
+  return { cookies, request, open, act };
+}
+
+async function enroll(browser: ReturnType<typeof client>) {
+  assert.match(await browser.open(), /data-testid="customer-test-welcome"/);
+  const form = await browser.act("choose-customer");
+  const email = /value="([^"]+@customer-test\.invalid)"/.exec(form)?.[1];
+  assert.ok(email);
+  const password = randomBytes(24).toString("hex");
+  const pending = await browser.act("register", { email, password });
+  assert.match(pending, /data-testid="customer-test-confirmation"/);
+  assert.doesNotMatch(pending, /customer-test-inbox-code/);
+  const inbox = await browser.act("open-inbox");
+  const proof = /data-testid="customer-test-inbox-code">([a-f0-9]{64})</.exec(inbox)?.[1];
+  assert.ok(proof);
+  return { email, password, proof };
+}
+
+test("LS-J1-02 real J1 identities drive independent read fixtures in process", async (t) => {
+  for (const key of ["SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"]) {
+    const before = process.env[key];
+    process.env[key] = "1";
+    t.after(() => {
+      if (before === undefined) delete process.env[key];
+      else process.env[key] = before;
+    });
+  }
+  const readRequest = (b: ReturnType<typeof client>, suffix: string) => new Request(origin + "/api/local-shopper" + suffix, {
+    headers: {
+      Host: "127.0.0.1:4372",
+      Cookie: [...b.cookies].map(([name, value]) => name + "=" + value).join("; "),
+      Referer: origin + "/local-shopper" + suffix,
+    },
+  });
+  const signIn = async (b: ReturnType<typeof client>, enrollment: Awaited<ReturnType<typeof enroll>>) => {
+    await b.act("sign-in", { email: enrollment.email, password: enrollment.password });
+  };
+  const signedBrowser = async () => {
+    const browser = client(customerTestHttp.customerTest);
+    const enrollment = await enroll(browser);
+    await browser.act("confirm", { code: enrollment.proof });
+    await browser.act("open-sign-in");
+    await signIn(browser, enrollment);
+    return { browser, enrollment };
+  };
+  const resolve = customerTestHttp.resolveLocalShopperCustomer;
+  const a = await signedBrowser();
+  const b = await signedBrowser();
+  const browseA = readRequest(a.browser, "/orders");
+  const browseB = readRequest(b.browser, "/orders");
+  const aIdentity = resolve(browseA);
+  const bIdentity = resolve(browseB);
+  assert.ok(aIdentity && bIdentity);
+  assert.equal(aIdentity.accountId === bIdentity.accountId, false);
+
+  const membership = (identity: LocalShopperIdentity, tenantId: string, membershipId: string): LocalShopperMembership => ({
+    accountId: identity.accountId, tenantId, membershipId, role: "shopper",
+    generation: "fixture-membership-1", expiresAt: identity.expiresAt,
+  });
+  const memberships = new Map([
+    [aIdentity.accountId, membership(aIdentity, "tenant-a", "member-a")],
+    [bIdentity.accountId, membership(bIdentity, "tenant-b", "member-b")],
+  ]);
+  const grants: LocalShopperGrant[] = [];
+  const grant = (identity: LocalShopperIdentity, scope: LocalShopperScope) => {
+    const member = memberships.get(identity.accountId);
+    assert.ok(member);
+    grants.push({
+      ...scope, accountId: identity.accountId, sessionGeneration: identity.sessionGeneration,
+      tenantId: member.tenantId, membershipId: member.membershipId, generation: member.generation,
+      revision: "fixture-grant-1", source: "fixture", expiresAt: identity.expiresAt,
+    });
+  };
+  const deps: LocalShopperDependencies = {
+    env: process.env, now: Date.now, resolveIdentity: resolve,
+    resolveMembership: (identity) => memberships.get(identity.accountId) ?? null,
+    resolveGrant: (member, scope) => grants.find((item) => item.accountId === member.accountId
+      && item.action === scope.action && item.parent.kind === scope.parent.kind && item.parent.id === scope.parent.id) ?? null,
+  };
+  const rows = [
+    { id: "order-a", accountId: aIdentity.accountId, tenantId: "tenant-a", source: "fixture", status: "shipped" },
+    { id: "order-b", accountId: bIdentity.accountId, tenantId: "tenant-b", source: "fixture", status: "processing" },
+  ];
+  const list = async () => rows;
+  const detailA = readRequest(a.browser, "/orders/order-a");
+  const detailB = readRequest(b.browser, "/orders/order-a");
+  const attemptA = readRequest(a.browser, "/checkout-outcome/attempt-a");
+  const expectJson = async (response: Response, status: number, json: unknown) => {
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await response.json(), json);
+  };
+  await expectJson(await listLocalShopperOrders(browseA, deps, list), 404, { error: "denied" });
+  grant(aIdentity, { action: "orders.list", parent: { kind: "account", id: aIdentity.accountId } });
+  grant(bIdentity, { action: "orders.list", parent: { kind: "account", id: bIdentity.accountId } });
+  await expectJson(await listLocalShopperOrders(browseA, deps, list), 200, { orders: [{ id: "order-a" }] });
+  await expectJson(await listLocalShopperOrders(browseB, deps, list), 200, { orders: [{ id: "order-b" }] });
+  await expectJson(await listLocalShopperOrders(browseB, deps, async () => []), 200, { orders: [] });
+  await expectJson(await getLocalShopperOrder(detailA, "order-a", deps, async () => rows[0]), 404, { error: "denied" });
+  grant(aIdentity, { action: "orders.detail", parent: { kind: "order", id: "order-a" } });
+  await expectJson(await getLocalShopperOrder(detailA, "order-a", deps, async () => rows[0]), 200,
+    { order: { id: "order-a", status: "shipped" } });
+  await expectJson(await getLocalShopperOrder(detailB, "order-a", deps, async () => rows[0]), 404, { error: "denied" });
+  await expectJson(await getLocalCheckoutOutcome(attemptA, "attempt-a", deps, async () => null), 404, { error: "denied" });
+  grant(aIdentity, { action: "checkout-outcome.read", parent: { kind: "checkout-attempt", id: "attempt-a" } });
+  const attempt = { ...rows[0], id: "attempt-a", state: "uncertain" };
+  await expectJson(await getLocalCheckoutOutcome(attemptA, "attempt-a", deps, async () => attempt), 200, { outcome: "uncertain" });
+  await expectJson(await closedListRoute(browseA), 404, { error: "denied" });
+  await expectJson(await getLocalShopperOrder(detailA, "order-a", deps, async () => {
+    await a.browser.act("review-sign-out");
+    await a.browser.act("sign-out", { intent: "confirm" });
+    return rows[0];
+  }), 404, { error: "denied" });
+  await signIn(a.browser, a.enrollment);
+  const newSession = readRequest(a.browser, "/orders");
+  assert.equal(resolve(newSession)?.accountId === aIdentity.accountId, true);
+  assert.equal(resolve(newSession)?.sessionGeneration === aIdentity.sessionGeneration, false);
+  await expectJson(await listLocalShopperOrders(newSession, deps, list), 404, { error: "denied" });
+});
