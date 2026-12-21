@@ -230,3 +230,15 @@
 @container (max-width: 300px) {
   .facts { grid-template-columns: minmax(0, 1fr); }
 }
+
+.startDraft {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--purple);
+  border-radius: 8px;
+  background: var(--purple);
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

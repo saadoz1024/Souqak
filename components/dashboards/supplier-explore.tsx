@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight, Boxes, ChevronDown, Clock3, Factory, MapPin, Search, X } from "lucide-react";
 import type { DemoPeriod, DemoText } from "../../lib/demo-contract";
 import type { FactoryDirectory, FactoryProfile as Profile } from "../../lib/demo-discovery-contract";
 import Drawer from "./drawer";
 import { SupplierFactoryDirectory, SupplierFactoryProfile } from "./supplier-factory-frames";
+import SupplierManufacturingFrames from "./supplier-manufacturing-frames";
+import { currentDirectoryResult, selectedFactory, type DirectoryResponse } from "./supplier-request-draft-state";
 import styles from "./supplier-explore.module.css";
 
 type Props = {
@@ -16,7 +19,6 @@ type Props = {
 };
 
 type Lang = Props["lang"];
-type Result = "loading" | "denied" | "failed" | FactoryDirectory;
 
 const labels = {
   ar: {
@@ -98,7 +100,7 @@ function Skills({ factory, lang }: { factory: Profile; lang: Lang }) {
   ) : <p>{labels[lang].none}</p>;
 }
 
-function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirectory; lang: Lang; sourceBacked?: boolean }) {
+function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirectory | null; lang: Lang; sourceBacked?: boolean }) {
   const text = labels[lang];
   const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
   const search = useRef<HTMLInputElement>(null);
@@ -111,7 +113,10 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
   const filterToggle = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<"lead" | "minimum" | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const { items } = directory;
+  const [draftOpen, setDraftOpen] = useState(false);
+  const draftTrigger = useRef<HTMLButtonElement>(null);
+  const returnToDraft = useRef(false);
+  const items = directory?.items ?? [];
   const skills = items.flatMap(factory => factory.capabilities);
   const cities = items.map(factory => factory.city);
   const selectedFilters = [
@@ -127,14 +132,32 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
   });
   if (sort === "lead") matches.sort((a, b) => a.leadDays - b.leadDays);
   if (sort === "minimum") matches.sort((a, b) => a.minimumUnits - b.minimumUnits);
-  const profile = matches.find(factory => factory.id === selected);
+  const profile = selectedFactory(directory, selected);
+  const available = directory !== null;
 
   useLayoutEffect(() => {
-    if (selected === null && trigger.current) {
+    if (!available) {
+      trigger.current = null;
+      returnToDraft.current = false;
+      setSelected(null);
+      setDraftOpen(false);
+    } else if (selected === null && trigger.current) {
       trigger.current.focus();
       trigger.current = null;
     }
-  }, [selected]);
+  }, [available, selected]);
+
+  useLayoutEffect(() => {
+    if (!draftOpen && returnToDraft.current) {
+      draftTrigger.current?.focus();
+      returnToDraft.current = false;
+    }
+  }, [draftOpen]);
+
+  function cancelDraft() {
+    returnToDraft.current = true;
+    setDraftOpen(false);
+  }
 
   useLayoutEffect(() => {
     if (sourceBacked && profile) profileHeading.current?.focus();
@@ -160,6 +183,7 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
     search.current?.focus();
   }
 
+  if (!available) return null;
   if (!items.length) return <p role="status" className={styles.notice}>{text.empty}</p>;
   return (
     <>
@@ -242,7 +266,23 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
       </div>
 
       {profile && (sourceBacked ? (
-        <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelected(null)} />
+        <>
+          <div hidden={draftOpen}>
+            <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelected(null)}
+              actions={<button type="button" ref={draftTrigger} className={styles.startDraft} data-testid="sup-016-start"
+                onClick={() => setDraftOpen(true)}>
+                {lang === "ar" ? "إنشاء طلب تصنيع" : "Create manufacturing request"}
+              </button>} />
+          </div>
+          {draftOpen && <div onKeyDown={event => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+              event.preventDefault();
+              cancelDraft();
+            }
+          }}>
+            <SupplierManufacturingFrames key={profile.id} lang={lang} factory={profile.name[lang]} onCancel={cancelDraft} />
+          </div>}
+        </>
       ) : (
         <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelected(null)}>
           <div className={styles.detail}>
@@ -269,33 +309,38 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
 }
 
 function Explore({ lang, load, sourceBacked }: Props) {
-  const [result, setResult] = useState<Result>("loading");
-  const [attempt, setAttempt] = useState(0);
-  const currentLoad = useRef(load);
+  const [response, setResponse] = useState<DirectoryResponse>();
+  const [revision, setRevision] = useState(0);
+  const result = currentDirectoryResult(response, load, revision);
   const feedback = useRef<HTMLParagraphElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const text = labels[lang];
 
   useLayoutEffect(() => {
-    if (attempt > 0 && result !== "loading") (feedback.current ?? title.current)?.focus();
-  }, [attempt, result]);
+    if (revision > 0 && result !== "loading") (feedback.current ?? title.current)?.focus();
+  }, [revision, result]);
 
-  useEffect(() => { currentLoad.current = load; }, [load]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Conceal the old listing and discard any draft before the workspace reopens.
+    const returned = () => flushSync(() => setRevision(value => value + 1));
+    window.addEventListener("souqak-session-returned", returned);
+    return () => window.removeEventListener("souqak-session-returned", returned);
+  }, []);
+  useLayoutEffect(() => {
     let active = true;
     async function read() {
       await Promise.resolve();
       if (!active) return;
       try {
-        const directory = await currentLoad.current();
-        if (active) setResult(directory ?? "denied");
+        const directory = await load();
+        if (active) setResponse({ load, revision, value: directory ?? "denied" });
       } catch {
-        if (active) setResult("failed");
+        if (active) setResponse({ load, revision, value: "failed" });
       }
     }
     void read();
     return () => { active = false; };
-  }, [attempt]);
+  }, [load, revision]);
 
   return (
     <div className={styles.root} data-testid="supplier-explore" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
@@ -311,10 +356,12 @@ function Explore({ lang, load, sourceBacked }: Props) {
       {result === "failed" && (
         <div className={styles.notice}>
           <p role="alert" ref={feedback} tabIndex={-1}>{text.failed}</p>
-          <button type="button" onClick={() => { setResult("loading"); setAttempt(n => n + 1); }}>{text.retry}</button>
+          <button type="button" onClick={() => setRevision(n => n + 1)}>{text.retry}</button>
         </div>
       )}
-      {typeof result === "object" && <Directory directory={result} lang={lang} sourceBacked={sourceBacked} />}
+      {typeof response?.value === "object" && (
+        <Directory directory={typeof result === "object" ? result : null} lang={lang} sourceBacked={sourceBacked} />
+      )}
     </div>
   );
 }
