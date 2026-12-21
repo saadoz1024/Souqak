@@ -4,6 +4,7 @@ import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
 import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
+import { investorWatchlist } from "./demo-investor.ts";
 import {
   createDashboardFixture,
   dashboardAction,
@@ -62,6 +63,13 @@ function trustedOrigin() {
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   return origin && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) ? origin : null;
 }
+
+function localInvestorWatchlist() {
+  if (process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1" && trustedOrigin() &&
+      !Object.hasOwn(runtime, "souqakGatedOrigin") && !databaseMode() &&
+      process.env.RENDER === undefined && process.env.VERCEL === undefined &&
+      process.env.SOUQAK_PREVIEW_MODE === undefined) return investorWatchlist;
+}
 function trustedHost(input: RequestHeaders) {
   const origin = trustedOrigin();
   return !!origin && input.get("host") === origin.split("://")[1];
@@ -102,6 +110,62 @@ export function localAppearanceWriteSession(request: Request) {
   if (request.method !== "POST" || !trustedRequest(request)) return null;
   const session = localAppearanceSession(request.headers);
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
+}
+
+function localInvestorDemoRecord(input: RequestHeaders) {
+  const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
+  if (!port || Number(port) < 1024 || Number(port) > 65535 ||
+      process.env.SOUQAK_LOCAL_INVESTOR_DEMO !== "1" ||
+      process.env.RENDER !== undefined || process.env.VERCEL !== undefined ||
+      process.env.SOUQAK_PREVIEW_MODE !== undefined ||
+      Object.hasOwn(runtime, "souqakGatedOrigin") || databaseMode() ||
+      input.get("forwarded") !== null) return null;
+
+  const host = `127.0.0.1:${port}`;
+  const expected = {
+    origin, "x-forwarded-host": host, "x-forwarded-port": port,
+    "x-forwarded-proto": "http", "x-forwarded-for": "127.0.0.1",
+  };
+  if (input.get("host") !== host || Object.entries(expected).some(([name, value]) => {
+    const header = input.get(name);
+    return header !== null && header !== value;
+    })) return null;
+
+  return lookup(input);
+}
+
+export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
+  const fixture = localInvestorDemoRecord(input)?.fixture;
+  return !!fixture?.action({ action: "investor.home.read" }) &&
+    (!needsComparison || !!fixture.action({ action: "investor.compare.read" }));
+}
+
+export function localInvestorDemoChatSession(input: RequestHeaders) {
+  const record = localInvestorDemoRecord(input);
+  return record?.fixture.action({ action: "investor.home.read" }) ? record : null;
+}
+
+export function checkLocalInvestorDemoChatSession(request: Request) {
+  if (request.method !== "GET" || new URL(request.url).search) return denied(404);
+  return lifetimeResponse(localInvestorDemoChatSession(request.headers));
+}
+
+export function localInvestorDemoWatchlistEnabled() {
+  return !!localInvestorWatchlist();
+}
+
+export function readLocalInvestorDemoWatchlist(request: Request) {
+  if (request.method !== "GET" || !localInvestorDemoWatchlistEnabled()) return denied(404);
+  const fixture = localInvestorDemoRecord(request.headers)?.fixture;
+  if (!fixture) return denied(404);
+  const query = new URL(request.url).searchParams;
+  const period = query.get("period");
+  if (query.size !== Number(period !== null)) return denied(404);
+  const home = fixture.action({ action: "investor.home.read", period: "all" });
+  if (!home || !("tabs" in home)) return denied(404);
+  const data = period === null ? home : fixture.action({ action: "investor.compare.read", period });
+  return data ? Response.json(data, { headers }) : denied(404);
 }
 
 /** Read the current synthetic supplier selection without creating or extending a session. */
@@ -147,7 +211,7 @@ export async function bootstrap(request: Request) {
   const id = randomBytes(32).toString("hex");
   const record = {
     origin,
-    fixture: createDashboardFixture(draft),
+    fixture: createDashboardFixture(draft, localInvestorWatchlist),
     // Correlation only. This value cannot look up or authorize a session.
     instance: randomBytes(16).toString("hex"),
     expires: now + ttl * 1000,
