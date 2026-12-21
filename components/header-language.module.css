@@ -1,0 +1,121 @@
+.controls {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.controls > button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  justify-content: center;
+}
+
+.trigger {
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+}
+
+.trigger:hover,
+.trigger:has(+ .panel:popover-open) {
+  color: var(--purple);
+  background: var(--selection);
+}
+
+.panel {
+  --gutter: max(12px, 3vi);
+  --stripe-bottom: 60px;
+
+  position: fixed;
+  inset: auto;
+  inset-block-start: var(--stripe-bottom);
+  inset-inline-end: var(--gutter);
+  inline-size: min(312px, calc(100% - 2 * var(--gutter)));
+  max-block-size: calc(100dvb - var(--stripe-bottom) - var(--gutter));
+  margin: 0;
+  padding: 0 0 8px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 12px 28px #0c0a2024;
+}
+
+.panel::backdrop {
+  background: linear-gradient(
+    to bottom,
+    transparent var(--stripe-bottom),
+    #0c0a2033 var(--stripe-bottom)
+  );
+  pointer-events: none;
+}
+
+.heading {
+  display: grid;
+  gap: 12px;
+  padding: 16px 16px 12px;
+}
+
+.heading h2 {
+  font-size: 0.9375rem;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+
+.search svg {
+  position: absolute;
+  inset-inline-start: 12px;
+  pointer-events: none;
+}
+
+.search input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 0 12px;
+  padding-inline-start: 38px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+.search input::placeholder {
+  color: var(--muted);
+}
+
+.options {
+  padding: 0 8px;
+  margin: 0;
+  list-style: none;
+}
+
+.options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  padding: 8px;
+  border-radius: 8px;
+  text-align: start;
+}
+
+.options button:is(:hover, [aria-pressed="true"]) {
+  background: var(--selection);
+  color: var(--purple);
+}
+
+.options button:focus-visible {
+  outline-offset: -3px;
+}
+
+.empty {
+  padding: 8px 16px;
+  color: var(--muted);
+}

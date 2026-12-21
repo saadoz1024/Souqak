@@ -293,3 +293,5 @@
 @media (max-width: 380px) {
   .detail dl { grid-template-columns: minmax(0, 1fr); }
 }
+
+.pickerScope { margin: 0; padding: 0 24px; color: var(--muted); }

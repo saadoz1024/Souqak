@@ -1,7 +1,8 @@
 import { publicCatalog, type Entry, type Product } from "./catalog.ts";
 import { execute, type MerchantData } from "./merchant.ts";
 import { demoData, demoMemberships } from "./demo-data.ts";
-import { readDemo } from "./demo-policy.ts";
+import { readDemo, selectedDemoMembership } from "./demo-policy.ts";
+import type { InvestorWatchlist } from "./demo-investor.ts";
 
 const commands = [
   { action: "vendor.catalog.read", id: "p1" },
@@ -21,7 +22,7 @@ function knownCommand(input: unknown) {
 }
 
 /** Construct once per server-controlled local test session. Never accept a fixture from the client. */
-export function createDashboardFixture(draft: Entry) {
+export function createDashboardFixture(draft: Entry, readWatchlist?: () => InvestorWatchlist | undefined) {
   const [product] = publicCatalog([{ ...draft, published: true }]);
   if (draft.published !== false || !product) throw new TypeError("Expected an eligible synthetic draft");
   const session = { userId: "demo-user", merchantId: "merchant-a" };
@@ -37,9 +38,14 @@ export function createDashboardFixture(draft: Entry) {
     ],
   };
   return Object.freeze({
+    selection() {
+      return { ...session, membership: selectedDemoMembership(session, demoMemberships) };
+    },
     action(input: unknown) {
       const command = knownCommand(input);
-      if (!command) return readDemo(session, demoMemberships, demoData, input, data.products[0].published);
+      if (!command) {
+        return readDemo(session, demoMemberships, demoData, input, data.products[0].published, readWatchlist?.());
+      }
       if ("parentId" in command) {
         const file = data.files.find(item => item.id === command.id);
         if (file?.parentId !== command.parentId) return null;

@@ -10,6 +10,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createAuth } from "../lib/server/auth.ts";
+import { createLocalSavedItemsMount } from "../lib/server/local-saved-items-mount.ts";
 import { createShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 
@@ -22,7 +23,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   const passwordFile = join(root, "init-password");
   const adminPassword = randomBytes(32).toString("hex");
   const host = "127.0.0.1";
-  let server, log, admin;
+  let server, log, admin, port;
   const pools = new Map();
   t.after(async () => {
     try {
@@ -38,6 +39,14 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
         await log?.close();
       }
       await rm(root, { recursive: true, maxRetries: 3 });
+      if (port) {
+        const released = createServer().listen(port, host);
+        await once(released, "listening");
+        await new Promise((resolve, reject) => {
+          released.close(error => error ? reject(error) : resolve());
+        });
+        t.diagnostic("PostgreSQL exited, fixture removed, and loopback port rebound: " + port);
+      }
     }
   });
 
@@ -47,7 +56,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   await rm(passwordFile);
   const socket = createServer().listen(0, host);
   await once(socket, "listening");
-  const { port } = socket.address();
+  ({ port } = socket.address());
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
   server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", String(port),
@@ -125,6 +134,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
     return missingPool ? undefined : pools.get(id);
   });
   let wroteValidLine = false;
+  let afterMergeClaim;
   const basket = createShopperBasket(auth,
     (id, permission) => pools.has(id) && permission === "shopper.basket.own",
     async (id, work) => {
@@ -134,6 +144,8 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
         await client.query("BEGIN");
         const result = await work(async (sql, params) => {
           const { rows } = await client.query(sql, params);
+          if (sql.includes("WITH claim AS (INSERT INTO souqak.shopper_merges") && rows.length)
+            await afterMergeClaim?.(client.processID);
           if (sql.includes("INSERT INTO souqak.shopper_items") && params[1] === "valid")
             wroteValidLine = true;
           return rows;
@@ -181,6 +193,19 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   auth.signOut(a);
   const freshA = loginA();
   const freshB = loginB();
+  const origin = "http://127.0.0.1:" + port;
+  const headers = new Headers({ host: new URL(origin).host, origin });
+  const binding = {
+    origin,
+    auth,
+    permits,
+    poolForAccount(id) {
+      poolLookups++;
+      return pools.get(id);
+    },
+  };
+  const loadSaved = createLocalSavedItemsMount({ ...binding, enabled: true });
+  const firstSaved = { slug: saved.slug, selection: saved.selection, priceHalalas: 101 };
   const expectedA = { revision: "1", items: [{
     ...saved, selection: { productId: "original-product", merchantId: "original-shop" }, priceHalalas: 101,
   }] };
@@ -192,6 +217,34 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   assert.deepEqual(await read(freshB), expectedB);
   assert.deepEqual((await pools.get(bid).query("SELECT DISTINCT account_id FROM souqak.shopper_items")).rows,
     [{ account_id: bid }]);
+
+  await t.test("loads persisted Saved Items through the supervised app reader", async () => {
+    const lookupsBefore = poolLookups;
+    assert.deepEqual(await createLocalSavedItemsMount(binding)(headers, freshA), { status: "hidden" });
+    const foreign = new Headers(headers);
+    foreign.set("origin", "http://example.invalid");
+    assert.deepEqual(await loadSaved(foreign, freshA), { status: "hidden" });
+    assert.deepEqual(await loadSaved(headers, null), { status: "denied" });
+    assert.deepEqual(await loadSaved(headers, a), { status: "denied" });
+    grants.delete(aid);
+    try {
+      assert.deepEqual(await loadSaved(headers, freshA), { status: "denied" });
+    } finally {
+      grants.add(aid);
+    }
+    assert.equal(poolLookups, lookupsBefore);
+
+    const wrongPool = createLocalSavedItemsMount({
+      ...binding, enabled: true, poolForAccount: () => pools.get(bid),
+    });
+    assert.deepEqual(await wrongPool(headers, freshA), { status: "denied" });
+    assert.deepEqual(await loadSaved(headers, freshA), { status: "ready", items: [firstSaved] });
+    assert.deepEqual(await loadSaved(headers, freshB), {
+      status: "ready",
+      items: [{ slug: "second", selection: second, priceHalalas: 101 }],
+    });
+    assert.deepEqual(await snapshot(), beforeReads);
+  });
 
   await t.test("rejects invalid, signed-out, and ungranted sessions before pool lookup", async () => {
     const lookupsBefore = poolLookups;
@@ -315,6 +368,10 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
     await t.test("rolls back a replacement from " + merchant, async () => {
       await seed(product, merchant, "changed");
       assert.deepEqual(await read(freshA), before);
+      assert.deepEqual(await loadSaved(headers, freshA), {
+        status: "ready",
+        items: [{ ...firstSaved, priceHalalas: null }],
+      });
       const failed = { type: "merge", id: randomUUID(), items: [
         { slug: "valid", quantity: null, saved: true, selection: stable }, saved,
       ] };
@@ -329,6 +386,78 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
       await admin.query("UPDATE souqak.products SET slug = id WHERE id = $1", [product]);
     });
   }
+
+  await t.test("WEB-072 rolls back an import when a replacement commits during the write", async () => {
+    const slug = "refresh-item";
+    await seed("refresh-original", "original-shop", slug);
+    const originalSelection = await basket.select(freshA, slug);
+    const before = await snapshot();
+    const priorBasket = await read(freshA);
+    const importId = randomUUID();
+    const action = selection => ({ type: "merge", id: importId, items: [
+      { slug: "valid", quantity: 1, saved: false, selection: stable },
+      { slug, quantity: 3, saved: true, ...(selection && { selection }) },
+    ] });
+    async function rejectAfterCatalogChange(selection, changeCatalog) {
+      let changed = false;
+      afterMergeClaim = async shopperPid => {
+        assert.notEqual(shopperPid, admin.processID);
+        await admin.query("BEGIN");
+        try {
+          await changeCatalog();
+          await admin.query("COMMIT");
+        } catch (error) {
+          await admin.query("ROLLBACK");
+          throw error;
+        }
+        changed = true;
+      };
+      try {
+        await assert.rejects(basket.write(freshA, priorBasket.revision, action(selection)), /Unavailable/);
+        assert.ok(changed);
+      } finally {
+        afterMergeClaim = undefined;
+      }
+      assert.deepEqual(await snapshot(), before);
+      assert.deepEqual(await read(freshA), priorBasket);
+      assert.deepEqual(await read(freshB), expectedB);
+    }
+
+    await rejectAfterCatalogChange(originalSelection, async () => {
+      await admin.query("UPDATE souqak.products SET slug = 'refresh-retired' WHERE id = 'refresh-original'");
+      await seed("refresh-replacement", "replacement-shop", slug);
+    });
+    await assert.rejects(basket.write(freshA, priorBasket.revision, action()), /Reselect/);
+    assert.deepEqual(await snapshot(), before);
+    const replacement = await basket.select(freshA, slug);
+    assert.deepEqual(replacement, { productId: "refresh-replacement", merchantId: "replacement-shop" });
+
+    await rejectAfterCatalogChange(replacement, () =>
+      admin.query("UPDATE souqak.products SET published = false WHERE id = 'refresh-replacement'"));
+    await assert.rejects(basket.select(freshA, slug), /Unavailable/);
+
+    await admin.query("UPDATE souqak.products SET published = true WHERE id = 'refresh-replacement'");
+    const reselected = await basket.select(freshA, slug);
+    assert.deepEqual(reselected, replacement);
+    const revision = await basket.write(freshA, priorBasket.revision, action(reselected));
+    assert.equal(revision, String(Number(priorBasket.revision) + 1));
+    const imported = await read(freshA);
+    assert.deepEqual(imported, { revision, items: [
+      ...priorBasket.items,
+      { slug, quantity: 3, saved: true, selection: replacement, priceHalalas: 101 },
+      { slug: "valid", quantity: 1, saved: false, selection: stable, priceHalalas: 101 },
+    ] });
+    await assert.rejects(basket.write(freshA, revision, action(reselected)), /Consumed/);
+    assert.deepEqual(await read(freshA), imported);
+    assert.deepEqual(await read(freshB), expectedB);
+    const after = await snapshot();
+    assert.deepEqual(after.items.filter(item => item.account_id === bid),
+      before.items.filter(item => item.account_id === bid));
+    assert.deepEqual(after.baskets.filter(row => row.account_id === bid),
+      before.baskets.filter(row => row.account_id === bid));
+    assert.deepEqual(after.merges.find(row => row.merge_id === importId),
+      { merge_id: importId, account_id: aid });
+  });
 
   await t.test("rejects an expired session at its deadline before pool lookup", async () => {
     const beforeExpiry = await snapshot();

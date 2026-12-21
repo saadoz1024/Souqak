@@ -18,10 +18,12 @@ export const CatalogUpdate = createContext<Update | null>(null);
 export function LocalCatalog({
   revision,
   available,
+  canonicalSlug,
   children,
 }: {
   revision: string;
   available: boolean;
+  canonicalSlug?: string;
   children: ReactNode;
 }) {
   const view = useRef<HTMLDivElement>(null);
@@ -125,11 +127,12 @@ export function LocalCatalog({
       pending = request;
       const timer = window.setTimeout(() => request.abort(), 8000);
       try {
-        const slug = new URLSearchParams(location.search).get("product");
+        const slug = canonicalSlug ?? new URLSearchParams(location.search).get("product");
         const query =
           slug === null ? "" : "?" + new URLSearchParams({ product: slug });
         const response = await fetch("/api/catalog" + query, {
           cache: "no-store",
+          credentials: canonicalSlug ? "omit" : "same-origin",
           signal: request.signal,
         });
         if (pending !== request) return;
@@ -150,6 +153,7 @@ export function LocalCatalog({
               ? response
               : await fetch("/api/catalog", {
                   cache: "no-store",
+                  credentials: canonicalSlug ? "omit" : "same-origin",
                   signal: request.signal,
                 });
           if (pending !== request) return;
@@ -193,7 +197,7 @@ export function LocalCatalog({
       void validate();
     }
     // A tab may regain focus between server paint and hydration.
-    if (new URLSearchParams(location.search).has("product")) void validate();
+    if (canonicalSlug || new URLSearchParams(location.search).has("product")) void validate();
     if (navigation) {
       navigation.addEventListener("navigate", leave);
       navigation.addEventListener("navigateerror", resume);
@@ -225,7 +229,7 @@ export function LocalCatalog({
       pending?.abort();
       pending = undefined;
     };
-  }, [revision, available]);
+  }, [revision, available, canonicalSlug]);
   const ar = state !== "ready" && document.documentElement.lang === "ar";
   return (
     <>

@@ -4,12 +4,21 @@ import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
 import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
+import { investorWatchlist } from "./demo-investor.ts";
 import {
   createDashboardFixture,
   dashboardAction,
   dashboardProducts,
   type DashboardFixture,
 } from "./dashboard-policy.ts";
+
+import {
+  readLocalConversationSelection,
+  selectLocalConversationScope,
+  type LocalConversationAssignment,
+} from "./server/local-conversations-authority.ts";
+import { trustedLocalConversationPost } from "./server/local-conversations.ts";
+
 
 const draft: Entry = {
   slug: "cup",
@@ -31,7 +40,13 @@ const draft: Entry = {
 
 // A single process hosts the isolated demo. Route bundles must share
 // this registry, but never a fixture. No session is supplied by a page URL.
-type RecordState = { fixture: DashboardFixture; expires: number; origin: string; instance: string };
+type RecordState = {
+  fixture: DashboardFixture;
+  expires: number;
+  origin: string;
+  instance: string;
+  scope: ReturnType<typeof selectionScope>;
+};
 const runtime = globalThis as typeof globalThis & {
   souqakLocalDashboards?: Map<string, RecordState>;
   // Set by the authenticated launcher only. Never read this from a request.
@@ -42,6 +57,21 @@ const records = (runtime.souqakLocalDashboards ??= new Map<
   string,
   RecordState
 >());
+
+function selectionScope(fixture: DashboardFixture) {
+  const { userId, merchantId, membership } = fixture.selection();
+  return { membership, values: JSON.stringify([userId, merchantId, membership?.active, membership?.permissions]) };
+}
+
+function sessionInstance(record: RecordState) {
+  const scope = selectionScope(record.fixture);
+  if (scope.membership !== record.scope.membership || scope.values !== record.scope.values) {
+    record.scope = scope;
+    record.instance = randomBytes(16).toString("hex");
+    selectLocalConversationScope(record, record.instance, null);
+  }
+  return record.instance;
+}
 // Cookies share a host across ports. A second review build needs its own key.
 function cookieKey() {
   if (runtime.souqakGatedOrigin) return "__Host-souqak-preview";
@@ -61,6 +91,13 @@ function trustedOrigin() {
   if (runtime.souqakGatedOrigin) return runtime.souqakGatedOrigin;
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   return origin && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) ? origin : null;
+}
+
+function localInvestorWatchlist() {
+  if (process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1" && trustedOrigin() &&
+      !Object.hasOwn(runtime, "souqakGatedOrigin") && !databaseMode() &&
+      process.env.RENDER === undefined && process.env.VERCEL === undefined &&
+      process.env.SOUQAK_PREVIEW_MODE === undefined) return investorWatchlist;
 }
 function trustedHost(input: RequestHeaders) {
   const origin = trustedOrigin();
@@ -95,13 +132,69 @@ export function localAppearanceEnabled() {
 export function localAppearanceSession(input: RequestHeaders) {
   if (!localAppearanceEnabled()) return null;
   const record = lookup(input);
-  return record ? { fixture: record.fixture, instance: record.instance } : null;
+  return record ? { fixture: record.fixture, instance: sessionInstance(record) } : null;
 }
 
 export function localAppearanceWriteSession(request: Request) {
   if (request.method !== "POST" || !trustedRequest(request)) return null;
   const session = localAppearanceSession(request.headers);
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
+}
+
+function localInvestorDemoRecord(input: RequestHeaders) {
+  const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
+  if (!port || Number(port) < 1024 || Number(port) > 65535 ||
+      process.env.SOUQAK_LOCAL_INVESTOR_DEMO !== "1" ||
+      process.env.RENDER !== undefined || process.env.VERCEL !== undefined ||
+      process.env.SOUQAK_PREVIEW_MODE !== undefined ||
+      Object.hasOwn(runtime, "souqakGatedOrigin") || databaseMode() ||
+      input.get("forwarded") !== null) return null;
+
+  const host = `127.0.0.1:${port}`;
+  const expected = {
+    origin, "x-forwarded-host": host, "x-forwarded-port": port,
+    "x-forwarded-proto": "http", "x-forwarded-for": "127.0.0.1",
+  };
+  if (input.get("host") !== host || Object.entries(expected).some(([name, value]) => {
+    const header = input.get(name);
+    return header !== null && header !== value;
+    })) return null;
+
+  return lookup(input);
+}
+
+export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
+  const fixture = localInvestorDemoRecord(input)?.fixture;
+  return !!fixture?.action({ action: "investor.home.read" }) &&
+    (!needsComparison || !!fixture.action({ action: "investor.compare.read" }));
+}
+
+export function localInvestorDemoChatSession(input: RequestHeaders) {
+  const record = localInvestorDemoRecord(input);
+  return record?.fixture.action({ action: "investor.home.read" }) ? record : null;
+}
+
+export function checkLocalInvestorDemoChatSession(request: Request) {
+  if (request.method !== "GET" || new URL(request.url).search) return denied(404);
+  return lifetimeResponse(localInvestorDemoChatSession(request.headers));
+}
+
+export function localInvestorDemoWatchlistEnabled() {
+  return !!localInvestorWatchlist();
+}
+
+export function readLocalInvestorDemoWatchlist(request: Request) {
+  if (request.method !== "GET" || !localInvestorDemoWatchlistEnabled()) return denied(404);
+  const fixture = localInvestorDemoRecord(request.headers)?.fixture;
+  if (!fixture) return denied(404);
+  const query = new URL(request.url).searchParams;
+  const period = query.get("period");
+  if (query.size !== Number(period !== null)) return denied(404);
+  const home = fixture.action({ action: "investor.home.read", period: "all" });
+  if (!home || !("tabs" in home)) return denied(404);
+  const data = period === null ? home : fixture.action({ action: "investor.compare.read", period });
+  return data ? Response.json(data, { headers }) : denied(404);
 }
 
 /** Read the current synthetic supplier selection without creating or extending a session. */
@@ -112,7 +205,7 @@ export function localSupplierPreviewSession(request: Request) {
   const record = lookup(request.headers);
   if (!record) return null;
   const identity = record.fixture.supplierPreviewIdentity();
-  return identity ? Object.freeze({ ...identity, instance: record.instance, expires: record.expires }) : null;
+  return identity ? Object.freeze({ ...identity, instance: sessionInstance(record), expires: record.expires }) : null;
 }
 
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
@@ -121,7 +214,7 @@ function lifetimeResponse(record: RecordState | null, setCookie?: string) {
   if (remaining <= 0) return denied();
   const response = new Headers(headers);
   response.set("X-Session-Remaining-Ms", String(Math.min(remaining, ttl * 1000)));
-  response.set("X-Session-Instance", record.instance);
+  response.set("X-Session-Instance", sessionInstance(record));
   if (setCookie) response.set("Set-Cookie", setCookie);
   return new Response(null, { status: 204, headers: response });
 }
@@ -145,9 +238,11 @@ export async function bootstrap(request: Request) {
     if (record.expires <= now) records.delete(id);
   if (records.size >= 256) return denied(503);
   const id = randomBytes(32).toString("hex");
+  const fixture = createDashboardFixture(draft, localInvestorWatchlist);
   const record = {
     origin,
-    fixture: createDashboardFixture(draft),
+    fixture,
+    scope: selectionScope(fixture),
     // Correlation only. This value cannot look up or authorize a session.
     instance: randomBytes(16).toString("hex"),
     expires: now + ttl * 1000,
@@ -171,14 +266,30 @@ export async function command(request: Request) {
     return denied(400);
   }
   // Parsing can outlive the session. A second tab may also have replaced the
-  // cookie before this request began. Bind publication to the reviewed draft.
+  // cookie before this request began. Bind scoped actions to the confirmed selection.
   const current = lookup(request.headers);
   if (!current || current.fixture !== fixture) return denied();
-  if (input && typeof input === "object" && "action" in input &&
-      input.action === "vendor.catalog.publish" &&
-      (databaseMode() || request.headers.get("X-Session-Instance") !== current.instance)) return denied();
+  if (input && typeof input === "object" && "action" in input) {
+    const { action } = input;
+    if (action === "vendor.catalog.publish" && databaseMode()) return denied();
+    if ((action === "vendor.catalog.publish" || action === "supplier.factories.read") &&
+        request.headers.get("X-Session-Instance") !== sessionInstance(current)) return denied();
+  }
   const result = dashboardAction(fixture, input);
-  return result ? Response.json(result, { headers }) : denied(404);
+  if (!result) return denied(404);
+  if (!runtime.souqakGatedOrigin && !databaseMode() &&
+      "area" in result && result.area === "supplier" && "tabs" in result) {
+    const ordersPreview = process.env.SOUQAK_LOCAL_SUPPLIER_ORDERS_PREVIEW === "1";
+    const supplierUi = process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1";
+    const quoteJourney = supplierUi && process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW === "1";
+    return Response.json({
+      ...result,
+      ...(ordersPreview && { supplierOrdersPreview: true }),
+      ...(quoteJourney && { supplierQuoteJourney: true }),
+      ...(supplierUi && { supplierUiDemo: true }),
+    }, { headers });
+  }
+  return Response.json(result, { headers });
 }
 
 // Build a request-local source. Both rendering and GET run the same
@@ -223,6 +334,22 @@ export async function publicSnapshot(input: RequestHeaders): Promise<Snapshot> {
   return { ...await runtime.souqakCatalogRead(), expires: undefined };
 }
 
+export async function publicPermalinkCatalog(
+  input: RequestHeaders,
+  storefront?: Snapshot,
+) {
+  const origin = trustedOrigin();
+  // A gated preview cannot be opened in a fresh guest browser.
+  if (!origin || runtime.souqakGatedOrigin || !trustedHost(input)) return null;
+  const guest = {
+    get: (name: string) => name === "host" ? input.get("host") : null,
+  };
+  const snapshot = storefront && storefront.expires === undefined
+    ? storefront
+    : await publicSnapshot(guest);
+  return { origin, snapshot };
+}
+
 function catalogInput(request: Request) {
   if (!trustedRequest(request) || request.method !== "GET") return denied();
   const params = new URL(request.url).searchParams;
@@ -257,4 +384,27 @@ export async function catalogGet(request: Request) {
   } catch {
     return denied(503);
   }
+}
+
+function confirmedLocalConversationRecord(request: Request) {
+  if (!trustedLocalConversationPost(request)) return null;
+  const instance = request.headers.get("X-Session-Instance");
+  if (!instance || !/^[a-f0-9]{32}$/.test(instance)) return null;
+  const record = lookup(request.headers);
+  return record && sessionInstance(record) === instance ? record : null;
+}
+
+export function readLocalConversationAuthority(request: Request) {
+  const record = confirmedLocalConversationRecord(request);
+  return record ? readLocalConversationSelection(record) : null;
+}
+
+// The isolated synthetic launcher selects or revokes a scope on an already
+// confirmed dashboard session. No route accepts this assignment from a client.
+export function selectLocalConversationAuthority(
+  request: Request,
+  assignment: LocalConversationAssignment | null,
+): boolean {
+  const record = confirmedLocalConversationRecord(request);
+  return record ? selectLocalConversationScope(record, record.instance, assignment) : false;
 }

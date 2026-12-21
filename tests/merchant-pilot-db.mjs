@@ -3,6 +3,8 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { cp, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,6 +79,8 @@ test("pilot startup checks volume ownership before Compose up", () => {
 });
 
 const checkout = "2026-12-21-synthetic-checkout.sql";
+const aftercare = "2026-12-21-synthetic-order-aftercare.sql";
+const returns = "2026-12-21-synthetic-order-returns.sql";
 const manifest = root => join(root, "db", "pilot", "migrations.json");
 
 async function testNativePilot(t, prefix) {
@@ -159,13 +163,15 @@ async function testNativePilot(t, prefix) {
   sql(`SELECT lo_unlink(${largeObject})`);
   const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
   const expanded = JSON.parse(await readFile(new URL("../db/pilot/migrations.json", import.meta.url), "utf8"));
-  assert.equal(expanded.length, 19);
+  assert.equal(expanded.length, 21);
   assert.deepEqual(expanded.slice(14).map(([file, , kind]) => [file, kind]), [
     ["2026-12-20-fictional-stores.sql", "fixture"],
     ["2026-12-21-appearance-drafts.sql", undefined],
     ["2026-12-21-appearance-publish.sql", undefined],
     ["2026-12-21-supplier-order-activity.sql", undefined],
     [checkout, undefined],
+    [aftercare, undefined],
+    [returns, undefined],
   ]);
   const expectedHistory = count => expanded.slice(0, count)
     .map(([file, digest], index) => [index + 1, file, digest].join("|")).join("\n");
@@ -184,16 +190,17 @@ async function testNativePilot(t, prefix) {
     SELECT * FROM appearance_private.drafts ORDER BY merchant_id`);
   if (prefix === 0) {
     await bootstrap(runner, "--initialize");
-    assert.equal(history(), expectedHistory(19));
+    assert.equal(history(), expectedHistory(expanded.length));
     const snapshot = state();
-    for (const table of ["appearance_private.published_versions", "inventory.checkout_orders", "dashboard.activity"])
+    for (const table of ["appearance_private.published_versions", "inventory.checkout_orders", "dashboard.activity",
+      "aftercare_private.orders", "aftercare_private.return_lines", "aftercare_private.return_requests"])
       assert.equal(sql("SELECT count(*) FROM " + table), "0");
     assert.equal(sql(`SELECT polname FROM pg_policy WHERE polrelid = 'dashboard.activity'::regclass
       AND NOT polpermissive`), "supplier_order_permission");
     await bootstrap();
     await stopServer();
     await startServer();
-    assert.equal(history(), expectedHistory(19));
+    assert.equal(history(), expectedHistory(expanded.length));
     assert.equal(state(), snapshot);
     return;
   }
@@ -212,6 +219,202 @@ async function testNativePilot(t, prefix) {
     await writeFile(manifest(target), JSON.stringify(pins));
     return script;
   };
+
+
+  if (prefix === 19) {
+    await bootstrap(await stagePrefix(19), "--initialize");
+    sql(`CREATE ROLE sq_pilot_aftercare_buyer IN ROLE sq_shopper;
+      INSERT INTO souqak.identities VALUES ('aftercare-buyer', 'sq_pilot_aftercare_buyer');
+      INSERT INTO inventory.checkout_orders VALUES
+        ('aftercare-buyer', 'pilot-cedar', '00000000-0000-4000-8000-000000000001', 4,
+         '[{"slug":"pilot-cedar-cup","quantity":1}]')`);
+    const checkoutState = () => sql("TABLE inventory.checkout_orders");
+    const beforeCheckout = checkoutState();
+    await bootstrap();
+    assert.equal(history(), expectedHistory(expanded.length));
+    assert.equal(sql("SELECT count(*) FROM aftercare_private.orders"), "0");
+    assert.equal(checkoutState(), beforeCheckout);
+    for (const role of ["sq_pilot_aftercare_buyer", "sq_guest", "sq_member", "sq_publish"]) {
+      const asRole = "SET ROLE " + role + ";";
+      assert.throws(() => sql(asRole + " TABLE aftercare_private.orders"), /permission denied/);
+      assert.throws(() => sql(asRole +
+        " SELECT aftercare_private.cancel_order('aftercare-tenant', 'aftercare-buyer', 'ord_8y4m2qpx', 4, 'try')"),
+        /permission denied/);
+    }
+
+    sql(`INSERT INTO aftercare_private.orders (tenant_id, buyer_id, order_ref, revision, status) VALUES
+      ('aftercare-tenant', 'aftercare-buyer', 'ord_8y4m2qpx', 4, 'pending'),
+      ('aftercare-tenant', 'aftercare-buyer', 'ord_6kt9w3ze', 2, 'received'),
+      ('aftercare-tenant', 'aftercare-buyer', 'ord_3bv7g5jn', 1, 'received')`);
+    const aftercareState = () => sql("SELECT * FROM aftercare_private.orders ORDER BY order_ref");
+    const fixtureState = aftercareState();
+    assert.equal(sql(`BEGIN; SET LOCAL ROLE sq_pilot_owner;
+      SELECT aftercare_private.cancel_order('aftercare-tenant', 'aftercare-buyer', 'ord_8y4m2qpx', 4, 'try');
+      ROLLBACK`), "cancelled");
+    assert.equal(aftercareState(), fixtureState);
+
+    const depsPath = process.env.SOUQAK_AFTERCARE_PG_DEPS;
+    await t.test("authorized repository commits, rolls back revocation and replays after restart",
+      { skip: !depsPath && "Set SOUQAK_AFTERCARE_PG_DEPS to a directory with pg installed" }, async () => {
+        const { Pool } = createRequire(join(depsPath, "package.json"))("pg");
+        const openPool = () => new Pool({ host, port: Number(port), database: db, user: admin, password: secret,
+          options: "-c role=sq_pilot_owner", connectionTimeoutMillis: 2_000, statement_timeout: 5_000 });
+        const { createLocalShopperCancellationRepository } =
+          await import("../lib/server/local-shopper-cancellation-repository.ts");
+        const { startLocalShopperCancellationHttp } = await import("../lib/server/local-shopper-cancellation-http.ts");
+        const origin = "http://127.0.0.1:4372";
+        const request = new Request(origin + "/api/local-shopper/aftercare/cancel", {
+          method: "POST", headers: { host: "127.0.0.1:4372", origin, referer: origin + "/local-shopper/aftercare/cancel" },
+        });
+        const input = { orderRef: "ord_8y4m2qpx", expectedRevision: 4, attemptRef: "attempt-cancel" };
+        const result = { status: "cancelled", orderRef: input.orderRef, revision: 5 };
+        let accountId = "aftercare-buyer";
+        let tenantId = "aftercare-tenant";
+        let action = "shopper.aftercare.cancel.submit";
+        let checksBeforeRevocation = Infinity;
+        const deps = {
+          env: { NODE_ENV: "test", SOUQAK_LOCAL_SHOPPER: "1" },
+          now: () => 1,
+          resolveIdentity: () => ({ accountId, sessionGeneration: "session", expiresAt: 10 }),
+          resolveMembership: () => ({ accountId, tenantId, membershipId: "member", generation: "current",
+            role: "shopper", expiresAt: 10 }),
+          resolveGrant: (_membership, scope) => scope.action === action && --checksBeforeRevocation > 0
+            ? { ...scope, accountId, tenantId, membershipId: "member", sessionGeneration: "session",
+              generation: "current", revision: "grant", source: "fixture", expiresAt: 10 }
+            : null,
+        };
+        const pool = openPool();
+        const fixtureCookie = "fixture-session=" + randomBytes(32).toString("hex");
+        const httpDeps = {
+          ...deps,
+          resolveIdentity: request => request.headers.get("cookie") === fixtureCookie ? deps.resolveIdentity() : null,
+          resolveGrant: (membership, scope) => (scope.action === "shopper.aftercare.cancel.read"
+            ? scope.parent.kind === "account" && scope.parent.id === accountId
+            : scope.parent.kind === "order" && scope.parent.id === input.orderRef)
+            ? deps.resolveGrant(membership, scope) : null,
+        };
+        let http;
+        const callHttp = (method, payload, headers = {}, suffix = "") => new Promise((resolve, reject) => {
+          const req = httpRequest({
+            hostname: host, port: http.port, method, path: new URL(request.url).pathname + suffix,
+            headers: { ...Object.fromEntries(request.headers), "content-type": "application/json",
+              cookie: fixtureCookie, ...headers },
+          }, async response => {
+            try {
+              assert.equal(response.headers["cache-control"], "private, no-store");
+              const chunks = [];
+              for await (const chunk of response) chunks.push(chunk);
+              resolve([response.statusCode, JSON.parse(Buffer.concat(chunks).toString("utf8"))]);
+            } catch (error) {
+              reject(error);
+            }
+          });
+          req.on("error", reject);
+          req.end(payload === undefined ? undefined : JSON.stringify(payload));
+        });
+        const originalSwitch = process.env.SOUQAK_LOCAL_SHOPPER;
+        delete process.env.SOUQAK_LOCAL_SHOPPER;
+        t.after(() => {
+          if (originalSwitch === undefined) delete process.env.SOUQAK_LOCAL_SHOPPER;
+          else process.env.SOUQAK_LOCAL_SHOPPER = originalSwitch;
+        });
+        let committed;
+        try {
+          await assert.rejects(startLocalShopperCancellationHttp(pool, httpDeps), /disabled/);
+          const cancel = createLocalShopperCancellationRepository(pool, deps);
+          const queryTarget = new Request(request.url + "?next=/api/local-shopper/aftercare/cancel", request);
+          assert.deepEqual(await cancel(queryTarget, input), { status: "denied" });
+          const production = createLocalShopperCancellationRepository(pool, {
+            ...deps, env: { ...deps.env, NODE_ENV: "production" },
+          });
+          assert.deepEqual(await production(request, input), { status: "denied" });
+          assert.equal(aftercareState(), fixtureState);
+          for (const change of [{ expectedRevision: 3 }, { orderRef: "ord_6kt9w3ze", expectedRevision: 2 }]) {
+            assert.deepEqual(await cancel(request, { ...input, ...change }), { status: "conflict" });
+            assert.equal(aftercareState(), fixtureState);
+          }
+          accountId = "foreign-buyer";
+          assert.deepEqual(await cancel(request, input), { status: "denied" });
+          accountId = "aftercare-buyer";
+          tenantId = "foreign-tenant";
+          assert.deepEqual(await cancel(request, input), { status: "denied" });
+          tenantId = "aftercare-tenant";
+          action = "shopper.aftercare.cancel.read";
+          assert.deepEqual(await cancel(request, input), { status: "denied" });
+          action = "shopper.aftercare.cancel.submit";
+          process.env.SOUQAK_LOCAL_SHOPPER = "1";
+          await assert.rejects(startLocalShopperCancellationHttp(pool, {
+            ...httpDeps, env: { ...httpDeps.env, NODE_ENV: "production" },
+          }), /disabled/);
+          http = await startLocalShopperCancellationHttp(pool, httpDeps, { isolatedTestPort: true });
+          try {
+            const denied = [404, { error: "denied" }];
+            assert.deepEqual(await callHttp("POST", input, { cookie: "" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { origin: "http://localhost:4372" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { referer: "" }), denied);
+            assert.deepEqual(await callHttp("POST", input, { "x-forwarded-for": "127.0.0.1" }), denied);
+            assert.deepEqual(await callHttp("POST", input, {}, "?scope=other"), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, orderRef: "ord_6kt9w3ze" }), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, attemptRef: "a".repeat(3_000) }), denied);
+            assert.deepEqual(await callHttp("POST", { ...input, accountId: "foreign-buyer" }), [400, { error: "invalid" }]);
+            assert.deepEqual(await callHttp("POST", { ...input, expectedRevision: 3 }), [409, { error: "conflict" }]);
+            action = "shopper.aftercare.cancel.read";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [{ orderRef: input.orderRef, revision: 4 }] }]);
+            accountId = "foreign-buyer";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [] }]);
+            accountId = "aftercare-buyer";
+            action = "shopper.aftercare.cancel.submit";
+            checksBeforeRevocation = 3;
+            assert.deepEqual(await callHttp("POST", input), denied);
+            checksBeforeRevocation = Infinity;
+            assert.equal(aftercareState(), fixtureState);
+            assert.deepEqual(await Promise.all([callHttp("POST", input), callHttp("POST", input)]),
+              [[200, result], [200, result]]);
+            action = "shopper.aftercare.cancel.read";
+            assert.deepEqual(await callHttp("GET"), [200, { items: [] }]);
+            action = "shopper.aftercare.cancel.submit";
+          } finally {
+            await http.close();
+          }
+          committed = aftercareState();
+          assert.equal(committed, fixtureState.replace("|4|pending|", "|5|cancelled|attempt-cancel"));
+          for (const change of [{ expectedRevision: 5 }, { attemptRef: "new-attempt", expectedRevision: 5 },
+            { orderRef: "ord_6kt9w3ze", expectedRevision: 2 }]) {
+            assert.deepEqual(await cancel(request, { ...input, ...change }), { status: "conflict" });
+            assert.equal(aftercareState(), committed);
+          }
+        } finally {
+          await pool.end();
+        }
+
+        await stopServer();
+        await startServer();
+        const reopened = openPool();
+        try {
+          const cancel = createLocalShopperCancellationRepository(reopened, deps);
+          http = await startLocalShopperCancellationHttp(reopened, httpDeps, { isolatedTestPort: true });
+          try {
+            assert.deepEqual(await callHttp("POST", input), [200, result]);
+          } finally {
+            await http.close();
+          }
+          assert.equal(aftercareState(), committed);
+          assert.equal(checkoutState(), beforeCheckout);
+
+          // Race these additional synthetic rows with the same attempt and buyer.
+          sql(`INSERT INTO aftercare_private.orders (tenant_id, buyer_id, order_ref, revision, status) VALUES
+            ('aftercare-tenant', 'aftercare-buyer', 'race-a', 1, 'pending'),
+            ('aftercare-tenant', 'aftercare-buyer', 'race-b', 1, 'pending')`);
+          const race = await Promise.all(["race-a", "race-b"].map(orderRef =>
+            cancel(request, { orderRef, expectedRevision: 1, attemptRef: "race-attempt" })));
+          assert.deepEqual(race.map(outcome => outcome.status).sort(), ["cancelled", "conflict"]);
+          assert.equal(sql("SELECT count(*) FROM aftercare_private.orders WHERE cancel_attempt = 'race-attempt'"), "1");
+        } finally {
+          await reopened.end();
+        }
+      });
+    return;
+  }
 
   const initialCount = prefix === 15 ? 15 : 16;
   const initialRunner = await stagePrefix(initialCount);
@@ -410,9 +613,9 @@ async function testNativePilot(t, prefix) {
   const failedBody = tailBody.replace(/\nCOMMIT;(?=\s*$)/, "\nSELECT 1 / 0;\nCOMMIT;");
   assert.notEqual(failedBody, tailBody);
   await writeFile(tail, failedBody);
-  await writeFile(manifest(failed), JSON.stringify([
-    ...expanded.slice(0, -1), [checkout, createHash("sha256").update(failedBody).digest("hex")],
-  ]));
+  const failedDigest = createHash("sha256").update(failedBody).digest("hex");
+  await writeFile(manifest(failed), JSON.stringify(expanded.map(step =>
+    step[0] === checkout ? [checkout, failedDigest] : step)));
   await assert.rejects(bootstrap(failedRunner), /division by zero/);
   assert.equal(history(), expectedHistory(prefix));
   assert.equal(state(), before);
@@ -425,7 +628,7 @@ async function testNativePilot(t, prefix) {
   await bootstrap();
   await stopServer();
   await startServer();
-  assert.equal(history(), expectedHistory(19));
+  assert.equal(history(), expectedHistory(expanded.length));
   assert.equal(state(), before);
   assert.equal(publicationState(), savedPublication);
   if (prefix === 17) {
@@ -549,9 +752,10 @@ async function testNativePilot(t, prefix) {
 
 for (const [name, prefix] of [
   ["isolated PostgreSQL 17 bootstrap and merchant boundaries (15 to 16 to 17)", 15],
-  ["publication composition: fresh 19", 0],
-  ["publication composition: 16 to 19", 16],
-  ["publication composition: publication-first 17 to 19", 17],
+  ["publication composition: fresh schema", 0],
+  ["publication composition: from 16", 16],
+  ["publication composition: publication-first from 17", 17],
+  ["synthetic aftercare: upgrade from checkout schema", 19],
 ]) {
   test(name, { timeout: 240_000 }, t => testNativePilot(t, prefix));
 }
