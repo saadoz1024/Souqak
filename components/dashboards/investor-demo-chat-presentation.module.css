@@ -1,0 +1,123 @@
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 45px;
+  block-size: 45px;
+  overflow: hidden;
+  border-radius: 50%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.avatar[data-kind="initial"] {
+  background: #f1f3f7;
+  color: #1f242e;
+}
+
+.artwork {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.avatar[data-kind="brand"] .artwork {
+  inline-size: 40px;
+  block-size: 40px;
+  object-fit: contain;
+}
+
+@media (min-width: 1440px) {
+  .layout {
+    display: grid;
+    grid-template-areas: "list message";
+    grid-template-columns: 361px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    inline-size: min(100%, 1106px);
+  }
+
+  .messagePane,
+  .conversationList {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #f1f3f7;
+  }
+
+  .messagePane {
+    grid-area: message;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 906px;
+  }
+
+  .conversationList {
+    grid-area: list;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-block-size: 905px;
+    padding: 24px;
+  }
+
+  .search {
+    box-sizing: border-box;
+    min-block-size: 42px;
+    border: 1px solid #e9ebf0;
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-block-size: 38px;
+    box-shadow: inset 0 -1px #e9ebf0;
+  }
+
+  .tab {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    padding: 1px 0 0;
+    border: 0;
+    background: transparent;
+    color: #686e7d;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .tabCount {
+    color: #1f242e;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .tab:is([aria-pressed="true"], [aria-selected="true"]) {
+    box-shadow: inset 0 -1px #7444a4;
+    color: #7444a4;
+    font-weight: 500;
+  }
+
+  .tab:is([aria-pressed="true"], [aria-selected="true"]) .tabCount {
+    color: inherit;
+  }
+
+  .composer {
+    box-sizing: border-box;
+    margin-block-start: auto;
+    padding: 12px;
+  }
+
+  .composerField {
+    box-sizing: border-box;
+    min-block-size: 71px;
+    border: 1px solid #e9ebf0;
+    border-radius: 12px;
+    background: #fff;
+  }
+}
