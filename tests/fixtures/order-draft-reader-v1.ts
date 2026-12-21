@@ -1,25 +1,9 @@
+import type { OrderDraftV1 } from "../../lib/checkout-review/order-draft.ts";
 import type { SessionResolver } from "../../lib/server/auth.ts";
 import type { createShopperBasketReader } from "../../lib/server/shopper-basket-reader.ts";
 
 type ShopperPoolLookup = Parameters<typeof createShopperBasketReader>[2];
-type DraftLine = Readonly<{
-  productId: string;
-  slug: string;
-  quantity: number;
-  unitHalalas: number;
-  lineHalalas: number;
-}>;
-type SavedDraft = Readonly<{
-  accountId: string;
-  id: string;
-  merchantId: string;
-  currency: "SAR";
-  lines: readonly DraftLine[];
-  subtotalHalalas: number;
-  shippingHalalas: number | null;
-  taxHalalas: number | null;
-  totalHalalas: number | null;
-}>;
+type SavedDraft = Omit<OrderDraftV1, "version"> & Readonly<{ accountId: string }>;
 type Options = {
   enabled?: boolean;
   auth: SessionResolver;
@@ -33,7 +17,7 @@ type Options = {
 export function createOrderDraftReaderV1({ enabled, auth, permits, poolForAccount, readSavedDraft }: Options) {
   return { readOwn };
 
-  async function readOwn(session: string, id: string) {
+  async function readOwn(session: string, id: string): Promise<OrderDraftV1> {
     if (enabled !== true || !readSavedDraft) throw Error("Unavailable");
     const principal = auth.resolve(session);
     if (!principal?.accountId) throw Error("Denied");
@@ -55,7 +39,7 @@ export function createOrderDraftReaderV1({ enabled, auth, permits, poolForAccoun
 
     const client = await pool.connect();
     let destroy = true;
-    let result;
+    let result: OrderDraftV1;
     try {
       await client.query("BEGIN READ ONLY");
       try {
