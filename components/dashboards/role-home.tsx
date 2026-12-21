@@ -30,6 +30,7 @@ import {
 import SupplierExplore from "./supplier-explore";
 import InvestorExplore from "./investor-explore";
 import VendorHome from "./vendor-home";
+import type { VendorOverviewArtwork } from "../vendor-overview/artwork";
 import SupplierHome from "./supplier-home";
 import FactoryHome from "./factory-home";
 import InvestorHome from "./investor-home";
@@ -67,10 +68,12 @@ export function RoleHome({
   area,
   lang,
   recordLabel,
+  vendorOverviewArtwork,
 }: {
   area: DemoArea;
   lang: "ar" | "en";
   recordLabel: string;
+  vendorOverviewArtwork?: VendorOverviewArtwork;
 }) {
   const ar = lang === "ar";
   const params = useSearchParams();
@@ -258,6 +261,7 @@ export function RoleHome({
                   tab={tab}
                   status={status}
                   onTab={navigate}
+                  vendorOverviewArtwork={vendorOverviewArtwork}
                   onPeriod={(p) => navigate(tab, status, p)}
                   loadSuppliers={readSuppliers}
                   {...(area === "vendor" && tab === "products"

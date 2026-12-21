@@ -1,6 +1,9 @@
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import Workspace from "../../../../components/dashboards/workspace";
+import { readVendorOverviewArtwork } from "../../../../components/vendor-overview/artwork";
 import { localAppearanceEnabled } from "../../../../lib/dashboard-server";
+import { canViewVendorPreview } from "../../vendor/onboarding/preview";
 
 export default async function DashboardHome({
   params,
@@ -31,5 +34,16 @@ export default async function DashboardHome({
     }
     redirect("/" + area + "/home" + (query.size ? "?" + query : ""));
   }
-  return <Workspace area={area} overview appearance={area === "vendor" && localAppearanceEnabled()} />;
+  const vendorOverviewArtwork =
+    area === "vendor" && canViewVendorPreview(await headers())
+      ? await readVendorOverviewArtwork()
+      : undefined;
+  return (
+    <Workspace
+      area={area}
+      overview
+      appearance={area === "vendor" && localAppearanceEnabled()}
+      vendorOverviewArtwork={vendorOverviewArtwork}
+    />
+  );
 }

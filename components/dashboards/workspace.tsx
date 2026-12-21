@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Directory } from "./directory";
 import { RoleHome } from "./role-home";
+import type { VendorOverviewArtwork } from "../vendor-overview/artwork";
 import Vendor from "./vendor";
 import Supplier from "./supplier";
 import Investor from "./investor";
@@ -139,10 +140,12 @@ function Dashboard({
   area,
   lang,
   overview = false,
+  vendorOverviewArtwork,
 }: {
   area: keyof typeof screens;
   lang: Lang;
   overview?: boolean;
+  vendorOverviewArtwork?: VendorOverviewArtwork;
 }) {
   const status = useSyncExternalStore(
     watchSession,
@@ -180,6 +183,7 @@ function Dashboard({
             area={area}
             lang={lang}
             recordLabel={screens[area].task[lang === "ar" ? 0 : 1]}
+            vendorOverviewArtwork={vendorOverviewArtwork}
           />
         ) : (
           <View lang={lang} run={run} />
@@ -193,10 +197,12 @@ export default function Workspace({
   area,
   overview = false,
   appearance = false,
+  vendorOverviewArtwork,
 }: {
   area: Area;
   overview?: boolean;
   appearance?: boolean;
+  vendorOverviewArtwork?: VendorOverviewArtwork;
 }) {
   const [lang, setLang] = useState<Lang>("ar");
   const [compact, setCompact] = useState(false);
@@ -286,7 +292,7 @@ export default function Workspace({
             </a>
           )}
           <DashboardLanguage.Provider value={toggleLanguage}>
-            <Dashboard area={area} lang={lang} overview />
+            <Dashboard area={area} lang={lang} overview vendorOverviewArtwork={vendorOverviewArtwork} />
           </DashboardLanguage.Provider>
         </main>
       ) : selected && area !== "home" ? (

@@ -8,6 +8,10 @@ import {
 import type {
   DemoItem, DemoKpi, DemoPoint, DemoTab, DemoText, SupplierDirectory, SupplierProfile,
 } from "../../lib/demo-contract";
+import type { VendorOverviewArtwork } from "../vendor-overview/artwork";
+import { Card } from "../vendor-overview/card";
+import { Payments } from "../vendor-overview/payments";
+import overviewStyles from "../vendor-overview/overview.module.css";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
 import { selectedVendorProducts, toggleVendorProducts, type ProductSelection } from "./vendor-home-selection";
@@ -519,26 +523,61 @@ function Directory({ lang, load }: { lang: Lang; load: Loader }) {
   );
 }
 
-function Overview({ lang, data, onTab }: Pick<DashboardHomeProps, "lang" | "data" | "onTab">) {
+const compactOrder = {
+  "orders-new": ["newBadge", "newWatermark"],
+  "orders-completed": ["compact-completedBadge", "completedWatermark"],
+  "orders-processing": ["compact-progressBadge", "progressWatermark"],
+} as const;
+const compactOrderIds = Object.keys(compactOrder);
+
+function compactMetricPosition(kpi: DemoKpi) {
+  const index = compactOrderIds.indexOf(kpi.id);
+  return index === -1 ? compactOrderIds.length : index;
+}
+
+function Overview({ lang, data, onTab, artwork }:
+  Pick<DashboardHomeProps, "lang" | "data" | "onTab"> & { artwork?: VendorOverviewArtwork }) {
   const t = labels[lang];
   const orders = data.tabs.find(item => item.id === "orders");
   const latest = orders ?? data.tabs[0];
   const featured = latest ? [...latest.items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4) : [];
+  const kpis = artwork
+    ? data.kpis.toSorted((left, right) => compactMetricPosition(left) - compactMetricPosition(right))
+    : data.kpis;
   return (
     <>
-      <div className={styles.metrics}>
-        {data.kpis.map(kpi => {
+      <div className={artwork ? overviewStyles.compact : styles.metrics} data-testid="vendor-kpis">
+        {kpis.map(kpi => {
           const Glyph = kpi.unit === "halalas" ? CircleDollarSign : tabIcon(kpi.tab);
-          return (
+          const images = artwork && Object.hasOwn(compactOrder, kpi.id)
+            ? compactOrder[kpi.id as keyof typeof compactOrder]
+            : undefined;
+          const button = (
             <button key={kpi.id} type="button" data-testid={"kpi-" + kpi.id} data-tab={kpi.tab}
-              className={styles.metric} onClick={() => onTab(kpi.tab, kpi.status)}>
-              <span className={styles.symbol}><Glyph size={20} aria-hidden="true" /></span>
+              className={artwork ? overviewStyles.metric : styles.metric} onClick={() => onTab(kpi.tab, kpi.status)}>
+              {artwork && images ? (
+                <>
+                  <img className={overviewStyles.watermark} src={artwork[images[1]]} alt="" width={70} height={70} />
+                  <img className={overviewStyles.badge} src={artwork[images[0]]} alt="" width={48} height={48} />
+                </>
+              ) : (
+                <span className={artwork ? `${styles.symbol} ${overviewStyles.productIcon}` : styles.symbol}>
+                  <Glyph size={20} aria-hidden="true" />
+                </span>
+              )}
               <span>{kpi.label[lang]}</span>
               <strong>{metric(kpi, lang)}</strong>
-              <ArrowUpRight aria-hidden="true" size={17} className={styles.arrow} />
+              {!artwork && <ArrowUpRight aria-hidden="true" size={17} className={styles.arrow} />}
             </button>
           );
+          return artwork ? (
+            <Card key={kpi.id} className={overviewStyles.card}
+              data-order-metric={images ? "" : undefined} data-status={kpi.status}>
+              {button}
+            </Card>
+          ) : button;
         })}
+        {artwork && <Payments lang={lang} artwork={artwork} />}
       </div>
       <div className={styles.summary}>
         <Chart series={data.series} lang={lang} />
@@ -574,8 +613,8 @@ function Overview({ lang, data, onTab }: Pick<DashboardHomeProps, "lang" | "data
   );
 }
 
-export default function VendorHome({ lang, data, tab, status, onTab, loadSuppliers, productsRevalidating = false }:
-  DashboardHomeProps & { productsRevalidating?: boolean }) {
+export default function VendorHome({ lang, data, tab, status, onTab, loadSuppliers, productsRevalidating = false, vendorOverviewArtwork }:
+  DashboardHomeProps & { productsRevalidating?: boolean; vendorOverviewArtwork?: VendorOverviewArtwork }) {
   const t = labels[lang];
   if (data.area !== "vendor" || data.illustrative !== true) return <h1>{t.unavailable}</h1>;
   const current = data.tabs.find(item => item.id === tab);
@@ -594,7 +633,7 @@ export default function VendorHome({ lang, data, tab, status, onTab, loadSupplie
       {directory ? <Directory lang={lang} load={loadSuppliers} key={data.asOf + data.period} /> :
         current ? <Records key={current.id} lang={lang} tab={current} status={status} onTab={onTab}
           revalidating={current.id === "products" && productsRevalidating} /> :
-        tab === "home" ? <Overview lang={lang} data={data} onTab={onTab} /> : <p role="status">{t.empty}</p>}
+        tab === "home" ? <Overview lang={lang} data={data} onTab={onTab} artwork={vendorOverviewArtwork} /> : <p role="status">{t.empty}</p>}
     </div>
   );
 }
