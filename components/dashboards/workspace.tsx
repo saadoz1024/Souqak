@@ -251,13 +251,20 @@ export default function Workspace({
       </a>
       <header className="dash-bar">
         <div>
-          <a
-            className="dash-brand"
-            href="/dashboards"
-            aria-label={ar ? "سوقك · لوحات التحكم" : "Souqak dashboards"}
-          >
-            <img src="/design/logo.svg" alt="" width="115" height="40" />
-          </a>
+          {area === "factory" && overview ? (
+            <button className="dash-brand dash-brand-unavailable" type="button" disabled>
+              <img src="/design/logo.svg" alt={ar ? "سوقك" : "Souqak"} width="115" height="40" />
+              <span>{ar ? "الرابط غير متاح" : "Link unavailable"}</span>
+            </button>
+          ) : (
+            <a
+              className="dash-brand"
+              href="/dashboards"
+              aria-label={ar ? "سوقك · لوحات التحكم" : "Souqak dashboards"}
+            >
+              <img src="/design/logo.svg" alt="" width="115" height="40" />
+            </a>
+          )}
           <span className="dash-area">{title}</span>
           {compact && toggle}
           <form action="/search" role="search">
