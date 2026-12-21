@@ -12,6 +12,14 @@ import {
   type DashboardFixture,
 } from "./dashboard-policy.ts";
 
+import {
+  readLocalConversationSelection,
+  selectLocalConversationScope,
+  type LocalConversationAssignment,
+} from "./server/local-conversations-authority.ts";
+import { trustedLocalConversationPost } from "./server/local-conversations.ts";
+
+
 const draft: Entry = {
   slug: "cup",
   name: { ar: "كوب خزفي أزرق", en: "Blue ceramic mug" },
@@ -349,4 +357,27 @@ export async function catalogGet(request: Request) {
   } catch {
     return denied(503);
   }
+}
+
+function confirmedLocalConversationRecord(request: Request) {
+  if (!trustedLocalConversationPost(request)) return null;
+  const instance = request.headers.get("X-Session-Instance");
+  if (!instance || !/^[a-f0-9]{32}$/.test(instance)) return null;
+  const record = lookup(request.headers);
+  return record?.instance === instance ? record : null;
+}
+
+export function readLocalConversationAuthority(request: Request) {
+  const record = confirmedLocalConversationRecord(request);
+  return record ? readLocalConversationSelection(record) : null;
+}
+
+// The isolated synthetic launcher selects or revokes a scope on an already
+// confirmed dashboard session. No route accepts this assignment from a client.
+export function selectLocalConversationAuthority(
+  request: Request,
+  assignment: LocalConversationAssignment | null,
+): boolean {
+  const record = confirmedLocalConversationRecord(request);
+  return record ? selectLocalConversationScope(record, record.instance, assignment) : false;
 }
