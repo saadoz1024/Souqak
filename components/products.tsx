@@ -789,16 +789,23 @@ export function Detail({
             </button>
           </div>
           {specs ? (
-            <dl>
-              <dt>{ar ? "العلامة التجارية" : "Brand"}</dt>
-              <dd>
-                <bdi>{p.brand}</bdi>
-              </dd>
-              <dt>{ar ? "القسم" : "Category"}</dt>
-              <dd>{categories.find((c) => c.slug === p.category)?.[lang]}</dd>
-              <dt>{ar ? "المتجر" : "Store"}</dt>
-              <dd>{stores.find((s) => s.slug === p.store)?.[lang]}</dd>
-            </dl>
+            <>
+              <dl>
+                <dt>{ar ? "العلامة التجارية" : "Brand"}</dt>
+                <dd>
+                  <bdi>{p.brand}</bdi>
+                </dd>
+                <dt>{ar ? "القسم" : "Category"}</dt>
+                <dd>{categories.find((c) => c.slug === p.category)?.[lang]}</dd>
+                <dt>{ar ? "المتجر" : "Store"}</dt>
+                <dd>{stores.find((s) => s.slug === p.store)?.[lang]}</dd>
+              </dl>
+              <p>
+                {ar
+                  ? "لا تتوفر مواصفات تفصيلية لهذا المنتج."
+                  : "No detailed specifications are available for this product."}
+              </p>
+            </>
           ) : (
             <p>{p.description[lang]}</p>
           )}
