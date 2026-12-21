@@ -42,6 +42,7 @@ export type DemoHome = {
   tabs: DemoTab[];
   supplierQuoteJourney?: true;
   supplierOrdersPreview?: true;
+  supplierUiDemo?: true;
 };
 export type SupplierProfile = {
   id: string;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { POST } from "../app/api/local-conversations/route.ts";
 import type { ConversationsDetailResponse } from "../lib/conversations-contract.ts";
+import type { DashboardFixture } from "../lib/dashboard-policy.ts";
 import * as dashboard from "../lib/dashboard-server.ts";
 
 const origin = "http://127.0.0.1:3189";
@@ -253,4 +254,42 @@ test("actual POST handles framework loopback normalization and rejects mismatche
   nextHeaders.set("X-Forwarded-For", "192.0.2.8");
   await denied(await POST(request(nextHeaders, list, nextUrl)));
   await denied(await POST(request(nextHeaders)));
+});
+
+test("dashboard scope rotation clears the prior conversation selection in either request order", async (t) => {
+  localMode(t);
+
+  for (const conversationFirst of [true, false]) {
+    const session = await ordinarySession();
+    const previous = session.get("X-Session-Instance");
+    assert.equal(select(session, assignment), true);
+    assert.equal((await POST(request(session))).status, 200);
+
+    const cookie = session.get("Cookie");
+    assert.ok(cookie);
+    const records: Map<string, { fixture: DashboardFixture }> = Reflect.get(globalThis, "souqakLocalDashboards");
+    const record = records.get(cookie.slice(cookie.indexOf("=") + 1));
+    assert.ok(record);
+    const fixture = record.fixture;
+    const selection = fixture.selection();
+    assert.ok(selection.membership);
+    const membership = { ...selection.membership };
+    record.fixture = { ...fixture, selection: () => ({ ...selection, membership }) };
+
+    if (conversationFirst) await denied(await POST(request(session)));
+    const discovery = request(session, { action: "supplier.factories.read" }, origin + "/api/dashboard");
+    assert.equal((await dashboard.command(discovery)).status, 403);
+    if (!conversationFirst) await denied(await POST(request(session)));
+
+    const rotated = dashboard.checkSession(new Request(origin + "/api/dashboard/session", { headers: session }));
+    const current = rotated.headers.get("X-Session-Instance");
+    assert.equal(rotated.status, 204);
+    assert.ok(current);
+    assert.notEqual(current, previous);
+    session.set("X-Session-Instance", current);
+    await denied(await POST(request(session)));
+    assert.equal(dashboard.readLocalConversationAuthority(request(session)), null);
+    assert.equal(select(session, assignment), true);
+    assert.equal((await POST(request(session))).status, 200);
+  }
 });
