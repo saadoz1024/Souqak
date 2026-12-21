@@ -1,19 +1,47 @@
 import { categories, stores } from "../lib/labels";
 import type { Locale } from "../lib/catalog";
-export function Footer({
-  labels = { categories, stores },
-  lang,
-  open,
-  logo,
-  titles,
-}: {
-  labels?: { categories: typeof categories; stores: typeof stores };
-  lang: Locale;
-  open: (name: string) => void;
-  logo: React.ReactNode;
-  titles: Record<string, string>;
-}) {
+import { storefrontPages, type StorefrontPage } from "../lib/storefront-pages";
+
+type FooterProps = { lang: Locale } & (
+  | {
+      labels?: { categories: typeof categories; stores: typeof stores };
+      open: (name: string) => void;
+      logo: React.ReactNode;
+      titles: Record<string, string>;
+    }
+  | { page: StorefrontPage }
+);
+
+export function Footer(props: FooterProps) {
+  const { lang } = props;
   const ar = lang === "ar";
+  const currentPage = "page" in props ? props.page : undefined;
+  const policyLinks = (
+    <nav
+      className="footerPolicies"
+      aria-label={ar ? "معلومات عن سوقك" : "Souqak information"}
+    >
+      {Object.entries(storefrontPages).map(([page, title]) => (
+        <a
+          key={page}
+          href={"/" + page}
+          aria-current={page === currentPage ? "page" : undefined}
+        >
+          {title[lang]}
+        </a>
+      ))}
+    </nav>
+  );
+
+  if ("page" in props) {
+    return (
+      <footer className="policyFooter">
+        <div className="wrap">{policyLinks}</div>
+      </footer>
+    );
+  }
+
+  const { labels = { categories, stores }, logo, open, titles } = props;
   return (
     <footer>
       <div className="wrap">
@@ -54,7 +82,8 @@ export function Footer({
           )}
           <section>
             <h2>{ar ? "معلومات عنا" : "About Souqak"}</h2>
-            {["about", "membership", "contact", "codes"].map((k) => (
+            {policyLinks}
+            {["membership", "contact", "codes"].map((k) => (
               <button key={k} onClick={() => open(k)}>
                 {titles[k]}
               </button>

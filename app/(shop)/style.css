@@ -1910,3 +1910,34 @@ footer .wrap {
   font-weight: 550;
   text-underline-offset: 4px;
 }
+
+.footerPolicies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.footerLinks .footerPolicies {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.footerPolicies a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.policyFooter {
+  background: var(--dark);
+  color: white;
+  margin: 0;
+  border-radius: 0;
+  padding-block: 14px;
+}
+
+.policyFooter a:is(:hover, :active, [aria-current="page"]) {
+  color: var(--light);
+}
