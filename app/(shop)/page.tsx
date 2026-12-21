@@ -3,6 +3,8 @@ import { publicPermalinkCatalog, publicSnapshot } from "../../lib/dashboard-serv
 import { priceRange } from "../../lib/filters";
 import { LocalCatalog } from "../../components/local-catalog";
 import { Storefront } from "../../components/storefront";
+import { GuestCheckoutPreviewPermission } from "../../components/guest-checkout-preview/guest-checkout-preview";
+import { guestCheckoutPreviewAllowed } from "../../lib/server/guest-checkout-preview";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +43,18 @@ export default async function Home({
       : undefined;
   const local = process.env.SOUQAK_LOCAL_CATALOG === "local";
   const shop = (
-    <Storefront
-      local={local}
-      revision={snapshot.revision}
-      expires={snapshot.expires}
-      initialLocale={locale}
-      products={items}
-      initialList={selection?.items}
-      shareOrigin={permalink?.origin}
-      shareableSlugs={shareableSlugs}
-    />
+    <GuestCheckoutPreviewPermission allowed={guestCheckoutPreviewAllowed(input)}>
+      <Storefront
+        local={local}
+        revision={snapshot.revision}
+        expires={snapshot.expires}
+        initialLocale={locale}
+        products={items}
+        initialList={selection?.items}
+        shareOrigin={permalink?.origin}
+        shareableSlugs={shareableSlugs}
+      />
+    </GuestCheckoutPreviewPermission>
   );
   if (!local) return shop;
   return (
