@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Plus, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Package, Plus, Search } from "lucide-react";
 import styles from "./supplier-quote-frames.module.css";
 
 const labels = {
@@ -12,9 +12,10 @@ const labels = {
     termsHint: "حدد شروط العرض والمعلومات الأساسية", next: "التالي", back: "العودة", cancel: "إلغاء",
     send: "إرسال العرض للتاجر", draft: "حفظ كمسودة", unavailable: "الإرسال والحفظ غير متاحين في المعاينة.",
     review: "مراجعة عرض السعر", reviewed: "عرض السعر جاهز للمراجعة", unsent: "هذه معاينة تجريبية. لم يُحفظ العرض أو يُرسل إلى التاجر.",
-    addProduct: "إضافة منتج جديد", productHint: "ابحث عن منتج وأضفه إلى عرض السعر",
+    addProduct: "إضافة منتج جديد",
+    categoryUnavailable: "تعرض هذه المعاينة المنتجات المخصصة للعرض. استخدم الإغلاق لتجاهل التغييرات غير المطبقة.",
     searchProduct: "ابحث باسم المنتج أو رمز المنتج", noProducts: "لا توجد منتجات مطابقة.",
-    added: "تمت الإضافة", add: "إضافة", apply: "إضافة المنتجات المحددة", selected: "المنتجات المحددة",
+    apply: "إضافة المنتجات المحددة", selected: "المنتجات المحددة",
     sku: "رمز المنتج", categories: "التصنيفات", all: "الكل",
   },
   en: {
@@ -24,9 +25,10 @@ const labels = {
     termsHint: "Enter quote terms and basic information", next: "Next", back: "Back", cancel: "Cancel",
     send: "Send quote to merchant", draft: "Save as draft", unavailable: "Sending and saving are unavailable in this preview.",
     review: "Review quote", reviewed: "Quote ready for review", unsent: "This is a sample preview. The quote hasn’t been saved or sent to the merchant.",
-    addProduct: "Add a product", productHint: "Find a product to add to the quote",
+    addProduct: "Add a product",
+    categoryUnavailable: "This preview shows the assigned products. Use Close to discard unapplied changes.",
     searchProduct: "Search by product name or SKU", noProducts: "No matching products.",
-    added: "Added", add: "Add", apply: "Add selected products", selected: "Selected products",
+    apply: "Add selected products", selected: "Selected products",
     sku: "SKU", categories: "Categories", all: "All",
   },
 } as const;
@@ -166,34 +168,37 @@ export function SupplierQuoteProductPicker({ lang, products, selectedIds, onTogg
   const term = normalize(query);
   const matches = products.filter(product => [product.name, product.sku].some(value => value && normalize(value).includes(term)));
   const count = products.filter(product => selectedIds.includes(product.id)).length;
+  const availability = useId();
 
   return (
     <div className={`${styles.frame} ${styles.productPicker}`} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"} data-frame="S007">
-      <header className={styles.heading}>
-        <h3>{text.addProduct}</h3>
-        <p>{text.productHint}</p>
-      </header>
       <div className={styles.productFilters}>
         <SearchField label={text.searchProduct} value={query} onChange={setQuery} />
-        <p className={styles.categories}>{text.categories} <strong>{text.all}</strong></p>
+        <button type="button" className={styles.categories} aria-describedby={availability} disabled>
+          <span>{text.categories} <strong>{text.all}</strong></span>
+          <ChevronDown aria-hidden="true" size={16} />
+        </button>
       </div>
       {matches.length === 0 ? <p role="status">{text.noProducts}</p> : (
         <ul className={styles.productGrid}>
           {matches.map(product => {
             const selected = selectedIds.includes(product.id);
             return (
-              <li key={product.id} className={styles.productCard}>
-                {product.artworkSrc && <img className={styles.productArt} src={product.artworkSrc} alt="" />}
+              <li key={product.id} className={styles.productCard} data-selected={selected}>
+                <div className={styles.productMedia}>
+                  {product.artworkSrc
+                    ? <img className={styles.productArt} src={product.artworkSrc} alt="" />
+                    : <Package className={styles.productPlaceholder} aria-hidden="true" size={40} />}
+                  <button type="button" className={styles.productToggle} aria-pressed={selected}
+                    aria-label={product.name} disabled={!onToggle} onClick={() => onToggle?.(product.id)}>
+                    {selected && <Check aria-hidden="true" size={16} />}
+                  </button>
+                </div>
                 <div className={styles.productInfo}>
                   <h4><bdi>{product.name}</bdi></h4>
                   {product.sku && <p>{text.sku} <bdi>{product.sku}</bdi></p>}
                   {product.price && <strong><bdi>{product.price}</bdi></strong>}
                   {product.stock && <p><bdi>{product.stock}</bdi></p>}
-                  <button type="button" className={styles.secondary} aria-pressed={selected}
-                    aria-label={`${text.add} · ${product.name}`} disabled={!onToggle} onClick={() => onToggle?.(product.id)}>
-                    {selected ? <Check aria-hidden="true" size={18} /> : <Plus aria-hidden="true" size={18} />}
-                    {selected ? text.added : text.add}
-                  </button>
                 </div>
               </li>
             );
@@ -201,8 +206,12 @@ export function SupplierQuoteProductPicker({ lang, products, selectedIds, onTogg
         </ul>
       )}
       <footer className={styles.productFooter}>
+        <p id={availability} className={styles.unavailable}>{text.categoryUnavailable}</p>
         <p role="status">{text.selected} <bdi>{count.toLocaleString(lang === "ar" ? "ar-SA" : "en-SA")}</bdi></p>
-        {onApply && <button type="button" className={styles.primary} disabled={!count} onClick={onApply}>{text.apply}</button>}
+        <div className={styles.productActions}>
+          {onApply && <button type="button" className={styles.primary} disabled={!count} onClick={onApply}>{text.apply}</button>}
+          <button type="button" className={styles.secondary} aria-describedby={availability} disabled>{text.cancel}</button>
+        </div>
       </footer>
     </div>
   );
