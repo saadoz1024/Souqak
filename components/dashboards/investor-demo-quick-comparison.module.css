@@ -1,0 +1,36 @@
+﻿.screen {
+  display: grid;
+  gap: 16px;
+}
+
+.screen h1 { font-size: 1.5rem; }
+.screen h2 { font-size: 1rem; }
+.screen header p, .unavailable small { color: var(--muted); }
+
+.panel {
+  min-inline-size: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+
+.panel table { margin-block: 12px; }
+
+.unavailable {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.screen .unavailable button:disabled {
+  min-block-size: 44px;
+  background: #f8f6fb;
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .panel { padding: 12px; }
+}
