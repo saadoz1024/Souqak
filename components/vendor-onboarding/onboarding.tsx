@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Artwork } from "./artwork";
+import { stepArtworkNames, type Artwork } from "./artwork";
 import styles from "./onboarding.module.css";
 
 type Stage = "entry" | "account" | "details";
+type RegistrationStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 const accountTypes = [
   ["customer", "سجل كعميل", "تسوق، تتبع الطلبات، واحصل على توصيات."],
@@ -65,6 +66,38 @@ function CenteredIntro({
       </h1>
       <p>{description}</p>
     </div>
+  );
+}
+
+function OnboardingHeader({
+  artwork,
+  step,
+}: {
+  artwork: Artwork;
+  step: RegistrationStep | null;
+}) {
+  return (
+    <>
+      <header className={styles.header}>
+        <PaintedButton src={artwork.language} label="الإنجليزية" />
+        {step !== null && (
+          <Paint
+            src={artwork[stepArtworkNames[step - 1]]}
+            alt={`الخطوة ${step} من 7`}
+            className={styles.step}
+          />
+        )}
+        <Paint src={artwork.logo} alt="سوقك" className={styles.logo} />
+      </header>
+      {step !== null && (
+        <progress
+          className={styles.progress}
+          value={step}
+          max={7}
+          aria-label="مراحل التسجيل"
+        />
+      )}
+    </>
   );
 }
 
@@ -171,20 +204,7 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
   const choosingAccount = stage === "account";
   return (
     <main lang="ar" dir="rtl" className={styles.walkthrough}>
-      <header className={styles.header}>
-        <PaintedButton src={artwork.language} label="الإنجليزية" />
-        <Paint
-          src={choosingAccount ? artwork.stepOne : artwork.stepTwo}
-          alt={choosingAccount ? "الخطوة 1 من 7" : "الخطوة 2 من 7"}
-        />
-        <Paint src={artwork.logo} alt="سوقك" className={styles.logo} />
-      </header>
-      <progress
-        className={styles.progress}
-        value={choosingAccount ? 1 : 2}
-        max={7}
-        aria-label="مراحل التسجيل"
-      />
+      <OnboardingHeader artwork={artwork} step={choosingAccount ? 1 : 2} />
       {choosingAccount ? (
         <section className={styles.account}>
           <CenteredIntro

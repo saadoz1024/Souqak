@@ -132,7 +132,14 @@
 }
 
 .header > .logo {
+  grid-column: 3;
   justify-self: end;
+}
+
+@media (min-width: 681px) {
+  .header > .step {
+    transform: translateX(19.833px);
+  }
 }
 
 .progress {

@@ -1,3 +1,13 @@
+export const stepArtworkNames = [
+  "stepOne",
+  "stepTwo",
+  "stepThree",
+  "stepFour",
+  "stepFive",
+  "stepSix",
+  "stepSeven",
+] as const;
+
 export const artworkNames = [
   "entryPhotos",
   "entryBadge",
@@ -13,8 +23,7 @@ export const artworkNames = [
   "createAccount",
   "logo",
   "language",
-  "stepOne",
-  "stepTwo",
+  ...stepArtworkNames,
   "accountTitle",
   "accountDescription",
   "customer",
