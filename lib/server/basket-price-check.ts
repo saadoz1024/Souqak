@@ -1,8 +1,9 @@
 import type { SessionResolver } from "./auth.ts";
+import { createShopperReadTransaction, type ShopperPoolResolver } from "./shopper-read-transaction.ts";
 
 type Query = (sql: string, params: unknown[]) => Promise<readonly unknown[]>;
 type Transaction = <T>(account: string, work: (query: Query) => Promise<T>) => Promise<T>;
-type Permit = (account: string, permission: "shopper.basket.own") => boolean;
+type Permit = (account: string, permission: "shopper.basket.own", merchantId?: string) => boolean;
 
 class PriceCheckError extends Error {}
 
@@ -37,6 +38,7 @@ const snapshotSql = `
   FROM (SELECT souqak.shopper_id() AS shopper_id) actor
   LEFT JOIN souqak.shopper_baskets b ON b.account_id = actor.shopper_id
   LEFT JOIN souqak.shopper_items i ON i.account_id = b.account_id AND i.quantity IS NOT NULL
+    AND ($2::text IS NULL OR i.merchant_id = $2)
   LEFT JOIN souqak.shopper_catalog c ON c.slug = i.slug
   LEFT JOIN souqak.shopper_basket_availability() a ON a.slug = i.slug
   WHERE actor.shopper_id = $1 ORDER BY i.slug COLLATE "C"`;
@@ -130,7 +132,9 @@ function calculate(
 
 // Server composition only. Bind the transaction to the account's dedicated
 // session_user and resolve it after COMMIT, as with createShopperBasket.
-export function createBasketPriceCheck(auth: SessionResolver, permits: Permit, transaction: Transaction) {
+export function createBasketPriceCheck(
+  auth: SessionResolver, permits: Permit, transaction: Transaction, merchantId?: string,
+) {
   async function check(
     session: string, expectedRevision: string, previous: readonly PreviousBasketPrice[] = [],
   ): Promise<BasketPriceResult> {
@@ -140,16 +144,17 @@ export function createBasketPriceCheck(auth: SessionResolver, permits: Permit, t
     function authorize() {
       const current = auth.resolve(session);
       if (current?.accountId !== accountId || current.expiresAt !== expiresAt
-        || permits(accountId, "shopper.basket.own") !== true) throw new PriceCheckError("Denied");
+        || permits(accountId, "shopper.basket.own", merchantId) !== true) throw new PriceCheckError("Denied");
     }
     authorize();
-    if (!revision(expectedRevision) || !Array.isArray(previous)) throw Error("Invalid");
+    if (!revision(expectedRevision) || !Array.isArray(previous)
+      || (merchantId !== undefined && !identifier(merchantId))) throw Error("Invalid");
     // Earlier prices can mark a difference for the same listing only.
     const prices = comparisonPrices(previous);
     try {
       const result = await transaction(accountId, async query => {
         authorize();
-        const rows = await query(snapshotSql, [accountId]);
+        const rows = await query(snapshotSql, [accountId, merchantId ?? null]);
         authorize();
         return calculate(rows, accountId, expectedRevision, prices);
       });
@@ -161,4 +166,20 @@ export function createBasketPriceCheck(auth: SessionResolver, permits: Permit, t
     }
   }
   return { check };
+}
+
+// Opt-in server composition. Each pool must connect as the shopper's own login.
+export function createNativeBasketPriceCheck(
+  auth: SessionResolver, permits: Permit, poolForAccount: ShopperPoolResolver, merchantId?: string,
+) {
+  const transaction = createShopperReadTransaction(poolForAccount);
+  return createBasketPriceCheck(auth, permits, (account, work) =>
+    transaction(account, async query => {
+      const [binding] = await query(
+        "SELECT current_user = session_user AND souqak.shopper_id() = $1 AS bound",
+        [account],
+      );
+      if (binding?.bound !== true) throw new PriceCheckError("Denied");
+      return work(query);
+    }), merchantId);
 }
