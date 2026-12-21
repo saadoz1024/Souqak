@@ -13,6 +13,7 @@ type DemoProps = {
   lang: InvestorDemoLanguage;
   view: InvestorDemoView;
   chatBrand?: string;
+  chatSession?: string;
   watchlist: boolean;
   initialPeriod: DemoPeriod;
 };
@@ -91,7 +92,7 @@ function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
   return view === "comparison" ? <InvestorDemoComparison {...props} /> : <InvestorDemoAnalytics {...props} />;
 }
 
-export function InvestorDemoContent({ lang, view, chatBrand, watchlist, initialPeriod }: DemoProps) {
+export function InvestorDemoContent({ lang, view, chatBrand, chatSession, watchlist, initialPeriod }: DemoProps) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const previous = { lang: root.lang, dir: root.dir };
@@ -107,7 +108,9 @@ export function InvestorDemoContent({ lang, view, chatBrand, watchlist, initialP
   switch (view) {
     case "portfolio": return <InvestorDemoPortfolio lang={lang} hrefFor={hrefFor} />;
     case "directory": return <InvestorDemoDirectory lang={lang} hrefFor={hrefFor} />;
-    case "chat": return <InvestorDemoChat lang={lang} brandArtwork={chatBrand} />;
+    case "chat": return chatSession
+      ? <InvestorDemoChat key={chatSession} lang={lang} brandArtwork={chatBrand} session={chatSession} />
+      : null;
     case "comparison": return <InvestorDemoComparison lang={lang} hrefFor={hrefFor} />;
     case "analytics": return <InvestorDemoAnalytics lang={lang} hrefFor={hrefFor} />;
   }

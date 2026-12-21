@@ -11,6 +11,67 @@ test.beforeEach(async ({ page, baseURL }) => {
   expect(session.status()).toBe(204);
 });
 
+if (demo) {
+  for (const lang of ["en", "ar"] as const) {
+    test(`Investor chat previews search and the selected frame in ${lang}`, async ({ page }, info) => {
+      const ar = lang === "ar";
+      const url = "/investor/demo/chat?lang=" + lang;
+      await page.goto(url);
+      const loom = page.getByRole("button", { name: ar ? /متجر النول التجريبي/ : /Loom Demo Store/ });
+      const paper = page.getByRole("button", { name: ar ? /متجر الورق التجريبي/ : /Paper Demo Store/ });
+      const search = page.getByRole("searchbox");
+      await search.fill("no-match-fixture");
+      await expect(page.getByRole("status")).toHaveText(ar ? "لا توجد دردشات مطابقة" : "No matching conversations");
+      await search.fill(ar ? "الورق" : "Paper");
+      await expect(loom).toHaveCount(0);
+      await expect(paper).toContainText("2");
+      await search.fill("");
+      await loom.focus();
+      await page.keyboard.press("Enter");
+      const composer = page.getByRole("textbox", { name: ar ? "اكتب رسالتك…" : "Write your message…" });
+      await expect(composer).toBeVisible();
+      await expect(composer).toHaveAttribute("readonly", "");
+      await expect(page.getByRole("button", { name: ar ? "إرسال" : "Send", exact: true })).toBeDisabled();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        await page.evaluate(() => innerWidth),
+      );
+      await page.screenshot({ path: info.outputPath(`investor-chat-${lang}.png`) });
+      if (info.project.name === "phone") {
+        const back = page.getByRole("button", { name: ar ? "العودة إلى الدردشات" : "Back to conversations" });
+        await expect(back).toBeFocused();
+        await back.press("Enter");
+        await expect(loom).toBeFocused();
+      }
+      await paper.click();
+      await expect(page.getByText(ar ? "يتوفر ملخص هذه الدردشة فقط." : "Only the summary is available for this conversation.")).toBeVisible();
+      await expect(composer).toHaveCount(0);
+    });
+  }
+
+  test("Investor chat clears the selected conversation when its session is lost", async ({ page, browser, baseURL }) => {
+    const url = "/investor/demo/chat?lang=en";
+    const sessionUrl = "/api/local-investor/chat-session";
+    const guest = await browser.newContext({ baseURL });
+    try {
+      expect((await guest.request.get(url)).status()).toBe(404);
+      expect((await guest.request.get(sessionUrl)).status()).toBe(403);
+    } finally {
+      await guest.close();
+    }
+    await page.goto(url);
+    const loom = page.getByRole("button", { name: /Loom Demo Store/ });
+    await loom.click();
+    await expect(page.getByRole("textbox", { name: "Write your message…" })).toBeVisible();
+    await page.context().clearCookies();
+    const denied = page.waitForResponse(response => response.url().endsWith(sessionUrl) && response.status() === 403);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    expect((await denied).headers()["cache-control"]).toBe("no-store");
+    await expect(page.getByRole("status")).toHaveText("You can’t view conversations.");
+    await expect(loom).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Write your message…" })).toHaveCount(0);
+  });
+}
+
 if (demo && !watchlist) {
   test("Investor demo Back restores the previous Directory search and category", async ({ page }) => {
     await page.goto(directory);

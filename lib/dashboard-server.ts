@@ -112,7 +112,7 @@ export function localAppearanceWriteSession(request: Request) {
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
-function localInvestorDemoFixture(input: RequestHeaders) {
+function localInvestorDemoRecord(input: RequestHeaders) {
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
   if (!port || Number(port) < 1024 || Number(port) > 65535 ||
@@ -132,13 +132,23 @@ function localInvestorDemoFixture(input: RequestHeaders) {
     return header !== null && header !== value;
     })) return null;
 
-  return lookup(input)?.fixture;
+  return lookup(input);
 }
 
 export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
-  const fixture = localInvestorDemoFixture(input);
+  const fixture = localInvestorDemoRecord(input)?.fixture;
   return !!fixture?.action({ action: "investor.home.read" }) &&
     (!needsComparison || !!fixture.action({ action: "investor.compare.read" }));
+}
+
+export function localInvestorDemoChatSession(input: RequestHeaders) {
+  const record = localInvestorDemoRecord(input);
+  return record?.fixture.action({ action: "investor.home.read" }) ? record : null;
+}
+
+export function checkLocalInvestorDemoChatSession(request: Request) {
+  if (request.method !== "GET" || new URL(request.url).search) return denied(404);
+  return lifetimeResponse(localInvestorDemoChatSession(request.headers));
 }
 
 export function localInvestorDemoWatchlistEnabled() {
@@ -147,7 +157,7 @@ export function localInvestorDemoWatchlistEnabled() {
 
 export function readLocalInvestorDemoWatchlist(request: Request) {
   if (request.method !== "GET" || !localInvestorDemoWatchlistEnabled()) return denied(404);
-  const fixture = localInvestorDemoFixture(request.headers);
+  const fixture = localInvestorDemoRecord(request.headers)?.fixture;
   if (!fixture) return denied(404);
   const query = new URL(request.url).searchParams;
   const period = query.get("period");

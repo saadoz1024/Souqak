@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeft, ArrowRight, Link2, MoreHorizontal, Plus, Search, Send, Smile } from "lucide-react";
 import { InvestorDemoChatAvatar, investorDemoChatSourceClasses as source } from "./investor-demo-chat-presentation";
 import type { InvestorDemoLanguage } from "./investor-demo-shell";
@@ -14,6 +15,9 @@ const text = {
   ar: {
     title: "الدردشات", list: "قائمة الدردشات", detail: "تفاصيل الدردشة", search: "بحث…", all: "الكل", unread: "غير مقروء",
     favorites: "المفضلة", empty: "لا توجد دردشات مطابقة", choose: "اختر دردشة لقراءتها",
+    summaryOnly: "يتوفر ملخص هذه الدردشة فقط.",
+    checking: "جارٍ التحقق من إمكانية عرض الدردشات…", denied: "لا يمكنك عرض الدردشات.",
+    failed: "تعذّر التحقق من إمكانية عرض الدردشات.", retry: "إعادة المحاولة",
     back: "العودة إلى الدردشات", online: "متصل الآن", typing: "جارٍ الكتابة…", composer: "اكتب رسالتك…",
     disabled: "إرسال الرسائل غير متاح في العرض التجريبي.", send: "إرسال", attach: "إرفاق رابط",
     add: "إضافة مرفق", emoji: "الرموز التعبيرية", more: "خيارات الدردشة",
@@ -22,6 +26,9 @@ const text = {
   en: {
     title: "Chats", list: "Conversations", detail: "Conversation details", search: "Search…", all: "All", unread: "Unread",
     favorites: "Favorites", empty: "No matching conversations", choose: "Select a conversation to read it",
+    summaryOnly: "Only the summary is available for this conversation.",
+    checking: "Checking access to conversations…", denied: "You can’t view conversations.",
+    failed: "Couldn’t check access to conversations.", retry: "Retry",
     back: "Back to conversations", online: "Online now", typing: "Typing…", composer: "Write your message…",
     disabled: "Messaging is unavailable in this demo.", send: "Send", attach: "Attach link",
     add: "Add attachment", emoji: "Emoji", more: "Conversation options",
@@ -60,7 +67,98 @@ const selectedMessages = [
   { side: "store", time: "10:33", body: threads[0].summary },
 ] as const;
 
-export function InvestorDemoChat({ lang, brandArtwork }: { lang: InvestorDemoLanguage; brandArtwork?: string }) {
+type ChatProps = { lang: InvestorDemoLanguage; brandArtwork?: string };
+type Access = "loading" | "ready" | "checking" | "denied" | "failed";
+
+export function InvestorDemoChat({ lang, brandArtwork, session }: ChatProps & { session: string }) {
+  const copy = text[lang];
+  const [access, setAccess] = useState<Access>("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  useLayoutEffect(() => {
+    let pending: AbortController | undefined;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    let deadline = Infinity;
+    let denied = false;
+    function revoke() {
+      denied = true;
+      pending?.abort();
+      window.clearTimeout(expiry);
+      setAccess("denied");
+    }
+    async function check() {
+      if (denied) return;
+      pending?.abort();
+      const request = new AbortController();
+      pending = request;
+      const started = Date.now();
+      try {
+        const response = await fetch("/api/local-investor/chat-session", {
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+        });
+        if (request.signal.aborted) return;
+        if (response.status !== 204 && response.status !== 403 && response.status !== 404) {
+          setAccess("failed");
+          return;
+        }
+        const remaining = Number(response.headers.get("X-Session-Remaining-Ms"));
+        if (response.status !== 204 || response.headers.get("X-Session-Instance") !== session ||
+            !Number.isSafeInteger(remaining) || remaining <= 0 || remaining > 4 * 60 * 60 * 1000) {
+          revoke();
+          return;
+        }
+        deadline = Math.min(deadline, started + remaining);
+        const timeLeft = deadline - Date.now();
+        if (timeLeft <= 0) {
+          revoke();
+          return;
+        }
+        window.clearTimeout(expiry);
+        expiry = setTimeout(revoke, timeLeft);
+        setAccess("ready");
+      } catch {
+        if (!request.signal.aborted) setAccess("failed");
+      }
+    }
+    function refresh() {
+      if (document.hidden || denied) return;
+      flushSync(() => setAccess(current => current === "ready" ? "checking" : current));
+      void check();
+    }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) refresh();
+    }
+    void check();
+    const poll = window.setInterval(() => { if (!document.hidden) void check(); }, 60_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", restore);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      pending?.abort();
+      window.clearTimeout(expiry);
+      window.clearInterval(poll);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", restore);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [attempt, session]);
+
+  return <>
+    {access !== "ready" && <p role="status">{access === "denied" ? copy.denied
+      : access === "failed" ? copy.failed : copy.checking}</p>}
+    {access === "failed" && <button type="button" onClick={() => {
+      setAccess("loading");
+      setAttempt(value => value + 1);
+    }}>{copy.retry}</button>}
+    {(access === "ready" || access === "checking") && <div hidden={access === "checking"}>
+      <InvestorDemoChatPreview lang={lang} brandArtwork={brandArtwork} />
+    </div>}
+  </>;
+}
+
+function InvestorDemoChatPreview({ lang, brandArtwork }: ChatProps) {
   const copy = text[lang];
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -80,7 +178,6 @@ export function InvestorDemoChat({ lang, brandArtwork }: { lang: InvestorDemoLan
     `${thread.name[lang]} ${thread.summary[lang]}`.toLocaleLowerCase(lang).includes(queryValue));
   const active = results.find(thread => thread.id === selectedId);
   const fullThread = active?.id === threads[0].id;
-  const messages = fullThread ? selectedMessages : active ? [{ side: "store", time: "10:33", body: active.summary }] : [];
   const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
 
   return (
@@ -137,17 +234,17 @@ export function InvestorDemoChat({ lang, brandArtwork }: { lang: InvestorDemoLan
                 </span>
                 <button type="button" disabled aria-label={copy.more} title={copy.disabled}><MoreHorizontal size={22} aria-hidden="true" /></button>
               </header>
-              <ol className={styles.messages}>
-                {messages.map(message => (
+              {fullThread ? <ol className={styles.messages}>
+                {selectedMessages.map(message => (
                   <li className={styles.message} data-side={message.side} key={message.time}>
                     <InvestorDemoChatAvatar kind={message.side === "store" ? "brand" : "participant"}
                       artwork={message.side === "store" ? brandArtwork : undefined} />
                     <div><p>{message.body[lang]}</p><time dateTime={message.time} dir="ltr">{message.time}</time></div>
                   </li>
                 ))}
-                {fullThread && <li className={styles.typing}>{copy.typing}</li>}
-              </ol>
-              <div className={source.composer} aria-describedby="investor-demo-chat-disabled">
+                <li className={styles.typing}>{copy.typing}</li>
+              </ol> : <p className={styles.choose}>{copy.summaryOnly}</p>}
+              {fullThread && <><div className={source.composer} aria-describedby="investor-demo-chat-disabled">
                 <div className={`${styles.composer} ${source.composerField}`}>
                   <button type="button" disabled aria-label={copy.emoji}><Smile size={19} aria-hidden="true" /></button>
                   <button type="button" disabled aria-label={copy.attach}><Link2 size={19} aria-hidden="true" /></button>
@@ -156,7 +253,7 @@ export function InvestorDemoChat({ lang, brandArtwork }: { lang: InvestorDemoLan
                   <button type="button" disabled aria-label={copy.send}><Send size={19} aria-hidden="true" /></button>
                 </div>
               </div>
-              <p className={styles.disabled} id="investor-demo-chat-disabled">{copy.disabled}</p>
+              <p className={styles.disabled} id="investor-demo-chat-disabled">{copy.disabled}</p></>}
             </>
           ) : <p className={styles.choose}>{copy.choose}</p>}
         </section>
