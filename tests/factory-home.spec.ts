@@ -29,6 +29,12 @@ for (const lang of ["ar", "en"] as const) {
     await expect(home.getByRole("heading", { level: 1 })).toHaveText(requests);
     await capture("requests");
     const bags = home.getByTestId("row-request-bags");
+    const specificationsRead = (id: string) => page.waitForResponse(response => {
+      if (new URL(response.url()).pathname !== "/api/dashboard") return false;
+      const input = response.request().postDataJSON();
+      return input?.action === "factory.request.specifications.read" && input.id === id;
+    });
+    const bagsRead = specificationsRead("request-bags");
     await bags.press("Enter");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveCSS("direction", direction);
@@ -37,6 +43,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(specs.locator("dt")).toHaveCount(5);
     await expect(specs.getByText(lang === "ar" ? "قماش قطني منسوج" : "Woven cotton")).toBeVisible();
     await expect(specs.locator("time")).toHaveAttribute("datetime", "2026-12-10");
+    expect((await bagsRead).headers()["cache-control"]).toBe("no-store");
     expect(await page.evaluate(() => {
       const panel = document.querySelector("dialog");
       return document.documentElement.scrollWidth <= innerWidth && panel?.scrollWidth === panel?.clientWidth;
@@ -45,8 +52,12 @@ for (const lang of ["ar", "en"] as const) {
     await page.keyboard.press("Escape");
     await expect(bags).toBeFocused();
 
+    const ceramicRead = specificationsRead("r1");
     await home.getByTestId("row-r1").press("Enter");
     await expect(dialog).toBeVisible();
+    expect(await (await ceramicRead).json()).toEqual({
+      requestId: "r1", date: "2026-12-13", factorySpecifications: null,
+    });
     await expect(dialog.locator("section")).toHaveCount(0);
     await expect(dialog.locator('a[href="/factory"]')).toBeVisible();
     await page.goBack();
@@ -55,6 +66,65 @@ for (const lang of ["ar", "en"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("factory discards specifications from a closed request even when its read finishes late", async ({ page }) => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const sent = Promise.withResolvers<void>();
+  await page.route("**/api/dashboard", async route => {
+    const input = route.request().postDataJSON();
+    if (input?.action !== "factory.request.specifications.read" || input.id !== "request-bags") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    started.resolve();
+    await release.promise;
+    try {
+      await route.fulfill({ response });
+    } finally {
+      sent.resolve();
+    }
+  });
+  // Deliver the held response even when the drawer aborts its own request.
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (url, options) => {
+      if (url === "/api/dashboard" && typeof options?.body === "string") {
+        const command = JSON.parse(options.body);
+        if (command.action === "factory.request.specifications.read" && command.id === "request-bags") {
+          const response = fetch(url, { ...options, signal: undefined });
+          void response.then(() => {
+            document.documentElement.dataset.lateSpecificationsReceived = "true";
+          }, () => {});
+          return response;
+        }
+      }
+      return fetch(url, options);
+    };
+  });
+  await visit(page, "requests");
+  const home = page.getByTestId("factory-home");
+  const bags = home.getByTestId("row-request-bags");
+  const ceramic = home.getByTestId("row-r1");
+  const dialog = page.getByRole("dialog");
+  await bags.press("Enter");
+  try {
+    await started.promise;
+    await expect(dialog.locator("section")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(bags).toBeFocused();
+    await ceramic.press("Enter");
+    await expect(dialog.getByText("r1", { exact: true })).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  await sent.promise;
+  await expect(page.locator("html")).toHaveAttribute("data-late-specifications-received", "true");
+  await expect(dialog.getByText("r1", { exact: true })).toBeVisible();
+  await expect(dialog.locator("section")).toHaveCount(0);
+});
 
 for (const width of [390, 1366]) {
   for (const lang of ["ar", "en"] as const) {

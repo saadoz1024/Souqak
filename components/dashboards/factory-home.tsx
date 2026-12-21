@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, ArrowUpLeft, Bell, Boxes, ChevronLeft, CircleCheck,
   ClipboardList, Clock3, FileText, Search, X,
 } from "lucide-react";
-import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
+import type { DemoItem, DemoKpi, DemoPoint, DemoTab, FactorySpecificationRead } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
 import {
@@ -16,6 +17,7 @@ import {
 import { factoryRequestPage, requestPageSizes } from "./factory-pagination";
 import FactoryRequestSpecifications from "./factory-request-specifications";
 import { FactoryRequestsPaginationLayout, FactoryRequestsPresentation } from "./factory-requests-presentation";
+import { readFactorySpecifications } from "./session";
 import styles from "./factory-home.module.css";
 
 type Lang = DashboardHomeProps["lang"];
@@ -145,7 +147,36 @@ function RecordDetail({ item, tab, lang, close }: {
 }) {
   const ar = lang === "ar";
   const known = tab.id === "requests" && item.id === "r1";
-  const specifications = tab.id === "requests" ? item.factorySpecifications : undefined;
+  const [details, setDetails] = useState<FactorySpecificationRead | null>(null);
+  useEffect(() => {
+    if (tab.id !== "requests") return;
+    let active: AbortController;
+
+    function load() {
+      const controller = new AbortController();
+      active = controller;
+      void readFactorySpecifications(item.id, controller.signal).then(result => {
+        if (!controller.signal.aborted) setDetails(result);
+      }).catch(() => {
+        if (!controller.signal.aborted) setDetails(null);
+      });
+    }
+
+    function returned() {
+      active.abort();
+      // Clear the old permission result before the workspace becomes visible.
+      flushSync(() => setDetails(null));
+      load();
+    }
+
+    load();
+    window.addEventListener("souqak-session-returned", returned);
+    return () => {
+      window.removeEventListener("souqak-session-returned", returned);
+      active.abort();
+    };
+  }, [item.id, tab.id]);
+  const specifications = details?.requestId === item.id ? details.factorySpecifications : null;
   return (
     <Drawer lang={lang} onClose={close} title={item.title[lang]}>
       <div className={styles.detail}>
@@ -170,8 +201,8 @@ function RecordDetail({ item, tab, lang, close }: {
             <ArrowUpLeft size={18} aria-hidden="true" />
           </a>
         )}
-        {specifications && (
-          <FactoryRequestSpecifications selection={{ date: item.date, factorySpecifications: specifications }} lang={lang} />
+        {details && specifications && (
+          <FactoryRequestSpecifications selection={{ date: details.date, factorySpecifications: specifications }} lang={lang} />
         )}
         <p className={styles.subtle}>{ar ? "بيانات تجريبية للقراءة فقط." : "Read-only sample data."}</p>
       </div>
@@ -380,7 +411,7 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
           </tbody>
         </table>
       )}
-      {current && <RecordDetail tab={tab} item={current} lang={lang} close={() => setSelected(null)} />}
+      {current && <RecordDetail key={current.id} tab={tab} item={current} lang={lang} close={() => setSelected(null)} />}
     </section>
   );
   if (!heading) return results;

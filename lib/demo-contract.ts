@@ -17,6 +17,11 @@ export type FactoryRequestSpecifications = Readonly<{
   fabric: DemoText;
   print: DemoText;
 }>;
+export type FactorySpecificationRead = {
+  requestId: string;
+  date: string;
+  factorySpecifications: FactoryRequestSpecifications | null;
+};
 export type DemoItem = {
   id: string;
   title: DemoText;
@@ -25,7 +30,6 @@ export type DemoItem = {
   detail: DemoText;
   amountHalalas?: number;
   quantity?: number;
-  factorySpecifications?: FactoryRequestSpecifications;
 };
 export type DemoTab = { id: string; label: DemoText; items: DemoItem[] };
 export type DemoHome = {

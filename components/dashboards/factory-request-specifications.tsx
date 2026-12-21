@@ -1,7 +1,9 @@
-import type { DemoItem, DemoText } from "../../lib/demo-contract";
+import type { DemoText, FactorySpecificationRead, FactoryRequestSpecifications } from "../../lib/demo-contract";
 import styles from "./factory-request-specifications.module.css";
 
-type FactoryRequestSpecificationSelection = Pick<DemoItem, "date"> & Required<Pick<DemoItem, "factorySpecifications">>;
+type FactoryRequestSpecificationSelection = Pick<FactorySpecificationRead, "date"> & {
+  factorySpecifications: FactoryRequestSpecifications;
+};
 
 const copy = {
   ar: {

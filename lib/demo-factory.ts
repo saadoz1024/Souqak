@@ -1,6 +1,10 @@
-import type { DemoTab } from "./demo-contract.ts";
+import type { DemoItem, DemoTab, FactoryRequestSpecifications } from "./demo-contract.ts";
 
-export const factoryTabs: DemoTab[] = [
+type FactoryFixtureTab = Omit<DemoTab, "items"> & {
+  items: (DemoItem & { factorySpecifications?: FactoryRequestSpecifications })[];
+};
+
+export const factoryTabs: FactoryFixtureTab[] = [
   {
     id: "requests",
     label: { ar: "طلبات التصنيع", en: "Manufacturing requests" },

@@ -1,4 +1,4 @@
-import type { DemoArea, DemoHome, DemoItem, DemoKpi, DemoTab, DemoText, SupplierDirectory } from "./demo-contract.ts";
+import type { DemoArea, DemoHome, DemoItem, DemoKpi, DemoTab, DemoText, FactorySpecificationRead, SupplierDirectory } from "./demo-contract.ts";
 import type { demoData } from "./demo-data.ts";
 import type { Membership, Session } from "./membership.ts";
 import { compareStores, listedFactories } from "./demo-discovery.ts";
@@ -20,15 +20,11 @@ function areaOf(action: unknown): DemoArea | null {
 }
 
 function project(item: DemoItem, published: boolean): DemoItem {
-  const specs = item.factorySpecifications;
   return {
     id: item.id, title: text(item.title), detail: text(item.detail), date: item.date,
     status: item.id === "p1" && published ? "published" : item.status,
     ...(item.quantity !== undefined && { quantity: item.quantity }),
     ...(item.amountHalalas !== undefined && { amountHalalas: item.amountHalalas }),
-    ...(specs && { factorySpecifications: {
-      sizes: specs.sizes, color: text(specs.color), fabric: text(specs.fabric), print: text(specs.print),
-    } }),
   };
 }
 
@@ -72,7 +68,7 @@ function cards(area: DemoArea, tabs: DemoTab[]): DemoKpi[] {
 export function readDemo(
   session: Session | null, memberships: readonly Membership[], data: typeof demoData,
   input: unknown, published: boolean,
-): DemoHome | SupplierDirectory | FactoryDirectory | StoreComparison | null {
+): DemoHome | SupplierDirectory | FactoryDirectory | StoreComparison | FactorySpecificationRead | null {
   if (!session || !session.userId || !session.merchantId || data.merchantId !== session.merchantId) return null;
   const matches = memberships.filter(m => m.userId === session.userId && m.merchantId === session.merchantId);
   if (matches.length !== 1 || matches[0].active !== true) return null;
@@ -82,6 +78,23 @@ export function readDemo(
   }
   const keys = Reflect.ownKeys(input);
   const action: unknown = Object.getOwnPropertyDescriptor(input, "action")?.value;
+  if (action === "factory.request.specifications.read") {
+    if (keys.length !== 2 ||
+        !grants.includes("demo.factory.home.read") ||
+        !grants.includes("demo.factory.requests.list") ||
+        !grants.includes("demo.factory.request.specifications.read")) return null;
+    const id: unknown = Object.getOwnPropertyDescriptor(input, "id")?.value;
+    if (typeof id !== "string") return null;
+    const item = data.tabs.factory.find(tab => tab.id === "requests")?.items.find(item => item.id === id);
+    if (!item) return null;
+    const specs = item.factorySpecifications;
+    return {
+      requestId: item.id, date: item.date,
+      factorySpecifications: specs ? {
+        sizes: specs.sizes, color: text(specs.color), fabric: text(specs.fabric), print: text(specs.print),
+      } : null,
+    };
+  }
   if (action === "vendor.suppliers.read") {
     if (keys.length !== 1 || !grants.includes("demo.vendor.suppliers.list")) return null;
     return {
