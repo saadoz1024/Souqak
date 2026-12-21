@@ -3,8 +3,41 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { stepArtworkNames, type Artwork } from "./artwork";
 import styles from "./onboarding.module.css";
+import { SetupSteps } from "./setup-steps";
+import {
+  initialActivities,
+  VerificationSteps,
+  type Activity,
+} from "./verification-steps";
 
-type Stage = "entry" | "account" | "details";
+const nextStage = {
+  entry: "account",
+  account: "details",
+  details: "verification",
+  verification: "activity",
+  activity: "store",
+  store: "address",
+  address: "documents",
+  documents: "complete",
+  complete: null,
+} as const;
+
+type Stage = keyof typeof nextStage;
+
+const stepByStage = {
+  account: 1,
+  details: 2,
+  verification: 3,
+  activity: 4,
+  store: 5,
+  address: 6,
+  documents: 7,
+  complete: null,
+} as const;
+
+function isStage(value: unknown): value is Stage {
+  return typeof value === "string" && Object.hasOwn(nextStage, value);
+}
 type RegistrationStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 const accountTypes = [
@@ -103,6 +136,8 @@ function OnboardingHeader({
 
 export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
   const [stage, setStage] = useState<Stage>("entry");
+  const [selectedActivities, setSelectedActivities] =
+    useState<readonly Activity[]>(initialActivities);
   const heading = useRef<HTMLHeadingElement>(null);
   const walkthrough = useRef<string | null>(null);
   const started = useRef(false);
@@ -111,14 +146,16 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
     const id = window.crypto.randomUUID();
     walkthrough.current = id;
     window.history.replaceState(
-      { ...window.history.state, vendorOnboarding: id },
+      { ...window.history.state, vendorOnboarding: id, stage: "entry" },
       "",
     );
     function restoreStage(event: PopStateEvent) {
       const { vendorOnboarding, stage } = event.state ?? {};
-      if (vendorOnboarding === id) {
-        setStage(stage === "account" || stage === "details" ? stage : "entry");
-      }
+      setStage(
+        vendorOnboarding === walkthrough.current && isStage(stage)
+          ? stage
+          : "entry",
+      );
     }
     window.addEventListener("popstate", restoreStage);
     return () => window.removeEventListener("popstate", restoreStage);
@@ -130,13 +167,34 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
     window.scrollTo(0, 0);
   }, [stage]);
 
-  function advance(next: Stage) {
+  function advance() {
+    const next = nextStage[stage];
+    if (next === null) return;
     started.current = true;
     window.history.pushState(
       { vendorOnboarding: walkthrough.current, stage: next },
       "",
     );
     setStage(next);
+  }
+
+  function changeActivity(activity: Activity, selected: boolean) {
+    setSelectedActivities((current) =>
+      selected
+        ? [...current, activity]
+        : current.filter((item) => item !== activity),
+    );
+  }
+
+  function restart() {
+    const id = window.crypto.randomUUID();
+    walkthrough.current = id;
+    window.history.replaceState(
+      { ...window.history.state, vendorOnboarding: id, stage: "entry" },
+      "",
+    );
+    setSelectedActivities(initialActivities);
+    setStage("entry");
   }
 
   if (stage === "entry") {
@@ -192,7 +250,7 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
               <PaintedButton
                 src={artwork.createAccount}
                 label="إنشاء حساب"
-                onClick={() => advance("account")}
+                onClick={advance}
               />
             </div>
           </div>
@@ -201,11 +259,10 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
     );
   }
 
-  const choosingAccount = stage === "account";
   return (
     <main lang="ar" dir="rtl" className={styles.walkthrough}>
-      <OnboardingHeader artwork={artwork} step={choosingAccount ? 1 : 2} />
-      {choosingAccount ? (
+      <OnboardingHeader artwork={artwork} step={stepByStage[stage]} />
+      {stage === "account" ? (
         <section className={styles.account}>
           <CenteredIntro
             heading={heading}
@@ -243,13 +300,13 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
           <PaintedButton
             src={artwork.accountContinue}
             label="استمرار"
-            onClick={() => advance("details")}
+            onClick={advance}
           />
           <div className={styles.contact}>
             <PaintedButton src={artwork.contact} label="التواصل عبر واتساب" />
           </div>
         </section>
-      ) : (
+      ) : stage === "details" ? (
         <section className={styles.details}>
           <CenteredIntro
             heading={heading}
@@ -271,9 +328,31 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
             <Paint src={artwork.detailsPassword} alt="كلمة المرور" />
           </div>
           <div className={styles.detailsContinue}>
-            <PaintedButton src={artwork.detailsContinue} label="استمرار" />
+            <PaintedButton
+              src={artwork.detailsContinue}
+              label="استمرار"
+              onClick={advance}
+            />
           </div>
         </section>
+      ) : stage === "verification" || stage === "activity" ? (
+        <VerificationSteps
+          stage={stage}
+          artwork={artwork}
+          onAdvance={advance}
+          selectedActivities={selectedActivities}
+          onActivityChange={changeActivity}
+          headingRef={heading}
+        />
+      ) : (
+        <SetupSteps
+          stage={stage}
+          artwork={artwork}
+          onAdvance={advance}
+          onBack={() => window.history.back()}
+          onRestart={restart}
+          headingRef={heading}
+        />
       )}
     </main>
   );

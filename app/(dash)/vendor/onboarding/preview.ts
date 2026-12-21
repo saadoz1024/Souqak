@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import {
-  artworkNames,
+  artworkGroups,
   type Artwork,
 } from "../../../../components/vendor-onboarding/artwork";
 
@@ -45,13 +45,15 @@ export async function readOnboardingArtwork(input: Pick<Headers, "get">) {
 
   try {
     const entries = await Promise.all(
-      artworkNames.map(async (name) => {
-        const file = await readFile(join(folder, `${name}.svg`));
-        return [
-          name,
-          `data:image/svg+xml;base64,${file.toString("base64")}`,
-        ] as const;
-      }),
+      artworkGroups.flatMap(([group, names]) =>
+        names.map(async (name) => {
+          const file = await readFile(join(folder, group, `${name}.svg`));
+          return [
+            name,
+            `data:image/svg+xml;base64,${file.toString("base64")}`,
+          ] as const;
+        }),
+      ),
     );
     return Object.fromEntries(entries) as Artwork;
   } catch {

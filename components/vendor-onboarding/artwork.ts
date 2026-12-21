@@ -8,7 +8,7 @@ export const stepArtworkNames = [
   "stepSeven",
 ] as const;
 
-export const artworkNames = [
+const initialArtworkNames = [
   "entryPhotos",
   "entryBadge",
   "entryTitle",
@@ -43,4 +43,83 @@ export const artworkNames = [
   "detailsContinue",
 ] as const;
 
-export type Artwork = Record<(typeof artworkNames)[number], string>;
+const setupArtworkNames = [
+  "v06Title",
+  "v06Description",
+  "v06Name",
+  "v06Link",
+  "v06Cover",
+  "v06Logo",
+  "v06Summary",
+  "v06Back",
+  "v06Next",
+  "v07Title",
+  "v07Description",
+  "v07Country",
+  "v07City",
+  "v07Postal",
+  "v07BuildingType",
+  "v07BuildingNumber",
+  "v07Address",
+  "v07Back",
+  "v07Next",
+  "v08Title",
+  "v08Description",
+  "v08DropZone",
+  "v08Pending",
+  "v08Sample",
+  "v08Back",
+  "v08Submit",
+  "v09Success",
+  "v09Title",
+  "v09Description",
+  "v09Return",
+] as const;
+
+const verificationArtworkNames = [
+  "v04Title",
+  "v04Description",
+  "v04Edit",
+  "v04Email",
+  "v04Code",
+  "v04CodeActive",
+  "v04CodeFilled",
+  "v04Confirm",
+  "v04Resend",
+  "v05Title",
+  "v05Description",
+  "v05ElectronicsIcon",
+  "v05ElectronicsLabel",
+  "v05FashionIcon",
+  "v05FashionLabel",
+  "v05HomeIcon",
+  "v05HomeLabel",
+  "v05SportsIcon",
+  "v05SportsLabel",
+  "v05BeautyIcon",
+  "v05BeautyLabel",
+  "v05GroceryIcon",
+  "v05GroceryLabel",
+  "v05GroceryEnglishIcon",
+  "v05GroceryEnglishLabel",
+  "v05ToysIcon",
+  "v05ToysLabel",
+  "v05Unchecked",
+  "v05UncheckedEnglish",
+  "v05Checked",
+  "v05Fade",
+  "v05Next",
+] as const;
+
+export const artworkGroups = [
+  ["originals", initialArtworkNames],
+  ["original-v004-v005", verificationArtworkNames],
+  ["original-v006-v009", setupArtworkNames],
+] as const;
+
+export type VerificationArtwork = Record<
+  (typeof verificationArtworkNames)[number],
+  string
+>;
+export type SetupArtwork = Record<(typeof setupArtworkNames)[number], string>;
+export type Artwork = Record<(typeof artworkGroups)[number][1][number], string>;

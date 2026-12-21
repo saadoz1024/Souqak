@@ -1,43 +1,9 @@
 "use client";
 
 import type { Ref, ReactNode } from "react";
+import type { SetupArtwork } from "./artwork";
 import styles from "./setup-steps.module.css";
 
-export const setupArtworkNames = [
-  "v06Title",
-  "v06Description",
-  "v06Name",
-  "v06Link",
-  "v06Cover",
-  "v06Logo",
-  "v06Summary",
-  "v06Back",
-  "v06Next",
-  "v07Title",
-  "v07Description",
-  "v07Country",
-  "v07City",
-  "v07Postal",
-  "v07BuildingType",
-  "v07BuildingNumber",
-  "v07Address",
-  "v07Back",
-  "v07Next",
-  "v08Title",
-  "v08Description",
-  "v08DropZone",
-  "v08Pending",
-  "v08Sample",
-  "v08Back",
-  "v08Submit",
-  "v09Success",
-  "v09Title",
-  "v09Description",
-  "v09Return",
-] as const;
-
-type SetupArtworkName = (typeof setupArtworkNames)[number];
-type SetupArtwork = Readonly<Record<string, string>>;
 type Stage = "store" | "address" | "documents" | "complete";
 
 type SetupStepsProps = {
@@ -64,7 +30,10 @@ const copy = {
   },
   documents: {
     title: ["v08Title", "رفع المستندات"],
-    description: ["v08Description", "أضف المستندات المطلوبة لإتمام مراجعة طلبك"],
+    description: [
+      "v08Description",
+      "أضف المستندات المطلوبة لإتمام مراجعة طلبك",
+    ],
     back: "v08Back",
     action: ["v08Submit", "إرسال الطلب التجريبي"],
   },
@@ -89,8 +58,14 @@ function StorePreview({ artwork }: { artwork: SetupArtwork }) {
         alt="رابط المتجر. اكتب رابط متجرك. مثال: yourplatform.com/yourstore."
       />
       <div className={styles.pair}>
-        <Paint src={artwork.v06Cover} alt="صورة غلاف المتجر. الصيغ JPG وJPEG وPNG وGIF. الحد الأقصى 3.1 ميجابايت." />
-        <Paint src={artwork.v06Logo} alt="شعار المتجر. الصيغ JPG وJPEG وPNG وGIF. الحد الأقصى 3.1 ميجابايت." />
+        <Paint
+          src={artwork.v06Cover}
+          alt="صورة غلاف المتجر. الصيغ JPG وJPEG وPNG وGIF. الحد الأقصى 3.1 ميجابايت."
+        />
+        <Paint
+          src={artwork.v06Logo}
+          alt="شعار المتجر. الصيغ JPG وJPEG وPNG وGIF. الحد الأقصى 3.1 ميجابايت."
+        />
       </div>
       <Paint src={artwork.v06Summary} alt="وصف المتجر. اكتب وصف مختصر." />
     </div>
@@ -106,8 +81,14 @@ function AddressPreview({ artwork }: { artwork: SetupArtwork }) {
         <Paint src={artwork.v07Postal} alt="الرمز البريدي. أدخل الرمز." />
       </div>
       <Paint src={artwork.v07BuildingType} alt="نوع المبنى. منزل." />
-      <Paint src={artwork.v07BuildingNumber} alt="رقم المبنى. أدخل الرقم إذا كان موجودًا." />
-      <Paint src={artwork.v07Address} alt="العنوان الكامل. أدخل عنوانك الكامل." />
+      <Paint
+        src={artwork.v07BuildingNumber}
+        alt="رقم المبنى. أدخل الرقم إذا كان موجودًا."
+      />
+      <Paint
+        src={artwork.v07Address}
+        alt="العنوان الكامل. أدخل عنوانك الكامل."
+      />
     </div>
   );
 }
@@ -119,7 +100,10 @@ function DocumentsPreview({ artwork }: { artwork: SetupArtwork }) {
         src={artwork.v08DropZone}
         alt="منطقة رفع المستندات في العرض التجريبي. السعة الموضحة 5 جيجابايت."
       />
-      <Paint src={artwork.v08Pending} alt="نموذج ملف PDF بحجم 32 كيلو بايت. التقدم 90٪." />
+      <Paint
+        src={artwork.v08Pending}
+        alt="نموذج ملف PDF بحجم 32 كيلو بايت. التقدم 90٪."
+      />
       <Paint src={artwork.v08Sample} alt="نموذج ملف PDF بحجم 32 ميجابايت." />
     </div>
   );
@@ -182,7 +166,10 @@ export function SetupSteps({
           <Paint src={artwork[screen.title[0]]} alt={screen.title[1]} />
         </h1>
         <p>
-          <Paint src={artwork[screen.description[0]]} alt={screen.description[1]} />
+          <Paint
+            src={artwork[screen.description[0]]}
+            alt={screen.description[1]}
+          />
         </p>
       </div>
       {Preview && <Preview artwork={artwork} />}

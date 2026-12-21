@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import type { VerificationArtwork } from "./artwork";
 import styles from "./verification-steps.module.css";
 
 const activities = [
@@ -38,36 +39,17 @@ const activities = [
   ["toys", "Toys & Baby", "v05ToysIcon", "v05ToysLabel", false],
 ] as const;
 
-const activityArtworkNames = activities.flatMap(([, , icon, label]) => [
-  icon,
-  label,
-]);
-
-export const verificationArtworkNames = [
-  "v04Title",
-  "v04Description",
-  "v04Edit",
-  "v04Email",
-  "v04Code",
-  "v04CodeActive",
-  "v04CodeFilled",
-  "v04Confirm",
-  "v04Resend",
-  "v05Title",
-  "v05Description",
-  ...activityArtworkNames,
-  "v05Unchecked",
-  "v05UncheckedEnglish",
-  "v05Checked",
-  "v05Fade",
-  "v05Next",
-] as const;
+export type Activity = (typeof activities)[number][0];
+export const initialActivities = activities
+  .filter((row) => row[4])
+  .map((row) => row[0]);
 
 type Props = {
   stage: "verification" | "activity";
-  artwork: Readonly<Record<string, string>>;
+  artwork: VerificationArtwork;
   onAdvance: () => void;
-  onBack: () => void;
+  selectedActivities: readonly Activity[];
+  onActivityChange: (activity: Activity, selected: boolean) => void;
   headingRef: Ref<HTMLHeadingElement>;
 };
 
@@ -90,13 +72,15 @@ function VerificationBody({ artwork, onAdvance }: BodyProps) {
         role="img"
         aria-label="خانات رمز التحقق في العرض التجريبي"
       >
-        {[
-          "v04Code",
-          "v04CodeActive",
-          "v04CodeFilled",
-          "v04CodeFilled",
-          "v04CodeFilled",
-        ].map((cell, index) => (
+        {(
+          [
+            "v04Code",
+            "v04CodeActive",
+            "v04CodeFilled",
+            "v04CodeFilled",
+            "v04CodeFilled",
+          ] as const
+        ).map((cell, index) => (
           <span className={styles.codeCell} key={index}>
             <Paint src={artwork[cell]} />
             {cell === "v04CodeFilled" && <span className={styles.codeMark} />}
@@ -125,7 +109,12 @@ function VerificationBody({ artwork, onAdvance }: BodyProps) {
   );
 }
 
-function ActivityBody({ artwork, onAdvance }: BodyProps) {
+function ActivityBody({
+  artwork,
+  onAdvance,
+  selectedActivities,
+  onActivityChange,
+}: BodyProps & Pick<Props, "selectedActivities" | "onActivityChange">) {
   const [atStart, setAtStart] = useState(true);
   return (
     <>
@@ -136,7 +125,7 @@ function ActivityBody({ artwork, onAdvance }: BodyProps) {
           aria-label="خيارات النشاط"
           onScroll={(event) => setAtStart(event.currentTarget.scrollTop === 0)}
         >
-          {activities.map(([key, label, icon, lettering, selected]) => (
+          {activities.map(([key, label, icon, lettering]) => (
             <label
               className={
                 key === "toys"
@@ -151,7 +140,10 @@ function ActivityBody({ artwork, onAdvance }: BodyProps) {
               <input
                 type="checkbox"
                 aria-label={label}
-                defaultChecked={selected}
+                checked={selectedActivities.includes(key)}
+                onChange={(event) =>
+                  onActivityChange(key, event.currentTarget.checked)
+                }
               />
               <span className={styles.check}>
                 <Paint
@@ -195,6 +187,8 @@ export function VerificationSteps({
   artwork,
   onAdvance,
   headingRef,
+  selectedActivities,
+  onActivityChange,
 }: Props) {
   const verifying = stage === "verification";
   return (
@@ -225,7 +219,12 @@ export function VerificationSteps({
       {verifying ? (
         <VerificationBody artwork={artwork} onAdvance={onAdvance} />
       ) : (
-        <ActivityBody artwork={artwork} onAdvance={onAdvance} />
+        <ActivityBody
+          artwork={artwork}
+          onAdvance={onAdvance}
+          selectedActivities={selectedActivities}
+          onActivityChange={onActivityChange}
+        />
       )}
     </section>
   );

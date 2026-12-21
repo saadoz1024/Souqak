@@ -24,6 +24,10 @@
   margin: 0;
 }
 
+.intro h1:focus {
+  outline: none;
+}
+
 .intro p {
   margin-top: 12px;
 }
