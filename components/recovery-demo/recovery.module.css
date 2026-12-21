@@ -1,0 +1,349 @@
+.shell {
+  --background: #f9fafc;
+  --ink: #1f242e;
+  --muted: #686e7d;
+  --border: #e2e5eb;
+  --purple: #7444a4;
+  --error: #b93129;
+  --success: #047823;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--ink);
+  font-family: "Alexandria Variable", "Inter Variable", sans-serif;
+}
+
+.shell[lang="en"] {
+  font-family: "Inter Variable", "Alexandria Variable", sans-serif;
+}
+
+.shell :is(a, button, input, select, h1):focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.header {
+  block-size: 80px;
+  padding-inline: clamp(20px, 4.45vw, 64px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 48px;
+  padding-inline: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  font-size: 14px;
+}
+
+.language:has(img:first-child) {
+  min-inline-size: 155px;
+}
+
+.main {
+  min-block-size: calc(100dvh - 80px);
+  display: grid;
+  place-items: center;
+  padding: 24px 16px 72px;
+}
+
+.stage {
+  inline-size: min(100%, 472px);
+  position: relative;
+  margin-block-start: 48px;
+}
+
+.card {
+  width: 100%;
+  margin-inline: auto;
+  padding: 40px 24px 24px;
+  border-radius: 24px;
+  background: white;
+  box-shadow: inset 0 0 0 1px #e9ebf0;
+}
+
+.intro {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 12px;
+  min-block-size: 84px;
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.intro p {
+  max-inline-size: 264px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.codeForm,
+.passwordForm {
+  margin-block-start: 32px;
+}
+
+.destination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-inline-size: 292px;
+  block-size: 56px;
+  margin-inline: auto;
+  padding-inline: 16px 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.destination bdi {
+  flex: 1;
+  font:
+    15px/24px "Inter Variable",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.iconButton {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 8px;
+}
+
+.digits {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-block-start: 40px;
+}
+
+.digits input {
+  inline-size: 100%;
+  block-size: 80px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(var(--border), var(--border)) center bottom 15px /
+    24px 1px no-repeat white;
+  font:
+    600 32px/36px "Inter Variable",
+    sans-serif;
+}
+
+.digits input[aria-invalid="true"],
+.selectBox:has(select[aria-invalid="true"]) {
+  border-color: var(--error);
+}
+
+.codeMessage,
+.passwordMessage {
+  margin: 0;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.codeMessage {
+  min-block-size: 40px;
+}
+
+.passwordMessage {
+  min-block-size: 30px;
+}
+
+.card:has([aria-invalid="true"]) [role="status"] {
+  color: var(--error);
+}
+
+.primary,
+.secondary {
+  display: block;
+  min-block-size: 48px;
+  inline-size: 100%;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.primary {
+  background: var(--purple);
+  color: white;
+}
+
+a.primary {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-decoration: none;
+}
+
+.secondary {
+  margin-block-start: 16px;
+  background: #f1f3f7;
+  color: #1a144f;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.selectBox {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 2px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+}
+
+.selectBox select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: 46px;
+  padding-inline: 12px 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.terms {
+  margin-block-end: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 3px;
+  min-block-size: 134px;
+}
+
+.strength {
+  display: grid;
+  grid-template-columns: auto repeat(4, 1fr);
+  gap: 8px;
+  align-items: center;
+  padding-inline: 16px;
+  min-block-size: 46px;
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.strength[data-filled="true"] {
+  color: var(--success);
+}
+
+.strength i {
+  block-size: 4px;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.strength[data-filled="true"] i {
+  background: #049228;
+}
+
+.terms ul {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 16px 8px;
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.terms li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.terms li :is(img, span) {
+  flex: 0 0 16px;
+}
+
+.passwordForm > .primary,
+.complete > .primary {
+  margin-block-start: 32px;
+}
+
+.complete {
+  max-inline-size: 400px;
+}
+
+.complete > img {
+  display: block;
+  margin: 0 auto 24px;
+}
+
+.notice {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  padding-block-start: 8px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice button {
+  min-block-size: 44px;
+  color: var(--purple);
+  text-decoration: underline;
+}
+
+@media (max-width: 560px), (max-height: 770px) {
+  .main {
+    align-items: start;
+    padding-block: 16px 24px;
+  }
+
+  .stage {
+    margin-block-start: 0;
+  }
+
+  .notice {
+    position: static;
+  }
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding-inline: 16px;
+  }
+
+  .digits {
+    gap: 8px;
+  }
+
+  .digits input {
+    block-size: 64px;
+  }
+}
