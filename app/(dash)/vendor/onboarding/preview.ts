@@ -5,8 +5,8 @@ import {
   type Artwork,
 } from "../../../../components/vendor-onboarding/artwork";
 
-// The onboarding walkthrough is available only from its opt-in loopback review server.
-function canViewOnboarding(input: Pick<Headers, "get">) {
+// Vendor fixtures are available only from their opt-in loopback review server.
+export function canViewVendorPreview(input: Pick<Headers, "get">) {
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
   if (
@@ -39,7 +39,7 @@ function canViewOnboarding(input: Pick<Headers, "get">) {
 }
 
 export async function readOnboardingArtwork(input: Pick<Headers, "get">) {
-  if (!canViewOnboarding(input)) return;
+  if (!canViewVendorPreview(input)) return;
   const folder = process.env.SOUQAK_VENDOR_ONBOARDING_ARTWORK;
   if (!folder || !isAbsolute(folder)) return;
 
