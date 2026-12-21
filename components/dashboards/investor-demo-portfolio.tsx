@@ -240,13 +240,13 @@ const activity = [
 const chartSeries = [
   {
     name: ["النمو (%)", "Growth (%)"],
-    color: "#72a95e",
+    color: "#487d36",
     points:
       "0,160 45,142 90,154 135,119 180,126 225,113 270,125 315,97 360,111 405,88 450,94 495,71 540,83 585,59 630,63",
   },
   {
     name: ["الطلبات", "Orders"],
-    color: "#3988b6",
+    color: "#bb5749",
     points:
       "0,147 45,106 90,120 135,92 180,109 225,81 270,95 315,66 360,77 405,56 450,69 495,43 540,52 585,42 630,29",
   },
@@ -260,15 +260,25 @@ const chartSeries = [
 
 function StorePerformance({ lang }: { lang: Lang }) {
   const headingId = useId();
+  const descriptionId = useId();
+  const gradientId = useId();
   const heading = label(lang, [
     "أداء المتاجر في آخر 30 يوم",
     "Store performance over the last 30 days",
   ]);
 
   return (
-    <section className={styles.panel} aria-labelledby={headingId}>
-      <div className={styles.between}>
+    <section className={`${styles.panel} ${styles.performance}`} aria-labelledby={headingId}>
+      <div className={styles.performanceHeader}>
         <h2 id={headingId}>{heading}</h2>
+        <ul className={styles.legend} role="list" aria-label={label(lang, ["سلاسل الرسم البياني", "Chart series"])}>
+          {[...chartSeries].reverse().map(({ name, color }) => (
+            <li key={name[1]}>
+              <i style={{ backgroundColor: color }} aria-hidden="true" />
+              {label(lang, name)}
+            </li>
+          ))}
+        </ul>
         <button
           type="button"
           className={styles.control}
@@ -278,14 +288,6 @@ function StorePerformance({ lang }: { lang: Lang }) {
           {label(lang, ["آخر 30 يوم", "Last 30 days"])}
         </button>
       </div>
-      <ul className={styles.legend}>
-        {chartSeries.map(({ name, color }) => (
-          <li key={name[1]}>
-            <i style={{ backgroundColor: color }} aria-hidden="true" />
-            {label(lang, name)}
-          </li>
-        ))}
-      </ul>
       <div className={styles.chart} dir="ltr">
         <ul className={styles.axis} aria-hidden="true">
           {[1000, 900, 800, 700, 600, 500].map((tick) => (
@@ -296,13 +298,22 @@ function StorePerformance({ lang }: { lang: Lang }) {
           viewBox="0 0 630 180"
           preserveAspectRatio="none"
           role="img"
-          aria-label={label(lang, [
-            "اتجاه صاعد للإيرادات والطلبات والنمو في بيانات العرض",
-            "Upward trend in sample revenue, orders and growth",
-          ])}
+          aria-labelledby={headingId}
+          aria-describedby={descriptionId}
         >
+          <defs>
+            {chartSeries.map(({ name, color }, index) => (
+              <linearGradient key={name[1]} id={`${gradientId}-${index}`} x2="0" y2="100%">
+                <stop stopColor={color} stopOpacity="0.2" />
+                <stop offset="100%" stopColor={color} stopOpacity="0" />
+              </linearGradient>
+            ))}
+          </defs>
           {[0, 36, 72, 108, 144, 180].map((y) => (
             <line key={y} x1="0" x2="630" y1={y} y2={y} stroke="#e9ebf0" />
+          ))}
+          {chartSeries.map(({ name, points }, index) => (
+            <polygon key={name[1]} points={`${points} 630,180 0,180`} fill={`url(#${gradientId}-${index})`} />
           ))}
           {chartSeries.map(({ name, color, points }) => (
             <polyline
@@ -323,6 +334,12 @@ function StorePerformance({ lang }: { lang: Lang }) {
           )}
         </ul>
       </div>
+      <p className={styles.chartDescription} id={descriptionId}>
+        {label(lang, [
+          "يعرض الرسم بيانات تجريبية على مدى 30 يوماً. ترتفع الإيرادات والطلبات والنمو إجمالاً مع بعض التراجع خلال الفترة.",
+          "This chart uses sample data for 30 days. Revenue, orders and growth rise overall, with some dips along the way.",
+        ])}
+      </p>
     </section>
   );
 }
