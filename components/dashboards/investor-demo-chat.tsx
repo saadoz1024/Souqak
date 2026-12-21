@@ -22,6 +22,7 @@ const text = {
     disabled: "إرسال الرسائل غير متاح في العرض التجريبي.", send: "إرسال", attach: "إرفاق رابط",
     add: "إضافة مرفق", emoji: "الرموز التعبيرية", more: "خيارات الدردشة",
     unreadCount: (count: number) => `دردشات غير مقروءة: ${count}`,
+    unreadMessages: (count: number) => `الرسائل غير المقروءة: ${count}`,
   },
   en: {
     title: "Chats", list: "Conversations", detail: "Conversation details", search: "Search…", all: "All", unread: "Unread",
@@ -33,6 +34,7 @@ const text = {
     disabled: "Messaging is unavailable in this demo.", send: "Send", attach: "Attach link",
     add: "Add attachment", emoji: "Emoji", more: "Conversation options",
     unreadCount: (count: number) => `Unread conversations: ${count}`,
+    unreadMessages: (count: number) => `Unread messages: ${count}`,
   },
 };
 
@@ -189,7 +191,7 @@ function InvestorDemoChatPreview({ lang, brandArtwork }: ChatProps) {
       <div className={`${styles.chat} ${source.layout}`} data-phone-thread={showThreadOnPhone && !!active}>
         <section className={`${styles.list} ${source.conversationList}`} aria-label={copy.list}>
           <label className={`${styles.search} ${source.search}`}>
-            <Search size={18} aria-hidden="true" />
+            <Search size={20} aria-hidden="true" />
             <input ref={search} type="search" value={query} onChange={event => setQuery(event.target.value)}
               placeholder={copy.search} aria-label={copy.search} />
           </label>
@@ -213,7 +215,12 @@ function InvestorDemoChatPreview({ lang, brandArtwork }: ChatProps) {
                     }}>
                     <InvestorDemoChatAvatar kind={thread.initial ? "initial" : "participant"} initial={thread.initial} />
                     <span className={styles.rowText}><strong>{thread.name[lang]}</strong><span>{thread.summary[lang]}</span></span>
-                    {thread.unread > 0 && <span className={styles.unread}>{thread.unread}</span>}
+                    {thread.unread > 0 && (
+                      <span className={styles.unread}>
+                        <span aria-hidden="true">{thread.unread}</span>
+                        <span className={styles.unreadLabel}>{copy.unreadMessages(thread.unread)}</span>
+                      </span>
+                    )}
                   </button>
                 </li>
               ))}
