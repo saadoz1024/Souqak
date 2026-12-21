@@ -1,0 +1,55 @@
+.trigger:has(+ .panel:popover-open) {
+  background: var(--selection);
+  border-color: var(--purple);
+}
+
+.panel {
+  --gutter: max(16px, 3vi);
+  --fallback-trigger-bottom: var(--trigger-bottom, 144px);
+
+  position: fixed;
+  inset: auto;
+  inset-block-start: calc(var(--fallback-trigger-bottom) + 8px);
+  inset-inline-end: var(--gutter);
+  margin: 0;
+  box-sizing: border-box;
+  inline-size: min(304px, calc(100% - 2 * var(--gutter)));
+  max-block-size: calc(100dvb - var(--fallback-trigger-bottom) - 8px - var(--gutter));
+  overflow: auto;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 12px 28px #0c0a2024;
+  overflow-wrap: anywhere;
+}
+
+@supports (position-anchor: auto) and (top: anchor(bottom)) {
+  .panel {
+    position-anchor: auto;
+    inset-block-start: calc(anchor(bottom, var(--fallback-trigger-bottom)) + 8px);
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.heading button {
+  flex-shrink: 0;
+}
+
+.panel p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
