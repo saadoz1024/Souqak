@@ -3,6 +3,7 @@ import type { demoData } from "./demo-data.ts";
 import type { Membership, Session } from "./membership.ts";
 import { compareStores, listedFactories } from "./demo-discovery.ts";
 import type { FactoryDirectory, StoreComparison } from "./demo-discovery-contract.ts";
+import type { InvestorWatchlist } from "./demo-investor.ts";
 
 const asOf = "2026-12-13";
 const day = 86_400_000;
@@ -26,6 +27,15 @@ function project(item: DemoItem, published: boolean): DemoItem {
     ...(item.quantity !== undefined && { quantity: item.quantity }),
     ...(item.amountHalalas !== undefined && { amountHalalas: item.amountHalalas }),
   };
+}
+
+function visibleWatchlistItems(session: Session, items: DemoItem[], watchlist: InvestorWatchlist) {
+  if (watchlist.userId !== session.userId || watchlist.merchantId !== session.merchantId) return [];
+  return items.filter(item => {
+    if (item.status !== "saved" && item.status !== "watching") return false;
+    const matches = watchlist.listings.filter(listing => listing.id === item.id);
+    return matches.length === 1 && matches[0].visible === true && matches[0].consented === true;
+  });
 }
 
 function cards(area: DemoArea, tabs: DemoTab[]): DemoKpi[] {
@@ -67,7 +77,7 @@ function cards(area: DemoArea, tabs: DemoTab[]): DemoKpi[] {
 /** Only input is untrusted. Session, grants, the tenant dataset and draft state stay on the server. */
 export function readDemo(
   session: Session | null, memberships: readonly Membership[], data: typeof demoData,
-  input: unknown, published: boolean,
+  input: unknown, published: boolean, watchlist?: InvestorWatchlist,
 ): DemoHome | SupplierDirectory | FactoryDirectory | StoreComparison | FactorySpecificationRead | null {
   if (!session || !session.userId || !session.merchantId || data.merchantId !== session.merchantId) return null;
   const matches = memberships.filter(m => m.userId === session.userId && m.merchantId === session.merchantId);
@@ -119,13 +129,25 @@ export function readDemo(
     const stores = data.tabs.investor.find(tab => tab.id === "stores");
     if (!stores) return null;
     const from = daysBack === null ? "2026-08-15" : toDate(end - daysBack);
-    return compareStores(session.merchantId, stores.items, data.samples, period, from, asOf);
+    const items = watchlist ? visibleWatchlistItems(session, stores.items, watchlist) : stores.items;
+    return compareStores(session.merchantId, items, data.samples, period, from, asOf);
   }
   const area = areaOf(action);
   if (!area) return null;
-  const source = data.tabs[area];
+  const areaTabs = data.tabs[area];
   if (!grants.includes(`demo.${area}.home.read`) ||
-      !source.every(tab => grants.includes(`demo.${area}.${tab.id}.list`))) return null;
+      !areaTabs.every(tab => grants.includes(`demo.${area}.${tab.id}.list`))) return null;
+
+  let source: DemoTab[] = areaTabs;
+  if (area === "investor" && watchlist) {
+    const stores = data.tabs.investor.find(tab => tab.id === "stores");
+    const visibleItems = visibleWatchlistItems(session, stores?.items ?? [], watchlist);
+    const visibleIds = new Set(visibleItems.map(item => item.id));
+    source = data.tabs.investor.map(tab => ({
+      ...tab,
+      items: tab.id === "stores" ? visibleItems : tab.items.filter(item => visibleIds.has(item.listingId ?? "")),
+    }));
+  }
 
   const start = daysBack === null
     ? Math.min(end, ...source.flatMap(tab => tab.items.map(item => Date.parse(item.date))))
