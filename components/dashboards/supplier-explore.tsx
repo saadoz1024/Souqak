@@ -112,8 +112,7 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
   const [expanded, setExpanded] = useState(false);
   const filterToggle = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<"lead" | "minimum" | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [draftOpen, setDraftOpen] = useState(false);
+  const [selection, setSelection] = useState<{ id: string; view: "profile" | "draft" } | null>(null);
   const draftTrigger = useRef<HTMLButtonElement>(null);
   const returnToDraft = useRef(false);
   const items = directory?.items ?? [];
@@ -132,20 +131,20 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
   });
   if (sort === "lead") matches.sort((a, b) => a.leadDays - b.leadDays);
   if (sort === "minimum") matches.sort((a, b) => a.minimumUnits - b.minimumUnits);
-  const profile = selectedFactory(directory, selected);
+  const profile = selectedFactory(directory, selection?.id ?? null);
+  const draftOpen = Boolean(profile && selection?.view === "draft");
   const available = directory !== null;
 
   useLayoutEffect(() => {
     if (!available) {
       trigger.current = null;
       returnToDraft.current = false;
-      setSelected(null);
-      setDraftOpen(false);
-    } else if (selected === null && trigger.current) {
+      setSelection(null);
+    } else if (selection === null && trigger.current) {
       trigger.current.focus();
       trigger.current = null;
     }
-  }, [available, selected]);
+  }, [available, selection]);
 
   useLayoutEffect(() => {
     if (!draftOpen && returnToDraft.current) {
@@ -154,9 +153,9 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
     }
   }, [draftOpen]);
 
-  function cancelDraft() {
+  function cancelDraft(id: string) {
     returnToDraft.current = true;
-    setDraftOpen(false);
+    setSelection({ id, view: "profile" });
   }
 
   useLayoutEffect(() => {
@@ -165,7 +164,7 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
 
   function openProfile(id: string, button: HTMLButtonElement) {
     trigger.current = button;
-    setSelected(id);
+    setSelection({ id, view: "profile" });
   }
 
   function closeFilters() {
@@ -268,23 +267,24 @@ function Directory({ directory, lang, sourceBacked }: { directory: FactoryDirect
       {profile && (sourceBacked ? (
         <>
           <div hidden={draftOpen}>
-            <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelected(null)}
+            <SupplierFactoryProfile lang={lang} factory={profile} headingRef={profileHeading} onBack={() => setSelection(null)}
               actions={<button type="button" ref={draftTrigger} className={styles.startDraft} data-testid="sup-016-start"
-                onClick={() => setDraftOpen(true)}>
+                onClick={() => setSelection({ id: profile.id, view: "draft" })}>
                 {lang === "ar" ? "إنشاء طلب تصنيع" : "Create manufacturing request"}
               </button>} />
           </div>
           {draftOpen && <div onKeyDown={event => {
             if (event.key === "Escape" && !event.defaultPrevented) {
               event.preventDefault();
-              cancelDraft();
+              cancelDraft(profile.id);
             }
           }}>
-            <SupplierManufacturingFrames key={profile.id} lang={lang} factory={profile.name[lang]} onCancel={cancelDraft} />
+            <SupplierManufacturingFrames key={profile.id} lang={lang} factory={profile.name[lang]}
+              onCancel={() => cancelDraft(profile.id)} />
           </div>}
         </>
       ) : (
-        <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelected(null)}>
+        <Drawer lang={lang} title={profile.name[lang]} onClose={() => setSelection(null)}>
           <div className={styles.detail}>
             <p className={styles.city}><MapPin size={18} aria-hidden="true" />{profile.city[lang]}</p>
             <Facts factory={profile} lang={lang} />
