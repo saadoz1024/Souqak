@@ -1,6 +1,5 @@
-import type { createOrderDraftReaderV1 } from "../../tests/fixtures/order-draft-reader-v1.ts";
+import type { OrderDraftV1 } from "./order-draft.ts";
 
-type Draft = Awaited<ReturnType<ReturnType<typeof createOrderDraftReaderV1>["readOwn"]>>;
 type Locale = "ar" | "en";
 
 function escapeText(value: string) {
@@ -29,7 +28,7 @@ export function renderFixtureEntry(locale: Locale, reviewPath: string, stalePath
     </form>`);
 }
 
-export function renderOrderReview(locale: Locale, state: Draft | "unavailable" | "denied") {
+export function renderOrderReview(locale: Locale, state: OrderDraftV1 | "unavailable" | "denied") {
   const ar = locale === "ar";
   const title = ar ? "مراجعة الطلب" : "Order review";
   const back = `<p><a class="outline" href="/${locale}">${ar ? "العودة" : "Back"}</a></p>`;
