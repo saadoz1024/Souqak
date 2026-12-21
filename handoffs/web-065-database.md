@@ -30,9 +30,18 @@ access the private table or function. Stock and checkout are outside the
 cancellation transaction. The before/after upgrade comparison preserved the
 seeded checkout row and the migration left the aftercare table empty.
 
-The transport should parse the archived request contract and pass a validated
-cancellation input to the repository. The repository requires the archived
-synthetic session, tenant membership and order-scoped cancellation grant. The
-final check runs before COMMIT is sent. If the commit acknowledgement is lost,
-an exact retry is safe and will recover the persisted result. HTTP and browser
-execution remain outside this database handoff.
+The loopback transport on `database/web-065-loopback-http` mounts GET and POST
+at `/api/local-shopper/aftercare/cancel`. Its caller explicitly supplies the
+trusted fixture session resolver, membership and grant lookup, and the isolated
+owner pool. The listener is disabled unless the process and fixture opt in,
+rejects hosted and production environments, and binds to IPv4 loopback. General
+application startup does not import the listener.
+
+The transport uses the archived path, referrer and request contract and the
+existing account read and order submit grants. GET reads pending orders from
+the private table, so the order disappears from the eligible list after commit.
+POST checks the current grant before COMMIT. If its acknowledgement is lost,
+the same attempt can recover the stored result. The native command above
+exercises both methods against physical PostgreSQL. Its test fixture can request
+an isolated TCP port while retaining the archived authority checks. Browser
+and hosted execution are outside this fixture.
