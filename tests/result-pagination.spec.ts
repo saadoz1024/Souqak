@@ -172,10 +172,11 @@ for (const lang of ["ar", "en"] as const) {
       let resultsHeld = false;
       let recoveryHeld = false;
       let revisedRevision: string | null = null;
+      // Keep interception enabled while the destination's one-shot route is paused.
       await page.route(projection, async (route) => {
         await releaseProjection.promise;
         await route.continue();
-      }, { times: 1 });
+      });
       if (scenario !== "delayed") {
         await page.route(destination, async (route) => {
           recoveryHeld = true;
@@ -242,8 +243,12 @@ for (const lang of ["ar", "en"] as const) {
 
         await expect(range).toHaveText(rangeText(1, 12));
         expect(await slugs(page)).toEqual(firstPage);
-        if (scenario === "revision")
-          await expect(main.locator("#item-snacks").getByTestId("product-price")).toHaveAttribute("data-halalas", "650");
+        if (scenario === "revision") {
+          const snacks = main.getByRole("article").filter({
+            has: page.locator("#item-snacks"),
+          });
+          await expect(snacks.getByTestId("product-price")).toHaveAttribute("data-halalas", "650");
+        }
         await expect(next).toBeFocused();
         await expect(page).toHaveURL(/\?sort=price-asc$/);
         expect(await page.evaluate(() => performance.timeOrigin)).toBe(from.document);
