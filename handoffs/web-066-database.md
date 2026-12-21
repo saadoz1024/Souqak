@@ -2,8 +2,8 @@
 
 The returns branch starts at cancellation DB commit
 `b8700ca1f19a9db377d621d1a5cacab11309267c`. It owns the new synthetic return
-migration, return repository and focused native tests. The parent sequences
-the migration in the pilot manifest after the database branches are combined.
+migration, return repository and focused native tests. The pilot manifest
+sequences returns immediately after cancellation.
 
 The private line table links a received quantity and unit to the existing
 order, tenant and buyer. The receipt row stores the attempt, its input and
@@ -36,7 +36,5 @@ rollback after grant revocation, two concurrent admissions of one attempt
 returning one receipt, replay after restart, and races for remaining units
 and for the same attempt across orders.
 
-The full merchant-pilot suite stops before applying SQL on this branch
-because the runner checks the migration directory against the manifest.
-After sequencing the database branches, update the pilot test's expected
-migration list alongside the manifest and rerun the suite.
+The pilot test checks the full migration inventory and confirms fresh
+bootstrap leaves the private returns tables empty.
