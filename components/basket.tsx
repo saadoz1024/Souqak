@@ -604,9 +604,22 @@ export function Cart({
           ? "نسخة تجريبية. الطلب والدفع غير متاحين."
           : "Local demo. Ordering and payment are unavailable."}
       </p>
+      {basket.loaded && !basket.error && selected.length > 0 && (
+        <GuestCheckoutPreview
+          lang={lang}
+          lines={selected.map((product) => ({
+            slug: product.slug,
+            name: product.name[lang],
+            quantity: basket.items[product.slug],
+          }))}
+          subtotal={money(subtotal, lang)}
+        />
+      )}
     </>
   );
 }
+
+import { GuestCheckoutPreview } from "./guest-checkout-preview/guest-checkout-preview";
 
 export function DevicePrivacy({
   basket,
