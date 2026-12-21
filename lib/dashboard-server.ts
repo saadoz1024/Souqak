@@ -203,7 +203,12 @@ export async function command(request: Request) {
         request.headers.get("X-Session-Instance") !== sessionInstance(current)) return denied();
   }
   const result = dashboardAction(fixture, input);
-  return result ? Response.json(result, { headers }) : denied(404);
+  if (!result) return denied(404);
+  if (process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1" && !runtime.souqakGatedOrigin && !databaseMode()
+    && "area" in result && result.area === "supplier" && "tabs" in result) {
+    return Response.json({ ...result, supplierUiDemo: true }, { headers });
+  }
+  return Response.json(result, { headers });
 }
 
 // Build a request-local source. Both rendering and GET run the same

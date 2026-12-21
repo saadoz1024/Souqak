@@ -29,6 +29,7 @@ export type DemoHome = {
   kpis: DemoKpi[];
   series: DemoPoint[];
   tabs: DemoTab[];
+  supplierUiDemo?: true;
 };
 export type SupplierProfile = {
   id: string;
