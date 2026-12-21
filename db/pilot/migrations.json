@@ -75,5 +75,9 @@
   [
     "2026-12-21-synthetic-checkout.sql",
     "f82abcd76e88869a88355043ff35e806d4a7974ecd7b0433645aa2c278d64bb4"
+  ],
+  [
+    "2026-12-21-synthetic-order-aftercare.sql",
+    "a49332e182c8b72a6b93a17a0d7ee93cd7b3a72379ff302a932c1ad429ece855"
   ]
 ]
