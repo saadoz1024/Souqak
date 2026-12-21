@@ -280,7 +280,7 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
     }, initiatingRequest);
   });
 
-  await t.test("WEB-060/061 loopback serves only current authorized order lists and detail", {
+  await t.test("WEB-055/060/061 loopback serves authorized checkout outcome, order lists and detail", {
     skip: process.env.SOUQAK_WEB060_LOOPBACK !== "1",
     timeout: 10_000,
   }, async () => {
@@ -295,6 +295,28 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
     let detailRow: unknown = orderDetail;
     let pauseDetail: (() => Promise<void>) | undefined;
     let detailReads = 0;
+    const outcomeSuffix = "/checkout-outcome/attempt-a";
+    const outcomePath = "/api/local-shopper" + outcomeSuffix;
+    const ownOutcome = readRequest(a.browser, outcomeSuffix);
+    const foreignOutcome = readRequest(b.browser, outcomeSuffix);
+    const outcomeScope: LocalShopperScope = {
+      action: "checkout-outcome.read", parent: { kind: "checkout-attempt", id: attempt.id },
+    };
+    grant(detailIdentity, outcomeScope);
+    const confirmedAttempt = {
+      ...attempt, state: "confirmed",
+      confirmation: { ...rows[0], kind: "order-confirmation", attemptId: attempt.id, orderId: rows[0].id },
+    };
+    let outcomeRow: unknown = attempt;
+    let outcomeReads = 0;
+    let pauseOutcome: (() => Promise<void>) | undefined;
+    let outcomeNow = Date.now;
+    let outcomeRevoked = false;
+    const outcomeDeps: LocalShopperDependencies = {
+      ...deps,
+      now: () => outcomeNow(),
+      resolveGrant: (member, scope) => outcomeRevoked ? null : deps.resolveGrant(member, scope),
+    };
     const ownRows = [{ ...rows[0], id: "order-z" }, rows[1], rows[0]];
     let fixtureRows: typeof ownRows = [];
     let pauseRead: (() => Promise<void>) | undefined;
@@ -307,7 +329,15 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
           headers.append(incoming.rawHeaders[i], incoming.rawHeaders[i + 1]);
         }
         const request = new Request(origin + incoming.url, { method: incoming.method, headers });
-        if (new URL(request.url).pathname === detailPath) {
+        const { pathname } = new URL(request.url);
+        if (pathname === outcomePath) {
+          response = await getLocalCheckoutOutcome(request, attempt.id, outcomeDeps, async () => {
+            outcomeReads++;
+            const result = outcomeRow;
+            await pauseOutcome?.();
+            return result;
+          });
+        } else if (pathname === detailPath) {
           response = await getLocalShopperOrder(request, "order-a", deps, async () => {
             detailReads++;
             const result = detailRow;
@@ -332,7 +362,8 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
 
     server.listen(4372, "127.0.0.1");
     await once(server, "listening");
-    const fetchOrder = (request: Request, path = "/api/local-shopper/orders") => fetch(origin + path, {
+    const fetchOrder = (request: Request, path = "/api/local-shopper/orders", method = "GET") => fetch(origin + path, {
+      method,
       headers: request.headers,
       signal: AbortSignal.timeout(4_000),
     });
@@ -360,6 +391,50 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
         release.resolve();
       }
       await expectJson(await pending, 404, { error: "denied" });
+
+      await expectJson(await fetchOrder(foreignOutcome, outcomePath), 404, { error: "denied" });
+      await expectJson(await fetchOrder(new Request(origin + outcomePath), outcomePath), 404, { error: "denied" });
+      await expectJson(await fetchOrder(ownOutcome, outcomePath, "POST"), 405, { error: "method-not-allowed" });
+      assert.equal(outcomeReads, 0);
+
+      for (const [row, outcome] of [
+        [attempt, "uncertain"],
+        [{ ...attempt, state: "processing" }, "processing"],
+        [null, "unavailable"],
+        [{ ...confirmedAttempt, confirmation: undefined }, "unavailable"],
+        [{ ...confirmedAttempt, confirmation: { ...confirmedAttempt.confirmation, attemptId: "attempt-b" } }, "unavailable"],
+        [confirmedAttempt, "confirmed"],
+      ] as const) {
+        outcomeRow = row;
+        await expectJson(await fetchOrder(ownOutcome, outcomePath), 200, { outcome });
+      }
+      outcomeRow = { ...attempt, accountId: bIdentity.accountId, tenantId: "tenant-b" };
+      await expectJson(await fetchOrder(ownOutcome, outcomePath), 404, { error: "denied" });
+      outcomeNow = () => detailIdentity.expiresAt;
+      await expectJson(await fetchOrder(ownOutcome, outcomePath), 404, { error: "denied" });
+      assert.equal(outcomeReads, 7);
+      outcomeNow = Date.now;
+
+      outcomeRow = confirmedAttempt;
+      const outcomeStarted = Promise.withResolvers<void>();
+      const releaseOutcome = Promise.withResolvers<void>();
+      pauseOutcome = () => {
+        outcomeStarted.resolve();
+        return releaseOutcome.promise;
+      };
+      const pendingOutcome = fetchOrder(ownOutcome, outcomePath);
+      try {
+        await Promise.race([
+          outcomeStarted.promise,
+          pendingOutcome.then(() => assert.fail("response settled before the outcome read began")),
+        ]);
+        outcomeRevoked = true;
+        await expectJson(await fetchOrder(ownOutcome, outcomePath), 404, { error: "denied" });
+        assert.equal(outcomeReads, 8);
+      } finally {
+        releaseOutcome.resolve();
+      }
+      await expectJson(await pendingOutcome, 404, { error: "denied" });
 
       await expectJson(await fetchOrder(ownDetail, detailPath), 200,
         { order: { id: "order-a", status: "shipped" } });

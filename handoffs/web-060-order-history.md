@@ -68,3 +68,30 @@ source and an own-order detail reader bound to the current shopper session,
 tenant and grant. The synthetic checkout migration at `259427f` provides order
 submission and private stored lines, without a fulfillment-status field or
 shopper read interface. No status is derived from checkout submission.
+
+## WEB-055 own checkout outcome
+
+Claimed the synthetic loopback coverage in `tests/local-shopper-orders-j1-fixture.test.ts`
+and this handoff. Mac and Windows thread searches found no other active WEB-055
+claim. The starting WEB-061 tree is `6afa74694054e44aad4e89de2bd1dba5ac7ed399`,
+which Windows independently replayed. The offline outcome and J1 cases were
+recovered at `070414e`.
+
+The same opt-in command above returns the existing synthetic `uncertain`,
+`processing`, `unavailable` and `confirmed` outcomes. A missing attempt or
+missing or mismatched confirmation returns `unavailable`. Confirmation
+requires an owned fixture record for the same attempt and returns only the
+outcome. Missing session, foreign caller or record, exact expiry, and revoked
+scope return 404. A confirmation held across revocation is discarded. POST
+returns 405 before a read. Each response uses `private, no-store`.
+
+Node 24.14.1 passed 9/9 recovered offline checks, 41/41 focused opt-in checks
+and 325 default checks with one opt-in skip. TypeScript passed. A separate bind
+confirmed port 4372 was released. The test server only reads synthetic fixtures.
+
+The app handler stays closed. Application integration needs an approved
+authoritative checkout attempt and confirmation source, with an own-account
+reader bound to the active J1 session, tenant and attempt grant. The tracked
+`inventory.checkout_orders` schema stores submission keys and order lines,
+with shopper execution scoped to the submission function. Mounted application,
+browser, native database and hosted behavior remain unverified.
