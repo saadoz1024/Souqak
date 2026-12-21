@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import pg from "pg";
+import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
+
+test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 120_000 }, async t => {
+  const bin = process.env.SOUQAK_ORDER_READ_PG_BIN;
+  assert.ok(bin, "Set SOUQAK_ORDER_READ_PG_BIN to the PostgreSQL 17 bin directory");
+  const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
+  const root = await mkdtemp(join(tmpdir(), "souqak-order-read-"));
+  const data = join(root, "data");
+  const passwordFile = join(root, "init-password");
+  const adminPassword = randomBytes(32).toString("hex");
+  const host = "127.0.0.1";
+  let server, log, admin, port;
+  const pools = new Map();
+  t.after(async () => {
+    try {
+      await Promise.all([...pools.values()].map(pool => pool.end()).concat(admin?.end() ?? []));
+    } finally {
+      try {
+        if (server?.pid && server.exitCode === null && server.signalCode === null) {
+          const exited = once(server, "exit");
+          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
+          await exited;
+        }
+      } finally {
+        await log?.close();
+      }
+      await rm(root, { recursive: true, maxRetries: 3 });
+      if (port) {
+        const released = createServer().listen(port, host);
+        await once(released, "listening");
+        await new Promise((resolve, reject) => {
+          released.close(error => error ? reject(error) : resolve());
+        });
+        t.diagnostic("PostgreSQL exited, fixture removed, and loopback port rebound: " + port);
+      }
+    }
+  });
+
+  await writeFile(passwordFile, adminPassword + "\n", { mode: 0o600 });
+  execFileSync(exe("initdb"), ["-D", data, "-U", "fixture", "--auth=scram-sha-256",
+    "--pwfile=" + passwordFile, "--no-locale", "--no-sync", "-E", "UTF8"], { timeout: 60_000 });
+  await rm(passwordFile);
+  const socket = createServer().listen(0, host);
+  await once(socket, "listening");
+  ({ port } = socket.address());
+  await new Promise(resolve => socket.close(resolve));
+  log = await open(join(root, "postgres.log"), "w");
+  server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", String(port),
+    "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
+  await once(server, "spawn");
+
+  const connection = { host, port, database: "postgres", ssl: false,
+    connectionTimeoutMillis: 1_000, query_timeout: 5_000 };
+  for (let attempt = 0; ; attempt++) {
+    const client = new pg.Client({ ...connection, user: "fixture", password: adminPassword });
+    try {
+      await client.connect();
+      admin = client;
+      break;
+    } catch (error) {
+      await client.end();
+      if (server.exitCode !== null || attempt === 29) throw error;
+      await delay(150);
+    }
+  }
+  const { rows: [instance] } = await admin.query(`
+    SELECT current_setting('server_version') AS version,
+      current_setting('server_version_num')::int / 10000 AS major,
+      inet_server_addr()::text AS host, current_setting('data_directory') AS data`);
+  assert.equal(instance.major, 17);
+  assert.equal(instance.host, host + "/32");
+  assert.equal(instance.data.replaceAll("\\", "/"), data.replaceAll("\\", "/"));
+  t.diagnostic("Native PostgreSQL " + instance.version);
+
+  await admin.query("CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper");
+  const migrations = new URL("../db/migrations/", import.meta.url);
+  for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort()) {
+    await admin.query(await readFile(new URL(file, migrations), "utf8"));
+  }
+  for (const [account, user] of [["account-a", "shopper_a"], ["account-b", "shopper_b"]]) {
+    const password = randomBytes(32).toString("hex");
+    await admin.query(`CREATE ROLE ${user} LOGIN IN ROLE sq_shopper PASSWORD '${password}'`);
+    await admin.query("INSERT INTO souqak.identities VALUES ($1, $2)", [account, user]);
+    pools.set(account, new pg.Pool({ ...connection, user, password, max: 1 }));
+  }
+  await admin.query(`
+    INSERT INTO souqak.stores VALUES ('order-merchant', true);
+    INSERT INTO inventory.checkout_orders VALUES
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000001',1,'[{}]'),
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000002',2,'[{}]'),
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000003',3,'[{}]'),
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000004',4,'[{}]'),
+      ('account-b','order-merchant','00000000-0000-0000-0000-000000000005',1,'[{}]');
+  `);
+  await admin.query(await readFile(new URL("../db/pilot/2026-12-21-synthetic-order-reads.sql", import.meta.url), "utf8"));
+  const callable = "souqak.read_synthetic_shopper_orders(text,text,text)";
+  for (const role of ["sq_shopper", "sq_guest", "sq_member", "sq_publish"]) {
+    const { rows: [row] } = await admin.query("SELECT has_function_privilege($1, $2, 'EXECUTE') AS allowed",
+      [role, callable]);
+    assert.equal(row.allowed, false);
+  }
+  await admin.query(`GRANT EXECUTE ON FUNCTION ${callable} TO shopper_a, shopper_b`);
+
+  const authority = (id, tenantId = "tenant-a") => ({
+    identity: { accountId: "account-a" },
+    membership: { accountId: "account-a", tenantId },
+    grant: {
+      source: "fixture", accountId: "account-a", tenantId,
+      action: id ? "orders.detail" : "orders.list",
+      parent: id ? { kind: "order", id } : { kind: "account", id: "account-a" },
+    },
+  });
+  let lookups = 0;
+  const read = createShopperOrderReader((account, tenant) => {
+    lookups++;
+    assert.ok(tenant.startsWith("tenant-"));
+    return pools.get(account);
+  });
+
+  await t.test("existing checkout rows acquire no inferred IDs or fulfillment status", async () => {
+    assert.deepEqual(await read(authority()), []);
+    assert.equal(await read(authority("order-a")), null);
+  });
+
+  await admin.query(`
+    INSERT INTO inventory.synthetic_order_reads VALUES
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000001','tenant-a','order-z',NULL),
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000002','tenant-a','order-a','shipped'),
+      ('account-a','order-merchant','00000000-0000-0000-0000-000000000003','tenant-b','other-tenant','delivered'),
+      ('account-b','order-merchant','00000000-0000-0000-0000-000000000005','tenant-a','other-shopper','processing');
+  `);
+  const own = { accountId: "account-a", tenantId: "tenant-a", source: "fixture" };
+  await t.test("list has stable opaque IDs and suppresses foreign rows and statuses", async () => {
+    const expected = [{ ...own, id: "order-a", status: null }, { ...own, id: "order-z", status: null }];
+    assert.deepEqual(await read(authority()), expected);
+    assert.deepEqual(await read(authority()), expected);
+  });
+
+  await t.test("detail projects explicit status, preserves unknown status and hides missing or foreign orders", async () => {
+    assert.deepEqual(await read(authority("order-a")), { ...own, id: "order-a", status: "shipped" });
+    assert.deepEqual(await read(authority("order-z")), { ...own, id: "order-z", status: null });
+    for (const id of ["missing", "other-shopper", "other-tenant"]) {
+      assert.equal(await read(authority(id)), null);
+    }
+  });
+
+  await t.test("database binds reads to the authenticated login and keeps raw tables private", async () => {
+    const wrongLease = createShopperOrderReader(() => pools.get("account-b"));
+    assert.deepEqual(await wrongLease(authority()), []);
+    assert.equal(await wrongLease(authority("order-a")), null);
+    const pool = pools.get("account-a");
+    for (const table of ["checkout_orders", "synthetic_order_reads"]) {
+      await assert.rejects(pool.query(`SELECT * FROM inventory.${table}`), { code: "42501" });
+    }
+  });
+
+  await t.test("reader rejects an unrelated grant before it opens a database connection", async () => {
+    const access = authority("order-a");
+    access.grant.action = "orders.list";
+    const before = lookups;
+    await assert.rejects(read(access), /Denied/);
+    assert.equal(lookups, before);
+  });
+
+  await t.test("database privilege revocation fails the read and the pool recovers after a regrant", async () => {
+    await admin.query(`REVOKE EXECUTE ON FUNCTION ${callable} FROM shopper_a`);
+    await assert.rejects(read(authority()), { code: "42501" });
+    await admin.query(`GRANT EXECUTE ON FUNCTION ${callable} TO shopper_a`);
+    assert.equal((await read(authority("order-a"))).status, "shipped");
+  });
+});
