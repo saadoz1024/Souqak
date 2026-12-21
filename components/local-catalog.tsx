@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -13,11 +14,16 @@ import { isProduct, type Product } from "../lib/catalog";
 
 type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
-type PendingHistoryView = DiscountHistoryView & { href: string; key: string };
+type PendingHistoryView = DiscountHistoryView & {
+  href: string;
+  key: string;
+  retryFocus?: Element;
+};
 export const CatalogUpdate = createContext<Update | null>(null);
-export const CatalogViewCommit = createContext<
-  ((key: string | null) => void) | null
->(null);
+export const CatalogHistory = createContext<{
+  commit: (key: string | null) => void;
+  noteRetryFocus: () => void;
+} | null>(null);
 
 // A document restored from browser history can outlive the public projection.
 export function LocalCatalog({
@@ -59,7 +65,8 @@ export function LocalCatalog({
     if (
       target &&
       root.contains(target) &&
-      document.activeElement === document.body &&
+      (document.activeElement === document.body ||
+        document.activeElement === restored?.retryFocus) &&
       document.hasFocus() &&
       !document.hidden &&
       !target.matches(":disabled") &&
@@ -79,6 +86,19 @@ export function LocalCatalog({
       if (discountHistoryView.current) restoreView();
     },
     [restoreView],
+  );
+  const catalogHistory = useMemo(
+    () => ({
+      commit: commitView,
+      noteRetryFocus() {
+        const pending = discountHistoryView.current;
+        const active = document.activeElement;
+        // Retry focuses the heading while loading. Keep that focus until Results return.
+        if (pending?.href === location.href && active?.id === "results-title")
+          pending.retryFocus = active;
+      },
+    }),
+    [commitView],
   );
   // A fast response may batch checking and ready into one commit. Undo
   // the synchronous hide only after React has rendered the fresh prices.
@@ -103,16 +123,24 @@ export function LocalCatalog({
     let leaving = false;
     function cancelFocus() {
       returnFocus.current = null;
+      if (discountHistoryView.current)
+        delete discountHistoryView.current.retryFocus;
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Tab") cancelFocus();
     }
     function leave(event: Event) {
-      cancelFocus();
-      const { destination } = event as Event & {
-        destination?: { sameDocument: boolean };
+      returnFocus.current = null;
+      const { destination, navigationType } = event as Event & {
+        destination?: { sameDocument: boolean; url: string };
+        navigationType?: string;
       };
-      if (destination?.sameDocument) return;
+      if (destination?.sameDocument) {
+        if (destination.url !== location.href || navigationType === "push")
+          discountHistoryView.current = null;
+        return;
+      }
+      discountHistoryView.current = null;
       leaving = true;
       pending?.abort();
       pending = undefined;
@@ -141,6 +169,7 @@ export function LocalCatalog({
     function pageHide() {
       hide();
       cancelFocus();
+      discountHistoryView.current = null;
     }
     async function validate() {
       if (leaving || document.hidden) return;
@@ -222,8 +251,12 @@ export function LocalCatalog({
       if (!saved) return;
       void validate();
     }
+    // A refresh can replace these listeners while Back validation is in flight.
+    const resumeHistory =
+      view.current?.hidden && discountHistoryView.current?.href === location.href;
     // A tab may regain focus between server paint and hydration.
-    if (new URLSearchParams(location.search).has("product")) void validate();
+    if (resumeHistory || new URLSearchParams(location.search).has("product"))
+      void validate();
     if (navigation) {
       navigation.addEventListener("navigate", leave);
       navigation.addEventListener("navigateerror", resume);
@@ -239,7 +272,8 @@ export function LocalCatalog({
     window.addEventListener("popstate", restoreDiscount);
     document.addEventListener("visibilitychange", visibility);
     return () => {
-      cancelFocus();
+      // A revision refresh restarts these listeners within the same history entry.
+      returnFocus.current = null;
       navigation?.removeEventListener("navigate", leave);
       navigation?.removeEventListener("navigateerror", resume);
       window.removeEventListener("beforeunload", leave);
@@ -250,7 +284,6 @@ export function LocalCatalog({
       window.removeEventListener("pagehide", pageHide);
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("popstate", restoreDiscount);
-      discountHistoryView.current = null;
       document.removeEventListener("visibilitychange", visibility);
       pending?.abort();
       pending = undefined;
@@ -278,9 +311,9 @@ export function LocalCatalog({
       )}
       <div ref={view}>
         <CatalogUpdate.Provider value={update}>
-          <CatalogViewCommit.Provider value={commitView}>
+          <CatalogHistory.Provider value={catalogHistory}>
             {state !== "failed" && children}
-          </CatalogViewCommit.Provider>
+          </CatalogHistory.Provider>
         </CatalogUpdate.Provider>
       </div>
     </>

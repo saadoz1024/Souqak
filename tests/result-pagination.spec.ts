@@ -138,62 +138,121 @@ for (const lang of ["ar", "en"] as const) {
     expect(await slugs(page)).toEqual(firstPage);
   });
 
-  test(`WEB-019 local Back waits for the destination cards in ${lang}`, async ({ page, context, baseURL }) => {
-    test.skip(process.env.SOUQAK_LOCAL_CATALOG !== "local", "Requires the local catalog fixture server");
-    await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
-    const search = "?sort=price-asc";
-    await page.goto("/" + search);
-    const main = page.getByRole("main");
-    const range = main.locator("#result-page-range");
-    const next = main.getByRole("link", { name: ar ? "التالي" : "Next" });
-    await expect(range).toHaveText(rangeText(1, 12));
-    expect(await slugs(page)).toEqual(firstPage);
-    await next.scrollIntoViewIfNeeded();
-    await next.focus();
-    const from = await page.evaluate(() => ({ top: scrollY, document: performance.timeOrigin }));
-    expect(from.top).toBeGreaterThan(0);
-    await next.press("Enter");
-    await expect(range).toHaveText(rangeText(13, 19));
-    await expect(main.getByRole("heading", { level: 1 })).toBeFocused();
-    expect(await slugs(page)).toEqual(lastPage);
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(from.document);
-
-    const projection = (url: URL) => url.pathname === "/api/catalog" && !url.search;
-    const destination = (url: URL) => url.pathname === "/api/catalog" && url.search === search;
-    const releaseProjection = Promise.withResolvers<void>();
-    const heldResults = Promise.withResolvers<void>();
-    const releaseResults = Promise.withResolvers<void>();
-    await page.route(projection, async (route) => {
-      await releaseProjection.promise;
-      await route.continue();
-    }, { times: 1 });
-    await page.route(destination, async (route) => {
-      const response = await route.fetch();
-      heldResults.resolve();
-      await releaseResults.promise;
-      await route.fulfill({ response });
-    }, { times: 1 });
-
-    try {
-      const projectionRead = page.waitForResponse((response) => projection(new URL(response.url())));
-      const back = page.goBack();
-      await expect(page).toHaveURL(/\?sort=price-asc$/);
-      await expect(page.locator("#main")).toBeHidden();
-      await heldResults.promise;
-      releaseProjection.resolve();
-      expect((await projectionRead).ok()).toBe(true);
-      await back;
-      await expect(main.getByTestId("loading")).toBeVisible();
-      await expect(main.getByTestId("product-link")).toHaveCount(0);
-      releaseResults.resolve();
-
+  const backScenarios = [
+    ["delayed", "waits for the destination cards"],
+    ["retry", "restores after a failed destination read and Retry"],
+    ["revision", "restores after a same-navigation revision refresh"],
+  ] as const;
+  for (const [scenario, description] of backScenarios) {
+    test(`WEB-019 local Back ${description} in ${lang}`, async ({ page, context, baseURL }) => {
+      test.skip(process.env.SOUQAK_LOCAL_CATALOG !== "local", "Requires the local catalog fixture server");
+      await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
+      const search = "?sort=price-asc";
+      await page.goto("/" + search);
+      const main = page.getByRole("main");
+      const range = main.locator("#result-page-range");
+      const next = main.getByRole("link", { name: ar ? "التالي" : "Next" });
       await expect(range).toHaveText(rangeText(1, 12));
       expect(await slugs(page)).toEqual(firstPage);
-      await expect(next).toBeFocused();
-      expect(Math.abs(await page.evaluate(() => scrollY) - from.top)).toBeLessThan(3);
-    } finally {
-      releaseProjection.resolve();
-      releaseResults.resolve();
-    }
-  });
+      await next.scrollIntoViewIfNeeded();
+      await next.focus();
+      const from = await page.evaluate(() => ({ top: scrollY, document: performance.timeOrigin }));
+      expect(from.top).toBeGreaterThan(0);
+      await next.press("Enter");
+      await expect(range).toHaveText(rangeText(13, 19));
+      await expect(main.getByRole("heading", { level: 1 })).toBeFocused();
+      expect(await slugs(page)).toEqual(lastPage);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(from.document);
+
+      const projection = (url: URL) => url.pathname === "/api/catalog" && !url.search;
+      const destination = (url: URL) => url.pathname === "/api/catalog" && url.search === search;
+      const releaseProjection = Promise.withResolvers<void>();
+      const releaseResults = Promise.withResolvers<void>();
+      const releaseRecovery = Promise.withResolvers<void>();
+      let resultsHeld = false;
+      let recoveryHeld = false;
+      let revisedRevision: string | null = null;
+      await page.route(projection, async (route) => {
+        await releaseProjection.promise;
+        await route.continue();
+      }, { times: 1 });
+      if (scenario !== "delayed") {
+        await page.route(destination, async (route) => {
+          recoveryHeld = true;
+          await releaseRecovery.promise;
+          await route.continue();
+        }, { times: 1 });
+      }
+      // Playwright runs the last matching route first, so this gate handles Back.
+      await page.route(destination, async (route) => {
+        resultsHeld = true;
+        await releaseResults.promise;
+        if (scenario === "retry") {
+          await route.fulfill({ status: 503, json: { error: "unavailable" } });
+        } else if (scenario === "revision") {
+          const response = await page.request.get("/api/catalog" + search);
+          revisedRevision = response.headers()["x-catalog-revision"] ?? null;
+          await route.fulfill({ response });
+        } else {
+          await route.continue();
+        }
+      }, { times: 1 });
+
+      try {
+        const projectionRead = page.waitForResponse((response) => projection(new URL(response.url())));
+        const back = page.goBack();
+        await expect(page).toHaveURL(/\?sort=price-asc$/);
+        await expect(page.locator("#main")).toBeHidden();
+        await expect.poll(() => resultsHeld).toBe(true);
+        releaseProjection.resolve();
+        const validated = await projectionRead;
+        expect(validated.ok()).toBe(true);
+        await back;
+        await expect(main.getByTestId("loading")).toBeVisible();
+        await expect(main.getByTestId("product-link")).toHaveCount(0);
+
+        if (scenario === "revision") {
+          await context.addCookies([
+            { name: "souqak-test-catalog", value: "revised", url: baseURL! },
+          ]);
+        }
+        releaseResults.resolve();
+
+        if (scenario === "retry") {
+          const retry = main.getByRole("button", { name: ar ? "إعادة المحاولة" : "Retry" });
+          await expect(retry).toBeVisible();
+          await expect(main.getByTestId("product-link")).toHaveCount(0);
+          await retry.press("Enter");
+          await expect(main.getByRole("heading", { level: 1 })).toBeFocused();
+        }
+        if (scenario !== "delayed") {
+          await expect.poll(() => recoveryHeld).toBe(true);
+          await expect(main.getByTestId("loading")).toBeVisible();
+          await expect(main.getByTestId("product-link")).toHaveCount(0);
+          const recovery = page.waitForResponse((response) => destination(new URL(response.url())));
+          releaseRecovery.resolve();
+          const response = await recovery;
+          expect(response.ok()).toBe(true);
+          if (scenario === "revision") {
+            expect(revisedRevision).toBeTruthy();
+            expect(revisedRevision).not.toBe(validated.headers()["x-catalog-revision"]);
+            expect(response.headers()["x-catalog-revision"]).toBe(revisedRevision);
+          }
+        }
+
+        await expect(range).toHaveText(rangeText(1, 12));
+        expect(await slugs(page)).toEqual(firstPage);
+        if (scenario === "revision")
+          await expect(main.locator("#item-snacks").getByTestId("product-price")).toHaveAttribute("data-halalas", "650");
+        await expect(next).toBeFocused();
+        await expect(page).toHaveURL(/\?sort=price-asc$/);
+        expect(await page.evaluate(() => performance.timeOrigin)).toBe(from.document);
+        expect(Math.abs(await page.evaluate(() => scrollY) - from.top)).toBeLessThan(3);
+      } finally {
+        releaseProjection.resolve();
+        releaseResults.resolve();
+        releaseRecovery.resolve();
+      }
+    });
+  }
 }

@@ -9,7 +9,7 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
-import { CatalogUpdate, CatalogViewCommit } from "./local-catalog";
+import { CatalogHistory, CatalogUpdate } from "./local-catalog";
 import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
@@ -247,11 +247,11 @@ export function Storefront({
     update && query
       ? { ...fetched, list: filterProducts(products, params) }
       : fetched;
-  const commitCatalogView = useContext(CatalogViewCommit);
-  const committedKey = query && results.list === undefined ? null : key;
+  const catalogHistory = useContext(CatalogHistory);
+  const committedKey = query && !Array.isArray(results.list) ? null : key;
   useLayoutEffect(() => {
-    commitCatalogView?.(committedKey);
-  }, [commitCatalogView, committedKey]);
+    catalogHistory?.commit(committedKey);
+  }, [catalogHistory, committedKey]);
   useEffect(() => {
     const modal = dialog.current;
     if (modal?.open && !modal.contains(document.activeElement)) {
@@ -560,6 +560,10 @@ export function Storefront({
             onPage={(href) => void go(href, true)}
             onClearDiscount={local ? go : undefined}
             {...results}
+            retry={() => {
+              catalogHistory?.noteRetryFocus();
+              results.retry();
+            }}
           />
         ) : local ? (
           <section className="block offers">
