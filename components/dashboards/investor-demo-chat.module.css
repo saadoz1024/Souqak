@@ -1,0 +1,67 @@
+.heading { min-height: 108px; padding-block-start: 36px; }
+.heading h1 { margin: 0; font-size: 26px; }
+.heading p { margin-block: 4px 0; color: var(--demo-muted); }
+
+.chat {
+  display: grid;
+  grid-template-columns: minmax(260px, 361fr) minmax(0, 729fr);
+  gap: 16px;
+}
+
+.list, .detail { min-width: 0; min-height: 905px; border: 1px solid var(--demo-border); border-radius: 12px; background: white; }
+.list { padding: 24px; }
+.search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--demo-border); border-radius: 8px; }
+.search input { width: 100%; min-height: 42px; min-width: 0; padding: 0; border: 0; background: white; }
+.filters { display: flex; margin-block: 14px; border-block-end: 1px solid var(--demo-border); }
+.filters button { flex: 1; min-width: 0; min-height: 44px; padding: 4px; border: 0; border-block-end: 2px solid transparent; background: white; font-size: 13px; }
+.filters button[aria-pressed="true"] { border-block-end-color: var(--demo-purple); color: var(--demo-purple); font-weight: 700; }
+.threads, .messages { margin: 0; padding: 0; list-style: none; }
+.threads { display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 69px; padding: 12px; border: 0; border-radius: 8px; background: white; text-align: start; }
+.row:hover, .row[aria-current="true"] { background: #f1f3f7; }
+.rowText { display: grid; min-width: 0; line-height: 1.45; }
+.rowText strong, .rowText span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowText span, .threadHeading small, .message time, .typing, .disabled { color: var(--demo-muted); }
+.rowText span, .message time { font-size: 13px; }
+.unread { margin-inline-start: auto; padding-inline: 7px; border-radius: 12px; color: white; background: var(--demo-purple); font-size: 12px; }
+.detail { display: flex; flex-direction: column; }
+.threadHeading { display: flex; align-items: center; gap: 12px; min-height: 111px; padding: 24px; border-block-end: 1px solid var(--demo-border); }
+.threadHeading button, .composer button { display: grid; flex: 0 0 44px; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 8px; background: #f1f3f7; }
+.threadHeading button:disabled, .composer button:disabled { color: var(--demo-muted); }
+.threadHeading .back { display: none; }
+.participant { display: flex; flex: 1; align-items: center; gap: 12px; }
+.participant small { display: block; }
+.messages { display: grid; align-content: start; gap: 28px; min-height: 660px; padding: 16px 24px 28px; }
+.message { display: flex; align-items: flex-start; gap: 12px; width: min(100%, 453px); }
+.message time { display: block; margin-block-start: 8px; text-align: start; }
+.message[data-side="investor"] { justify-self: end; }
+.message[data-side="investor"] { flex-direction: row-reverse; }
+.message p { margin: 0; padding: 12px 16px; border-radius: 12px; white-space: pre-line; background: #f3edf9; }
+.message[data-side="investor"] p { background: #f1f3f7; }
+.typing { font-size: 14px; }
+.composer { display: flex; align-items: center; gap: 4px; padding: 12px; border: 1px solid var(--demo-border); border-radius: 10px; }
+.composer input { flex: 1; width: 0; min-height: 44px; padding-inline: 8px; border: 0; background: white; }
+.disabled { margin: 6px 24px 10px; font-size: 13px; }
+.choose { margin: 24px; }
+
+@media (min-width: 1440px) {
+  .list, .detail { border: 0; }
+  .list .filters { margin: 0; border: 0; }
+  .list .filters button { min-height: 38px; }
+  .list .search input { min-height: 40px; }
+}
+
+@media (max-width: 1439px) {
+  .composer { margin: 12px 12px 0; }
+}
+
+@media (max-width: 740px) {
+  .heading { min-height: 84px; padding-block-start: 0; }
+  .chat { grid-template-columns: minmax(0, 1fr); }
+  .list, .detail { min-height: 0; }
+  .list, .threadHeading { padding: 16px; }
+  .chat[data-phone-thread="true"] .list, .chat[data-phone-thread="false"] .detail { display: none; }
+  .threadHeading .back { display: grid; }
+  .messages { min-height: 0; padding-inline: 16px; }
+  .composer { padding: 4px; }
+}

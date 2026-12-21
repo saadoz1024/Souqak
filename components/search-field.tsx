@@ -1,15 +1,30 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { Search, X } from "lucide-react";
+import { History, Search, X } from "lucide-react";
 import { isProduct, type Locale, type Product } from "../lib/catalog";
 import { filterProducts } from "../lib/filters";
+import {
+  createRecentSearches,
+  emptyRecentSearches,
+} from "../lib/recent-searches";
+import {
+  RecentSearches,
+  recentSearchesId,
+  recentSearchesLabel,
+} from "./recent-searches";
+import recentStyles from "./recent-searches.module.css";
 import styles from "./search-suggestions.module.css";
+
+// Search forms remount when the URL changes within the same document.
+const recent = createRecentSearches();
 
 function suggestions(data: unknown, query: URLSearchParams): Product[] {
   if (
@@ -58,7 +73,15 @@ export function SearchField({
 }) {
   const ar = lang === "ar";
   const [draft, setDraft] = useState(applied);
+  const lastQuery = useRef(applied);
   const field = useRef<HTMLInputElement>(null);
+  const recentTrigger = useRef<HTMLButtonElement>(null);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const recentTerms = useSyncExternalStore(
+    recent.subscribe,
+    recent.getSnapshot,
+    emptyRecentSearches,
+  );
   const [request, setRequest] = useState<SuggestionRequest>();
   const [matches, setMatches] = useState<{ request: SuggestionRequest; items: Product[] }>();
   const current = request?.revision === revision && request.discount === discount;
@@ -76,23 +99,60 @@ export function SearchField({
     if (request && !current) dismiss();
   }, [request, current, dismiss]);
 
-  useEffect(() => {
-    const form = field.current?.form;
+  useLayoutEffect(() => {
+    const input = field.current;
+    const form = input?.form;
     const category = form?.elements.namedItem("category");
-    const hide = () => {
-      if (document.hidden) dismiss();
-    };
+
+    function close() {
+      dismiss();
+      setRecentOpen(false);
+    }
+    function submit() {
+      if (input) {
+        // Back can arrive before the router commits the submitted query.
+        lastQuery.current = input.value;
+        recent.record(input.value);
+      }
+      close();
+    }
+    function restoreQuery(fromAnotherDocument: boolean) {
+      const query = new URLSearchParams(location.search).get("q") ?? "";
+      // Sort and discount history can keep the same applied query and draft.
+      if (!fromAnotherDocument && query === lastQuery.current) return;
+      lastQuery.current = query;
+      setDraft(query);
+      close();
+    }
+    function traverse() {
+      restoreQuery(false);
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) restoreQuery(true);
+    }
+    function hide() {
+      if (document.hidden) close();
+    }
+    function leave() {
+      recent.clear();
+      close();
+    }
+
     if (category instanceof Element)
-      category.addEventListener("change", dismiss);
-    form?.addEventListener("submit", dismiss);
+      category.addEventListener("change", close);
+    form?.addEventListener("submit", submit);
     document.addEventListener("visibilitychange", hide);
-    window.addEventListener("pagehide", dismiss);
+    window.addEventListener("popstate", traverse);
+    window.addEventListener("pagehide", leave);
+    window.addEventListener("pageshow", resume);
     return () => {
       if (category instanceof Element)
-        category.removeEventListener("change", dismiss);
-      form?.removeEventListener("submit", dismiss);
+        category.removeEventListener("change", close);
+      form?.removeEventListener("submit", submit);
       document.removeEventListener("visibilitychange", hide);
-      window.removeEventListener("pagehide", dismiss);
+      window.removeEventListener("popstate", traverse);
+      window.removeEventListener("pagehide", leave);
+      window.removeEventListener("pageshow", resume);
     };
   }, [dismiss]);
 
@@ -159,20 +219,39 @@ export function SearchField({
     setRequest({ query: query.toString(), revision, discount });
   }
 
-  function choose(item: Product) {
+  function submitTerm(term: string) {
     const input = field.current;
     if (!input) return;
     input.focus({ preventScroll: true });
     // Submit through the existing form after its controlled input has updated.
     flushSync(() => {
-      setDraft(item.name[lang]);
+      setDraft(term);
+      setRecentOpen(false);
       dismiss();
     });
     input.form?.requestSubmit();
   }
 
   return (
-    <div className={"searchEntry " + styles.entry}>
+    <div
+      className={"searchEntry " + styles.entry}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setRecentOpen(false);
+      }}
+      onKeyDownCapture={(event) => {
+        if (
+          !recentOpen ||
+          event.key !== "Escape" ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        setRecentOpen(false);
+        recentTrigger.current?.focus({ preventScroll: true });
+      }}
+    >
       <button
         type="submit"
         id="catalog-submit"
@@ -208,6 +287,7 @@ export function SearchField({
         }
         onCompositionStart={dismiss}
         onCompositionEnd={(event) => edit(event.currentTarget, false)}
+        onFocus={() => setRecentOpen(false)}
         onBlur={dismiss}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
@@ -220,7 +300,7 @@ export function SearchField({
           }
           if (event.key === "Enter" && items[active]) {
             event.preventDefault();
-            choose(items[active]);
+            submitTerm(items[active].name[lang]);
             return;
           }
           if (event.key !== "Escape") return;
@@ -232,7 +312,7 @@ export function SearchField({
           );
           if (!heading) return;
           event.preventDefault();
-          setDraft(applied);
+          setDraft(new URLSearchParams(location.search).get("q") ?? "");
           heading.focus();
         }}
       />
@@ -252,6 +332,32 @@ export function SearchField({
           <X size={18} aria-hidden="true" />
         </button>
       )}
+      <button
+        ref={recentTrigger}
+        type="button"
+        className={recentStyles.trigger}
+        aria-label={recentSearchesLabel(lang)}
+        aria-expanded={recentOpen}
+        aria-controls={recentOpen ? recentSearchesId : undefined}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          dismiss();
+          setRecentOpen(!recentOpen);
+        }}
+      >
+        <History size={19} aria-hidden="true" />
+      </button>
+      {recentOpen && (
+        <RecentSearches
+          lang={lang}
+          terms={recentTerms}
+          onChoose={submitTerm}
+          onClear={() => {
+            recentTrigger.current?.focus({ preventScroll: true });
+            recent.clear();
+          }}
+        />
+      )}
       {open && (
         <ul
           ref={list}
@@ -267,7 +373,7 @@ export function SearchField({
               role="option"
               id={"catalog-option-" + index}
               aria-selected={index === active}
-              onClick={() => choose(item)}
+              onClick={() => submitTerm(item.name[lang])}
             >
               <Search size={17} aria-hidden="true" />
               <bdi>{item.name[lang]}</bdi>

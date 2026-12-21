@@ -5,6 +5,176 @@ async function visit(page: Page, tab = "home") {
   await expect(page.getByTestId("factory-home")).toBeVisible();
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`factory opens the selected request specifications from Overview · ${lang}`, async ({ page }, info) => {
+    const errors: string[] = [];
+    const unexpectedRequests: string[] = [];
+    page.on("request", request => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "GET" || request.method() === "HEAD") return;
+      if (path === "/api/dashboard/session" && request.method() === "POST") return;
+      const action = path === "/api/dashboard" && request.method() === "POST"
+        ? request.postDataJSON()?.action
+        : null;
+      if (typeof action !== "string" || !action.endsWith(".read")) unexpectedRequests.push(path);
+    });
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const capture = async (screen: string) => {
+      if (process.env.SOUQAK_FACTORY_SCREENSHOTS) {
+        await page.screenshot({ path: info.outputPath(`${screen}-${lang}.png`) });
+      }
+    };
+    const direction = lang === "ar" ? "rtl" : "ltr";
+    await visit(page);
+    if (lang === "en") await page.getByTestId("language").click();
+    const home = page.getByTestId("factory-home");
+    await expect(home).toHaveCSS("direction", direction);
+    await expect(page.getByRole("button", { name: lang === "ar" ? "سوقك الرابط غير متاح" : "Souqak Link unavailable" })).toBeDisabled();
+    await capture("overview");
+
+    const requests = lang === "ar" ? "طلبات التصنيع" : "Manufacturing requests";
+    await home.getByTestId("factory-quick").getByRole("button", { name: requests }).press("Enter");
+    await expect(home.getByRole("heading", { level: 1 })).toHaveText(requests);
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("requests");
+    await capture("requests");
+    const bags = home.getByTestId("row-request-bags");
+    const specificationsRead = (id: string) => page.waitForResponse(response => {
+      if (new URL(response.url()).pathname !== "/api/dashboard") return false;
+      const input = response.request().postDataJSON();
+      return input?.action === "factory.request.specifications.read" && input.id === id;
+    });
+    const bagsRead = specificationsRead("request-bags");
+    await bags.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveCSS("direction", direction);
+    await expect(dialog.getByTestId("drawer-close")).toBeFocused();
+    const specs = dialog.locator("section");
+    await expect(specs.locator("dt")).toHaveCount(5);
+    await expect(specs.getByText(lang === "ar" ? "قماش قطني منسوج" : "Woven cotton")).toBeVisible();
+    await expect(specs.locator("time")).toHaveAttribute("datetime", "2026-12-10");
+    expect((await bagsRead).headers()["cache-control"]).toBe("no-store");
+    expect(await page.evaluate(() => {
+      const panel = document.querySelector("dialog");
+      return document.documentElement.scrollWidth <= innerWidth && panel?.scrollWidth === panel?.clientWidth;
+    })).toBe(true);
+    await capture("specifications");
+    const unavailable = dialog.locator("button:disabled");
+    await expect(unavailable).toHaveText(lang === "ar"
+      ? ["تنزيل المرفقات", "إنشاء عرض سعر", "مراسلة التاجر", "رفض الطلب"]
+      : ["Download attachments", "Create quote", "Message merchant", "Reject request"]);
+    await unavailable.last().scrollIntoViewIfNeeded();
+    await capture("actions-unavailable");
+    const requestsUrl = page.url();
+    await dialog.getByTestId("drawer-close").press("Enter");
+    await expect(bags).toBeFocused();
+    expect(page.url()).toBe(requestsUrl);
+
+    const ceramicRead = specificationsRead("r1");
+    await home.getByTestId("row-r1").press("Enter");
+    await expect(dialog).toBeVisible();
+    expect(await (await ceramicRead).json()).toEqual({
+      requestId: "r1", date: "2026-12-13", factorySpecifications: null,
+    });
+    await expect(specs.getByRole("status")).toHaveText(
+      lang === "ar" ? "هذه المعلومات غير متاحة حاليًا." : "This information is currently unavailable.",
+    );
+    await expect(specs.locator("dt")).toHaveCount(0);
+    await expect(dialog.locator('a[href="/factory"]')).toBeVisible();
+    await capture("specifications-unavailable");
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(home.getByTestId("factory-quick")).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("home");
+    expect(unexpectedRequests).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("factory discards specifications from a closed request even when its read finishes late", async ({ page }) => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const sent = Promise.withResolvers<void>();
+  await page.route("**/api/dashboard", async route => {
+    const input = route.request().postDataJSON();
+    if (input?.action !== "factory.request.specifications.read" || input.id !== "request-bags") {
+      await route.continue();
+      return;
+    }
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    started.resolve();
+    await release.promise;
+    try {
+      await route.fulfill({ response });
+    } finally {
+      sent.resolve();
+    }
+  });
+  // Deliver the held response even when the drawer aborts its own request.
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (url, options) => {
+      if (url === "/api/dashboard" && typeof options?.body === "string") {
+        const command = JSON.parse(options.body);
+        if (command.action === "factory.request.specifications.read" && command.id === "request-bags") {
+          const response = fetch(url, { ...options, signal: undefined });
+          void response.then(() => {
+            document.documentElement.dataset.lateSpecificationsReceived = "true";
+          }, () => {});
+          return response;
+        }
+      }
+      return fetch(url, options);
+    };
+  });
+  await visit(page, "requests");
+  const home = page.getByTestId("factory-home");
+  const bags = home.getByTestId("row-request-bags");
+  const ceramic = home.getByTestId("row-r1");
+  const dialog = page.getByRole("dialog");
+  await bags.press("Enter");
+  try {
+    await started.promise;
+    await expect(dialog.locator("section").getByRole("status")).toHaveText("جارٍ التحميل…");
+    await page.keyboard.press("Escape");
+    await expect(bags).toBeFocused();
+    await ceramic.press("Enter");
+    await expect(dialog.getByText("r1", { exact: true })).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  await sent.promise;
+  await expect(page.locator("html")).toHaveAttribute("data-late-specifications-received", "true");
+  await expect(dialog.getByText("r1", { exact: true })).toBeVisible();
+  await expect(dialog.locator("section").getByRole("status")).toHaveText("هذه المعلومات غير متاحة حاليًا.");
+  await expect(dialog.locator("section dt")).toHaveCount(0);
+});
+
+test("factory removes previously visible specifications when the selected read is refused", async ({ page }) => {
+  await visit(page, "requests");
+  const bags = page.getByTestId("row-request-bags");
+  const dialog = page.getByRole("dialog");
+  await bags.press("Enter");
+  await expect(dialog.getByText("قماش قطني منسوج")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bags).toBeFocused();
+
+  await page.route("**/api/dashboard", route => {
+    const input = route.request().postDataJSON();
+    if (input?.action === "factory.request.specifications.read" && input.id === "request-bags") {
+      return route.fulfill({ status: 404, json: { error: "unavailable" } });
+    }
+    return route.continue();
+  });
+  await bags.press("Enter");
+  await expect(dialog.locator("section").getByRole("status")).toHaveText("هذه المعلومات غير متاحة حاليًا.");
+  await expect(dialog.locator("section dt")).toHaveCount(0);
+  await expect(dialog.getByText("request-bags", { exact: true })).toBeVisible();
+});
+
 for (const width of [390, 1366]) {
   for (const lang of ["ar", "en"] as const) {
     test(`factory overview, drill-down and search · ${lang} · ${width}`, async ({ page }) => {
