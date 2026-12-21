@@ -1,15 +1,103 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, open, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
+import { resolveLocalShopperOrderCustomer } from "../lib/customer-test/http.ts";
+import { startLocalShopperOrdersHttp } from "../lib/server/local-shopper-orders-http.ts";
+import { bindPostgresShopperOrderHandlers } from "../lib/server/shopper-order-handlers.ts";
 import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
+
+const j1Host = "127.0.0.1:4372";
+const j1Origin = "http://" + j1Host;
+const ordersPath = "/api/local-shopper/orders";
+
+function fixtureBrowser(port) {
+  const cookies = new Map();
+  let csrf;
+  const password = randomBytes(24).toString("hex");
+  const cookie = () => Array.from(cookies, ([name, value]) => name + "=" + value).join("; ");
+  async function request(path, form, headers = {}) {
+    const body = form && new URLSearchParams({ csrf, ...form }).toString();
+    const response = await new Promise((resolve, reject) => {
+      const req = httpRequest({
+        host: "127.0.0.1", port, path, method: body ? "POST" : "GET",
+        headers: {
+          host: j1Host, cookie: cookie(),
+          ...(body ? {
+            origin: j1Origin, "sec-fetch-site": "same-origin",
+            "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(body),
+          } : {}),
+          ...headers,
+        },
+      }, res => {
+        const chunks = [];
+        res.on("data", chunk => chunks.push(chunk));
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString() }));
+        res.on("error", reject);
+      });
+      req.on("error", reject);
+      req.setTimeout(5_000, () => req.destroy(new Error("Fixture HTTP request timed out")));
+      req.end(body);
+    });
+    for (const header of response.headers["set-cookie"] ?? []) {
+      assert.match(header, /; Path=\/; HttpOnly; SameSite=Strict/);
+      const [name, value] = header.split(";")[0].split("=");
+      if (value) cookies.set(name, value);
+      else cookies.delete(name);
+    }
+    return response;
+  }
+  async function open() {
+    const page = await request("/customer/test");
+    assert.equal(page.status, 200);
+    csrf = /name="csrf" value="([a-f0-9]{64})"/.exec(page.body)?.[1];
+    assert.ok(csrf);
+    return page.body;
+  }
+  async function act(action, form = {}) {
+    const response = await request("/api/customer-test/" + action, form);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.location, "/customer/test");
+    return open();
+  }
+  function orderIdentity() {
+    const identity = resolveLocalShopperOrderCustomer(new Request(j1Origin + ordersPath, {
+      headers: { host: j1Host, cookie: cookie(), referer: j1Origin + "/local-shopper/orders" },
+    }));
+    assert.ok(identity);
+    return identity;
+  }
+  async function signIn() {
+    assert.match(await open(), /data-testid="customer-test-welcome"/);
+    const email = /value="([^"]+@customer-test\.invalid)"/.exec(await act("choose-customer"))?.[1];
+    assert.ok(email);
+    await act("register", { email, password });
+    const proof = /data-testid="customer-test-inbox-code">([a-f0-9]{64})</.exec(await act("open-inbox"))?.[1];
+    assert.ok(proof);
+    await act("confirm", { code: proof });
+    await act("open-sign-in");
+    await act("sign-in", { email, password });
+    return orderIdentity();
+  }
+  return {
+    act, request, signIn,
+    async signInAgain() {
+      await act("sign-in", { password });
+      return orderIdentity();
+    },
+    read: (suffix = "", headers = {}) => request(ordersPath + suffix, undefined, {
+      referer: j1Origin + "/local-shopper/orders" + suffix, ...headers,
+    }),
+  };
+}
 
 test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 120_000 }, async t => {
   const bin = process.env.SOUQAK_ORDER_READ_PG_BIN;
@@ -178,5 +266,201 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     await assert.rejects(read(authority()), { code: "42501" });
     await admin.query(`GRANT EXECUTE ON FUNCTION ${callable} TO shopper_a`);
     assert.equal((await read(authority("order-a"))).status, "shipped");
+  });
+
+  await t.test("protected handlers use native rows and withhold a result when the grant changes", async () => {
+    const activeRequests = new WeakSet();
+    const origin = "http://127.0.0.1:4372";
+    const makeRequest = (id, authenticated = true) => {
+      const request = new Request(origin + "/api/local-shopper/orders" + (id ? "/" + id : ""), {
+        headers: { host: "127.0.0.1:4372", referer: origin + "/local-shopper/orders" },
+      });
+      if (authenticated) activeRequests.add(request);
+      return request;
+    };
+    const identity = { accountId: "account-a", sessionGeneration: "session", expiresAt: 10 };
+    const membership = { accountId: identity.accountId, tenantId: "tenant-a", role: "shopper",
+      membershipId: "member", generation: "current", expiresAt: 10 };
+    let grantActive = true;
+    let revokeDuringRead = false;
+    const deps = {
+      env: { NODE_ENV: "test", SOUQAK_LOCAL_SHOPPER: "1" },
+      now: () => 1,
+      resolveIdentity: request => activeRequests.has(request) ? identity : null,
+      resolveMembership: () => membership,
+      resolveGrant: (_member, scope) => grantActive
+        && (scope.action === "orders.list" && scope.parent.kind === "account" && scope.parent.id === identity.accountId
+          || scope.action === "orders.detail" && scope.parent.kind === "order"
+            && ["order-a", "order-z"].includes(scope.parent.id))
+        ? { ...membership, ...scope, sessionGeneration: identity.sessionGeneration, revision: "grant", source: "fixture" }
+        : null,
+    };
+    const poolFor = (account, tenant) => {
+      assert.equal(tenant, membership.tenantId);
+      return {
+        async connect() {
+          const client = await pools.get(account).connect();
+          return {
+            async query(sql, values) {
+              const result = await client.query(sql, values);
+              if (revokeDuringRead) grantActive = false;
+              return result;
+            },
+            release: discard => client.release(discard),
+          };
+        },
+      };
+    };
+    const disabled = bindPostgresShopperOrderHandlers({ ...deps, env: {} }, () => assert.fail("disabled pool lookup"));
+    assert.equal((await disabled.list(makeRequest())).status, 404);
+    const handlers = bindPostgresShopperOrderHandlers(deps, poolFor);
+    assert.equal((await handlers.list(makeRequest(undefined, false))).status, 404);
+    const list = await handlers.list(makeRequest());
+    assert.equal(list.status, 200);
+    assert.equal(list.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await list.json(), { orders: [{ id: "order-a" }, { id: "order-z" }] });
+    const detail = await handlers.detail(makeRequest("order-a"), "order-a");
+    assert.equal(detail.status, 200);
+    assert.deepEqual(await detail.json(), { order: { id: "order-a", status: "shipped" } });
+    assert.equal((await handlers.detail(makeRequest("order-z"), "order-z")).status, 503);
+    assert.equal((await handlers.detail(makeRequest("other-shopper"), "other-shopper")).status, 404);
+    revokeDuringRead = true;
+    assert.equal((await handlers.detail(makeRequest("order-a"), "order-a")).status, 404);
+  });
+
+  await t.test("mounted J1 HTTP reads persisted history and status with dedicated shopper leases", async t => {
+    const environment = ["NODE_ENV", "CI", "CF_PAGES", "SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"];
+    const before = environment.map(key => [key, process.env[key]]);
+    let server;
+    t.after(async () => {
+      try {
+        await server?.close();
+      } finally {
+        for (const [key, value] of before) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+    });
+    process.env.NODE_ENV = "test";
+    delete process.env.CI;
+    delete process.env.CF_PAGES;
+    process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
+    delete process.env.SOUQAK_LOCAL_SHOPPER;
+
+    const memberships = new Map();
+    const grants = new Map();
+    const deps = {
+      resolveMembership: identity => memberships.get(identity.accountId) ?? null,
+      resolveGrant: (member, scope) => grants.get(member.accountId)?.find(grant =>
+        grant.action === scope.action && grant.parent.kind === scope.parent.kind && grant.parent.id === scope.parent.id) ?? null,
+    };
+    let leases = 0;
+    const poolForShopper = (account, tenant) => {
+      leases++;
+      assert.equal(tenant, memberships.get(account)?.tenantId);
+      return pools.get(account);
+    };
+    const start = () => startLocalShopperOrdersHttp(deps, poolForShopper, { isolatedTestPort: true });
+    await assert.rejects(start(), /disabled/);
+    process.env.SOUQAK_LOCAL_SHOPPER = "1";
+    delete process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
+    await assert.rejects(start(), /disabled/);
+    process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
+    process.env.CI = "true";
+    await assert.rejects(start(), /disabled/);
+    delete process.env.CI;
+    process.env.CF_PAGES = "1";
+    await assert.rejects(start(), /disabled/);
+    delete process.env.CF_PAGES;
+    process.env.NODE_ENV = "production";
+    await assert.rejects(start(), /disabled/);
+    process.env.NODE_ENV = "test";
+    server = await start();
+
+    const a = fixtureBrowser(server.port);
+    const b = fixtureBrowser(server.port);
+    const denied = { error: "denied" };
+    const expectJson = async (response, status, body) => {
+      const result = await response;
+      assert.equal(result.status, status);
+      assert.equal(result.headers["cache-control"], "private, no-store");
+      assert.deepEqual(JSON.parse(result.body), body);
+    };
+    await expectJson(a.read(), 404, denied);
+    const aIdentity = await a.signIn();
+    const bIdentity = await b.signIn();
+    assert.notEqual(aIdentity.accountId, bIdentity.accountId);
+    const profile = await a.request("/api/customer-test/profile");
+    assert.equal(profile.status, 200);
+    assert.deepEqual(Object.keys(JSON.parse(profile.body)), ["email"]);
+    await expectJson(a.read(), 404, denied);
+
+    async function provision(identity, role, orders) {
+      const { accountId, sessionGeneration, expiresAt } = identity;
+      const member = {
+        accountId, tenantId: "j1-tenant", membershipId: role, role: "shopper",
+        generation: "fixture-membership-1", expiresAt,
+      };
+      memberships.set(accountId, member);
+      const grant = (action, kind, id) => ({
+        ...member, sessionGeneration, action, parent: { kind, id }, revision: "fixture-grant-1", source: "fixture",
+      });
+      const scopedGrants = [grant("orders.list", "account", accountId)];
+      grants.set(accountId, scopedGrants);
+      const password = randomBytes(32).toString("hex");
+      await admin.query(`CREATE ROLE ${role} LOGIN IN ROLE sq_shopper PASSWORD '${password}'`);
+      await admin.query("INSERT INTO souqak.identities VALUES ($1, $2)", [accountId, role]);
+      await admin.query(`GRANT EXECUTE ON FUNCTION ${callable} TO ${role}`);
+      pools.set(accountId, new pg.Pool({ ...connection, user: role, password, max: 1 }));
+      for (const [index, [id, status]] of orders.entries()) {
+        const key = randomUUID();
+        await admin.query("INSERT INTO inventory.checkout_orders VALUES ($1,'order-merchant',$2,$3,'[{}]')",
+          [accountId, key, index + 1]);
+        await admin.query("INSERT INTO inventory.synthetic_order_reads VALUES ($1,'order-merchant',$2,$3,$4,$5)",
+          [accountId, key, member.tenantId, id, status]);
+      }
+      return () => scopedGrants.push(...orders.map(([id]) => grant("orders.detail", "order", id)));
+    }
+    const grantOwnDetail = await provision(aIdentity, "j1_shopper_a", [["j1-own", "shipped"], ["j1-no-status", null]]);
+    await provision(bIdentity, "j1_shopper_b", [["j1-foreign", "processing"]]);
+    assert.equal(leases, 0);
+
+    await expectJson(a.read("/j1-own"), 404, denied);
+    assert.equal(leases, 0);
+    await expectJson(a.read(), 200, { orders: [{ id: "j1-no-status" }, { id: "j1-own" }] });
+    await expectJson(b.read(), 200, { orders: [{ id: "j1-foreign" }] });
+    grantOwnDetail();
+    await expectJson(a.read("/j1-own"), 200, { order: { id: "j1-own", status: "shipped" } });
+    await expectJson(a.read("/j1-no-status"), 503, { error: "unavailable" });
+    await admin.query("UPDATE inventory.synthetic_order_reads SET status = 'delivered' WHERE account_id = $1 AND order_id = 'j1-own'",
+      [aIdentity.accountId]);
+    await expectJson(a.read("/j1-own"), 200, { order: { id: "j1-own", status: "delivered" } });
+    const beforeDenials = leases;
+    await expectJson(a.read("/j1-foreign"), 404, denied);
+    await expectJson(b.read("/j1-own"), 404, denied);
+    const detailGrant = grants.get(aIdentity.accountId).find(grant => grant.parent.id === "j1-own");
+    const tenant = detailGrant.tenantId;
+    detailGrant.tenantId = "other-tenant";
+    await expectJson(a.read("/j1-own"), 404, denied);
+    detailGrant.tenantId = tenant;
+    await expectJson(a.read("/j1-own", { referer: j1Origin + "/local-shopper/orders" }), 404, denied);
+    await expectJson(a.read("", { "x-forwarded-host": j1Host }), 404, denied);
+    await expectJson(a.request("/api/local-shopper/checkout-outcome/j1-own"), 404, denied);
+    await expectJson(a.request(ordersPath, { intent: "change-status" }), 405, { error: "method-not-allowed" });
+    delete process.env.SOUQAK_LOCAL_SHOPPER;
+    await expectJson(a.read(), 404, denied);
+    await expectJson(a.read("/j1-own"), 404, denied);
+    process.env.SOUQAK_LOCAL_SHOPPER = "1";
+    await a.act("review-sign-out");
+    await a.act("sign-out", { intent: "confirm" });
+    assert.equal((await a.request("/api/customer-test/profile")).status, 401);
+    await expectJson(a.read(), 404, denied);
+    const renewed = await a.signInAgain();
+    assert.equal(renewed.accountId, aIdentity.accountId);
+    assert.notEqual(renewed.sessionGeneration, aIdentity.sessionGeneration);
+    await expectJson(a.read(), 404, denied);
+    await expectJson(a.read("/j1-own"), 404, denied);
+    assert.equal(leases, beforeDenials);
   });
 });
