@@ -1,0 +1,509 @@
+﻿.demo {
+  --registration-accent: #7444a4;
+  --registration-track: #f1f3f7;
+  min-block-size: 100svh;
+  background: white;
+}
+
+.demo[dir="ltr"] {
+  font-family: "Inter Variable", "Alexandria Variable", sans-serif;
+}
+.demo[dir="rtl"] {
+  font-family: "Alexandria Variable", "Inter Variable", sans-serif;
+}
+
+.header {
+  min-block-size: 80px;
+  padding: 12px clamp(16px, 4.45vw, 64px);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.header > a {
+  inline-size: fit-content;
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+}
+
+.header > button {
+  grid-column: 3;
+  justify-self: end;
+  min-block-size: 48px;
+  padding-inline: 12px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.header > span {
+  font-size: 0.875rem;
+}
+
+.track {
+  background: var(--registration-track);
+}
+.track > div {
+  block-size: 4px;
+  background: var(--registration-accent);
+}
+
+.main {
+  display: grid;
+  place-items: center;
+  min-block-size: calc(100svh - 84px);
+  padding: 32px 16px;
+}
+
+.panel,
+.roleScreen {
+  inline-size: 100%;
+  text-align: center;
+}
+
+.panel {
+  max-inline-size: 472px;
+  padding: 24px 23px;
+  border: 1px solid #e9ebf0;
+  border-radius: 16px;
+}
+.roleScreen {
+  max-inline-size: 1016px;
+}
+.demo h1 {
+  font-size: 1.75rem;
+  line-height: 2rem;
+  color: #1f242e;
+  margin: 0;
+}
+
+.intro {
+  color: #686e7d;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  margin: 12px 0 32px;
+}
+.demoNote {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 0 0 16px;
+}
+
+.roles {
+  direction: ltr;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.role {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  min-inline-size: 0;
+  padding: 39px 15px 15px;
+  border: 1px solid #e9ebf0;
+  border-radius: 16px;
+  box-shadow: 0 1px 1.5px rgb(44 54 53 / 2.5%);
+  overflow-wrap: anywhere;
+}
+
+.role img {
+  object-fit: contain;
+}
+.role h2 {
+  font-size: 1.25rem;
+  line-height: 1.875rem;
+  margin: 24px 0 0;
+}
+.role p {
+  margin: 8px 0 24px;
+  min-block-size: 40px;
+  max-inline-size: 184px;
+  color: #686e7d;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+.role:first-child p {
+  max-inline-size: 277px;
+}
+.availability {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.role button {
+  inline-size: 100%;
+}
+
+.form {
+  display: grid;
+  gap: 16px;
+  margin-block-start: 16px;
+}
+
+.fields {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field,
+.birthday {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.field input,
+.field select,
+.field textarea,
+.birthday select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 10px 12px;
+  border: 1px solid #b4b3bd;
+  border-radius: 12px;
+  background: white;
+  font: inherit;
+}
+
+.birthday {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.birthday legend {
+  padding: 0;
+  margin-block-end: 6px;
+}
+
+.dateFields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.phoneInput {
+  display: grid;
+  grid-template-columns: 83px minmax(0, 1fr);
+  border: 1px solid #b4b3bd;
+  border-radius: 12px;
+}
+
+.phoneInput > span {
+  display: grid;
+  place-items: center;
+  border-inline-end: 1px solid #b4b3bd;
+}
+
+.phoneInput > input {
+  border: 0;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.primary,
+.secondary {
+  min-block-size: 48px;
+  padding: 8px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.primary {
+  color: white;
+  background: var(--registration-accent);
+}
+.primary:disabled {
+  color: var(--muted);
+  background: var(--registration-track);
+  cursor: default;
+}
+.secondary {
+  color: var(--ink);
+  background: var(--registration-track);
+}
+
+.interests {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  max-block-size: 572px;
+  overflow-y: auto;
+  scroll-padding-block: 4px;
+  scrollbar-width: thin;
+  text-align: start;
+}
+
+.interest {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 16px;
+  min-block-size: 76px;
+  padding: 15px 15px 15px 19px;
+  border: 1px solid #e9ebf0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.interest:focus-within {
+  box-shadow: inset 0 0 0 2px var(--registration-accent);
+}
+
+.interestIcon {
+  inline-size: 44px;
+  block-size: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e9ebf0;
+  border-radius: 8px;
+  background: linear-gradient(#fff, #e8eaf0);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.interestLabel {
+  overflow-wrap: anywhere;
+  color: #1f242e;
+}
+
+.interest input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--registration-accent);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.demo :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--registration-accent);
+  outline-offset: 3px;
+}
+
+.demo h1:focus {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roleScreen {
+    max-inline-size: 424px;
+  }
+  .header > a img {
+    width: 84px;
+    height: auto;
+  }
+}
+
+.entry {
+  direction: ltr;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.entryContent {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  padding: 32px 16px;
+}
+.entryPanel {
+  inline-size: 100%;
+  max-inline-size: 432px;
+  text-align: center;
+}
+.entryMark {
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64.44px;
+  margin: 0 auto 32px;
+  border-radius: 16px;
+  background: linear-gradient(140deg, #281749, transparent), #392265;
+}
+.entryPanel .intro {
+  max-inline-size: 318px;
+  margin-inline: auto;
+  margin-block-end: 24px;
+}
+
+.entryPanel .form {
+  gap: 24px;
+}
+.entryPanel button:disabled {
+  cursor: default;
+}
+.entryPanel small {
+  color: var(--muted);
+}
+
+.providers {
+  display: grid;
+  gap: 16px;
+}
+
+.providers button {
+  gap: 8px;
+  color: #686e7d;
+}
+
+.entryFooter {
+  font-size: 0.875rem;
+  margin-block: 24px 0;
+}
+
+.entryFooter small {
+  display: block;
+}
+
+.textButton {
+  color: #686e7d;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  background: none;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--line);
+}
+
+.entryLanguage,
+.roleSupport button {
+  margin-block-start: 16px;
+}
+
+.entryArt {
+  grid-column: 1;
+  grid-row: 1;
+  background: #f9fafc url("/design/registration/products.webp") center / cover
+    no-repeat;
+}
+
+@media (min-width: 721px) and (min-height: 860px) {
+  .roleScreen,
+  .entryPanel {
+    position: relative;
+    padding-block: 40px 24px;
+  }
+
+  .roleScreen .intro,
+  .entryPanel .intro {
+    min-block-size: 40px;
+  }
+
+  .roleScreen .intro {
+    margin-block-end: 40px;
+  }
+
+  .roleScreen .demoNote,
+  .entryPanel .demoNote {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+  }
+
+  .roleSupport {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+  }
+
+  .roleSupport button {
+    margin-block-start: 0;
+  }
+
+  .entryPanel .intro {
+    margin-block-end: 32px;
+  }
+
+  .entryPanel .divider {
+    margin-block: 24px;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .entryPanel .field {
+    line-height: 21px;
+  }
+
+  .entryPanel .entryFooter {
+    line-height: 24px;
+  }
+
+  .entryPanel .textButton {
+    line-height: inherit;
+    padding: 0 4px;
+  }
+
+  .entryPanel .providerNote,
+  .entryPanel .entrySignInNote,
+  .entryPanel .entryLanguage {
+    position: absolute;
+    inset-inline: 0;
+  }
+
+  .entryPanel .providerNote {
+    inset-block-start: 100%;
+  }
+
+  .entryPanel .entrySignInNote {
+    inset-block-start: calc(100% + 20px);
+  }
+
+  .entryPanel .entryLanguage {
+    inset-block-start: calc(100% + 44px);
+    margin: 0 auto;
+    inline-size: fit-content;
+  }
+}
+
+@media (max-width: 720px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entryArt {
+    display: none;
+  }
+  .entryContent {
+    grid-column: 1;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { QuotePreview, PreviewEdit, PreviewResult } from "../../lib/supplier-quote-preview-contract.ts";
 import { createSupplierPreviewClient, halalasToSar, quoteQuantity, sarToHalalas } from "./supplier-quote-preview-client.ts";
@@ -43,7 +43,7 @@ type Lang = keyof typeof labels;
 type Editable = "quantity" | "unitPriceHalalas";
 type Calculation = PreviewResult | "invalid" | "overflow" | null;
 
-function Terms({ lang }: { lang: Lang }) {
+export function SupplierQuoteTerms({ lang }: { lang: Lang }) {
   const text = labels[lang];
   const [delivery, setDelivery] = useState("");
   const [notes, setNotes] = useState("");
@@ -76,10 +76,12 @@ function Terms({ lang }: { lang: Lang }) {
   );
 }
 
-export function SupplierQuoteEditor({ lang, preview, calculate }: {
+export function SupplierQuoteEditor({ lang, preview, calculate, showTerms = true, onTotalChange }: {
   lang: Lang;
   preview: QuotePreview;
   calculate: (edits: PreviewEdit[]) => Promise<Calculation>;
+  showTerms?: boolean;
+  onTotalChange?: (total: number | null) => void;
 }) {
   const text = labels[lang];
   const labelsId = useId();
@@ -89,6 +91,8 @@ export function SupplierQuoteEditor({ lang, preview, calculate }: {
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const displayed = typeof result === "object" && result?.status === "calculated" ? result : null;
+  const total = displayed?.totalHalalas ?? null;
+  useEffect(() => onTotalChange?.(total), [onTotalChange, total]);
   const money = (value: number) => halalasToSar(value) + " " + text.currency;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -169,20 +173,25 @@ export function SupplierQuoteEditor({ lang, preview, calculate }: {
           );
         })}
         <div className={styles.total} role="status" aria-atomic="true">
-          {displayed ? <><span>{text.total}</span><strong><bdi>{money(displayed.totalHalalas)}</bdi></strong></>
+          {displayed ? (!onTotalChange && <><span>{text.total}</span><strong><bdi>{money(displayed.totalHalalas)}</bdi></strong></>)
             : <span>{busy ? text.busy : result === "invalid" ? text.invalid : result === "overflow" ? text.overflow
               : result?.status === "missing-price" ? text.missing + ". " + text.missingHelp : text.dirty}</span>}
         </div>
         <button type="submit" className={styles.primary} aria-disabled={busy}>{text.calculate}</button>
       </form>
-      <Terms lang={lang} />
+      {showTerms && <SupplierQuoteTerms lang={lang} />}
     </div>
   );
 }
 
-export default function SupplierQuotePreview({ lang, quoteId }: { lang: Lang; quoteId: string }) {
+export default function SupplierQuotePreview({ lang, quoteId, renderEditor }: {
+  lang: Lang;
+  quoteId: string;
+  renderEditor?: (preview: QuotePreview, calculate: (edits: PreviewEdit[]) => Promise<Calculation>) => ReactNode;
+}) {
   const text = labels[lang];
   const editorId = useId();
+  const embedded = renderEditor !== undefined;
   const client = useMemo(() => createSupplierPreviewClient(quoteId), [quoteId]);
   const [preview, setPreview] = useState<QuotePreview>();
   const [open, setOpen] = useState(false);
@@ -237,7 +246,7 @@ export default function SupplierQuotePreview({ lang, quoteId }: { lang: Lang; qu
           if (document.activeElement !== checkingNotice.current) previousFocus.current = null;
           setChecking(false);
         }
-      } else if (reply.status !== "superseded" && authorized.current) {
+      } else if (reply.status !== "superseded" && (authorized.current || embedded)) {
         discard(reply.status === "failed" ? "failed" : "denied");
       }
     }
@@ -254,7 +263,7 @@ export default function SupplierQuotePreview({ lang, quoteId }: { lang: Lang; qu
       window.clearInterval(interval);
       window.removeEventListener("souqak-session-returned", returned);
     };
-  }, [client]);
+  }, [client, embedded]);
 
   useEffect(() => {
     if (!expiresAt) return;
@@ -288,19 +297,20 @@ export default function SupplierQuotePreview({ lang, quoteId }: { lang: Lang; qu
     return null;
   }
 
-  if (!preview) return message ? <p role="status" ref={notice} tabIndex={-1}>{text[message]}</p> : null;
+  if (!preview) return message ? <p role="status" ref={notice} tabIndex={-1}>{text[message]}</p>
+    : renderEditor ? <p role="status">{text.checking}</p> : null;
   return (
     <>
       {checking && <p role="status" ref={checkingNotice} tabIndex={-1}>{text.checking}</p>}
       <div ref={protectedContent} hidden={checking} inert={checking}>
-        <section className={styles.root} aria-label={text.title}>
+        {renderEditor ? renderEditor(preview, calculate) : <section className={styles.root} aria-label={text.title}>
           <p>{text.disclaimer}</p>
           <button type="button" aria-expanded={open} aria-controls={editorId}
             onClick={() => setOpen(!open)}>{open ? text.close : text.open}</button>
           <div id={editorId}>
             {open && <SupplierQuoteEditor lang={lang} preview={preview} calculate={calculate} />}
           </div>
-        </section>
+        </section>}
       </div>
     </>
   );
