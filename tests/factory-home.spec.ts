@@ -122,6 +122,45 @@ for (const lang of ["ar", "en"] as const) {
     expect(unexpectedRequests).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+  test(`factory restores Requests filters on browser Forward · ${lang}`, async ({ page }, info) => {
+    await visit(page);
+    if (lang === "en") await page.getByTestId("language").click();
+    const home = page.getByTestId("factory-home");
+    const overview = home.getByTestId("factory-quick");
+    const requests = lang === "ar" ? "طلبات التصنيع" : "Manufacturing requests";
+    const newest = home.getByRole("button", { name: lang === "ar" ? "الأحدث أولاً" : "Newest first" });
+    const oldest = home.getByRole("button", { name: lang === "ar" ? "الأقدم أولاً" : "Oldest first" });
+    const completed = home.locator('[data-filter="completed"]');
+    const search = home.getByRole("searchbox");
+    const rows = home.locator('[data-testid^="row-"]');
+    const rowIds = () => rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-testid")));
+    await overview.getByRole("button", { name: requests }).click();
+    await completed.click();
+    await search.fill("request-");
+    await newest.click();
+    await expect(rows.first()).toBeVisible();
+    const filteredRows = await rowIds();
+    const filteredUrl = page.url();
+
+    await page.goBack();
+    await expect(completed).toHaveAttribute("aria-pressed", "false");
+    await expect(search).toHaveValue("");
+    await expect(newest).toBeVisible();
+    await page.goBack();
+    await expect(overview).toBeVisible();
+    await page.goForward();
+    await expect(completed).toHaveAttribute("aria-pressed", "false");
+    await page.goForward();
+    await expect(page).toHaveURL(filteredUrl);
+    await expect(completed).toHaveAttribute("aria-pressed", "true");
+    await expect(search).toHaveValue("request-");
+    await expect(oldest).toBeVisible();
+    await expect.poll(rowIds).toEqual(filteredRows);
+    if (process.env.SOUQAK_FACTORY_SCREENSHOTS) {
+      await page.screenshot({ path: info.outputPath(`requests-forward-${lang}.png`) });
+    }
+  });
 }
 
 test("factory discards specifications from a closed request even when its read finishes late", async ({ page }) => {

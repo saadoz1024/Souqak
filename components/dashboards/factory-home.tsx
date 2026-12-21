@@ -251,15 +251,20 @@ function RecordDetail({ item, tab, lang, close }: {
   );
 }
 
-function updateRequestList(changes: Record<string, string>, replace = false) {
+const defaultRequestFilters = { query: "", oldest: false };
+type RequestFilters = typeof defaultRequestFilters;
+
+function updateRequestList(changes: Record<string, string>, replace = false, filters?: RequestFilters) {
   const url = new URL(location.href);
   for (const [key, value] of Object.entries(changes)) {
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
-  if (url.href === location.href) return;
-  if (replace) history.replaceState(null, "", url);
-  else history.pushState(null, "", url);
+  const state = { factoryRequestFilters: filters ?? history.state?.factoryRequestFilters };
+  if (url.href === location.href) {
+    if (filters) history.replaceState(state, "");
+  } else if (replace) history.replaceState(state, "", url);
+  else history.pushState(state, "", url);
 }
 
 function RequestPagination({ pagination, lang }: {
@@ -318,8 +323,7 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
   heading?: ReactNode;
 }) {
   const ar = lang === "ar";
-  const [query, setQuery] = useState("");
-  const [oldest, setOldest] = useState(false);
+  const [{ query, oldest }, setFilters] = useState(defaultRequestFilters);
   const [selected, setSelected] = useState<DemoItem | null>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -336,6 +340,15 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
   const compact = preview && tab.id !== "requests";
   const hasQuantity = !compact && tab.items.some(item => item.quantity !== undefined);
   const hasAmount = !compact && tab.items.some(item => item.amountHalalas !== undefined);
+  const isRequests = requestParams !== undefined;
+
+  useLayoutEffect(() => {
+    if (!isRequests) return;
+    const restoreFilters = () => setFilters(history.state?.factoryRequestFilters ?? defaultRequestFilters);
+    restoreFilters();
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
+  }, [isRequests]);
 
   useLayoutEffect(() => {
     if (!current && origin.current) {
@@ -352,19 +365,22 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
   }
 
   function reset() {
-    setQuery("");
-    setOldest(false);
-    if (filter) changeStatus();
-    else if (requestParams) updateRequestList({ page: "" }, true);
+    setFilters(defaultRequestFilters);
+    if (requestParams) updateRequestList({ ...(filter && { status: "" }), page: "" }, !filter, defaultRequestFilters);
+    else if (filter) changeStatus();
     search.current?.focus();
+  }
+
+  function changeLocalFilters(filters: RequestFilters) {
+    setFilters(filters);
+    if (requestParams) updateRequestList({ page: "" }, true, filters);
   }
 
   const searchField = !preview && (
     <label className={styles.search}>
       <Search size={19} aria-hidden="true" />
       <input type="search" ref={search} value={query} onChange={event => {
-        setQuery(event.currentTarget.value);
-        if (requestParams) updateRequestList({ page: "" }, true);
+        changeLocalFilters({ query: event.currentTarget.value, oldest });
       }}
         aria-label={ar ? "البحث في النتائج" : "Search results"}
         placeholder={ar ? "المرجع أو الاسم أو الوصف" : "Reference, name or description"} />
@@ -394,10 +410,7 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
             {ar ? "عرض الكل" : "View all"}<ChevronLeft size={16} aria-hidden="true" />
           </button>
         ) : (
-          <button className={styles.sort} onClick={() => {
-            setOldest(!oldest);
-            if (requestParams) updateRequestList({ page: "" }, true);
-          }}>
+          <button className={styles.sort} onClick={() => changeLocalFilters({ query, oldest: !oldest })}>
             <ArrowDownUp size={16} aria-hidden="true" />
             {oldest ? (ar ? "الأقدم أولاً" : "Oldest first") : (ar ? "الأحدث أولاً" : "Newest first")}
           </button>
