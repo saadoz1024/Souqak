@@ -1,6 +1,6 @@
 # WEB-060 shopper order history
 
-- Status: Checked on a synthetic loopback server. Independent replay pending.
+- Status: WEB-060 independently replayed on Windows. WEB-061 checked on the Mac synthetic loopback.
 - Branch: `mac/web-060-order-history`.
 - Updated: 21 December 2026.
 
@@ -33,3 +33,38 @@ npm run typecheck
 ## Waiting on
 
 Current main `259427fd0311bf68f135a5453d4f34272982f44e` has no WEB-060 list route or trusted shopper order reader binding. The checkout table is private and its shopper API is submission-only. Before application integration, obtain an approved own-order read primitive and trusted shopper session, tenant grant and dedicated connection binding. WEB-061 and an order history screen are separate.
+
+## WEB-061 own-order detail
+
+The prior offline checkpoint is in the J1 fixture imported at `070414e` (tree
+`36c1ea2c386f71efe0aac335b5b9e63ed8521d6a`). The in-process J1 case checks own
+detail, denial for another signed-in shopper, loss of access during sign-out and
+private, no-store responses. LS-02/03/04/06/08 cover the projection, independent
+order grant, authority recheck, malformed status and closed app route.
+
+The existing J1 handler checks `orders.detail` for the selected order, along
+with the active session, account, tenant and membership. It projects only
+`{ order: { id, status } }` from an owned synthetic record. A missing or
+foreign record returns the same 404. An owned record without a valid status
+returns 503. The handler rechecks authorization after the read.
+
+The same default-off listener now exercises that detail handler. The existing
+synthetic `shipped` row yields the exact own projection. A signed-in foreign
+shopper is denied before reading, and an authorized lookup given a mis-scoped
+row receives the same response as a missing row. An absent status returns 503.
+Actual J1 sign-out denies the old cookie on both a fresh request and a held
+detail read. All responses are checked for private, no-store. The test server
+closed and a separate bind and close confirmed port 4372 was released.
+
+The WEB-061 patch applies to Mac parent `c89ebfdd4484ef3e21e967b6cc3301a3422554c1`,
+tree `4ed48911ae0bd345d3e95bf08904e9f331bbbd2a`, which matches the independently
+replayed Windows WEB-060 tree. Node 24.14.1 passed 41/41 focused tests with opt-in,
+325 default tests with one opt-in skip, and TypeScript. The existing app route
+was checked in process. Browser, mounted app, database and hosted behavior
+remain unverified for WEB-061.
+
+Application integration needs an approved authoritative fulfillment-status
+source and an own-order detail reader bound to the current shopper session,
+tenant and grant. The synthetic checkout migration at `259427f` provides order
+submission and private stored lines, without a fulfillment-status field or
+shopper read interface. No status is derived from checkout submission.

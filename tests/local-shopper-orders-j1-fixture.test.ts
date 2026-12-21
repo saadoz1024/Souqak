@@ -134,7 +134,8 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
   const deps: LocalShopperDependencies = {
     env: process.env, now: Date.now, resolveIdentity: resolve,
     resolveMembership: (identity) => memberships.get(identity.accountId) ?? null,
-    resolveGrant: (member, scope) => grants.find((item) => item.accountId === member.accountId
+    // The latest fixture grant replaces the previous session's grant for the same scope.
+    resolveGrant: (member, scope) => grants.findLast((item) => item.accountId === member.accountId
       && item.action === scope.action && item.parent.kind === scope.parent.kind && item.parent.id === scope.parent.id) ?? null,
   };
   const rows = [
@@ -279,11 +280,21 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
     }, initiatingRequest);
   });
 
-  await t.test("WEB-060 loopback serves only current authorized order lists", {
+  await t.test("WEB-060/061 loopback serves only current authorized order lists and detail", {
     skip: process.env.SOUQAK_WEB060_LOOPBACK !== "1",
     timeout: 10_000,
   }, async () => {
     const ownRequest = readRequest(a.browser, "/orders");
+    const detailPath = "/api/local-shopper/orders/order-a";
+    const ownDetail = readRequest(a.browser, "/orders/order-a");
+    const foreignDetail = readRequest(b.browser, "/orders/order-a");
+    const detailIdentity = resolve(ownDetail);
+    assert.ok(detailIdentity);
+    grant(detailIdentity, { action: "orders.detail", parent: { kind: "order", id: "order-a" } });
+    const orderDetail = { ...rows[0], internal: "fixture-only" };
+    let detailRow: unknown = orderDetail;
+    let pauseDetail: (() => Promise<void>) | undefined;
+    let detailReads = 0;
     const ownRows = [{ ...rows[0], id: "order-z" }, rows[1], rows[0]];
     let fixtureRows: typeof ownRows = [];
     let pauseRead: (() => Promise<void>) | undefined;
@@ -296,13 +307,22 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
           headers.append(incoming.rawHeaders[i], incoming.rawHeaders[i + 1]);
         }
         const request = new Request(origin + incoming.url, { method: incoming.method, headers });
-        response = await listLocalShopperOrders(request, listDeps, async (access) => {
-          reads++;
-          const scoped = fixtureRows.filter((row) => row.accountId === access.identity.accountId
-            && row.tenantId === access.membership.tenantId);
-          await pauseRead?.();
-          return scoped;
-        });
+        if (new URL(request.url).pathname === detailPath) {
+          response = await getLocalShopperOrder(request, "order-a", deps, async () => {
+            detailReads++;
+            const result = detailRow;
+            await pauseDetail?.();
+            return result;
+          });
+        } else {
+          response = await listLocalShopperOrders(request, listDeps, async (access) => {
+            reads++;
+            const scoped = fixtureRows.filter((row) => row.accountId === access.identity.accountId
+              && row.tenantId === access.membership.tenantId);
+            await pauseRead?.();
+            return scoped;
+          });
+        }
       } catch {
         // Invalid HTTP input has the same closed response as an unauthorized request.
       }
@@ -312,16 +332,16 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
 
     server.listen(4372, "127.0.0.1");
     await once(server, "listening");
-    const fetchList = (request: Request, path = "/api/local-shopper/orders") => fetch(origin + path, {
+    const fetchOrder = (request: Request, path = "/api/local-shopper/orders") => fetch(origin + path, {
       headers: request.headers,
       signal: AbortSignal.timeout(4_000),
     });
     try {
-      await expectJson(await fetchList(ownRequest), 200, { orders: [] });
+      await expectJson(await fetchOrder(ownRequest), 200, { orders: [] });
       fixtureRows = ownRows;
-      await expectJson(await fetchList(ownRequest), 200, { orders: [{ id: "order-z" }, { id: "order-a" }] });
-      await expectJson(await fetchList(browseB), 404, { error: "denied" });
-      await expectJson(await fetchList(ownRequest, "/api/local-shopper/orders?account=other"), 404, { error: "denied" });
+      await expectJson(await fetchOrder(ownRequest), 200, { orders: [{ id: "order-z" }, { id: "order-a" }] });
+      await expectJson(await fetchOrder(browseB), 404, { error: "denied" });
+      await expectJson(await fetchOrder(ownRequest, "/api/local-shopper/orders?account=other"), 404, { error: "denied" });
       assert.equal(reads, 2);
 
       const started = Promise.withResolvers<void>();
@@ -330,16 +350,52 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
         started.resolve();
         return release.promise;
       };
-      const pending = fetchList(ownRequest);
+      const pending = fetchOrder(ownRequest);
       try {
         await Promise.race([started.promise, pending.then(() => assert.fail("response settled before the read began"))]);
         selectedGrant = null;
-        await expectJson(await fetchList(ownRequest), 404, { error: "denied" });
+        await expectJson(await fetchOrder(ownRequest), 404, { error: "denied" });
         assert.equal(reads, 3);
       } finally {
         release.resolve();
       }
       await expectJson(await pending, 404, { error: "denied" });
+
+      await expectJson(await fetchOrder(ownDetail, detailPath), 200,
+        { order: { id: "order-a", status: "shipped" } });
+      await expectJson(await fetchOrder(foreignDetail, detailPath), 404, { error: "denied" });
+      assert.equal(detailReads, 1);
+
+      // An authorized lookup may return no row or a mis-scoped row for the requested ID.
+      for (const row of [null, { ...rows[1], id: orderDetail.id }]) {
+        detailRow = row;
+        await expectJson(await fetchOrder(ownDetail, detailPath), 404, { error: "denied" });
+      }
+      detailRow = { ...orderDetail, status: undefined };
+      await expectJson(await fetchOrder(ownDetail, detailPath), 503, { error: "unavailable" });
+      assert.equal(detailReads, 4);
+
+      detailRow = orderDetail;
+      const detailStarted = Promise.withResolvers<void>();
+      const releaseDetail = Promise.withResolvers<void>();
+      pauseDetail = () => {
+        detailStarted.resolve();
+        return releaseDetail.promise;
+      };
+      const pendingDetail = fetchOrder(ownDetail, detailPath);
+      try {
+        await Promise.race([
+          detailStarted.promise,
+          pendingDetail.then(() => assert.fail("response settled before the detail read began")),
+        ]);
+        await a.browser.act("review-sign-out");
+        await a.browser.act("sign-out", { intent: "confirm" });
+        await expectJson(await fetchOrder(ownDetail, detailPath), 404, { error: "denied" });
+        assert.equal(detailReads, 5);
+      } finally {
+        releaseDetail.resolve();
+      }
+      await expectJson(await pendingDetail, 404, { error: "denied" });
     } finally {
       await new Promise<void>((resolve, reject) => {
         server.close((error) => error ? reject(error) : resolve());
