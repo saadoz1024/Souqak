@@ -8,6 +8,16 @@ async function visit(page: Page, tab = "home") {
 for (const lang of ["ar", "en"] as const) {
   test(`factory opens the selected request specifications from Overview · ${lang}`, async ({ page }, info) => {
     const errors: string[] = [];
+    const unexpectedRequests: string[] = [];
+    page.on("request", request => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "GET" || request.method() === "HEAD") return;
+      if (path === "/api/dashboard/session" && request.method() === "POST") return;
+      const action = path === "/api/dashboard" && request.method() === "POST"
+        ? request.postDataJSON()?.action
+        : null;
+      if (typeof action !== "string" || !action.endsWith(".read")) unexpectedRequests.push(path);
+    });
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
       if (message.type() === "error") errors.push(message.text());
@@ -22,11 +32,13 @@ for (const lang of ["ar", "en"] as const) {
     if (lang === "en") await page.getByTestId("language").click();
     const home = page.getByTestId("factory-home");
     await expect(home).toHaveCSS("direction", direction);
+    await expect(page.getByRole("button", { name: lang === "ar" ? "سوقك الرابط غير متاح" : "Souqak Link unavailable" })).toBeDisabled();
     await capture("overview");
 
     const requests = lang === "ar" ? "طلبات التصنيع" : "Manufacturing requests";
     await home.getByTestId("factory-quick").getByRole("button", { name: requests }).press("Enter");
     await expect(home.getByRole("heading", { level: 1 })).toHaveText(requests);
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("requests");
     await capture("requests");
     const bags = home.getByTestId("row-request-bags");
     const specificationsRead = (id: string) => page.waitForResponse(response => {
@@ -49,8 +61,16 @@ for (const lang of ["ar", "en"] as const) {
       return document.documentElement.scrollWidth <= innerWidth && panel?.scrollWidth === panel?.clientWidth;
     })).toBe(true);
     await capture("specifications");
-    await page.keyboard.press("Escape");
+    const unavailable = dialog.locator("button:disabled");
+    await expect(unavailable).toHaveText(lang === "ar"
+      ? ["تنزيل المرفقات", "إنشاء عرض سعر", "مراسلة التاجر", "رفض الطلب"]
+      : ["Download attachments", "Create quote", "Message merchant", "Reject request"]);
+    await unavailable.last().scrollIntoViewIfNeeded();
+    await capture("actions-unavailable");
+    const requestsUrl = page.url();
+    await dialog.getByTestId("drawer-close").press("Enter");
     await expect(bags).toBeFocused();
+    expect(page.url()).toBe(requestsUrl);
 
     const ceramicRead = specificationsRead("r1");
     await home.getByTestId("row-r1").press("Enter");
@@ -67,6 +87,8 @@ for (const lang of ["ar", "en"] as const) {
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await expect(home.getByTestId("factory-quick")).toBeVisible();
+    expect(new URL(page.url()).searchParams.get("tab")).toBe("home");
+    expect(unexpectedRequests).toEqual([]);
     expect(errors).toEqual([]);
   });
 }

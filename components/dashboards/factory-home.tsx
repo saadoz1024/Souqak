@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowDownUp, ArrowUpLeft, Bell, Boxes, ChevronLeft, CircleCheck,
-  ClipboardList, Clock3, FileText, Search, X,
+  ClipboardList, Clock3, CloudDownload, FileText, Search, X,
 } from "lucide-react";
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab, FactorySpecificationRead } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
@@ -204,7 +204,29 @@ function RecordDetail({ item, tab, lang, close }: {
           </a>
         )}
         {tab.id === "requests" && (
-          <FactoryRequestSpecifications selection={details === undefined ? undefined : selection} lang={lang} />
+          <>
+            <FactoryRequestSpecifications selection={details === undefined ? undefined : selection} lang={lang} />
+            <div className={styles.unavailableActions}>
+              <h2>{ar ? "المرفقات" : "Attachments"}</h2>
+              <p className={styles.subtle}>
+                {ar ? "تنزيل المرفقات غير متاح في هذه النسخة التجريبية." : "Attachment downloads are unavailable in this demo."}
+              </p>
+              <button type="button" disabled>
+                <CloudDownload size={18} aria-hidden="true" />
+                {ar ? "تنزيل المرفقات" : "Download attachments"}
+              </button>
+            </div>
+            <footer className={styles.unavailableActions}>
+              <p className={styles.subtle}>
+                {ar ? "إجراءات الطلب غير متاحة في هذه النسخة التجريبية." : "Request actions are unavailable in this demo."}
+              </p>
+              <div>
+                <button type="button" disabled>{ar ? "إنشاء عرض سعر" : "Create quote"}</button>
+                <button type="button" disabled>{ar ? "مراسلة التاجر" : "Message merchant"}</button>
+                <button type="button" disabled>{ar ? "رفض الطلب" : "Reject request"}</button>
+              </div>
+            </footer>
+          </>
         )}
         <p className={styles.subtle}>{ar ? "بيانات تجريبية للقراءة فقط." : "Read-only sample data."}</p>
       </div>

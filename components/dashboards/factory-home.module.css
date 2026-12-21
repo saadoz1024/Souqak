@@ -248,6 +248,20 @@
 .detail > dl dd { font-weight: 600; }
 .detail .protected { padding: 12px 15px; justify-content: center; text-decoration: none; }
 .detail .protected:hover { background: #512e7a; }
+.unavailableActions { display: grid; justify-items: start; gap: 8px; }
+.unavailableActions > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.unavailableActions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: .875rem;
+}
 
 @media (max-width: 1160px) {
   .card :is(th, td) { padding-inline: 12px; }
