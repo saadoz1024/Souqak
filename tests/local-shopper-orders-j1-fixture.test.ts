@@ -170,7 +170,109 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
   }), 404, { error: "denied" });
   await signIn(a.browser, a.enrollment);
   const newSession = readRequest(a.browser, "/orders");
-  assert.equal(resolve(newSession)?.accountId === aIdentity.accountId, true);
-  assert.equal(resolve(newSession)?.sessionGeneration === aIdentity.sessionGeneration, false);
+  const newIdentity = resolve(newSession);
+  assert.ok(newIdentity);
+  assert.equal(newIdentity.accountId, aIdentity.accountId);
+  assert.notEqual(newIdentity.sessionGeneration, aIdentity.sessionGeneration);
   await expectJson(await listLocalShopperOrders(newSession, deps, list), 404, { error: "denied" });
+
+  const listScope: LocalShopperScope = { action: "orders.list", parent: { kind: "account", id: newIdentity.accountId } };
+  const originalMember = membership(newIdentity, "tenant-a", "member-a");
+  const listGrant = (member: LocalShopperMembership, identity: LocalShopperIdentity): LocalShopperGrant => ({
+    ...listScope, accountId: member.accountId, sessionGeneration: identity.sessionGeneration,
+    tenantId: member.tenantId, membershipId: member.membershipId, generation: member.generation,
+    revision: "fixture-grant-1", source: "fixture", expiresAt: identity.expiresAt,
+  });
+  const originalGrant = listGrant(originalMember, newIdentity);
+  let selectedMember = originalMember;
+  let selectedGrant: LocalShopperGrant | null = originalGrant;
+  const listDeps: LocalShopperDependencies = {
+    ...deps,
+    resolveMembership: (identity) => identity.accountId === newIdentity.accountId ? selectedMember : null,
+    resolveGrant: (member, scope) => member.accountId === newIdentity.accountId
+      && scope.action === listScope.action && scope.parent.kind === listScope.parent.kind
+      && scope.parent.id === listScope.parent.id ? selectedGrant : null,
+  };
+
+  const readList = (value: unknown, request = newSession) => listLocalShopperOrders(request, listDeps, async () => value);
+  await t.test("LS-J1-03 authorized list distinguishes empty rows from an unavailable source", async () => {
+    await expectJson(await readList(rows), 200, { orders: [{ id: "order-a" }] });
+    await expectJson(await readList([]), 200, { orders: [] });
+    await expectJson(await readList(null), 503, { error: "unavailable" });
+  });
+
+  async function expectHeldListDenial(changeAuthority: () => unknown, request = newSession) {
+    const started = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<typeof rows>();
+    let reads = 0;
+    const pending = listLocalShopperOrders(request, listDeps, async () => {
+      reads++;
+      started.resolve();
+      return held.promise;
+    });
+    try {
+      await Promise.race([
+        started.promise,
+        pending.then(() => assert.fail("list settled before the reader started")),
+      ]);
+      assert.equal(reads, 1);
+      await changeAuthority();
+    } finally {
+      held.resolve(rows);
+    }
+    await expectJson(await pending, 404, { error: "denied" });
+    assert.equal(reads, 1);
+  }
+
+  await t.test("LS-J1-03 held list denies after replacement with another authorized membership", async () => {
+    try {
+      await expectHeldListDenial(async () => {
+        selectedMember = membership(newIdentity, "tenant-c", "member-c");
+        selectedGrant = listGrant(selectedMember, newIdentity);
+        const newRows = [{ ...rows[0], tenantId: selectedMember.tenantId, id: "order-c" }];
+        await expectJson(await readList(newRows), 200, { orders: [{ id: "order-c" }] });
+      });
+    } finally {
+      selectedMember = originalMember;
+      selectedGrant = originalGrant;
+    }
+  });
+
+  await t.test("LS-J1-03 held list denies after only its list grant is revoked", async () => {
+    try {
+      await expectHeldListDenial(() => { selectedGrant = null; });
+    } finally {
+      selectedGrant = originalGrant;
+    }
+  });
+
+  await t.test("LS-J1-03 held list denies after the initiating J1 session signs out", async () => {
+    await expectHeldListDenial(async () => {
+      await a.browser.act("review-sign-out");
+      await a.browser.act("sign-out", { intent: "confirm" });
+      assert.equal(resolve(newSession), null);
+    });
+  });
+
+  await t.test("LS-J1-03 a freshly authorized J1 session cannot release the old session's held list", async () => {
+    await signIn(a.browser, a.enrollment);
+    const initiatingRequest = readRequest(a.browser, "/orders");
+    const initiatingIdentity = resolve(initiatingRequest);
+    assert.ok(initiatingIdentity);
+    selectedMember = membership(initiatingIdentity, "tenant-a", "member-a");
+    selectedGrant = listGrant(selectedMember, initiatingIdentity);
+    await expectHeldListDenial(async () => {
+      await a.browser.act("review-sign-out");
+      await a.browser.act("sign-out", { intent: "confirm" });
+      await signIn(a.browser, a.enrollment);
+      const replacementRequest = readRequest(a.browser, "/orders");
+      const replacementIdentity = resolve(replacementRequest);
+      assert.ok(replacementIdentity);
+      assert.notEqual(replacementIdentity.sessionGeneration, initiatingIdentity.sessionGeneration);
+      assert.equal(resolve(initiatingRequest), null);
+      selectedMember = membership(replacementIdentity, "tenant-a", "member-a");
+      selectedGrant = listGrant(selectedMember, replacementIdentity);
+      await expectJson(await readList(rows, replacementRequest), 200, { orders: [{ id: "order-a" }] });
+    }, initiatingRequest);
+  });
 });
