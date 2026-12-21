@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
@@ -9,7 +9,7 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
-import { CatalogUpdate } from "./local-catalog";
+import { CatalogUpdate, CatalogViewCommit } from "./local-catalog";
 import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
@@ -214,7 +214,7 @@ export function Storefront({
     const pop = (e: PopStateEvent) => {
       if (local) {
         cancelDiscountRead();
-        // LocalCatalog restores the view after its public catalog read.
+        // LocalCatalog restores the view after validation and the destination commit.
         if (e.state?.discountHistoryView)
           last.current = new URLSearchParams(location.search).toString();
         return;
@@ -247,6 +247,11 @@ export function Storefront({
     update && query
       ? { ...fetched, list: filterProducts(products, params) }
       : fetched;
+  const commitCatalogView = useContext(CatalogViewCommit);
+  const committedKey = query && results.list === undefined ? null : key;
+  useLayoutEffect(() => {
+    commitCatalogView?.(committedKey);
+  }, [commitCatalogView, committedKey]);
   useEffect(() => {
     const modal = dialog.current;
     if (modal?.open && !modal.contains(document.activeElement)) {

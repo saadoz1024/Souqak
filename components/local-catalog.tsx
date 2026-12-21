@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -12,7 +13,11 @@ import { isProduct, type Product } from "../lib/catalog";
 
 type Update = { revision: string; products: Product[] };
 type DiscountHistoryView = { top: number; focus?: string };
+type PendingHistoryView = DiscountHistoryView & { href: string; key: string };
 export const CatalogUpdate = createContext<Update | null>(null);
+export const CatalogViewCommit = createContext<
+  ((key: string | null) => void) | null
+>(null);
 
 // A document restored from browser history can outlive the public projection.
 export function LocalCatalog({
@@ -26,33 +31,32 @@ export function LocalCatalog({
 }) {
   const view = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const discountHistoryView = useRef<DiscountHistoryView | null>(null);
+  const discountHistoryView = useRef<PendingHistoryView | null>(null);
+  const committedKey = useRef<string | null>(null);
   const [validation, setValidation] = useState<{
     state: "ready" | "checking" | "failed";
     update: Update | null;
   }>({ state: "ready", update: null });
   const { state, update } = validation;
-  // A fast response may batch checking and ready into one commit. Undo
-  // the synchronous hide only after React has rendered the fresh prices.
-  useLayoutEffect(() => {
+  const restoreView = useCallback(() => {
     const root = view.current;
-    if (!root) return;
-    root.hidden = validation.state !== "ready";
-    if (validation.state === "checking") return;
-    const restored = discountHistoryView.current;
+    if (!root || root.hidden) return;
+    const pending = discountHistoryView.current;
+    const restored = pending?.href === location.href ? pending : null;
+    // Projection validation and the destination cards can commit in either order.
+    if (restored && restored.key !== committedKey.current) return;
     discountHistoryView.current = null;
-    const savedFocus = restored?.focus ? document.getElementById(restored.focus) : null;
     let target = returnFocus.current;
     if (restored) {
+      const savedFocus = restored.focus ? document.getElementById(restored.focus) : null;
       target = savedFocus?.checkVisibility?.()
         ? savedFocus
         : root.querySelector<HTMLElement>("#main");
-      if (validation.state === "ready") window.scrollTo(0, restored.top);
+      window.scrollTo(0, restored.top);
     }
     returnFocus.current = null;
     // Keep the original node and its native selection, even after repricing.
     if (
-      validation.state === "ready" &&
       target &&
       root.contains(target) &&
       document.activeElement === document.body &&
@@ -68,7 +72,27 @@ export function LocalCatalog({
       })
     )
       target.focus({ preventScroll: true });
-  }, [validation]);
+  }, []);
+  const commitView = useCallback(
+    (key: string | null) => {
+      committedKey.current = key;
+      if (discountHistoryView.current) restoreView();
+    },
+    [restoreView],
+  );
+  // A fast response may batch checking and ready into one commit. Undo
+  // the synchronous hide only after React has rendered the fresh prices.
+  useLayoutEffect(() => {
+    const root = view.current;
+    if (!root) return;
+    root.hidden = validation.state !== "ready";
+    if (validation.state === "ready") restoreView();
+    if (validation.state === "failed") {
+      discountHistoryView.current = null;
+      returnFocus.current = null;
+      committedKey.current = null;
+    }
+  }, [validation, restoreView]);
   useEffect(() => {
     let current: Update | null = null;
     let currentAvailable = available;
@@ -188,8 +212,14 @@ export function LocalCatalog({
     function restoreDiscount(event: PopStateEvent) {
       const saved: DiscountHistoryView | undefined =
         event.state?.discountHistoryView;
+      discountHistoryView.current = saved
+        ? {
+            ...saved,
+            href: location.href,
+            key: new URLSearchParams(location.search).toString(),
+          }
+        : null;
       if (!saved) return;
-      discountHistoryView.current = saved;
       void validate();
     }
     // A tab may regain focus between server paint and hydration.
@@ -248,7 +278,9 @@ export function LocalCatalog({
       )}
       <div ref={view}>
         <CatalogUpdate.Provider value={update}>
-          {state !== "failed" && children}
+          <CatalogViewCommit.Provider value={commitView}>
+            {state !== "failed" && children}
+          </CatalogViewCommit.Provider>
         </CatalogUpdate.Provider>
       </div>
     </>

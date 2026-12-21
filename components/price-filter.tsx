@@ -152,6 +152,7 @@ export function PriceFilter({
   const count = scale?.selected.length;
   const reset = new URLSearchParams(params);
   for (const k of fields) reset.delete(k);
+  reset.delete("page");
   const labels = {
     min: ar ? "الحد الأدنى" : "Minimum",
     max: ar ? "الحد الأعلى" : "Maximum",

@@ -20,9 +20,9 @@ function slugs(page: Page) {
 for (const lang of ["ar", "en"] as const) {
   const ar = lang === "ar";
   const n = new Intl.NumberFormat(ar ? "ar-SA" : "en");
-  const rangeText = (first: number, last: number) =>
+  const rangeText = (first: number, last: number, total = 19) =>
     (ar ? "عرض " : "Showing ") + n.format(first) + "–" + n.format(last) +
-    (ar ? " من " : " of ") + n.format(19);
+    (ar ? " من " : " of ") + n.format(total);
 
   test(`WEB-019 pages the sorted fixture and restores history focus in ${lang}`, async ({ page, context, baseURL }, info) => {
     await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
@@ -119,5 +119,81 @@ for (const lang of ["ar", "en"] as const) {
     await expect(main.getByRole("heading", { level: 1 })).toContainText(ar ? "لم نجد نتائج" : "No results");
     await expect(range).toHaveCount(0);
     await expect(main.getByRole("navigation", { name: ar ? "صفحات النتائج" : "Result pages" })).toHaveCount(0);
+  });
+
+  test(`WEB-019 clearing price on page two resets to the first page in ${lang}`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
+    await page.goto("/?sort=price-asc&min=6&max=2500&page=2");
+
+    const range = page.locator("#result-page-range");
+    await expect(range).toHaveText(rangeText(13, 17, 17));
+    expect(await slugs(page)).toEqual(["chair", "airpods", "vacuum", "watch", "ipad"]);
+    const filters = page.getByTestId("filter-switch");
+    if (await filters.isVisible()) await filters.click();
+    const clear = page.getByRole("link", { name: ar ? "مسح السعر" : "Clear price" });
+    await clear.click();
+
+    await expect(page).toHaveURL(/\?sort=price-asc$/);
+    await expect(range).toHaveText(rangeText(1, 12));
+    expect(await slugs(page)).toEqual(firstPage);
+  });
+
+  test(`WEB-019 local Back waits for the destination cards in ${lang}`, async ({ page, context, baseURL }) => {
+    test.skip(process.env.SOUQAK_LOCAL_CATALOG !== "local", "Requires the local catalog fixture server");
+    await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
+    const search = "?sort=price-asc";
+    await page.goto("/" + search);
+    const main = page.getByRole("main");
+    const range = main.locator("#result-page-range");
+    const next = main.getByRole("link", { name: ar ? "التالي" : "Next" });
+    await expect(range).toHaveText(rangeText(1, 12));
+    expect(await slugs(page)).toEqual(firstPage);
+    await next.scrollIntoViewIfNeeded();
+    await next.focus();
+    const from = await page.evaluate(() => ({ top: scrollY, document: performance.timeOrigin }));
+    expect(from.top).toBeGreaterThan(0);
+    await next.press("Enter");
+    await expect(range).toHaveText(rangeText(13, 19));
+    await expect(main.getByRole("heading", { level: 1 })).toBeFocused();
+    expect(await slugs(page)).toEqual(lastPage);
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(from.document);
+
+    const projection = (url: URL) => url.pathname === "/api/catalog" && !url.search;
+    const destination = (url: URL) => url.pathname === "/api/catalog" && url.search === search;
+    const releaseProjection = Promise.withResolvers<void>();
+    const heldResults = Promise.withResolvers<void>();
+    const releaseResults = Promise.withResolvers<void>();
+    await page.route(projection, async (route) => {
+      await releaseProjection.promise;
+      await route.continue();
+    }, { times: 1 });
+    await page.route(destination, async (route) => {
+      const response = await route.fetch();
+      heldResults.resolve();
+      await releaseResults.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+
+    try {
+      const projectionRead = page.waitForResponse((response) => projection(new URL(response.url())));
+      const back = page.goBack();
+      await expect(page).toHaveURL(/\?sort=price-asc$/);
+      await expect(page.locator("#main")).toBeHidden();
+      await heldResults.promise;
+      releaseProjection.resolve();
+      expect((await projectionRead).ok()).toBe(true);
+      await back;
+      await expect(main.getByTestId("loading")).toBeVisible();
+      await expect(main.getByTestId("product-link")).toHaveCount(0);
+      releaseResults.resolve();
+
+      await expect(range).toHaveText(rangeText(1, 12));
+      expect(await slugs(page)).toEqual(firstPage);
+      await expect(next).toBeFocused();
+      expect(Math.abs(await page.evaluate(() => scrollY) - from.top)).toBeLessThan(3);
+    } finally {
+      releaseProjection.resolve();
+      releaseResults.resolve();
+    }
   });
 }
