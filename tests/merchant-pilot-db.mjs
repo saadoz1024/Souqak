@@ -264,6 +264,14 @@ async function testNativePilot(t, prefix) {
     SELECT outcome FROM inventory.adjust_stock('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1',
       'pilot-cedar-cup', '1', '9')`), "ok");
   if (prefix === 15) {
+    const audits = [["a", "pilot-cedar"], ["b", "pilot-dune"]].map(([suffix, merchantId], at) => {
+      const owner = `${merchantId}-owner`;
+      return [suffix, [{ action: "change", merchantId, actor: owner, target: owner, at }]];
+    });
+    const [, [, duneEvents]] = audits;
+    sql(`SET SESSION AUTHORIZATION sq_pilot_team_b;
+      UPDATE team_private.state SET revision = 1, payload = jsonb_set(payload, '{events}',
+        '${JSON.stringify(duneEvents)}') WHERE merchant_id = 'pilot-dune'`);
     const merchantState = () => sql(`SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
       SELECT product_id, revision, on_hand FROM inventory.stock ORDER BY product_id`);
     const before = merchantState();
@@ -274,6 +282,13 @@ async function testNativePilot(t, prefix) {
     await startServer();
     assert.equal(merchantState(), before);
     assert.equal(history(), expectedHistory(15));
+    const readAudit = "SELECT payload->'events' FROM team_private.state";
+    for (const [suffix, events] of audits) {
+      assert.deepEqual(JSON.parse(sql(`SET SESSION AUTHORIZATION sq_pilot_team_${suffix}; ${readAudit}`)), events);
+    }
+    for (const role of ["sq_guest", "sq_member", "sq_publish", "sq_shopper", "sq_pilot_inventory_a", "sq_pilot_inventory_b"]) {
+      assert.throws(() => sql(`SET SESSION AUTHORIZATION ${role}; ${readAudit}`), /permission denied/);
+    }
 
     const draftsRunner = await stagePrefix(16);
     await bootstrap(draftsRunner);
