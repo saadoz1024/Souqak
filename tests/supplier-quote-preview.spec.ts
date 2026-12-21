@@ -1,10 +1,12 @@
 ﻿import { expect, test } from "@playwright/test";
 
 const enabled = process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW === "1";
+const journeyEnabled = enabled && process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1";
 const previewPath = "/api/supplier/quote-preview";
 
 for (const lang of ["ar", "en"] as const) {
   test(`supplier quote preview in ${lang}`, async ({ page, context }) => {
+    test.skip(journeyEnabled, "Run the ordinary drawer with the journey disabled.");
     const ar = lang === "ar";
     const bodies: unknown[] = [];
     page.on("request", request => {
@@ -70,5 +72,105 @@ for (const lang of ["ar", "en"] as const) {
     await page.keyboard.press("Escape");
     await expect(row).toBeFocused();
     await expect(search).toHaveValue(query);
+  });
+}
+
+for (const lang of ["ar", "en"] as const) {
+  test(`connected Supplier quote demo in ${lang}`, async ({ page, context }, testInfo) => {
+    test.skip(!journeyEnabled, "Requires the protected local Supplier journey.");
+    const ar = lang === "ar";
+    const errors: Error[] = [];
+    page.on("pageerror", error => errors.push(error));
+    await page.goto("/supplier/home?tab=home");
+    const home = page.getByTestId("supplier-home");
+    await expect(home).toBeVisible();
+    if (await home.getAttribute("lang") !== lang) await page.getByTestId("language").click();
+    await expect(home).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    await page.screenshot({ path: testInfo.outputPath("supplier-home.png") });
+    await home.getByTestId("quick-orders").click();
+    await expect(page).toHaveURL(/tab=orders/);
+    const orderRow = home.getByTestId("row-o1");
+    await expect(orderRow).toBeVisible();
+    await orderRow.press("Enter");
+    const order = page.getByRole("dialog");
+    await expect(order).toBeVisible();
+    await order.getByTestId("drawer-close").press("Enter");
+    await expect(orderRow).toBeFocused();
+    await home.getByTestId("supplier-overview").click();
+    const quoteTab = home.getByTestId("quick-quotes");
+    await quoteTab.click();
+    await expect(page).toHaveURL(/tab=quotes/);
+    const search = home.getByRole("searchbox");
+    const query = ar ? "علب تغليف مسطحة" : "Flat packing boxes";
+    await search.fill(query);
+    const row = home.getByTestId("row-quote-boxes");
+    await expect(row).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("supplier-quote-list.png") });
+    await row.press("Enter");
+
+    const lines = home.locator('[data-frame="S004"]');
+    await expect(lines).toBeVisible();
+    await expect(home.locator('[data-frame="S003"]')).toHaveCount(0);
+    await page.screenshot({ path: testInfo.outputPath("quote-lines.png") });
+    const picker = lines.getByRole("button", { name: ar ? "إضافة منتج جديد" : "Add a product" });
+    await picker.press("Enter");
+    const overlay = page.getByRole("dialog");
+    await expect(overlay).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    const apply = overlay.getByRole("button", { name: ar ? "إضافة المنتجات المحددة" : "Add selected products" });
+    const firstProduct = overlay.locator('button[aria-pressed="false"]').first();
+    await expect(apply).toBeDisabled();
+    await firstProduct.click();
+    await expect(apply).toBeEnabled();
+    await page.screenshot({ path: testInfo.outputPath("assigned-products.png") });
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeFocused();
+    await picker.press("Enter");
+    await expect(apply).toBeDisabled();
+    await firstProduct.click();
+    await apply.click();
+    await expect(picker).toBeFocused();
+    await picker.press("Enter");
+    await expect(overlay.locator('button[aria-pressed="true"]')).toHaveCount(1);
+    await overlay.getByTestId("drawer-close").click();
+    await expect(picker).toBeFocused();
+
+    const next = lines.getByRole("button", { name: ar ? "التالي" : "Next", exact: true });
+    await next.press("Enter");
+    const terms = home.locator('[data-frame="S005"]');
+    const delivery = terms.getByRole("textbox", { name: ar ? "شروط التسليم" : "Delivery terms" });
+    const notes = terms.getByRole("textbox", { name: ar ? "ملاحظات" : "Notes" });
+    await delivery.fill("Sample delivery");
+    await notes.fill("Sample note");
+    expect((await delivery.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    expect((await notes.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await expect(terms.getByRole("button", { name: ar ? "إرسال العرض للتاجر" : "Send quote to merchant" })).toBeDisabled();
+    await expect(terms.getByRole("button", { name: ar ? "حفظ كمسودة" : "Save as draft" })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath("quote-terms.png") });
+    const review = terms.getByRole("button", { name: ar ? "مراجعة عرض السعر" : "Review quote", exact: true });
+    await review.press("Enter");
+    await expect(overlay).toContainText(ar ? "لم يُحفظ العرض" : "hasn’t been saved or sent");
+    await page.screenshot({ path: testInfo.outputPath("unsent-review.png") });
+    await page.keyboard.press("Escape");
+    await expect(review).toBeFocused();
+    await terms.getByRole("button", { name: ar ? "العودة" : "Back", exact: true }).click();
+    await expect(lines).toBeVisible();
+    await next.click();
+    await expect(delivery).toHaveValue("Sample delivery");
+    await expect(notes).toHaveValue("Sample note");
+
+    const close = home.getByRole("button", { name: ar ? "إغلاق المعاينة التجريبية" : "Close demo preview" });
+    await close.click();
+    await expect(row).toBeFocused();
+    await expect(search).toHaveValue(query);
+    await expect(page).toHaveURL(/tab=quotes/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+
+    await context.clearCookies();
+    const denied = page.waitForResponse(response => new URL(response.url()).pathname === previewPath);
+    await row.press("Enter");
+    expect((await denied).status()).toBe(403);
+    await expect(lines).toHaveCount(0);
+    await expect(close).toBeVisible();
   });
 }
