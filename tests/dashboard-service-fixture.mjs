@@ -155,7 +155,7 @@ export async function runWindows(pg, work, reportResidual = () => {}) {
     try {
       await writeFile(passwordFile, password + "\n", { mode: 0o600 });
       execFileSync(exe("initdb"), ["-D", data, "-U", "fixture", "--auth=scram-sha-256",
-        "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8"], { env, timeout: 30000 });
+        "--pwfile=" + passwordFile, "--no-locale", "--no-sync", "-E", "UTF8"], { env, timeout: 30000 });
     } finally {
       await rm(passwordFile, { force: true });
     }
