@@ -278,11 +278,34 @@
   list-style: none;
 }
 
+.performance {
+  container-type: inline-size;
+}
+
+.performanceHeader {
+  display: grid;
+  grid-template-areas: "title legend period";
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px 16px;
+  margin-block-end: 20px;
+}
+
+.performanceHeader h2 {
+  grid-area: title;
+}
+
+.performanceHeader button {
+  grid-area: period;
+}
+
 .legend {
+  grid-area: legend;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-block: 12px 20px;
+  justify-content: center;
+  gap: 6px 16px;
+  margin: 0;
   font-size: 0.8rem;
 }
 
@@ -298,8 +321,8 @@
 }
 
 .legend i {
-  inline-size: 9px;
-  block-size: 9px;
+  flex: 0 0 8px;
+  block-size: 8px;
   border-radius: 50%;
 }
 
@@ -308,12 +331,13 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
   color: var(--demo-muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
 .chart svg {
   inline-size: 100%;
-  block-size: 190px;
+  block-size: 260px;
   overflow: visible;
 }
 
@@ -325,11 +349,45 @@
 
 .axis {
   flex-direction: column;
+  margin: -0.75em 0;
   text-align: end;
 }
 
 .days {
   grid-column: 2;
+  margin: 0 -0.75em;
+}
+
+.days li {
+  inline-size: 1.5em;
+  text-align: center;
+}
+
+.chartDescription {
+  margin: 12px 0 0;
+  color: var(--demo-muted);
+  font-size: 0.8rem;
+}
+
+@container (max-width: 580px) {
+  .performanceHeader {
+    grid-template-areas: "title period" "legend legend";
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .legend {
+    justify-content: start;
+  }
+}
+
+@container (max-width: 380px) {
+  .chart svg {
+    block-size: 190px;
+  }
+
+  .days li:nth-child(even) {
+    display: none;
+  }
 }
 
 .activity li {
@@ -750,9 +808,5 @@
 
   .plan {
     min-block-size: 0;
-  }
-
-  .days li:nth-child(even) {
-    display: none;
   }
 }
