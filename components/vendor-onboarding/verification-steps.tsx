@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type Ref } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+  type RefObject,
+} from "react";
 import type { VerificationArtwork } from "./artwork";
 import styles from "./verification-steps.module.css";
 
@@ -50,6 +56,7 @@ type Props = {
   onAdvance: () => void;
   selectedActivities: readonly Activity[];
   onActivityChange: (activity: Activity, selected: boolean) => void;
+  activityScroll: RefObject<number>;
   headingRef: Ref<HTMLHeadingElement>;
 };
 
@@ -114,16 +121,32 @@ function ActivityBody({
   onAdvance,
   selectedActivities,
   onActivityChange,
-}: BodyProps & Pick<Props, "selectedActivities" | "onActivityChange">) {
+  activityScroll,
+}: BodyProps &
+  Pick<Props, "selectedActivities" | "onActivityChange" | "activityScroll">) {
   const [atStart, setAtStart] = useState(true);
+  const list = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const element = list.current;
+    if (!element) return;
+
+    element.scrollTop = activityScroll.current;
+    setAtStart(element.scrollTop === 0);
+  }, [activityScroll]);
+
   return (
     <>
       <div className={styles.options}>
         <div
+          ref={list}
           className={styles.activityList}
           role="group"
           aria-label="خيارات النشاط"
-          onScroll={(event) => setAtStart(event.currentTarget.scrollTop === 0)}
+          onScroll={(event) => {
+            activityScroll.current = event.currentTarget.scrollTop;
+            setAtStart(activityScroll.current === 0);
+          }}
         >
           {activities.map(([key, label, icon, lettering]) => (
             <label
@@ -189,6 +212,7 @@ export function VerificationSteps({
   headingRef,
   selectedActivities,
   onActivityChange,
+  activityScroll,
 }: Props) {
   const verifying = stage === "verification";
   return (
@@ -224,6 +248,7 @@ export function VerificationSteps({
           onAdvance={onAdvance}
           selectedActivities={selectedActivities}
           onActivityChange={onActivityChange}
+          activityScroll={activityScroll}
         />
       )}
     </section>

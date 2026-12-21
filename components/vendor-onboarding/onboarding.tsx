@@ -138,6 +138,7 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
   const [stage, setStage] = useState<Stage>("entry");
   const [selectedActivities, setSelectedActivities] =
     useState<readonly Activity[]>(initialActivities);
+  const activityScroll = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const walkthrough = useRef<string | null>(null);
   const started = useRef(false);
@@ -194,6 +195,7 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
       "",
     );
     setSelectedActivities(initialActivities);
+    activityScroll.current = 0;
     setStage("entry");
   }
 
@@ -342,6 +344,7 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
           onAdvance={advance}
           selectedActivities={selectedActivities}
           onActivityChange={changeActivity}
+          activityScroll={activityScroll}
           headingRef={heading}
         />
       ) : (
