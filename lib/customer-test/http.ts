@@ -50,7 +50,7 @@ type Context = {
   inbox?: Inbox;
   recoveryInbox?: Inbox;
   recoveryReturn?: "welcome" | "signIn" | "account";
-  sessionDigest?: string;
+  session?: { digest: string; generation: string };
 };
 
 type Inbox = { code: string; expiresAt: number; visible: boolean };
@@ -60,7 +60,7 @@ const cookiePair = /^[ \t]*[!#$%&'*+.^_`|~0-9A-Za-z-]+=(?:[\x21\x23-\x2b\x2d-\x3
 const randomToken = () => randomBytes(32).toString("hex");
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
-function localRequest(request: Request, url: URL, env: Environment) {
+function localRequestBoundary(request: Request, url: URL, env: Environment) {
   if (env.SOUQAK_LOCAL_CUSTOMER_TEST !== "1" || hosted.some((marker) => env[marker])
     || request.headers.get("host") !== authority || url.username || url.password
     || (url.origin !== origin && url.origin !== "http://localhost:4372")) return false;
@@ -73,12 +73,26 @@ function localRequest(request: Request, url: URL, env: Environment) {
       || name.startsWith("cf-") || name.startsWith("x-vercel-") || name.startsWith("x-original-")
       || name === "x-rewrite-url") return false;
   }
-  const referrer = request.headers.get("referer");
   const requestOrigin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
   return (requestOrigin === null || requestOrigin === origin)
-    && (referrer === null || referrer === origin + page)
     && (fetchSite === null || fetchSite === "same-origin" || fetchSite === "none");
+}
+
+function localRequest(request: Request, url: URL, env: Environment) {
+  const referrer = request.headers.get("referer");
+  return localRequestBoundary(request, url, env) && (referrer === null || referrer === origin + page);
+}
+
+const shopperPath = /^\/api\/local-shopper\/(?:orders(?:\/[A-Za-z0-9_-]{1,80})?|checkout-outcome\/[A-Za-z0-9_-]{1,80}|saved-items)$/;
+
+function localShopperRequest(request: Request, url: URL, env: Environment) {
+  if (request.method !== "GET" || env.SOUQAK_LOCAL_SHOPPER !== "1" || env.NODE_ENV === "production"
+    || !shopperPath.test(url.pathname) || url.href.includes("?") || url.href.includes("#")
+    || !localRequestBoundary(request, url, env)) return false;
+  const referringPage = origin + url.pathname.slice("/api".length);
+  const referrer = request.headers.get("referer");
+  return referrer === referringPage || referrer === referringPage + "?lang=ar" || referrer === referringPage + "?lang=en";
 }
 
 function cookieValue(request: Request, name: string) {
@@ -105,9 +119,9 @@ function loadContext(request: Request, contexts: Map<string, Context>, now: numb
 }
 
 function resolveSession(context: Context | undefined, session: string) {
-  if (!opaque.test(session) || !context?.sessionDigest || context.sessionDigest !== digest(session)) return null;
+  if (!opaque.test(session) || !context?.session || context.session.digest !== digest(session)) return null;
   const principal = context.auth?.resolve(session);
-  if (!principal) delete context.sessionDigest;
+  if (!principal) delete context.session;
   return principal ?? null;
 }
 
@@ -196,7 +210,7 @@ function resetPassword(context: Context, form: URLSearchParams, headers: Headers
   }
   delete context.recoveryInbox;
   delete context.recoveryReturn;
-  delete context.sessionDigest;
+  delete context.session;
   context.csrf = randomToken();
   context.flow = "recoveryComplete";
   setCookie(headers, sessionCookie, "", 0);
@@ -209,7 +223,7 @@ function signIn(context: Context, form: URLSearchParams, headers: Headers, now: 
     context.notice = "signIn";
     return;
   }
-  context.sessionDigest = digest(result.session);
+  context.session = { digest: digest(result.session), generation: randomToken() };
   context.csrf = randomToken();
   context.flow = "account";
   const duration = Math.min(limits.sessionMs, context.expiresAt - now);
@@ -219,12 +233,25 @@ function signIn(context: Context, form: URLSearchParams, headers: Headers, now: 
 function createCustomerTestAuthority(clock: () => number, env: Environment) {
   const contexts = new Map<string, Context>();
 
-  function resolve(request: Request): Readonly<{ accountId: string; expiresAt: number }> | null {
-    if (!localRequest(request, new URL(request.url), env)) return null;
+  function resolveCurrent(request: Request) {
     const context = loadContext(request, contexts, clock());
     const principal = resolveSession(context, cookieValue(request, sessionCookie));
-    if (!context || !principal) return null;
-    return { accountId: principal.accountId, expiresAt: Math.min(principal.expiresAt, context.expiresAt) };
+    if (!context?.session || !principal) return null;
+    return {
+      accountId: principal.accountId,
+      sessionGeneration: context.session.generation,
+      expiresAt: Math.min(principal.expiresAt, context.expiresAt),
+    };
+  }
+
+  function resolve(request: Request): Readonly<{ accountId: string; expiresAt: number }> | null {
+    if (!localRequest(request, new URL(request.url), env)) return null;
+    const current = resolveCurrent(request);
+    return current ? { accountId: current.accountId, expiresAt: current.expiresAt } : null;
+  }
+
+  function resolveShopper(request: Request) {
+    return localShopperRequest(request, new URL(request.url), env) ? resolveCurrent(request) : null;
   }
 
   async function handle(request: Request) {
@@ -386,7 +413,7 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
       case "sign-out":
         if (!principal || form.get("intent") !== "confirm") return respond(403, "Request denied");
         context.auth?.signOut(session);
-        delete context.sessionDigest;
+        delete context.session;
         context.csrf = randomToken();
         context.flow = "signIn";
         context.notice = "signedOut";
@@ -397,7 +424,7 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
     return respond(303, null);
   }
 
-  return { handle, resolve };
+  return { handle, resolve, resolveShopper };
 }
 
 export function createCustomerTestHandler(clock: () => number, env: Environment) {
@@ -419,4 +446,9 @@ export function customerTest(request: Request) {
 
 export function resolveLocalCustomer(request: Request): Readonly<{ accountId: string; expiresAt: number }> | null {
   return customerTestAuthority().resolve(request);
+}
+
+export function resolveLocalShopperCustomer(request: Request):
+  Readonly<{ accountId: string; sessionGeneration: string; expiresAt: number }> | null {
+  return customerTestAuthority().resolveShopper(request);
 }
