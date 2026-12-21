@@ -7,11 +7,23 @@ const orderApi = "**/api/local-shopper/orders";
 const detailApi = "**/api/local-shopper/orders/order-a";
 const checkoutApi = "**/api/local-shopper/checkout-outcome/attempt-a";
 
+const optedIn = process.env.SOUQAK_LOCAL_SHOPPER === "1";
+
+test("LS-B00 pages stay closed by default and to untrusted requests", async ({ request }) => {
+  for (const url of [orders, orders + "/order-a", outcome]) {
+    expect((await request.get(url)).status()).toBe(optedIn ? 200 : 404);
+    for (const headers of [{ Origin: "https://outside.invalid" }, { Forwarded: "for=192.0.2.1" }]) {
+      expect((await request.get(url, { headers })).status()).toBe(404);
+    }
+  }
+});
+
 for (const lang of ["ar", "en"] as const) {
   const en = lang === "en";
   const query = "?lang=" + lang;
 
   test("LS-B01 " + lang + " pinned routes deny direct entry", async ({ page }) => {
+    test.skip(!optedIn, "Requires SOUQAK_LOCAL_SHOPPER=1.");
     for (const url of [orders, orders + "/order-a", outcome]) {
       await page.goto(url + query);
       const main = page.getByRole("main");
@@ -24,6 +36,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 
   test("LS-B02 " + lang + " intercepted UI shows authorized rows, selected status and empty", async ({ page }) => {
+    test.skip(!optedIn, "Requires SOUQAK_LOCAL_SHOPPER=1.");
     let empty = false;
     await page.route(orderApi, (route) => route.fulfill({ json: { orders: empty ? [] : [{ id: "order-a" }] } }));
     await page.route(detailApi, (route) => route.fulfill({ json: { order: { id: "order-a", status: "shipped" } } }));
@@ -42,6 +55,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 
   test("LS-B03 " + lang + " Back rechecks access with pending and denied data concealed", async ({ page }) => {
+    test.skip(!optedIn, "Requires SOUQAK_LOCAL_SHOPPER=1.");
     let deny = false;
     let permitDenial: () => void = () => {};
     const holdDenial = new Promise<void>((resolve) => { permitDenial = resolve; });
@@ -71,6 +85,7 @@ for (const lang of ["ar", "en"] as const) {
   });
 
   test("LS-B04 " + lang + " intercepted checkout states offer no submit action", async ({ page }) => {
+    test.skip(!optedIn, "Requires SOUQAK_LOCAL_SHOPPER=1.");
     let status = "";
     await page.route(checkoutApi, (route) => route.fulfill({ json: { outcome: status } }));
     const expected = en ? {
