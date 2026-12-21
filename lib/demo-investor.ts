@@ -1,6 +1,29 @@
-import type { DemoTab } from "./demo-contract.ts";
+import type { DemoItem, DemoTab } from "./demo-contract.ts";
 
-export const investorTabs: DemoTab[] = [
+type InvestorTab = Omit<DemoTab, "items"> & { items: (DemoItem & { listingId?: string })[] };
+
+export type InvestorWatchlist = {
+  userId: string;
+  merchantId: string;
+  listings: readonly { id: string; visible: boolean; consented: boolean }[];
+};
+
+export const investorWatchlist: InvestorWatchlist = {
+  userId: "demo-user",
+  merchantId: "merchant-a",
+  listings: [
+    { id: "store-paper", visible: true, consented: true },
+    { id: "store-planters", visible: true, consented: true },
+    { id: "store-linen", visible: true, consented: true },
+    { id: "store-lamps", visible: true, consented: true },
+    { id: "store-baskets", visible: false, consented: true },
+    { id: "store-stamps", visible: true, consented: true },
+    { id: "store-shelving", visible: true, consented: false },
+    { id: "store-travel", visible: true, consented: true },
+  ],
+};
+
+export const investorTabs: InvestorTab[] = [
   {
     id: "stores",
     label: { ar: "المتاجر", en: "Stores" },
@@ -77,6 +100,7 @@ export const investorTabs: DemoTab[] = [
     items: [
       {
         id: "compare-paper", status: "new", date: "2026-12-13",
+        listingId: "store-paper",
         title: { ar: "تكرار شراء القرطاسية", en: "Repeat stationery orders" },
         detail: {
           ar: "قارن تكرار شراء دفاتر الرسم بمتوسط فئة القرطاسية.",
@@ -85,6 +109,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "compare-planters", status: "reviewed", date: "2026-12-11",
+        listingId: "store-planters",
         title: { ar: "نمو فئة أحواض النباتات", en: "Planter category growth" },
         detail: {
           ar: "تركّز نمو الطلب على أحواض الشرفات المعلّقة.",
@@ -93,6 +118,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "compare-linen", status: "new", date: "2026-12-03",
+        listingId: "store-linen",
         title: { ar: "أطقم المائدة والقطع المفردة", en: "Table sets and single pieces" },
         detail: {
           ar: "قارن متوسط قيمة الطلب بين الأطقم والقطع المفردة خلال الفترة نفسها.",
@@ -101,6 +127,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "compare-shelving", status: "reviewed", date: "2026-11-07",
+        listingId: "store-shelving",
         title: { ar: "مرتجعات الرفوف", en: "Shelf returns" },
         detail: {
           ar: "أظهرت المقارنة انخفاض المرتجعات للرفوف التي تتضمن دليلاً للتركيب.",
@@ -115,6 +142,7 @@ export const investorTabs: DemoTab[] = [
     items: [
       {
         id: "notice-paper", status: "unread", date: "2026-12-13",
+        listingId: "store-paper",
         title: { ar: "تحديث قائمة المنتجات الأكثر مبيعًا", en: "Best sellers updated" },
         detail: {
           ar: "تقدمت دفاتر الرسم في ترتيب مبيعات متجر الورق الملوّن.",
@@ -123,6 +151,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "notice-planters", status: "unread", date: "2026-12-12",
+        listingId: "store-planters",
         title: { ar: "تغيّر في نمو الطلبات", en: "Order growth changed" },
         detail: {
           ar: "تجاوز نمو طلبات الأحواض المعلّقة متوسط الفئة.",
@@ -131,6 +160,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "notice-lamps", status: "read", date: "2026-12-06",
+        listingId: "store-lamps",
         title: { ar: "تحديث مقارنة المرتجعات", en: "Returns comparison updated" },
         detail: {
           ar: "تشمل المقارنة الآن مصابيح القراءة ذات القاعدة العريضة.",
@@ -139,6 +169,7 @@ export const investorTabs: DemoTab[] = [
       },
       {
         id: "notice-stamps", status: "read", date: "2026-11-25",
+        listingId: "store-stamps",
         title: { ar: "متجر جديد في قائمة المتابعة", en: "New store on the watchlist" },
         detail: {
           ar: "أصبح متجر أختام الحرف ضمن المتاجر التي تتابع أداءها.",
