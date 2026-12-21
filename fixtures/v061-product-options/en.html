@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' file:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Add a new product</title>
+    <link rel="stylesheet" href="product-options.css" />
+  </head>
+  <body>
+    <main aria-labelledby="product-title">
+      <div class="editor">
+        <header>
+          <p class="breadcrumb">Products / Add a new product</p>
+          <h1 id="product-title">Add a new product</h1>
+        </header>
+        <ol class="steps" role="list">
+          <li><span aria-hidden="true">1</span>Basic information</li>
+          <li><span aria-hidden="true">2</span>Images</li>
+          <li aria-current="step">
+            <span aria-hidden="true">3</span>Price and inventory
+          </li>
+          <li><span aria-hidden="true">4</span>Shipping and publishing</li>
+        </ol>
+        <p id="options-notice" class="subtitle">
+          Offline preview with fictional data. Editing, saving, publishing and
+          navigation are unavailable.
+        </p>
+        <section class="card" aria-labelledby="options-price">
+          <h2 id="options-price">Price</h2>
+          <p class="subtitle">Set the sale price</p>
+          <div class="fields">
+            <label>
+              Sale price
+              <input type="text" readonly value="135.00 SAR" />
+            </label>
+            <label>
+              Price before discount (optional)
+              <input type="text" readonly value="175.00 SAR" />
+            </label>
+            <label>
+              Product cost (optional)
+              <input type="text" readonly value="92.00 SAR" />
+            </label>
+          </div>
+          <p class="range">
+            <span>Suggested price range</span> <bdi>34–40 USD</bdi>
+          </p>
+        </section>
+        <section class="card" aria-labelledby="options-stock">
+          <h2 id="options-stock">Inventory</h2>
+          <p class="subtitle">Available stock quantity</p>
+          <div class="fields">
+            <label>
+              Available quantity
+              <input type="text" readonly value="20" />
+            </label>
+            <label>
+              Product SKU
+              <input type="text" readonly value="DEMO-WATCH" />
+            </label>
+            <label>
+              Minimum order (optional)
+              <input type="text" readonly value="2" />
+            </label>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="options-settings">
+          <div class="setting">
+            <h2 id="options-settings">Does the product have options?</h2>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Does the product have options?"
+              aria-describedby="options-notice"
+              checked
+              disabled
+            />
+          </div>
+          <p class="subtitle">Add product options such as color or size.</p>
+          <div class="actions choices">
+            <span class="option-chip">Color</span>
+            <span class="option-chip">Size</span>
+            <button
+              class="control"
+              type="button"
+              disabled
+              aria-describedby="options-notice"
+            >
+              Create an option
+            </button>
+          </div>
+          <table>
+            <caption>
+              Product options
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Option</th>
+                <th scope="col">SKU</th>
+                <th scope="col">Price</th>
+                <th scope="col">Quantity</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Black</th>
+                <td><bdi>DEMO-01</bdi></td>
+                <td><bdi>135.00 SAR</bdi></td>
+                <td>8</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="Remove · Black"
+                  ></button>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Brown</th>
+                <td><bdi>DEMO-02</bdi></td>
+                <td><bdi>138.00 SAR</bdi></td>
+                <td>7</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="Remove · Brown"
+                  ></button>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Sky blue</th>
+                <td><bdi>DEMO-03</bdi></td>
+                <td><bdi>142.00 SAR</bdi></td>
+                <td>5</td>
+                <td>
+                  <button
+                    class="control option-remove"
+                    type="button"
+                    disabled
+                    aria-describedby="options-notice"
+                    aria-label="Remove · Sky blue"
+                  ></button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+        <footer class="actions">
+          <button
+            class="control"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            Back
+          </button>
+          <button
+            class="control"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            Save as draft
+          </button>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            Next
+          </button>
+        </footer>
+      </div>
+      <aside class="card preview" aria-labelledby="preview-title">
+        <h2 id="preview-title">Product preview</h2>
+        <div class="art" aria-hidden="true">
+          <span class="watch"><span></span></span>
+          <span class="count" dir="ltr">1 / 4</span>
+        </div>
+        <div class="details">
+          <p class="price"><bdi>$849.99</bdi></p>
+          <h3>Leather strap watch</h3>
+          <p class="subtitle">
+            An example watch with a simple dial and a leather strap for everyday
+            wear.
+          </p>
+          <dl>
+            <div>
+              <dt>Category</dt>
+              <dd><bdi>Watches</bdi></dd>
+            </div>
+            <div>
+              <dt>Brand</dt>
+              <dd><bdi>Example Brand</bdi></dd>
+            </div>
+            <div>
+              <dt>SKU</dt>
+              <dd><bdi>DEMO-WATCH-001</bdi></dd>
+            </div>
+            <div>
+              <dt>Available quantity</dt>
+              <dd><bdi>25 units</bdi></dd>
+            </div>
+            <div>
+              <dt>Product weight</dt>
+              <dd><bdi>0.25 kg</bdi></dd>
+            </div>
+          </dl>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            aria-describedby="options-notice"
+          >
+            Add to cart
+          </button>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>
