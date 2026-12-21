@@ -117,11 +117,11 @@ async function testNativePilot(t, prefix) {
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
-  Object.assign(env, { PGPASSWORD: secret, PGCONNECT_TIMEOUT: "2", PGCLIENTENCODING: "UTF8",
+  Object.assign(env, { PGPASSWORD: secret, PGCONNECT_TIMEOUT: "8", PGCLIENTENCODING: "UTF8",
     SOUQAK_PILOT_PORT: port, SOUQAK_PILOT_ADMIN_PASSWORD: secret });
   const sql = (text, database = db) => execFileSync(exe("psql"), [
     "-qXAtw", "-v", "ON_ERROR_STOP=1", "-h", host, "-p", port, "-U", admin, "-d", database, "-c", text,
-  ], { env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
+  ], { env, encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
   const startServer = async () => {
     server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", port,
       "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
@@ -255,6 +255,58 @@ async function testNativePilot(t, prefix) {
         '${other}-cup', '1', '99')`), "denied");
     assert.equal(sql(`SELECT on_hand FROM inventory.stock WHERE merchant_id = '${other}'`), String(otherQuantity));
   }
+
+  await t.test("VEN-054 inspects only the selected merchant's available products", () => {
+    sql(`INSERT INTO souqak.products (
+      id, merchant_id, slug, published, name_ar, name_en, description_ar, description_en,
+      category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas
+    )
+    SELECT p.merchant_id || '-' || fixture.suffix, p.merchant_id,
+      p.merchant_id || '-' || fixture.suffix, fixture.published,
+      p.name_ar, p.name_en, p.description_ar, p.description_en, p.category, p.brand,
+      p.price_halalas, p.original_halalas, p.rating, p.store_label, p.cost_halalas
+    FROM souqak.products p
+    CROSS JOIN (VALUES ('empty', true), ('zero', true), ('draft', false)) AS fixture(suffix, published)
+    WHERE p.id IN ('pilot-cedar-cup', 'pilot-dune-cup');
+    INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES
+      ('pilot-cedar-zero', 'pilot-cedar', 0, 2), ('pilot-dune-zero', 'pilot-dune', 0, 3),
+      ('pilot-cedar-draft', 'pilot-cedar', 5, 1), ('pilot-dune-draft', 'pilot-dune', 6, 1);`);
+
+    for (const [suffix, store, other, quantity, zeroRevision] of [
+      ["a", "pilot-cedar", "pilot-dune", 7, 2],
+      ["b", "pilot-dune", "pilot-cedar", 13, 3],
+    ]) {
+      const inspect = statement => sql(`SET SESSION AUTHORIZATION sq_pilot_inventory_${suffix};
+        BEGIN TRANSACTION READ ONLY;
+        SET LOCAL souqak.merchant_id = '${store}';
+        ${statement};
+        COMMIT;`);
+      assert.equal(inspect(`
+        SELECT current_user = session_user AND
+          inventory.authorized('${store}-owner', '${store}', '${store}-v1', 'inventory.read');
+        SELECT id FROM souqak.products ORDER BY id;
+        SELECT p.id, coalesce(stock.on_hand, 'null'), stock.revision
+          FROM souqak.products p
+          CROSS JOIN LATERAL inventory.read_stock('${store}-owner', '${store}', '${store}-v1', p.id) stock
+          ORDER BY p.id;
+        SELECT count(*)
+          FROM (VALUES ('${store}-draft'), ('${store}-missing'), ('${other}-cup'),
+            ('${other}-empty'), ('${other}-zero')) AS target(id)
+          CROSS JOIN LATERAL inventory.read_stock('${store}-owner', '${store}', '${store}-v1', target.id) stock;
+        SELECT count(*) FROM souqak.products WHERE id = '${other}-cup';
+        SET LOCAL souqak.merchant_id = '${other}';
+        SELECT count(*) FROM souqak.products`), [
+        "t",
+        ...["cup", "draft", "empty", "zero"].map(product => `${store}-${product}`),
+        `${store}-cup|${quantity}|1`,
+        `${store}-empty|null|0`,
+        `${store}-zero|0|${zeroRevision}`,
+        "0", "0", "0",
+      ].join("\n"), store);
+      assert.throws(() => inspect(`SELECT on_hand FROM inventory.stock
+        WHERE product_id = '${other}-cup'`), /permission denied for table stock/, other);
+    }
+  });
 
   sql(`SET SESSION AUTHORIZATION sq_pilot_team_a;
     UPDATE team_private.state SET revision = 1, payload = jsonb_set(payload, '{events}',

@@ -87,6 +87,12 @@ function lookup(input: RequestHeaders) {
   return found && found.origin === trustedOrigin() && found.expires > Date.now() ? found : null;
 }
 
+export function canReadLocalVendorPreview(input: RequestHeaders) {
+  if (runtime.souqakGatedOrigin || databaseMode()) return false;
+  const home = dashboardAction(lookup(input)?.fixture ?? null, { action: "vendor.home.read" });
+  return !!home && "area" in home && home.area === "vendor" && home.illustrative;
+}
+
 export function localAppearanceEnabled() {
   return process.env.SOUQAK_LOCAL_APPEARANCE === "1" &&
     !runtime.souqakGatedOrigin && !databaseMode() && !!trustedOrigin();
