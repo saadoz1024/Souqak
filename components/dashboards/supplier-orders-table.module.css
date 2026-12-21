@@ -47,3 +47,39 @@
   .actions { grid-column: 2; grid-row: 1; justify-self: end; }
   .cardLabel { display: block; color: var(--muted); font-size: .8rem; }
 }
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.pagination p { margin: 0; }
+.pagination nav { display: flex; align-items: center; gap: 8px; }
+
+.pagination button, .pagination [aria-current] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.pagination [aria-current], .pagination button:hover:not([aria-disabled="true"]) {
+  background: #f6f1fa;
+}
+
+.pagination button[aria-disabled="true"] { color: var(--muted); }
+.pagination button:not([aria-disabled="true"]) { cursor: pointer; }

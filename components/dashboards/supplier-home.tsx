@@ -234,7 +234,11 @@ function Overview({ data, lang, onTab, open }: DashboardHomeProps & { open: Open
   );
 }
 
-type ListFilters = { query: string; oldest: boolean };
+type ListFilters = {
+  query: string;
+  oldest: boolean;
+  orderPage?: { number: number; status: string };
+};
 
 function List({ tab, lang, status, onTab, open, orders, filters, setFilters, linkedOrderTrigger }: {
   tab: DemoTab; lang: Lang; status: string; onTab: DashboardHomeProps["onTab"]; open: OpenItem;
@@ -254,6 +258,11 @@ function List({ tab, lang, status, onTab, open, orders, filters, setFilters, lin
       .some(value => value.toLocaleLowerCase().includes(needle));
   }).sort(byNewest);
   if (oldest) matches.reverse();
+
+  function filterStatus(value?: string) {
+    if (orders && (value ?? "") !== filter) setFilters({ query, oldest });
+    onTab(tab.id, value);
+  }
 
   function reset() {
     setQuery("");
@@ -281,16 +290,18 @@ function List({ tab, lang, status, onTab, open, orders, filters, setFilters, lin
       </div>
       <div className={styles.filters} role="group" aria-label={text.filters}>
         <button type="button" data-testid="show-all" aria-pressed={!filter}
-          onClick={() => onTab(tab.id)}>{text.all}</button>
+          onClick={() => filterStatus()}>{text.all}</button>
         {statuses.map(value => (
           <button key={value} type="button" data-testid={"filter-" + value} aria-pressed={filter === value}
-            onClick={() => onTab(tab.id, value)}>{statusLabel(value, lang)}</button>
+            onClick={() => filterStatus(value)}>{statusLabel(value, lang)}</button>
         ))}
       </div>
       <p className={styles.count} role="status">{text.count} · {number(matches.length, lang)}</p>
       {matches.length ? (orders ? (
         <SupplierOrdersTable lang={lang} items={matches} title={tab.label[lang]}
           linkedOrderTrigger={linkedOrderTrigger}
+          requestedPage={filters.orderPage?.status === status ? filters.orderPage.number : 1}
+          onPage={page => setFilters({ query, oldest, orderPage: { number: page, status } })}
           format={(value, money) => number(value, lang, money ? "halalas" : "count")}
           formatDate={value => date(value, lang, true)}
           renderStatus={value => <Status value={value} lang={lang} />}
