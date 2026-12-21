@@ -58,8 +58,12 @@ for (const lang of ["ar", "en"] as const) {
     expect(await (await ceramicRead).json()).toEqual({
       requestId: "r1", date: "2026-12-13", factorySpecifications: null,
     });
-    await expect(dialog.locator("section")).toHaveCount(0);
+    await expect(specs.getByRole("status")).toHaveText(
+      lang === "ar" ? "هذه المعلومات غير متاحة حاليًا." : "This information is currently unavailable.",
+    );
+    await expect(specs.locator("dt")).toHaveCount(0);
     await expect(dialog.locator('a[href="/factory"]')).toBeVisible();
+    await capture("specifications-unavailable");
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await expect(home.getByTestId("factory-quick")).toBeVisible();
@@ -112,7 +116,7 @@ test("factory discards specifications from a closed request even when its read f
   await bags.press("Enter");
   try {
     await started.promise;
-    await expect(dialog.locator("section")).toHaveCount(0);
+    await expect(dialog.locator("section").getByRole("status")).toHaveText("جارٍ التحميل…");
     await page.keyboard.press("Escape");
     await expect(bags).toBeFocused();
     await ceramic.press("Enter");
@@ -123,7 +127,30 @@ test("factory discards specifications from a closed request even when its read f
   await sent.promise;
   await expect(page.locator("html")).toHaveAttribute("data-late-specifications-received", "true");
   await expect(dialog.getByText("r1", { exact: true })).toBeVisible();
-  await expect(dialog.locator("section")).toHaveCount(0);
+  await expect(dialog.locator("section").getByRole("status")).toHaveText("هذه المعلومات غير متاحة حاليًا.");
+  await expect(dialog.locator("section dt")).toHaveCount(0);
+});
+
+test("factory removes previously visible specifications when the selected read is refused", async ({ page }) => {
+  await visit(page, "requests");
+  const bags = page.getByTestId("row-request-bags");
+  const dialog = page.getByRole("dialog");
+  await bags.press("Enter");
+  await expect(dialog.getByText("قماش قطني منسوج")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bags).toBeFocused();
+
+  await page.route("**/api/dashboard", route => {
+    const input = route.request().postDataJSON();
+    if (input?.action === "factory.request.specifications.read" && input.id === "request-bags") {
+      return route.fulfill({ status: 404, json: { error: "unavailable" } });
+    }
+    return route.continue();
+  });
+  await bags.press("Enter");
+  await expect(dialog.locator("section").getByRole("status")).toHaveText("هذه المعلومات غير متاحة حاليًا.");
+  await expect(dialog.locator("section dt")).toHaveCount(0);
+  await expect(dialog.getByText("request-bags", { exact: true })).toBeVisible();
 });
 
 for (const width of [390, 1366]) {

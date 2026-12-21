@@ -13,6 +13,8 @@ const copy = {
     fabric: "نوع القماش",
     print: "الطباعة",
     date: "تاريخ الطلب",
+    loading: "جارٍ التحميل…",
+    unavailable: "هذه المعلومات غير متاحة حاليًا.",
   },
   en: {
     title: "Request details",
@@ -21,15 +23,26 @@ const copy = {
     fabric: "Fabric type",
     print: "Print",
     date: "Request date",
+    loading: "Loading…",
+    unavailable: "This information is currently unavailable.",
   },
 };
 
 export default function FactoryRequestSpecifications({ selection, lang }: {
-  selection: FactoryRequestSpecificationSelection;
+  selection: FactoryRequestSpecificationSelection | null | undefined;
   lang: keyof DemoText;
 }) {
-  const { factorySpecifications: specifications, date } = selection;
   const text = copy[lang];
+  if (!selection) {
+    return (
+      <section className={styles.section} lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+        <h2 className={styles.title}>{text.title}</h2>
+        <p className={styles.status} role="status">{selection === undefined ? text.loading : text.unavailable}</p>
+      </section>
+    );
+  }
+
+  const { factorySpecifications: specifications, date } = selection;
   const dateLabel = new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", {
     calendar: "gregory",
     numberingSystem: "latn",

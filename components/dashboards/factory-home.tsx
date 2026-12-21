@@ -147,7 +147,7 @@ function RecordDetail({ item, tab, lang, close }: {
 }) {
   const ar = lang === "ar";
   const known = tab.id === "requests" && item.id === "r1";
-  const [details, setDetails] = useState<FactorySpecificationRead | null>(null);
+  const [details, setDetails] = useState<FactorySpecificationRead | null>();
   useEffect(() => {
     if (tab.id !== "requests") return;
     let active: AbortController;
@@ -165,7 +165,7 @@ function RecordDetail({ item, tab, lang, close }: {
     function returned() {
       active.abort();
       // Clear the old permission result before the workspace becomes visible.
-      flushSync(() => setDetails(null));
+      flushSync(() => setDetails(undefined));
       load();
     }
 
@@ -176,7 +176,9 @@ function RecordDetail({ item, tab, lang, close }: {
       active.abort();
     };
   }, [item.id, tab.id]);
-  const specifications = details?.requestId === item.id ? details.factorySpecifications : null;
+  const selection = details?.requestId === item.id && details.factorySpecifications
+    ? { date: details.date, factorySpecifications: details.factorySpecifications }
+    : null;
   return (
     <Drawer lang={lang} onClose={close} title={item.title[lang]}>
       <div className={styles.detail}>
@@ -187,7 +189,7 @@ function RecordDetail({ item, tab, lang, close }: {
         <p>{item.detail[lang]}</p>
         <dl>
           <div><dt>{ar ? "المرجع" : "Reference"}</dt><dd><bdi dir="ltr">{item.id}</bdi></dd></div>
-          {!specifications && <div><dt>{ar ? "التاريخ" : "Date"}</dt><dd>{dateLabel(item.date, lang)}</dd></div>}
+          {!selection && <div><dt>{ar ? "التاريخ" : "Date"}</dt><dd>{dateLabel(item.date, lang)}</dd></div>}
           {item.quantity !== undefined && (
             <div><dt>{ar ? "الكمية" : "Quantity"}</dt><dd>{amount(item.quantity, "count", lang)}</dd></div>
           )}
@@ -201,8 +203,8 @@ function RecordDetail({ item, tab, lang, close }: {
             <ArrowUpLeft size={18} aria-hidden="true" />
           </a>
         )}
-        {details && specifications && (
-          <FactoryRequestSpecifications selection={{ date: details.date, factorySpecifications: specifications }} lang={lang} />
+        {tab.id === "requests" && (
+          <FactoryRequestSpecifications selection={details === undefined ? undefined : selection} lang={lang} />
         )}
         <p className={styles.subtle}>{ar ? "بيانات تجريبية للقراءة فقط." : "Read-only sample data."}</p>
       </div>

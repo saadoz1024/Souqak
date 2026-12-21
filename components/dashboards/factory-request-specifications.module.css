@@ -16,6 +16,13 @@
   line-height: 1.25rem;
 }
 
+.section .status {
+  padding-inline: 8px;
+  color: #686e7d;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
 .rows {
   display: grid;
   gap: 8px;
