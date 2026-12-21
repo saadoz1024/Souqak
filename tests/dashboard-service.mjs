@@ -1,21 +1,50 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { createRequire } from "node:module";
 import { isAbsolute, join } from "node:path";
+import { createInterface } from "node:readline";
 import test from "node:test";
 import { createAuth } from "../lib/server/auth.ts";
 import { createActorResolver } from "../lib/server/actor.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { createDashboardService } from "../lib/server/dashboard-service.ts";
-import { ages, asOf, date, file, groups, runDarwin, runWindows, seed } from "./dashboard-service-fixture.mjs";
+import { ages, asOf, date, file, groups, runDarwin, runWindows, seed, within } from "./dashboard-service-fixture.mjs";
+
+async function waitForObserver(admin, connection) {
+  const { rows: [{ data }] } = await admin.query("SELECT current_setting('data_directory') AS data");
+  const nonce = randomUUID();
+  const input = createInterface({ input: process.stdin, terminal: false, crlfDelay: Infinity });
+  const pending = new AbortController();
+  const options = { signal: pending.signal };
+  try {
+    const acknowledgement = Promise.race([
+      once(input, "line", options).then(([line]) => line),
+      once(input, "close", options).then(() => { throw Error("FAC-007 observer input closed"); }),
+      once(admin, "end", options).then(() => { throw Error("FAC-007 PostgreSQL connection ended"); }),
+    ]);
+    console.log("FAC-007 observer ready", JSON.stringify({
+      nonce, data, host: connection.host, port: connection.port,
+    }));
+    const line = await within(acknowledgement, 15000, "FAC-007 observer acknowledgement timed out");
+    assert.ok(line === `FAC-007 observed ${nonce}`, "Invalid FAC-007 observer acknowledgement");
+  } finally {
+    pending.abort();
+    input.close();
+  }
+}
 
 test("native J1/J2 homes, scope, revocation and rollback", async () => {
   const windows = process.platform === "win32";
+  const observe = windows && process.env.SOUQAK_FAC007_OBSERVE === "1";
+  if (observe) assert.ok(process.execArgv.includes("--test-isolation=none"),
+    "FAC-007 observer requires --test-isolation=none and an open stdin pipe");
   const deps = process.env.SOUQAK_DASHBOARD_PG_DEPS;
   if (windows) assert.ok(deps && isAbsolute(deps), "Set SOUQAK_DASHBOARD_PG_DEPS to a local directory with pg installed");
   const pg = windows ? createRequire(join(deps, "package.json"))("pg") : (await import("pg")).default;
   const run = windows ? runWindows : runDarwin;
   await run(pg, async (admin, connection) => {
+    if (observe) await waitForObserver(admin, connection);
     assert.equal((await admin.query("SHOW server_version_num")).rows[0].server_version_num, "170012");
     const clock = () => Date.parse(asOf + "T00:00:00Z");
     let code;
