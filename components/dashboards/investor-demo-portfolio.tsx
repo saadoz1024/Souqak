@@ -736,12 +736,13 @@ function PlanDrawer({
   );
 }
 
-const initialDirectoryFilters = { query: "", category: "", city: "" };
-const directoryFilters = new Map<string, typeof initialDirectoryFilters>();
+const directoryPageSize = 10;
+const initialDirectoryState = { query: "", category: "", city: "", page: 1 };
+const directoryEntries = new Map<string, typeof initialDirectoryState>();
 
 export function InvestorDemoDirectory({ lang, watchlist }: Props) {
-  const [filters, setFilters] = useState(initialDirectoryFilters);
-  const { query, category, city } = filters;
+  const [directoryState, setDirectoryState] = useState(initialDirectoryState);
+  const { query, category, city } = directoryState;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const categoryLabelId = useId();
@@ -755,29 +756,44 @@ export function InvestorDemoDirectory({ lang, watchlist }: Props) {
       (!city || ("city" in store && String(store.city) === city)) &&
       store.name.some((name) => name.toLocaleLowerCase(lang).includes(search)),
   );
+  const total = filtered.length;
+  const lastPage = Math.max(1, Math.ceil(total / directoryPageSize));
+  const page = Math.min(directoryState.page, lastPage);
+  const start = (page - 1) * directoryPageSize;
+  const end = Math.min(start + directoryPageSize, total);
   const searchLabel = label(lang, ["ابحث عن تاجر", "Search for a merchant"]);
   const inactive = label(lang, unavailable);
 
   useLayoutEffect(() => {
-    const restoreFilters = () => {
+    const restoreEntry = () => {
       const entry = window.history.state?.investorDemoDirectoryEntry;
-      setFilters(directoryFilters.get(entry) ?? initialDirectoryFilters);
+      setDirectoryState(directoryEntries.get(entry) ?? initialDirectoryState);
     };
-    restoreFilters();
-    window.addEventListener("popstate", restoreFilters);
-    return () => window.removeEventListener("popstate", restoreFilters);
+    restoreEntry();
+    window.addEventListener("popstate", restoreEntry);
+    return () => window.removeEventListener("popstate", restoreEntry);
   }, []);
 
-  function updateFilters(change: Partial<typeof initialDirectoryFilters>) {
+  function saveDirectoryState(updated: typeof initialDirectoryState) {
     // Store only an opaque entry ID in history. User input stays in memory.
     const state = window.history.state;
     const entry = state?.investorDemoDirectoryEntry ?? crypto.randomUUID();
     if (entry !== state?.investorDemoDirectoryEntry) {
       window.history.replaceState({ ...state, investorDemoDirectoryEntry: entry }, "");
     }
-    const updated = { ...filters, ...change };
-    directoryFilters.set(entry, updated);
-    setFilters(updated);
+    directoryEntries.set(entry, updated);
+    setDirectoryState(updated);
+  }
+
+  function updateFilters(change: Partial<Omit<typeof initialDirectoryState, "page">>) {
+    const updated = { ...directoryState, ...change };
+    if (updated.query === query && updated.category === category && updated.city === city) return;
+    saveDirectoryState({ ...updated, page: 1 });
+  }
+
+  function goToPage(nextPage: number) {
+    if (nextPage < 1 || nextPage > lastPage) return;
+    saveDirectoryState({ ...directoryState, page: nextPage });
   }
 
   useLayoutEffect(() => {
@@ -904,7 +920,7 @@ export function InvestorDemoDirectory({ lang, watchlist }: Props) {
         </button>
       </div>
       <div className={styles.storeGrid}>
-        {filtered.map((store) => (
+        {filtered.slice(start, end).map((store) => (
           <StoreCard
             key={store.id}
             lang={lang}
@@ -916,8 +932,8 @@ export function InvestorDemoDirectory({ lang, watchlist }: Props) {
           />
         ))}
       </div>
-      {filtered.length === 0 && (
-        <p className={styles.empty} role="status">
+      {total === 0 && (
+        <p className={styles.empty}>
           {label(lang, ["لا توجد متاجر مطابقة", "No matching stores"])}
         </p>
       )}
@@ -926,22 +942,32 @@ export function InvestorDemoDirectory({ lang, watchlist }: Props) {
         aria-label={label(lang, ["ترقيم الصفحات", "Pagination"])}
       >
         <p role="status">
-          {filtered.length > 0
+          {total > 0
             ? label(lang, [
-                `عرض 1 إلى ${filtered.length} من ${filtered.length} نتائج`,
-                `Showing 1–${filtered.length} of ${filtered.length} results`,
+                `عرض ${number(start + 1)} إلى ${number(end)} من ${number(total)} نتيجة`,
+                `Showing ${number(start + 1)}–${number(end)} of ${number(total)} results`,
               ])
             : label(lang, ["0 نتائج", "0 results"])}
         </p>
         <div className={styles.pageButtons}>
-          <button type="button" disabled className={styles.control}>
+          <button
+            type="button"
+            aria-disabled={page === 1}
+            className={styles.control}
+            onClick={() => goToPage(page - 1)}
+          >
             <ChevronLeft size={16} aria-hidden="true" />
             {label(lang, ["السابق", "Previous"])}
           </button>
           <span className={styles.currentPage} aria-current="page">
-            1
+            {number(page)}
           </span>
-          <button type="button" disabled className={styles.control}>
+          <button
+            type="button"
+            aria-disabled={page === lastPage}
+            className={styles.control}
+            onClick={() => goToPage(page + 1)}
+          >
             {label(lang, ["التالي", "Next"])}
             <ChevronRight size={16} aria-hidden="true" />
           </button>
@@ -952,13 +978,13 @@ export function InvestorDemoDirectory({ lang, watchlist }: Props) {
           className={styles.control}
           title={inactive}
         >
-          {label(lang, ["عرض 10", "Show 10"])}
+          {label(lang, [`عرض ${directoryPageSize}`, `Show ${directoryPageSize}`])}
         </button>
       </footer>
       <p className={styles.notice}>
         {label(lang, [
-          "خيارات الحفظ والفرز والتصفية الإضافية وترقيم الصفحات غير متاحة في العرض التجريبي",
-          "Saving, sort, additional filters and pagination are unavailable in the demo",
+          "خيارات الحفظ والفرز والتصفية الإضافية غير متاحة في العرض التجريبي",
+          "Saving, sort and additional filters are unavailable in the demo",
         ])}
       </p>
       {selected && (
