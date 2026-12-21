@@ -104,6 +104,14 @@ export function localAppearanceWriteSession(request: Request) {
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
+export function hasLocalVendorPricingFixture(input: RequestHeaders) {
+  if (databaseMode()) return false;
+  return !!dashboardAction(lookup(input)?.fixture ?? null, {
+    action: "vendor.catalog.read",
+    id: "p1",
+  });
+}
+
 /** Read the current synthetic supplier selection without creating or extending a session. */
 export function localSupplierPreviewSession(request: Request) {
   if (process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW !== "1" ||
