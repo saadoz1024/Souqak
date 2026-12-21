@@ -80,6 +80,7 @@ test("pilot startup checks volume ownership before Compose up", () => {
 
 const checkout = "2026-12-21-synthetic-checkout.sql";
 const aftercare = "2026-12-21-synthetic-order-aftercare.sql";
+const returns = "2026-12-21-synthetic-order-returns.sql";
 const manifest = root => join(root, "db", "pilot", "migrations.json");
 
 async function testNativePilot(t, prefix) {
@@ -162,7 +163,7 @@ async function testNativePilot(t, prefix) {
   sql(`SELECT lo_unlink(${largeObject})`);
   const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
   const expanded = JSON.parse(await readFile(new URL("../db/pilot/migrations.json", import.meta.url), "utf8"));
-  assert.equal(expanded.length, 20);
+  assert.equal(expanded.length, 21);
   assert.deepEqual(expanded.slice(14).map(([file, , kind]) => [file, kind]), [
     ["2026-12-20-fictional-stores.sql", "fixture"],
     ["2026-12-21-appearance-drafts.sql", undefined],
@@ -170,6 +171,7 @@ async function testNativePilot(t, prefix) {
     ["2026-12-21-supplier-order-activity.sql", undefined],
     [checkout, undefined],
     [aftercare, undefined],
+    [returns, undefined],
   ]);
   const expectedHistory = count => expanded.slice(0, count)
     .map(([file, digest], index) => [index + 1, file, digest].join("|")).join("\n");
@@ -191,7 +193,7 @@ async function testNativePilot(t, prefix) {
     assert.equal(history(), expectedHistory(expanded.length));
     const snapshot = state();
     for (const table of ["appearance_private.published_versions", "inventory.checkout_orders", "dashboard.activity",
-      "aftercare_private.orders"])
+      "aftercare_private.orders", "aftercare_private.return_lines", "aftercare_private.return_requests"])
       assert.equal(sql("SELECT count(*) FROM " + table), "0");
     assert.equal(sql(`SELECT polname FROM pg_policy WHERE polrelid = 'dashboard.activity'::regclass
       AND NOT polpermissive`), "supplier_order_permission");
@@ -750,10 +752,10 @@ async function testNativePilot(t, prefix) {
 
 for (const [name, prefix] of [
   ["isolated PostgreSQL 17 bootstrap and merchant boundaries (15 to 16 to 17)", 15],
-  ["publication composition: fresh 20", 0],
-  ["publication composition: 16 to 20", 16],
-  ["publication composition: publication-first 17 to 20", 17],
-  ["synthetic cancellation: checkout schema 19 to 20", 19],
+  ["publication composition: fresh schema", 0],
+  ["publication composition: from 16", 16],
+  ["publication composition: publication-first from 17", 17],
+  ["synthetic aftercare: upgrade from checkout schema", 19],
 ]) {
   test(name, { timeout: 240_000 }, t => testNativePilot(t, prefix));
 }
