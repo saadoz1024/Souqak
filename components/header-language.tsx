@@ -70,6 +70,7 @@ export function HeaderLanguage({
         popover="auto"
         onBeforeToggle={(event) => {
           if (event.newState !== "open") return;
+          setQuery("");
           const bottom = event.currentTarget
             .closest(".stripe")
             ?.getBoundingClientRect().bottom;
@@ -83,7 +84,6 @@ export function HeaderLanguage({
         onToggle={(event) => {
           if (event.newState === "open")
             search.current?.focus({ preventScroll: true });
-          else setQuery("");
         }}
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;

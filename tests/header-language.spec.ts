@@ -80,6 +80,18 @@ for (const lang of ["ar", "en"] as const) {
 
     await trigger.press("Space");
     await expect(search).toHaveValue("");
+
+    await search.fill("xyz");
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    // The browser can coalesce both toggle events when they occur in one task.
+    await panel.evaluate((node: HTMLElement) => {
+      node.hidePopover();
+      node.showPopover();
+    });
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await expect(panel.getByRole("button")).toHaveCount(2);
+
     await search.fill(ar ? "الانجليزية" : "Arabic");
     await expect(panel.getByRole("button")).toHaveCount(1);
     await page.keyboard.press("Tab");
