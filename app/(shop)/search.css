@@ -139,6 +139,11 @@ html[dir="rtl"] .search .searchEntry input:placeholder-shown {
     padding-inline: 6px;
   }
 }
+@media (max-width: 360px) {
+  .search .searchEntry input {
+    padding-inline: 3px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .search .searchEntry button,
   .search .searchCategory {

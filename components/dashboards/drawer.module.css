@@ -105,3 +105,33 @@
   .drawer { width: 100%; }
   .content { padding: 20px 20px max(20px, env(safe-area-inset-bottom)); }
 }
+
+.centered {
+  inset: 0;
+  margin: auto;
+  width: var(--drawer-width);
+  height: var(--drawer-height);
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  border: 1px solid #e9ebf0;
+  border-radius: 16px;
+}
+
+.centered::backdrop { background: rgb(12 10 32 / 20%); }
+.centered .header {
+  flex-wrap: nowrap;
+  min-height: var(--drawer-header-height);
+  padding: 16px 24px;
+  border-bottom: 0;
+}
+.centered .header p { margin: 4px 0 0; font-size: 0.875rem; color: var(--muted); }
+.centered .content { padding: 0; }
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

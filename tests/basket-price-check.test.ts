@@ -51,7 +51,7 @@ test("one authorized read prices persisted quantities from the visible catalog",
   });
   assert.equal(f.state.calls.length, 1);
   const [{ sql, params }] = f.state.calls;
-  assert.deepEqual(params, [account]);
+  assert.deepEqual(params, [account, null]);
   assert.match(sql, /souqak\.shopper_id\(\)/);
   assert.match(sql, /souqak\.shopper_items[\s\S]+quantity IS NOT NULL/i);
   assert.match(sql, /souqak\.shopper_catalog/);

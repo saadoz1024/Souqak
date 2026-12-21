@@ -1,0 +1,259 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px 16px;
+  background: #f9fafc;
+  color: #1f242e;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+main {
+  max-inline-size: 716px;
+  margin-inline: auto;
+}
+
+.symbols,
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-block-end: 24px;
+}
+
+h1 {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 32px;
+}
+
+button {
+  min-inline-size: 88px;
+  min-block-size: 44px;
+  padding-inline: 16px;
+  border: 1px solid #7444a4;
+  border-radius: 12px;
+  background: #fff;
+  color: #5f3589;
+  font: inherit;
+  cursor: pointer;
+}
+
+button[hidden] {
+  display: none;
+}
+
+button:focus-visible {
+  outline: 3px solid #7444a4;
+  outline-offset: 2px;
+}
+
+.note {
+  flex-basis: 100%;
+  padding: 12px 16px;
+  border-inline-start: 4px solid #7444a4;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.note p {
+  margin: 0;
+  text-align: start;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.card {
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #f1f3f7;
+}
+
+.card:not([data-status="new"]) {
+  padding-block-start: 98px;
+}
+
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.watermark {
+  position: absolute;
+  inset-block-start: -26.32px;
+  inset-inline-end: -11px;
+  color: #f9fafc;
+}
+
+.card:not([data-status="new"]) .watermark {
+  inset-block-start: 16px;
+  inset-inline: 16px auto;
+}
+
+.details {
+  position: relative;
+  margin: 0;
+  padding-inline-start: 56px;
+  overflow-wrap: anywhere;
+}
+
+dt {
+  color: #686e7d;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.details dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  background: rgb(116 68 164 / 5%);
+  color: #7444a4;
+}
+
+[data-status="completed"] .badge {
+  background: #f3fef6;
+  color: #167c3a;
+}
+
+[data-status="progress"] .badge {
+  background: #fefce8;
+  color: #8a6405;
+}
+
+.payments {
+  container-type: inline-size;
+  margin-block-start: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #f1f3f7;
+}
+
+.payments h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.balances {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  min-block-size: 96px;
+  padding-inline: 16px 8px;
+  border-radius: 12px;
+  box-shadow: 0 4px 5px rgb(0 0 0 / 3%);
+}
+
+.available {
+  background: linear-gradient(to right, rgb(243 254 246 / 20%), #f3fef6);
+}
+
+.pending {
+  background:
+    linear-gradient(to right, rgb(240 249 255 / 20%), #f0f9ff),
+    rgb(116 68 164 / 5%);
+}
+
+.tile dl {
+  margin: 0;
+  padding-block: 8px;
+}
+
+.tile dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.tile bdi {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.currency {
+  font-size: 12px;
+}
+
+.art {
+  inline-size: 116.86px;
+  block-size: 95.01px;
+  color: #2f9e57;
+}
+
+.pending .art {
+  inline-size: 124.4px;
+  block-size: 96px;
+  color: #4a6cd4;
+}
+
+@container (max-width: 550px) {
+  .balances {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .art {
+    inline-size: min(116.86px, 24cqi);
+    block-size: auto;
+    aspect-ratio: 5 / 4;
+  }
+
+  .pending .art {
+    inline-size: min(124.4px, 26cqi);
+    block-size: auto;
+  }
+}

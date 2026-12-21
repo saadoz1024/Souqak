@@ -16,8 +16,10 @@ body {
   margin: 0;
   color: var(--ink);
   background: white;
+  /* 21 December 2026: owner-approved Inter Tight for English storefront text. */
   font:
-    15px/1.6 "Inter Variable",
+    15px/1.6 "Inter Tight Variable",
+    "Inter Variable",
     "Alexandria Variable",
     sans-serif;
 }
