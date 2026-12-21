@@ -3,14 +3,14 @@ import { expect, test } from "@playwright/test";
 const demo = process.env.SOUQAK_LOCAL_INVESTOR_DEMO === "1";
 const directory = "/investor/demo/directory?lang=en";
 
-if (demo) {
-  test.beforeEach(async ({ page, baseURL }) => {
-    const session = await page.request.post("/api/dashboard/session", {
-      headers: { Origin: new URL(baseURL!).origin },
-    });
-    expect(session.status()).toBe(204);
+test.beforeEach(async ({ page, baseURL }) => {
+  const session = await page.request.post("/api/dashboard/session", {
+    headers: { Origin: new URL(baseURL!).origin },
   });
+  expect(session.status()).toBe(204);
+});
 
+if (demo) {
   test("Investor demo Back restores the previous Directory search and category", async ({ page }) => {
     await page.goto(directory);
     const search = page.getByRole("searchbox");
@@ -42,7 +42,7 @@ if (demo) {
     await expect(root).toHaveAttribute("dir", "ltr");
   });
 } else {
-  test("Investor demo returns 404 without the local opt-in", async ({ request }) => {
-    expect((await request.get(directory)).status()).toBe(404);
+  test("Investor demo returns 404 for a fixture session without the local opt-in", async ({ page }) => {
+    expect((await page.request.get(directory)).status()).toBe(404);
   });
 }
