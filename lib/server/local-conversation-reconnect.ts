@@ -53,7 +53,7 @@ export function createLocalConversationReconnect<Message extends { id: string }>
   }
 
   // Hide the previous view before calling. Null clears it, and undefined means a newer read owns it.
-  async function reconnect(threadId: string) {
+  async function reconnect(threadId: string, afterMessageId?: string) {
     const started = ++attempt;
 
     try {
@@ -78,7 +78,7 @@ export function createLocalConversationReconnect<Message extends { id: string }>
       }
 
       const { messages } = detail.item;
-      const previous = cursor?.messageId;
+      const previous = afterMessageId ?? cursor?.messageId;
       const after = previous === undefined ? -1 : messages.findIndex(({ id }) => id === previous);
       const last = messages.at(-1);
       const { principal, tenant, role } = scope;

@@ -10,6 +10,7 @@ import {
 const sessionPath = "/api/dashboard/session";
 const apiPath = "/api/local-conversations";
 const instance = "a".repeat(32);
+const scopeHeaders = { "X-Conversation-Generation": "b".repeat(32) };
 const boxes: ConversationListItem = {
   id: "synthetic-boxes",
   subject: { en: "Sample boxes", ar: "صناديق تجريبية" },
@@ -47,6 +48,7 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     let allowed = true;
     let detailAvailable = true;
     let activeInstance = instance;
+    let activeGeneration = scopeHeaders["X-Conversation-Generation"];
     await page.route("**" + sessionPath, async (route) => {
       expect(route.request().method()).toBe("GET");
       if (!sessionAvailable) return route.fulfill({ status: 403 });
@@ -65,16 +67,26 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
       );
       const body: ConversationsRequest = route.request().postDataJSON();
       requests.push(body);
+      const generation = route.request().headers()["x-conversation-generation"];
+      if (generation && generation !== activeGeneration) return route.fulfill({ status: 403 });
       if (body.action === "list") {
         expect(body).toEqual({ action: "list" });
         return allowed
-          ? route.fulfill({ json: { area, items: [boxes, fabrics] } })
+          ? route.fulfill({ headers: scopeHeaders, json: { area, items: [boxes, fabrics] } })
           : route.fulfill({ status: 403 });
       }
       expect(body).toEqual({ action: "detail", id: boxes.id });
       if (!allowed) return route.fulfill({ status: 403 });
       if (!detailAvailable) return route.fulfill({ status: 404 });
-      return route.fulfill({ json: { area, item: thread } });
+      const after = route.request().headers()["x-conversation-after"];
+      if (after) {
+        expect(after).toBe(thread.messages[0].id);
+        return route.fulfill({
+          headers: { ...scopeHeaders, "X-Conversation-Resumed": "true" },
+          json: { area, item: { ...thread, messages: [] } },
+        });
+      }
+      return route.fulfill({ headers: scopeHeaders, json: { area, item: thread } });
     });
     return {
       requests,
@@ -89,6 +101,9 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
       },
       rotate: () => {
         activeInstance = "b".repeat(32);
+      },
+      replaceScope: () => {
+        activeGeneration = "c".repeat(32);
       },
     };
   }
@@ -150,6 +165,29 @@ test.describe("local conversations UI with synthetic network fixtures", () => {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(390);
+  });
+
+  test("ACC-015 keeps an unsent draft through resume and clears it after scope replacement", async ({ page }) => {
+    const mock = await mockReads(page, "vendor");
+    await page.goto("/vendor/conversations?lang=en");
+    await page.getByRole("button", { name: /Sample boxes/ }).click();
+    await page.getByRole("button", { name: "Write a draft" }).click();
+    const field = page.getByRole("textbox", { name: "Draft text" });
+    await field.fill("Unsent synthetic draft");
+
+    const resumed = page.waitForResponse((response) =>
+      response.url().endsWith(apiPath) && response.headers()["x-conversation-resumed"] === "true",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await resumed;
+    await expect(page.getByText("Synthetic message")).toHaveCount(1);
+    await expect(field).toHaveValue("Unsent synthetic draft");
+
+    mock.replaceScope();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByText("Conversations are unavailable in this session.")).toBeVisible();
+    await expect(page.getByText("Synthetic message")).toHaveCount(0);
+    await expect(field).toHaveCount(0);
   });
 
   test("SUP-023 a confirmed session without conversation permission sees no threads", async ({

@@ -8,6 +8,8 @@ import {
 import { localConversationsHost } from "../components/conversations/local-host.ts";
 
 const session = "a".repeat(32);
+const generation = "b".repeat(32);
+const scoped = { headers: { "X-Conversation-Generation": generation } };
 const first = {
   id: "synthetic-thread-one",
   subject: { en: "Sample boxes", ar: "صناديق تجريبية" },
@@ -27,9 +29,9 @@ const message = {
   direction: "incoming",
 };
 const list = (area = "vendor") =>
-  Response.json({ area, items: [first, second] });
+  Response.json({ area, items: [first, second] }, scoped);
 const detail = (area = "vendor", id = first.id) =>
-  Response.json({ area, item: { ...first, id, messages: [message] } });
+  Response.json({ area, item: { ...first, id, messages: [message] } }, scoped);
 const refused = (status: number) => new Response(null, { status });
 const status = (instance = session, remaining = "120000") =>
   new Response(null, {
@@ -39,6 +41,42 @@ const status = (instance = session, remaining = "120000") =>
       "X-Session-Remaining-Ms": remaining,
     },
   });
+
+test("ACC-015 conceals detail during reconnect and appends only a confirmed suffix", async () => {
+  const views: string[] = [];
+  const next = { ...message, id: "synthetic-message-two" };
+  let selection = generation;
+  let readCount = 0;
+  const reader = createConversationReader("vendor", (view) => views.push(view.kind), async (url, init) => {
+    if (url === "/api/dashboard/session") return status();
+    const headers = new Headers(init?.headers);
+    readCount += 1;
+    if (readCount === 1 || readCount === 4) {
+      assert.equal(headers.get("X-Conversation-After"), null);
+      assert.equal(headers.get("X-Conversation-Generation"), null);
+      return Response.json({ area: "vendor", item: { ...first, messages: [message] } }, {
+        headers: { "X-Conversation-Generation": selection },
+      });
+    }
+    assert.equal(headers.get("X-Conversation-Generation"), generation);
+    assert.equal(headers.get("X-Conversation-After"), readCount === 2 ? message.id : next.id);
+    return Response.json({ area: "vendor", item: { ...first, messages: [next] } }, {
+      headers: { "X-Conversation-Generation": selection, "X-Conversation-Resumed": "true" },
+    });
+  });
+  const command = { action: "detail", id: first.id } as const;
+  try {
+    assert.equal((await reader.read(command))?.kind, "detail");
+    const refresh = reader.read(command);
+    assert.equal(views.at(-1), "checking");
+    assert.deepEqual(await refresh, { kind: "detail", item: { ...first, messages: [message, next] } });
+    selection = "c".repeat(32);
+    assert.deepEqual(await reader.read(command), { kind: "denied" });
+    assert.deepEqual(await reader.read(command), { kind: "detail", item: { ...first, messages: [message] } });
+  } finally {
+    reader.dispose();
+  }
+});
 
 test("VEN-032 filters only the supplied authorized rows", () => {
   assert.deepEqual(filterConversations([first, second], "unread", ""), [first]);
@@ -186,7 +224,7 @@ test("INV-016 discards late detail from the old binding after recovery", async (
         );
         return confirmed === session
           ? list("investor")
-          : Response.json({ area: "investor", items: [second] });
+          : Response.json({ area: "investor", items: [second] }, scoped);
       }
       markRequested();
       return pending;
@@ -302,7 +340,7 @@ test("R07 an initially denied reader can confirm a fresh authorized binding", as
       calls.push(url);
       if (url === "/api/dashboard/session")
         return allowed ? status() : refused(401);
-      return Response.json({ area: "vendor", items: [] });
+      return Response.json({ area: "vendor", items: [] }, scoped);
     },
   );
   try {

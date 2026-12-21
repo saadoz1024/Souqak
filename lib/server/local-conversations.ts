@@ -6,6 +6,7 @@ import type {
   ConversationsRequest,
   LocalizedConversationText,
 } from "../conversations-contract.ts";
+import { createLocalConversationReconnect } from "./local-conversation-reconnect.ts";
 
 export type ConversationAuthority = Readonly<{
   principal: string;
@@ -270,7 +271,8 @@ export function createLocalConversationsPost(
     if (!instance || !trustedLocalConversationPost(request, gate())) return unavailable(403);
 
     const first = scopeForRequest(resolve, request, instance);
-    if (!first) return unavailable(403);
+    const generation = request.headers.get("X-Conversation-Generation");
+    if (!first || (generation !== null && generation !== first.generation)) return unavailable(403);
 
     const input = await parseInput(request);
     const current = scopeForRequest(resolve, request, instance);
@@ -278,7 +280,29 @@ export function createLocalConversationsPost(
       return unavailable(403);
 
     if (!input) return unavailable(400);
+    const anchor = request.headers.get("X-Conversation-After");
+    if (anchor !== null && (!anchor || anchor.length > 128 || generation === null || input.action !== "detail"))
+      return unavailable(400);
+
     const result = readLocalConversations(current, input);
-    return result ? Response.json(result, { headers }) : unavailable(404);
+    if (!result) return unavailable(404);
+
+    const responseHeaders = { ...headers, "X-Conversation-Generation": current.generation };
+    if (anchor === null || !("item" in result)) return Response.json(result, { headers: responseHeaders });
+
+    const reader = createLocalConversationReconnect({
+      enabled: true,
+      resolveAuthority: () => trustedLocalConversationPost(request, gate())
+        ? scopeForRequest(resolve, request, instance) : null,
+      readDetail: (scope) => sameAuthority(current, scope) ? result : null,
+    });
+    const resumed = await reader.reconnect(result.item.id, anchor);
+    const latest = scopeForRequest(resolve, request, instance);
+    if (!resumed || !latest || !sameAuthority(current, latest) || !trustedLocalConversationPost(request, gate()))
+      return unavailable(403);
+    return Response.json({
+      area: result.area,
+      item: { ...result.item, messages: resumed.messages },
+    }, { headers: { ...responseHeaders, "X-Conversation-Resumed": String(resumed.resumed) } });
   };
 }

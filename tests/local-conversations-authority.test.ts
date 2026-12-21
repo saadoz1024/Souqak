@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { POST } from "../app/api/local-conversations/route.ts";
+import type { ConversationsDetailResponse } from "../lib/conversations-contract.ts";
 import * as dashboard from "../lib/dashboard-server.ts";
 
 const origin = "http://127.0.0.1:3189";
@@ -151,6 +152,45 @@ test("actual POST denies missing or stale proof and separates independently sele
     await denied(await POST(request(stale)));
     await denied(await POST(request(stale, stock)));
   }
+});
+
+test("ACC-015 actual POST resumes only within the confirmed session and selection", async (t) => {
+  localMode(t);
+  const session = await ordinarySession();
+  assert.equal(select(session, assignment), true);
+
+  const opened = await POST(request(session, stock));
+  assert.equal(opened.status, 200);
+  const initial: ConversationsDetailResponse = await opened.json();
+  const generation = opened.headers.get("X-Conversation-Generation");
+  assert.ok(generation);
+  const anchor = initial.item.messages.at(-1)?.id;
+  assert.ok(anchor);
+  session.set("X-Conversation-After", anchor);
+  await denied(await POST(request(session, stock)), 400);
+  session.set("X-Conversation-Generation", generation);
+
+  const resumed = await POST(request(session, stock));
+  assert.equal(resumed.status, 200);
+  assert.equal(resumed.headers.get("X-Conversation-Resumed"), "true");
+  assert.deepEqual(await resumed.json(), { ...initial, item: { ...initial.item, messages: [] } });
+  await denied(await POST(request(session, { ...stock, id: "demo-vendor-delivery" })), 404);
+
+  session.set("X-Conversation-After", "missing-anchor");
+  const full = await POST(request(session, stock));
+  assert.equal(full.headers.get("X-Conversation-Resumed"), "false");
+  assert.deepEqual(await full.json(), initial);
+
+  const replacement = await ordinarySession();
+  assert.equal(select(replacement, assignment), true);
+  replacement.set("X-Conversation-Generation", generation);
+  replacement.set("X-Conversation-After", anchor);
+  await denied(await POST(request(replacement, stock)));
+
+  assert.equal(select(session, { ...assignment, tenant: "synthetic-merchant-b" }), true);
+  await denied(await POST(request(session, stock)));
+  assert.equal(select(session, null), true);
+  await denied(await POST(request(session, stock)));
 });
 
 test("actual POST discards pending results on grant revocation and same-scope generation rotation", async (t) => {

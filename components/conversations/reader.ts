@@ -59,6 +59,8 @@ export function createConversationReader(
 ) {
   let current: AbortController | undefined;
   let instance: string | undefined;
+  let generation: string | undefined;
+  let detail: ConversationDetailItem | undefined;
   let deadline = Infinity;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -75,6 +77,8 @@ export function createConversationReader(
     clearTimeout(expiry);
     expiry = undefined;
     instance = undefined;
+    generation = undefined;
+    detail = undefined;
     deadline = Infinity;
   }
 
@@ -95,6 +99,7 @@ export function createConversationReader(
   ): Promise<ConversationView | undefined> {
     if (closed) return;
     if (Date.now() >= deadline) return deny();
+    if (command.action !== "detail" || command.id !== detail?.id) detail = undefined;
     hide();
     const request = new AbortController();
     current = request;
@@ -102,6 +107,7 @@ export function createConversationReader(
     const finish = (view: ConversationView) => {
       if (!valid()) return;
       if (Date.now() >= deadline || view.kind === "denied") return deny();
+      detail = view.kind === "detail" ? view.item : undefined;
       publish(view);
       return view;
     };
@@ -138,13 +144,18 @@ export function createConversationReader(
       clearTimeout(expiry);
       expiry = setTimeout(deny, deadline - Date.now());
 
+      const headers = new Headers({
+        "Content-Type": "application/json",
+        "X-Session-Instance": confirmed,
+      });
+      if (generation) headers.set("X-Conversation-Generation", generation);
+      const anchor = detail?.messages.at(-1)?.id;
+      if (anchor) headers.set("X-Conversation-After", anchor);
+
       const response = await fetcher("/api/local-conversations", {
         ...options,
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Session-Instance": confirmed,
-        },
+        headers,
         body: JSON.stringify(
           command.action === "list"
             ? { action: "list" }
@@ -155,18 +166,26 @@ export function createConversationReader(
       if (response.status === 403) return deny();
       if (response.status === 404) return finish({ kind: "unavailable" });
       if (response.status !== 200) return finish({ kind: "failed" });
+      const selected = response.headers.get("X-Conversation-Generation");
+      if (!selected || !/^[a-f0-9]{32}$/.test(selected) ||
+          (generation !== undefined && selected !== generation)) return deny();
 
       const data: unknown = await response.json();
       if (!valid()) return;
       if (!object(data)) return finish({ kind: "failed" });
       if (data.area !== area) return deny();
+      generation = selected;
       if (command.action === "detail") {
         if (!detailItem(data.item)) return finish({ kind: "failed" });
-        return finish(
-          data.item.id === command.id
-            ? { kind: "detail", item: data.item }
-            : { kind: "unavailable" },
-        );
+        if (data.item.id !== command.id) return finish({ kind: "unavailable" });
+        const resumed = response.headers.get("X-Conversation-Resumed") === "true";
+        if (resumed && (!detail || !anchor)) return finish({ kind: "failed" });
+        const messages = resumed && detail
+          ? [...detail.messages, ...data.item.messages]
+          : data.item.messages;
+        if (new Set(messages.map(({ id }) => id)).size !== messages.length)
+          return finish({ kind: "failed" });
+        return finish({ kind: "detail", item: { ...data.item, messages } });
       }
       if (
         !Array.isArray(data.items) ||
