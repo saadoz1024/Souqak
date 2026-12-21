@@ -38,3 +38,11 @@ and for the same attempt across orders.
 
 The pilot test checks the full migration inventory and confirms fresh
 bootstrap leaves the private returns tables empty.
+
+## Main-based review
+
+This branch carries the return migration, repository and fixture checks from
+PR #64 at `64ad22d` onto main at `f922434`. The original draft retains its
+stacked review history. In addition to the focused returns test above, run
+`node --test tests/merchant-pilot-db.mjs` to verify the full migration sequence
+and existing cancellation coverage on this branch.
