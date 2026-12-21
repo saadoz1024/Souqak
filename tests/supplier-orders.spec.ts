@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { DemoHome } from "../lib/demo-contract";
 
 const path = "/supplier/home?tab=orders";
 const localOrders = process.env.SOUQAK_LOCAL_SUPPLIER_ORDERS_PREVIEW === "1";
@@ -140,5 +141,122 @@ for (const lang of ["ar", "en"] as const) {
     await expect(drawer).toHaveCount(0);
     await expect(order).toBeFocused();
     await page.screenshot({ path: info.outputPath("orders-after-back.png") });
+  });
+}
+
+
+for (const lang of ["ar", "en"] as const) {
+  test(`paginates authorized Orders and restores page two after S011 in ${lang}`, async ({ page }, info) => {
+    test.skip(!localOrders, "Requires the loopback Supplier UI fixture");
+    const ar = lang === "ar";
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => {
+      const fetchFromServer = window.fetch.bind(window);
+      window.fetch = async (input, init) => {
+        const response = await fetchFromServer(input, init);
+        if (!response.ok || input !== "/api/dashboard" || typeof init?.body !== "string" ||
+            JSON.parse(init.body).action !== "supplier.home.read") return response;
+        const data: DemoHome = await response.clone().json();
+        const orders = data.tabs.find(tab => tab.id === "orders");
+        if (!data.supplierOrdersPreview || !orders) return response;
+
+        // Reach two pages only in this browser after a successful protected read.
+        orders.items.push(...data.series.slice(0, 11).map(({ date }, index) => ({
+          id: `paging-sample-${index + 1}`,
+          title: { ar: "صناديق شحن تجريبية", en: "Fictional shipping cartons" },
+          detail: { ar: "عينة للاختبار", en: "Pagination test sample" },
+          date,
+          status: "pending",
+        })));
+        return Response.json(data, { headers: { "cache-control": "no-store" } });
+      };
+    });
+
+    await page.goto(path);
+    const home = page.getByTestId("supplier-home");
+    await expect(home).toBeVisible();
+    if (await home.getAttribute("lang") !== lang) await page.getByTestId("language").click();
+    await expect(home).toHaveAttribute("lang", lang);
+    const orders = home.locator('[data-frame="S010"]');
+    const rows = orders.getByRole("rowheader");
+    const search = orders.getByRole("searchbox");
+    const sort = orders.getByTestId("sort-date");
+    const pending = orders.getByTestId("filter-pending");
+    const pager = orders.getByRole("navigation", { name: ar ? "صفحات الطلبات" : "Order pages" });
+    const previous = pager.getByRole("button", { name: ar ? "السابق" : "Previous" });
+    const next = pager.getByRole("button", { name: ar ? "التالي" : "Next" });
+    const currentPage = pager.locator('[aria-current="page"]');
+
+    await expect(rows).toHaveCount(10);
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeEnabled();
+    for (const control of [next, previous]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const commands: string[] = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/api/dashboard" && request.method() === "POST")
+        commands.push(request.postDataJSON().action);
+    });
+    await next.press("Enter");
+    await expect(next).toBeFocused();
+    await expect(next).toBeDisabled();
+    await expect(rows).toHaveCount(5);
+    expect(commands).toEqual([]);
+    await previous.press("Space");
+    await expect(previous).toBeFocused();
+    await expect(currentPage).toHaveText("1");
+    expect(commands).toEqual([]);
+
+    await next.press("Enter");
+    const query = ar ? "صناديق شحن" : "shipping";
+    await search.fill(query);
+    await expect(currentPage).toHaveText("1");
+    await expect(search).toBeFocused();
+    await pending.click();
+    await expect(pending).toHaveAttribute("aria-pressed", "true");
+
+    await next.press("Enter");
+    await sort.click();
+    await expect(currentPage).toHaveText("1");
+    const sortLabel = await sort.innerText();
+    await expect(rows.first().locator("bdi")).toHaveText("paging-sample-1");
+    await next.press("Enter");
+    await expect(currentPage).toHaveText("2");
+    await expect(rows.locator("bdi")).toHaveText(["paging-sample-11", "o1"]);
+    await expect(orders.getByText(ar ? "عرض 11 إلى 12 من 12 نتيجة" : "Showing 11 to 12 of 12 results")).toBeVisible();
+    await expect(search).toHaveValue(query);
+    await expect(sort).toHaveText(sortLabel);
+    await expect(pending).toHaveAttribute("aria-pressed", "true");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await pager.screenshot({ path: info.outputPath("orders-page-two-footer.png") });
+
+    const order = orders.getByTestId("row-o1");
+    const drawer = page.getByRole("dialog");
+    await order.press("Enter");
+    await drawer.getByRole("button", { name: ar ? "إغلاق" : "Close" }).press("Enter");
+    await expect(drawer).toHaveCount(0);
+    await expect(order).toBeFocused();
+    await expect(currentPage).toHaveText("2");
+
+    await order.press("Enter");
+    await drawer.getByRole("link").press("Enter");
+    await expect(page).toHaveURL(url => url.pathname === "/supplier");
+    await page.goBack({ waitUntil: "commit" });
+    await expect(page).toHaveURL(/status=pending$/);
+    await expect(search).toHaveValue(query);
+    await expect(sort).toHaveText(sortLabel);
+    await expect(currentPage).toHaveText("2");
+    await expect(drawer).toHaveCount(0);
+    await expect(order).toBeFocused();
+    await page.screenshot({ path: info.outputPath("orders-page-two-after-back.png"), fullPage: true });
+    await orders.getByTestId("show-all").click();
+    await expect(currentPage).toHaveText("1");
+    await expect(orders.getByTestId("show-all")).toBeFocused();
+    expect(errors).toEqual([]);
   });
 }
