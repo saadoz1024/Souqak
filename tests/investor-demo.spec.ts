@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { DemoHome, DemoItem } from "../lib/demo-contract";
 
 const demo = process.env.SOUQAK_LOCAL_INVESTOR_DEMO === "1";
 const watchlist = process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1";
@@ -129,12 +130,15 @@ if (demo) {
 }
 
 if (demo && !watchlist) {
-  test("Investor demo Back restores the previous Directory search and category", async ({ page }) => {
+  test("Investor demo Back restores the previous Directory search, category and city", async ({ page }) => {
     await page.goto(directory);
     const search = page.getByRole("searchbox");
     const perfume = page.getByRole("button", { name: "Perfume", exact: true });
     await search.fill("no-match-fixture");
     await perfume.click();
+    const location = page.getByRole("combobox", { name: "Location" });
+    await location.click();
+    await page.getByRole("option", { name: "Riyadh", exact: true }).click();
     await page.getByRole("link", { name: "Compare stores", exact: true }).click();
     await expect(page).toHaveURL(/\/investor\/demo\/comparison\?lang=en$/);
     await page.getByRole("link", { name: "Explore stores", exact: true }).click();
@@ -144,6 +148,7 @@ if (demo && !watchlist) {
     await page.goBack();
     await expect(search).toHaveValue("no-match-fixture");
     await expect(perfume).toHaveAttribute("aria-pressed", "true");
+    await expect(location).toContainText("Riyadh");
     expect(page.url()).not.toContain("no-match-fixture");
   });
 
@@ -161,6 +166,96 @@ if (demo && !watchlist) {
   });
 } else if (demo) {
   for (const lang of ["en", "ar"] as const) {
+    test(`Directory paginates filtered stores and restores the page on Back (${lang})`, async ({ page }, info) => {
+      const ar = lang === "ar";
+      const errors: string[] = [];
+      page.on("pageerror", error => errors.push(error.message));
+      page.on("console", message => {
+        if (message.type() === "error") errors.push(message.text());
+      });
+
+      const fixtures: DemoItem[] = Array.from({ length: 16 }, (_, index) => ({
+        id: `test-directory-${index + 1}`,
+        title: {
+          ar: `${index < 12 ? "ورق" : "نول"} تجريبي ${index + 1}`,
+          en: `${index < 12 ? "Paper" : "Loom"} fixture ${index + 1}`,
+        },
+        detail: { ar: "متجر تجريبي", en: "Fictional store" },
+        status: "listed",
+        date: "2026-12-01",
+      }));
+      await page.route("**/api/local-investor/watchlist", async route => {
+        const response = await route.fetch();
+        if (!response.ok()) {
+          await route.fulfill({ response });
+          return;
+        }
+        const data: DemoHome = await response.json();
+        const stores = data.tabs.find(tab => tab.id === "stores");
+        expect(stores).toBeDefined();
+        stores!.items = fixtures;
+        await route.fulfill({ response, json: data });
+      });
+
+      await page.goto("/investor/demo/directory?lang=" + lang);
+      const pagination = page.getByLabel(ar ? "ترقيم الصفحات" : "Pagination");
+      const range = pagination.getByRole("status");
+      const current = pagination.locator('[aria-current="page"]');
+      const previous = pagination.getByRole("button", { name: ar ? "السابق" : "Previous" });
+      const next = pagination.getByRole("button", { name: ar ? "التالي" : "Next" });
+      const headings = page.getByRole("heading", { name: ar ? /تجريبي \d+$/ : /fixture \d+$/ });
+      const search = page.getByRole("searchbox");
+      const query = ar ? "ورق" : "Paper";
+
+      await expect(range).toHaveText(ar ? "عرض 1 إلى 10 من 16 نتيجة" : "Showing 1–10 of 16 results");
+      await expect(headings).toHaveCount(10);
+      await expect(previous).toBeDisabled();
+      await search.fill(query);
+      await expect(range).toHaveText(ar ? "عرض 1 إلى 10 من 12 نتيجة" : "Showing 1–10 of 12 results");
+      await next.focus();
+      await expect(next).toBeFocused();
+      await next.press("Enter");
+      await expect(range).toHaveText(ar ? "عرض 11 إلى 12 من 12 نتيجة" : "Showing 11–12 of 12 results");
+      await expect(headings).toHaveText(fixtures.slice(10, 12).map(item => item.title[lang]));
+      await expect(current).toHaveText("2");
+      await expect(next).toBeDisabled();
+      await expect(next).toBeFocused();
+      await next.press("Enter");
+      await expect(current).toHaveText("2");
+      await expect(previous).toBeEnabled();
+      if (info.project.name === "phone") {
+        expect(await previous.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        await page.evaluate(() => innerWidth),
+      );
+      await page.screenshot({ path: info.outputPath(`directory-page-two-${lang}.png`), fullPage: true });
+
+      await page.getByRole("navigation").getByRole("link", {
+        name: ar ? "مقارنة المتاجر" : "Compare stores", exact: true,
+      }).click();
+      await expect(page).toHaveURL(/\/investor\/demo\/comparison/);
+      await page.goBack();
+      await expect(search).toHaveValue(query);
+      await expect(current).toHaveText("2");
+      await previous.click();
+      await expect(current).toHaveText("1");
+      await expect(headings).toHaveCount(10);
+      await next.click();
+      await search.fill(ar ? "نول" : "Loom");
+      await expect(current).toHaveText("1");
+      await expect(range).toHaveText(ar ? "عرض 1 إلى 4 من 4 نتيجة" : "Showing 1–4 of 4 results");
+      await expect(headings).toHaveCount(4);
+      await expect(previous).toBeDisabled();
+      await expect(next).toBeDisabled();
+      await search.fill("no-match-fixture");
+      await expect(range).toHaveText(ar ? "0 نتائج" : "0 results");
+      await expect(headings).toHaveCount(0);
+      await expect(previous).toBeDisabled();
+      await expect(next).toBeDisabled();
+      expect(errors).toEqual([]);
+    });
+
     test(`Investor watchlist stays scoped across ${lang} demo screens`, async ({ page }) => {
       const ar = lang === "ar";
       const names = ar ? {

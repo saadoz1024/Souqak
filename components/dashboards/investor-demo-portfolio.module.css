@@ -374,7 +374,8 @@
   text-align: center;
 }
 
-.control:disabled {
+.control:disabled,
+.pageButtons .control[aria-disabled="true"] {
   color: var(--demo-muted);
   background: var(--demo-surface);
 }
