@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useState } from "react";
 import { Choice } from "../choice";
 import type { DemoPeriod } from "../../lib/demo-contract";
@@ -256,7 +257,7 @@ export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
         <p>{sampleNotice[lang]}</p>
       </div>
       <div className={styles.actions}>
-        <a className={styles.primary} href={hrefFor("comparison")}>{ar ? "قارن بمتجر آخر" : "Compare with another store"}</a>
+        <Link className={styles.primary} href={hrefFor("comparison")} prefetch={false}>{ar ? "قارن بمتجر آخر" : "Compare with another store"}</Link>
         <UnavailableAction label={ar ? "مراسلة صاحب المتجر" : "Message the store owner"} reason={unavailable[lang]} />
         <UnavailableAction label={ar ? "إضافة إلى المفضلة" : "Add to favorites"} reason={unavailable[lang]} />
       </div>

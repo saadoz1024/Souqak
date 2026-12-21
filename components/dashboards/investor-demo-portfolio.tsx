@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -365,9 +366,9 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
               </>
             );
             return view ? (
-              <a key={name[1]} className={styles.shortcut} href={hrefFor(view)}>
+              <Link key={name[1]} className={styles.shortcut} href={hrefFor(view)} prefetch={false}>
                 {content}
-              </a>
+              </Link>
             ) : (
               <button
                 key={name[1]}
@@ -702,10 +703,12 @@ function PlanDrawer({
   );
 }
 
+const initialDirectoryFilters = { query: "", category: "", city: "" };
+const directoryFilters = new Map<string, typeof initialDirectoryFilters>();
+
 export function InvestorDemoDirectory({ lang }: Props) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [city, setCity] = useState("");
+  const [filters, setFilters] = useState(initialDirectoryFilters);
+  const { query, category, city } = filters;
   const [selected, setSelected] = useState<DemoStore | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const categoryLabelId = useId();
@@ -719,6 +722,28 @@ export function InvestorDemoDirectory({ lang }: Props) {
   );
   const searchLabel = label(lang, ["ابحث عن تاجر", "Search for a merchant"]);
   const inactive = label(lang, unavailable);
+
+  useLayoutEffect(() => {
+    const restoreFilters = () => {
+      const entry = window.history.state?.investorDemoDirectoryEntry;
+      setFilters(directoryFilters.get(entry) ?? initialDirectoryFilters);
+    };
+    restoreFilters();
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
+  }, []);
+
+  function updateFilters(change: Partial<typeof initialDirectoryFilters>) {
+    // Store only an opaque entry ID in history. User input stays in memory.
+    const state = window.history.state;
+    const entry = state?.investorDemoDirectoryEntry ?? crypto.randomUUID();
+    if (entry !== state?.investorDemoDirectoryEntry) {
+      window.history.replaceState({ ...state, investorDemoDirectoryEntry: entry }, "");
+    }
+    const updated = { ...filters, ...change };
+    directoryFilters.set(entry, updated);
+    setFilters(updated);
+  }
 
   useLayoutEffect(() => {
     if (!selected) trigger.current?.focus({ preventScroll: true });
@@ -757,7 +782,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
             aria-label={searchLabel}
             placeholder={`${searchLabel} ...`}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => updateFilters({ query: event.target.value })}
           />
         </label>
         <div className={styles.filter}>
@@ -767,7 +792,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
           <Choice
             aria-labelledby={categoryLabelId}
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={(event) => updateFilters({ category: event.target.value })}
           >
             <option value="">{label(lang, all)}</option>
             {categories.map((item, index) => (
@@ -782,7 +807,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
           <Choice
             aria-labelledby={cityLabelId}
             value={city}
-            onChange={(event) => setCity(event.target.value)}
+            onChange={(event) => updateFilters({ city: event.target.value })}
           >
             <option value="">{label(lang, all)}</option>
             {cities.map((item, index) => (
@@ -824,7 +849,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
                 type="button"
                 className={styles.control}
                 aria-pressed={category === value}
-                onClick={() => setCategory(value)}
+                onClick={() => updateFilters({ category: value })}
               >
                 {label(lang, item)}
               </button>
