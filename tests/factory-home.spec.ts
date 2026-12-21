@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 async function visit(page: Page, tab = "home") {
   await page.goto(`/factory/home?tab=${tab}`);
@@ -16,7 +17,9 @@ for (const lang of ["ar", "en"] as const) {
       const action = path === "/api/dashboard" && request.method() === "POST"
         ? request.postDataJSON()?.action
         : null;
-      if (typeof action !== "string" || !action.endsWith(".read")) unexpectedRequests.push(path);
+      if (typeof action !== "string" || !action.endsWith(".read") || action === "factory.attachment.read") {
+        unexpectedRequests.push(path);
+      }
     });
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", message => {
@@ -51,7 +54,9 @@ for (const lang of ["ar", "en"] as const) {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveCSS("direction", direction);
     await expect(dialog.getByTestId("drawer-close")).toBeFocused();
-    const specs = dialog.locator("section");
+    const specs = dialog.locator("section").filter({ has: page.getByRole("heading", {
+      name: lang === "ar" ? "تفاصيل الطلب" : "Request details",
+    }) });
     await expect(specs.locator("dt")).toHaveCount(5);
     await expect(specs.getByText(lang === "ar" ? "قماش قطني منسوج" : "Woven cotton")).toBeVisible();
     await expect(specs.locator("time")).toHaveAttribute("datetime", "2026-12-10");
@@ -61,10 +66,30 @@ for (const lang of ["ar", "en"] as const) {
       return document.documentElement.scrollWidth <= innerWidth && panel?.scrollWidth === panel?.clientWidth;
     })).toBe(true);
     await capture("specifications");
-    const unavailable = dialog.locator("button:disabled");
+    const attachments = dialog.getByRole("region", { name: lang === "ar" ? "المرفقات" : "Attachments" });
+    const reason = lang === "ar" ? "لا توجد ملفات مرفقة في هذه النسخة التجريبية." : "No files are attached in this demo.";
+    const rows = attachments.getByRole("listitem");
+    const labels = lang === "ar" ? ["نموذج مرفق ١", "نموذج مرفق ٢", "نموذج مرفق ٣"] : ["Sample attachment 1", "Sample attachment 2", "Sample attachment 3"];
+    await expect(rows).toHaveCount(labels.length);
+    for (const [index, label] of labels.entries()) {
+      const row = rows.nth(index);
+      await expect(row.getByText(label, { exact: true })).toBeVisible();
+      const button = row.getByRole("button", { name: lang === "ar" ? `تنزيل ${label}` : `Download ${label}` });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAccessibleDescription(reason);
+      const bounds = await button.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(attachments.getByRole("link")).toHaveCount(0);
+    await attachments.scrollIntoViewIfNeeded();
+    await capture("attachment-placeholders");
+    const audit = await new AxeBuilder({ page }).include("dialog section[aria-labelledby]").analyze();
+    expect(audit.violations).toEqual([]);
+    const unavailable = dialog.locator("footer button:disabled");
     await expect(unavailable).toHaveText(lang === "ar"
-      ? ["تنزيل المرفقات", "إنشاء عرض سعر", "مراسلة التاجر", "رفض الطلب"]
-      : ["Download attachments", "Create quote", "Message merchant", "Reject request"]);
+      ? ["إنشاء عرض سعر", "مراسلة التاجر", "رفض الطلب"]
+      : ["Create quote", "Message merchant", "Reject request"]);
     await unavailable.last().scrollIntoViewIfNeeded();
     await capture("actions-unavailable");
     const requestsUrl = page.url();
@@ -82,12 +107,18 @@ for (const lang of ["ar", "en"] as const) {
       lang === "ar" ? "هذه المعلومات غير متاحة حاليًا." : "This information is currently unavailable.",
     );
     await expect(specs.locator("dt")).toHaveCount(0);
+    await expect(rows).toHaveCount(3);
+    await expect(attachments.getByRole("button", { disabled: true })).toHaveCount(3);
     await expect(dialog.locator('a[href="/factory"]')).toBeVisible();
     await capture("specifications-unavailable");
     await page.goBack();
     await expect(dialog).toHaveCount(0);
     await expect(home.getByTestId("factory-quick")).toBeVisible();
     expect(new URL(page.url()).searchParams.get("tab")).toBe("home");
+    await page.goForward();
+    await expect(page).toHaveURL(requestsUrl);
+    await expect(dialog).toHaveCount(0);
+    await expect(bags).toBeVisible();
     expect(unexpectedRequests).toEqual([]);
     expect(errors).toEqual([]);
   });

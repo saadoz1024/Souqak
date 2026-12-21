@@ -142,6 +142,32 @@ function Status({ item, lang }: { item: DemoItem; lang: Lang }) {
   return <span className={styles.badge} data-state={item.status}>{statusLabel(item.status, lang)}</span>;
 }
 
+function RequestAttachmentPlaceholders({ lang }: { lang: Lang }) {
+  const id = useId();
+  const ar = lang === "ar";
+  const labels = ar ? ["نموذج مرفق ١", "نموذج مرفق ٢", "نموذج مرفق ٣"] : ["Sample attachment 1", "Sample attachment 2", "Sample attachment 3"];
+  return (
+    <section className={styles.attachments} aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`}>{ar ? "المرفقات" : "Attachments"}</h2>
+      <p id={`${id}-reason`} className={styles.subtle}>
+        {ar ? "لا توجد ملفات مرفقة في هذه النسخة التجريبية." : "No files are attached in this demo."}
+      </p>
+      <ul className={styles.attachmentRows} role="list">
+        {labels.map(label => (
+          <li key={label}>
+            <FileText className={styles.attachmentIcon} size={20} aria-hidden="true" />
+            <span>{label}</span>
+            <button type="button" disabled aria-label={ar ? `تنزيل ${label}` : `Download ${label}`}
+              aria-describedby={`${id}-reason`}>
+              <CloudDownload size={18} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RecordDetail({ item, tab, lang, close }: {
   item: DemoItem; tab: DemoTab; lang: Lang; close: () => void;
 }) {
@@ -206,16 +232,7 @@ function RecordDetail({ item, tab, lang, close }: {
         {tab.id === "requests" && (
           <>
             <FactoryRequestSpecifications selection={details === undefined ? undefined : selection} lang={lang} />
-            <div className={styles.unavailableActions}>
-              <h2>{ar ? "المرفقات" : "Attachments"}</h2>
-              <p className={styles.subtle}>
-                {ar ? "تنزيل المرفقات غير متاح في هذه النسخة التجريبية." : "Attachment downloads are unavailable in this demo."}
-              </p>
-              <button type="button" disabled>
-                <CloudDownload size={18} aria-hidden="true" />
-                {ar ? "تنزيل المرفقات" : "Download attachments"}
-              </button>
-            </div>
+            <RequestAttachmentPlaceholders lang={lang} />
             <footer className={styles.unavailableActions}>
               <p className={styles.subtle}>
                 {ar ? "إجراءات الطلب غير متاحة في هذه النسخة التجريبية." : "Request actions are unavailable in this demo."}
