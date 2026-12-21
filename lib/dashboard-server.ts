@@ -4,6 +4,7 @@ import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
 import { entries } from "./data.ts";
 import { queryCatalog } from "./public-catalog.ts";
+import { investorWatchlist } from "./demo-investor.ts";
 import {
   createDashboardFixture,
   dashboardAction,
@@ -61,6 +62,13 @@ function trustedOrigin() {
   if (runtime.souqakGatedOrigin) return runtime.souqakGatedOrigin;
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   return origin && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin) ? origin : null;
+}
+
+function localInvestorWatchlist() {
+  if (process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1" && trustedOrigin() &&
+      !Object.hasOwn(runtime, "souqakGatedOrigin") && !databaseMode() &&
+      process.env.RENDER === undefined && process.env.VERCEL === undefined &&
+      process.env.SOUQAK_PREVIEW_MODE === undefined) return investorWatchlist;
 }
 function trustedHost(input: RequestHeaders) {
   const origin = trustedOrigin();
@@ -147,7 +155,7 @@ export async function bootstrap(request: Request) {
   const id = randomBytes(32).toString("hex");
   const record = {
     origin,
-    fixture: createDashboardFixture(draft),
+    fixture: createDashboardFixture(draft, localInvestorWatchlist),
     // Correlation only. This value cannot look up or authorize a session.
     instance: randomBytes(16).toString("hex"),
     expires: now + ttl * 1000,
