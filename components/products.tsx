@@ -18,6 +18,8 @@ import {
   RatingFilter,
 } from "./result-filters";
 import { PriceFilter } from "./price-filter";
+import { resultPage } from "../lib/result-pagination";
+import { ResultPagination } from "./result-pagination";
 import { Choice } from "./choice";
 import { CompareButton, ProductCompare } from "./product-compare";
 import styles from "./product-cards.module.css";
@@ -251,12 +253,14 @@ export function Results({
   params,
   list,
   retry,
+  onPage,
   onClearDiscount,
 }: {
   shop: Shop;
   params: URLSearchParams;
   list: Product[] | null | undefined;
   retry: () => void;
+  onPage?: (href: string) => void;
   onClearDiscount?: (url: string) => void;
 }) {
   const { products, lang, go } = shop,
@@ -276,7 +280,10 @@ export function Results({
     discount: discount === null,
   };
   const badFilter = Object.values(unknown).some(Boolean);
+  const pagination = !invalid && !badFilter && list?.length ? resultPage(list, params) : null;
   const empty = !invalid && !badFilter && list?.length === 0;
+  const appliedParams = new URLSearchParams(params);
+  appliedParams.delete("page");
   const query = get("q");
   const filterKeys = ["store", "brand", "category", "min", "max", "rating", "discount"];
   const filtered = filterKeys.some((key) => get(key).trim() !== "");
@@ -297,6 +304,7 @@ export function Results({
   const sorted = (value: string) => {
     // Apply updates history before the router publishes its next render.
     const next = new URLSearchParams(location.search);
+    next.delete("page");
     next.set("sort", value);
     go("?" + next);
   };
@@ -442,6 +450,7 @@ export function Results({
           <h1
             id="results-title"
             data-testid="result-status"
+            aria-describedby={pagination ? "result-page-range" : undefined}
             tabIndex={-1}
             aria-live="polite"
             aria-atomic="true"
@@ -481,6 +490,7 @@ export function Results({
               aria-pressed={!!discount}
               onClick={() => {
                 const next = new URLSearchParams(location.search);
+                next.delete("page");
                 if (selectedDiscount(next)) next.delete("discount");
                 else next.set("discount", "any");
                 go("?" + (next.toString() || "shop=1"));
@@ -538,7 +548,7 @@ export function Results({
         {(!empty || discount) && !invalid && !badFilter && (
           <AppliedFilters
             lang={lang}
-            params={params}
+            params={appliedParams}
             products={products}
             onClearDiscount={onClearDiscount}
           />
@@ -570,14 +580,26 @@ export function Results({
               {ar ? "إعادة المحاولة" : "Retry"}
             </button>
           </div>
-        ) : list.length ? (
-          <Cards
-            key={list.map((product) => product.slug).join(",")}
-            surface="results"
-            presentation={presentation}
-            list={list}
-            shop={shop}
-          />
+        ) : pagination ? (
+          <>
+            <Cards
+              key={pagination.items.map((product) => product.slug).join(",")}
+              surface="results"
+              presentation={presentation}
+              list={pagination.items}
+              shop={shop}
+            />
+            <ResultPagination
+              lang={lang}
+              params={params}
+              page={pagination.page}
+              pageCount={pagination.pageCount}
+              first={pagination.first}
+              last={pagination.last}
+              total={pagination.total}
+              onPage={onPage ?? go}
+            />
+          </>
         ) : catalogEmpty ? (
           <p>{ar ? "جرّب زيارة المتجر لاحقًا." : "Please check back later."}</p>
         ) : (

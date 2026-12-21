@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { entries } from "../lib/data.ts";
 import { queryCatalog } from "../lib/public-catalog.ts";
+import { resultPage } from "../lib/result-pagination.ts";
 
 const prices = new Map([
   ["charger", 850],
@@ -206,8 +208,43 @@ console.log("Mixed catalog query assertions passed");
 const evidence = process.argv[2];
 const historyCase = process.argv[3];
 const lang = process.argv[4] ?? "en";
+const pagination = evidence === "--pagination";
+
+function paginationSnapshots() {
+  const original = snapshot(entries);
+  const revised = snapshot(
+    entries.map((product) =>
+      product.slug === "snacks"
+        ? { ...product, priceHalalas: product.priceHalalas + 100 }
+        : product,
+    ),
+  );
+  const first = [
+    "snacks", "produce", "goodlands", "dove", "dairy", "frozen",
+    "home", "baby", "cases", "hoodie", "charger", "sweater",
+  ];
+  const last = ["perfume", "chair", "airpods", "vacuum", "watch", "ipad", "iphone"];
+  for (const catalog of [original, revised]) {
+    const sorted = new URLSearchParams("sort=price-asc");
+    const result = catalog.query(sorted);
+    checkItems(result, [...first, ...last]);
+    assert.deepEqual(resultPage(result.items, sorted).items.map(({ slug }) => slug), first);
+    sorted.set("page", "2");
+    assert.deepEqual(resultPage(result.items, sorted).items.map(({ slug }) => slug), last);
+  }
+  assert.notEqual(original.revision, revised.revision);
+  assert.equal(original.query(new URLSearchParams("product=snacks")).items[0].priceHalalas, 550);
+  assert.equal(revised.query(new URLSearchParams("product=snacks")).items[0].priceHalalas, 650);
+  return { original, revised };
+}
+
 async function main() {
   if (!evidence) return;
+  const pages = pagination ? paginationSnapshots() : null;
+  if (pages) {
+    console.log("Both synthetic pagination revisions have 19 public items (12 + 7)");
+    if (historyCase === "--check") return;
+  }
   assert.ok(
     !historyCase ||
       (["withdrawal", "stale"].includes(historyCase) &&
@@ -230,13 +267,14 @@ async function main() {
   let visible = fixture;
   let current = snapshot(visible);
   const { revision } = current;
+  const paginationRead = new AsyncLocalStorage();
   function withdraw(slug) {
     visible = visible.filter((entry) => entry.slug !== slug);
     current = snapshot(visible);
     return current.revision;
   }
   Object.defineProperty(globalThis, "souqakCatalogRead", {
-    value: async () => current,
+    value: async () => paginationRead.getStore() ?? current,
   });
 
   const hostname = "127.0.0.1";
@@ -247,7 +285,10 @@ async function main() {
       req.headers.host !== new URL(process.env.SOUQAK_DASHBOARD_ORIGIN).host
     )
       return res.writeHead(403).end();
-    handle(req, res).catch(() => {
+    // Keep the revision switch inside one browser context, including its RSC requests.
+    const revised = req.headers.cookie?.split(/;\s*/).includes("souqak-test-catalog=revised");
+    const publicPages = !pages ? undefined : revised ? pages.revised : pages.original;
+    paginationRead.run(publicPages, () => handle(req, res)).catch(() => {
       if (!res.headersSent) res.writeHead(503);
       res.end();
     });
@@ -264,6 +305,11 @@ async function main() {
   try {
     await app.prepare();
     handle = app.getRequestHandler();
+    if (pages) {
+      console.log(`Pagination fixture ready at ${origin}`);
+      await once(server, "close");
+      return;
+    }
     for (const [params, expected] of cases) {
       const api = await fetch(origin + "/api/catalog?" + params);
       assert.equal(api.status, 200);
@@ -391,9 +437,10 @@ async function main() {
     throw error;
   } finally {
     await browser?.close();
-    await new Promise((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
+    if (server.listening)
+      await new Promise((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
     await app.close();
   }
 }

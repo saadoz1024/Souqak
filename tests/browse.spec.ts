@@ -86,15 +86,24 @@ test('electronics narrows the catalogue and reset allows sorting all prices', as
 
   await page.getByTestId('reset').click();
   await expect.poll(() => products(page).count()).toBeGreaterThan(electronicsCount);
-  const original = await prices(page);
-  expect(original).toHaveLength(await products(page).count());
+  const pagination = page.getByRole('navigation', { name: 'صفحات النتائج' });
+  const nextPage = pagination.getByRole('link', { name: 'التالي' });
+  const previousPage = pagination.getByRole('link', { name: 'السابق' });
+  const originalFirst = await prices(page);
+  await nextPage.click();
+  await expect(previousPage).toBeVisible();
+  const original = [...originalFirst, ...await prices(page)];
+  await expect(page.getByTestId('result-status')).toContainText(`(${original.length})`);
   expect(original.every(Number.isSafeInteger)).toBe(true);
   expect(new Set(original).size).toBeGreaterThan(1);
 
   await choose(page,'sort-products','price-asc');
   await expect(sort).toHaveValue('price-asc');
   const ascending = [...original].sort((a, b) => a - b);
-  await expect.poll(() => prices(page)).toEqual(ascending);
+  await expect.poll(() => prices(page)).toEqual(ascending.slice(0, originalFirst.length));
+  await nextPage.click();
+  await expect(previousPage).toBeVisible();
+  await expect.poll(() => prices(page)).toEqual(ascending.slice(originalFirst.length));
   await expectNoOverflow(page);
 });
 

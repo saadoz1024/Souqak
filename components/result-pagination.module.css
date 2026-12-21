@@ -1,0 +1,26 @@
+.pagination,
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pagination {
+  justify-content: space-between;
+  margin-block-start: 24px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.controls :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 12px;
+}
+
+.controls button:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+}

@@ -1,5 +1,5 @@
 "use client";
-import { useContext, useState, useEffect, useRef } from "react";
+import { useContext, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
@@ -9,7 +9,7 @@ import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
-import { CatalogUpdate } from "./local-catalog";
+import { CatalogHistory, CatalogUpdate } from "./local-catalog";
 import { filterProducts, hasOnlyDiscountChange, priceRange } from "../lib/filters";
 import { Home } from "./home";
 import { Cards, Detail, DetailImagePreview, Results, formLink } from "./products";
@@ -129,14 +129,21 @@ export function Storefront({
     dialog.current?.showModal();
   }
   const discountRead = useRef<AbortController | null>(null);
-  async function go(url: string) {
+  const detailReturn = useRef<{ href: string; top: number; cardId: string } | null>(null);
+  async function go(url: string, paginate = false, trigger?: HTMLAnchorElement) {
+    const destination = new URL(url, location.href);
+    const pageView = paginate ? { top: 0, focus: "results-title" } : null;
+    const restorePage = () => {
+      if (pageView) setRestore({ ...pageView, key: destination.searchParams.toString() });
+    };
     // Local documents are dynamic. Native history restores the exact search
     // and never resolves a new detail from a previous client projection.
     if (local) {
+      detailReturn.current = null;
       discountRead.current?.abort();
       discountRead.current = null;
       const from = new URL(location.href);
-      if (hasOnlyDiscountChange(from, new URL(url, from))) {
+      if (paginate || hasOnlyDiscountChange(from, destination)) {
         const request = new AbortController();
         discountRead.current = request;
         const response = await fetch("/api/catalog", {
@@ -159,13 +166,23 @@ export function Storefront({
           );
           history.scrollRestoration = "manual";
           history.pushState(
-            { discountHistoryView: { top: 0, focus: "main" } },
+            { discountHistoryView: pageView ?? { top: 0, focus: "main" } },
             "",
             url,
           );
           history.scrollRestoration = "manual";
+          restorePage();
           return;
         }
+      }
+      if (
+        from.search &&
+        !from.searchParams.has("product") &&
+        destination.searchParams.has("product") &&
+        trigger?.matches('[data-testid="product-link"]') &&
+        main.current?.contains(trigger)
+      ) {
+        detailReturn.current = { href: from.href, top: scrollY, cardId: trigger.id };
       }
       location.assign(url);
       return;
@@ -197,17 +214,43 @@ export function Storefront({
       },
       "",
     );
-    history.pushState(null, "", url);
+    history.pushState(pageView ? { view: pageView } : null, "", url);
+    restorePage();
   }
   useEffect(() => {
+    let detailObserver: ResizeObserver | undefined;
+    function stopDetailRestore() {
+      detailObserver?.disconnect();
+      detailObserver = undefined;
+    }
+    function restoreDetailView(event: PageTransitionEvent) {
+      const view = detailReturn.current;
+      detailReturn.current = null;
+      const root = main.current;
+      if (!event.persisted || view?.href !== location.href || !root) return;
+
+      // Catalog revalidation temporarily hides Results, which collapses its scroll range.
+      detailObserver = new ResizeObserver(() => {
+        if (location.href !== view.href) return stopDetailRestore();
+        if (!root.getClientRects().length) return;
+        stopDetailRestore();
+        const card = document.getElementById(view.cardId);
+        if (!card || !root.contains(card)) return;
+        if (document.activeElement === document.body) card.focus({ preventScroll: true });
+        window.scrollTo(0, view.top);
+      });
+      detailObserver.observe(root);
+    }
     function cancelDiscountRead() {
       discountRead.current?.abort();
       discountRead.current = null;
     }
     const pop = (e: PopStateEvent) => {
       if (local) {
+        stopDetailRestore();
+        detailReturn.current = null;
         cancelDiscountRead();
-        // LocalCatalog restores the view after its public catalog read.
+        // LocalCatalog restores the view after validation and the destination commit.
         if (e.state?.discountHistoryView)
           last.current = new URLSearchParams(location.search).toString();
         return;
@@ -223,12 +266,22 @@ export function Storefront({
       dialog.current?.close();
     };
     window.addEventListener("popstate", pop);
-    if (local) window.addEventListener("pagehide", cancelDiscountRead);
-    else history.scrollRestoration = "manual";
+    if (local) {
+      window.addEventListener("pagehide", cancelDiscountRead);
+      window.addEventListener("pagehide", stopDetailRestore);
+      window.addEventListener("pageshow", restoreDetailView);
+      window.addEventListener("pointerdown", stopDetailRestore, true);
+      window.addEventListener("keydown", stopDetailRestore, true);
+    } else history.scrollRestoration = "manual";
     return () => {
       window.removeEventListener("popstate", pop);
       if (local) {
         window.removeEventListener("pagehide", cancelDiscountRead);
+        window.removeEventListener("pagehide", stopDetailRestore);
+        window.removeEventListener("pageshow", restoreDetailView);
+        window.removeEventListener("pointerdown", stopDetailRestore, true);
+        window.removeEventListener("keydown", stopDetailRestore, true);
+        stopDetailRestore();
         cancelDiscountRead();
       }
     };
@@ -240,6 +293,11 @@ export function Storefront({
     update && query
       ? { ...fetched, list: filterProducts(products, params) }
       : fetched;
+  const catalogHistory = useContext(CatalogHistory);
+  const committedKey = query && !Array.isArray(results.list) ? null : key;
+  useLayoutEffect(() => {
+    catalogHistory?.commit(committedKey);
+  }, [catalogHistory, committedKey]);
   useEffect(() => {
     const modal = dialog.current;
     if (modal?.open && !modal.contains(document.activeElement)) {
@@ -357,9 +415,9 @@ export function Storefront({
           return;
         const a = (e.target as Element).closest("a");
         const href = a?.getAttribute("href");
-        if (href && (href.startsWith("?") || href === "/")) {
+        if (a && href && (href.startsWith("?") || href === "/")) {
           e.preventDefault();
-          go(href);
+          go(href, false, a);
         }
       }}
     >
@@ -545,8 +603,13 @@ export function Storefront({
           <Results
             shop={shop}
             params={params}
+            onPage={(href) => void go(href, true)}
             onClearDiscount={local ? go : undefined}
             {...results}
+            retry={() => {
+              catalogHistory?.noteRetryFocus();
+              results.retry();
+            }}
           />
         ) : local ? (
           <section className="block offers">
