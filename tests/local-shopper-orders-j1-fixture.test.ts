@@ -11,6 +11,7 @@ import * as customerTestHttp from "../lib/customer-test/http.ts";
 import { test } from "node:test";
 import { limits } from "../lib/server/auth.ts";
 import { localShopperDenied } from "../lib/server/local-shopper-authority.ts";
+import { useLocalCustomerTestEnvironment } from "./customer-test-environment.ts";
 
 const origin = "http://127.0.0.1:4372";
 const page = "/customer/test";
@@ -77,14 +78,7 @@ async function enroll(browser: ReturnType<typeof client>) {
 }
 
 test("LS-J1-02 real J1 identities drive independent read fixtures in process", async (t) => {
-  for (const key of ["SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"]) {
-    const before = process.env[key];
-    process.env[key] = "1";
-    t.after(() => {
-      if (before === undefined) delete process.env[key];
-      else process.env[key] = before;
-    });
-  }
+  useLocalCustomerTestEnvironment(t, true);
   const readRequest = (b: ReturnType<typeof client>, suffix: string) => new Request(origin + "/api/local-shopper" + suffix, {
     headers: {
       Host: "127.0.0.1:4372",

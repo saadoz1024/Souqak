@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { limits } from "../lib/server/auth.ts";
 import { GET as getPage } from "../app/customer/test/route.ts";
 import { GET as getAction, POST as postAction } from "../app/api/customer-test/[action]/route.ts";
+import { useLocalCustomerTestEnvironment } from "./customer-test-environment.ts";
 
 const origin = "http://127.0.0.1:4372";
 const page = "/customer/test";
@@ -80,7 +81,7 @@ async function enroll(browser: ReturnType<typeof client>) {
 }
 
 test("CT-01 requires opt-in and exact Host independently of Next URL normalization", async () => {
-  for (const env of [{}, { SOUQAK_LOCAL_CUSTOMER_TEST: "true" }, { ...enabled, RENDER: "true" }, { ...enabled, VERCEL: "1" }]) {
+  for (const env of [{}, { SOUQAK_LOCAL_CUSTOMER_TEST: "true" }, { ...enabled, CI: "true" }, { ...enabled, RENDER: "true" }, { ...enabled, VERCEL: "1" }]) {
     const { handle } = await harness(env);
     assert.equal((await client(handle).request(page)).status, 404);
     assert.equal((await client(handle).request(api + "session")).status, 404);
@@ -304,14 +305,9 @@ test("CT-10 own profile reports the earlier browser-context deadline", async () 
   assert.equal((await browser.request(api + "session")).status, 401);
 });
 test("CT-12 resolves the shared J1 authority directly in-process", async (t) => {
-  const original = process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
-  process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
+  useLocalCustomerTestEnvironment(t);
   let now = 1_000_000;
   t.mock.method(Date, "now", () => now);
-  t.after(() => {
-    if (original === undefined) delete process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
-    else process.env.SOUQAK_LOCAL_CUSTOMER_TEST = original;
-  });
   const { customerTest, resolveLocalCustomer } = customerTestHttp;
   const first = client(customerTest);
   const second = client(customerTest);
@@ -440,30 +436,24 @@ test("CT-12 resolves the shared J1 authority directly in-process", async (t) => 
   });
 });
 
-test("CT-11 exported page and action handlers share authority on Next-normalized URLs", async () => {
-  const original = process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
-  process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
-  try {
-    const forwarding = {
-      "X-Forwarded-Host": "127.0.0.1:4372",
-      "X-Forwarded-Port": "4372",
-      "X-Forwarded-Proto": "http",
-      "X-Forwarded-For": "::ffff:127.0.0.1",
-    };
-    const browser = client((request) => {
-      if (new URL(request.url).pathname === page) return getPage(request);
-      return request.method === "GET" ? getAction(request) : postAction(request);
-    });
-    const url = "http://localhost:4372";
-    const first = await browser.request(page, undefined, forwarding, url);
-    assert.equal(first.status, 200);
-    await browser.open();
-    const posted = await browser.request(api + "choose-customer", {}, forwarding, url);
-    assert.equal(posted.status, 303);
-    assert.ok((await browser.open()).includes('data-testid="customer-test-registration"'));
-    assert.equal((await browser.request(api + "session", undefined, forwarding, url)).status, 401);
-  } finally {
-    if (original === undefined) delete process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
-    else process.env.SOUQAK_LOCAL_CUSTOMER_TEST = original;
-  }
+test("CT-11 exported page and action handlers share authority on Next-normalized URLs", async (t) => {
+  useLocalCustomerTestEnvironment(t);
+  const forwarding = {
+    "X-Forwarded-Host": "127.0.0.1:4372",
+    "X-Forwarded-Port": "4372",
+    "X-Forwarded-Proto": "http",
+    "X-Forwarded-For": "::ffff:127.0.0.1",
+  };
+  const browser = client((request) => {
+    if (new URL(request.url).pathname === page) return getPage(request);
+    return request.method === "GET" ? getAction(request) : postAction(request);
+  });
+  const url = "http://localhost:4372";
+  const first = await browser.request(page, undefined, forwarding, url);
+  assert.equal(first.status, 200);
+  await browser.open();
+  const posted = await browser.request(api + "choose-customer", {}, forwarding, url);
+  assert.equal(posted.status, 303);
+  assert.ok((await browser.open()).includes('data-testid="customer-test-registration"'));
+  assert.equal((await browser.request(api + "session", undefined, forwarding, url)).status, 401);
 });

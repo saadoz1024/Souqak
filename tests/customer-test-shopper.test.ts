@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import * as customerTestHttp from "../lib/customer-test/http.ts";
 import { test } from "node:test";
 import { limits } from "../lib/server/auth.ts";
+import { useLocalCustomerTestEnvironment } from "./customer-test-environment.ts";
 
 const origin = "http://127.0.0.1:4372";
 const page = "/customer/test";
@@ -70,14 +71,7 @@ async function enroll(browser: ReturnType<typeof client>) {
 }
 
 test("CT-SHOP-01 pairs exact shopper reads and preserves current J1 session authority", async (t) => {
-  for (const knob of ["SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"] as const) {
-    const previous = process.env[knob];
-    process.env[knob] = "1";
-    t.after(() => {
-      if (previous === undefined) delete process.env[knob];
-      else process.env[knob] = previous;
-    });
-  }
+  useLocalCustomerTestEnvironment(t, true);
   let now = 10_000_000;
   t.mock.method(Date, "now", () => now);
   assert.equal(typeof customerTestHttp.resolveLocalShopperCustomer, "function");
@@ -156,11 +150,17 @@ test("CT-SHOP-01 pairs exact shopper reads and preserves current J1 session auth
       request("/orders", "/orders", { headers: { "X-Forwarded-For": "127.0.0.1, 127.0.0.1" } }),
       request("/orders", "/orders", { urlOrigin: "https://127.0.0.1:4372" }),
     ]) assert.equal(resolve(candidate) === null, true);
-    for (const key of ["SOUQAK_LOCAL_SHOPPER", "SOUQAK_LOCAL_CUSTOMER_TEST", "RENDER", "NODE_ENV"]) {
+    for (const [key, value] of Object.entries({
+      SOUQAK_LOCAL_SHOPPER: "0",
+      SOUQAK_LOCAL_CUSTOMER_TEST: "0",
+      CI: "true",
+      RENDER: "true",
+      NODE_ENV: "production",
+    })) {
       const previous = process.env[key];
       try {
-        process.env[key] = key === "NODE_ENV" ? "production" : key === "RENDER" ? "true" : "0";
-        assert.equal(resolve(request()) === null, true);
+        process.env[key] = value;
+        assert.equal(resolve(request()), null, key);
       } finally {
         if (previous === undefined) delete process.env[key];
         else process.env[key] = previous;
