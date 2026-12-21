@@ -10,7 +10,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
-import { resolveLocalShopperOrderCustomer } from "../lib/customer-test/http.ts";
+import { resolveLocalShopperCustomer } from "../lib/customer-test/http.ts";
 import { startLocalShopperOrdersHttp } from "../lib/server/local-shopper-orders-http.ts";
 import { bindPostgresShopperOrderHandlers } from "../lib/server/shopper-order-handlers.ts";
 import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
@@ -69,7 +69,7 @@ function fixtureBrowser(port) {
     return open();
   }
   function orderIdentity() {
-    const identity = resolveLocalShopperOrderCustomer(new Request(j1Origin + ordersPath, {
+    const identity = resolveLocalShopperCustomer(new Request(j1Origin + ordersPath, {
       headers: { host: j1Host, cookie: cookie(), referer: j1Origin + "/local-shopper/orders" },
     }));
     assert.ok(identity);
