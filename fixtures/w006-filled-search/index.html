@@ -1,497 +1,643 @@
 <!doctype html>
+<!--
+  Artwork placeholders (flat neutral boxes until the owner supplies the files):
+  1. Header logo, 173x60.
+  2. Header profile picture, 28x28 circle.
+  3. Banner phones picture, 699x372, clipped by the banner.
+  4. Seven category pictures, clipped by their cards; the card watermark is left out.
+  5. Shop logo, 51x51 circle.
+  The mouse pointer in the original picture is not drawn.
+-->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'sha256-smjGL19CEjBeNJOD3Ip2SmUG34uUZvZ+av8buJPKMw0='; script-src 'sha256-Zod3CNbxSSpRqZQkWmUHEaDemxdosSHTlcIuLNIvhrY='; base-uri 'none'; form-action 'none'"
-    />
-    <title>معاينة اقتراحات البحث</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --ink: #0c0a20;
-        --muted: #667080;
-        --border: #d1d5de;
-        --purple: #5532b6;
-        --control-border: #7b8494;
-        font:
-          16px/1.5 system-ui,
-          sans-serif;
-        color: var(--ink);
-      }
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        min-block-size: 100dvh;
-        background: #faf9fd;
-      }
-      button {
-        font: inherit;
-        color: inherit;
-        cursor: pointer;
-      }
-      button:focus-visible {
-        outline: 2px solid var(--purple);
-        outline-offset: 3px;
-      }
-      .preview-bar {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 24px 16px;
-        max-inline-size: 1160px;
-        margin-inline: auto;
-      }
-      .brand {
-        font-weight: 750;
-      }
-      .opener,
-      .locale,
-      .close {
-        min-block-size: 44px;
-        border: 1px solid var(--control-border);
-        background: white;
-      }
-      .locale {
-        padding-inline: 12px;
-      }
-      .opener {
-        flex: 1;
-        min-inline-size: 0;
-        max-inline-size: 840px;
-        margin-inline: auto;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 8px 16px;
-        border-radius: 10px;
-        text-align: start;
-      }
-      .locale,
-      .close {
-        min-inline-size: 44px;
-        border-radius: 8px;
-      }
-      .visually-hidden {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      .backing {
-        padding: 16px;
-        max-inline-size: 1160px;
-        margin-inline: auto;
-      }
-      .silhouette {
-        block-size: min(33vw, 360px);
-        min-block-size: 160px;
-        background: #e9e3f7;
-        border-radius: 16px;
-      }
-      dialog {
-        inset: min(152px, 18dvh) 0 auto;
-        margin: 0 auto;
-        inline-size: min(840px, calc(100% - 32px));
-        max-inline-size: none;
-        max-block-size: calc(100dvh - min(152px, 18dvh) - 16px);
-        overflow: auto;
-        overscroll-behavior: contain;
-        padding: 0;
-        color: var(--ink);
-        background: white;
-        border: 1px solid #e9ebf0;
-        border-radius: 12px;
-        box-shadow: 0 12px 32px rgb(12 10 32 / 16%);
-      }
-      dialog::backdrop {
-        background: rgb(12 10 32 / 20%);
-        backdrop-filter: blur(8px);
-      }
-      .dialog-header {
-        position: sticky;
-        z-index: 1;
-        inset-block-start: 0;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 16px 2px;
-        background: white;
-      }
-      .trending {
-        padding: 0 16px 16px;
-        border-block-end: 1px solid #d2d2d2;
-      }
-      h2 {
-        margin: 0;
-        color: var(--muted);
-        font-size: 16px;
-        font-weight: 600;
-      }
-      .close {
-        display: grid;
-        place-items: center;
-      }
-      .note {
-        margin: 0;
-        padding: 12px 16px;
-        border-block-start: 1px solid #e9ebf0;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 0;
-        margin: 0;
-        list-style: none;
-      }
-      .chips li {
-        display: flex;
-        align-items: center;
-        min-block-size: 44px;
-        gap: 8px;
-        padding: 7px 14px;
-        border: 1px solid var(--border);
-        border-radius: 100px;
-        overflow-wrap: anywhere;
-        font-size: 14px;
-      }
-      .glyph {
-        flex: none;
-        color: var(--muted);
-      }
-      .group {
-        padding-block-end: 16px;
-      }
-      .group h2 {
-        padding: 12px 16px;
-      }
-      .rows {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        min-block-size: 40px;
-        padding: 8px 16px;
-        overflow-wrap: anywhere;
-        font-size: 14px;
-      }
-      .row + .row {
-        border-block-start: 1px solid #e9ebf0;
-      }
-      .store {
-        justify-content: flex-start;
-        min-block-size: 76px;
-        color: var(--ink);
-      }
-      .store-mark {
-        flex: 0 0 51px;
-        display: grid;
-        place-items: center;
-        block-size: 51px;
-        border-radius: 50%;
-        background: #f2effa;
-        color: var(--purple);
-        font-weight: 750;
-      }
-      .store-copy {
-        flex: 1;
-        min-inline-size: 0;
-      }
-      .store-copy > bdi,
-      .store-handle {
-        display: block;
-      }
-      .store-handle {
-        color: var(--muted);
-        text-align: start;
-      }
-      .send {
-        transform: scaleX(-1);
-      }
-      [dir="ltr"] .send {
-        transform: none;
-      }
-      @media (max-width: 600px) {
-        dialog {
-          inset-block-start: 88px;
-          max-block-size: calc(100dvh - 104px);
-        }
-        .preview-bar {
-          padding-block: 16px;
-        }
-        .chips li {
-          padding-inline: 10px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="preview-bar">
-      <span class="brand" id="brand">سوقك</span>
-      <button
-        class="opener"
-        id="open"
-        type="button"
-        aria-haspopup="dialog"
-        aria-controls="suggestions"
-      >
-        <svg
-          class="glyph"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          aria-hidden="true"
-        >
-          <circle cx="10.5" cy="10.5" r="6.5" />
-          <path d="m16 16 4.5 4.5" />
-        </svg>
-        <span id="prompt">ابحث عن منتج أو علامة تجارية هنا</span>
-      </button>
-      <button class="locale" id="locale" type="button" lang="en">
-        English
-      </button>
-    </header>
-    <main class="backing" aria-labelledby="page-title">
-      <h1 class="visually-hidden" id="page-title">معاينة اقتراحات البحث</h1>
-      <div class="silhouette" aria-hidden="true"></div>
-    </main>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-/mzYCe6EtOG2IqatWbbMOZ5u8DKQOkPBGr+t8SgFTlI='; script-src 'sha256-qtXbjoT413S0oFqlYxMGwr0wnCczlz3TKm+cKSADHH8='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>سوقك | اقتراحات البحث</title>
+<style>
+/* shared:base start */
+/* Alexandria comes from the repository's pinned package. Without it the page falls back to system fonts.
+   91% brings its wider letters to the line lengths of the original,
+   and the ascent and descent put its text on the original's height. */
+@font-face {
+  font-family: "Souqak Alexandria";
+  font-weight: 100 900;
+  size-adjust: 91%;
+  ascent-override: 90%;
+  descent-override: 32%;
+  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Alexandria";
+  font-weight: 100 900;
+  size-adjust: 91%;
+  ascent-override: 90%;
+  descent-override: 32%;
+  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Alexandria", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
 
-    <dialog
-      id="suggestions"
-      aria-label="اقتراحات البحث"
-      aria-describedby="note"
-      closedby="any"
-    >
-      <div class="dialog-header">
-        <h2 id="trending-title">رائج</h2>
-        <button
-          class="close"
-          id="close"
-          type="button"
-          aria-label="إغلاق"
-          autofocus
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            aria-hidden="true"
-          >
-            <path d="m6 6 12 12M18 6 6 18" />
-          </svg>
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+.main-bar { height: 100px; gap: 16px; }
+.logo { flex: none; width: 173px; height: 60px; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #9fa5b2; opacity: 1; }
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 4px;
+  left: 24px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { order: 1; flex-basis: 100%; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .top-links { row-gap: 4px; padding-block: 12px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+}
+/* shared:header end */
+
+/* shared:home start */
+.home { padding: 32px 48px 30px; }
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-start;
+  min-height: 464px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+}
+/* The banner artwork keeps its place on the left, and the text on the right, in both languages. */
+[dir="ltr"] .banner { justify-content: flex-end; }
+.glow { position: absolute; }
+.glow-tall { left: 198px; top: -77px; width: 373px; height: 641px; background: #bfc8fb; filter: blur(78px); opacity: .88; }
+.glow-wide { left: 110px; top: 270px; width: 700px; height: 260px; border-radius: 50%; background: #9aa4f9; filter: blur(60px); opacity: .75; }
+.glow-base { left: -55px; top: 426px; width: 900px; height: 108px; border-radius: 50%; background: #4a32e3; filter: blur(26px); opacity: .95; }
+.glow-warm { left: 129px; top: 440px; width: 510px; height: 68px; border-radius: 50%; background: #ffa25f; filter: blur(30px); }
+/* The visible phones, not the picture file's transparent box. */
+.phones { position: absolute; left: 50px; top: 93px; width: min(699px, calc(100% - 452px)); height: 372px; border-radius: 48px 48px 0 0; background: var(--placeholder); }
+.banner-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 402px;
+  padding: 48px 48px 0;
+}
+.banner-copy h1 { font-size: 48px; font-weight: 600; line-height: 52.8px; }
+.banner-copy .line { display: block; white-space: nowrap; }
+.banner-copy .accent { color: #bba4ff; }
+/* Alexandria stretches the long Arabic joins differently; these bring each line to the original's length. */
+[dir="rtl"] .banner-copy .second { transform: scaleX(.956); transform-origin: right; }
+[dir="rtl"] .banner-copy .third { transform: scaleX(1.05); transform-origin: right; }
+[dir="rtl"] .categories h2 { transform: scaleX(.885); transform-origin: right; }
+.banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
+.banner-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 167px;
+  height: 48px;
+  margin-block-start: 24px;
+  border-radius: 12px;
+  background: var(--button-glass);
+  color: var(--button-glass-text);
+  font-size: 16px;
+  font-weight: 500;
+}
+.dots {
+  position: absolute;
+  left: 644px;
+  top: 450px;
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 55px;
+  height: 28px;
+  border-radius: 100px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000001a;
+}
+.dots i { width: 3px; height: 8px; border-radius: 2px; background: #9e9da6; }
+.dots i:nth-child(2) { height: 12px; background: var(--ink); }
+.categories { margin-block-start: 80px; }
+.categories-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.categories h2 { color: var(--ink); font-size: 32px; font-weight: 600; line-height: 36px; }
+.view-all {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--button-link);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 27px;
+}
+.view-all span:last-child { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); }
+[dir="ltr"] .view-all svg { transform: scaleX(-1); }
+.category-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; margin-block-start: 24px; }
+.category-grid li {
+  position: relative;
+  overflow: hidden;
+  height: 198px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: #4e5663;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.category-grid p { position: relative; z-index: 1; padding: 24.6px 4px 0; }
+/* Three titles sit 8px left of centre in the original. */
+[dir="rtl"] .category-grid .off-centre p { padding-right: 0; padding-left: 0; transform: translateX(-8.4px); }
+[dir="rtl"] .category-grid .kids p { padding-block-start: 12.6px; }
+.category-picture { position: absolute; bottom: 0; background: var(--placeholder); }
+.sweets .category-picture { left: 29.3px; top: 91px; width: 122px; }
+.dairy .category-picture { left: 5.6px; top: 94px; width: 160px; }
+.frozen .category-picture { left: .9px; top: 88px; width: 167px; }
+.produce .category-picture { left: 5.1px; top: 89px; width: 150px; }
+.electronics .category-picture { left: 24.4px; top: 94px; width: 113px; }
+.kids .category-picture { left: 17.7px; top: 97px; width: 138px; }
+.homecare .category-picture { left: 20px; top: 88px; width: 116px; }
+@media (max-width: 1100px) {
+  .home { padding-inline: 16px; }
+  .phones, .glow, .dots { display: none; }
+  .banner-copy { width: 100%; padding: 40px 24px; }
+  .banner-copy .line { white-space: normal; }
+  .category-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .category-grid .category-picture { left: 50%; max-width: 100%; transform: translateX(-50%); }
+}
+@media (max-width: 480px) {
+  .banner { min-height: 0; }
+  .banner-copy h1 { font-size: 32px; line-height: 40px; }
+  .banner-copy p { width: 100%; margin-block-start: 24px; }
+  .categories { margin-block-start: 40px; }
+  .categories h2 { font-size: 24px; }
+}
+/* shared:home end */
+
+/* The search panel hangs from the header's search box. */
+.search { position: relative; }
+#search-panel {
+  position: absolute;
+  z-index: 2;
+  top: 66px;
+  left: 2.5px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.trending { height: 112px; padding-block-start: 16px; box-shadow: inset 0 -1px #e8e8e8; }
+.trending h2 { padding-inline: 16px; color: #666d80; font-size: 16px; font-weight: 400; line-height: 24px; }
+.chips-scroll { margin-block-start: 12px; overflow-x: auto; scrollbar-width: none; }
+.chips-scroll:focus-visible { outline-offset: -2px; }
+.chips { display: flex; gap: 8px; width: max-content; padding-inline: 16px; }
+.chips li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding-inline: 13.5px; /* 16px in the original: Alexandria words are a little wider */
+  border-radius: 100px;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: #4e5663;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.chips li svg { color: #1f242e; }
+/* The original chip widths. English words size their own chips. */
+[dir="rtl"] .chips li:nth-child(1), [dir="rtl"] .chips li:nth-child(4) { min-width: 150px; }
+[dir="rtl"] .chips li:nth-child(2) { min-width: 135px; }
+[dir="rtl"] .chips li:nth-child(3) { min-width: 108px; }
+[dir="rtl"] .chips li:nth-child(5) { min-width: 127px; }
+[dir="rtl"] .chips li:nth-child(6) { min-width: 159px; }
+@media (max-width: 1100px) {
+  #search-panel { top: 56px; left: 0; }
+}
+.group h2 { height: 48px; padding: 14px 16px 0; color: #1f242e; font-size: 16px; font-weight: 500; line-height: 20px; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-inline: 16px; color: #686e7d; font-size: 14px; line-height: 20px; }
+.row .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.store { display: flex; align-items: flex-start; gap: 24px; height: 76px; padding: 12px 16px 0; }
+.store-logo { flex: none; width: 51px; height: 51px; margin-block-start: .5px; border-radius: 50%; background: var(--placeholder); }
+.store-copy { display: grid; flex: 1; gap: 4px; min-width: 0; justify-items: start; line-height: 24px; }
+.store-name { display: flex; align-items: center; gap: 4px; color: #1d242d; font-size: 18px; font-weight: 500; }
+.store-handle { color: #6e7378; font-size: 16px; } /* original #1d242d99, darkened for contrast */
+.store > svg { align-self: center; margin-block-start: -12px; color: #686e7d; }
+[dir="ltr"] .send { transform: scaleX(-1); }
+.shop { padding-block-end: 16px; }
+[dir="rtl"] .shop h2 { padding-inline: 12px; }
+.products { padding-block-end: 16px; }
+.products li + li { box-shadow: 0 -1px #e9ebf0; }
+#shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
+</style>
+</head>
+<body>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="preview-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="preview-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="preview-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2 2h3l1 3h15l-1.5 9H8l-.5 2H19v2H5l1-4-2-10H2z"/><circle cx="8.5" cy="21" r="2"/><circle cx="17" cy="21" r="2"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="preview-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7v4l2 3.5q.5 1.5-1.5 1.5h-15q-2 0-1.5-1.5L5 13V9a7 7 0 0 1 7-7zM9 19.5h6a3 3 0 0 1-6 0z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
         </button>
       </div>
-      <section class="trending" aria-labelledby="trending-title">
-        <ul class="chips" id="chips" role="list"></ul>
-      </section>
-      <section class="group" aria-labelledby="product-title">
-        <h2 id="product-title">منتج</h2>
-        <ul class="rows" id="products" role="list"></ul>
-      </section>
-      <section class="group" aria-labelledby="store-title">
-        <h2 id="store-title">متجر</h2>
-        <ul class="rows" role="list">
-          <li class="row store">
-            <span class="store-mark" id="store-mark" aria-hidden="true">س</span>
-            <span class="store-copy">
-              <bdi id="store-name">نسيج السهل</bdi>
-              <span class="store-handle"
-                ><bdi dir="ltr">@plainweave-demo</bdi></span
-              >
-            </span>
-            <svg
-              class="glyph send"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <path d="m21 3-7 18-4-8-8-4 19-6ZM10 13 21 3" />
-            </svg>
-          </li>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<!-- shared:home start -->
+<main class="home" id="page">
+  <section class="banner" aria-labelledby="hero-title">
+    <span class="glow glow-tall"></span><span class="glow glow-wide"></span><span class="glow glow-base"></span><span class="glow glow-warm"></span>
+    <span class="phones"></span>
+    <div class="banner-copy">
+      <h1 id="hero-title" data-copy="hero"><span class="line">والآن أصبـــــــح</span> <span class="line accent second">المستقبــــــــــل</span> <span class="line accent third">أســــــــــــــــــــرع</span></h1>
+      <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
+      <button type="button" class="banner-button" aria-disabled="true" aria-describedby="preview-note">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
+        <span data-copy="discover">اكتشف المزيد</span>
+      </button>
+    </div>
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  </section>
+  <section class="categories" aria-labelledby="categories-title">
+    <div class="categories-head">
+      <h2 id="categories-title" data-copy="categories">تصفّــح الاقســام 🔥</h2>
+      <span class="view-all" role="link" aria-disabled="true" aria-describedby="preview-note">
+        <span data-copy="viewAll">عرض الكل</span>
+        <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
+      </span>
+    </div>
+    <ul class="category-grid">
+      <li class="sweets"><p data-copy="sweets">الحلويــــات<br>والتســــالي</p><span class="category-picture"></span></li>
+      <li class="dairy"><p data-copy="dairy">الألبــــــان</p><span class="category-picture"></span></li>
+      <li class="frozen"><p data-copy="frozen">أطعــــمة<br>مجمــــدة</p><span class="category-picture"></span></li>
+      <li class="produce off-centre"><p data-copy="produce">فــــواكه<br>وخضــــروات</p><span class="category-picture"></span></li>
+      <li class="electronics"><p data-copy="electronics">إلكتـــرونيـــات</p><span class="category-picture"></span></li>
+      <li class="kids off-centre"><p data-copy="kids">رعــــاية<br>الطفــــل</p><span class="category-picture"></span></li>
+      <li class="homecare off-centre"><p data-copy="homecare">الرعــــاية<br>المنــــزلية</p><span class="category-picture"></span></li>
+    </ul>
+  </section>
+</main>
+<!-- shared:home end -->
+<div id="shade" aria-hidden="true" hidden></div>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<template id="panel-template">
+  <div id="search-panel" role="dialog" aria-label="اقتراحات البحث" data-label="suggestions" hidden>
+    <div class="trending">
+      <h2 id="trending-title" data-copy="trending">رائج</h2>
+      <div class="chips-scroll" tabindex="0" role="region" aria-labelledby="trending-title">
+        <ul class="chips">
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip1">قميص رياضي</span></li>
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip2">سترة جلدية</span></li>
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip3">أديباس</span></li>
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip4">قميص رياضي</span></li>
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip5">جينز واسع</span></li>
+          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip6">سراويل رياضية</span></li>
         </ul>
-      </section>
-      <p class="note" id="note">معاينة فقط. الاقتراحات غير مفعّلة بعد.</p>
-    </dialog>
+      </div>
+    </div>
+    <div class="group products">
+      <h2 data-copy="product">منتج</h2>
+      <ul>
+        <li class="row"><bdi class="label" data-copy="product1">سويت شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+        <li class="row"><bdi class="label" data-copy="product2">هودي كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+        <li class="row"><bdi class="label" data-copy="product3">قميص كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+        <li class="row"><bdi class="label" data-copy="product4">تي شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+        <li class="row"><bdi class="label" data-copy="product5">جاكيت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+        <li class="row"><bdi class="label" data-copy="product6">معطف كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg></li>
+      </ul>
+    </div>
+    <div class="group shop">
+      <h2 data-copy="store">متجر</h2>
+      <div class="store">
+        <span class="store-logo" aria-hidden="true"></span>
+        <span class="store-copy">
+          <span class="store-name"><bdi data-copy="storeName">إصلاح شامل</bdi><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2ea87c"/><path d="m4.6 8.2 2.3 2.3 4.5-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="store-handle"><bdi dir="ltr">@overhaulofficial</bdi></span>
+        </span>
+        <svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M16 16.5 4.5 5M4.5 12V5h7M3.5 18.3h13"/></svg>
+      </div>
+    </div>
+  </div>
+</template>
+<script>
+// shared:base start
+'use strict';
 
-    <template id="chip">
-      <li>
-        <svg
-          class="glyph"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.7"
-          aria-hidden="true"
-        >
-          <path d="m3 17 6-6 4 4 7-8m-6 0h6v6" />
-        </svg>
-        <span></span>
-      </li>
-    </template>
-    <template id="product">
-      <li class="row">
-        <bdi></bdi>
-        <svg
-          class="glyph send"
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          aria-hidden="true"
-        >
-          <path d="m21 3-7 18-4-8-8-4 19-6ZM10 13 21 3" />
-        </svg>
-      </li>
-    </template>
-    <script>
-      "use strict";
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
 
-      const copy = {
-        ar: {
-          brand: "سوقك",
-          prompt: "ابحث عن منتج أو علامة تجارية هنا",
-          title: "معاينة اقتراحات البحث",
-          dialog: "اقتراحات البحث",
-          trending: "رائج",
-          close: "إغلاق",
-          terms: [
-            "أقمشة خفيفة",
-            "ألوان ترابية",
-            "تنسيق يومي",
-            "طبقات خفيفة",
-            "قصّات واسعة",
-            "أقمشة محاكة",
-          ],
-          product: "منتج",
-          products: [
-            "كنزة قطنية واسعة",
-            "هودي بلون رملي",
-            "قميص كتّان مخطّط",
-            "تي شيرت بياقة دائرية",
-            "سترة خفيفة بجيبين",
-            "معطف منسوج طويل",
-          ],
-          store: "متجر",
-          storeName: "نسيج السهل",
-          storeMark: "س",
-          note: "معاينة فقط. الاقتراحات غير مفعّلة بعد.",
-          switchText: "English",
-        },
-        en: {
-          brand: "Souqak",
-          prompt: "Search for a product or brand",
-          title: "Search suggestions preview",
-          dialog: "Search suggestions",
-          trending: "Trending",
-          close: "Close",
-          terms: [
-            "Light fabrics",
-            "Earth tones",
-            "Everyday wear",
-            "Light layers",
-            "Relaxed fits",
-            "Knits",
-          ],
-          product: "Product",
-          products: [
-            "Relaxed cotton sweatshirt",
-            "Sand-colored hoodie",
-            "Striped linen shirt",
-            "Crew-neck T-shirt",
-            "Two-pocket light jacket",
-            "Long woven coat",
-          ],
-          store: "Store",
-          storeName: "Plainweave",
-          storeMark: "P",
-          note: "Preview only. Suggestions are not active yet.",
-          switchText: "العربية",
-        },
-      };
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
 
-      const root = document.documentElement;
-      const opener = document.querySelector("#open");
-      const locale = document.querySelector("#locale");
-      const dialog = document.querySelector("#suggestions");
-      const close = document.querySelector("#close");
-      const chips = document.querySelector("#chips");
-      const chip = document.querySelector("#chip");
-      const products = document.querySelector("#products");
-      const product = document.querySelector("#product");
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
 
-      function render(lang) {
-        const text = copy[lang];
-        root.lang = lang;
-        root.dir = lang === "ar" ? "rtl" : "ltr";
-        document.title = text.title;
-        document.querySelector("#page-title").textContent = text.title;
-        document.querySelector("#note").textContent = text.note;
-        document.querySelector("#brand").textContent = text.brand;
-        document.querySelector("#prompt").textContent = text.prompt;
-        document.querySelector("#trending-title").textContent = text.trending;
-        document.querySelector("#product-title").textContent = text.product;
-        document.querySelector("#store-title").textContent = text.store;
-        document.querySelector("#store-name").textContent = text.storeName;
-        document.querySelector("#store-mark").textContent = text.storeMark;
-        dialog.setAttribute("aria-label", text.dialog);
-        close.setAttribute("aria-label", text.close);
-        locale.lang = lang === "ar" ? "en" : "ar";
-        locale.textContent = text.switchText;
-        chips.replaceChildren(
-          ...text.terms.map((term) => {
-            const item = chip.content.cloneNode(true);
-            item.querySelector("span").textContent = term;
-            return item;
-          }),
-        );
-        products.replaceChildren(
-          ...text.products.map((name) => {
-            const item = product.content.cloneNode(true);
-            item.querySelector("bdi").textContent = name;
-            return item;
-          }),
-        );
-      }
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+});
 
-      opener.addEventListener("click", () => dialog.showModal());
-      close.addEventListener("click", () => dialog.close());
-      dialog.addEventListener("close", () =>
-        opener.focus({ preventScroll: true }),
-      );
-      locale.addEventListener("click", () => render(locale.lang));
-      render(
-        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
-      );
-    </script>
-  </body>
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+// shared:header end
+
+// shared:home start
+translate({
+  hero: 'The future just got faster',
+  heroText: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
+  discover: 'Discover more', categories: 'Browse categories 🔥', viewAll: 'View all',
+  sweets: 'Sweets and snacks', dairy: 'Dairy', frozen: 'Frozen food', produce: 'Fruit and vegetables',
+  electronics: 'Electronics', kids: 'Child care', homecare: 'Home care',
+});
+// shared:home end
+
+const activeState = 'search';
+document.querySelector('.search').append(document.querySelector('#panel-template').content);
+const panel = document.querySelector('#search-panel');
+if (english) document.title = 'Souqak | Search suggestions';
+translate({
+  chip1: 'Sports shirt', chip2: 'Leather jacket', chip3: 'Adidas', chip4: 'Sports shirt',
+  chip5: 'Wide jeans', chip6: 'Sports trousers', trending: 'Trending',
+  suggestions: 'Search suggestions',
+  product: 'Product', product1: 'Oversized sweatshirt', product2: 'Oversized hoodie',
+  product3: 'Oversized shirt', product4: 'Oversized T-shirt', product5: 'Oversized jacket',
+  product6: 'Oversized coat', store: 'Store', storeName: 'Overhaul',
+}, panel.parentElement);
+
+const input = document.querySelector('.search-field input');
+const search = document.querySelector('.search');
+const field = document.querySelector('.search-field');
+const shade = document.querySelector('#shade');
+input.setAttribute('role', 'combobox');
+input.setAttribute('aria-haspopup', 'dialog');
+input.setAttribute('aria-controls', 'search-panel');
+input.setAttribute('aria-expanded', 'false');
+
+function showPanel(open) {
+  input.setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
+  shade.hidden = !open;
+  document.body.dataset.active = open ? activeState : '';
+}
+
+field.addEventListener('click', () => {
+  input.focus({ preventScroll: true });
+  showPanel(true);
+});
+
+input.addEventListener('keydown', (event) => {
+  if (!['Enter', ' ', 'ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  showPanel(true);
+});
+
+document.addEventListener('click', (event) => {
+  const path = event.composedPath();
+  if (panel.hidden || path.includes(panel) || path.includes(field)) return;
+  showPanel(false);
+  if (!event.target.closest('a, button, input, [tabindex]')) input.focus({ preventScroll: true });
+});
+
+search.addEventListener('focusout', (event) => {
+  const next = event.relatedTarget;
+  if (next && !panel.contains(next) && !field.contains(next)) showPanel(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || panel.hidden) return;
+  event.preventDefault();
+  showPanel(false);
+  input.focus({ preventScroll: true });
+});
+</script>
+</body>
 </html>
