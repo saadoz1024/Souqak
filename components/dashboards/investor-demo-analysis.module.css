@@ -71,6 +71,11 @@
 .analyticsGrid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
 
 .panel table { margin-block: 12px; }
+.panel .comparisonTable th:first-child { width: auto; }
+.comparisonTable thead tr { height: 52px; }
+.comparisonTable tbody tr { height: 56px; }
+.panel .comparisonTable :is(th, td) { padding-block: 12px; }
+.comparisonTable td.missingMetric { color: var(--muted); font-weight: 400; }
 .screen .caption { margin-block: 8px; }
 .period { min-inline-size: min(100%, 141px); }
 
