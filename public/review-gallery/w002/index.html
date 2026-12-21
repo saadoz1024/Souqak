@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-x3GRc2XoDZ8dueyiVPkl9YgpsHelvJmiw357LEpd1Hs='; script-src 'sha256-MS8QSQ1F6IfNDamD+fy1R008QaGkGMUXgOrXcO5as/8='; base-uri 'none'; form-action 'none'">
+<title>سوقك | قائمة الحساب</title>
+<style>
+:root {
+  font-family: Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --muted: #555463;
+  --purple: #7444a4;
+  --surface: #f1f3f7;
+  --gutter: clamp(16px, 2.78vw, 40px);
+}
+* { box-sizing: border-box; }
+body { position: relative; min-height: 100vh; margin: 0; }
+[hidden] { display: none !important; }
+button, a { font: inherit; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+.review, .store-header {
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-block-end: 1px solid #e9ebf0;
+}
+.review { min-height: 60px; font-size: .875rem; }
+.review a { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--purple); }
+.store-header { position: relative; z-index: 2; min-height: 100px; background: #fff; }
+.brand { font-size: 1.6rem; color: var(--ink); }
+.search {
+  flex: 0 1 840px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e9ebf0;
+  border-radius: 12px;
+  color: var(--muted);
+  background: #f6f8fa;
+}
+.account { position: relative; }
+#account-trigger {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #d1d5de;
+  border-radius: 12px;
+  background: #e9ebf0;
+  cursor: pointer;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ebf0fe;
+  color: #493264;
+  font-weight: 700;
+}
+.trigger-avatar { width: 28px; height: 28px; position: relative; }
+.trigger-avatar::before, .trigger-avatar::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+.trigger-avatar::before { inset: 5px 10px auto; height: 8px; border-radius: 50%; }
+.trigger-avatar::after { inset: auto 7px 5px; height: 8px; border-radius: 8px 8px 4px 4px; }
+#account-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 14px);
+  width: min(280px, calc(100vw - 2 * var(--gutter)));
+}
+#account-panel::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-end: 17px;
+  width: 14px;
+  height: 12px;
+  background: #e9ebf0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214;
+}
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #e9ebf0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.identity {
+  min-height: 176px;
+  background: #fff;
+  box-shadow: 0 3px 8px #0000000d;
+  text-align: center;
+  padding: 24px 16px;
+  overflow-wrap: anywhere;
+}
+/* 1px on, 1px off purple ring, 76px, around the 64px avatar. */
+.ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 12px;
+}
+.ring svg { position: absolute; inset: 0; }
+.ring .avatar { width: 64px; height: 64px; font-size: 1.25rem; }
+.identity h2 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 20px; }
+.identity p { margin: 2px 0 0; font-size: .75rem; line-height: 18px; color: #686e7d; }
+.choices {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  background: #fff;
+  box-shadow: 0 3px 8px #0000000d;
+}
+.choices li + li { position: relative; margin-block-start: 4px; }
+.choices li + li::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: -2px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, #d1d5de 0 2px, transparent 2px 4px);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.choice[data-kind="logout"], .choice[data-kind="logout"] .choice-icon { color: #e22014; }
+.choice-icon { flex: none; color: #686e7d; }
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid #fff;
+  border-radius: 10px;
+  margin-inline-start: auto;
+  background: var(--purple);
+  color: #fff;
+  font-size: .6875rem;
+  font-weight: 500;
+}
+#shade {
+  position: absolute;
+  z-index: 1;
+  inset: var(--header-end, 160px) 0 0;
+  background: #0c0a2033;
+  backdrop-filter: blur(4px);
+}
+main { padding: 32px calc(var(--gutter) + 8px); }
+.hero {
+  min-height: 464px;
+  padding: clamp(24px, 6vw, 88px);
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+  display: flex;
+  align-items: center;
+}
+h1 { max-width: 14ch; font-size: clamp(2rem, 5vw, 3.5rem); margin: 0; }
+.categories { margin-block-start: clamp(32px, 7vw, 80px); }
+.categories h2 { margin: 0 0 24px; }
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  list-style: none;
+  gap: 16px;
+  padding: 0;
+}
+.category-grid li {
+  min-height: 144px;
+  padding: 20px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .store-header { min-height: 72px; }
+  .search { display: none; }
+  .hero { min-height: 280px; }
+  .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<aside class="review">
+  <div><span data-copy="review">مقارنة محلية · فتح القائمة وإغلاقها لأغراض المعاينة</span><br><span id="availability" data-copy="availability">خيارات الحساب غير متاحة في هذه المقارنة.</span></div>
+  <a id="language" href="?lang=en" lang="en">English</a>
+</aside>
+<header class="store-header">
+  <strong class="brand" data-copy="brand">سوقك</strong>
+  <p class="search" data-copy="search">ابحث عن منتج أو علامة تجارية هنا</p>
+  <div class="account">
+    <button type="button" id="account-trigger" aria-expanded="false" aria-controls="account-panel" aria-label="قائمة الحساب">
+      <span class="avatar trigger-avatar" aria-hidden="true"></span>
+    </button>
+    <section id="account-panel" aria-labelledby="account-name" aria-describedby="availability" hidden>
+      <div class="card">
+      <div class="identity">
+        <div class="ring">
+          <svg viewBox="0 0 76 76" width="76" height="76" fill="none" aria-hidden="true"><circle cx="38" cy="38" r="37.5" stroke="#7444a4" stroke-dasharray="1 1"/></svg>
+          <div class="avatar" aria-hidden="true" data-copy="initials">س ت</div>
+        </div>
+        <h2 id="account-name" data-copy="name">سارة تجريبية</h2>
+        <p><bdi>shopper@example.invalid</bdi></p>
+      </div>
+      <ul class="choices">
+        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17v-2a6 6 0 0 1 12 0v2"/></svg><span data-copy="account">حسابي</span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="14" rx="2"/><path d="M8 7h4M8 10h4M8 13h2"/></svg><span data-copy="orders">طلباتي</span><span class="count"><bdi>4</bdi></span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="2"/><path d="M2 9h16M5 12h3"/></svg><span data-copy="payment">طريقة الدفع</span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a6 6 0 0 1 12 0v3a4 4 0 0 1-4 4h-2"/><rect x="3" y="9" width="3" height="5" rx="1"/><rect x="14" y="9" width="3" height="5" rx="1"/></svg><span data-copy="support">المساعدة والدعم</span></span></li>
+        <li><span class="choice" role="button" aria-disabled="true" data-kind="logout"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v12h5M9 10h8m-3-3 3 3-3 3"/></svg><span data-copy="logout">تسجيل الخروج</span></span></li>
+      </ul>
+      </div>
+    </section>
+  </div>
+</header>
+<div id="shade" aria-hidden="true" hidden></div>
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div>
+      <h1 id="hero-title" data-copy="hero">والآن أصبح المستقبل أسرع</h1>
+    </div>
+  </section>
+  <section class="categories" aria-labelledby="categories-title">
+    <h2 id="categories-title" data-copy="categories">تصفّح الأقسام</h2>
+    <ul class="category-grid">
+      <li data-copy="sweets">الحلويات والتسالي</li><li data-copy="dairy">الألبان</li>
+      <li data-copy="frozen">أطعمة مجمدة</li><li data-copy="produce">فواكه وخضروات</li>
+      <li data-copy="electronics">إلكترونيات</li><li data-copy="kids">رعاية الطفل</li>
+      <li data-copy="home">الرعاية المنزلية</li>
+    </ul>
+  </section>
+</main>
+<script>
+'use strict';
+
+const trigger = document.querySelector('#account-trigger');
+const panel = document.querySelector('#account-panel');
+const shade = document.querySelector('#shade');
+const header = document.querySelector('.store-header');
+const language = document.querySelector('#language');
+
+if (new URLSearchParams(location.search).get('lang') === 'en') {
+  const copy = {
+    review: 'Local comparison · Menu opening and dismissal are reconstructed',
+    brand: 'Souqak', search: 'Search for a product or brand', name: 'Sara Example',
+    initials: 'SE', account: 'My account', orders: 'My orders', payment: 'Payment method',
+    support: 'Help and support', logout: 'Sign out', hero: 'The future just got faster',
+    availability: 'Account options are unavailable in this preview.',
+    categories: 'Browse categories', sweets: 'Sweets and snacks', dairy: 'Dairy',
+    frozen: 'Frozen food', produce: 'Fruit and vegetables', electronics: 'Electronics',
+    kids: 'Child care', home: 'Home care',
+  };
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+  document.title = 'Souqak | Account menu';
+  trigger.setAttribute('aria-label', 'Account menu');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.textContent = 'العربية';
+  for (const element of document.querySelectorAll('[data-copy]')) {
+    element.textContent = copy[element.dataset.copy];
+  }
+}
+
+function displayMenu(open) {
+  trigger.setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
+  shade.hidden = !open;
+}
+
+new ResizeObserver(() => {
+  shade.style.setProperty('--header-end', (header.offsetTop + header.offsetHeight) + 'px');
+}).observe(header);
+
+trigger.addEventListener('click', () => displayMenu(panel.hidden));
+
+document.addEventListener('click', (event) => {
+  if (!panel.hidden && !event.target.closest('.account')) displayMenu(false);
+});
+
+document.querySelector('.account').addEventListener('focusout', (event) => {
+  const next = event.relatedTarget;
+  if (next && !event.currentTarget.contains(next)) displayMenu(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !panel.hidden) {
+    displayMenu(false);
+    trigger.focus();
+  }
+});
+</script>
+</body>
+</html>

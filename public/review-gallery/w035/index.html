@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'sha256-yYvCaeOeOq97nbqvJWVlXghcExIyP7AxbQWerTywjeM='; style-src 'sha256-ywy0Br10WbZHdKg5I0xSHvRYSw4quMD5YiJNqFusOYI='; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>مواقع المتجر</title>
+    <style>
+      :root {
+        --ink: #1f242e;
+        --muted: #4e5663;
+        --line: #e9ebf0;
+        --soft: #f1f3f7;
+        --accent: #7444a4;
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      .store {
+        max-inline-size: 1440px;
+        margin-inline: auto;
+        padding-block-start: min(160px, 18vh);
+      }
+      .store-banner {
+        block-size: min(464px, 48vh);
+        background: var(--soft);
+      }
+      .store-summary {
+        padding: 32px clamp(20px, 4vw, 48px);
+      }
+      #open {
+        min-block-size: 44px;
+        margin-block-start: 16px;
+        padding-inline: 22px;
+        border: 0;
+        border-radius: 30px;
+        background: var(--accent);
+        color: white;
+      }
+
+      dialog {
+        inset: 0;
+        inset-inline-start: auto;
+        margin: 0;
+        inline-size: min(763px, 100%);
+        block-size: 100%;
+        max-inline-size: 100%;
+        max-block-size: 100%;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        overflow: auto;
+      }
+      dialog[open] {
+        display: grid;
+        grid-template-rows: 80px minmax(530px, 1fr);
+      }
+      dialog::backdrop {
+        background: rgb(12 10 32 / 20%);
+      }
+      .drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-inline: 24px;
+        border-block-end: 1px solid var(--line);
+      }
+      h2 {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .close {
+        position: relative;
+        display: grid;
+        place-items: center;
+        inline-size: 32px;
+        block-size: 32px;
+        border: 0;
+        border-radius: 50%;
+        background: var(--soft);
+        color: var(--ink);
+        font-size: 24px;
+        line-height: 1;
+      }
+      .map {
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+        background: #eaedef;
+      }
+      .pins {
+        position: absolute;
+        inset: 0;
+        inline-size: 100%;
+        block-size: 100%;
+      }
+      .pins span {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        inline-size: 44px;
+        block-size: 44px;
+        border: 2px solid white;
+        border-radius: 50% 50% 50% 14%;
+        rotate: -45deg;
+        background: white;
+        color: var(--accent);
+        box-shadow: -2px 3px 8px #302f4230;
+        font-size: 25px;
+        line-height: 1;
+      }
+      .pins span:nth-child(1) {
+        left: 67%;
+        top: 35%;
+      }
+      .pins span:nth-child(2) {
+        left: 37%;
+        top: 15%;
+      }
+      .pins span:nth-child(3) {
+        left: 56%;
+        top: 14%;
+      }
+      .pins span:nth-child(4) {
+        left: 6%;
+        top: 40%;
+      }
+      .pins span:nth-child(5) {
+        left: 75%;
+        top: 56%;
+      }
+      .pins .selected {
+        left: 29%;
+        top: 42%;
+        background: var(--accent);
+        color: white;
+      }
+
+      .pins span b {
+        rotate: 45deg;
+        font-weight: 500;
+      }
+      .target {
+        position: absolute;
+        top: 57%;
+        left: 8%;
+        display: grid;
+        place-items: center;
+        inline-size: 64px;
+        block-size: 64px;
+        border-radius: 50%;
+        background: rgb(116 68 164 / 15%);
+      }
+      .target::before {
+        content: "";
+        inline-size: 16px;
+        block-size: 16px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 1px solid white;
+      }
+      .map-tools {
+        position: absolute;
+        inset: 24px max(16px, calc((100% - 672px) / 2)) auto;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 12px;
+      }
+      .map-tools > * {
+        min-block-size: 40px;
+        border: 0;
+        border-radius: 28px;
+        background: white;
+        color: var(--muted);
+        opacity: 1;
+        box-shadow: 0 2px 10px #1c203017;
+      }
+      .map-tools button {
+        inline-size: 40px;
+      }
+      .map-tools input {
+        padding-inline: 16px;
+      }
+      .map-tools input::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+
+      .locations {
+        position: absolute;
+        inset: auto 22px 0;
+        display: grid;
+        grid-template-columns: repeat(3, 480px);
+        justify-content: center;
+        gap: 12px;
+        padding-block: 24px;
+        overflow: hidden;
+      }
+      .address-card {
+        display: grid;
+        align-content: start;
+        gap: 4px;
+        min-block-size: 208px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: white;
+        padding: 15px;
+      }
+      .current {
+        border-color: var(--accent);
+      }
+      .branch-heading {
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 12px;
+      }
+      .branch-heading h3 {
+        font-size: 16px;
+      }
+      .store-icon {
+        display: grid;
+        place-items: center;
+        inline-size: 48px;
+        block-size: 48px;
+        border: 1px solid var(--line);
+        border-radius: 50%;
+        background: #f9fafc;
+        color: var(--accent);
+        font-size: 22px;
+        line-height: 1;
+      }
+      .status {
+        border-radius: 16px;
+        background: #edf9f0;
+        padding: 3px 10px;
+        color: #155b36;
+        font-size: 13px;
+      }
+      .branch-heading p,
+      .address,
+      .phone,
+      .map-note {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .address,
+      .phone {
+        padding-inline-start: 60px;
+      }
+      .directions {
+        margin-block-start: 4px;
+        min-block-size: 48px;
+        border: 0;
+        border-radius: 24px;
+        background: var(--soft);
+        color: var(--muted);
+      }
+      .map-note {
+        text-align: center;
+        font-size: 12px;
+      }
+      .neighboring:first-child {
+        justify-items: end;
+      }
+      .neighboring strong {
+        max-inline-size: 84px;
+        font-size: 14px;
+      }
+
+      @media (max-width: 600px) {
+        dialog[open] {
+          grid-template-rows: 72px minmax(500px, 1fr);
+        }
+        .drawer-header {
+          padding-inline: 16px;
+        }
+        .close,
+        .map-tools button {
+          inline-size: 44px;
+          block-size: 44px;
+        }
+        .map-tools {
+          inset-block-start: 16px;
+          gap: 8px;
+        }
+        .map-tools > * {
+          min-block-size: 44px;
+        }
+        .locations {
+          inset-inline: 0;
+          grid-template-columns: repeat(3, min(480px, calc(100vw - 32px)));
+          padding-block: 16px;
+        }
+        .branch-heading {
+          gap: 8px;
+          grid-template-columns: 36px minmax(0, 1fr) auto;
+        }
+        .store-icon {
+          inline-size: 36px;
+          block-size: 36px;
+        }
+        .address,
+        .phone {
+          padding-inline-start: 44px;
+        }
+        .pins span {
+          inline-size: 34px;
+          block-size: 34px;
+          font-size: 21px;
+        }
+        .target {
+          inline-size: 44px;
+          block-size: 44px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="store">
+      <div class="store-banner" aria-hidden="true"></div>
+      <section class="store-summary">
+        <h1 data-text="store">متجر نور النموذجي</h1>
+        <button
+          id="open"
+          type="button"
+          aria-haspopup="dialog"
+          data-text="title"
+        >
+          مواقع المتجر
+        </button>
+      </section>
+    </main>
+    <dialog aria-labelledby="title">
+      <header class="drawer-header">
+        <h2 id="title" data-text="title">مواقع المتجر</h2>
+        <button class="close" type="button" aria-label="إغلاق" autofocus>
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+      <div class="map">
+        <div class="pins" aria-hidden="true">
+          <span><b>⌂</b></span
+          ><span><b>⌂</b></span
+          ><span><b>⌂</b></span
+          ><span><b>⌂</b></span
+          ><span><b>⌂</b></span
+          ><span class="selected"><b>⌂</b></span>
+          <i class="target"></i>
+        </div>
+        <div class="map-tools">
+          <button
+            type="button"
+            disabled
+            aria-label="توسيط الخريطة"
+            aria-describedby="unavailable"
+          >
+            <span aria-hidden="true">◎</span>
+          </button>
+          <input
+            type="search"
+            disabled
+            aria-label="البحث في المواقع"
+            aria-describedby="unavailable"
+            placeholder="البحث عن فرع"
+          />
+          <button
+            type="button"
+            disabled
+            aria-label="طبقات الخريطة"
+            aria-describedby="unavailable"
+          >
+            <span aria-hidden="true">◇</span>
+          </button>
+        </div>
+        <div class="locations">
+          <div class="address-card neighboring" aria-hidden="true">
+            <span class="store-icon">⌂</span
+            ><strong data-text="east">فرع الشروق</strong>
+          </div>
+          <article class="address-card current" aria-labelledby="branch">
+            <div class="branch-heading">
+              <span class="store-icon" aria-hidden="true">⌂</span>
+              <div>
+                <h3 id="branch" data-text="branch">فرع الفانوس</h3>
+                <p data-text="hours">من ١٠ صباحًا إلى ٨ مساءً</p>
+              </div>
+              <span class="status" data-text="status">مفتوح</span>
+            </div>
+            <p class="address">
+              <span aria-hidden="true">⌖</span>
+              <span data-text="address">١٢ ممر الفانوس، حي الورق</span>
+            </p>
+            <p class="phone">
+              <span aria-hidden="true">☎</span>
+              <span data-text="contact">رقم الهاتف غير متاح</span>
+            </p>
+            <button
+              class="directions"
+              type="button"
+              disabled
+              aria-describedby="unavailable"
+              data-text="directions"
+            >
+              الحصول على الاتجاهات
+            </button>
+            <p class="map-note" id="unavailable" data-text="note">
+              الخريطة والعناوين للتوضيح فقط. الاتجاهات والبحث وأدوات الخريطة غير
+              متاحة.
+            </p>
+          </article>
+          <div class="address-card neighboring" aria-hidden="true">
+            <span class="store-icon">⌂</span
+            ><strong data-text="west">فرع الهلال</strong>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      const english = {
+        title: "Store locations",
+        store: "Noor Sample Store",
+        east: "Sunrise branch",
+        branch: "Lantern branch",
+        hours: "10:00 a.m. to 8:00 p.m.",
+        status: "Open",
+        address: "12 Lantern Walk, Paper District",
+        contact: "Phone unavailable",
+        directions: "Get directions",
+        note: "Fictional map and addresses. Directions, search and map tools unavailable.",
+        west: "Crescent branch",
+      };
+
+      const dialog = document.querySelector("dialog");
+      const opener = document.querySelector("#open");
+      const close = dialog.querySelector(".close");
+      const mapTools = dialog.querySelectorAll(".map-tools > *");
+      const englishPreview =
+        new URLSearchParams(location.search).get("lang") === "en";
+
+      if (englishPreview) {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        document.title = english.title;
+        for (const label of document.querySelectorAll("[data-text]")) {
+          label.textContent = english[label.dataset.text];
+        }
+        close.setAttribute("aria-label", "Close");
+        mapTools[0].setAttribute("aria-label", "Center map");
+        mapTools[1].setAttribute("aria-label", "Search locations");
+        mapTools[1].placeholder = "Search for a branch";
+        mapTools[2].setAttribute("aria-label", "Map layers");
+      }
+
+      function openLocations() {
+        opener.focus();
+        dialog.showModal();
+      }
+
+      opener.addEventListener("click", openLocations);
+      close.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("keydown", (event) => {
+        if (event.key === "Tab") {
+          event.preventDefault();
+          close.focus();
+        }
+      });
+
+      if (location.hash === "#locations") openLocations();
+    </script>
+  </body>
+</html>

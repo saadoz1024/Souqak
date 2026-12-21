@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>معاينة اصطناعية: أمان البائع</title>
+    <style>
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("fonts/arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+      }
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("fonts/latin.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range: U+0000-00FF, U+2000-206F;
+      }
+      :root {
+        --ink: #1f242e;
+        --muted: #646a78;
+        --purple: #6b3d99;
+        --line: #e9ebf0;
+        --canvas: #f9fafc;
+        --green: #157a3c;
+        --red: #b4233c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font-family: "Alexandria Fixture", "Segoe UI", Tahoma, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      button,
+      input,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+      }
+      [aria-disabled="true"] {
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 60px;
+        padding: 0 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .top nav {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 24px;
+        color: var(--muted);
+      }
+      .top nav button,
+      .lang {
+        min-height: 44px;
+        min-width: 44px;
+      }
+      .lang {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+      }
+      .notice {
+        font-size: 12px;
+        color: var(--purple);
+        text-align: center;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 89px;
+        min-height: 100px;
+        padding: 12px 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        width: 174px;
+        flex: none;
+        color: #43246b;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .brand small {
+        display: block;
+        font-size: 17px;
+        letter-spacing: 0.04em;
+      }
+      .search {
+        flex: 1;
+        display: flex;
+        min-width: 0;
+        height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .search button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 16px;
+        background: #f6f7f9;
+        flex: none;
+      }
+      .search label {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 14px;
+        color: var(--muted);
+        min-width: 0;
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        border: 0;
+        background: none;
+        cursor: not-allowed;
+      }
+      .search input::placeholder {
+        color: var(--muted);
+      }
+      .icons {
+        display: flex;
+        gap: 12px;
+      }
+      .icons button {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .icons b {
+        position: absolute;
+        top: -4px;
+        inset-inline-end: -4px;
+        min-width: 18px;
+        border-radius: 9px;
+        background: var(--red);
+        color: #fff;
+        font-size: 11px;
+        line-height: 18px;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+        min-height: calc(100vh - 160px);
+      }
+      .side {
+        display: flex;
+        flex-direction: column;
+        padding-block: 24px 20px;
+        padding-inline: 40px 24px;
+        border-inline-end: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .side ul {
+        display: grid;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      .side li > *,
+      .back,
+      .logout {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 12px;
+        border-radius: 10px;
+        text-align: start;
+      }
+      .side [aria-current] {
+        background: #f5f0fa;
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .side-reason {
+        margin-top: auto;
+        padding: 12px;
+        font-size: 11px;
+      }
+      .logout {
+        color: var(--red);
+        font-weight: 600;
+      }
+      [dir="ltr"] .flip {
+        transform: scaleX(-1);
+      }
+
+      main {
+        background: var(--canvas);
+        padding-block: 22px 18px;
+        padding-inline: 25px 39px;
+        min-width: 0;
+      }
+      h1 {
+        font-size: 18px;
+        line-height: 28px;
+      }
+      .lead {
+        color: var(--muted);
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 348px;
+        gap: 17px;
+        margin-top: 24px;
+        align-items: start;
+      }
+      .stack {
+        display: grid;
+        gap: 14px;
+        min-width: 0;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 64px minmax(0, 1fr) 190px;
+        align-items: center;
+        gap: 12px;
+        min-height: 106px;
+        padding: 10px 18px;
+      }
+      .row.tall {
+        min-height: 118px;
+      }
+      .row h2 {
+        font-size: 16px;
+      }
+      .row p,
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .row .meta {
+        margin-top: 2px;
+        font-size: 12px;
+      }
+      .tile {
+        display: grid;
+        place-items: center;
+        width: 64px;
+        height: 64px;
+        border-radius: 12px;
+        background: #f6f3fa;
+        color: var(--purple);
+      }
+      .tile svg {
+        width: 30px;
+        height: 30px;
+      }
+      .tile.ok {
+        background: #eefcf3;
+        color: var(--green);
+      }
+      .tile.key {
+        background: #fdfae9;
+        color: #8a6508;
+      }
+      .tile.bell {
+        background: #eff8fe;
+        color: #0369a1;
+      }
+      .badge {
+        display: inline-block;
+        margin-top: 4px;
+        padding: 2px 10px;
+        border-radius: 12px;
+        background: #eefcf3;
+        color: var(--green);
+        font-size: 12px;
+      }
+      .act {
+        display: grid;
+        justify-items: end;
+        gap: 4px;
+        min-width: 0;
+      }
+      .outline {
+        min-height: 44px;
+        padding: 6px 16px;
+        border: 1px solid var(--purple);
+        border-radius: 10px;
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .reason {
+        font-size: 11px !important;
+        color: var(--muted);
+        text-align: end;
+      }
+      .danger {
+        grid-template-columns: 30px minmax(0, 1fr) 240px;
+        min-height: 81px;
+        background: #fdf5f7;
+        border-color: #f8e3e8;
+      }
+      .danger h2 {
+        font-size: 14px;
+        color: var(--red);
+      }
+      .danger > svg {
+        color: var(--red);
+      }
+      .danger .outline {
+        border-color: var(--red);
+        color: var(--red);
+      }
+      .panel {
+        padding: 18px 24px;
+      }
+      .panel h2 {
+        font-size: 14px;
+      }
+      .status {
+        min-height: 200px;
+        background: linear-gradient(#efecfb, #fff 75%);
+      }
+      .status-line {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 10px 0;
+      }
+      .status-line .tile {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+      }
+      .good {
+        color: var(--green);
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .panel .act {
+        justify-items: start;
+      }
+      .panel .reason {
+        text-align: start;
+      }
+      .soft {
+        min-height: 44px;
+        padding: 6px 16px;
+        border-radius: 10px;
+        background: #f8f6fb;
+        color: var(--purple);
+        font-weight: 600;
+      }
+      .tips {
+        min-height: 180px;
+      }
+      .tips ul {
+        display: grid;
+        gap: 7px;
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .tips li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .tips svg {
+        width: 16px;
+        height: 16px;
+      }
+      .login-line {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 14px 0 10px;
+        font-size: 12px;
+      }
+      .login-line > svg {
+        width: 30px;
+        height: 30px;
+        color: var(--purple);
+      }
+      .login-line div {
+        flex: 1;
+        min-width: 0;
+      }
+
+      @media (max-width: 1100px) {
+        .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 760px) {
+        .top {
+          flex-wrap: wrap;
+          padding: 4px 16px;
+          row-gap: 0;
+        }
+        .top nav {
+          column-gap: 16px;
+        }
+        .top nav {
+          width: 100%;
+        }
+        .notice {
+          flex: 1;
+          text-align: start;
+        }
+        .bar {
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 16px;
+        }
+        .brand {
+          width: auto;
+          font-size: 24px;
+        }
+        .search {
+          order: 3;
+          flex-basis: 100%;
+          flex-wrap: wrap;
+          height: auto;
+        }
+        .search button {
+          flex-basis: 100%;
+          min-height: 44px;
+        }
+        .search label {
+          min-height: 46px;
+        }
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .side {
+          padding: 8px 16px;
+          border-inline-end: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .side ul {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          margin-top: 0;
+        }
+        .side-reason {
+          padding-block: 4px;
+        }
+        main {
+          padding: 16px;
+        }
+        .row,
+        .danger {
+          grid-template-columns: 48px minmax(0, 1fr);
+          padding: 14px;
+        }
+        .row .tile {
+          width: 48px;
+          height: 48px;
+        }
+        .row .act {
+          grid-column: 1 / -1;
+          justify-items: stretch;
+        }
+        .row .reason {
+          text-align: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      "use strict";
+      // Synthetic review fixture. Every value is made up or masked; nothing is read, sent or saved.
+      const copy = {
+        ar: {
+          title: "معاينة اصطناعية: أمان البائع",
+          notice: "معاينة اصطناعية: بيانات وهمية ولا يُنفَّذ أي إجراء",
+          langLink: "EN",
+          langName: "EN، التبديل إلى الإنجليزية",
+          siteNav: "روابط الموقع",
+          links: ["مول", "عضويتنا", "من نحن", "اتصل بنا", "اكواد خصم"],
+          brand: ["سوقك", "Souqak"],
+          categories: "جميع الفئات",
+          search: "ابحث عن منتج أو علامة تجارية هنا",
+          account: "الحساب",
+          alertsIcon: "الإشعارات، 0",
+          cart: "السلة، 0",
+          sideNav: "إعدادات المتجر",
+          back: "العودة للوحة التحكم",
+          nav: [
+            "بيانات المتجر",
+            "الباقات والدفع",
+            "الشحن",
+            "الإشعارات",
+            "الأمان",
+            "تخصيص المظهر",
+          ],
+          navReason: "الروابط والبحث معطّلة: لا وجهات في هذه المعاينة",
+          logout: "تسجيل الخروج",
+          heading: "الأمان",
+          lead: "إدارة أمان حسابك وبيانات متجرك",
+          password: [
+            "كلمة المرور",
+            "تأكد من استخدام كلمة مرور قوية لحماية حسابك",
+            "آخر تغيير: ••/••/••••",
+            "تغيير كلمة المرور",
+            "معطّل: لا تغيير لكلمة المرور هنا",
+          ],
+          twoFactor: [
+            "التحقق بخطوتين (2FA)",
+            "إضافة طبقة حماية إضافية لحسابك",
+            "مفعل (مثال)",
+            "إدارة التحقق",
+            "معطّل: لا ربط بمزوّد تحقق",
+          ],
+          sessions: [
+            "الجلسات النشطة",
+            "إدارة الأجهزة المتصلة بحسابك الآن",
+            "•• جلسات نشطة",
+            "عرض الجلسات",
+            "معطّل: لا تُقرأ أي جلسة",
+          ],
+          api: [
+            "مفاتيح API",
+            "إدارة مفاتيح الوصول إلى واجهة برمجة التطبيقات",
+            "•• مفاتيح نشطة",
+            "إدارة مفاتيح API",
+            "معطّل: لا توجد مفاتيح هنا",
+          ],
+          alerts: [
+            "تسجيل الدخول والتنبيهات",
+            "إدارة تنبيهات الأمان وسجلات الدخول",
+            "الإشعارات مفعلة (مثال)",
+            "إعدادات التنبيهات",
+            "معطّل: لا يُحفظ أي إعداد",
+          ],
+          all: [
+            "الخروج من كل الأجهزة",
+            "يمكنك تسجيل خروج من جميع الأجهزة",
+            "تسجيل خروج من كل الأجهزة",
+            "معطّل: لا تُنهى أي جلسة",
+          ],
+          status: [
+            "حالة الأمان",
+            "جيدة",
+            "لا توجد مشكلات أمان خطيرة (مثال)",
+            "عرض تقرير الأمان",
+            "معطّل: لا يوجد تقرير أمان",
+          ],
+          tipsTitle: "نصائح الأمان",
+          tips: [
+            "استخدم كلمة مرور قوية",
+            "تفعيل التحقق بخطوتين",
+            "تحديث بياناتك باستمرار",
+            "عدم مشاركة بيانات الدخول",
+          ],
+          last: [
+            "تسجيل الدخول الأخير",
+            "متصفح تجريبي على جهاز ••••",
+            "موقع محجوب ••••",
+            "الآن",
+            "عرض جميع الجلسات",
+            "معطّل: لا تُقرأ أي جلسة",
+          ],
+        },
+        en: {
+          title: "Synthetic preview: Vendor security",
+          notice: "Synthetic preview: made-up data, no action runs",
+          langLink: "AR",
+          langName: "AR, switch to Arabic",
+          siteNav: "Site links",
+          links: [
+            "Mall",
+            "Membership",
+            "About us",
+            "Contact us",
+            "Discount codes",
+          ],
+          brand: ["Souqak", "سوقك"],
+          categories: "All categories",
+          search: "Search for a product or brand",
+          account: "Account",
+          alertsIcon: "Notifications, 0",
+          cart: "Cart, 0",
+          sideNav: "Store settings",
+          back: "Back to dashboard",
+          nav: [
+            "Store details",
+            "Plans and payment",
+            "Shipping",
+            "Notifications",
+            "Security",
+            "Appearance",
+          ],
+          navReason:
+            "Links and search are off: this preview has no destinations",
+          logout: "Log out",
+          heading: "Security",
+          lead: "Manage the security of your account and store data",
+          password: [
+            "Password",
+            "Use a strong password to protect your account",
+            "Last changed: ••/••/••••",
+            "Change password",
+            "Off: no password changes here",
+          ],
+          twoFactor: [
+            "Two-step verification (2FA)",
+            "Add an extra layer of protection to your account",
+            "On (sample)",
+            "Manage verification",
+            "Off: no provider connection",
+          ],
+          sessions: [
+            "Active sessions",
+            "Manage the devices connected to your account",
+            "•• active sessions",
+            "View sessions",
+            "Off: no sessions are read",
+          ],
+          api: [
+            "API keys",
+            "Manage access keys for the programming interface",
+            "•• active keys",
+            "Manage API keys",
+            "Off: there are no keys here",
+          ],
+          alerts: [
+            "Sign-in and alerts",
+            "Manage security alerts and sign-in history",
+            "Notifications on (sample)",
+            "Alert settings",
+            "Off: no setting is saved",
+          ],
+          all: [
+            "Sign out of all devices",
+            "You can sign out from every device",
+            "Sign out of all devices",
+            "Off: no session is ended",
+          ],
+          status: [
+            "Security status",
+            "Good",
+            "No serious security issues (sample)",
+            "View security report",
+            "Off: there is no report",
+          ],
+          tipsTitle: "Security tips",
+          tips: [
+            "Use a strong password",
+            "Turn on two-step verification",
+            "Keep your details up to date",
+            "Never share your sign-in details",
+          ],
+          last: [
+            "Latest sign-in",
+            "Sample browser on device ••••",
+            "Location hidden ••••",
+            "Now",
+            "View all sessions",
+            "Off: no sessions are read",
+          ],
+        },
+      };
+      const paths = {
+        back: "M4 12h16M14 6l6 6-6 6",
+        store: "M4 10v10h16V10M3 10l2-6h14l2 6zM9 20v-5h6v5",
+        card: "M3 6h18v12H3zM3 10h18M7 14h4",
+        truck: "M3 6h11v11H3zM14 10h4l3 3v4h-7M7 17v2M17 17v2",
+        bell: "M6 10a6 6 0 0 1 12 0v4l2 3H4l2-3zM10 20h4",
+        shield:
+          "M12 3l8 3v5c0 5-3.500 8-8 10-4.500-2-8-5-8-10V6zM8.500 12l2.500 2.500 4.500-5",
+        palette:
+          "M12 3a9 9 0 1 0 0 18c2 0 1-3 2-4s7 1 7-5-4-9-9-9zM8 10h.01M12 7h.01M16 10h.01",
+        out: "M14 4H5v16h9M10 12h11M17 8l4 4-4 4",
+        lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3",
+        screen: "M3 4h18v12H3zM9 21h6M12 16v5",
+        key: "M14 10a4.500 4.500 0 1 0-4 4.500L4 20h4v-3h3v-3z",
+        info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 11v6M12 7.500h.01",
+        check: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12l3 3 5-6",
+        search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.500 16.500 21 21",
+        down: "M6 9l6 6 6-6",
+        cart: "M3 4h2l2.500 11h11L21 7H6M9 20h.01M17 20h.01",
+        user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-8 15-8 16 0",
+      };
+      const lang =
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+      const t = copy[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.title = t.title;
+
+      const icon = (name, extra = "") =>
+        `<svg class="${extra}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${paths[name]}"/></svg>`;
+      const off = (content, cls = "", describedBy = "nav-reason", name = "") =>
+        `<button type="button" class="${cls}" aria-disabled="true" aria-describedby="${describedBy}"${name && ` aria-label="${name}"`}>${content}</button>`;
+      const action = (id, label, reason, cls = "outline") =>
+        `<div class="act">${off(label, cls, `r-${id}`)}<p class="reason" id="r-${id}">${reason}</p></div>`;
+      const row = (
+        id,
+        glyph,
+        tone,
+        [title, text, meta, label, reason],
+        badge,
+      ) =>
+        `<section class="card row${badge ? " tall" : ""}" aria-labelledby="h-${id}">
+          <div class="tile ${tone}">${icon(glyph)}</div>
+          <div><h2 id="h-${id}">${title}</h2><p>${text}</p><p class="${badge ? "badge" : "meta"}">${meta}</p></div>
+          ${action(id, label, reason)}
+        </section>`;
+      const navIcons = ["store", "card", "truck", "bell", "shield", "palette"];
+
+      document.getElementById("app").innerHTML = `
+        <header>
+          <div class="top">
+            <nav aria-label="${t.siteNav}">${t.links.map((label) => off(label)).join("")}</nav>
+            <p class="notice">${t.notice}</p>
+            <a class="lang" href="?lang=${lang === "ar" ? "en" : "ar"}" aria-label="${t.langName}">${t.langLink}</a>
+          </div>
+          <div class="bar">
+            <p class="brand" dir="auto">${t.brand[0]}<small>${t.brand[1]}</small></p>
+            <div class="search">
+              ${off(`${t.categories}${icon("down")}`)}
+              <label>${icon("search")}<span class="sr">${t.search}</span><input type="text" readonly aria-disabled="true" aria-describedby="nav-reason" placeholder="${t.search}"></label>
+            </div>
+            <div class="icons">
+              ${off(`${icon("cart")}<b aria-hidden="true">0</b>`, "", "nav-reason", t.cart)}
+              ${off(`${icon("bell")}<b aria-hidden="true">0</b>`, "", "nav-reason", t.alertsIcon)}
+              ${off(icon("user"), "", "nav-reason", t.account)}
+            </div>
+          </div>
+        </header>
+        <div class="shell">
+          <nav class="side" aria-label="${t.sideNav}">
+            ${off(`${icon("back", "flip")}${t.back}`, "back")}
+            <ul>${t.nav
+              .map(
+                (label, i) =>
+                  `<li>${i === 4 ? `<span aria-current="page">${icon(navIcons[i])}${label}</span>` : off(`${icon(navIcons[i])}${label}`)}</li>`,
+              )
+              .join("")}</ul>
+            <p class="side-reason" id="nav-reason">${t.navReason}</p>
+            ${off(`${icon("out")}${t.logout}`, "logout")}
+          </nav>
+          <main>
+            <h1>${t.heading}</h1>
+            <p class="lead">${t.lead}</p>
+            <div class="cols">
+              <div class="stack">
+                ${row("password", "lock", "", t.password)}
+                ${row("twoFactor", "shield", "ok", t.twoFactor, true)}
+                ${row("sessions", "screen", "", t.sessions)}
+                ${row("api", "key", "key", t.api)}
+                ${row("alerts", "bell", "bell", t.alerts, true)}
+                <section class="card row danger" aria-labelledby="h-all">
+                  ${icon("info")}
+                  <div><h2 id="h-all">${t.all[0]}</h2><p>${t.all[1]}</p></div>
+                  ${action("all", t.all[2], t.all[3])}
+                </section>
+              </div>
+              <div class="stack">
+                <section class="card panel status" aria-labelledby="h-status">
+                  <h2 id="h-status">${t.status[0]}</h2>
+                  <div class="status-line">
+                    <div class="tile">${icon("shield")}</div>
+                    <div><p class="good">${t.status[1]}</p><p class="meta">${t.status[2]}</p></div>
+                  </div>
+                  ${action("status", t.status[3], t.status[4], "soft")}
+                </section>
+                <section class="card panel tips" aria-labelledby="h-tips">
+                  <h2 id="h-tips">${t.tipsTitle}</h2>
+                  <ul>${t.tips.map((tip) => `<li>${icon("check")}${tip}</li>`).join("")}</ul>
+                </section>
+                <section class="card panel" aria-labelledby="h-last">
+                  <h2 id="h-last">${t.last[0]}</h2>
+                  <div class="login-line">
+                    ${icon("screen")}
+                    <div><p>${t.last[1]}</p><p class="meta">${t.last[2]}</p></div>
+                    <span class="badge">${t.last[3]}</span>
+                  </div>
+                  ${action("last", t.last[4], t.last[5], "soft")}
+                </section>
+              </div>
+            </div>
+          </main>
+        </div>`;
+    </script>
+  </body>
+</html>
