@@ -5,9 +5,12 @@ import type { LocalShopperDependencies, LocalShopperGrant, LocalShopperIdentity,
   LocalShopperMembership, LocalShopperScope } from "../lib/server/local-shopper-contract.ts";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import * as customerTestHttp from "../lib/customer-test/http.ts";
 import { test } from "node:test";
 import { limits } from "../lib/server/auth.ts";
+import { localShopperDenied } from "../lib/server/local-shopper-authority.ts";
 
 const origin = "http://127.0.0.1:4372";
 const page = "/customer/test";
@@ -274,5 +277,74 @@ test("LS-J1-02 real J1 identities drive independent read fixtures in process", a
       selectedGrant = listGrant(selectedMember, replacementIdentity);
       await expectJson(await readList(rows, replacementRequest), 200, { orders: [{ id: "order-a" }] });
     }, initiatingRequest);
+  });
+
+  await t.test("WEB-060 loopback serves only current authorized order lists", {
+    skip: process.env.SOUQAK_WEB060_LOOPBACK !== "1",
+    timeout: 10_000,
+  }, async () => {
+    const ownRequest = readRequest(a.browser, "/orders");
+    const ownRows = [{ ...rows[0], id: "order-z" }, rows[1], rows[0]];
+    let fixtureRows: typeof ownRows = [];
+    let pauseRead: (() => Promise<void>) | undefined;
+    let reads = 0;
+    const server = createServer(async (incoming, outgoing) => {
+      let response = localShopperDenied();
+      try {
+        const headers = new Headers();
+        for (let i = 0; i < incoming.rawHeaders.length; i += 2) {
+          headers.append(incoming.rawHeaders[i], incoming.rawHeaders[i + 1]);
+        }
+        const request = new Request(origin + incoming.url, { method: incoming.method, headers });
+        response = await listLocalShopperOrders(request, listDeps, async (access) => {
+          reads++;
+          const scoped = fixtureRows.filter((row) => row.accountId === access.identity.accountId
+            && row.tenantId === access.membership.tenantId);
+          await pauseRead?.();
+          return scoped;
+        });
+      } catch {
+        // Invalid HTTP input has the same closed response as an unauthorized request.
+      }
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(await response.text());
+    });
+
+    server.listen(4372, "127.0.0.1");
+    await once(server, "listening");
+    const fetchList = (request: Request, path = "/api/local-shopper/orders") => fetch(origin + path, {
+      headers: request.headers,
+      signal: AbortSignal.timeout(4_000),
+    });
+    try {
+      await expectJson(await fetchList(ownRequest), 200, { orders: [] });
+      fixtureRows = ownRows;
+      await expectJson(await fetchList(ownRequest), 200, { orders: [{ id: "order-z" }, { id: "order-a" }] });
+      await expectJson(await fetchList(browseB), 404, { error: "denied" });
+      await expectJson(await fetchList(ownRequest, "/api/local-shopper/orders?account=other"), 404, { error: "denied" });
+      assert.equal(reads, 2);
+
+      const started = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      pauseRead = () => {
+        started.resolve();
+        return release.promise;
+      };
+      const pending = fetchList(ownRequest);
+      try {
+        await Promise.race([started.promise, pending.then(() => assert.fail("response settled before the read began"))]);
+        selectedGrant = null;
+        await expectJson(await fetchList(ownRequest), 404, { error: "denied" });
+        assert.equal(reads, 3);
+      } finally {
+        release.resolve();
+      }
+      await expectJson(await pending, 404, { error: "denied" });
+    } finally {
+      await new Promise<void>((resolve, reject) => {
+        server.close((error) => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      });
+    }
   });
 });
