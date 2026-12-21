@@ -36,12 +36,12 @@ function Art({ src, name = "" }: { src: string; name?: string }) {
   return <img src={src} alt={name} draggable={false} />;
 }
 
-function Chrome({
+export function VendorPreviewChrome({
   art,
   t,
   language,
 }: {
-  art: VendorOrdersArtwork;
+  art: Pick<VendorOrdersArtwork, "flag" | "logo" | "search" | "cart" | "bell">;
   t: Translate;
   language: Language;
 }) {
@@ -109,7 +109,17 @@ const sidebarLinks = (t: Translate) =>
     ["side12", t("إعدادات المتجر", "Store settings")],
   ] as const;
 
-function Sidebar({ art, t }: { art: VendorOrdersArtwork; t: Translate }) {
+type SidebarIcon = ReturnType<typeof sidebarLinks>[number][0] | "logout";
+
+export function VendorPreviewSidebar({
+  art,
+  t,
+  active = "orders",
+}: {
+  art: Pick<VendorOrdersArtwork, SidebarIcon>;
+  t: Translate;
+  active?: "orders" | "side9";
+}) {
   return (
     <aside
       className={styles.sidebar}
@@ -118,7 +128,7 @@ function Sidebar({ art, t }: { art: VendorOrdersArtwork; t: Translate }) {
       <h2>{t("لوحة التحكم", "Dashboard")}</h2>
       <div className={styles.sideMenu}>
         {sidebarLinks(t).map(([icon, label]) => (
-          <div key={icon} aria-current={icon === "orders" ? "page" : undefined}>
+          <div key={icon} aria-current={icon === active ? "page" : undefined}>
             <Art src={art[icon]} />
             {label}
             {icon === "orders" && (
@@ -412,9 +422,9 @@ export function VendorOrdersSource({
       lang={language}
       data-drawer={Boolean(order)}
     >
-      <Chrome art={artwork} t={t} language={language} />
+      <VendorPreviewChrome art={artwork} t={t} language={language} />
       <div className={styles.layout}>
-        <Sidebar art={artwork} t={t} />
+        <VendorPreviewSidebar art={artwork} t={t} />
         <main className={styles.main}>
           <header className={styles.intro}>
             <h1>{t("الطلبات", "Orders")}</h1>
