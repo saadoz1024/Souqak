@@ -20,6 +20,7 @@ import {
 import { PriceFilter } from "./price-filter";
 import { Choice } from "./choice";
 import { CompareButton, ProductCompare } from "./product-compare";
+import { ProductShare } from "./product-share";
 import styles from "./product-cards.module.css";
 import "./website.css";
 
@@ -693,11 +694,13 @@ export function Detail({
   id,
   enlarge,
   basketFeedback,
+  shareOrigin,
 }: {
   shop: Shop;
   id: string;
   enlarge: (trigger: HTMLButtonElement) => void;
   basketFeedback: React.ReactNode;
+  shareOrigin?: string;
 }) {
   const { lang, products, basket } = shop,
     ar = lang === "ar";
@@ -729,6 +732,7 @@ export function Detail({
         <DetailGallery key={p.image} p={p} shop={shop} enlarge={enlarge} />
         <div className="info">
           <h1 data-testid="product-title">{p.name[lang]}</h1>
+          {shareOrigin && <ProductShare origin={shareOrigin} product={p} lang={lang} />}
           <Price p={p} lang={lang} />
           {p.rating > 0 && <span className="rating">
             <Star fill="currentColor" size={20} />
@@ -785,16 +789,23 @@ export function Detail({
             </button>
           </div>
           {specs ? (
-            <dl>
-              <dt>{ar ? "العلامة التجارية" : "Brand"}</dt>
-              <dd>
-                <bdi>{p.brand}</bdi>
-              </dd>
-              <dt>{ar ? "القسم" : "Category"}</dt>
-              <dd>{categories.find((c) => c.slug === p.category)?.[lang]}</dd>
-              <dt>{ar ? "المتجر" : "Store"}</dt>
-              <dd>{stores.find((s) => s.slug === p.store)?.[lang]}</dd>
-            </dl>
+            <>
+              <dl>
+                <dt>{ar ? "العلامة التجارية" : "Brand"}</dt>
+                <dd>
+                  <bdi>{p.brand}</bdi>
+                </dd>
+                <dt>{ar ? "القسم" : "Category"}</dt>
+                <dd>{categories.find((c) => c.slug === p.category)?.[lang]}</dd>
+                <dt>{ar ? "المتجر" : "Store"}</dt>
+                <dd>{stores.find((s) => s.slug === p.store)?.[lang]}</dd>
+              </dl>
+              <p>
+                {ar
+                  ? "لا تتوفر مواصفات تفصيلية لهذا المنتج."
+                  : "No detailed specifications are available for this product."}
+              </p>
+            </>
           ) : (
             <p>{p.description[lang]}</p>
           )}

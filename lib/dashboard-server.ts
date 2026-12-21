@@ -299,6 +299,22 @@ export async function publicSnapshot(input: RequestHeaders): Promise<Snapshot> {
   return { ...await runtime.souqakCatalogRead(), expires: undefined };
 }
 
+export async function publicPermalinkCatalog(
+  input: RequestHeaders,
+  storefront?: Snapshot,
+) {
+  const origin = trustedOrigin();
+  // A gated preview cannot be opened in a fresh guest browser.
+  if (!origin || runtime.souqakGatedOrigin || !trustedHost(input)) return null;
+  const guest = {
+    get: (name: string) => name === "host" ? input.get("host") : null,
+  };
+  const snapshot = storefront && storefront.expires === undefined
+    ? storefront
+    : await publicSnapshot(guest);
+  return { origin, snapshot };
+}
+
 function catalogInput(request: Request) {
   if (!trustedRequest(request) || request.method !== "GET") return denied();
   const params = new URL(request.url).searchParams;
