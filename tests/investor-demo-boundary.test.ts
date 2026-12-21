@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bootstrap, canViewLocalInvestorDemo } from "../lib/dashboard-server.ts";
+import { bootstrap, canViewLocalInvestorDemo, readLocalInvestorDemoWatchlist } from "../lib/dashboard-server.ts";
+import { investorWatchlist } from "../lib/demo-investor.ts";
 
 test("investor demo requires the opted-in loopback fixture and rejects forwarded or hosted access", async () => {
   const host = "127.0.0.1:3140";
@@ -39,5 +40,44 @@ test("investor demo requires the opted-in loopback fixture and rejects forwarded
       assert.equal(canViewLocalInvestorDemo(requestHeaders, needsComparison), false);
       delete process.env[marker];
     }
+  }
+});
+
+test("mounted watchlist rereads the current listing scope for each surface", async t => {
+  const origin = "http://127.0.0.1:3141";
+  process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
+  const host = new URL(origin).host;
+  const session = await bootstrap(new Request(origin + "/api/dashboard/session", {
+    method: "POST", headers: { origin, host },
+  }));
+  assert.equal(session.status, 204);
+  const cookie = session.headers.get("set-cookie")!.split(";")[0];
+  const read = (query = "", input: HeadersInit = { host, cookie }) =>
+    readLocalInvestorDemoWatchlist(new Request(origin + "/api/local-investor/watchlist" + query, { headers: input }));
+
+  delete process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST;
+  assert.equal(read().status, 404);
+  process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST = "1";
+  delete process.env.SOUQAK_LOCAL_INVESTOR_DEMO;
+  assert.equal(read().status, 404);
+  process.env.SOUQAK_LOCAL_INVESTOR_DEMO = "1";
+  assert.equal(read("", { host }).status, 404);
+  assert.equal(read("", { host, cookie, forwarded: "host=example.invalid" }).status, 404);
+  assert.equal(read("?storeId=store-paper").status, 404);
+  assert.equal(read("?period=30d&period=30d").status, 404);
+
+  const paper = investorWatchlist.listings.find(listing => listing.id === "store-paper")!;
+  t.after(() => { paper.consented = true; });
+  for (const query of ["", "?period=30d"]) {
+    const response = read(query);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.match(await response.text(), /Colour Paper Shop/);
+  }
+  paper.consented = false;
+  for (const query of ["", "?period=30d"]) {
+    const response = read(query);
+    assert.equal(response.status, 200);
+    assert.doesNotMatch(await response.text(), /store-(?:paper|baskets|shelving)|Colour Paper Shop|Woven Baskets|Wall Shelves/);
   }
 });

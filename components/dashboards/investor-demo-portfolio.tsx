@@ -1,5 +1,7 @@
 "use client";
 
+import type { DemoHome } from "../../lib/demo-contract";
+
 import Link from "next/link";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -27,7 +29,7 @@ import styles from "./investor-demo-portfolio.module.css";
 
 type Lang = "ar" | "en";
 type View = "portfolio" | "directory" | "comparison" | "analytics" | "chat";
-type Props = { lang: Lang; hrefFor: (view: View) => string };
+type Props = { lang: Lang; hrefFor: (view: View) => string; watchlist?: DemoHome };
 type Label = readonly [ar: string, en: string];
 const label = (lang: Lang, [ar, en]: Label) => (lang === "ar" ? ar : en);
 const number = (value: number) => new Intl.NumberFormat("en-SA").format(value);
@@ -146,7 +148,15 @@ const stores = [
   followers: number;
   rating: number;
 }[];
-type DemoStore = (typeof stores)[number];
+type DemoStore = (typeof stores)[number] | { id: string; name: Label; detail: Label };
+
+function watchlistStores(data: DemoHome): DemoStore[] {
+  return (data.tabs.find(tab => tab.id === "stores")?.items ?? []).map(item => ({
+    id: item.id,
+    name: [item.title.ar, item.title.en],
+    detail: [item.detail.ar, item.detail.en],
+  }));
+}
 
 const unavailable: Label = [
   "غير متاح في العرض التجريبي",
@@ -317,9 +327,21 @@ function StorePerformance({ lang }: { lang: Lang }) {
   );
 }
 
-export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
+export function InvestorDemoPortfolio({ lang, hrefFor, watchlist }: Props) {
   const tableId = useId();
   const inactive = label(lang, unavailable);
+  const rows = watchlist ? watchlistStores(watchlist) : stores.slice(0, 7);
+  const notices = watchlist?.tabs.find(tab => tab.id === "notifications")?.items;
+  const visibleActivity = watchlist ? (notices ?? []).map(item => ({
+    id: item.id, title: item.title[lang], detail: item.detail[lang],
+    date: new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(item.date)),
+  })) : activity.map(([title, description]) => ({
+    id: title[1], title: label(lang, title), detail: label(lang, description),
+    date: label(lang, ["منذ 5 دقائق", "5 minutes ago"]),
+  }));
+  const values = watchlist ? [
+    number(rows.length), "—", "—", number(watchlist.kpis.find(kpi => kpi.id === "opportunities-new")?.value ?? 0),
+  ] : kpis.map(kpi => kpi.value);
 
   return (
     <div
@@ -337,15 +359,15 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
         </p>
       </header>
       <dl className={styles.kpis}>
-        {kpis.map(({ name, value, icon: Icon }, index) => (
+        {kpis.map(({ name, icon: Icon }, index) => (
           <div key={name[1]} className={styles.kpi}>
             <dt>
               {label(lang, name)}
               <span className={styles.iconDisc} aria-hidden="true"><Icon size={22} /></span>
             </dt>
             <dd>
-              <bdi>{value}</bdi>
-              {index === 2 && <> {label(lang, sar)}</>}
+              <bdi>{values[index]}</bdi>
+              {!watchlist && index === 2 && <> {label(lang, sar)}</>}
             </dd>
           </div>
         ))}
@@ -411,8 +433,8 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
             </tr>
           </thead>
           <tbody role="rowgroup">
-            {stores.slice(0, 7).map((store) => {
-              const metrics = [
+            {rows.map((store) => {
+              const metrics = "category" in store ? [
                 label(lang, categories[store.category]),
                 store.rating.toFixed(1),
                 <bdi key="growth">+{store.growth}%</bdi>,
@@ -422,12 +444,12 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
                 <bdi key="followers">
                   {(store.followers / 1000).toFixed(1)}K
                 </bdi>,
-              ];
+              ] : ["—", "—", "—", "—", "—"];
               return (
                 <tr key={store.id} role="row">
                   <th scope="row" role="rowheader">
                     <strong>{label(lang, store.name)}</strong>
-                    <small>{label(lang, cities[store.city])}</small>
+                    <small>{label(lang, "detail" in store ? store.detail : cities[store.city])}</small>
                   </th>
                   {metrics.map((metric, index) => (
                     <td
@@ -472,6 +494,9 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
             })}
           </tbody>
         </table>
+        {rows.length === 0 && <p className={styles.notice} role="status">
+          {label(lang, ["لا توجد متاجر في قائمة المتابعة", "Your watchlist is empty"])}
+        </p>}
         <p className={styles.notice}>
           {label(lang, [
             "عرض القائمة الكاملة وإجراءات المتاجر غير متاحة في العرض التجريبي",
@@ -480,7 +505,10 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
         </p>
       </section>
       <div className={styles.lower}>
-        <StorePerformance lang={lang} />
+        {watchlist ? <section className={styles.panel}>
+          <h2>{label(lang, ["أداء المتاجر", "Store performance"])}</h2>
+          <p className={styles.notice}>{inactive}</p>
+        </section> : <StorePerformance lang={lang} />}
         <section className={styles.panel}>
           <div className={styles.between}>
             <h2>{label(lang, ["الإشعارات", "Notifications"])}</h2>
@@ -494,17 +522,20 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
             </button>
           </div>
           <ul className={styles.activity}>
-            {activity.map(([title, description]) => (
-              <li key={title[1]}>
+            {visibleActivity.map(({ id, title, detail, date }) => (
+              <li key={id}>
                 <Bell size={16} aria-hidden="true" />
                 <div>
-                  <strong>{label(lang, title)}</strong>
-                  <small>{label(lang, description)}</small>
-                  <small>{label(lang, ["منذ 5 دقائق", "5 minutes ago"])}</small>
+                  <strong>{title}</strong>
+                  <small>{detail}</small>
+                  <small>{date}</small>
                 </div>
               </li>
             ))}
           </ul>
+          {visibleActivity.length === 0 && <p className={styles.notice} role="status">
+            {label(lang, ["لا توجد إشعارات", "No notifications"])}
+          </p>}
         </section>
       </div>
     </div>
@@ -587,19 +618,21 @@ function StoreCard({
       <div className={styles.storeBody}>
         <h2>{name}</h2>
         <p className={styles.location}>
-          <MapPin size={15} aria-hidden="true" />
-          {label(lang, country)}
+          {"detail" in store ? label(lang, store.detail) : <>
+            <MapPin size={15} aria-hidden="true" />
+            {label(lang, country)}
+          </>}
         </p>
         <dl className={styles.storeMetrics}>
           <div>
             <dt>{label(lang, ["المتابعون", "Followers"])}</dt>
-            <dd dir="ltr">{(store.followers / 1000).toFixed(1)}K</dd>
+            <dd dir="ltr">{"followers" in store ? (store.followers / 1000).toFixed(1) + "K" : "—"}</dd>
           </div>
           <div>
             <dt>{label(lang, ["التقييم", "Rating"])}</dt>
             <dd>
               <Star className={styles.star} size={15} aria-hidden="true" />
-              {store.rating.toFixed(1)}
+              {"rating" in store ? store.rating.toFixed(1) : "—"}
             </dd>
           </div>
         </dl>
@@ -706,18 +739,20 @@ function PlanDrawer({
 const initialDirectoryFilters = { query: "", category: "", city: "" };
 const directoryFilters = new Map<string, typeof initialDirectoryFilters>();
 
-export function InvestorDemoDirectory({ lang }: Props) {
+export function InvestorDemoDirectory({ lang, watchlist }: Props) {
   const [filters, setFilters] = useState(initialDirectoryFilters);
   const { query, category, city } = filters;
-  const [selected, setSelected] = useState<DemoStore | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const categoryLabelId = useId();
   const cityLabelId = useId();
   const search = query.trim().toLocaleLowerCase(lang);
-  const filtered = stores.filter(
+  const candidates = watchlist ? watchlistStores(watchlist) : stores;
+  const selected = candidates.find(store => store.id === selectedId);
+  const filtered = candidates.filter(
     (store) =>
-      (!category || String(store.category) === category) &&
-      (!city || String(store.city) === city) &&
+      (!category || ("category" in store && String(store.category) === category)) &&
+      (!city || ("city" in store && String(store.city) === city)) &&
       store.name.some((name) => name.toLocaleLowerCase(lang).includes(search)),
   );
   const searchLabel = label(lang, ["ابحث عن تاجر", "Search for a merchant"]);
@@ -792,6 +827,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
           <Choice
             aria-labelledby={categoryLabelId}
             value={category}
+            disabled={!!watchlist}
             onChange={(event) => updateFilters({ category: event.target.value })}
           >
             <option value="">{label(lang, all)}</option>
@@ -807,6 +843,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
           <Choice
             aria-labelledby={cityLabelId}
             value={city}
+            disabled={!!watchlist}
             onChange={(event) => updateFilters({ city: event.target.value })}
           >
             <option value="">{label(lang, all)}</option>
@@ -849,6 +886,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
                 type="button"
                 className={styles.control}
                 aria-pressed={category === value}
+                disabled={!!watchlist && value !== ""}
                 onClick={() => updateFilters({ category: value })}
               >
                 {label(lang, item)}
@@ -873,7 +911,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
             store={store}
             onOpen={(button) => {
               trigger.current = button;
-              setSelected(store);
+              setSelectedId(store.id);
             }}
           />
         ))}
@@ -927,7 +965,7 @@ export function InvestorDemoDirectory({ lang }: Props) {
         <PlanDrawer
           lang={lang}
           store={selected}
-          onClose={() => setSelected(null)}
+          onClose={() => setSelectedId(null)}
         />
       )}
     </div>

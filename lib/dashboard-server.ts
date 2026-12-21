@@ -112,7 +112,7 @@ export function localAppearanceWriteSession(request: Request) {
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
-export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
+function localInvestorDemoFixture(input: RequestHeaders) {
   const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
   const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
   if (!port || Number(port) < 1024 || Number(port) > 65535 ||
@@ -120,7 +120,7 @@ export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison:
       process.env.RENDER !== undefined || process.env.VERCEL !== undefined ||
       process.env.SOUQAK_PREVIEW_MODE !== undefined ||
       Object.hasOwn(runtime, "souqakGatedOrigin") || databaseMode() ||
-      input.get("forwarded") !== null) return false;
+      input.get("forwarded") !== null) return null;
 
   const host = `127.0.0.1:${port}`;
   const expected = {
@@ -130,11 +130,32 @@ export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison:
   if (input.get("host") !== host || Object.entries(expected).some(([name, value]) => {
     const header = input.get(name);
     return header !== null && header !== value;
-  })) return false;
+    })) return null;
 
-  const fixture = lookup(input)?.fixture;
+  return lookup(input)?.fixture;
+}
+
+export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
+  const fixture = localInvestorDemoFixture(input);
   return !!fixture?.action({ action: "investor.home.read" }) &&
     (!needsComparison || !!fixture.action({ action: "investor.compare.read" }));
+}
+
+export function localInvestorDemoWatchlistEnabled() {
+  return !!localInvestorWatchlist();
+}
+
+export function readLocalInvestorDemoWatchlist(request: Request) {
+  if (request.method !== "GET" || !localInvestorDemoWatchlistEnabled()) return denied(404);
+  const fixture = localInvestorDemoFixture(request.headers);
+  if (!fixture) return denied(404);
+  const query = new URL(request.url).searchParams;
+  const period = query.get("period");
+  if (query.size !== Number(period !== null)) return denied(404);
+  const home = fixture.action({ action: "investor.home.read", period: "all" });
+  if (!home || !("tabs" in home)) return denied(404);
+  const data = period === null ? home : fixture.action({ action: "investor.compare.read", period });
+  return data ? Response.json(data, { headers }) : denied(404);
 }
 
 /** Read the current synthetic supplier selection without creating or extending a session. */

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const demo = process.env.SOUQAK_LOCAL_INVESTOR_DEMO === "1";
+const watchlist = process.env.SOUQAK_LOCAL_INVESTOR_WATCHLIST === "1";
 const directory = "/investor/demo/directory?lang=en";
 
 test.beforeEach(async ({ page, baseURL }) => {
@@ -10,7 +11,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   expect(session.status()).toBe(204);
 });
 
-if (demo) {
+if (demo && !watchlist) {
   test("Investor demo Back restores the previous Directory search and category", async ({ page }) => {
     await page.goto(directory);
     const search = page.getByRole("searchbox");
@@ -40,6 +41,69 @@ if (demo) {
     await page.goBack();
     await expect(root).toHaveAttribute("lang", "en");
     await expect(root).toHaveAttribute("dir", "ltr");
+  });
+} else if (demo) {
+  for (const lang of ["en", "ar"] as const) {
+    test(`Investor watchlist stays scoped across ${lang} demo screens`, async ({ page }) => {
+      const ar = lang === "ar";
+      const names = ar ? {
+        paper: "متجر الورق الملوّن", hidden: /متجر السلال المنسوجة|متجر الرفوف المعلّقة/,
+        directory: "استكشف المتاجر", comparison: "مقارنة المتاجر", analytics: "تحليلات المتجر",
+      } : {
+        paper: "Colour Paper Shop", hidden: /Woven Baskets|Wall Shelves/,
+        directory: "Explore stores", comparison: "Compare stores", analytics: "Store analytics",
+      };
+      await page.goto("/investor/demo/portfolio?lang=" + lang);
+      const main = page.getByRole("main");
+      await expect(page.locator("html")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+      for (const view of ["portfolio", "directory", "comparison", "analytics"] as const) {
+        if (view !== "portfolio") {
+          await page.getByRole("navigation").getByRole("link", { name: names[view], exact: true }).click();
+        }
+        await expect(main.getByText(names.paper, { exact: true }).first()).toBeVisible();
+        await expect(main.getByText(names.hidden)).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          await page.evaluate(() => innerWidth),
+        );
+      }
+    });
+  }
+
+  test("a refreshed watchlist replaces an earlier result even when an old read arrives late", async ({ page }) => {
+    await page.goto("/investor/demo/directory?lang=en");
+    const paper = page.getByRole("heading", { name: "Colour Paper Shop" });
+    await expect(paper).toBeVisible();
+    let releaseOld!: () => void;
+    let oldArrived!: () => void;
+    const held = new Promise<void>(resolve => { releaseOld = resolve; });
+    const ready = new Promise<void>(resolve => { oldArrived = resolve; });
+    let reads = 0;
+    await page.route("**/api/local-investor/watchlist", async route => {
+      const read = ++reads;
+      const response = await route.fetch();
+      if (read === 1) {
+        oldArrived();
+        await held;
+        await route.fulfill({ response });
+        return;
+      }
+      const data = await response.json();
+      const stores = data.tabs.find((tab: { id: string }) => tab.id === "stores");
+      stores.items = stores.items.filter((item: { id: string }) => item.id !== "store-paper");
+      await route.fulfill({ response, json: data });
+    });
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await ready;
+      await expect(paper).toHaveCount(0);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect(page.getByRole("heading", { name: "Balcony Planters" })).toBeVisible();
+      await expect(paper).toHaveCount(0);
+    } finally {
+      releaseOld();
+      await page.unrouteAll({ behavior: "wait" });
+    }
+    await expect(paper).toHaveCount(0);
   });
 } else {
   test("Investor demo returns 404 for a fixture session without the local opt-in", async ({ page }) => {

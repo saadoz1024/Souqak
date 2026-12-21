@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { Choice } from "../choice";
 import type { DemoPeriod } from "../../lib/demo-contract";
+import type { ComparedStore, StoreComparison } from "../../lib/demo-discovery-contract";
 import comparison from "./investor-explore.module.css";
 import styles from "./investor-demo-analysis.module.css";
 
@@ -12,6 +13,7 @@ type Label = Record<Lang, string>;
 type Props = {
   lang: Lang;
   hrefFor: (view: "portfolio" | "directory" | "comparison" | "analytics" | "chat") => string;
+  watchlist?: { data: StoreComparison; setPeriod: (period: DemoPeriod) => void };
 };
 
 const stores = [
@@ -86,6 +88,13 @@ function totals(orders: readonly Order[], lang: Lang) {
   ];
 }
 
+function comparisonTotals(store: ComparedStore | undefined, lang: Lang) {
+  return [store?.orderCount, store?.totalHalalas, store?.averageOrderHalalas, store?.activeDays].map((value, index) => {
+    if (value == null) return "—";
+    return index === 1 || index === 2 ? money(value, lang) : number(value, lang);
+  });
+}
+
 function chartPoints(orders: readonly Order[], days: number): ChartPoint[] {
   const step = Math.ceil(days / 15);
   return Array.from({ length: Math.ceil(days / step) }, (_, index) => {
@@ -115,14 +124,14 @@ function OrderChart({ lang, series, period, setPeriod }: {
   const headingId = useId();
   const fillId = useId();
   const [focusedIndex, setFocusedIndex] = useState<number>();
-  const first = series[0].points;
+  const first = series[0]?.points ?? [];
   const last = first.length - 1;
   const selected = Math.min(focusedIndex ?? last, last);
   const point = first[selected];
   const ceiling = Math.max(1, ...series.flatMap(({ points }) => points.map(entry => entry.amount)));
   const x = (index: number) => index / last * 100;
   const y = (amount: number) => 100 - amount / ceiling * 100;
-  const pointDate = point.daysAgo === point.endDaysAgo ? date(point.daysAgo, lang)
+  const pointDate = !point ? "" : point.daysAgo === point.endDaysAgo ? date(point.daysAgo, lang)
     : `${date(point.daysAgo, lang)} – ${date(point.endDaysAgo, lang)}`;
   const pointValues = series.map(({ label, points }) => `${label} · ${money(points[selected].amount, lang)}`);
 
@@ -141,6 +150,7 @@ function OrderChart({ lang, series, period, setPeriod }: {
         </Choice>
       </div>
     </div>
+    {point ? <>
     <ul className={styles.legend}>
       {series.map(({ label }) => <li key={label}>{label}</li>)}
     </ul>
@@ -185,15 +195,23 @@ function OrderChart({ lang, series, period, setPeriod }: {
       <bdi>{pointDate}</bdi>
       {pointValues.map(value => <bdi key={value}>{value}</bdi>)}
     </div>
+    </> : <p className={styles.caption}>{unavailable[lang]}</p>}
   </section>;
 }
 
-export function InvestorDemoComparison({ lang }: Props) {
-  const [period, setPeriod] = useState<DemoPeriod>("30d");
+export function InvestorDemoComparison({ lang, watchlist }: Props) {
+  const [demoPeriod, setDemoPeriod] = useState<DemoPeriod>("30d");
+  const period = watchlist?.data.period ?? demoPeriod;
+  const setPeriod = watchlist?.setPeriod ?? setDemoPeriod;
   const tableId = useId();
   const days = periods[period].days;
   const orderSets = [irisOrders, dewOrders].map(orders => orders.filter(order => order.daysAgo < days));
-  const cells = orderSets.map(orders => totals(orders, lang));
+  const visibleStores = watchlist?.data.items.slice(0, 2);
+  const rows = visibleStores ? visibleStores.map(store => ({
+    id: store.id, name: store.name, category: undefined,
+  })) : stores.map(store => ({ ...store, id: store.name.en }));
+  const cells = visibleStores ? visibleStores.map(store => comparisonTotals(store, lang))
+    : orderSets.map(orders => totals(orders, lang));
   const ar = lang === "ar";
 
   return <div className={`${comparison.comparison} ${styles.screen}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
@@ -206,8 +224,8 @@ export function InvestorDemoComparison({ lang }: Props) {
       </div>
     </header>
     <div className={styles.storeCards}>
-      {stores.map(store => <article className={styles.panel} key={store.name.en}>
-        <h2>{store.name[lang]}</h2><p>{store.category[lang]}</p>
+      {rows.map(store => <article className={styles.panel} key={store.id}>
+        <h2>{store.name[lang]}</h2>{store.category && <p>{store.category[lang]}</p>}
       </article>)}
     </div>
     <section className={styles.panel} aria-labelledby={tableId}>
@@ -216,34 +234,38 @@ export function InvestorDemoComparison({ lang }: Props) {
         <UnavailableAction label={showAll[lang]} reason={unavailable[lang]} />
       </div>
       <p className={styles.caption}><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></p>
-      <table className={comparison.table} aria-labelledby={tableId}>
+      {rows.length === 0 ? <p role="status">{ar ? "لا توجد متاجر للمقارنة." : "No stores to compare."}</p>
+        : <table className={comparison.table} aria-labelledby={tableId}>
         <thead><tr><th scope="col">{ar ? "المؤشر" : "Metric"}</th>
-          {stores.map(store => <th scope="col" key={store.name.en}>{store.name[lang]}</th>)}
+          {rows.map(store => <th scope="col" key={store.id}>{store.name[lang]}</th>)}
         </tr></thead>
         <tbody>{metricLabels.map((label, index) => <tr key={label.en}>
           <th scope="row">{label[lang]}</th>
-          <td><bdi>{cells[0][index]}</bdi></td><td><bdi>{cells[1][index]}</bdi></td>
+          {rows.map((store, column) => <td key={store.id}><bdi>{cells[column][index]}</bdi></td>)}
         </tr>)}</tbody>
-      </table>
+      </table>}
       <p className={comparison.note}>{ar ? "اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
         "An active day has at least one order."}</p>
     </section>
-    <OrderChart lang={lang} period={period} setPeriod={setPeriod} series={stores.map((store, index) => ({
+    <OrderChart lang={lang} period={period} setPeriod={setPeriod} series={watchlist ? [] : stores.map((store, index) => ({
       label: store.name[lang], points: chartPoints(orderSets[index], days),
     }))} />
   </div>;
 }
 
-export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
-  const [period, setPeriod] = useState<DemoPeriod>("30d");
+export function InvestorDemoAnalytics({ lang, hrefFor, watchlist }: Props) {
+  const [demoPeriod, setDemoPeriod] = useState<DemoPeriod>("30d");
+  const period = watchlist?.data.period ?? demoPeriod;
+  const setPeriod = watchlist?.setPeriod ?? setDemoPeriod;
   const marketId = useId();
   const productsId = useId();
   const ar = lang === "ar";
   const days = periods[period].days;
   const orders = irisOrders.filter(order => order.daysAgo < days);
-  const cells = totals(orders, lang);
-  const storeName = stores[0].name[lang];
-  const productRows = products.map((name, product) => {
+  const selected = watchlist?.data.items[0];
+  const cells = watchlist ? comparisonTotals(selected, lang) : totals(orders, lang);
+  const storeName = watchlist ? selected?.name[lang] : stores[0].name[lang];
+  const productRows = watchlist ? [] : products.map((name, product) => {
     const matches = orders.filter(order => order.product === product);
     return { name, count: matches.length, amount: matches.reduce((sum, order) => sum + order.amount, 0) };
   }).sort((a, b) => b.count - a.count);
@@ -252,8 +274,8 @@ export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
     <header className={`${styles.panel} ${styles.between}`}>
       <div>
         <h1>{ar ? "تحليلات المتجر" : "Store analytics"}</h1>
-        <h2>{storeName}</h2>
-        <p>{ar ? "الرياض، المملكة العربية السعودية" : "Riyadh, Saudi Arabia"}</p>
+        {storeName ? <h2>{storeName}</h2> : <p role="status">{ar ? "لا يوجد متجر متاح." : "No store is available."}</p>}
+        {!watchlist && <p>{ar ? "الرياض، المملكة العربية السعودية" : "Riyadh, Saudi Arabia"}</p>}
         <p>{sampleNotice[lang]}</p>
       </div>
       <div className={styles.actions}>
@@ -269,7 +291,7 @@ export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
     </dl>
     <div className={styles.analyticsGrid}>
       <OrderChart lang={lang} period={period} setPeriod={setPeriod}
-        series={[{ label: storeName, points: chartPoints(orders, days) }]} />
+        series={watchlist ? [] : [{ label: stores[0].name[lang], points: chartPoints(orders, days) }]} />
       <section className={styles.panel} aria-labelledby={marketId}>
         <h2 id={marketId}>{ar ? "مقارنة سريعة مع السوق" : "Quick market comparison"}</h2>
         <table className={comparison.table} aria-labelledby={marketId}>
@@ -292,7 +314,8 @@ export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
         <h2 id={productsId}>{ar ? "أفضل المنتجات مبيعًا" : "Best-selling products"}</h2>
         <UnavailableAction label={showAll[lang]} reason={unavailable[lang]} />
       </div>
-      <table className={comparison.table} aria-labelledby={productsId}>
+      {watchlist ? <p className={styles.caption}>{unavailable[lang]}</p>
+        : <table className={comparison.table} aria-labelledby={productsId}>
         <thead><tr>
           <th scope="col">{ar ? "المنتج" : "Product"}</th>
           <th scope="col">{metricLabels[0][lang]}</th>
@@ -302,7 +325,7 @@ export function InvestorDemoAnalytics({ lang, hrefFor }: Props) {
           <th scope="row">{product.name[lang]}</th>
           <td><bdi>{number(product.count, lang)}</bdi></td><td><bdi>{money(product.amount, lang)}</bdi></td>
         </tr>)}</tbody>
-      </table>
+      </table>}
     </section>
   </div>;
 }
