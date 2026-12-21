@@ -13,8 +13,11 @@ test("stock reservation through restricted database principals", async t => {
     + "CREATE ROLE seller IN ROLE sq_member; CREATE ROLE unmapped IN ROLE sq_shopper");
   const migrations = new URL("../db/migrations/", import.meta.url);
   const reservationMigration = "2026-12-15-stock-reservation.sql";
-  for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort()) {
-    if (file !== reservationMigration) await db.exec(await readFile(new URL(file, migrations), "utf8"));
+  const migrationFiles = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
+  const reservationIndex = migrationFiles.indexOf(reservationMigration);
+  assert.notEqual(reservationIndex, -1, "The stock reservation upgrade migration is required");
+  for (const file of migrationFiles.slice(0, reservationIndex)) {
+    await db.exec(await readFile(new URL(file, migrations), "utf8"));
   }
 
   let proof;
@@ -42,7 +45,10 @@ test("stock reservation through restricted database principals", async t => {
     + "INSERT INTO inventory.entitlements VALUES ('seller','store-a','v1','inventory.adjust'),"
     + "('seller','store-a','v1','inventory.read')");
 
-  await db.exec(await readFile(new URL(reservationMigration, migrations), "utf8"));
+  // Upgrade the seeded legacy stock before applying migrations that depend on reservations.
+  for (const file of migrationFiles.slice(reservationIndex)) {
+    await db.exec(await readFile(new URL(file, migrations), "utf8"));
+  }
 
   async function as(role, run) {
     await db.exec("SET SESSION AUTHORIZATION " + role);
