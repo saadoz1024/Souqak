@@ -8,6 +8,7 @@ export type Membership = Session & {
 const privateActions = new Set([
   "vendor.catalog.read",
   "vendor.catalog.publish",
+  "vendor.team.invite",
   "supplier.order.read",
   "supplier.document.read",
   "investor.metrics.read",

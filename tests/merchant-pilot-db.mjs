@@ -6,6 +6,7 @@ import { cp, mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -75,7 +76,10 @@ test("pilot startup checks volume ownership before Compose up", () => {
   }
 });
 
-test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_000 }, async t => {
+const checkout = "2026-12-21-synthetic-checkout.sql";
+const manifest = root => join(root, "db", "pilot", "migrations.json");
+
+async function testNativePilot(t, prefix) {
   const bin = process.env.SOUQAK_PILOT_PG_BIN;
   assert.ok(bin, "Set SOUQAK_PILOT_PG_BIN to the native PostgreSQL 17 bin directory");
   const root = await mkdtemp(join(tmpdir(), "souqak-merchant-pilot-"));
@@ -104,7 +108,7 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   });
   await writeFile(passwordFile, secret + "\n", { mode: 0o600 });
   execFileSync(exe("initdb"), ["-D", data, "-U", admin, "--auth=scram-sha-256",
-    "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8"], { timeout: 30_000 });
+    "--pwfile=" + passwordFile, "--no-locale", "-E", "UTF8"], { timeout: 120_000 });
   await rm(passwordFile);
 
   const socket = createServer().listen(0, host);
@@ -153,8 +157,75 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(sql(`SELECT EXISTS (SELECT FROM pg_largeobject_metadata WHERE oid = ${largeObject}),
     to_regclass('pilot_bootstrap.history') IS NULL, to_regrole('sq_pilot_owner') IS NULL`), "t|t|t");
   sql(`SELECT lo_unlink(${largeObject})`);
-  await Promise.all([bootstrap(runner, "--initialize"), bootstrap(runner, "--initialize")]);
-  assert.equal(sql("SELECT count(*) FROM pilot_bootstrap.history"), "15");
+  const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
+  const expanded = JSON.parse(await readFile(new URL("../db/pilot/migrations.json", import.meta.url), "utf8"));
+  assert.equal(expanded.length, 19);
+  assert.deepEqual(expanded.slice(14).map(([file, , kind]) => [file, kind]), [
+    ["2026-12-20-fictional-stores.sql", "fixture"],
+    ["2026-12-21-appearance-drafts.sql", undefined],
+    ["2026-12-21-appearance-publish.sql", undefined],
+    ["2026-12-21-supplier-order-activity.sql", undefined],
+    [checkout, undefined],
+  ]);
+  const expectedHistory = count => expanded.slice(0, count)
+    .map(([file, digest], index) => [index + 1, file, digest].join("|")).join("\n");
+  const checkRejectedHistory = async (script, snapshot) => {
+    const before = snapshot();
+    sql("UPDATE pilot_bootstrap.history SET sha256 = 'changed' WHERE position = 1");
+    const changed = history();
+    await assert.rejects(bootstrap(script), /Pilot migration history is not a valid prefix/);
+    assert.deepEqual(snapshot(), before);
+    assert.equal(history(), changed);
+  };
+  const state = () => sql(`SELECT id, active FROM souqak.stores ORDER BY id;
+    SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
+    SELECT product_id, revision, on_hand, held, hold_count FROM inventory.stock ORDER BY product_id;
+    SELECT * FROM inventory.basket_stock_holds ORDER BY merchant_id, account_id, product_id;
+    SELECT * FROM appearance_private.drafts ORDER BY merchant_id`);
+  if (prefix === 0) {
+    await bootstrap(runner, "--initialize");
+    assert.equal(history(), expectedHistory(19));
+    const snapshot = state();
+    for (const table of ["appearance_private.published_versions", "inventory.checkout_orders", "dashboard.activity"])
+      assert.equal(sql("SELECT count(*) FROM " + table), "0");
+    assert.equal(sql(`SELECT polname FROM pg_policy WHERE polrelid = 'dashboard.activity'::regclass
+      AND NOT polpermissive`), "supplier_order_permission");
+    await bootstrap();
+    await stopServer();
+    await startServer();
+    assert.equal(history(), expectedHistory(19));
+    assert.equal(state(), snapshot);
+    return;
+  }
+
+  const stagePrefix = async count => {
+    const target = join(root, "prefix-" + count);
+    const pins = expanded.slice(0, count);
+    // The runner checks the pinned history and requires a matching SQL inventory.
+    for (const [file, , kind] of pins) {
+      const path = "db/" + (kind === "fixture" ? "pilot/" : "migrations/") + file;
+      await cp(new URL("../" + path, import.meta.url), join(target, path));
+    }
+    await cp(new URL("../db/pilot/roles.sql", import.meta.url), join(target, "db", "pilot", "roles.sql"));
+    const script = join(target, "tools", "merchant-pilot-db.mjs");
+    await cp(runner, script);
+    await writeFile(manifest(target), JSON.stringify(pins));
+    return script;
+  };
+
+  const initialCount = prefix === 15 ? 15 : 16;
+  const initialRunner = await stagePrefix(initialCount);
+  if (prefix === 15) {
+    await Promise.all([bootstrap(initialRunner, "--initialize"), bootstrap(initialRunner, "--initialize")]);
+    assert.equal(sql("SELECT to_regnamespace('appearance_private') IS NULL"), "t");
+  } else {
+    await bootstrap(initialRunner, "--initialize");
+  }
+  assert.equal(history(), expectedHistory(initialCount));
+  if (prefix === 17) {
+    await bootstrap(await stagePrefix(17));
+    assert.equal(history(), expectedHistory(17));
+  }
   assert.equal(sql("SELECT count(*) FROM team_private.state"), "2");
   assert.equal(sql("SELECT nspowner::regrole FROM pg_namespace WHERE nspname = 'team_private'"), "sq_pilot_owner");
 
@@ -192,42 +263,295 @@ test("isolated PostgreSQL 17 bootstrap and merchant boundaries", { timeout: 120_
   assert.equal(sql(`SET SESSION AUTHORIZATION sq_pilot_inventory_a; SET souqak.merchant_id = 'pilot-cedar';
     SELECT outcome FROM inventory.adjust_stock('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1',
       'pilot-cedar-cup', '1', '9')`), "ok");
-  const state = () => sql(`SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
-    SELECT product_id, revision, on_hand FROM inventory.stock ORDER BY product_id`);
-  const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
+  if (prefix === 15) {
+    const audits = [["a", "pilot-cedar"], ["b", "pilot-dune"]].map(([suffix, merchantId], at) => {
+      const owner = `${merchantId}-owner`;
+      return [suffix, [{ action: "change", merchantId, actor: owner, target: owner, at }]];
+    });
+    const [, [, duneEvents]] = audits;
+    sql(`SET SESSION AUTHORIZATION sq_pilot_team_b;
+      UPDATE team_private.state SET revision = 1, payload = jsonb_set(payload, '{events}',
+        '${JSON.stringify(duneEvents)}') WHERE merchant_id = 'pilot-dune'`);
+    const merchantState = () => sql(`SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
+      SELECT product_id, revision, on_hand FROM inventory.stock ORDER BY product_id`);
+    const before = merchantState();
+    await bootstrap(initialRunner);
+    assert.equal(merchantState(), before);
+    assert.equal(history(), expectedHistory(15));
+    await stopServer();
+    await startServer();
+    assert.equal(merchantState(), before);
+    assert.equal(history(), expectedHistory(15));
+    const readAudit = "SELECT payload->'events' FROM team_private.state";
+    for (const [suffix, events] of audits) {
+      assert.deepEqual(JSON.parse(sql(`SET SESSION AUTHORIZATION sq_pilot_team_${suffix}; ${readAudit}`)), events);
+    }
+    for (const role of ["sq_guest", "sq_member", "sq_publish", "sq_shopper", "sq_pilot_inventory_a", "sq_pilot_inventory_b"]) {
+      assert.throws(() => sql(`SET SESSION AUTHORIZATION ${role}; ${readAudit}`), /permission denied/);
+    }
+
+    const draftsRunner = await stagePrefix(16);
+    await bootstrap(draftsRunner);
+    assert.equal(history(), expectedHistory(16));
+    assert.equal(sql("SELECT count(*) FROM appearance_private.drafts"), "0");
+    assert.equal(merchantState(), before);
+    sql(`INSERT INTO appearance_private.drafts VALUES ('pilot-cedar', 3, '{"theme":"linen"}')`);
+    const drafts = () => sql("SELECT merchant_id, revision, layout FROM appearance_private.drafts");
+    const savedDrafts = drafts();
+
+    const publicationRunner = await stagePrefix(17);
+    await bootstrap(publicationRunner);
+    assert.equal(history(), expectedHistory(17));
+    assert.equal(drafts(), savedDrafts);
+    for (const table of ["published_versions", "reviewed_drafts", "publish_entitlements"])
+      assert.equal(sql("SELECT count(*) FROM appearance_private." + table), "0");
+
+    await bootstrap(publicationRunner);
+    assert.equal(history(), expectedHistory(17));
+    assert.equal(drafts(), savedDrafts);
+    assert.equal(merchantState(), before);
+    await checkRejectedHistory(publicationRunner, () => [merchantState(), drafts()]);
+    return;
+  }
+
+  await t.test("shopper order write is denied and rolls back the reservation", () => {
+    const shopper = "SET SESSION AUTHORIZATION sq_pilot_checkout_buyer;";
+    sql(`CREATE ROLE sq_pilot_checkout_buyer IN ROLE sq_shopper;
+      INSERT INTO souqak.identities VALUES ('pilot-checkout-buyer', 'sq_pilot_checkout_buyer');
+      INSERT INTO inventory.basket_stock_entitlements
+        VALUES ('pilot-checkout-buyer', 'pilot-cedar', 'shopper.stock.reserve')`);
+    sql(`${shopper}
+      INSERT INTO souqak.shopper_baskets (account_id) VALUES ('pilot-checkout-buyer');
+      UPDATE souqak.shopper_baskets SET revision = 1 WHERE account_id = 'pilot-checkout-buyer';
+      INSERT INTO souqak.shopper_items (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection)
+      VALUES ('pilot-checkout-buyer', 'pilot-cedar-cup', 2, false, 'pilot-cedar-cup', 'pilot-cedar', false),
+             ('pilot-checkout-buyer', 'pilot-dune-cup', 2, false, 'pilot-dune-cup', 'pilot-dune', false)`);
+
+    const reserve = store => `SELECT souqak.reserve_basket_stock('pilot-checkout-buyer',
+      '${store}', '${store}-cup', '${store}-cup', 1, 2, '00000000-0000-4000-8000-000000000001')`;
+    const stock = () => sql(`SELECT merchant_id, on_hand, on_hand - held, hold_count, revision
+      FROM inventory.stock ORDER BY merchant_id`);
+    const orderCount = () => sql("SELECT count(*) FROM souqak.orders");
+    const holdCount = () => sql("SELECT count(*) FROM inventory.basket_stock_holds");
+    const before = stock();
+    assert.equal(before, "pilot-cedar|9|9|0|2\npilot-dune|13|13|0|1");
+
+    assert.throws(() => sql(`${shopper} BEGIN;
+      ${reserve("pilot-cedar")};
+      INSERT INTO souqak.orders (id, merchant_id, status)
+        VALUES ('pilot-checkout-order', 'pilot-cedar', 'submitted');
+      COMMIT`), error => {
+      assert.match(error.stderr, /permission denied for table orders/);
+      assert.equal(error.stdout.trim(), "reserved");
+      return true;
+    });
+    assert.equal(stock(), before);
+    assert.equal(orderCount(), "0");
+    assert.equal(holdCount(), "0");
+
+    assert.equal(sql(`${shopper} ${reserve("pilot-dune")}`), "denied");
+    assert.equal(sql(`${shopper} ${reserve("pilot-cedar")}`), "reserved");
+    assert.equal(sql(`${shopper} ${reserve("pilot-cedar")}`), "reserved");
+    assert.equal(stock(), "pilot-cedar|9|7|1|3\npilot-dune|13|13|0|1");
+    assert.equal(orderCount(), "0");
+    assert.equal(holdCount(), "1");
+  });
+
+  sql(`INSERT INTO appearance_private.drafts VALUES
+      ('pilot-cedar', 3, '{"theme":"linen"}'), ('pilot-dune', 2, '{"theme":"sand"}');
+    CREATE ROLE sq_pilot_dashboard_supplier;
+    CREATE ROLE sq_pilot_dashboard_vendor;
+    GRANT USAGE ON SCHEMA dashboard TO sq_pilot_dashboard_supplier, sq_pilot_dashboard_vendor;
+    GRANT EXECUTE ON FUNCTION dashboard.reader(text, text, text) TO sq_pilot_dashboard_supplier, sq_pilot_dashboard_vendor;
+    GRANT SELECT ON dashboard.activity TO sq_pilot_dashboard_supplier, sq_pilot_dashboard_vendor;
+    INSERT INTO souqak.identities VALUES ('pilot-supplier', 'sq_pilot_dashboard_supplier'),
+      ('pilot-vendor', 'sq_pilot_dashboard_vendor');
+    INSERT INTO souqak.memberships VALUES ('pilot-supplier', 'pilot-cedar', true, ARRAY['supplier.order.read']),
+      ('pilot-vendor', 'pilot-cedar', true, '{}');
+    INSERT INTO dashboard.entitlements VALUES ('pilot-supplier', 'pilot-cedar', 'supplier', 'home'),
+      ('pilot-supplier', 'pilot-cedar', 'supplier', 'orders'), ('pilot-vendor', 'pilot-cedar', 'vendor', 'home'),
+      ('pilot-vendor', 'pilot-cedar', 'vendor', 'orders');
+    INSERT INTO dashboard.activity
+    SELECT merchant, area, 'orders', merchant || '-' || area, 'pending', DATE '2026-12-20', 'Synthetic',
+      'Synthetic', 'Synthetic', 'Synthetic', 1, 100, true
+    FROM (VALUES ('pilot-cedar'), ('pilot-dune')) stores(merchant)
+    CROSS JOIN (VALUES ('supplier'), ('vendor')) roles(area)`);
+  const dashboardRows = (area, store = "pilot-cedar") => sql(
+    "SET SESSION AUTHORIZATION sq_pilot_dashboard_" + area + "; SET souqak.merchant_id = '" + store +
+    "'; SELECT id FROM dashboard.activity ORDER BY id");
+  const checkDashboards = () => {
+    assert.equal(dashboardRows("supplier"), "pilot-cedar-supplier");
+    assert.equal(dashboardRows("vendor"), "pilot-cedar-vendor");
+    assert.equal(dashboardRows("supplier", "pilot-dune"), "");
+    assert.equal(dashboardRows("vendor", "pilot-dune"), "");
+  };
+  checkDashboards();
+  const publish = `SET SESSION AUTHORIZATION sq_pilot_inventory_a;
+    SELECT * FROM appearance_private.publish_draft('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1', 3)`;
+  const publicationState = () => sql(`SELECT * FROM appearance_private.publish_entitlements ORDER BY merchant_id, user_id;
+    SELECT * FROM appearance_private.reviewed_drafts ORDER BY merchant_id, revision;
+    SELECT * FROM appearance_private.published_versions ORDER BY merchant_id, revision`);
+  let savedPublication = "";
+  if (prefix === 17) {
+    sql(`INSERT INTO appearance_private.publish_entitlements VALUES ('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1');
+      INSERT INTO appearance_private.reviewed_drafts SELECT * FROM appearance_private.drafts WHERE merchant_id = 'pilot-cedar'`);
+    assert.equal(sql(publish), "ok|3");
+    savedPublication = publicationState();
+    assert.equal(sql("SELECT count(*) FROM appearance_private.published_versions"), "1");
+  }
+
   const before = state();
-  const originalHistory = history();
-  assert.match(originalHistory, /\n15\|2026-12-20-fictional-stores\.sql\|[a-f0-9]{64}$/);
-  await bootstrap();
+  const failed = join(root, "rollback");
+  const failedRunner = join(failed, "tools", "merchant-pilot-db.mjs");
+  await cp(new URL("../db", import.meta.url), join(failed, "db"), { recursive: true });
+  await cp(runner, failedRunner);
+  const tail = join(failed, "db", "migrations", checkout);
+  const tailBody = (await readFile(tail, "utf8")).replaceAll("\r\n", "\n");
+  const failedBody = tailBody.replace(/\nCOMMIT;(?=\s*$)/, "\nSELECT 1 / 0;\nCOMMIT;");
+  assert.notEqual(failedBody, tailBody);
+  await writeFile(tail, failedBody);
+  await writeFile(manifest(failed), JSON.stringify([
+    ...expanded.slice(0, -1), [checkout, createHash("sha256").update(failedBody).digest("hex")],
+  ]));
+  await assert.rejects(bootstrap(failedRunner), /division by zero/);
+  assert.equal(history(), expectedHistory(prefix));
   assert.equal(state(), before);
-  assert.equal(history(), originalHistory);
+  assert.equal(sql(`SELECT to_regnamespace('dashboard_policy') IS NULL,
+    to_regclass('inventory.checkout_orders') IS NULL,
+    to_regclass('appearance_private.published_versions') IS NOT NULL`), prefix === 17 ? "t|t|t" : "t|t|f");
+  if (prefix === 17) assert.equal(publicationState(), savedPublication);
+
+  await bootstrap();
+  await bootstrap();
   await stopServer();
   await startServer();
+  assert.equal(history(), expectedHistory(19));
   assert.equal(state(), before);
-  assert.equal(history(), originalHistory);
+  assert.equal(publicationState(), savedPublication);
+  if (prefix === 17) {
+    assert.equal(sql(publish), "ok|3");
+    assert.equal(publicationState(), savedPublication);
+  }
+  checkDashboards();
+  sql("UPDATE souqak.memberships SET permissions = '{}' WHERE user_id = 'pilot-supplier'");
+  assert.equal(dashboardRows("supplier"), "");
+  assert.equal(dashboardRows("vendor"), "pilot-cedar-vendor");
+  sql("UPDATE souqak.memberships SET permissions = ARRAY['supplier.order.read'] WHERE user_id = 'pilot-supplier'");
+  checkDashboards();
+  for (const table of ["team_private.state", "inventory.checkout_orders"]) {
+    assert.throws(() => sql("SET SESSION AUTHORIZATION sq_pilot_dashboard_supplier; SELECT * FROM " + table),
+      /permission denied/);
+  }
 
-  const upgraded = join(root, "upgrade");
-  await cp(new URL("../db", import.meta.url), join(upgraded, "db"), { recursive: true });
-  const upgradedRunner = join(upgraded, "tools", "merchant-pilot-db.mjs");
-  await cp(runner, upgradedRunner);
-  const migration = "2099-01-01-pilot-upgrade-test.sql";
-  const body = "BEGIN;\nCREATE TABLE team_private.upgrade_test (id integer);\nCOMMIT;\n";
-  await writeFile(join(upgraded, "db", "migrations", migration), body);
-  const manifest = join(upgraded, "db", "pilot", "migrations.json");
-  const steps = JSON.parse(await readFile(manifest, "utf8"));
-  const digest = createHash("sha256").update(body).digest("hex");
-  steps.push([migration, digest]);
-  await writeFile(manifest, JSON.stringify(steps));
-  await bootstrap(upgradedRunner);
-  assert.equal(history(), originalHistory + `\n16|${migration}|${digest}`);
-  assert.equal(sql("SELECT to_regclass('team_private.upgrade_test') IS NOT NULL"), "t");
-  assert.equal(state(), before);
-  await bootstrap(upgradedRunner);
-  assert.equal(state(), before);
+  await t.test("checkout and stock reservation serialize on the selected basket revision", async () => {
+    const shopper = "SET SESSION AUTHORIZATION sq_pilot_checkout_buyer;";
+    const buyer = "pilot-checkout-buyer";
+    const key = "00000000-0000-4000-8000-000000000002";
+    const submit = (store = "pilot-cedar", revision = 1, attempt = key, account = buyer) =>
+      `SELECT souqak.submit_basket_checkout('${account}', '${store}', ${revision}, '${attempt}')`;
+    const originalHold = "00000000-0000-4000-8000-000000000001";
+    const freshHold = "00000000-0000-4000-8000-000000000003";
+    const reserve = (store = "pilot-cedar", revision = 1, attempt = freshHold) =>
+      `SELECT souqak.reserve_basket_stock('${buyer}', '${store}', '${store}-cup',
+        '${store}-cup', ${revision}, 2, '${attempt}')`;
+    const stock = () => sql(`SELECT merchant_id, on_hand, held, hold_count, revision
+      FROM inventory.stock ORDER BY merchant_id`);
+    const orders = () => sql(`SELECT account_id, merchant_id, request_key, basket_revision, lines
+      FROM inventory.checkout_orders ORDER BY merchant_id`);
+    const holds = () => sql("SELECT merchant_id, released FROM inventory.basket_stock_holds ORDER BY merchant_id");
+    const held = stock();
+    assert.equal(sql(`${shopper} ${submit()}`), "denied");
+    assert.deepEqual([stock(), orders(), holds()], [held, "", "pilot-cedar|f"]);
+    sql(`INSERT INTO inventory.basket_stock_entitlements
+      VALUES ('${buyer}', 'pilot-cedar', 'shopper.checkout.submit'),
+             ('${buyer}', 'pilot-cedar', 'shopper.stock.release')`);
+    assert.equal(sql(`${shopper} ${submit("pilot-dune")}`), "denied");
+    assert.equal(sql(`${shopper} ${submit("pilot-cedar", 0)}`), "stale");
+    assert.equal(sql(`${shopper} ${submit("pilot-cedar", 1, key, "pilot-cedar-owner")}`), "denied");
+    assert.throws(() => sql(`${shopper} SELECT * FROM inventory.checkout_orders`), /permission denied/);
 
-  sql("UPDATE pilot_bootstrap.history SET sha256 = 'changed' WHERE position = 1");
-  const changed = history();
-  await assert.rejects(bootstrap(upgradedRunner), /Pilot migration history is not a valid prefix/);
-  assert.equal(state(), before);
-  assert.equal(history(), changed);
-});
+    sql("ALTER TABLE inventory.checkout_orders ADD CONSTRAINT synthetic_write_failure CHECK (false)");
+    assert.throws(() => sql(`${shopper} ${submit()}`), /synthetic_write_failure/);
+    assert.deepEqual([stock(), orders(), holds()], [held, "", "pilot-cedar|f"]);
+    sql("ALTER TABLE inventory.checkout_orders DROP CONSTRAINT synthetic_write_failure");
+    assert.equal(sql(`${shopper} ${reserve("pilot-cedar", 1, originalHold)}`), "reserved");
+
+    // Hold the first transaction open until PostgreSQL reports that the second
+    // is blocked by it, then check which result the waiter gets after commit.
+    async function ordered(first, second, firstResult, secondResult) {
+      const args = ["-qXAtw", "-v", "ON_ERROR_STOP=1", "-h", host, "-p", port, "-U", admin, "-d", db];
+      const holder = spawn(exe("psql"), args, { env, timeout: 15_000, stdio: ["pipe", "pipe", "inherit"] });
+      const closed = once(holder, "close");
+      const lines = createInterface({ input: holder.stdout })[Symbol.asyncIterator]();
+      try {
+        holder.stdin.write(`${shopper} SELECT pg_backend_pid(); BEGIN ISOLATION LEVEL READ COMMITTED; ${first};\n`);
+        const blockerPid = (await lines.next()).value;
+        assert.match(blockerPid, /^\d+$/);
+        assert.equal((await lines.next()).value, firstResult);
+        const waiter = runAsync(exe("psql"), [...args, "-c", `${shopper}
+          SET application_name = 'checkout-test-waiter';
+          BEGIN ISOLATION LEVEL READ COMMITTED; ${second}; COMMIT`], { env, timeout: 10_000 });
+        const commit = async () => {
+          for (let attempt = 0; attempt < 30; attempt++) {
+            if (sql(`SELECT EXISTS (SELECT FROM pg_stat_activity
+              WHERE application_name = 'checkout-test-waiter' AND ${blockerPid} = ANY(pg_blocking_pids(pid)))`) === "t") {
+              holder.stdin.end("COMMIT;\n");
+              return;
+            }
+            await delay(100);
+          }
+          assert.fail("The second checkout operation did not wait on the first");
+        };
+        const [reply] = await Promise.all([waiter, commit()]);
+        assert.equal(reply.stdout.trim(), secondResult);
+        assert.deepEqual(await closed, [0, null]);
+      } finally {
+        holder.stdin.destroy();
+        if (holder.exitCode === null && holder.signalCode === null) holder.kill();
+        await closed;
+      }
+    }
+
+    await ordered(submit(), reserve(), "submitted", "conflict");
+    await ordered(submit(), submit(), "submitted", "submitted");
+    assert.equal(sql(`${shopper} ${reserve()}`), "conflict");
+    assert.equal(sql(`${shopper} ${reserve("pilot-cedar", 1, originalHold)}`), "released");
+    assert.equal(sql(`${shopper} ${reserve("pilot-cedar", 0)}`), "stale");
+    assert.equal(orders(), `${buyer}|pilot-cedar|${key}|1|[{"slug": "pilot-cedar-cup", "quantity": 2, "productId": "pilot-cedar-cup"}]`);
+    assert.equal(stock(), "pilot-cedar|7|0|0|4\npilot-dune|13|0|0|1");
+    assert.equal(holds(), "pilot-cedar|t");
+    assert.equal(sql("SELECT count(*) FROM souqak.orders"), "0");
+    assert.equal(sql(`${shopper} ${submit("pilot-cedar", 2)}`), "conflict");
+    assert.equal(sql(`${shopper} ${submit("pilot-cedar", 1, "00000000-0000-4000-8000-000000000003")}`), "conflict");
+    assert.equal(sql(`${shopper} SELECT souqak.release_basket_stock(
+      '${buyer}', 'pilot-cedar', '00000000-0000-4000-8000-000000000001')`), "released");
+    assert.equal(stock(), "pilot-cedar|7|0|0|4\npilot-dune|13|0|0|1");
+
+    const snapshot = [stock(), orders(), holds()];
+    await stopServer();
+    await startServer();
+    assert.equal(sql(`${shopper} ${submit()}`), "submitted");
+    assert.deepEqual([stock(), orders(), holds()], snapshot);
+
+    sql(`INSERT INTO inventory.basket_stock_entitlements
+      VALUES ('${buyer}', 'pilot-dune', 'shopper.checkout.submit'),
+             ('${buyer}', 'pilot-dune', 'shopper.stock.reserve')`);
+    assert.equal(sql(`${shopper} ${submit("pilot-dune")}`), "unavailable");
+    await ordered(reserve("pilot-dune", 1, key), submit("pilot-dune"), "reserved", "submitted");
+    assert.equal(sql(`${shopper} ${reserve("pilot-dune")}`), "conflict");
+    assert.equal(stock(), "pilot-cedar|7|0|0|4\npilot-dune|11|0|0|3");
+    assert.equal(orders().split("\n").length, 2);
+    assert.equal(orders().split("\n")[0], snapshot[1]);
+  });
+
+  await checkRejectedHistory(runner, state);
+}
+
+for (const [name, prefix] of [
+  ["isolated PostgreSQL 17 bootstrap and merchant boundaries (15 to 16 to 17)", 15],
+  ["publication composition: fresh 19", 0],
+  ["publication composition: 16 to 19", 16],
+  ["publication composition: publication-first 17 to 19", 17],
+]) {
+  test(name, { timeout: 240_000 }, t => testNativePilot(t, prefix));
+}

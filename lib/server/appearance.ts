@@ -50,6 +50,10 @@ const headings: Record<Store, Layout["heading"]> = {
   market: { ar: "اختيارات طازجة كل يوم", en: "Fresh finds for every day" },
 };
 
+export function appearanceSource(store: Store): Storefront {
+  return shops[store];
+}
+
 type Permission = "read" | "save" | "publish" | "restore";
 type Version = { number: number; layout: Layout };
 type RecordState = {
@@ -165,7 +169,7 @@ function object(value: unknown): value is Record<string, unknown> {
   );
 }
 
-function shape(
+export function shape(
   value: unknown,
   keys: readonly string[],
 ): value is Record<string, unknown> {
@@ -186,7 +190,7 @@ function heading(value: unknown) {
   return value.trim() || null;
 }
 
-function validateLayout(value: unknown, store: Store): Layout | null {
+export function validateLayout(value: unknown, store: Store): Layout | null {
   if (
     !shape(value, ["theme", "heading", "sections", "products"]) ||
     !includes(themes, value.theme) ||
@@ -229,7 +233,7 @@ function validateLayout(value: unknown, store: Store): Layout | null {
   };
 }
 
-async function readCommand(request: Request): Promise<unknown> {
+export async function readCommand(request: Request): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decoder = new TextDecoder("utf-8", { fatal: true });

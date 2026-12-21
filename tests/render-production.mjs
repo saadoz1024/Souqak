@@ -70,7 +70,7 @@ try {
   const chunk = page.text.match(/src="(\/_next\/static\/[^"]+\.js[^"]*)"/)?.[1];
   assert.ok(chunk, "Expected a compiled client asset");
   for (const path of ["/", "/vendor", "/?product=cup", "/search?q=cup", session, dashboard,
-    catalog, "/design/cup.webp", chunk, "/health", "/missing"]) {
+    catalog, "/terms", "/privacy", "/returns", "/about", "/design/cup.webp", chunk, "/health", "/missing"]) {
     await send(path, 401, { auth: false });
   }
   await send(chunk, 200);

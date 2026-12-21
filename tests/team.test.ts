@@ -3,13 +3,39 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { createAuth } from "../lib/server/auth.ts";
 import { createActorResolver } from "../lib/server/actor.ts";
-import { createTeam } from "../lib/server/team.ts";
+import { createTeam, teamEngine } from "../lib/server/team.ts";
 
 const metrics = { action: "investor.metrics.read" };
 const order = { action: "supplier.order.read", id: "item" };
 const basic = { permissions: [metrics.action], manage: false, owner: false };
 const manager = { ...basic, manage: true };
 const owner = { ...manager, owner: true, permissions: [metrics.action, order.action] };
+
+test("scoped issuance requires its own permission and cannot outlive that permission", () => {
+  const issuer = randomUUID(), recipient = randomUUID(), steward = randomUUID(), unscoped = randomUUID();
+  const auth = { resolve: (accountId: string) => ({ accountId, expiresAt: 2 }) };
+  const scoped = { ...manager, permissions: [...manager.permissions, "vendor.team.invite"] };
+  let proof = "";
+  const { team } = teamEngine(auth, "shop", [
+    { ...scoped, userId: issuer, merchantId: "shop" },
+    { ...scoped, owner: true, userId: steward, merchantId: "shop" },
+    { ...manager, userId: unscoped, merchantId: "shop" },
+  ], () => 1, (_account, code) => { proof = code; return true; });
+
+  assert.equal(team.issueInvitation(unscoped, recipient, basic), false);
+  assert.equal(team.issueInvitation(issuer, recipient, { ...basic, permissions: [order.action] }), false);
+  assert.ok(team.issueInvitation(issuer, recipient, basic));
+  assert.equal(team.issueInvitation(steward, recipient, basic), false);
+  assert.equal(team.invite(steward, recipient, basic), false);
+  const revoked = proof;
+  assert.ok(team.change(steward, issuer, manager));
+  assert.ok(team.change(steward, issuer, scoped));
+  assert.equal(team.accept(recipient, revoked), false);
+  assert.ok(team.issueInvitation(issuer, recipient, basic));
+  assert.equal(team.accept(issuer, proof), false);
+  assert.ok(team.accept(recipient, proof));
+  assert.equal(team.accept(recipient, proof), false);
+});
 
 function setup() {
   let now = 1;
