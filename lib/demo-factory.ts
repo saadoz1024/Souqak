@@ -40,6 +40,12 @@ export const factoryTabs: DemoTab[] = [
           en: "The weave and single-colour print are specified and ready for pricing.",
         },
         quantity: 420,
+        factorySpecifications: {
+          sizes: "20 × 25 cm",
+          color: { ar: "بيج", en: "Beige" },
+          fabric: { ar: "قماش قطني منسوج", en: "Woven cotton" },
+          print: { ar: "طباعة بلون واحد", en: "Single-colour print" },
+        },
       },
       {
         id: "request-box", status: "completed", date: "2026-12-08",

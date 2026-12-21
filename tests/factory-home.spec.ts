@@ -5,6 +5,57 @@ async function visit(page: Page, tab = "home") {
   await expect(page.getByTestId("factory-home")).toBeVisible();
 }
 
+for (const lang of ["ar", "en"] as const) {
+  test(`factory opens the selected request specifications from Overview · ${lang}`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", message => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+    const capture = async (screen: string) => {
+      if (process.env.SOUQAK_FACTORY_SCREENSHOTS) {
+        await page.screenshot({ path: info.outputPath(`${screen}-${lang}.png`) });
+      }
+    };
+    const direction = lang === "ar" ? "rtl" : "ltr";
+    await visit(page);
+    if (lang === "en") await page.getByTestId("language").click();
+    const home = page.getByTestId("factory-home");
+    await expect(home).toHaveCSS("direction", direction);
+    await capture("overview");
+
+    const requests = lang === "ar" ? "طلبات التصنيع" : "Manufacturing requests";
+    await home.getByTestId("factory-quick").getByRole("button", { name: requests }).press("Enter");
+    await expect(home.getByRole("heading", { level: 1 })).toHaveText(requests);
+    await capture("requests");
+    const bags = home.getByTestId("row-request-bags");
+    await bags.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveCSS("direction", direction);
+    await expect(dialog.getByTestId("drawer-close")).toBeFocused();
+    const specs = dialog.locator("section");
+    await expect(specs.locator("dt")).toHaveCount(5);
+    await expect(specs.getByText(lang === "ar" ? "قماش قطني منسوج" : "Woven cotton")).toBeVisible();
+    await expect(specs.locator("time")).toHaveAttribute("datetime", "2026-12-10");
+    expect(await page.evaluate(() => {
+      const panel = document.querySelector("dialog");
+      return document.documentElement.scrollWidth <= innerWidth && panel?.scrollWidth === panel?.clientWidth;
+    })).toBe(true);
+    await capture("specifications");
+    await page.keyboard.press("Escape");
+    await expect(bags).toBeFocused();
+
+    await home.getByTestId("row-r1").press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("section")).toHaveCount(0);
+    await expect(dialog.locator('a[href="/factory"]')).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await expect(home.getByTestId("factory-quick")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const width of [390, 1366]) {
   for (const lang of ["ar", "en"] as const) {
     test(`factory overview, drill-down and search · ${lang} · ${width}`, async ({ page }) => {

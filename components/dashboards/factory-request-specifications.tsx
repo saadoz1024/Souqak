@@ -1,14 +1,7 @@
 import type { DemoItem, DemoText } from "../../lib/demo-contract";
 import styles from "./factory-request-specifications.module.css";
 
-export type FactoryRequestSpecificationSelection = Pick<DemoItem, "id" | "date"> & {
-  specifications: Readonly<{
-    sizes: string;
-    color: DemoText;
-    fabric: DemoText;
-    print: DemoText;
-  }>;
-};
+type FactoryRequestSpecificationSelection = Pick<DemoItem, "date"> & Required<Pick<DemoItem, "factorySpecifications">>;
 
 const copy = {
   ar: {
@@ -33,7 +26,7 @@ export default function FactoryRequestSpecifications({ selection, lang }: {
   selection: FactoryRequestSpecificationSelection;
   lang: keyof DemoText;
 }) {
-  const { specifications, date } = selection;
+  const { factorySpecifications: specifications, date } = selection;
   const text = copy[lang];
   const dateLabel = new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", {
     calendar: "gregory",

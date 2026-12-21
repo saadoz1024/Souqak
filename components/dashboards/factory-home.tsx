@@ -1,15 +1,21 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowDownUp, ArrowUpLeft, Bell, Boxes, CalendarDays, ChevronLeft, CircleCheck,
+  ArrowDownUp, ArrowUpLeft, Bell, Boxes, ChevronLeft, CircleCheck,
   ClipboardList, Clock3, FileText, Search, X,
 } from "lucide-react";
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
+import {
+  FactoryOverviewPresentation, FactoryOverviewQuickAction, FactoryOverviewQuickActions,
+  FactoryPresentationHeading, FactoryPresentationMetric,
+} from "./factory-overview-presentation";
 import { factoryRequestPage, requestPageSizes } from "./factory-pagination";
+import FactoryRequestSpecifications from "./factory-request-specifications";
+import { FactoryRequestsPaginationLayout, FactoryRequestsPresentation } from "./factory-requests-presentation";
 import styles from "./factory-home.module.css";
 
 type Lang = DashboardHomeProps["lang"];
@@ -139,6 +145,7 @@ function RecordDetail({ item, tab, lang, close }: {
 }) {
   const ar = lang === "ar";
   const known = tab.id === "requests" && item.id === "r1";
+  const specifications = tab.id === "requests" ? item.factorySpecifications : undefined;
   return (
     <Drawer lang={lang} onClose={close} title={item.title[lang]}>
       <div className={styles.detail}>
@@ -149,7 +156,7 @@ function RecordDetail({ item, tab, lang, close }: {
         <p>{item.detail[lang]}</p>
         <dl>
           <div><dt>{ar ? "المرجع" : "Reference"}</dt><dd><bdi dir="ltr">{item.id}</bdi></dd></div>
-          <div><dt>{ar ? "التاريخ" : "Date"}</dt><dd>{dateLabel(item.date, lang)}</dd></div>
+          {!specifications && <div><dt>{ar ? "التاريخ" : "Date"}</dt><dd>{dateLabel(item.date, lang)}</dd></div>}
           {item.quantity !== undefined && (
             <div><dt>{ar ? "الكمية" : "Quantity"}</dt><dd>{amount(item.quantity, "count", lang)}</dd></div>
           )}
@@ -162,6 +169,9 @@ function RecordDetail({ item, tab, lang, close }: {
             {ar ? "التحقق من حالة الطلب وصلاحية المرفق" : "Check request status and attachment access"}
             <ArrowUpLeft size={18} aria-hidden="true" />
           </a>
+        )}
+        {specifications && (
+          <FactoryRequestSpecifications selection={{ date: item.date, factorySpecifications: specifications }} lang={lang} />
         )}
         <p className={styles.subtle}>{ar ? "بيانات تجريبية للقراءة فقط." : "Read-only sample data."}</p>
       </div>
@@ -196,11 +206,11 @@ function RequestPagination({ pagination, lang }: {
   }
 
   return (
-    <footer className={styles.pagination}>
-      <p role="status" aria-atomic="true">
+    <FactoryRequestsPaginationLayout className={styles.pagination}
+      count={<p role="status" aria-atomic="true">
         {ar ? `عرض ${first}–${last} من ${total}` : `Showing ${first}–${last} of ${total}`}
-      </p>
-      <nav aria-label={ar ? "صفحات طلبات التصنيع" : "Manufacturing request pages"}>
+      </p>}
+      navigation={<nav aria-label={ar ? "صفحات طلبات التصنيع" : "Manufacturing request pages"}>
         <button type="button" aria-disabled={page === 1} onClick={() => go(page - 1)}>
           {ar ? "السابق" : "Previous"}
         </button>
@@ -216,8 +226,8 @@ function RequestPagination({ pagination, lang }: {
         <button type="button" aria-disabled={page === pageCount} onClick={() => go(page + 1)}>
           {ar ? "التالي" : "Next"}
         </button>
-      </nav>
-      <label>
+      </nav>}
+      pageSize={<label>
         {ar ? "طلبات لكل صفحة" : "Requests per page"}
         <select value={size} onChange={event => {
           const value = event.currentTarget.value;
@@ -225,14 +235,15 @@ function RequestPagination({ pagination, lang }: {
         }}>
           {requestPageSizes.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
-      </label>
-    </footer>
+      </label>}
+    />
   );
 }
 
-function RecordList({ tab, lang, status, onTab, preview = false, requestParams }: {
+function RecordList({ tab, lang, status, onTab, preview = false, requestParams, heading }: {
   tab: DemoTab; lang: Lang; status: string; onTab: Navigate; preview?: boolean;
   requestParams?: Pick<URLSearchParams, "get">;
+  heading?: ReactNode;
 }) {
   const ar = lang === "ar";
   const [query, setQuery] = useState("");
@@ -276,7 +287,32 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams }
     search.current?.focus();
   }
 
-  return (
+  const searchField = !preview && (
+    <label className={styles.search}>
+      <Search size={19} aria-hidden="true" />
+      <input type="search" ref={search} value={query} onChange={event => {
+        setQuery(event.currentTarget.value);
+        if (requestParams) updateRequestList({ page: "" }, true);
+      }}
+        aria-label={ar ? "البحث في النتائج" : "Search results"}
+        placeholder={ar ? "ابحث بالمرجع أو الاسم أو الوصف" : "Search by reference, name or description"} />
+    </label>
+  );
+  const filters = !preview && (
+    <div className={styles.chips} role="group" aria-label={ar ? "الحالة" : "Status"}>
+      <button aria-pressed={!filter} onClick={() => changeStatus()}>{ar ? "الكل" : "All"}</button>
+      {statuses.map(value => (
+        <button key={value} data-filter={value} aria-pressed={filter === value}
+          onClick={() => changeStatus(value)}>{statusLabel(value, lang)}</button>
+      ))}
+      {(filter || query || oldest) && (
+        <button className={styles.reset} data-testid="factory-reset" onClick={reset}>
+          <X size={16} aria-hidden="true" />{ar ? "مسح الفلاتر" : "Clear filters"}
+        </button>
+      )}
+    </div>
+  );
+  const results = (
     <section className={styles.card} aria-label={tab.label[lang]}>
       <div className={styles.bar}>
         {preview ? <h2>{tab.id === "requests" ? (ar ? "أحدث طلبات التصنيع" : "Recent requests") : tab.label[lang]}</h2>
@@ -295,29 +331,10 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams }
           </button>
         )}
       </div>
-      {!preview && (
+      {!preview && !heading && (
         <div className={styles.filters}>
-          <label className={styles.search}>
-            <Search size={19} aria-hidden="true" />
-            <input type="search" ref={search} value={query} onChange={event => {
-              setQuery(event.currentTarget.value);
-              if (requestParams) updateRequestList({ page: "" }, true);
-            }}
-              aria-label={ar ? "البحث في النتائج" : "Search results"}
-              placeholder={ar ? "ابحث بالمرجع أو الاسم أو الوصف" : "Search by reference, name or description"} />
-          </label>
-          <div className={styles.chips} role="group" aria-label={ar ? "الحالة" : "Status"}>
-            <button aria-pressed={!filter} onClick={() => changeStatus()}>{ar ? "الكل" : "All"}</button>
-            {statuses.map(value => (
-              <button key={value} data-filter={value} aria-pressed={filter === value}
-                onClick={() => changeStatus(value)}>{statusLabel(value, lang)}</button>
-            ))}
-            {(filter || query || oldest) && (
-              <button className={styles.reset} data-testid="factory-reset" onClick={reset}>
-                <X size={16} aria-hidden="true" />{ar ? "مسح الفلاتر" : "Clear filters"}
-              </button>
-            )}
-          </div>
+          {searchField}
+          {filters}
         </div>
       )}
       {visible.length === 0 ? (
@@ -363,9 +380,15 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams }
           </tbody>
         </table>
       )}
-      {pagination && <RequestPagination pagination={pagination} lang={lang} />}
       {current && <RecordDetail tab={tab} item={current} lang={lang} close={() => setSelected(null)} />}
     </section>
+  );
+  if (!heading) return results;
+  return (
+    <FactoryRequestsPresentation lang={lang} heading={heading} search={searchField} filters={filters}
+      pagination={pagination && <RequestPagination pagination={pagination} lang={lang} />}>
+      {results}
+    </FactoryRequestsPresentation>
   );
 }
 
@@ -382,62 +405,40 @@ export default function FactoryHome({ lang, data, tab, status, onTab }: Dashboar
   const list = (section: DemoTab) => (
     <RecordList key={section.id} tab={section} lang={lang} onTab={onTab} status="" preview />
   );
+  const heading = <FactoryPresentationHeading title={title ?? (ar ? "القسم غير متاح" : "Section unavailable")}
+    description={<>{ar ? "بيانات توضيحية · حتى" : "Illustrative data · As of"} {dateLabel(data.asOf, lang)}</>} />;
+  const isRequests = current?.id === "requests";
 
   return (
     <div className={styles.home} data-testid="factory-home" dir={ar ? "rtl" : "ltr"} lang={lang}>
-      <div className={styles.heading}>
-        <h1>{title ?? (ar ? "القسم غير متاح" : "Section unavailable")}</h1>
-        <span className={styles.asOf}>
-          <CalendarDays size={16} aria-hidden="true" />
-          {ar ? "بيانات توضيحية · حتى" : "Illustrative data · As of"} {dateLabel(data.asOf, lang)}
-        </span>
-      </div>
+      {!home && !isRequests && heading}
       {home ? (
-        <>
-          {data.kpis.length > 0 && (
-            <div className={styles.metrics}>
-              {data.kpis.map(kpi => {
-                const Icon = kpiIcon(kpi);
-                return (
-                  <button key={kpi.id} data-testid={`kpi-${kpi.id}`} data-tab={kpi.tab} data-status={kpi.status}
-                    onClick={() => onTab(kpi.tab, kpi.status)}>
-                    <Icon size={21} aria-hidden="true" />
-                    <span>{kpi.label[lang]}</span>
-                    <strong>{amount(kpi.value, kpi.unit, lang)}</strong>
-                  </button>
-                );
+        <FactoryOverviewPresentation lang={lang} heading={heading}
+          metrics={data.kpis.length > 0 && data.kpis.map(kpi => {
+            const Icon = kpiIcon(kpi);
+            return <FactoryPresentationMetric key={kpi.id} id={kpi.id} tab={kpi.tab} status={kpi.status}
+              label={kpi.label[lang]} value={amount(kpi.value, kpi.unit, lang)} icon={<Icon size={21} />}
+              onClick={() => onTab(kpi.tab, kpi.status)} />;
+          })}
+          quickActions={shortcuts.length > 0 && (
+            <FactoryOverviewQuickActions title={ar ? "إجراءات سريعة" : "Quick actions"}>
+              {shortcuts.map(section => {
+                const Icon = tabIcon(section.id);
+                return <FactoryOverviewQuickAction key={section.id} label={section.label[lang]}
+                  icon={<Icon size={21} />} onClick={() => onTab(section.id)} />;
               })}
-            </div>
+            </FactoryOverviewQuickActions>
           )}
-          {shortcuts.length > 0 && (
-            <section className={styles.card} data-testid="factory-quick">
-              <h2 className={styles.quickTitle}>{ar ? "إجراءات سريعة" : "Quick actions"}</h2>
-              <div className={styles.quick}>
-                {shortcuts.map(section => {
-                  const Icon = tabIcon(section.id);
-                  return (
-                    <button key={section.id} onClick={() => onTab(section.id)}>
-                      <Icon size={21} aria-hidden="true" />
-                      <span>{section.label[lang]}</span>
-                      <ChevronLeft size={16} aria-hidden="true" />
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-          {requests && list(requests)}
-          <div className={notifications ? styles.analysis : undefined}>
-            <ActivityChart series={data.series} lang={lang} />
-            {notifications && list(notifications)}
-          </div>
-          <div className={styles.pair}>
+          recentRequests={requests && list(requests)}
+          dailyRequests={<ActivityChart series={data.series} lang={lang} />}
+          notifications={notifications && list(notifications)}
+          productAndQuotePreviews={<div className={styles.pair}>
             {shortcuts.filter(section => section.id === "products" || section.id === "quotes").map(list)}
-          </div>
-        </>
+          </div>}
+        />
       ) : current ? (
         <RecordList key={current.id + ":" + data.period} tab={current} lang={lang} status={status} onTab={onTab}
-          requestParams={current.id === "requests" ? params : undefined} />
+          requestParams={isRequests ? params : undefined} heading={isRequests ? heading : undefined} />
       ) : (
         <button className={styles.link} onClick={() => onTab("home")}>{ar ? "العودة إلى اللوحة" : "Back to dashboard"}</button>
       )}

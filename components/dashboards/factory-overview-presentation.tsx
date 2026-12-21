@@ -4,7 +4,7 @@ import styles from "./factory-overview-presentation.module.css";
 
 export function FactoryPresentationHeading({ title, description }: {
   title: string;
-  description?: string;
+  description?: ReactNode;
 }) {
   return (
     <div className={styles.heading}>
@@ -14,19 +14,24 @@ export function FactoryPresentationHeading({ title, description }: {
   );
 }
 
-export function FactoryPresentationMetric({ label, value, icon }: {
+export function FactoryPresentationMetric({ label, value, icon, id, tab, status, onClick }: {
   label: string;
   value: ReactNode;
   icon?: ReactNode;
+  id: string;
+  tab: string;
+  status?: string;
+  onClick: () => void;
 }) {
   return (
-    <div className={styles.metric}>
+    <button type="button" className={styles.metric} data-testid={`kpi-${id}`}
+      data-tab={tab} data-status={status} onClick={onClick}>
       {icon && <span className={styles.icon} aria-hidden="true">{icon}</span>}
-      <dl>
-        <dt>{label}</dt>
-        <dd>{value}</dd>
-      </dl>
-    </div>
+      <span className={styles.metricText}>
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </span>
+    </button>
   );
 }
 
@@ -35,13 +40,13 @@ type OverviewPresentationProps = Pick<DashboardHomeProps, "lang"> & {
   metrics?: ReactNode;
   quickActions?: ReactNode;
   recentRequests?: ReactNode;
-  rankedProducts?: ReactNode;
+  productAndQuotePreviews?: ReactNode;
   notifications?: ReactNode;
-  revenue?: ReactNode;
+  dailyRequests?: ReactNode;
 };
 
 export function FactoryOverviewPresentation({
-  lang, heading, metrics, quickActions, recentRequests, rankedProducts, notifications, revenue,
+  lang, heading, metrics, quickActions, recentRequests, productAndQuotePreviews, notifications, dailyRequests,
 }: OverviewPresentationProps) {
   return (
     <div className={styles.overview} dir={lang === "ar" ? "rtl" : "ltr"} lang={lang}>
@@ -50,13 +55,13 @@ export function FactoryOverviewPresentation({
         {metrics && <div className={styles.metrics}>{metrics}</div>}
         {quickActions}
         {recentRequests}
-        {rankedProducts}
-        {(notifications || revenue) && (
+        {(notifications || dailyRequests) && (
           <div className={styles.activity}>
+            {dailyRequests}
             {notifications}
-            {revenue}
           </div>
         )}
+        {productAndQuotePreviews}
       </div>
     </div>
   );
@@ -67,7 +72,7 @@ export function FactoryOverviewQuickActions({ title, children }: {
   children: ReactNode;
 }) {
   return (
-    <section className={styles.quickActions} aria-label={title}>
+    <section className={styles.quickActions} aria-label={title} data-testid="factory-quick">
       <h2>{title}</h2>
       <div className={styles.quickGrid}>{children}</div>
     </section>

@@ -36,13 +36,14 @@ export function FactoryRequestsPresentation({
   );
 }
 
-export function FactoryRequestsPaginationLayout({ count, navigation, pageSize }: {
+export function FactoryRequestsPaginationLayout({ count, navigation, pageSize, className }: {
   count: ReactNode;
   navigation: ReactNode;
   pageSize: ReactNode;
+  className: string;
 }) {
   return (
-    <footer className={styles.pagination}>
+    <footer className={`${styles.pagination} ${className}`}>
       <div>{count}</div>
       <div>{navigation}</div>
       <div className={styles.pageSize}>{pageSize}</div>

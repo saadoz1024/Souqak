@@ -20,11 +20,15 @@ function areaOf(action: unknown): DemoArea | null {
 }
 
 function project(item: DemoItem, published: boolean): DemoItem {
+  const specs = item.factorySpecifications;
   return {
     id: item.id, title: text(item.title), detail: text(item.detail), date: item.date,
     status: item.id === "p1" && published ? "published" : item.status,
     ...(item.quantity !== undefined && { quantity: item.quantity }),
     ...(item.amountHalalas !== undefined && { amountHalalas: item.amountHalalas }),
+    ...(specs && { factorySpecifications: {
+      sizes: specs.sizes, color: text(specs.color), fabric: text(specs.fabric), print: text(specs.print),
+    } }),
   };
 }
 

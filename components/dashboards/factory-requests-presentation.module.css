@@ -42,9 +42,8 @@
 }
 
 .filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 164px));
-  gap: 16px;
+  flex: 2 1 365px;
+  min-inline-size: 0;
 }
 
 .results {
@@ -75,8 +74,4 @@
 
 @container (max-width: 580px) {
   .toolbar { padding: 16px; }
-  .filters {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
-    inline-size: 100%;
-  }
 }
