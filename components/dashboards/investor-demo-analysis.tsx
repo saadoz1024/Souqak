@@ -215,6 +215,7 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
   const period = watchlist?.data.period ?? demoPeriod;
   const setPeriod = watchlist?.setPeriod ?? setDemoPeriod;
   const tableId = useId();
+  const coverageId = useId();
   const days = periods[period].days;
   const orderSets = [irisOrders, dewOrders].map(orders => orders.filter(order => order.daysAgo < days));
   const visibleStores = watchlist?.data.items.slice(0, 2);
@@ -224,6 +225,7 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
   const cells = visibleStores ? visibleStores.map(store => comparisonTotals(store, lang))
     : orderSets.map(orders => totals(orders, lang));
   const ar = lang === "ar";
+  const explainCoverage = visibleStores?.some(store => !store.available || store.orderCount === 0);
 
   return <div className={`${comparison.comparison} ${styles.screen}`} dir={ar ? "rtl" : "ltr"} lang={lang}>
     <header className={styles.between}>
@@ -247,15 +249,22 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
       <p className={styles.caption}>{watchlist ? <ReportingWindow data={watchlist.data} lang={lang} />
         : <><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></>}</p>
       {rows.length === 0 ? <p role="status">{ar ? "لا توجد متاجر للمقارنة." : "No stores to compare."}</p>
-        : <table className={comparison.table} aria-labelledby={tableId}>
+        : <table className={`${comparison.table} ${styles.comparisonTable}`} aria-labelledby={tableId}
+          aria-describedby={explainCoverage ? coverageId : undefined}>
         <thead><tr><th scope="col">{ar ? "المؤشر" : "Metric"}</th>
           {rows.map(store => <th scope="col" key={store.id}>{store.name[lang]}</th>)}
         </tr></thead>
-        <tbody>{metricLabels.map((label, index) => <tr key={label.en}>
-          <th scope="row">{label[lang]}</th>
-          {rows.map((store, column) => <td key={store.id}><bdi>{cells[column][index]}</bdi></td>)}
+        <tbody>{[2, 0, 1, 3].map(index => <tr key={metricLabels[index].en}>
+          <th scope="row">{metricLabels[index][lang]}</th>
+          {rows.map((store, column) => <td key={store.id}
+            className={visibleStores?.[column]?.available === false ? styles.missingMetric : undefined}>
+            <bdi>{cells[column][index]}</bdi>
+          </td>)}
         </tr>)}</tbody>
       </table>}
+      {explainCoverage && <p className={styles.caption} id={coverageId}>{ar
+        ? "صفر طلبات يعني أن البيانات تغطي الفترة ولم يُسجّل أي طلب. «غير متاح» يعني أن بيانات الفترة غير مكتملة."
+        : "Zero orders means the data covers the period and records no orders. “Unavailable” means the data for the period is incomplete."}</p>}
       <p className={comparison.note}>{ar ? "اليوم النشط هو يوم سُجّل فيه طلب واحد على الأقل." :
         "An active day has at least one order."}</p>
     </section>
