@@ -21,6 +21,7 @@ for (const lang of ["ar", "en"]) {
       if (!ar) await page.getByTestId("language").click();
 
       const input = page.getByTestId("search");
+      const results = page.getByRole("main");
       const trigger = page.getByRole("button", { name: label, exact: true });
       const panel = page.getByRole("region", { name: label });
       const suggestions = page.getByRole("listbox", {
@@ -39,6 +40,8 @@ for (const lang of ["ar", "en"]) {
 
       await input.fill("Apple Watch");
       await input.press("Enter");
+      // The URL and old results can be visible before the search form remounts.
+      await expect(results).toBeFocused();
       await expect(page.locator("#item-watch")).toBeVisible();
       const scoped = new URL(page.url());
       expect(Object.fromEntries(scoped.searchParams)).toEqual({
@@ -52,6 +55,7 @@ for (const lang of ["ar", "en"]) {
       await expect(page).toHaveURL(
         (url) => url.searchParams.get("q") === "second synthetic search",
       );
+      await expect(results).toBeFocused();
       const secondSearch = page.url();
       await input.fill("synthetic draft");
       await trigger.press("Enter");
@@ -87,6 +91,7 @@ for (const lang of ["ar", "en"]) {
       await expect(previous).toBeFocused();
       await previous.press("Enter");
       await expect(page).toHaveURL(scoped.href);
+      await expect(results).toBeFocused();
       await expect(input).toHaveValue("Apple Watch");
       await expect(panel).toBeHidden();
 
@@ -127,6 +132,7 @@ for (const lang of ["ar", "en"]) {
       await expect(page).toHaveURL(
         (url) => url.searchParams.get("q") === "another synthetic search",
       );
+      await expect(results).toBeFocused();
       await page.reload();
       await trigger.click();
       await expect(panel.getByText(empty)).toBeVisible();
