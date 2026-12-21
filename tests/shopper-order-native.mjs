@@ -10,7 +10,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
-import { resolveLocalShopperCustomer } from "../lib/customer-test/http.ts";
+import { resolveLocalShopperOrderCustomer } from "../lib/customer-test/http.ts";
 import { startLocalShopperOrdersHttp } from "../lib/server/local-shopper-orders-http.ts";
 import { bindPostgresShopperOrderHandlers } from "../lib/server/shopper-order-handlers.ts";
 import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
@@ -22,6 +22,7 @@ const ordersPath = "/api/local-shopper/orders";
 function fixtureBrowser(port) {
   const cookies = new Map();
   let csrf;
+  const password = randomBytes(24).toString("hex");
   const cookie = () => Array.from(cookies, ([name, value]) => name + "=" + value).join("; ");
   async function request(path, form, headers = {}) {
     const body = form && new URLSearchParams({ csrf, ...form }).toString();
@@ -67,25 +68,31 @@ function fixtureBrowser(port) {
     assert.equal(response.headers.location, "/customer/test");
     return open();
   }
+  function orderIdentity() {
+    const identity = resolveLocalShopperOrderCustomer(new Request(j1Origin + ordersPath, {
+      headers: { host: j1Host, cookie: cookie(), referer: j1Origin + "/local-shopper/orders" },
+    }));
+    assert.ok(identity);
+    return identity;
+  }
   async function signIn() {
     assert.match(await open(), /data-testid="customer-test-welcome"/);
     const email = /value="([^"]+@customer-test\.invalid)"/.exec(await act("choose-customer"))?.[1];
     assert.ok(email);
-    const password = randomBytes(24).toString("hex");
     await act("register", { email, password });
     const proof = /data-testid="customer-test-inbox-code">([a-f0-9]{64})</.exec(await act("open-inbox"))?.[1];
     assert.ok(proof);
     await act("confirm", { code: proof });
     await act("open-sign-in");
     await act("sign-in", { email, password });
-    const identity = resolveLocalShopperCustomer(new Request(j1Origin + ordersPath, {
-      headers: { host: j1Host, cookie: cookie(), referer: j1Origin + "/local-shopper/orders" },
-    }));
-    assert.ok(identity);
-    return identity;
+    return orderIdentity();
   }
   return {
     act, request, signIn,
+    async signInAgain() {
+      await act("sign-in", { password });
+      return orderIdentity();
+    },
     read: (suffix = "", headers = {}) => request(ordersPath + suffix, undefined, {
       referer: j1Origin + "/local-shopper/orders" + suffix, ...headers,
     }),
@@ -322,7 +329,7 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
   });
 
   await t.test("mounted J1 HTTP reads persisted history and status with dedicated shopper leases", async t => {
-    const environment = ["NODE_ENV", "CI", "SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"];
+    const environment = ["NODE_ENV", "CI", "CF_PAGES", "SOUQAK_LOCAL_CUSTOMER_TEST", "SOUQAK_LOCAL_SHOPPER"];
     const before = environment.map(key => [key, process.env[key]]);
     let server;
     t.after(async () => {
@@ -337,6 +344,7 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     });
     process.env.NODE_ENV = "test";
     delete process.env.CI;
+    delete process.env.CF_PAGES;
     process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
     delete process.env.SOUQAK_LOCAL_SHOPPER;
 
@@ -356,6 +364,15 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     const start = () => startLocalShopperOrdersHttp(deps, poolForShopper, { isolatedTestPort: true });
     await assert.rejects(start(), /disabled/);
     process.env.SOUQAK_LOCAL_SHOPPER = "1";
+    delete process.env.SOUQAK_LOCAL_CUSTOMER_TEST;
+    await assert.rejects(start(), /disabled/);
+    process.env.SOUQAK_LOCAL_CUSTOMER_TEST = "1";
+    process.env.CI = "true";
+    await assert.rejects(start(), /disabled/);
+    delete process.env.CI;
+    process.env.CF_PAGES = "1";
+    await assert.rejects(start(), /disabled/);
+    delete process.env.CF_PAGES;
     process.env.NODE_ENV = "production";
     await assert.rejects(start(), /disabled/);
     process.env.NODE_ENV = "test";
@@ -374,6 +391,9 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     const aIdentity = await a.signIn();
     const bIdentity = await b.signIn();
     assert.notEqual(aIdentity.accountId, bIdentity.accountId);
+    const profile = await a.request("/api/customer-test/profile");
+    assert.equal(profile.status, 200);
+    assert.deepEqual(Object.keys(JSON.parse(profile.body)), ["email"]);
     await expectJson(a.read(), 404, denied);
 
     async function provision(identity, role, orders) {
@@ -419,6 +439,11 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     const beforeDenials = leases;
     await expectJson(a.read("/j1-foreign"), 404, denied);
     await expectJson(b.read("/j1-own"), 404, denied);
+    const detailGrant = grants.get(aIdentity.accountId).find(grant => grant.parent.id === "j1-own");
+    const tenant = detailGrant.tenantId;
+    detailGrant.tenantId = "other-tenant";
+    await expectJson(a.read("/j1-own"), 404, denied);
+    detailGrant.tenantId = tenant;
     await expectJson(a.read("/j1-own", { referer: j1Origin + "/local-shopper/orders" }), 404, denied);
     await expectJson(a.read("", { "x-forwarded-host": j1Host }), 404, denied);
     await expectJson(a.request("/api/local-shopper/checkout-outcome/j1-own"), 404, denied);
@@ -429,7 +454,13 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     process.env.SOUQAK_LOCAL_SHOPPER = "1";
     await a.act("review-sign-out");
     await a.act("sign-out", { intent: "confirm" });
+    assert.equal((await a.request("/api/customer-test/profile")).status, 401);
     await expectJson(a.read(), 404, denied);
+    const renewed = await a.signInAgain();
+    assert.equal(renewed.accountId, aIdentity.accountId);
+    assert.notEqual(renewed.sessionGeneration, aIdentity.sessionGeneration);
+    await expectJson(a.read(), 404, denied);
+    await expectJson(a.read("/j1-own"), 404, denied);
     assert.equal(leases, beforeDenials);
   });
 });

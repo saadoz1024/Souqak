@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
-import { customerTest, resolveLocalShopperCustomer } from "../lib/customer-test/http.ts";
+import { customerTest, resolveLocalShopperOrderCustomer } from "../lib/customer-test/http.ts";
 import { useLocalCustomerTestEnvironment } from "./customer-test-environment.ts";
 
 const origin = "http://127.0.0.1:4372";
@@ -50,21 +50,21 @@ test("shopper session generation ends on password recovery and rotates on the ne
   await act("register", { email, password });
   await act("confirm", { code: proof(await act("open-inbox"), "inbox") });
   await act("open-sign-in");
-  assert.ok(resolveLocalShopperCustomer(shopper()) === null);
+  assert.ok(resolveLocalShopperOrderCustomer(shopper()) === null);
   await act("sign-in", { password });
 
   const signedIn = cookie();
-  const before = resolveLocalShopperCustomer(shopper());
+  const before = resolveLocalShopperOrderCustomer(shopper());
   assert.ok(before);
   for (const request of [
-    shopper(signedIn, "/api/local-shopper/cancellations"),
+    shopper(signedIn, "/api/local-shopper/checkout-outcome/a"),
     shopper(signedIn, "/api" + orders + "?all=1"),
     shopper(signedIn, "/api" + orders, origin + "/customer/test"),
     shopper(signedIn, "/api" + orders, origin + orders, "POST"),
-  ]) assert.ok(resolveLocalShopperCustomer(request) === null);
+  ]) assert.ok(resolveLocalShopperOrderCustomer(request) === null);
 
   delete process.env.SOUQAK_LOCAL_SHOPPER;
-  assert.ok(resolveLocalShopperCustomer(shopper()) === null);
+  assert.ok(resolveLocalShopperOrderCustomer(shopper()) === null);
   process.env.SOUQAK_LOCAL_SHOPPER = "1";
 
   await act("open-recovery");
@@ -72,13 +72,13 @@ test("shopper session generation ends on password recovery and rotates on the ne
   const code = proof(await act("open-recovery-inbox"), "recovery");
   const replacement = randomBytes(20).toString("hex");
   await act("reset-password", { code, password: replacement, confirmation: replacement });
-  assert.ok(resolveLocalShopperCustomer(shopper(signedIn)) === null);
+  assert.ok(resolveLocalShopperOrderCustomer(shopper(signedIn)) === null);
 
   await act("recovery-sign-in");
   await act("sign-in", { password: replacement });
-  const after = resolveLocalShopperCustomer(shopper());
+  const after = resolveLocalShopperOrderCustomer(shopper());
   assert.ok(after);
   assert.equal(after.accountId, before.accountId);
   assert.notEqual(after.sessionGeneration, before.sessionGeneration);
-  assert.ok(resolveLocalShopperCustomer(shopper(signedIn)) === null);
+  assert.ok(resolveLocalShopperOrderCustomer(shopper(signedIn)) === null);
 });

@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
-import { customerTest, resolveLocalShopperCustomer } from "../customer-test/http.ts";
+import { customerTest, isLocalCustomerTestEnabled, resolveLocalShopperOrderCustomer } from "../customer-test/http.ts";
 import { isLocalShopperEnabled, localShopperDenied } from "./local-shopper-authority.ts";
 import { localShopperReadMethodDenied } from "./local-shopper-orders-read.ts";
 import type { LocalShopperDependencies } from "./local-shopper-contract.ts";
@@ -17,7 +17,7 @@ export async function startLocalShopperOrdersHttp(
   poolForShopper: Parameters<typeof bindPostgresShopperOrderHandlers>[1],
   { isolatedTestPort = false } = {},
 ) {
-  const enabled = () => isLocalShopperEnabled(process.env) && process.env.SOUQAK_LOCAL_CUSTOMER_TEST === "1";
+  const enabled = () => isLocalShopperEnabled(process.env) && isLocalCustomerTestEnabled(process.env);
   if (!enabled()) throw new Error("Local shopper order reads are disabled");
   if (isolatedTestPort && process.env.NODE_ENV !== "test") throw new Error("Isolated test port requires a test fixture");
 
@@ -25,7 +25,7 @@ export async function startLocalShopperOrdersHttp(
     ...deps,
     env: process.env,
     now: Date.now,
-    resolveIdentity: request => enabled() ? resolveLocalShopperCustomer(request) : null,
+    resolveIdentity: resolveLocalShopperOrderCustomer,
   }, poolForShopper);
 
   const server = createServer({ requestTimeout: 5_000, headersTimeout: 5_000 }, async (incoming, outgoing) => {

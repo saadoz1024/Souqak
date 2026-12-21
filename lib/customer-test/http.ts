@@ -1,11 +1,13 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createAuth, limits, type Auth } from "../server/auth.ts";
+import { isLocalShopperEnabled } from "../server/local-shopper-authority.ts";
 import { renderCustomerTest, type Flow, type Notice } from "./view.ts";
 
 const authority = "127.0.0.1:4372";
 const origin = "http://" + authority;
 const page = "/customer/test";
 const api = "/api/customer-test/";
+const orderPath = /^\/api\/local-shopper\/orders(?:\/[A-Za-z0-9_-]{1,80})?$/;
 const contextCookie = "souqak_customer_test_context";
 const sessionCookie = "souqak_customer_test_session";
 const contextMs = 24 * 60 * 60 * 1000;
@@ -60,8 +62,12 @@ const cookiePair = /^[ \t]*[!#$%&'*+.^_`|~0-9A-Za-z-]+=(?:[\x21\x23-\x2b\x2d-\x3
 const randomToken = () => randomBytes(32).toString("hex");
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 
+export function isLocalCustomerTestEnabled(env: Environment) {
+  return env.SOUQAK_LOCAL_CUSTOMER_TEST === "1" && !hosted.some(marker => env[marker]);
+}
+
 function localRequestBoundary(request: Request, url: URL, env: Environment) {
-  if (env.SOUQAK_LOCAL_CUSTOMER_TEST !== "1" || hosted.some((marker) => env[marker])
+  if (!isLocalCustomerTestEnabled(env)
     || request.headers.get("host") !== authority || url.username || url.password
     || (url.origin !== origin && url.origin !== "http://localhost:4372")) return false;
 
@@ -84,12 +90,9 @@ function localRequest(request: Request, url: URL, env: Environment) {
   return localRequestBoundary(request, url, env) && (referrer === null || referrer === origin + page);
 }
 
-const shopperPath = /^\/api\/local-shopper\/(?:orders(?:\/[A-Za-z0-9_-]{1,80})?|checkout-outcome\/[A-Za-z0-9_-]{1,80}|saved-items)$/;
-
-function localShopperRequest(request: Request, url: URL, env: Environment) {
-  if (request.method !== "GET" || env.SOUQAK_LOCAL_SHOPPER !== "1" || env.NODE_ENV === "production"
-    || !shopperPath.test(url.pathname) || url.href.includes("?") || url.href.includes("#")
-    || !localRequestBoundary(request, url, env)) return false;
+function localOrderRequest(request: Request, url: URL, env: Environment) {
+  if (request.method !== "GET" || !isLocalShopperEnabled(env) || !orderPath.test(url.pathname)
+    || url.href.includes("?") || url.href.includes("#") || !localRequestBoundary(request, url, env)) return false;
   const referringPage = origin + url.pathname.slice("/api".length);
   const referrer = request.headers.get("referer");
   return referrer === referringPage || referrer === referringPage + "?lang=ar" || referrer === referringPage + "?lang=en";
@@ -119,7 +122,7 @@ function loadContext(request: Request, contexts: Map<string, Context>, now: numb
 }
 
 function resolveSession(context: Context | undefined, session: string) {
-  if (!opaque.test(session) || !context?.session || context.session.digest !== digest(session)) return null;
+  if (!opaque.test(session) || context?.session?.digest !== digest(session)) return null;
   const principal = context.auth?.resolve(session);
   if (!principal) delete context.session;
   return principal ?? null;
@@ -250,8 +253,8 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
     return current ? { accountId: current.accountId, expiresAt: current.expiresAt } : null;
   }
 
-  function resolveShopper(request: Request) {
-    return localShopperRequest(request, new URL(request.url), env) ? resolveCurrent(request) : null;
+  function resolveShopperOrder(request: Request) {
+    return localOrderRequest(request, new URL(request.url), env) ? resolveCurrent(request) : null;
   }
 
   async function handle(request: Request) {
@@ -424,7 +427,7 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
     return respond(303, null);
   }
 
-  return { handle, resolve, resolveShopper };
+  return { handle, resolve, resolveShopperOrder };
 }
 
 export function createCustomerTestHandler(clock: () => number, env: Environment) {
@@ -448,7 +451,7 @@ export function resolveLocalCustomer(request: Request): Readonly<{ accountId: st
   return customerTestAuthority().resolve(request);
 }
 
-export function resolveLocalShopperCustomer(request: Request):
+export function resolveLocalShopperOrderCustomer(request: Request):
   Readonly<{ accountId: string; sessionGeneration: string; expiresAt: number }> | null {
-  return customerTestAuthority().resolveShopper(request);
+  return customerTestAuthority().resolveShopperOrder?.(request) ?? null;
 }
