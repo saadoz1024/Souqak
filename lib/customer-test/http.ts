@@ -26,6 +26,12 @@ const stages = {
   "confirm": "confirm",
   "open-sign-in": "complete",
   "sign-in": "signIn",
+  "open-recovery": ["welcome", "signIn", "account"],
+  "request-recovery": ["recoveryRequest", "recovery"],
+  "open-recovery-inbox": "recovery",
+  "reset-password": "recovery",
+  "leave-recovery": ["recoveryRequest", "recovery"],
+  "recovery-sign-in": "recoveryComplete",
   "review-sign-out": "account",
   "cancel-sign-out": "signOut",
   "sign-out": "signOut",
@@ -41,9 +47,13 @@ type Context = {
   language: "en" | "ar";
   notice?: Notice;
   auth?: Auth;
-  inbox?: { code: string; expiresAt: number; visible: boolean };
+  inbox?: Inbox;
+  recoveryInbox?: Inbox;
+  recoveryReturn?: "welcome" | "signIn" | "account";
   session?: { digest: string; generation: string };
 };
+
+type Inbox = { code: string; expiresAt: number; visible: boolean };
 
 const opaque = /^[a-f0-9]{64}$/;
 const cookiePair = /^[ \t]*[!#$%&'*+.^_`|~0-9A-Za-z-]+=(?:[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*|"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*")[ \t]*$/;
@@ -97,6 +107,9 @@ function setCookie(headers: Headers, name: string, value: string, maxAge: number
 }
 
 function loadContext(request: Request, contexts: Map<string, Context>, now: number) {
+  const cookie = request.headers.get("cookie");
+  // A comma can mark multiple Cookie fields coalesced by Headers.
+  if (!cookie || !cookie.split(";").every((pair) => cookiePair.test(pair))) return;
   for (const [key, context] of contexts) {
     if (context.expiresAt > now) break;
     contexts.delete(key);
@@ -118,6 +131,7 @@ function currentFlow(context: Context, signedIn: boolean, now: number) {
     context.flow = "register";
     context.notice = "expired";
   }
+  if (context.recoveryInbox && context.recoveryInbox.expiresAt <= now) delete context.recoveryInbox;
   if (!signedIn && (context.flow === "account" || context.flow === "signOut")) {
     context.flow = "signIn";
     context.notice = "sessionEnded";
@@ -162,8 +176,12 @@ function register(context: Context, form: URLSearchParams, clock: () => number) 
     return;
   }
   context.auth ??= createAuth(clock, (recipient, purpose, code) => {
-    if (recipient !== context.email || purpose !== "confirmation") return;
-    context.inbox = { code, expiresAt: clock() + limits.confirmationMs, visible: false };
+    if (recipient !== context.email) return;
+    if (purpose === "confirmation") {
+      context.inbox = { code, expiresAt: clock() + limits.confirmationMs, visible: false };
+    } else {
+      context.recoveryInbox = { code, expiresAt: clock() + limits.recoveryMs, visible: false };
+    }
   });
   if (context.auth.register(email, password).ok && context.inbox) context.flow = "confirm";
   else context.notice = "registration";
@@ -179,9 +197,28 @@ function completeConfirmation(context: Context, form: URLSearchParams) {
   context.flow = "complete";
 }
 
+function resetPassword(context: Context, form: URLSearchParams, headers: Headers) {
+  const code = form.get("code") ?? "";
+  const password = form.get("password") ?? "";
+  if (password !== form.get("confirmation")) {
+    context.notice = "passwordMismatch";
+    return;
+  }
+  if (!context.auth?.reset(code, password).ok) {
+    context.notice = "recoveryRejected";
+    return;
+  }
+  delete context.recoveryInbox;
+  delete context.recoveryReturn;
+  delete context.session;
+  context.csrf = randomToken();
+  context.flow = "recoveryComplete";
+  setCookie(headers, sessionCookie, "", 0);
+}
+
 function signIn(context: Context, form: URLSearchParams, headers: Headers, now: number) {
-  const email = form.get("email");
-  const result = email === context.email && context.auth?.signIn(email, form.get("password") ?? "");
+  const email = form.get("email") ?? context.email;
+  const result = email === context.email && context.auth?.signIn(context.email, form.get("password") ?? "");
   if (!result || !result.ok) {
     context.notice = "signIn";
     return;
@@ -197,9 +234,6 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
   const contexts = new Map<string, Context>();
 
   function resolveCurrent(request: Request) {
-    const cookie = request.headers.get("cookie");
-    // A comma can mark multiple Cookie fields coalesced by Headers.
-    if (!cookie || !cookie.split(";").every((pair) => cookiePair.test(pair))) return null;
     const context = loadContext(request, contexts, clock());
     const principal = resolveSession(context, cookieValue(request, sessionCookie));
     if (!context?.session || !principal) return null;
@@ -235,10 +269,11 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
     const action = url.pathname.startsWith(api) ? url.pathname.slice(api.length) : "";
     const isPage = url.pathname === page;
     const isSession = action === "session";
-    if (!isPage && !isSession && action !== "language" && !Object.hasOwn(stages, action)) {
+    const isProfile = action === "profile";
+    if (!isPage && !isSession && !isProfile && action !== "language" && !Object.hasOwn(stages, action)) {
       return respond(404, "Not found");
     }
-    const expectedMethod = isPage || isSession ? "GET" : "POST";
+    const expectedMethod = isPage || isSession || isProfile ? "GET" : "POST";
     if (request.method !== expectedMethod) {
       headers.set("Allow", expectedMethod);
       return respond(405, "Method not allowed");
@@ -267,6 +302,11 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
     if (!principal && (session || (request.headers.get("cookie") ?? "").split(";").some((pair) => pair.trim().startsWith(sessionCookie + "=")))) {
       setCookie(headers, sessionCookie, "", 0);
     }
+    if (isProfile) {
+      if (!context || !principal) return respond(401, "Sign in required");
+      headers.set("Content-Type", "application/json; charset=utf-8");
+      return respond(200, JSON.stringify({ email: context.email }));
+    }
     if (isSession) {
       if (!context || !principal) return respond(401, "Sign in required");
       headers.set("Content-Type", "application/json; charset=utf-8");
@@ -293,6 +333,7 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
         csrf: context.csrf,
         email: context.email,
         inboxCode: context.inbox?.visible ? context.inbox.code : undefined,
+        recoveryCode: context.recoveryInbox?.visible ? context.recoveryInbox.code : undefined,
       });
       headers.set("Content-Type", "text/html; charset=utf-8");
       headers.set("Content-Security-Policy", policy);
@@ -307,7 +348,9 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
 
     const flow = currentFlow(context, !!principal, now);
     const expiredConfirmation = action === "confirm" && flow === "register" && context.notice === "expired";
-    if (action !== "language" && !expiredConfirmation && stages[action as Action] !== flow) {
+    const allowedStage = stages[action as Action];
+    const allowed = typeof allowedStage === "string" ? allowedStage === flow : allowedStage?.some((stage) => stage === flow);
+    if (action !== "language" && !expiredConfirmation && !allowed) {
       return respond(403, "Request denied");
     }
     if (!expiredConfirmation && action !== "language") delete context.notice;
@@ -335,6 +378,31 @@ function createCustomerTestAuthority(clock: () => number, env: Environment) {
         break;
       case "sign-in":
         signIn(context, form, headers, now);
+        break;
+      case "open-recovery":
+        context.recoveryReturn = flow === "account" || flow === "signIn" ? flow : "welcome";
+        context.flow = "recoveryRequest";
+        break;
+      case "request-recovery":
+        // The generated recipient comes from this browser's private context.
+        context.auth?.requestRecovery(context.email);
+        if (context.recoveryInbox) context.recoveryInbox.visible = false;
+        context.flow = "recovery";
+        break;
+      case "open-recovery-inbox":
+        if (context.recoveryInbox) context.recoveryInbox.visible = true;
+        else context.notice = "recoveryInboxEmpty";
+        break;
+      case "reset-password":
+        resetPassword(context, form, headers);
+        break;
+      case "leave-recovery":
+        if (context.recoveryInbox) context.recoveryInbox.visible = false;
+        context.flow = context.recoveryReturn ?? "welcome";
+        delete context.recoveryReturn;
+        break;
+      case "recovery-sign-in":
+        context.flow = "signIn";
         break;
       case "review-sign-out":
         context.flow = "signOut";
@@ -382,5 +450,5 @@ export function resolveLocalCustomer(request: Request): Readonly<{ accountId: st
 
 export function resolveLocalShopperCustomer(request: Request):
   Readonly<{ accountId: string; sessionGeneration: string; expiresAt: number }> | null {
-  return customerTestAuthority().resolveShopper?.(request) ?? null;
+  return customerTestAuthority().resolveShopper(request);
 }

@@ -194,6 +194,26 @@ test("CT-SHOP-01 pairs exact shopper reads and preserves current J1 session auth
     assert.equal(resolve(request("/orders", "/orders", { cookie: firstCookies })) === null, true);
   });
 
+  await t.test("CT-SHOP-01e password recovery ends the shopper session", async () => {
+    const before = resolve(request());
+    assert.ok(before);
+    const priorCookies = cookies(browser);
+    await browser.act("open-recovery");
+    await browser.act("request-recovery");
+    const inbox = await browser.act("open-recovery-inbox");
+    const code = /data-testid="customer-test-recovery-code">([a-f0-9]{64})</.exec(inbox)?.[1];
+    assert.ok(code);
+    enrollment.password = randomBytes(24).toString("hex");
+    await browser.act("reset-password", { code, password: enrollment.password, confirmation: enrollment.password });
+    assert.equal(resolve(request("/orders", "/orders", { cookie: priorCookies })) === null, true);
+    await browser.act("recovery-sign-in");
+    await signIn();
+    const after = resolve(request());
+    assert.ok(after);
+    assert.equal(after.accountId === before.accountId, true);
+    assert.equal(after.sessionGeneration === before.sessionGeneration, false);
+  });
+
   await t.test("CT-SHOP-01d exact session and reset-context expiry", async () => {
     now += limits.sessionMs;
     assert.equal(resolve(request()) === null, true);

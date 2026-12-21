@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 
-export type Flow = "welcome" | "register" | "confirm" | "complete" | "signIn" | "account" | "signOut";
-export type Notice = "expired" | "sessionEnded" | "registration" | "confirmation" | "signIn" | "signedOut";
+export type Flow = "welcome" | "register" | "confirm" | "complete" | "signIn" | "account" | "signOut"
+  | "recoveryRequest" | "recovery" | "recoveryComplete";
+export type Notice = "expired" | "sessionEnded" | "registration" | "confirmation" | "signIn" | "signedOut"
+  | "passwordMismatch" | "recoveryRejected" | "recoveryInboxEmpty";
 
 type View = {
   flow: Flow;
@@ -10,6 +12,7 @@ type View = {
   csrf: string;
   email: string;
   inboxCode?: string;
+  recoveryCode?: string;
 };
 
 const text = {
@@ -31,6 +34,18 @@ const text = {
     submitCode: "Confirm email",
     complete: "Your test account is confirmed",
     signIn: "Sign in",
+    recovery: "Recover access",
+    recoveryRequest: "Request recovery code",
+    recoveryAccepted: "If a code is available for this test account, it will appear in the test inbox.",
+    recoveryCode: "Recovery code",
+    recoveryInboxEmpty: "No recovery code is available. You can request another code.",
+    newPassword: "New password",
+    confirmPassword: "Confirm new password",
+    resetPassword: "Reset password",
+    resetComplete: "Password reset",
+    resetCompleteHint: "Sign in with your new password.",
+    passwordMismatch: "Enter the same new password in both fields.",
+    recoveryRejected: "Could not reset the password. Check the code and password, or request another code.",
     account: "Your profile",
     review: "Sign out",
     signOut: "Sign out of this browser?",
@@ -60,6 +75,18 @@ const text = {
     submitCode: "تأكيد البريد الإلكتروني",
     complete: "تم تأكيد حساب الاختبار",
     signIn: "تسجيل الدخول",
+    recovery: "استعادة الوصول",
+    recoveryRequest: "طلب رمز الاستعادة",
+    recoveryAccepted: "إذا توفر رمز لهذا الحساب التجريبي، فسيظهر في صندوق الاختبار.",
+    recoveryCode: "رمز الاستعادة",
+    recoveryInboxEmpty: "لا يوجد رمز استعادة متاح. يمكنك طلب رمز آخر.",
+    newPassword: "كلمة المرور الجديدة",
+    confirmPassword: "تأكيد كلمة المرور الجديدة",
+    resetPassword: "إعادة تعيين كلمة المرور",
+    resetComplete: "تمت إعادة تعيين كلمة المرور",
+    resetCompleteHint: "سجّل الدخول بكلمة المرور الجديدة.",
+    passwordMismatch: "أدخل كلمة المرور الجديدة نفسها في الحقلين.",
+    recoveryRejected: "تعذّرت إعادة تعيين كلمة المرور. تحقق من الرمز وكلمة المرور، أو اطلب رمزاً آخر.",
     account: "ملفك الشخصي",
     review: "تسجيل الخروج",
     signOut: "هل تريد تسجيل الخروج من هذا المتصفح؟",
@@ -120,8 +147,10 @@ export function renderCustomerTest(view: View): { html: string; policy: string }
 
   function credentials(registering: boolean) {
     const hint = registering ? `<small id="password-hint">${t.passwordHint}</small>` : "";
-    return `<label>${t.email}<input type="email" name="email" value="${email}" dir="ltr" autocomplete="username" readonly></label>
-      <label>${t.password}<input type="password" name="password" autocomplete="${registering ? "new-password" : "current-password"}"
+    const account = registering
+      ? `<label>${t.email}<input type="email" name="email" value="${email}" dir="ltr" autocomplete="username" readonly></label>`
+      : "";
+    return `${account}<label>${t.password}<input type="password" name="password" autocomplete="${registering ? "new-password" : "current-password"}"
         minlength="12" maxlength="256" required${registering ? ' aria-describedby="password-hint"' : ""}></label>${hint}`;
   }
 
@@ -132,7 +161,7 @@ export function renderCustomerTest(view: View): { html: string; policy: string }
     case "welcome":
       stage = "welcome";
       title = t.welcome;
-      content = form("choose-customer", t.choose);
+      content = form("choose-customer", t.choose) + form("open-recovery", t.recovery, "", true);
       break;
     case "register":
       stage = "registration";
@@ -156,12 +185,39 @@ export function renderCustomerTest(view: View): { html: string; policy: string }
     case "signIn":
       stage = "sign-in";
       title = t.signIn;
-      content = form("sign-in", t.signIn, credentials(false));
+      content = form("sign-in", t.signIn, credentials(false)) + form("open-recovery", t.recovery, "", true);
       break;
     case "account":
       stage = "account";
       title = t.account;
-      content = `<dl><dt>${t.email}</dt><dd><bdi dir="ltr">${email}</bdi></dd></dl>` + form("review-sign-out", t.review);
+      content = `<dl><dt>${t.email}</dt><dd><bdi dir="ltr">${email}</bdi></dd></dl>`
+        + form("review-sign-out", t.review) + form("open-recovery", t.recovery, "", true);
+      break;
+    case "recoveryRequest":
+      stage = "recovery-request";
+      title = t.recovery;
+      content = form("request-recovery", t.recoveryRequest) + form("leave-recovery", t.back, "", true);
+      break;
+    case "recovery":
+      stage = "recovery";
+      title = t.recovery;
+      content = `<p role="status">${t.recoveryAccepted}</p>`
+        + (view.recoveryCode
+          ? `<p><code dir="ltr" data-testid="customer-test-recovery-code">${escape(view.recoveryCode)}</code></p>`
+          : form("open-recovery-inbox", t.inbox, "", true))
+        + form("reset-password", t.resetPassword, `<label>${t.recoveryCode}
+          <input name="code" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="64" required></label>
+          <label>${t.newPassword}<input type="password" name="password" autocomplete="new-password"
+          minlength="12" maxlength="256" aria-describedby="recovery-password-hint" required></label>
+          <small id="recovery-password-hint">${t.passwordHint}</small>
+          <label>${t.confirmPassword}<input type="password" name="confirmation" autocomplete="new-password"
+          minlength="12" maxlength="256" required></label>`)
+        + form("request-recovery", t.recoveryRequest, "", true) + form("leave-recovery", t.back, "", true);
+      break;
+    case "recoveryComplete":
+      stage = "recovery-complete";
+      title = t.resetComplete;
+      content = `<p>${t.resetCompleteHint}</p>` + form("recovery-sign-in", t.signIn);
       break;
     case "signOut":
       stage = "sign-out-review";
@@ -172,7 +228,7 @@ export function renderCustomerTest(view: View): { html: string; policy: string }
   }
 
   let notice = "";
-  if (view.notice === "signedOut" || view.notice === "sessionEnded") {
+  if (view.notice === "signedOut" || view.notice === "sessionEnded" || view.notice === "recoveryInboxEmpty") {
     notice = `<p role="status">${t[view.notice]}</p>`;
   } else if (view.notice) {
     const message = view.notice === "signIn" ? t.signInError : t[view.notice];

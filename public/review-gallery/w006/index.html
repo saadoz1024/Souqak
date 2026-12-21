@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-smjGL19CEjBeNJOD3Ip2SmUG34uUZvZ+av8buJPKMw0='; script-src 'sha256-Zod3CNbxSSpRqZQkWmUHEaDemxdosSHTlcIuLNIvhrY='; base-uri 'none'; form-action 'none'"
+    />
+    <title>معاينة اقتراحات البحث</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #0c0a20;
+        --muted: #667080;
+        --border: #d1d5de;
+        --purple: #5532b6;
+        --control-border: #7b8494;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: var(--ink);
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-block-size: 100dvh;
+        background: #faf9fd;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--purple);
+        outline-offset: 3px;
+      }
+      .preview-bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 24px 16px;
+        max-inline-size: 1160px;
+        margin-inline: auto;
+      }
+      .brand {
+        font-weight: 750;
+      }
+      .opener,
+      .locale,
+      .close {
+        min-block-size: 44px;
+        border: 1px solid var(--control-border);
+        background: white;
+      }
+      .locale {
+        padding-inline: 12px;
+      }
+      .opener {
+        flex: 1;
+        min-inline-size: 0;
+        max-inline-size: 840px;
+        margin-inline: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px;
+        border-radius: 10px;
+        text-align: start;
+      }
+      .locale,
+      .close {
+        min-inline-size: 44px;
+        border-radius: 8px;
+      }
+      .visually-hidden {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .backing {
+        padding: 16px;
+        max-inline-size: 1160px;
+        margin-inline: auto;
+      }
+      .silhouette {
+        block-size: min(33vw, 360px);
+        min-block-size: 160px;
+        background: #e9e3f7;
+        border-radius: 16px;
+      }
+      dialog {
+        inset: min(152px, 18dvh) 0 auto;
+        margin: 0 auto;
+        inline-size: min(840px, calc(100% - 32px));
+        max-inline-size: none;
+        max-block-size: calc(100dvh - min(152px, 18dvh) - 16px);
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 0;
+        color: var(--ink);
+        background: white;
+        border: 1px solid #e9ebf0;
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgb(12 10 32 / 16%);
+      }
+      dialog::backdrop {
+        background: rgb(12 10 32 / 20%);
+        backdrop-filter: blur(8px);
+      }
+      .dialog-header {
+        position: sticky;
+        z-index: 1;
+        inset-block-start: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 16px 2px;
+        background: white;
+      }
+      .trending {
+        padding: 0 16px 16px;
+        border-block-end: 1px solid #d2d2d2;
+      }
+      h2 {
+        margin: 0;
+        color: var(--muted);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .close {
+        display: grid;
+        place-items: center;
+      }
+      .note {
+        margin: 0;
+        padding: 12px 16px;
+        border-block-start: 1px solid #e9ebf0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .chips li {
+        display: flex;
+        align-items: center;
+        min-block-size: 44px;
+        gap: 8px;
+        padding: 7px 14px;
+        border: 1px solid var(--border);
+        border-radius: 100px;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      .glyph {
+        flex: none;
+        color: var(--muted);
+      }
+      .group {
+        padding-block-end: 16px;
+      }
+      .group h2 {
+        padding: 12px 16px;
+      }
+      .rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-block-size: 40px;
+        padding: 8px 16px;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      .row + .row {
+        border-block-start: 1px solid #e9ebf0;
+      }
+      .store {
+        justify-content: flex-start;
+        min-block-size: 76px;
+        color: var(--ink);
+      }
+      .store-mark {
+        flex: 0 0 51px;
+        display: grid;
+        place-items: center;
+        block-size: 51px;
+        border-radius: 50%;
+        background: #f2effa;
+        color: var(--purple);
+        font-weight: 750;
+      }
+      .store-copy {
+        flex: 1;
+        min-inline-size: 0;
+      }
+      .store-copy > bdi,
+      .store-handle {
+        display: block;
+      }
+      .store-handle {
+        color: var(--muted);
+        text-align: start;
+      }
+      .send {
+        transform: scaleX(-1);
+      }
+      [dir="ltr"] .send {
+        transform: none;
+      }
+      @media (max-width: 600px) {
+        dialog {
+          inset-block-start: 88px;
+          max-block-size: calc(100dvh - 104px);
+        }
+        .preview-bar {
+          padding-block: 16px;
+        }
+        .chips li {
+          padding-inline: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="preview-bar">
+      <span class="brand" id="brand">سوقك</span>
+      <button
+        class="opener"
+        id="open"
+        type="button"
+        aria-haspopup="dialog"
+        aria-controls="suggestions"
+      >
+        <svg
+          class="glyph"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <circle cx="10.5" cy="10.5" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
+        </svg>
+        <span id="prompt">ابحث عن منتج أو علامة تجارية هنا</span>
+      </button>
+      <button class="locale" id="locale" type="button" lang="en">
+        English
+      </button>
+    </header>
+    <main class="backing" aria-labelledby="page-title">
+      <h1 class="visually-hidden" id="page-title">معاينة اقتراحات البحث</h1>
+      <div class="silhouette" aria-hidden="true"></div>
+    </main>
+
+    <dialog
+      id="suggestions"
+      aria-label="اقتراحات البحث"
+      aria-describedby="note"
+      closedby="any"
+    >
+      <div class="dialog-header">
+        <h2 id="trending-title">رائج</h2>
+        <button
+          class="close"
+          id="close"
+          type="button"
+          aria-label="إغلاق"
+          autofocus
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            aria-hidden="true"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <section class="trending" aria-labelledby="trending-title">
+        <ul class="chips" id="chips" role="list"></ul>
+      </section>
+      <section class="group" aria-labelledby="product-title">
+        <h2 id="product-title">منتج</h2>
+        <ul class="rows" id="products" role="list"></ul>
+      </section>
+      <section class="group" aria-labelledby="store-title">
+        <h2 id="store-title">متجر</h2>
+        <ul class="rows" role="list">
+          <li class="row store">
+            <span class="store-mark" id="store-mark" aria-hidden="true">س</span>
+            <span class="store-copy">
+              <bdi id="store-name">نسيج السهل</bdi>
+              <span class="store-handle"
+                ><bdi dir="ltr">@plainweave-demo</bdi></span
+              >
+            </span>
+            <svg
+              class="glyph send"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="m21 3-7 18-4-8-8-4 19-6ZM10 13 21 3" />
+            </svg>
+          </li>
+        </ul>
+      </section>
+      <p class="note" id="note">معاينة فقط. الاقتراحات غير مفعّلة بعد.</p>
+    </dialog>
+
+    <template id="chip">
+      <li>
+        <svg
+          class="glyph"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          aria-hidden="true"
+        >
+          <path d="m3 17 6-6 4 4 7-8m-6 0h6v6" />
+        </svg>
+        <span></span>
+      </li>
+    </template>
+    <template id="product">
+      <li class="row">
+        <bdi></bdi>
+        <svg
+          class="glyph send"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          aria-hidden="true"
+        >
+          <path d="m21 3-7 18-4-8-8-4 19-6ZM10 13 21 3" />
+        </svg>
+      </li>
+    </template>
+    <script>
+      "use strict";
+
+      const copy = {
+        ar: {
+          brand: "سوقك",
+          prompt: "ابحث عن منتج أو علامة تجارية هنا",
+          title: "معاينة اقتراحات البحث",
+          dialog: "اقتراحات البحث",
+          trending: "رائج",
+          close: "إغلاق",
+          terms: [
+            "أقمشة خفيفة",
+            "ألوان ترابية",
+            "تنسيق يومي",
+            "طبقات خفيفة",
+            "قصّات واسعة",
+            "أقمشة محاكة",
+          ],
+          product: "منتج",
+          products: [
+            "كنزة قطنية واسعة",
+            "هودي بلون رملي",
+            "قميص كتّان مخطّط",
+            "تي شيرت بياقة دائرية",
+            "سترة خفيفة بجيبين",
+            "معطف منسوج طويل",
+          ],
+          store: "متجر",
+          storeName: "نسيج السهل",
+          storeMark: "س",
+          note: "معاينة فقط. الاقتراحات غير مفعّلة بعد.",
+          switchText: "English",
+        },
+        en: {
+          brand: "Souqak",
+          prompt: "Search for a product or brand",
+          title: "Search suggestions preview",
+          dialog: "Search suggestions",
+          trending: "Trending",
+          close: "Close",
+          terms: [
+            "Light fabrics",
+            "Earth tones",
+            "Everyday wear",
+            "Light layers",
+            "Relaxed fits",
+            "Knits",
+          ],
+          product: "Product",
+          products: [
+            "Relaxed cotton sweatshirt",
+            "Sand-colored hoodie",
+            "Striped linen shirt",
+            "Crew-neck T-shirt",
+            "Two-pocket light jacket",
+            "Long woven coat",
+          ],
+          store: "Store",
+          storeName: "Plainweave",
+          storeMark: "P",
+          note: "Preview only. Suggestions are not active yet.",
+          switchText: "العربية",
+        },
+      };
+
+      const root = document.documentElement;
+      const opener = document.querySelector("#open");
+      const locale = document.querySelector("#locale");
+      const dialog = document.querySelector("#suggestions");
+      const close = document.querySelector("#close");
+      const chips = document.querySelector("#chips");
+      const chip = document.querySelector("#chip");
+      const products = document.querySelector("#products");
+      const product = document.querySelector("#product");
+
+      function render(lang) {
+        const text = copy[lang];
+        root.lang = lang;
+        root.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = text.title;
+        document.querySelector("#page-title").textContent = text.title;
+        document.querySelector("#note").textContent = text.note;
+        document.querySelector("#brand").textContent = text.brand;
+        document.querySelector("#prompt").textContent = text.prompt;
+        document.querySelector("#trending-title").textContent = text.trending;
+        document.querySelector("#product-title").textContent = text.product;
+        document.querySelector("#store-title").textContent = text.store;
+        document.querySelector("#store-name").textContent = text.storeName;
+        document.querySelector("#store-mark").textContent = text.storeMark;
+        dialog.setAttribute("aria-label", text.dialog);
+        close.setAttribute("aria-label", text.close);
+        locale.lang = lang === "ar" ? "en" : "ar";
+        locale.textContent = text.switchText;
+        chips.replaceChildren(
+          ...text.terms.map((term) => {
+            const item = chip.content.cloneNode(true);
+            item.querySelector("span").textContent = term;
+            return item;
+          }),
+        );
+        products.replaceChildren(
+          ...text.products.map((name) => {
+            const item = product.content.cloneNode(true);
+            item.querySelector("bdi").textContent = name;
+            return item;
+          }),
+        );
+      }
+
+      opener.addEventListener("click", () => dialog.showModal());
+      close.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () =>
+        opener.focus({ preventScroll: true }),
+      );
+      locale.addEventListener("click", () => render(locale.lang));
+      render(
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
+      );
+    </script>
+  </body>
+</html>

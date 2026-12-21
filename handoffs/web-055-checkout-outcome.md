@@ -18,3 +18,9 @@ node --test tests/customer-test.test.ts tests/customer-test-shopper.test.ts test
 ```
 
 The opt-in loopback passed 41 of 41 checks on Windows Node 24.10.0. `npm test` passed 325 with the opt-in test skipped, and `npm run typecheck` passed with lockfile dependencies. The mounted Next development server served both language pages and returned the generic 404 with `private, no-store` from the unbound API route. The positive outcome path uses synthetic records. Browser interaction, native database and hosted behavior remain unverified.
+
+## Reconciled with main, 22 December 2026
+
+Main at `a2bc1b8` is merged into the pull request branch. Main's customer test keeps its recovery and profile flows, and this change adds only the shopper resolver to it. A password reset now also ends the shopper session. `CT-SHOP-01e` covers that case.
+
+On the merged code, the opt-in run passed 48 of 48 checks. The full Node suite passed 451 with the opt-in fixture skipped. TypeScript, the four track-board tests and the production build passed. Browser results are in the pull request. Native database and hosted behavior remain unverified.

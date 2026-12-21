@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from "react";
 import {
   ArrowDownUp, ArrowLeft, ArrowRight, Bell, Boxes, CalendarDays, ChevronLeft,
-  ChevronRight, ClipboardList, FileText, Search, X,
+  ChevronRight, ClipboardList, Download, FileText, Search, X,
 } from "lucide-react";
 import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contract";
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
+import SupplierOrdersTable from "./supplier-orders-table";
+import SupplierQuoteJourney from "./supplier-quote-journey";
 import SupplierQuotePreview from "./supplier-quote-preview";
 import { supplierPreviewQuoteId } from "../../lib/supplier-quote-preview-contract";
 import styles from "./supplier-home.module.css";
@@ -27,6 +29,9 @@ const labels = {
     openOrder: "عرض حالة الطلب", days: "يوم", currency: "ر.س", other: "حالة أخرى",
     quotes: "طلبات عروض الأسعار", orders: "أحدث الطلبات", products: "المنتجات", notifications: "التنبيهات",
     noSeries: "لا تتوفر بيانات يومية لهذه الفترة.", selected: "اليوم المحدد",
+    exportUnavailable: "التصدير غير متاح في العرض التجريبي",
+    orderDetails: "تفاصيل الطلب", orderDate: "تاريخ الطلب", requestedQuantity: "الكمية المطلوبة",
+    orderValue: "القيمة", orderFieldUnavailable: "غير متوفر",
   },
   en: {
     home: "Home", title: "Supplier dashboard", sample: "Illustrative data", asOf: "As of",
@@ -39,6 +44,9 @@ const labels = {
     openOrder: "View order status", days: "days", currency: "SAR", other: "Other status",
     quotes: "Quote requests", orders: "Recent orders", products: "Products", notifications: "Alerts",
     noSeries: "No daily data for this period.", selected: "Selected day",
+    exportUnavailable: "Export unavailable in this demo",
+    orderDetails: "Order details", orderDate: "Order date", requestedQuantity: "Requested quantity",
+    orderValue: "Order value", orderFieldUnavailable: "Unavailable",
   },
 };
 
@@ -226,12 +234,20 @@ function Overview({ data, lang, onTab, open }: DashboardHomeProps & { open: Open
   );
 }
 
-function List({ tab, lang, status, onTab, open }: {
+type ListFilters = {
+  query: string;
+  oldest: boolean;
+  orderPage?: { number: number; status: string };
+};
+
+function List({ tab, lang, status, onTab, open, orders, filters, setFilters, linkedOrderTrigger }: {
   tab: DemoTab; lang: Lang; status: string; onTab: DashboardHomeProps["onTab"]; open: OpenItem;
+  orders: boolean; filters: ListFilters; setFilters: (filters: ListFilters) => void;
+  linkedOrderTrigger: Ref<HTMLButtonElement>;
 }) {
   const text = labels[lang];
-  const [query, setQuery] = useState("");
-  const [oldest, setOldest] = useState(false);
+  const { query, oldest } = filters;
+  const setQuery = (query: string) => setFilters({ query, oldest });
   const search = useRef<HTMLInputElement>(null);
   const filter = status === "all" ? "" : status;
   const statuses = Array.from(new Set(tab.items.map(item => item.status)));
@@ -243,6 +259,11 @@ function List({ tab, lang, status, onTab, open }: {
   }).sort(byNewest);
   if (oldest) matches.reverse();
 
+  function filterStatus(value?: string) {
+    if (orders && (value ?? "") !== filter) setFilters({ query, oldest });
+    onTab(tab.id, value);
+  }
+
   function reset() {
     setQuery("");
     if (filter) onTab(tab.id);
@@ -250,7 +271,7 @@ function List({ tab, lang, status, onTab, open }: {
   }
 
   return (
-    <section className={styles.list} aria-label={tab.label[lang]}>
+    <section className={styles.list} aria-label={tab.label[lang]} data-frame={orders ? "S010" : undefined}>
       <div className={styles.toolbar}>
         <div className={styles.search}>
           <Search size={19} aria-hidden="true" />
@@ -263,20 +284,29 @@ function List({ tab, lang, status, onTab, open }: {
             </button>
           )}
         </div>
-        <button type="button" className={styles.sort} data-testid="sort-date" onClick={() => setOldest(!oldest)}>
+        <button type="button" className={styles.sort} data-testid="sort-date" onClick={() => setFilters({ query, oldest: !oldest })}>
           <ArrowDownUp size={17} aria-hidden="true" />{oldest ? text.oldest : text.newest}
         </button>
       </div>
       <div className={styles.filters} role="group" aria-label={text.filters}>
         <button type="button" data-testid="show-all" aria-pressed={!filter}
-          onClick={() => onTab(tab.id)}>{text.all}</button>
+          onClick={() => filterStatus()}>{text.all}</button>
         {statuses.map(value => (
           <button key={value} type="button" data-testid={"filter-" + value} aria-pressed={filter === value}
-            onClick={() => onTab(tab.id, value)}>{statusLabel(value, lang)}</button>
+            onClick={() => filterStatus(value)}>{statusLabel(value, lang)}</button>
         ))}
       </div>
       <p className={styles.count} role="status">{text.count} · {number(matches.length, lang)}</p>
-      {matches.length ? <Rows tab={tab} items={matches} lang={lang} open={open} /> : (
+      {matches.length ? (orders ? (
+        <SupplierOrdersTable lang={lang} items={matches} title={tab.label[lang]}
+          linkedOrderTrigger={linkedOrderTrigger}
+          requestedPage={filters.orderPage?.status === status ? filters.orderPage.number : 1}
+          onPage={page => setFilters({ query, oldest, orderPage: { number: page, status } })}
+          format={(value, money) => number(value, lang, money ? "halalas" : "count")}
+          formatDate={value => date(value, lang, true)}
+          renderStatus={value => <Status value={value} lang={lang} />}
+          onOpen={(record, button) => open(tab, record, button)} />
+      ) : <Rows tab={tab} items={matches} lang={lang} open={open} />) : (
         <div className={styles.empty}>
           <p>{filter || needle ? text.noMatch : text.empty}</p>
           {(filter || needle) && <button type="button" data-testid="reset-filters" onClick={reset}>{text.reset}</button>}
@@ -286,29 +316,36 @@ function List({ tab, lang, status, onTab, open }: {
   );
 }
 
-function ItemDetail({ lang, item, tab, close }: {
-  lang: Lang; item: DemoItem; tab: DemoTab; close: () => void;
+function ItemDetail({ lang, item, tab, orderSummary, close, onFollowOrder }: {
+  lang: Lang; item: DemoItem; tab: DemoTab; orderSummary: boolean; close: () => void;
+  onFollowOrder?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const text = labels[lang];
   return (
     <Drawer lang={lang} title={item.title[lang]} onClose={close}>
       <div className={styles.detail}>
         <div className={styles.sectionTitle}>
-          <h2>{tab.label[lang]}</h2>
+          <h2>{orderSummary ? text.orderDetails : tab.label[lang]}</h2>
           <Status value={item.status} lang={lang} />
         </div>
         <p>{item.detail[lang]}</p>
         <dl>
           <div><dt>{text.id}</dt><dd><bdi>{item.id}</bdi></dd></div>
-          <div><dt>{text.date}</dt><dd>{date(item.date, lang, true)}</dd></div>
-          {item.quantity !== undefined && (
-            <div><dt>{text.qty}</dt><dd>{number(item.quantity, lang)}</dd></div>
+          <div><dt>{orderSummary ? text.orderDate : text.date}</dt><dd>{date(item.date, lang, true)}</dd></div>
+          {(orderSummary || item.quantity !== undefined) && (
+            <div>
+              <dt>{orderSummary ? text.requestedQuantity : text.qty}</dt>
+              <dd>{item.quantity === undefined ? text.orderFieldUnavailable : number(item.quantity, lang)}</dd>
+            </div>
           )}
-          {item.amountHalalas !== undefined && (
-            <div><dt>{text.amount}</dt><dd>{number(item.amountHalalas, lang, "halalas")}</dd></div>
+          {(orderSummary || item.amountHalalas !== undefined) && (
+            <div>
+              <dt>{orderSummary ? text.orderValue : text.amount}</dt>
+              <dd>{item.amountHalalas === undefined ? text.orderFieldUnavailable : number(item.amountHalalas, lang, "halalas")}</dd>
+            </div>
           )}
         </dl>
-        {tab.id === "orders" && item.id === "o1" && <a href="/supplier">{text.openOrder}</a>}
+        {tab.id === "orders" && item.id === "o1" && <a href="/supplier" onClick={onFollowOrder}>{text.openOrder}</a>}
         <small>{text.sample}</small>
       </div>
       {tab.id === "quotes" && item.id === supplierPreviewQuoteId && (
@@ -326,7 +363,49 @@ function Content(props: DashboardHomeProps) {
   const trigger = useRef<HTMLButtonElement | null>(null);
   const section = data.tabs.find(group => group.id === selection?.section);
   const item = section?.items.find(record => record.id === selection?.id);
+  const quoteJourney = data.supplierQuoteJourney && section?.id === "quotes" && item?.id === supplierPreviewQuoteId;
+  const orders = current?.id === "orders" && data.supplierOrdersPreview === true;
+  const [returnView] = useState<ListFilters | undefined>(() =>
+    orders && typeof window !== "undefined" ? history.state?.supplierOrdersReturn : undefined,
+  );
+  const [filters, setFilters] = useState<ListFilters>(returnView ?? { query: "", oldest: false });
+  const linkedOrderTrigger = useRef<HTMLButtonElement>(null);
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;
+
+  function followOrder(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    // Only the entry that opened the linked status page needs this view.
+    history.replaceState({ ...history.state, supplierOrdersReturn: filters }, "");
+  }
+
+  useLayoutEffect(() => {
+    if (returnView) linkedOrderTrigger.current?.focus();
+  }, [returnView]);
+
+  useEffect(() => {
+    if (!orders) return;
+    let restoringFocus = false;
+    let frame = 0;
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted || !history.state?.supplierOrdersReturn) return;
+      restoringFocus = true;
+      trigger.current = null;
+      setSelection(null);
+    }
+    function sessionReturned() {
+      if (!restoringFocus) return;
+      restoringFocus = false;
+      // The workspace unhides the list after the session check completes.
+      frame = requestAnimationFrame(() => linkedOrderTrigger.current?.focus());
+    }
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("souqak-session-returned", sessionReturned);
+    return () => {
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("souqak-session-returned", sessionReturned);
+      cancelAnimationFrame(frame);
+    };
+  }, [orders]);
 
   const open: OpenItem = (group, record, button) => {
     trigger.current = button;
@@ -342,20 +421,32 @@ function Content(props: DashboardHomeProps) {
 
   return (
     <div className={styles.root} data-testid="supplier-home" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div className={styles.heading}>
-        <div>
-          {current && (
-            <button type="button" className={styles.back} data-testid="supplier-overview"
-              onClick={() => onTab("home")}><Back size={18} aria-hidden="true" />{text.home}</button>
-          )}
-          <h1>{current ? current.label[lang] : text.title}</h1>
+      <div hidden={quoteJourney} inert={quoteJourney}>
+        <div className={styles.heading}>
+          <div>
+            {current && (
+              <button type="button" className={styles.back} data-testid="supplier-overview"
+                onClick={() => onTab("home")}><Back size={18} aria-hidden="true" />{text.home}</button>
+            )}
+            <h1>{current ? current.label[lang] : text.title}</h1>
+            {orders && (
+              <button type="button" className={styles.back} disabled>
+                <Download size={18} aria-hidden="true" />{text.exportUnavailable}
+              </button>
+            )}
+          </div>
+          <p><CalendarDays size={17} aria-hidden="true" />{text.sample} · {text.asOf} {date(data.asOf, lang, true)}</p>
         </div>
-        <p><CalendarDays size={17} aria-hidden="true" />{text.sample} · {text.asOf} {date(data.asOf, lang, true)}</p>
+        {current ? (
+          <List tab={current} lang={lang} status={status} onTab={onTab} open={open}
+            orders={orders} filters={filters} setFilters={setFilters}
+            linkedOrderTrigger={linkedOrderTrigger} />
+        ) : <Overview {...props} open={open} />}
       </div>
-      {current ? (
-        <List tab={current} lang={lang} status={status} onTab={onTab} open={open} />
-      ) : <Overview {...props} open={open} />}
-      {section && item && <ItemDetail lang={lang} item={item} tab={section} close={() => setSelection(null)} />}
+      {quoteJourney && <SupplierQuoteJourney lang={lang} onExit={() => setSelection(null)} />}
+      {!quoteJourney && section && item && <ItemDetail lang={lang} item={item} tab={section}
+        orderSummary={orders && section.id === "orders"} close={() => setSelection(null)}
+        onFollowOrder={orders ? followOrder : undefined} />}
     </div>
   );
 }

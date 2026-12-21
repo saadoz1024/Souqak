@@ -9,6 +9,7 @@ import {
 import { restore, total, visibleDevice, type Device } from "../lib/basket";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
+import { readProtectedEstimate, type EstimateLine } from "../lib/protected-basket-estimate";
 import {
   accessDevice,
   clearBasketAtRevision,
@@ -478,15 +479,55 @@ function BasketCheckbox({
   );
 }
 
+function ProtectedSubtotal({ revision, scope, lines, lang, unavailable }: {
+  revision: string | null; scope: string; lines: EstimateLine[]; lang: Locale; unavailable: string;
+}) {
+  const [amount, setAmount] = useState<number | null>(null);
+  // Cart remounts this subtotal whenever the selected lines or authority change.
+  const [selection] = useState(lines);
+
+  useEffect(() => {
+    let pending: AbortController | undefined;
+    function recheck() {
+      pending?.abort();
+      setAmount(null);
+      if (!revision || document.visibilityState !== "visible" || !selection.length) return;
+      pending = new AbortController();
+      const { signal } = pending;
+      void readProtectedEstimate(revision, scope, selection, AbortSignal.any([signal, AbortSignal.timeout(3_000)]))
+        .then((subtotal) => { if (!signal.aborted) setAmount(subtotal); })
+        .catch(() => {});
+    }
+
+    recheck();
+    const interval = window.setInterval(recheck, 4_000);
+    window.addEventListener("focus", recheck);
+    window.addEventListener("pageshow", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      pending?.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", recheck);
+      window.removeEventListener("pageshow", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [revision, scope, selection]);
+
+  return <dd aria-live="polite">{amount === null ? unavailable : <bdi>{money(amount, lang)}</bdi>}</dd>;
+}
+
 export function Cart({
   lang,
   basket,
   products,
-}: {
-  lang: Locale;
-  basket: Basket;
-  products: Product[];
-}) {
+  protectedEstimate,
+}: { lang: Locale; products: Product[] } & (
+  | { basket: Basket; protectedEstimate?: undefined }
+  | {
+      basket: Pick<Basket, "items" | "excluded" | "selectLines" | "loaded" | "error">;
+      protectedEstimate: { revision: string | null; scope: string };
+    }
+)) {
   const ar = lang === "ar";
   const lines = products.filter((product) => Object.hasOwn(basket.items, product.slug));
   const bySeller = new Map<string, Product[]>();
@@ -497,6 +538,9 @@ export function Cart({
   }
   const { stores } = visibleLabels(lines);
   const selected = lines.filter((product) => !basket.excluded.has(product.slug));
+  const estimateLines = protectedEstimate ? selected.map((product) => ({
+    slug: product.slug, merchantId: product.store, quantity: basket.items[product.slug],
+  })) : [];
   const subtotal = total(basket.items, selected);
   const savings = selected.reduce(
     (sum, product) =>
@@ -505,10 +549,11 @@ export function Cart({
         Math.max(0, product.originalHalalas - product.priceHalalas),
     0,
   );
+  const EstimateHeading = protectedEstimate ? "h2" : "h3";
   const unavailable = ar ? "غير متاح" : "Unavailable";
   return (
     <>
-      <ClearBasket basket={basket} lang={lang} />
+      {!protectedEstimate && <ClearBasket basket={basket} lang={lang} />}
       {!lines.length && basket.loaded && !basket.error && (
         <p className="collectionEmpty">
           <ShoppingCart size={32} aria-hidden="true" />
@@ -545,39 +590,46 @@ export function Cart({
                     />
                     <img width="72" height="72" src={p.image} alt="" />
                     <div>
-                      <a href={"?product=" + p.slug}>{p.name[lang]}</a>
-                      <p>{money(p.priceHalalas * basket.items[p.slug], lang)}</p>
-                      <Quantity
-                        lang={lang}
-                        n={basket.items[p.slug]}
-                        set={(n) => basket.quantity(p.slug, n)}
-                      />
+                      {protectedEstimate ? p.name[lang] : <a href={"?product=" + p.slug}>{p.name[lang]}</a>}
+                      {!protectedEstimate && <p>{money(p.priceHalalas * basket.items[p.slug], lang)}</p>}
+                      {protectedEstimate ? (
+                        <p>{ar ? "الكمية" : "Quantity"} {basket.items[p.slug]}</p>
+                      ) : (
+                        <Quantity lang={lang} n={basket.items[p.slug]} set={(n) => basket.quantity(p.slug, n)} />
+                      )}
                     </div>
-                    <button
+                    {!protectedEstimate && <button
                       className="icon"
                       aria-label={(ar ? "إزالة " : "Remove ") + p.name[lang]}
                       onClick={() => basket.quantity(p.slug, 0)}
                     >
                       <Trash2 size={18} />
-                    </button>
+                    </button>}
                   </div>
                 ))}
               </div>
             );
           })}
           <section className="basketEstimate" aria-labelledby="basket-estimate">
-            <h3 id="basket-estimate">{ar ? "تقدير السلة" : "Basket estimate"}</h3>
+            <EstimateHeading id="basket-estimate">{ar ? "تقدير السلة" : "Basket estimate"}</EstimateHeading>
             <dl>
               <div>
                 <dt>{ar ? "المجموع الفرعي" : "Subtotal"}{" "}</dt>
-                <dd>
-                  <bdi>{money(subtotal, lang)}</bdi>
-                </dd>
+                {protectedEstimate ? (
+                  <ProtectedSubtotal
+                    key={JSON.stringify([protectedEstimate.scope, protectedEstimate.revision, estimateLines])}
+                    revision={protectedEstimate.revision}
+                    scope={protectedEstimate.scope}
+                    lines={estimateLines}
+                    lang={lang}
+                    unavailable={unavailable}
+                  />
+                ) : <dd><bdi>{money(subtotal, lang)}</bdi></dd>}
               </div>
               <div>
                 <dt>{ar ? "التوفير" : "Savings"}{" "}</dt>
                 <dd>
-                  <bdi>{money(savings, lang)}</bdi>
+                  {protectedEstimate ? unavailable : <bdi>{money(savings, lang)}</bdi>}
                 </dd>
               </div>
               <div>
@@ -604,9 +656,22 @@ export function Cart({
           ? "نسخة تجريبية. الطلب والدفع غير متاحين."
           : "Local demo. Ordering and payment are unavailable."}
       </p>
+      {basket.loaded && !basket.error && selected.length > 0 && (
+        <GuestCheckoutPreview
+          lang={lang}
+          lines={selected.map((product) => ({
+            slug: product.slug,
+            name: product.name[lang],
+            quantity: basket.items[product.slug],
+          }))}
+          subtotal={money(subtotal, lang)}
+        />
+      )}
     </>
   );
 }
+
+import { GuestCheckoutPreview } from "./guest-checkout-preview/guest-checkout-preview";
 
 export function DevicePrivacy({
   basket,

@@ -42,7 +42,13 @@ test("the same authorized editor renders labelled controls in Arabic RTL and Eng
     assert.match(html, new RegExp('lang="' + lang + '" dir="' + (lang === "ar" ? "rtl" : "ltr") + '"'));
     assert.match(html, lang === "ar" ? /علبة تجريبية/ : /Sample box/);
     assert.match(html, lang === "ar" ? /السعر غير متوفر/ : /Missing unit price/);
-    assert.match(html, /<label[^>]+for="[^"]+"><span>[^<]+<\/span><input[^>]+inputMode="decimal"/);
+    const decimalInput = html.match(/<input\b[^>]*\sinputMode="decimal"[^>]*>/)?.[0];
+    assert.ok(decimalInput, "renders a decimal input");
+    const inputId = decimalInput.match(/\sid="([^"]+)"/)?.[1];
+    assert.ok(inputId, "the decimal input has an id");
+    const priceLabel = [...html.matchAll(/<label\b[^>]*\sfor="([^"]+)"[^>]*>([^<]+)<\/label>/g)]
+      .find(([, targetId]) => targetId === inputId);
+    assert.equal(priceLabel?.[2], lang === "ar" ? "سعر الوحدة (ر.س)" : "Unit price (SAR)");
     assert.equal((html.match(/<input\b/g) ?? []).length, 1);
     assert.equal((html.match(/<textarea\b/g) ?? []).length, 2);
     assert.match(html, lang === "ar" ? /مراجعة الشروط/ : /Review terms/);
