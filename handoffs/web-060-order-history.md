@@ -16,4 +16,14 @@ On Windows, PostgreSQL 17.12 passed 7/7 checks. A separate in-process replay usi
 
 ## Integration dependency
 
-Current main needs the recovered protected order handlers composed with a trusted synthetic shopper session, tenant membership, separate list/detail authorization and dedicated shopper pools. The fixture owner must supply checkout-to-order bindings and authoritative synthetic status for detail. No hosted route or status ingestion is part of this task.
+The protected-handler follow-up binds the recovered list and detail handlers
+to the native adapter through `bindPostgresShopperOrderHandlers`. The
+caller supplies the trusted synthetic session, selected tenant membership,
+separate list and order grants, and dedicated shopper pools. A real
+application route still needs that caller and its fixture checkout-to-order
+bindings and authoritative synthetic status.
+
+The native suite passed 8/8 on PostgreSQL 17.12 with the composition. It
+verified defaults off, unauthenticated and foreign denial, ID-only list,
+explicit detail status, unavailable missing status, and denial when the
+grant is revoked after the database SELECT.

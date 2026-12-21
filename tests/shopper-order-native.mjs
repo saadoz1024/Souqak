@@ -9,6 +9,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
+import { bindPostgresShopperOrderHandlers } from "../lib/server/shopper-order-handlers.ts";
 import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
 
 test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 120_000 }, async t => {
@@ -178,5 +179,65 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
     await assert.rejects(read(authority()), { code: "42501" });
     await admin.query(`GRANT EXECUTE ON FUNCTION ${callable} TO shopper_a`);
     assert.equal((await read(authority("order-a"))).status, "shipped");
+  });
+
+  await t.test("protected handlers use native rows and withhold a result when the grant changes", async () => {
+    const activeRequests = new WeakSet();
+    const origin = "http://127.0.0.1:4372";
+    const makeRequest = (id, authenticated = true) => {
+      const request = new Request(origin + "/api/local-shopper/orders" + (id ? "/" + id : ""), {
+        headers: { host: "127.0.0.1:4372", referer: origin + "/local-shopper/orders" },
+      });
+      if (authenticated) activeRequests.add(request);
+      return request;
+    };
+    const identity = { accountId: "account-a", sessionGeneration: "session", expiresAt: 10 };
+    const membership = { accountId: identity.accountId, tenantId: "tenant-a", role: "shopper",
+      membershipId: "member", generation: "current", expiresAt: 10 };
+    let grantActive = true;
+    let revokeDuringRead = false;
+    const deps = {
+      env: { NODE_ENV: "test", SOUQAK_LOCAL_SHOPPER: "1" },
+      now: () => 1,
+      resolveIdentity: request => activeRequests.has(request) ? identity : null,
+      resolveMembership: () => membership,
+      resolveGrant: (_member, scope) => grantActive
+        && (scope.action === "orders.list" && scope.parent.kind === "account" && scope.parent.id === identity.accountId
+          || scope.action === "orders.detail" && scope.parent.kind === "order"
+            && ["order-a", "order-z"].includes(scope.parent.id))
+        ? { ...membership, ...scope, sessionGeneration: identity.sessionGeneration, revision: "grant", source: "fixture" }
+        : null,
+    };
+    const poolFor = (account, tenant) => {
+      assert.equal(tenant, membership.tenantId);
+      return {
+        async connect() {
+          const client = await pools.get(account).connect();
+          return {
+            async query(sql, values) {
+              const result = await client.query(sql, values);
+              if (revokeDuringRead) grantActive = false;
+              return result;
+            },
+            release: discard => client.release(discard),
+          };
+        },
+      };
+    };
+    const disabled = bindPostgresShopperOrderHandlers({ ...deps, env: {} }, () => assert.fail("disabled pool lookup"));
+    assert.equal((await disabled.list(makeRequest())).status, 404);
+    const handlers = bindPostgresShopperOrderHandlers(deps, poolFor);
+    assert.equal((await handlers.list(makeRequest(undefined, false))).status, 404);
+    const list = await handlers.list(makeRequest());
+    assert.equal(list.status, 200);
+    assert.equal(list.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await list.json(), { orders: [{ id: "order-a" }, { id: "order-z" }] });
+    const detail = await handlers.detail(makeRequest("order-a"), "order-a");
+    assert.equal(detail.status, 200);
+    assert.deepEqual(await detail.json(), { order: { id: "order-a", status: "shipped" } });
+    assert.equal((await handlers.detail(makeRequest("order-z"), "order-z")).status, 503);
+    assert.equal((await handlers.detail(makeRequest("other-shopper"), "other-shopper")).status, 404);
+    revokeDuringRead = true;
+    assert.equal((await handlers.detail(makeRequest("order-a"), "order-a")).status, 404);
   });
 });
