@@ -77,6 +77,12 @@ if (demo) {
       const loom = page.getByRole("button", { name: ar ? /متجر النول التجريبي/ : /Loom Demo Store/ });
       const paper = page.getByRole("button", { name: ar ? /متجر الورق التجريبي/ : /Paper Demo Store/ });
       const search = page.getByRole("searchbox");
+      await expect(paper).toHaveAccessibleName(ar ? /الرسائل غير المقروءة: 2/ : /Unread messages: 2/);
+      const longSummary = page.getByText(ar ? "أصبح وصف المنتجات التجريبية جاهزًا." : "The demo product description is ready.", { exact: true });
+      await expect(longSummary).toBeVisible();
+      expect(await longSummary.evaluate(summary => summary.scrollWidth)).toBeLessThanOrEqual(
+        await longSummary.evaluate(summary => summary.clientWidth),
+      );
       await search.fill("no-match-fixture");
       await expect(page.getByRole("status")).toHaveText(ar ? "لا توجد دردشات مطابقة" : "No matching conversations");
       await search.fill(ar ? "الورق" : "Paper");
