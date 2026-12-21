@@ -1,13 +1,14 @@
 "use client";
 import { useContext, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
+import { X, Heart, LayoutGrid, Ellipsis } from "lucide-react";
 import { Choice } from "./choice";
 import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
 import { GuestHeaderPanels } from "./guest-header-panels";
+import { HeaderLanguage } from "./header-language";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
@@ -289,10 +290,10 @@ export function Storefront({
     el?.focus({ preventScroll: true });
     window.scrollTo(0, restore?.top || 0);
   }, [key, query, results.list, restore]);
-  function switchLang() {
-    const next = ar ? "en" : "ar";
+  function switchLang(next: Locale) {
+    if (next === lang) return;
     document.documentElement.lang = next;
-    document.documentElement.dir = ar ? "ltr" : "rtl";
+    document.documentElement.dir = next === "ar" ? "rtl" : "ltr";
     document.cookie =
       "souqak-lang=" + next + "; Path=/; SameSite=Lax; Max-Age=31536000";
     setLang(next);
@@ -444,16 +445,7 @@ export function Storefront({
                 </div>
               </div>
             </nav>
-            <button
-              className="lang"
-              data-testid="language"
-              onClick={switchLang}
-              dir="ltr"
-            >
-              <img alt="" width="20" height="20" src="/design/flag.svg" />
-              {ar ? "EN" : "العربية"}
-              <ChevronDown size={15} />
-            </button>
+            <HeaderLanguage lang={lang} onSelect={switchLang} />
           </div>
         </div>
         <div className="wrap header">
