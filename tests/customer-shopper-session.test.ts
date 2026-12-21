@@ -57,7 +57,7 @@ test("shopper session generation ends on password recovery and rotates on the ne
   const before = resolveLocalShopperOrderCustomer(shopper());
   assert.ok(before);
   for (const request of [
-    shopper(signedIn, "/api/local-shopper/checkout-outcome/a"),
+    shopper(signedIn, "/api/local-shopper/checkout-outcome/a", origin + "/local-shopper/checkout-outcome/a"),
     shopper(signedIn, "/api" + orders + "?all=1"),
     shopper(signedIn, "/api" + orders, origin + "/customer/test"),
     shopper(signedIn, "/api" + orders, origin + orders, "POST"),
