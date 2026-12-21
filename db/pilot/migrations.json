@@ -79,5 +79,9 @@
   [
     "2026-12-21-synthetic-order-aftercare.sql",
     "a49332e182c8b72a6b93a17a0d7ee93cd7b3a72379ff302a932c1ad429ece855"
+  ],
+  [
+    "2026-12-21-synthetic-order-returns.sql",
+    "ef6bbf924511f29cf887c1d2b7897b610413ba42124a80a12d4b621c24cd1481"
   ]
 ]
