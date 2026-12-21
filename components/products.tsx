@@ -11,6 +11,7 @@ import {
 import { Check, Expand, SlidersHorizontal, Zap } from "lucide-react";
 import { selectedBrand, visibleLabels } from "../lib/labels";
 import { money, Quantity, LimitButton, type Basket } from "./basket";
+import { ProductWarnings } from "./product-warnings";
 import {
   AppliedFilters,
   BrandFilter,
@@ -705,7 +706,8 @@ export function Detail({
   const { lang, products, basket } = shop,
     ar = lang === "ar";
   const [n, set] = useState(1);
-  const [specs, setSpecs] = useState(false);
+  const [panel, setPanel] = useState<"about" | "specs" | "warnings">("about");
+  const specs = panel === "specs";
   const { categories, stores } = visibleLabels(products);
   const p = products.find((p) => p.slug === id);
   if (!p)
@@ -777,15 +779,25 @@ export function Detail({
         </div>
         <div className="information">
           <div className="tabs">
-            <button aria-pressed={!specs} onClick={() => setSpecs(false)}>
+            <button
+              aria-pressed={panel === "about"}
+              onClick={() => setPanel("about")}
+            >
               {ar ? "حول المنتج" : "About this product"}
             </button>
             <button
               data-testid="specs"
               aria-pressed={specs}
-              onClick={() => setSpecs(true)}
+              onClick={() => setPanel("specs")}
             >
               {ar ? "المواصفات" : "Specifications"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={panel === "warnings"}
+              onClick={() => setPanel("warnings")}
+            >
+              {ar ? "تحذيرات" : "Warnings"}
             </button>
           </div>
           {specs ? (
@@ -807,7 +819,11 @@ export function Detail({
               </p>
             </>
           ) : (
-            <p>{p.description[lang]}</p>
+            panel === "warnings" ? (
+              <ProductWarnings lang={lang} />
+            ) : (
+              <p>{p.description[lang]}</p>
+            )
           )}
         </div>
       </section>
