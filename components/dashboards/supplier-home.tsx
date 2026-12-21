@@ -9,6 +9,7 @@ import type { DemoItem, DemoKpi, DemoPoint, DemoTab } from "../../lib/demo-contr
 import type { DashboardHomeProps } from "./home-contract";
 import Drawer from "./drawer";
 import SupplierOrdersTable from "./supplier-orders-table";
+import SupplierQuoteJourney from "./supplier-quote-journey";
 import SupplierQuotePreview from "./supplier-quote-preview";
 import { supplierPreviewQuoteId } from "../../lib/supplier-quote-preview-contract";
 import styles from "./supplier-home.module.css";
@@ -351,6 +352,7 @@ function Content(props: DashboardHomeProps) {
   const trigger = useRef<HTMLButtonElement | null>(null);
   const section = data.tabs.find(group => group.id === selection?.section);
   const item = section?.items.find(record => record.id === selection?.id);
+  const quoteJourney = data.supplierQuoteJourney && section?.id === "quotes" && item?.id === supplierPreviewQuoteId;
   const orders = current?.id === "orders" && data.supplierOrdersPreview === true;
   const [returnView] = useState<ListFilters | undefined>(() =>
     orders && typeof window !== "undefined" ? history.state?.supplierOrdersReturn : undefined,
@@ -408,27 +410,30 @@ function Content(props: DashboardHomeProps) {
 
   return (
     <div className={styles.root} data-testid="supplier-home" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div className={styles.heading}>
-        <div>
-          {current && (
-            <button type="button" className={styles.back} data-testid="supplier-overview"
-              onClick={() => onTab("home")}><Back size={18} aria-hidden="true" />{text.home}</button>
-          )}
-          <h1>{current ? current.label[lang] : text.title}</h1>
-          {orders && (
-            <button type="button" className={styles.back} disabled>
-              <Download size={18} aria-hidden="true" />{text.exportUnavailable}
-            </button>
-          )}
+      <div hidden={quoteJourney} inert={quoteJourney}>
+        <div className={styles.heading}>
+          <div>
+            {current && (
+              <button type="button" className={styles.back} data-testid="supplier-overview"
+                onClick={() => onTab("home")}><Back size={18} aria-hidden="true" />{text.home}</button>
+            )}
+            <h1>{current ? current.label[lang] : text.title}</h1>
+            {orders && (
+              <button type="button" className={styles.back} disabled>
+                <Download size={18} aria-hidden="true" />{text.exportUnavailable}
+              </button>
+            )}
+          </div>
+          <p><CalendarDays size={17} aria-hidden="true" />{text.sample} · {text.asOf} {date(data.asOf, lang, true)}</p>
         </div>
-        <p><CalendarDays size={17} aria-hidden="true" />{text.sample} · {text.asOf} {date(data.asOf, lang, true)}</p>
+        {current ? (
+          <List tab={current} lang={lang} status={status} onTab={onTab} open={open}
+            orders={orders} filters={filters} setFilters={setFilters}
+            linkedOrderTrigger={linkedOrderTrigger} />
+        ) : <Overview {...props} open={open} />}
       </div>
-      {current ? (
-        <List tab={current} lang={lang} status={status} onTab={onTab} open={open}
-          orders={orders} filters={filters} setFilters={setFilters}
-          linkedOrderTrigger={linkedOrderTrigger} />
-      ) : <Overview {...props} open={open} />}
-      {section && item && <ItemDetail lang={lang} item={item} tab={section}
+      {quoteJourney && <SupplierQuoteJourney lang={lang} onExit={() => setSelection(null)} />}
+      {!quoteJourney && section && item && <ItemDetail lang={lang} item={item} tab={section}
         orderSummary={orders && section.id === "orders"} close={() => setSelection(null)}
         onFollowOrder={orders ? followOrder : undefined} />}
     </div>
