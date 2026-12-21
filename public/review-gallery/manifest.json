@@ -399,6 +399,23 @@
       ]
     },
     {
+      "id": "v053",
+      "frames": [
+        "V053"
+      ],
+      "area": "Vendor",
+      "title": "Expanded overview: comparison only, not the selected layout",
+      "titleAr": "النظرة العامة الموسّعة: للمقارنة فقط، ليست التخطيط المختار",
+      "pr": 151,
+      "commit": "4d81859b8e997a6cea652fb0ebaf96107674c853",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v053/index.html"
+        }
+      ]
+    },
+    {
       "id": "v057",
       "frames": [
         "V057"
@@ -608,6 +625,27 @@
         {
           "lang": "en",
           "href": "/review-gallery/w006/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w007",
+      "frames": [
+        "W007"
+      ],
+      "area": "Website",
+      "title": "Search history",
+      "titleAr": "سجل البحث",
+      "pr": 150,
+      "commit": "f16ec55cb70280175a21ae6d449c89cfd56ab99d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w007/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w007/index.html?lang=en"
         }
       ]
     },
@@ -997,9 +1035,9 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "bece4d8021a11a14b841e0729c6084ceb597107cd1d637a54bd3397a84c3f42b",
+    "en.html": "18f4d6784b5a68b755f319d26ae131082f33f2d01c67a133fe5e5c4a4e8b5abb",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
-    "index.html": "8279bdc6c537eb21eb0294f4e99adcfbff31713c3e4099632fc63c30cb17cd09",
+    "index.html": "72518bea2ee7148c92504f72af99ff708572d0752f8b4cbf277da97f55ffeeca",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v021/index.html": "07edb7b745f892b7fd0d34d4aada3ca29a45ff528d6431321ab8b6c26821e84b",
@@ -1033,6 +1071,9 @@
     "v052/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
     "v052/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
     "v052/index.html": "3f407caf41a5f7907e823ecb4210e5bc4150eb9656c64607fc4d48b64dbd60c6",
+    "v053/index.html": "94a66114dc7d97b3c44bc50245ad7dd0a1cc12b93d66347c338a03dec1d6423d",
+    "v053/screen.css": "fa1cb338a017640402a1d23482ac1aae104ee24f06deea0d317ff43094be8760",
+    "v053/screen.js": "d911fa911a7a540e484f0abaa34c2e7ab5ead995d2bd32c83f9f97e82df1e01f",
     "v057/fixture.css": "10987eabf487a7d04fca1d0dee016ea92182d75606542b75efae7265d51eedf3",
     "v057/fixture.js": "7ead513247b16ea4ad6f084471f16b727e710b3449bb4f0ba80f517b17854f3b",
     "v057/index.html": "29525618cb2c5314f9c91a70d3c6493a0911664fd9b55c7998d7b8b922869fe9",
@@ -1056,6 +1097,7 @@
     "w004/index.html": "e1ca19c8c75d848f3e9d8dafe6aee3713b7f97cd34ac9cc3a2b0f8a0e3765423",
     "w005/index.html": "e2bf0438ddf4c1b6e11f30ce35014953dc4893f301e178e4d289ff8857600dc1",
     "w006/index.html": "48f7400c55175088b6e8095d3cd88c44aa0655e555ac86a3af27a3c40617e958",
+    "w007/index.html": "c366a5ba93213215a21b18b6eb488d7c3e2fec5df0bb21e970590621001abb13",
     "w009/index.html": "76d5478c34c13021cadd2cea103f2880c0164fa99a3a87f27d8c4b3fc00da845",
     "w023/index.html": "a8c015d334cdd62a5f47e5378bc07540fde1e4ef975be8c888bfd7300069699e",
     "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
