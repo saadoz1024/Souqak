@@ -12,8 +12,8 @@ const optedIn = process.env.SOUQAK_LOCAL_SHOPPER === "1";
 test("LS-B00 pages stay closed by default and to untrusted requests", async ({ request }) => {
   for (const url of [orders, orders + "/order-a", outcome]) {
     expect((await request.get(url)).status()).toBe(optedIn ? 200 : 404);
-    for (const headers of [{ Origin: "https://outside.invalid" }, { Forwarded: "for=192.0.2.1" }]) {
-      expect((await request.get(url, { headers })).status()).toBe(404);
+    for (const [name, value] of [["Origin", "https://outside.invalid"], ["Forwarded", "for=192.0.2.1"]]) {
+      expect((await request.get(url, { headers: { [name]: value } })).status()).toBe(404);
     }
   }
 });
