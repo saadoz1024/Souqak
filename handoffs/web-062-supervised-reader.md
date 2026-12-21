@@ -53,3 +53,14 @@ npm.cmd test
   scan were clean.
 - The browser, normal account route and hosted environments were outside the
   supervised run. This commit is awaiting independent review.
+
+## PR #54 update on 21 December 2026
+
+Merged `main` at `f224429` into the review branch. The merge added the
+ACC-011 metadata reader, its native test and handoff. The Saved Items request
+gate, shopper basket reader, permission and fixture files are identical to
+`5d0227d`.
+
+All 25 focused checks passed on the merge result. The native PostgreSQL
+17.12 run removed its scratch cluster and rebound the loopback port.
+TypeScript passed. GitHub verify on the updated draft is tracked by PR #54.
