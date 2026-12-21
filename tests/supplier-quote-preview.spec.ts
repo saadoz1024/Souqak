@@ -32,7 +32,8 @@ for (const lang of ["ar", "en"] as const) {
     await expect(dialog).toHaveAttribute("dir", ar ? "rtl" : "ltr");
     await expect(dialog.getByRole("status")).toContainText(ar ? "السعر غير متوفر" : "Missing unit price");
     const price = dialog.getByLabel(ar ? "سعر الوحدة (ر.س)" : "Unit price (SAR)", { exact: true });
-    const quantity = dialog.getByLabel(ar ? "الكمية" : "Quantity", { exact: true });
+    const quantityName = ar ? "الكمية" : "Quantity";
+    const quantity = dialog.getByLabel(quantityName, { exact: true });
     const editor = dialog.getByRole("region", { name: ar ? "معاينة عرض السعر" : "Quote preview", exact: true });
     const delivery = editor.getByRole("textbox", { name: ar ? "شروط التسليم" : "Delivery terms", exact: true });
     const localizedNotes = ar ? "ملاحظات" : "Notes";
@@ -55,7 +56,11 @@ for (const lang of ["ar", "en"] as const) {
     await calculate.press("Enter");
     await expect(quantity).toBeFocused();
     await expect(quantity).toHaveAttribute("aria-invalid", "true");
-    await expect(quantity).toHaveAccessibleDescription(ar ? "أدخل عددًا صحيحًا موجبًا." : "Enter a positive whole number.");
+    const quantityError = ar ? "أدخل عددًا صحيحًا موجبًا." : "Enter a positive whole number.";
+    await expect(dialog.locator("label").and(dialog.getByText(quantityName, { exact: true }))).toBeVisible();
+    await expect(quantity).toHaveAccessibleName(quantityName);
+    await expect(quantity).toHaveAccessibleDescription(quantityError);
+    await expect(dialog.getByText(quantityError, { exact: true })).toBeVisible();
     await expect(quantity).toHaveValue(invalidQuantity);
     await expect(price).toHaveValue(zeroPrice);
     await expect(notes).toHaveValue("Local sample note");
