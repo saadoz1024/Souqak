@@ -672,9 +672,13 @@ span.status {
   border-color: var(--purple);
   color: var(--purple);
 }
-.actions button:last-child {
+.actions button:last-of-type {
   background: #fef3f2;
   color: #b42318;
+}
+.actionReason {
+  grid-column: 1 / -1;
+  color: var(--muted);
 }
 
 @media (max-width: 980px) {

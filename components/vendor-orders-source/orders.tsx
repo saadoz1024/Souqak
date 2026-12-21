@@ -164,6 +164,7 @@ function OrderDrawer({
   const modal = useRef<HTMLDialogElement>(null);
   const dismiss = useRef<HTMLButtonElement>(null);
   const heading = useId();
+  const actionReason = useId();
 
   useLayoutEffect(() => {
     const element = modal.current;
@@ -294,15 +295,21 @@ function OrderDrawer({
           </div>
         </DetailSection>
         <div className={styles.actions}>
-          <button type="button" disabled>
+          <button type="button" disabled aria-describedby={actionReason}>
             {t("تأكيد", "Confirm")}
           </button>
-          <button type="button" disabled>
+          <button type="button" disabled aria-describedby={actionReason}>
             {t("تغيير الحالة　⌄", "Change status　⌄")}
           </button>
-          <button type="button" disabled>
+          <button type="button" disabled aria-describedby={actionReason}>
             {t("رفض الطلب", "Reject order")}
           </button>
+          <p id={actionReason} className={styles.actionReason}>
+            {t(
+              "يعرض هذا العرض التجريبي تفاصيل الطلب فقط.",
+              "This demo only shows order details.",
+            )}
+          </p>
         </div>
       </div>
     </dialog>
