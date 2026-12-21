@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
-import { customerTest, isLocalCustomerTestEnabled, resolveLocalShopperOrderCustomer } from "../customer-test/http.ts";
+import { customerTest, isLocalCustomerTestEnabled, resolveLocalShopperCustomer } from "../customer-test/http.ts";
 import { isLocalShopperEnabled, localShopperDenied } from "./local-shopper-authority.ts";
 import { localShopperReadMethodDenied } from "./local-shopper-orders-read.ts";
 import type { LocalShopperDependencies } from "./local-shopper-contract.ts";
@@ -25,7 +25,7 @@ export async function startLocalShopperOrdersHttp(
     ...deps,
     env: process.env,
     now: Date.now,
-    resolveIdentity: resolveLocalShopperOrderCustomer,
+    resolveIdentity: resolveLocalShopperCustomer,
   }, poolForShopper);
 
   const server = createServer({ requestTimeout: 5_000, headersTimeout: 5_000 }, async (incoming, outgoing) => {
