@@ -1,0 +1,159 @@
+.page {
+  padding-block: 24px 48px;
+  overflow-wrap: anywhere;
+}
+
+.page[lang="en"] {
+  font-family: "Inter Variable", Arial, sans-serif;
+}
+
+.page[lang="ar"] {
+  font-family: "Alexandria Variable", Tahoma, sans-serif;
+}
+
+.header,
+.controls,
+.flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.header {
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+
+.header h1,
+.panel h2,
+.panel h3 {
+  margin: 0;
+}
+
+.panel {
+  max-width: 840px;
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+
+.panel > button + h2 {
+  margin-block-start: 16px;
+}
+
+.page button,
+.page input,
+.page textarea {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  color: inherit;
+  background: white;
+  font: inherit;
+}
+
+.page button:hover:not(:disabled) {
+  background: var(--soft);
+}
+
+.page button:disabled {
+  color: var(--muted);
+  background: var(--soft);
+}
+
+.page button[aria-pressed="true"],
+.page .primary:not(:disabled) {
+  border-color: var(--purple);
+  color: white;
+  background: var(--purple);
+}
+
+.page .primary:not(:disabled):hover {
+  background: #4f2582;
+}
+
+.controls,
+.search {
+  margin-block-start: 12px;
+}
+
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.search label {
+  grid-column: 1 / -1;
+}
+
+.list,
+.messages {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list button {
+  display: grid;
+  inline-size: 100%;
+  gap: 4px;
+  text-align: start;
+  border-color: var(--line);
+}
+
+.flags,
+.meta {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.flags > span {
+  padding-inline: 6px;
+  border-radius: 4px;
+  background: var(--soft);
+}
+
+.messages li {
+  justify-self: start;
+  max-inline-size: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+
+.messages .outgoing {
+  justify-self: end;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.messages p,
+.reviewText {
+  margin-block: 4px;
+  white-space: pre-wrap;
+}
+
+.draft {
+  margin-block-start: 16px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--line);
+}
+
+.draft textarea {
+  display: block;
+  inline-size: 100%;
+  resize: vertical;
+}
+
+.notice {
+  margin: 0;
+}
