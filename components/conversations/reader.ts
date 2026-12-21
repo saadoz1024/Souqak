@@ -69,16 +69,22 @@ export function createConversationReader(
     if (!closed) publish({ kind: "checking" });
   }
 
-  function dispose() {
-    closed = true;
+  function clearBinding() {
     current?.abort();
     current = undefined;
     clearTimeout(expiry);
+    expiry = undefined;
     instance = undefined;
+    deadline = Infinity;
+  }
+
+  function dispose() {
+    closed = true;
+    clearBinding();
   }
 
   function deny(): ConversationView {
-    dispose();
+    clearBinding();
     const view = { kind: "denied" } as const;
     publish(view);
     return view;

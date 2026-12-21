@@ -162,7 +162,7 @@ test("INV-015 searches bilingual subject and partner within authorized results, 
   ]);
 });
 
-test("INV-016 rechecks hide old results and discard late detail after access loss", async () => {
+test("INV-016 discards late detail from the old binding after recovery", async () => {
   const states: string[] = [];
   let resolveDetail!: (value: Response) => void;
   let markRequested!: () => void;
@@ -172,15 +172,22 @@ test("INV-016 rechecks hide old results and discard late detail after access los
   const pending = new Promise<Response>((resolve) => {
     resolveDetail = resolve;
   });
-  let loseAccess = false;
+  let confirmed: string | undefined = session;
   const reader = createConversationReader(
     "investor",
     (next) => states.push(next.kind),
     async (url, init) => {
       if (url === "/api/dashboard/session")
-        return loseAccess ? refused(403) : status();
-      if (JSON.parse(String(init?.body)).action === "list")
-        return list("investor");
+        return confirmed ? status(confirmed) : refused(403);
+      if (JSON.parse(String(init?.body)).action === "list") {
+        assert.equal(
+          new Headers(init?.headers).get("X-Session-Instance"),
+          confirmed,
+        );
+        return confirmed === session
+          ? list("investor")
+          : Response.json({ area: "investor", items: [second] });
+      }
       markRequested();
       return pending;
     },
@@ -189,8 +196,13 @@ test("INV-016 rechecks hide old results and discard late detail after access los
     await reader.read({ action: "list" });
     const old = reader.read({ action: "detail", id: first.id });
     await requested;
-    loseAccess = true;
+    confirmed = undefined;
     assert.equal((await reader.read({ action: "list" }))?.kind, "denied");
+    confirmed = "b".repeat(32);
+    assert.deepEqual(await reader.read({ action: "list" }), {
+      kind: "list",
+      items: [second],
+    });
     resolveDetail(detail("investor"));
     assert.equal(await old, undefined);
     assert.deepEqual(states, [
@@ -199,6 +211,8 @@ test("INV-016 rechecks hide old results and discard late detail after access los
       "checking",
       "checking",
       "denied",
+      "checking",
+      "list",
     ]);
   } finally {
     reader.dispose();
@@ -278,7 +292,38 @@ test("FAC-014 the UI gate permits only the exact opted-in loopback", () => {
   );
 });
 
-test("SUP-023 a rotated instance clears the prior list without attempting another read", async () => {
+test("R07 an initially denied reader can confirm a fresh authorized binding", async () => {
+  const calls: unknown[] = [];
+  let allowed = false;
+  const reader = createConversationReader(
+    "vendor",
+    () => {},
+    async (url) => {
+      calls.push(url);
+      if (url === "/api/dashboard/session")
+        return allowed ? status() : refused(401);
+      return Response.json({ area: "vendor", items: [] });
+    },
+  );
+  try {
+    assert.deepEqual(await reader.read({ action: "list" }), { kind: "denied" });
+    assert.deepEqual(calls, ["/api/dashboard/session"]);
+    allowed = true;
+    assert.deepEqual(await reader.read({ action: "list" }), {
+      kind: "list",
+      items: [],
+    });
+    assert.deepEqual(calls, [
+      "/api/dashboard/session",
+      "/api/dashboard/session",
+      "/api/local-conversations",
+    ]);
+  } finally {
+    reader.dispose();
+  }
+});
+
+test("SUP-023 a rotated instance clears the prior list before a subsequent confirmed read", async () => {
   const published: string[] = [];
   let confirmed = session;
   let reads = 0;
@@ -294,10 +339,12 @@ test("SUP-023 a rotated instance clears the prior list without attempting anothe
   try {
     await reader.read({ action: "list" });
     confirmed = "b".repeat(32);
-    await reader.read({ action: "list" });
-    await reader.read({ action: "list" });
+    assert.deepEqual(await reader.read({ action: "list" }), { kind: "denied" });
     assert.equal(reads, 1);
     assert.deepEqual(published, ["checking", "list", "checking", "denied"]);
+    assert.equal((await reader.read({ action: "list" }))?.kind, "list");
+    assert.equal(reads, 2);
+    assert.deepEqual(published.slice(-2), ["checking", "list"]);
   } finally {
     reader.dispose();
   }
