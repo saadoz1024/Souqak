@@ -22,7 +22,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   const passwordFile = join(root, "init-password");
   const adminPassword = randomBytes(32).toString("hex");
   const host = "127.0.0.1";
-  let server, log, admin;
+  let server, log, admin, port;
   const pools = new Map();
   t.after(async () => {
     try {
@@ -38,6 +38,14 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
         await log?.close();
       }
       await rm(root, { recursive: true, maxRetries: 3 });
+      if (port) {
+        const released = createServer().listen(port, host);
+        await once(released, "listening");
+        await new Promise((resolve, reject) => {
+          released.close(error => error ? reject(error) : resolve());
+        });
+        t.diagnostic("PostgreSQL exited, fixture removed, and loopback port rebound: " + port);
+      }
     }
   });
 
@@ -47,7 +55,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   await rm(passwordFile);
   const socket = createServer().listen(0, host);
   await once(socket, "listening");
-  const { port } = socket.address();
+  ({ port } = socket.address());
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
   server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", String(port),
@@ -125,6 +133,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
     return missingPool ? undefined : pools.get(id);
   });
   let wroteValidLine = false;
+  let afterMergeClaim;
   const basket = createShopperBasket(auth,
     (id, permission) => pools.has(id) && permission === "shopper.basket.own",
     async (id, work) => {
@@ -134,6 +143,8 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
         await client.query("BEGIN");
         const result = await work(async (sql, params) => {
           const { rows } = await client.query(sql, params);
+          if (sql.includes("WITH claim AS (INSERT INTO souqak.shopper_merges") && rows.length)
+            await afterMergeClaim?.(client.processID);
           if (sql.includes("INSERT INTO souqak.shopper_items") && params[1] === "valid")
             wroteValidLine = true;
           return rows;
@@ -329,6 +340,78 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
       await admin.query("UPDATE souqak.products SET slug = id WHERE id = $1", [product]);
     });
   }
+
+  await t.test("WEB-072 rolls back an import when a replacement commits during the write", async () => {
+    const slug = "refresh-item";
+    await seed("refresh-original", "original-shop", slug);
+    const originalSelection = await basket.select(freshA, slug);
+    const before = await snapshot();
+    const priorBasket = await read(freshA);
+    const importId = randomUUID();
+    const action = selection => ({ type: "merge", id: importId, items: [
+      { slug: "valid", quantity: 1, saved: false, selection: stable },
+      { slug, quantity: 3, saved: true, ...(selection && { selection }) },
+    ] });
+    async function rejectAfterCatalogChange(selection, changeCatalog) {
+      let changed = false;
+      afterMergeClaim = async shopperPid => {
+        assert.notEqual(shopperPid, admin.processID);
+        await admin.query("BEGIN");
+        try {
+          await changeCatalog();
+          await admin.query("COMMIT");
+        } catch (error) {
+          await admin.query("ROLLBACK");
+          throw error;
+        }
+        changed = true;
+      };
+      try {
+        await assert.rejects(basket.write(freshA, priorBasket.revision, action(selection)), /Unavailable/);
+        assert.ok(changed);
+      } finally {
+        afterMergeClaim = undefined;
+      }
+      assert.deepEqual(await snapshot(), before);
+      assert.deepEqual(await read(freshA), priorBasket);
+      assert.deepEqual(await read(freshB), expectedB);
+    }
+
+    await rejectAfterCatalogChange(originalSelection, async () => {
+      await admin.query("UPDATE souqak.products SET slug = 'refresh-retired' WHERE id = 'refresh-original'");
+      await seed("refresh-replacement", "replacement-shop", slug);
+    });
+    await assert.rejects(basket.write(freshA, priorBasket.revision, action()), /Reselect/);
+    assert.deepEqual(await snapshot(), before);
+    const replacement = await basket.select(freshA, slug);
+    assert.deepEqual(replacement, { productId: "refresh-replacement", merchantId: "replacement-shop" });
+
+    await rejectAfterCatalogChange(replacement, () =>
+      admin.query("UPDATE souqak.products SET published = false WHERE id = 'refresh-replacement'"));
+    await assert.rejects(basket.select(freshA, slug), /Unavailable/);
+
+    await admin.query("UPDATE souqak.products SET published = true WHERE id = 'refresh-replacement'");
+    const reselected = await basket.select(freshA, slug);
+    assert.deepEqual(reselected, replacement);
+    const revision = await basket.write(freshA, priorBasket.revision, action(reselected));
+    assert.equal(revision, String(Number(priorBasket.revision) + 1));
+    const imported = await read(freshA);
+    assert.deepEqual(imported, { revision, items: [
+      ...priorBasket.items,
+      { slug, quantity: 3, saved: true, selection: replacement, priceHalalas: 101 },
+      { slug: "valid", quantity: 1, saved: false, selection: stable, priceHalalas: 101 },
+    ] });
+    await assert.rejects(basket.write(freshA, revision, action(reselected)), /Consumed/);
+    assert.deepEqual(await read(freshA), imported);
+    assert.deepEqual(await read(freshB), expectedB);
+    const after = await snapshot();
+    assert.deepEqual(after.items.filter(item => item.account_id === bid),
+      before.items.filter(item => item.account_id === bid));
+    assert.deepEqual(after.baskets.filter(row => row.account_id === bid),
+      before.baskets.filter(row => row.account_id === bid));
+    assert.deepEqual(after.merges.find(row => row.merge_id === importId),
+      { merge_id: importId, account_id: aid });
+  });
 
   await t.test("rejects an expired session at its deadline before pool lookup", async () => {
     const beforeExpiry = await snapshot();
