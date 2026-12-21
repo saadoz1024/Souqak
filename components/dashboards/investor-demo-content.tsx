@@ -14,10 +14,11 @@ type DemoProps = {
   view: InvestorDemoView;
   chatBrand?: string;
   watchlist: boolean;
+  initialPeriod: DemoPeriod;
 };
 
-function WatchlistContent({ lang, view }: DemoProps) {
-  const [period, setPeriod] = useState<DemoPeriod>("30d");
+function WatchlistContent({ lang, view, initialPeriod }: DemoProps) {
+  const [period, setPeriod] = useState(initialPeriod);
   const analysis = view === "comparison" || view === "analytics";
   const query = analysis ? "?period=" + period : "";
   const [revision, setRevision] = useState(0);
@@ -75,7 +76,13 @@ function WatchlistContent({ lang, view }: DemoProps) {
     return view === "portfolio" ? <InvestorDemoPortfolio lang={lang} hrefFor={hrefFor} watchlist={data} />
       : <InvestorDemoDirectory lang={lang} hrefFor={hrefFor} watchlist={data} />;
   }
-  const props = { lang, hrefFor, watchlist: { data, setPeriod: (next: DemoPeriod) => {
+  const analysisHref = (destination: InvestorDemoView) => {
+    const href = hrefFor(destination);
+    return destination === "comparison" || destination === "analytics"
+      ? href + (lang === "en" ? "&" : "?") + "period=" + data.period
+      : href;
+  };
+  const props = { lang, hrefFor: analysisHref, watchlist: { data, setPeriod: (next: DemoPeriod) => {
     if (next !== period) {
       setPeriod(next);
       refresh();
@@ -84,7 +91,7 @@ function WatchlistContent({ lang, view }: DemoProps) {
   return view === "comparison" ? <InvestorDemoComparison {...props} /> : <InvestorDemoAnalytics {...props} />;
 }
 
-export function InvestorDemoContent({ lang, view, chatBrand, watchlist }: DemoProps) {
+export function InvestorDemoContent({ lang, view, chatBrand, watchlist, initialPeriod }: DemoProps) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     const previous = { lang: root.lang, dir: root.dir };
@@ -93,7 +100,9 @@ export function InvestorDemoContent({ lang, view, chatBrand, watchlist }: DemoPr
     return () => { root.lang = previous.lang; root.dir = previous.dir; };
   }, [lang]);
 
-  if (watchlist && view !== "chat") return <WatchlistContent lang={lang} view={view} watchlist />;
+  if (watchlist && view !== "chat") {
+    return <WatchlistContent lang={lang} view={view} watchlist initialPeriod={initialPeriod} />;
+  }
   const hrefFor = (destination: InvestorDemoView) => investorDemoHref(destination, lang);
   switch (view) {
     case "portfolio": return <InvestorDemoPortfolio lang={lang} hrefFor={hrefFor} />;

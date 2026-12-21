@@ -72,10 +72,19 @@ function money(amount: number, lang: Lang) {
   });
 }
 
-function date(daysAgo: number, lang: Lang) {
+function formatDate(value: number, lang: Lang) {
   return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-  }).format(fixtureEnd - daysAgo * dayMs);
+  }).format(value);
+}
+
+function date(daysAgo: number, lang: Lang) {
+  return formatDate(fixtureEnd - daysAgo * dayMs, lang);
+}
+
+function ReportingWindow({ data, lang }: { data: StoreComparison; lang: Lang }) {
+  return <><time dateTime={data.from}><bdi>{formatDate(Date.parse(data.from), lang)}</bdi></time>
+    {" – "}<time dateTime={data.asOf}><bdi>{formatDate(Date.parse(data.asOf), lang)}</bdi></time></>;
 }
 
 function totals(orders: readonly Order[], lang: Lang) {
@@ -90,7 +99,9 @@ function totals(orders: readonly Order[], lang: Lang) {
 
 function comparisonTotals(store: ComparedStore | undefined, lang: Lang) {
   return [store?.orderCount, store?.totalHalalas, store?.averageOrderHalalas, store?.activeDays].map((value, index) => {
-    if (value == null) return "—";
+    if (value == null) return store?.available && index === 2
+      ? (lang === "ar" ? "لا ينطبق" : "Not applicable")
+      : (lang === "ar" ? "غير متاح" : "Unavailable");
     return index === 1 || index === 2 ? money(value, lang) : number(value, lang);
   });
 }
@@ -233,7 +244,8 @@ export function InvestorDemoComparison({ lang, watchlist }: Props) {
         <h2 id={tableId}>{ar ? "مقارنة" : "Comparison"}</h2>
         <UnavailableAction label={showAll[lang]} reason={unavailable[lang]} />
       </div>
-      <p className={styles.caption}><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></p>
+      <p className={styles.caption}>{watchlist ? <ReportingWindow data={watchlist.data} lang={lang} />
+        : <><bdi>{date(days - 1, lang)}</bdi> – <bdi>{date(0, lang)}</bdi></>}</p>
       {rows.length === 0 ? <p role="status">{ar ? "لا توجد متاجر للمقارنة." : "No stores to compare."}</p>
         : <table className={comparison.table} aria-labelledby={tableId}>
         <thead><tr><th scope="col">{ar ? "المؤشر" : "Metric"}</th>
@@ -276,7 +288,7 @@ export function InvestorDemoAnalytics({ lang, hrefFor, watchlist }: Props) {
         <h1>{ar ? "تحليلات المتجر" : "Store analytics"}</h1>
         {storeName ? <h2>{storeName}</h2> : <p role="status">{ar ? "لا يوجد متجر متاح." : "No store is available."}</p>}
         {!watchlist && <p>{ar ? "الرياض، المملكة العربية السعودية" : "Riyadh, Saudi Arabia"}</p>}
-        <p>{sampleNotice[lang]}</p>
+        <p>{sampleNotice[lang]} {watchlist && <ReportingWindow data={watchlist.data} lang={lang} />}</p>
       </div>
       <div className={styles.actions}>
         <Link className={styles.primary} href={hrefFor("comparison")} prefetch={false}>{ar ? "قارن بمتجر آخر" : "Compare with another store"}</Link>

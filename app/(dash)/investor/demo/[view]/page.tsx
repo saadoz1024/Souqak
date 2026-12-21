@@ -9,15 +9,20 @@ export const dynamic = "force-dynamic";
 
 export default async function InvestorDemoPage({ params, searchParams }: {
   params: Promise<{ view: string }>;
-  searchParams: Promise<{ lang?: string | string[] }>;
+  searchParams: Promise<{ lang?: string | string[]; period?: string | string[] }>;
 }) {
   const { view: requestedView } = await params;
   const view = investorDemoViews.find(item => item === requestedView);
   if (!view || !canViewLocalInvestorDemo(await headers(), view === "comparison" || view === "analytics")) notFound();
-  const lang = (await searchParams).lang === "en" ? "en" : "ar";
+  const query = await searchParams;
+  const lang = query.lang === "en" ? "en" : "ar";
+  const watchlist = localInvestorDemoWatchlistEnabled();
+  const requestedPeriod = query.period;
+  const period = watchlist && (requestedPeriod === "7d" || requestedPeriod === "90d" ||
+    requestedPeriod === "all") ? requestedPeriod : "30d";
   const chatBrand = view === "chat" ? await readInvestorDemoBrand() : undefined;
   return <InvestorDemoShell lang={lang} view={view}>
-    <InvestorDemoContent key={view + lang} lang={lang} view={view} chatBrand={chatBrand}
-      watchlist={localInvestorDemoWatchlistEnabled()} />
+    <InvestorDemoContent key={view + lang + period} lang={lang} view={view} chatBrand={chatBrand}
+      watchlist={watchlist} initialPeriod={period} />
   </InvestorDemoShell>;
 }

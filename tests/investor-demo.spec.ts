@@ -66,6 +66,20 @@ if (demo && !watchlist) {
           await page.evaluate(() => innerWidth),
         );
       }
+      const period = main.getByRole("combobox", { name: ar ? "الفترة" : "Period" });
+      const allTime = ar ? "كل الفترات" : "All time";
+      await period.evaluate(element => element.scrollIntoView({ block: "center" }));
+      await period.click();
+      await page.getByRole("option", { name: allTime, exact: true }).click();
+      await expect(main.locator('time[datetime="2026-08-15"]')).toBeVisible();
+      await expect(main.locator('time[datetime="2026-12-13"]')).toBeVisible();
+      await main.getByRole("link", {
+        name: ar ? "قارن بمتجر آخر" : "Compare with another store",
+      }).click();
+      await expect(page).toHaveURL(/\/investor\/demo\/comparison\?.*\bperiod=all$/);
+      await expect(period).toContainText(allTime);
+      await expect(main.locator('time[datetime="2026-08-15"]')).toBeVisible();
+      await expect(main.locator('time[datetime="2026-12-13"]')).toBeVisible();
     });
   }
 
