@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const path = "/supplier/home?tab=factories";
 const localSupplier = process.env.SOUQAK_LOCAL_SUPPLIER_UI === "1";
@@ -7,12 +8,14 @@ const description = "Synthetic corrugated specifications";
 const delivery = "2028-02-29";
 const packaging = "Synthetic recycled packaging";
 const notes = "Synthetic handling instructions";
+const additionalNotes = "Synthetic project notes\nملاحظات تجريبية عن المشروع";
 
 function fields(page: Page) {
   return {
     product: page.getByTestId("sup-017-product-type"),
     description: page.getByTestId("sup-017-description"),
     quantity: page.getByTestId("sup-017-quantity"),
+    additionalNotes: page.getByTestId("s017-additional-notes"),
     delivery: page.getByTestId("sup-019-delivery"),
     packaging: page.getByTestId("sup-019-packaging"),
     notes: page.getByTestId("sup-019-notes"),
@@ -39,6 +42,7 @@ async function expectBlankDraft(page: Page) {
   await input.description.fill(description);
   await input.quantity.fill("25");
   await next(page);
+  await expect(input.additionalNotes).toHaveValue("");
   await next(page);
   await expect(input.delivery).toHaveValue("");
   await expect(input.packaging).toHaveValue("");
@@ -82,11 +86,35 @@ for (const lang of ["ar", "en"] as const) {
     const quantity = lang === "ar" ? "٢٥" : "25";
     await input.quantity.fill(quantity);
     await next(page);
-    await expect(page.getByTestId("supplier-frame-s017")).toBeVisible();
+    const documents = page.getByTestId("supplier-frame-s017");
+    await expect(documents).toBeVisible();
+    await expect(input.additionalNotes).toHaveAccessibleName(lang === "ar" ? "ملاحظات إضافية" : "Additional notes");
+    await expect(input.additionalNotes).toHaveAttribute("placeholder",
+      lang === "ar" ? "اكتب ملاحظاتك هنا ..." : "Write your notes here ...");
+    await expect(input.additionalNotes).toHaveValue("");
+    const back = page.getByRole("button", { name: lang === "ar" ? "العودة" : "Back", exact: true });
+    await expect(documents.locator("h2")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(input.additionalNotes).toBeFocused();
+    expect(await input.additionalNotes.evaluate(element => element.matches(":focus-visible"))).toBe(true);
+    expect(await input.additionalNotes.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await input.additionalNotes.fill(additionalNotes);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const accessibility = await new AxeBuilder({ page }).include('[data-testid="supplier-frame-s017"]').analyze();
+    expect(accessibility.violations).toEqual([]);
+    await page.screenshot({ path: info.outputPath("s017-additional-notes.png"), fullPage: true });
+    await back.press("Enter");
+    await expect(input.quantity).toHaveValue(quantity);
+    await next(page);
+    await expect(input.additionalNotes).toHaveValue(additionalNotes);
     await next(page);
     await input.delivery.fill(delivery);
     await input.packaging.fill(packaging);
     await input.notes.fill(notes);
+    await back.press("Enter");
+    await expect(input.additionalNotes).toHaveValue(additionalNotes);
+    await next(page);
+    await expect(input.notes).toHaveValue(notes);
     await next(page);
 
     const review = page.getByTestId("sup-020-review");
@@ -104,6 +132,7 @@ for (const lang of ["ar", "en"] as const) {
     await expect(input.description).toHaveValue(description);
     await expect(input.quantity).toHaveValue(quantity);
     await next(page);
+    await expect(input.additionalNotes).toHaveValue(additionalNotes);
     await next(page);
     await expect(input.delivery).toHaveValue(delivery);
     await expect(input.packaging).toHaveValue(packaging);
@@ -127,7 +156,12 @@ test("replacing the real session removes the previous draft and requires explici
   const first = await bootstrap;
   expect(first.status()).toBe(204);
   await openDraft(page);
-  await fields(page).description.fill(description);
+  const input = fields(page);
+  await input.product.fill(product);
+  await input.description.fill(description);
+  await input.quantity.fill("25");
+  await next(page);
+  await input.additionalNotes.fill(additionalNotes);
 
   const origin = new URL(page.url()).origin;
   const second = await browser.newContext({ baseURL: origin });
@@ -147,7 +181,7 @@ test("replacing the real session removes the previous draft and requires explici
     expect(await checked.headerValue("X-Session-Instance") === instance).toBe(true);
     const restart = page.getByTestId("restart-session");
     await expect(restart).toBeVisible();
-    await expect(fields(page).description).toHaveCount(0);
+    await expect(input.additionalNotes).toHaveCount(0);
     await expect(page.getByTestId("factory-card")).toHaveCount(0);
 
     const freshListing = page.waitForResponse(response =>

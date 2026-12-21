@@ -4,6 +4,7 @@ export const blankDraft = {
   productType: "",
   description: "",
   quantity: "",
+  additionalNotes: "",
   delivery: "",
   packaging: "",
   notes: "",
@@ -11,6 +12,7 @@ export const blankDraft = {
 
 export type ManufacturingDraft = typeof blankDraft;
 export type DraftField = keyof ManufacturingDraft;
+export type DraftErrorField = "productType" | "description" | "quantity" | "delivery";
 
 function decimalDigits(value: string) {
   return value.trim()
@@ -18,8 +20,8 @@ function decimalDigits(value: string) {
     .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - "۰".charCodeAt(0)));
 }
 
-export function draftErrors(draft: ManufacturingDraft): DraftField[] {
-  const errors: DraftField[] = [];
+export function draftErrors(draft: ManufacturingDraft): DraftErrorField[] {
+  const errors: DraftErrorField[] = [];
   if (!draft.productType.trim()) errors.push("productType");
   if (!draft.description.trim()) errors.push("description");
 

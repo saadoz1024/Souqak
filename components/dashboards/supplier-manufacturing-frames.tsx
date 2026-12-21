@@ -3,7 +3,7 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, FileText, ImageOff, Package } from "lucide-react";
 import {
-  blankDraft, draftErrors, type DraftField,
+  blankDraft, draftErrors, type DraftErrorField, type DraftField,
 } from "./supplier-request-draft-state";
 import styles from "./supplier-manufacturing-frames.module.css";
 
@@ -30,7 +30,8 @@ const copy = {
     sampleAvailable: "مواصفات تجريبية.pdf",
     sizes: ["٣٢ كيلوبايت", "٣٢ ميغابايت"],
     additionalNotes: "ملاحظات إضافية",
-    additionalPending: "ملاحظات ملفات التصميم قيد الإعداد.",
+    additionalHint: "اكتب أي ملاحظات أو تفاصيل إضافية تريد أن يعرفها المصنع عن مشروعك.",
+    additionalPlaceholder: "اكتب ملاحظاتك هنا ...",
     shippingHint: "أدخل تاريخ التسليم المطلوب، إن وجد.",
     shippingPending: "سرعات الشحن والتكاليف المعروضة أمثلة. اختيار سرعة الشحن قيد الإعداد.",
     shipping: [
@@ -93,7 +94,8 @@ const copy = {
     sampleAvailable: "Sample specifications.pdf",
     sizes: ["32 KB", "32 MB"],
     additionalNotes: "Additional notes",
-    additionalPending: "Design file notes are pending.",
+    additionalHint: "Add any other details you want the factory to know about your project.",
+    additionalPlaceholder: "Write your notes here ...",
     shippingHint: "Enter a requested delivery date if you have one.",
     shippingPending: "Shipping speeds and costs are examples. Selecting a shipping speed is pending.",
     shipping: [
@@ -143,8 +145,9 @@ const fieldIds = {
   delivery: "sup-019-delivery",
   packaging: "sup-019-packaging",
   notes: "sup-019-notes",
-} satisfies Record<DraftField, string>;
+} satisfies Record<Exclude<DraftField, "additionalNotes">, string>;
 
+type LabeledDraftField = keyof typeof fieldIds;
 const steps = ["details", "documents", "delivery"] as const;
 const frameIds = ["supplier-frame-s016", "supplier-frame-s017", "supplier-frame-s018"];
 type Step = typeof steps[number] | "review";
@@ -213,12 +216,12 @@ export default function SupplierManufacturingFrames({ lang, factory, onCancel }:
   const text = copy[lang];
   const [step, setStep] = useState<Step>("details");
   const [draft, setDraft] = useState(blankDraft);
-  const [errors, setErrors] = useState<DraftField[]>([]);
+  const [errors, setErrors] = useState<DraftErrorField[]>([]);
   const prefix = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const dateInput = useRef<HTMLInputElement>(null);
-  const invalidFocus = useRef<DraftField | undefined>(undefined);
+  const invalidFocus = useRef<DraftErrorField | undefined>(undefined);
   const stepIndex = step === "review" ? steps.length : steps.indexOf(step);
 
   useLayoutEffect(() => {
@@ -254,9 +257,9 @@ export default function SupplierManufacturingFrames({ lang, factory, onCancel }:
     goTo(step === "details" ? "documents" : "review");
   }
 
-  function field(key: DraftField) {
+  function field(key: LabeledDraftField) {
     const id = prefix + "-" + key;
-    const invalid = errors.includes(key);
+    const invalid = errors.some(error => error === key);
     const props = {
       id,
       value: draft[key],
@@ -312,7 +315,7 @@ export default function SupplierManufacturingFrames({ lang, factory, onCancel }:
       {step === "review" ? (
         <>
           <dl className={styles.summary}>
-            {(Object.keys(fieldIds) as DraftField[]).map(key => (
+            {(Object.keys(fieldIds) as LabeledDraftField[]).map(key => (
               <div key={key}>
                 <dt>{text.fields[key]}</dt>
                 <dd dir="auto" data-testid={key === "delivery" ? "sup-019-reviewed-delivery" : undefined}>
@@ -368,7 +371,26 @@ export default function SupplierManufacturingFrames({ lang, factory, onCancel }:
             {step === "documents" && (
               <>
                 <DocumentStatus text={text} />
-                <Panel title={text.additionalNotes} hint={text.additionalPending} />
+                  <Panel title={text.additionalNotes} hint={text.additionalHint}>
+                    <div className={styles.field}>
+                      <label className={styles.visuallyHidden} htmlFor={prefix + "-additional-notes"}>
+                        {text.additionalNotes}
+                      </label>
+                      <textarea
+                        id={prefix + "-additional-notes"}
+                        data-testid="s017-additional-notes"
+                        dir="auto"
+                        rows={3}
+                        maxLength={2000}
+                        placeholder={text.additionalPlaceholder}
+                        value={draft.additionalNotes}
+                        onChange={event => {
+                          const additionalNotes = event.currentTarget.value;
+                          setDraft(current => ({ ...current, additionalNotes }));
+                        }}
+                      />
+                    </div>
+                  </Panel>
               </>
             )}
             {step === "delivery" && (
