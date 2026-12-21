@@ -11,7 +11,7 @@ export function InvestorDemoChatAvatar({ kind, initial, artwork }: InvestorDemoC
   const source = kind === "initial" ? undefined : artwork;
 
   return (
-    <span className={styles.avatar} data-kind={source ? kind : "initial"} aria-hidden="true">
+    <span className={styles.avatar} data-kind={source ? kind : initial ? "initial" : undefined} aria-hidden="true">
       {source ? <img className={styles.artwork} src={source} alt="" draggable={false} /> : initial}
     </span>
   );

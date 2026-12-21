@@ -104,6 +104,31 @@ export function localAppearanceWriteSession(request: Request) {
   return session && request.headers.get("X-Session-Instance") === session.instance ? session : null;
 }
 
+export function canViewLocalInvestorDemo(input: RequestHeaders, needsComparison: boolean) {
+  const origin = process.env.SOUQAK_DASHBOARD_ORIGIN;
+  const port = /^http:\/\/127\.0\.0\.1:([1-9]\d{3,4})$/.exec(origin ?? "")?.[1];
+  if (!port || Number(port) < 1024 || Number(port) > 65535 ||
+      process.env.SOUQAK_LOCAL_INVESTOR_DEMO !== "1" ||
+      process.env.RENDER !== undefined || process.env.VERCEL !== undefined ||
+      process.env.SOUQAK_PREVIEW_MODE !== undefined ||
+      Object.hasOwn(runtime, "souqakGatedOrigin") || databaseMode() ||
+      input.get("forwarded") !== null) return false;
+
+  const host = `127.0.0.1:${port}`;
+  const expected = {
+    origin, "x-forwarded-host": host, "x-forwarded-port": port,
+    "x-forwarded-proto": "http", "x-forwarded-for": "127.0.0.1",
+  };
+  if (input.get("host") !== host || Object.entries(expected).some(([name, value]) => {
+    const header = input.get(name);
+    return header !== null && header !== value;
+  })) return false;
+
+  const fixture = lookup(input)?.fixture;
+  return !!fixture?.action({ action: "investor.home.read" }) &&
+    (!needsComparison || !!fixture.action({ action: "investor.compare.read" }));
+}
+
 /** Read the current synthetic supplier selection without creating or extending a session. */
 export function localSupplierPreviewSession(request: Request) {
   if (process.env.SOUQAK_LOCAL_SUPPLIER_QUOTE_PREVIEW !== "1" ||

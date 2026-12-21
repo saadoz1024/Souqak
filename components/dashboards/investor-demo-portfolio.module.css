@@ -52,7 +52,9 @@
 }
 
 .demo h3,
-.planDrawer h3 {
+.planDrawer h3,
+.demo .storeBody h2,
+.planDrawer .storeBody h2 {
   font-size: 1rem;
   line-height: 1.4;
 }
@@ -541,7 +543,7 @@
   margin: auto;
   width: min(701px, calc(100% - 32px));
   height: fit-content;
-  max-height: calc(100dvh - 32px);
+  max-height: min(927px, calc(100dvh - 32px));
   border: 1px solid var(--demo-line, #e9ebf0);
   border-radius: 16px;
 }

@@ -338,14 +338,14 @@ export function InvestorDemoPortfolio({ lang, hrefFor }: Props) {
       <dl className={styles.kpis}>
         {kpis.map(({ name, value, icon: Icon }, index) => (
           <div key={name[1]} className={styles.kpi}>
-            <dt>{label(lang, name)}</dt>
+            <dt>
+              {label(lang, name)}
+              <span className={styles.iconDisc} aria-hidden="true"><Icon size={22} /></span>
+            </dt>
             <dd>
               <bdi>{value}</bdi>
               {index === 2 && <> {label(lang, sar)}</>}
             </dd>
-            <span className={styles.iconDisc}>
-              <Icon size={22} aria-hidden="true" />
-            </span>
           </div>
         ))}
       </dl>
@@ -584,7 +584,7 @@ function StoreCard({
         )}
       </div>
       <div className={styles.storeBody}>
-        <h3>{name}</h3>
+        <h2>{name}</h2>
         <p className={styles.location}>
           <MapPin size={15} aria-hidden="true" />
           {label(lang, country)}
