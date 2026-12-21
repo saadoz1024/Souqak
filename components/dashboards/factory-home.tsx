@@ -295,7 +295,7 @@ function RecordList({ tab, lang, status, onTab, preview = false, requestParams, 
         if (requestParams) updateRequestList({ page: "" }, true);
       }}
         aria-label={ar ? "البحث في النتائج" : "Search results"}
-        placeholder={ar ? "ابحث بالمرجع أو الاسم أو الوصف" : "Search by reference, name or description"} />
+        placeholder={ar ? "المرجع أو الاسم أو الوصف" : "Reference, name or description"} />
     </label>
   );
   const filters = !preview && (
