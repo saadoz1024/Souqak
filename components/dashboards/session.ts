@@ -9,6 +9,7 @@ import type {
   DemoHome,
   DemoPeriod,
   DemoRead,
+  FactorySpecificationRead,
   SupplierDirectory,
 } from "../../lib/demo-contract";
 let opening: Promise<void> | undefined;
@@ -265,6 +266,11 @@ function canonicalDay(date: unknown): date is string {
     Number.isFinite(Date.parse(date)) &&
     new Date(date).toISOString().slice(0, 10) === date
   );
+}
+
+export async function readFactorySpecifications(id: string, signal: AbortSignal) {
+  const data = (await request({ action: "factory.request.specifications.read", id }, signal)) as FactorySpecificationRead | null;
+  return data?.requestId === id && canonicalDay(data.date) ? data : null;
 }
 
 const day = 86_400_000;

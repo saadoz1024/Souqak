@@ -11,6 +11,17 @@ export type DemoKpi = {
   status?: string;
 };
 export type DemoPoint = { date: string; value: number };
+export type FactoryRequestSpecifications = Readonly<{
+  sizes: string;
+  color: DemoText;
+  fabric: DemoText;
+  print: DemoText;
+}>;
+export type FactorySpecificationRead = {
+  requestId: string;
+  date: string;
+  factorySpecifications: FactoryRequestSpecifications | null;
+};
 export type DemoItem = {
   id: string;
   title: DemoText;
