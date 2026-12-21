@@ -15,5 +15,8 @@ export {
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return getLocalCheckoutOutcome(request, id, closedLocalShopperDependencies, async () => null);
+  return getLocalCheckoutOutcome(request, id, closedLocalShopperDependencies, {
+    readAttempt: async () => null,
+    readConfirmation: async () => null,
+  });
 }

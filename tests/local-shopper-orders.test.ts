@@ -177,24 +177,21 @@ test("LS-07 checkout uncertain, processing, confirmed and unavailable are explic
   const { deps, count } = fixture();
   const req = request(outcomePath + "/attempt-a");
   const entry = { ...own, id: "attempt-a" };
+  const read = (attempt: unknown, confirmation: unknown = null) => getLocalCheckoutOutcome(req, entry.id, deps, {
+    readAttempt: count(attempt),
+    readConfirmation: async () => confirmation,
+  });
   for (const state of ["uncertain", "processing", "unavailable"]) {
-    await expectJson(await getLocalCheckoutOutcome(req, "attempt-a", deps,
-      count({ ...entry, state, confirmation: "ignored" })), 200, { outcome: state });
+    await expectJson(await read({ ...entry, state }), 200, { outcome: state });
   }
-  await expectJson(await getLocalCheckoutOutcome(req, "attempt-a", deps, count(null)),
-    200, { outcome: "unavailable" });
-  const confirmed = { ...entry, state: "confirmed" };
-  for (const record of [confirmed, { ...confirmed, orderId: "draft-a" }, { ...entry, state: "draft" },
-    { ...confirmed, confirmation: { ...own, attemptId: "attempt-b", orderId: "order-a" } },
-    { ...confirmed, confirmation: { ...own, tenantId: "tenant-b", attemptId: entry.id, orderId: "order-a" } }]) {
-    await expectJson(await getLocalCheckoutOutcome(req, "attempt-a", deps, count(record)),
-      200, { outcome: "unavailable" });
+  const confirmed = { ...entry, state: "confirmed", orderId: "order-a" };
+  const confirmation = { ...own, id: "order-a", attemptId: entry.id, kind: "order-confirmation" };
+  for (const record of [null, { ...confirmed, orderId: undefined }, { ...confirmed, orderId: "draft-a" },
+    { ...entry, state: "draft" }]) {
+    await expectJson(await read(record, confirmation), 200, { outcome: "unavailable" });
   }
-  await expectJson(await getLocalCheckoutOutcome(req, "attempt-a", deps, count({
-    ...confirmed, confirmation: { ...own, attemptId: entry.id, orderId: "order-a", kind: "order-confirmation" },
-  })), 200, { outcome: "confirmed" });
-  await expectJson(await getLocalCheckoutOutcome(req, "attempt-a", deps, count({ ...entry, accountId: "account-b" })),
-    404, { error: "denied" });
+  await expectJson(await read(confirmed, confirmation), 200, { outcome: "confirmed" });
+  await expectJson(await read({ ...entry, accountId: "account-b" }), 404, { error: "denied" });
 });
 
 test("LS-08 actual pinned routes are closed with no-store", async () => {
