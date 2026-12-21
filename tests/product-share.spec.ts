@@ -20,24 +20,35 @@ for (const lang of ["ar", "en"] as const) {
     const share = page.getByRole("button", { name: ar ? "مشاركة المنتج" : "Share product" });
     const dialog = page.getByRole("dialog", { name: ar ? "مشاركة المنتج" : "Share product" });
     const url = dialog.getByRole("textbox", { name: ar ? "رابط المنتج" : "Product link" });
-    const cancel = dialog.getByRole("button", { name: ar ? "إلغاء" : "Cancel" });
+    const close = dialog.getByRole("button", { name: ar ? "إغلاق" : "Close" });
     const copy = dialog.getByRole("button", { name: ar ? "نسخ الرابط" : "Copy link" });
+    const destinations = ar
+      ? ["واتساب", "إنستغرام", "فيسبوك", "X (تويتر)", "ماسنجر", "لينكد إن"]
+      : ["WhatsApp", "Instagram", "Facebook", "X (Twitter)", "Messenger", "LinkedIn"];
+    const externalRequests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).origin !== baseURL) externalRequests.push(request.url());
+    });
     await share.press("Enter");
     await expect(dialog).toHaveAttribute("dir", ar ? "rtl" : "ltr");
-    await expect(cancel).toBeFocused();
+    await expect(close).toBeFocused();
     await expect(url).toHaveValue(expected);
     await expect(url).toHaveAttribute("readonly", "");
     await expect(url).toHaveAttribute("dir", "ltr");
-    for (const button of [share, cancel, copy]) {
+    for (const button of [share, close, copy]) {
       expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    for (const name of destinations) {
+      await expect(dialog.getByRole("button", { name, exact: true })).toBeDisabled();
     }
     expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations).toEqual([]);
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await page.screenshot({ path: testInfo.outputPath("share-dialog.png") });
     expect(await page.evaluate(() => Reflect.get(window, "clipboardWrites"))).toEqual([]);
-    await cancel.click();
+    await close.click();
     await expect(dialog).toBeHidden();
     await expect(share).toBeFocused();
+    expect(externalRequests).toEqual([]);
 
     await share.press("Space");
     await copy.press("Enter");
@@ -53,6 +64,9 @@ for (const lang of ["ar", "en"] as const) {
       expect((await fresh.goto(expected))?.status()).toBe(200);
       await expect(fresh).toHaveURL(expected);
       await expect(fresh.getByTestId("product-title")).toBeVisible();
+      await fresh.getByRole("button", { name: ar ? "مشاركة المنتج" : "Share product" }).click();
+      await expect(fresh.getByRole("dialog").getByRole("textbox")).toHaveValue(expected);
+      await fresh.keyboard.press("Escape");
       await fresh.locator("#footer-shop").click();
       await expect(fresh).toHaveURL(new URL("/?shop=1", baseURL).href);
     } finally {
@@ -120,7 +134,9 @@ for (const lang of ["ar", "en"] as const) {
     await share.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("button", { name: ar ? "إلغاء" : "Cancel" })).toBeFocused();
+    await expect(dialog.getByRole("button", { name: ar ? "إغلاق" : "Close" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("textbox")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("button", { name: ar ? "نسخ الرابط" : "Copy link" })).toBeFocused();
     await page.keyboard.press("Enter");
