@@ -17,7 +17,7 @@ type DiscountHistoryView = { top: number; focus?: string };
 type PendingHistoryView = DiscountHistoryView & {
   href: string;
   key: string;
-  retryFocus?: Element;
+  temporaryFocus?: Element;
 };
 export const CatalogUpdate = createContext<Update | null>(null);
 export const CatalogHistory = createContext<{
@@ -66,7 +66,7 @@ export function LocalCatalog({
       target &&
       root.contains(target) &&
       (document.activeElement === document.body ||
-        document.activeElement === restored?.retryFocus) &&
+        document.activeElement === restored?.temporaryFocus) &&
       document.hasFocus() &&
       !document.hidden &&
       !target.matches(":disabled") &&
@@ -95,7 +95,7 @@ export function LocalCatalog({
         const active = document.activeElement;
         // Retry focuses the heading while loading. Keep that focus until Results return.
         if (pending?.href === location.href && active?.id === "results-title")
-          pending.retryFocus = active;
+          pending.temporaryFocus = active;
       },
     }),
     [commitView],
@@ -124,7 +124,7 @@ export function LocalCatalog({
     function cancelFocus() {
       returnFocus.current = null;
       if (discountHistoryView.current)
-        delete discountHistoryView.current.retryFocus;
+        delete discountHistoryView.current.temporaryFocus;
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Tab") cancelFocus();
@@ -241,11 +241,14 @@ export function LocalCatalog({
     function restoreDiscount(event: PopStateEvent) {
       const saved: DiscountHistoryView | undefined =
         event.state?.discountHistoryView;
+      const active = document.activeElement;
       discountHistoryView.current = saved
         ? {
             ...saved,
             href: location.href,
             key: new URLSearchParams(location.search).toString(),
+            // Fast validation can reveal Results before the heading loses focus.
+            temporaryFocus: active?.id === "results-title" ? active : undefined,
           }
         : null;
       if (!saved) return;
