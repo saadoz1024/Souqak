@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { publicSnapshot } from "../../lib/dashboard-server";
+import { publicPermalinkCatalog, publicSnapshot } from "../../lib/dashboard-server";
 import { priceRange } from "../../lib/filters";
 import { LocalCatalog } from "../../components/local-catalog";
 import { Storefront } from "../../components/storefront";
@@ -31,6 +31,10 @@ export default async function Home({
     );
   }
   const { items } = snapshot.query(new URLSearchParams());
+  const permalink = await publicPermalinkCatalog(input, snapshot);
+  const shareableSlugs = snapshot.expires !== undefined && permalink
+    ? permalink.snapshot.query(new URLSearchParams()).items.map(({ slug }) => slug)
+    : undefined;
   const selection =
     params.size && !params.has("product") && !priceRange(params).invalid
       ? snapshot.query(params)
@@ -44,6 +48,8 @@ export default async function Home({
       initialLocale={locale}
       products={items}
       initialList={selection?.items}
+      shareOrigin={permalink?.origin}
+      shareableSlugs={shareableSlugs}
     />
   );
   if (!local) return shop;
