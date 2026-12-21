@@ -1,7 +1,7 @@
 import { publicCatalog, type Entry, type Product } from "./catalog.ts";
 import { execute, type MerchantData } from "./merchant.ts";
 import { demoData, demoMemberships } from "./demo-data.ts";
-import { readDemo } from "./demo-policy.ts";
+import { readDemo, selectedDemoMembership } from "./demo-policy.ts";
 
 const commands = [
   { action: "vendor.catalog.read", id: "p1" },
@@ -37,6 +37,9 @@ export function createDashboardFixture(draft: Entry) {
     ],
   };
   return Object.freeze({
+    selection() {
+      return { ...session, membership: selectedDemoMembership(session, demoMemberships) };
+    },
     action(input: unknown) {
       const command = knownCommand(input);
       if (!command) return readDemo(session, demoMemberships, demoData, input, data.products[0].published);

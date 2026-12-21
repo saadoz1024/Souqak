@@ -64,15 +64,20 @@ function cards(area: DemoArea, tabs: DemoTab[]): DemoKpi[] {
   }
 }
 
+export function selectedDemoMembership(session: Session, memberships: readonly Membership[]) {
+  const matches = memberships.filter(m => m.userId === session.userId && m.merchantId === session.merchantId);
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /** Only input is untrusted. Session, grants, the tenant dataset and draft state stay on the server. */
 export function readDemo(
   session: Session | null, memberships: readonly Membership[], data: typeof demoData,
   input: unknown, published: boolean,
 ): DemoHome | SupplierDirectory | FactoryDirectory | StoreComparison | null {
   if (!session || !session.userId || !session.merchantId || data.merchantId !== session.merchantId) return null;
-  const matches = memberships.filter(m => m.userId === session.userId && m.merchantId === session.merchantId);
-  if (matches.length !== 1 || matches[0].active !== true) return null;
-  const grants = matches[0].permissions;
+  const membership = selectedDemoMembership(session, memberships);
+  if (membership?.active !== true) return null;
+  const grants = membership.permissions;
   if (!Array.isArray(grants) || !input || typeof input !== "object" || Object.getPrototypeOf(input) !== Object.prototype) {
     return null;
   }

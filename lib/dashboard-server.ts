@@ -31,7 +31,13 @@ const draft: Entry = {
 
 // A single process hosts the isolated demo. Route bundles must share
 // this registry, but never a fixture. No session is supplied by a page URL.
-type RecordState = { fixture: DashboardFixture; expires: number; origin: string; instance: string };
+type RecordState = {
+  fixture: DashboardFixture;
+  expires: number;
+  origin: string;
+  instance: string;
+  scope: ReturnType<typeof selectionScope>;
+};
 const runtime = globalThis as typeof globalThis & {
   souqakLocalDashboards?: Map<string, RecordState>;
   // Set by the authenticated launcher only. Never read this from a request.
@@ -42,6 +48,20 @@ const records = (runtime.souqakLocalDashboards ??= new Map<
   string,
   RecordState
 >());
+
+function selectionScope(fixture: DashboardFixture) {
+  const { userId, merchantId, membership } = fixture.selection();
+  return { membership, values: JSON.stringify([userId, merchantId, membership?.active, membership?.permissions]) };
+}
+
+function sessionInstance(record: RecordState) {
+  const scope = selectionScope(record.fixture);
+  if (scope.membership !== record.scope.membership || scope.values !== record.scope.values) {
+    record.scope = scope;
+    record.instance = randomBytes(16).toString("hex");
+  }
+  return record.instance;
+}
 // Cookies share a host across ports. A second review build needs its own key.
 function cookieKey() {
   if (runtime.souqakGatedOrigin) return "__Host-souqak-preview";
@@ -95,7 +115,7 @@ export function localAppearanceEnabled() {
 export function localAppearanceSession(input: RequestHeaders) {
   if (!localAppearanceEnabled()) return null;
   const record = lookup(input);
-  return record ? { fixture: record.fixture, instance: record.instance } : null;
+  return record ? { fixture: record.fixture, instance: sessionInstance(record) } : null;
 }
 
 export function localAppearanceWriteSession(request: Request) {
@@ -112,7 +132,7 @@ export function localSupplierPreviewSession(request: Request) {
   const record = lookup(request.headers);
   if (!record) return null;
   const identity = record.fixture.supplierPreviewIdentity();
-  return identity ? Object.freeze({ ...identity, instance: record.instance, expires: record.expires }) : null;
+  return identity ? Object.freeze({ ...identity, instance: sessionInstance(record), expires: record.expires }) : null;
 }
 
 function lifetimeResponse(record: RecordState | null, setCookie?: string) {
@@ -121,7 +141,7 @@ function lifetimeResponse(record: RecordState | null, setCookie?: string) {
   if (remaining <= 0) return denied();
   const response = new Headers(headers);
   response.set("X-Session-Remaining-Ms", String(Math.min(remaining, ttl * 1000)));
-  response.set("X-Session-Instance", record.instance);
+  response.set("X-Session-Instance", sessionInstance(record));
   if (setCookie) response.set("Set-Cookie", setCookie);
   return new Response(null, { status: 204, headers: response });
 }
@@ -145,9 +165,11 @@ export async function bootstrap(request: Request) {
     if (record.expires <= now) records.delete(id);
   if (records.size >= 256) return denied(503);
   const id = randomBytes(32).toString("hex");
+  const fixture = createDashboardFixture(draft);
   const record = {
     origin,
-    fixture: createDashboardFixture(draft),
+    fixture,
+    scope: selectionScope(fixture),
     // Correlation only. This value cannot look up or authorize a session.
     instance: randomBytes(16).toString("hex"),
     expires: now + ttl * 1000,
@@ -171,12 +193,15 @@ export async function command(request: Request) {
     return denied(400);
   }
   // Parsing can outlive the session. A second tab may also have replaced the
-  // cookie before this request began. Bind publication to the reviewed draft.
+  // cookie before this request began. Bind scoped actions to the confirmed selection.
   const current = lookup(request.headers);
   if (!current || current.fixture !== fixture) return denied();
-  if (input && typeof input === "object" && "action" in input &&
-      input.action === "vendor.catalog.publish" &&
-      (databaseMode() || request.headers.get("X-Session-Instance") !== current.instance)) return denied();
+  if (input && typeof input === "object" && "action" in input) {
+    const { action } = input;
+    if (action === "vendor.catalog.publish" && databaseMode()) return denied();
+    if ((action === "vendor.catalog.publish" || action === "supplier.factories.read") &&
+        request.headers.get("X-Session-Instance") !== sessionInstance(current)) return denied();
+  }
   const result = dashboardAction(fixture, input);
   return result ? Response.json(result, { headers }) : denied(404);
 }
