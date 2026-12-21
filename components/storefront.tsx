@@ -7,6 +7,7 @@ import { SearchField } from "./search-field";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { Cart, useBasket, DevicePrivacy } from "./basket";
+import { GuestHeaderPanels } from "./guest-header-panels";
 import { Footer } from "./footer";
 import { useResults } from "./use-results";
 import { CatalogUpdate } from "./local-catalog";
@@ -28,6 +29,9 @@ export function Storefront({
   revision,
   expires,
   products,
+  canonicalSlug,
+  shareOrigin,
+  shareableSlugs,
 }: {
   local?: boolean;
   initialLocale: Locale;
@@ -35,6 +39,9 @@ export function Storefront({
   revision: string;
   expires?: number;
   products: Product[];
+  canonicalSlug?: string;
+  shareOrigin?: string;
+  shareableSlugs?: readonly string[];
 }) {
   const update = useContext(CatalogUpdate);
   if (update) ({ products, revision } = update);
@@ -71,12 +78,17 @@ export function Storefront({
     };
   }, [router, expires, local]);
   const [lang, setLang] = useState(initialLocale);
+  useEffect(() => {
+    if (!canonicalSlug) return;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  }, [canonicalSlug, lang]);
   const ar = lang === "ar",
     t = (a: string, e: string) => (ar ? a : e);
   const basket = useBasket(products);
   const current = useSearchParams();
-  const params = new URLSearchParams(current);
-  const id = params.get("product");
+  const params = new URLSearchParams(canonicalSlug ? undefined : current);
+  const id = canonicalSlug ?? params.get("product");
   const selected = products.find((p) => p.slug === id);
   const galleryProduct = selected?.image.trim() ? selected : undefined;
   const [panel, setPanel] = useState("");
@@ -99,14 +111,12 @@ export function Storefront({
     gallery: t("صورة المنتج", "Product image"),
     cart: t("سلة التسوق", "Shopping cart"),
     saved: t("المفضلة", "Saved items"),
-    notices: t("التنبيهات", "Notifications"),
     about: t("من نحن", "About us"),
     membership: t("عضويتنا", "Membership"),
     contact: t("اتصل بنا", "Contact us"),
     codes: t("أكواد خصم", "Discount codes"),
   };
   const messages: Record<string, string> = {
-    notices: t("لا توجد تنبيهات حالياً.", "You have no notifications."),
     about: t(
       "سوقك منصة سعودية تجمع المتاجر في مكان واحد. المنتجات والأسعار المعروضة هنا للتجربة.",
       "Souqak brings Saudi stores together. Products and prices in this preview are examples.",
@@ -130,6 +140,10 @@ export function Storefront({
   }
   const discountRead = useRef<AbortController | null>(null);
   async function go(url: string) {
+    if (canonicalSlug) {
+      location.assign(url.startsWith("?") ? "/" + url : url);
+      return;
+    }
     // Local documents are dynamic. Native history restores the exact search
     // and never resolves a new detail from a previous client projection.
     if (local) {
@@ -284,6 +298,8 @@ export function Storefront({
     setLang(next);
   }
   const shop = { lang, basket, go, products };
+  const shareable = shareOrigin && id !== null &&
+    (shareableSlugs === undefined || shareableSlugs.includes(id));
   const logo = (
     <a href="/" className="logo">
       <img alt={t("سوقك", "Souqak")} src="/design/logo.svg" />
@@ -345,6 +361,8 @@ export function Storefront({
   );
   return (
     <div
+      lang={canonicalSlug ? lang : undefined}
+      dir={canonicalSlug ? (ar ? "rtl" : "ltr") : undefined}
       onClick={(e) => {
         if (
           e.defaultPrevented ||
@@ -505,13 +523,7 @@ export function Storefront({
               <img alt="" src="/design/cart.svg" />
               {basket.count > 0 && <span>{basket.count}</span>}
             </button>
-            <button
-              className="icon"
-              aria-label={titles.notices}
-              onClick={() => open("notices")}
-            >
-              <img alt="" src="/design/bell.svg" />
-            </button>
+            <GuestHeaderPanels lang={lang} />
             <button
               className="icon"
               data-testid="saved"
@@ -536,6 +548,7 @@ export function Storefront({
             key={id}
             id={id}
             basketFeedback={!panel && selected && feedback}
+            shareOrigin={shareable ? shareOrigin : undefined}
             enlarge={(trigger) => {
               galleryTrigger.current = trigger;
               open("gallery");

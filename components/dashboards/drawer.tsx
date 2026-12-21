@@ -1,5 +1,5 @@
 import { useContext, useId, useLayoutEffect, useRef } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import { Globe2, X } from "lucide-react";
 import { DashboardLanguage } from "./dashboard-language";
 import styles from "./drawer.module.css";
@@ -10,6 +10,7 @@ type DrawerProps = {
   children: ReactNode;
   onClose: () => void;
   onEscape?: () => void;
+  centered?: { width: number; height: number; headerHeight: number; description?: string; titleInBody?: boolean };
 };
 
 // Native modal isolation keeps the page inert. Wrap Tab before it reaches browser chrome.
@@ -45,7 +46,7 @@ export function useRecordTrigger(open: boolean) {
   return trigger;
 }
 
-export default function Drawer({ lang, title, children, onClose, onEscape }: DrawerProps) {
+export default function Drawer({ lang, title, children, onClose, onEscape, centered }: DrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -63,7 +64,12 @@ export default function Drawer({ lang, title, children, onClose, onEscape }: Dra
   return (
     <dialog
       ref={dialog}
-      className={styles.drawer}
+      className={centered ? styles.drawer + " " + styles.centered : styles.drawer}
+      style={centered ? {
+        "--drawer-width": centered.width + "px",
+        "--drawer-height": centered.height + "px",
+        "--drawer-header-height": centered.headerHeight + "px",
+      } as CSSProperties : undefined}
       lang={lang}
       dir={ar ? "rtl" : "ltr"}
       aria-labelledby={titleId}
@@ -74,9 +80,14 @@ export default function Drawer({ lang, title, children, onClose, onEscape }: Dra
       }}
     >
       <header className={styles.header}>
-        <h1 id={titleId}>{title}</h1>
+        {centered ? (
+          <div className={centered.titleInBody ? styles.visuallyHidden : undefined}>
+            <h1 id={titleId}>{title}</h1>
+            {centered.description && <p>{centered.description}</p>}
+          </div>
+        ) : <h1 id={titleId}>{title}</h1>}
         <div className={styles.tools}>
-          <button
+          {!centered && <button
             type="button"
             data-testid="drawer-language"
             lang={ar ? "en" : "ar"}
@@ -84,7 +95,7 @@ export default function Drawer({ lang, title, children, onClose, onEscape }: Dra
           >
             <Globe2 size={18} aria-hidden="true" />
             {ar ? "English" : "العربية"}
-          </button>
+          </button>}
           <button
             ref={close}
             type="button"
