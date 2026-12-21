@@ -29,6 +29,10 @@ fixture and document unit checks also passed, 26 in total. The older
 POSIX-native document scripts stopped on migration digest mismatches in
 the Windows CRLF checkout.
 
-Next dependency is independent review of the synthetic binding. Any use
-outside the guarded fixture requires an approved request-context
-authority and dedicated account pools for that environment.
+A focused independent review of the first draft found that sign-out during
+the final persisted selection lookup could allow a stale response. The
+binding now checks the live actor selection synchronously after that lookup.
+The PostgreSQL 17.12 suite passed 13 checks, including sign-out while the
+last database query was pending and verification that the port was released.
+The revised draft awaits review. Any use outside the guarded fixture requires
+an approved request-context authority and dedicated account pools.

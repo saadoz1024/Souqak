@@ -31,11 +31,20 @@ test("disabled by default, requires trusted selection, and only projects metadat
   const boundDisabled = bindDocumentMetadataRead(service, () => assert.fail("resolved while disabled"));
   assert.equal(await boundDisabled(order, "d1"), null);
 
-  const read = createDocumentMetadataRead(service, { enabled: true });
+  let active = true;
+  const read = createDocumentMetadataRead(service, { enabled: true, isCurrent: () => active });
   assert.equal(await read(async () => null, order, "d1"), null);
   assert.deepEqual(await read(() => ({ session: "session", generation: "selection" }), order, "d1"), expected("d1"));
   let checks = 0;
   assert.equal(await read(() => checks++ ? null : { session: "session", generation: "selection" }, order, "d1"), null);
+  checks = 0;
+  assert.equal(await read(async () => {
+    if (checks++) {
+      await Promise.resolve();
+      active = false;
+    }
+    return { session: "session", generation: "selection" };
+  }, order, "d1"), null);
 });
 
 test("ACC-011 synthetic persisted selection on native PostgreSQL", { timeout: 90_000 }, async t => {
@@ -242,6 +251,7 @@ test("ACC-011 synthetic persisted selection on native PostgreSQL", { timeout: 90
   // The guarded fixture action only accepts the target. It uses the existing
   // authenticated request context to look up the persisted selection.
   const requestContext = new AsyncLocalStorage();
+  let duringSelectionRead = () => {};
   const action = createPostgresDocumentMetadataRead({
     enabled: true,
     actor,
@@ -265,9 +275,11 @@ test("ACC-011 synthetic persisted selection on native PostgreSQL", { timeout: 90
       const session = requestContext.getStore();
       const principal = auth.resolve(session);
       if (!principal) return null;
-      const { rows: [selection] } = await authorityPool.query(
+      const pending = authorityPool.query(
         "SELECT generation FROM fixture_selection WHERE account_id=$1 AND expires_ms>$2",
         [principal.accountId, now]);
+      duringSelectionRead();
+      const { rows: [selection] } = await pending;
       return selection ? { session, generation: selection.generation } : null;
     },
   });
@@ -403,6 +415,22 @@ test("ACC-011 synthetic persisted selection on native PostgreSQL", { timeout: 90
     const before = acquisitions;
     assert.equal(await invoke(owner, otherOrder, "d2"), null);
     assert.equal(acquisitions, before);
+  });
+  await t.test("sign-out during the final persisted selection lookup suppresses metadata", async () => {
+    await query("UPDATE fixture_selection SET expires_ms=$1 WHERE account_id=$2", [now + 1, owner.userId]);
+    assert.ok(auth.resolve(owner.session));
+    const before = acquisitions;
+    let lookups = 0;
+    duringSelectionRead = () => {
+      if (++lookups === 2) auth.signOut(owner.session);
+    };
+    try {
+      assert.equal(await invoke(owner, otherOrder, "d2"), null);
+      assert.equal(lookups, 2);
+      assert.equal(acquisitions, before + 2);
+    } finally {
+      duringSelectionRead = () => {};
+    }
   });
   assert.deepEqual((await query("SELECT session_user AS name")).rows, [{ name: "fixture" }]);
 });

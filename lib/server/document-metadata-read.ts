@@ -5,7 +5,7 @@ type DocumentReader = Pick<ReturnType<typeof createDocumentService>, "read">;
 type Metadata = NonNullable<Awaited<ReturnType<DocumentReader["read"]>>>;
 type Selection = Readonly<{ session: string; generation: string }>;
 type ResolveSelection = () => Selection | null | Promise<Selection | null>;
-type Options = { enabled?: boolean };
+type Options = { enabled?: boolean; isCurrent?: (selection: Selection) => boolean };
 type ServiceDependencies = Parameters<typeof createDocumentService>;
 type AccountPool = { connect(): ReturnType<ServiceDependencies[2]> };
 
@@ -13,7 +13,7 @@ export function createDocumentMetadataRead(
   service: DocumentReader,
   options: Options = {},
 ) {
-  const enabled = options.enabled === true;
+  const { enabled, isCurrent } = options;
 
   // The server supplies a request-scoped resolver for its existing session and selection.
   return async function readMetadata(
@@ -21,7 +21,7 @@ export function createDocumentMetadataRead(
     parent: Parent,
     id: string,
   ): Promise<Metadata | null> {
-    if (!enabled) return null;
+    if (enabled !== true || !isCurrent) return null;
     const selection = await resolveSelection();
     if (!selection) return null;
     const { session, generation } = selection;
@@ -29,7 +29,9 @@ export function createDocumentMetadataRead(
     const metadata = await service.read(session, generation, parent, id);
     if (!metadata) return null;
     const current = await resolveSelection();
-    if (current?.session !== session || current.generation !== generation) return null;
+    if (current?.session !== session || current.generation !== generation || !isCurrent({ session, generation })) {
+      return null;
+    }
     const { id: documentId, mediaType, bytes } = metadata;
     return { id: documentId, mediaType, bytes };
   };
@@ -61,5 +63,8 @@ export function createPostgresDocumentMetadataRead({
     if (!pool) throw new Error("Document reader pool unavailable");
     return pool.connect();
   }, readTeam);
-  return bindDocumentMetadataRead(service, resolveSelection, { enabled });
+  return bindDocumentMetadataRead(service, resolveSelection, {
+    enabled,
+    isCurrent: ({ session, generation }) => actor.resolveSelection(session, generation) !== null,
+  });
 }
