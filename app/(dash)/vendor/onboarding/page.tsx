@@ -5,9 +5,19 @@ import { readOnboardingArtwork } from "./preview";
 
 export const dynamic = "force-dynamic";
 
-export default async function VendorOnboardingPage() {
+export default async function VendorOnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ lang?: string | string[] }>;
+}) {
   const artwork = await readOnboardingArtwork(await headers());
   if (!artwork) notFound();
 
-  return <VendorOnboarding artwork={artwork} />;
+  const { lang } = await searchParams;
+  return (
+    <VendorOnboarding
+      artwork={artwork}
+      accountLanguage={lang === "en" ? "en" : "ar"}
+    />
+  );
 }

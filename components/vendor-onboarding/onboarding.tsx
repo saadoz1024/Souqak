@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { stepArtworkNames, type Artwork } from "./artwork";
 import styles from "./onboarding.module.css";
+import { RadioCard, RadioCardItem } from "./radio-card";
 import { SetupSteps } from "./setup-steps";
 import {
   initialActivities,
@@ -47,6 +48,21 @@ const accountTypes = [
   ["factory", "سجل كمصنع", "اعرض منتجاتك للتجار بسهولة."],
   ["supplier", "سجل كمورد", "وفّر المنتجات للعملاء ووسّع توزيعك."],
   ["verification", "توثيق المتجر", "وثق متجرك في لحظات"],
+] as const;
+
+const accountTypesEnglish = [
+  ["Register as a customer", "Shop, track orders, and get recommendations."],
+  ["Register as a merchant", "Sell your products to millions of customers."],
+  [
+    "Register as an investor",
+    "Discover investment opportunities in the markets.",
+  ],
+  ["Register as a factory", "Showcase your products to merchants."],
+  [
+    "Register as a supplier",
+    "Supply products to customers and expand your distribution.",
+  ],
+  ["Verify your store", "Verify your store in moments."],
 ] as const;
 
 function Paint({
@@ -105,41 +121,73 @@ function CenteredIntro({
 function OnboardingHeader({
   artwork,
   step,
+  english,
 }: {
   artwork: Artwork;
   step: RegistrationStep | null;
+  english: boolean;
 }) {
   return (
     <>
       <header className={styles.header}>
-        <PaintedButton src={artwork.language} label="الإنجليزية" />
-        {step !== null && (
-          <Paint
-            src={artwork[stepArtworkNames[step - 1]]}
-            alt={`الخطوة ${step} من 7`}
-            className={styles.step}
-          />
+        {english ? (
+          <button
+            className={`${styles.paintedButton} ${styles.arabicLanguage}`}
+            type="button"
+            lang="ar"
+            disabled
+          >
+            العربية
+          </button>
+        ) : (
+          <PaintedButton src={artwork.language} label="الإنجليزية" />
         )}
-        <Paint src={artwork.logo} alt="سوقك" className={styles.logo} />
+        {english ? (
+          <span className={`${styles.step} ${styles.englishStep}`}>
+            Step {step} of 7
+          </span>
+        ) : (
+          step !== null && (
+            <Paint
+              src={artwork[stepArtworkNames[step - 1]]}
+              alt={`الخطوة ${step} من 7`}
+              className={styles.step}
+            />
+          )
+        )}
+        <Paint
+          src={artwork.logo}
+          alt={english ? "Souqak" : "سوقك"}
+          className={styles.logo}
+        />
       </header>
       {step !== null && (
         <progress
           className={styles.progress}
           value={step}
           max={7}
-          aria-label="مراحل التسجيل"
+          aria-label={english ? "Registration progress" : "مراحل التسجيل"}
+          dir={english ? "rtl" : undefined}
         />
       )}
     </>
   );
 }
 
-export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
+export function VendorOnboarding({
+  artwork,
+  accountLanguage,
+}: {
+  artwork: Artwork;
+  accountLanguage: "ar" | "en";
+}) {
   const [stage, setStage] = useState<Stage>("entry");
   const [selectedActivities, setSelectedActivities] =
     useState<readonly Activity[]>(initialActivities);
   const activityScroll = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const merchantRadio = useRef<HTMLButtonElement>(null);
+  const previousStage = useRef<Stage>("entry");
   const walkthrough = useRef<string | null>(null);
   const started = useRef(false);
 
@@ -164,7 +212,12 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
 
   useEffect(() => {
     if (stage === "entry" && !started.current) return;
-    heading.current?.focus({ preventScroll: true });
+    const target =
+      stage === "account" && previousStage.current === "details"
+        ? merchantRadio
+        : heading;
+    target.current?.focus({ preventScroll: true });
+    previousStage.current = stage;
     window.scrollTo(0, 0);
   }, [stage]);
 
@@ -261,51 +314,109 @@ export function VendorOnboarding({ artwork }: { artwork: Artwork }) {
     );
   }
 
+  const english = stage === "account" && accountLanguage === "en";
+  const direction = english ? "ltr" : "rtl";
+
   return (
-    <main lang="ar" dir="rtl" className={styles.walkthrough}>
-      <OnboardingHeader artwork={artwork} step={stepByStage[stage]} />
+    <main
+      lang={english ? "en" : "ar"}
+      dir={direction}
+      className={styles.walkthrough}
+    >
+      <OnboardingHeader
+        artwork={artwork}
+        step={stepByStage[stage]}
+        english={english}
+      />
       {stage === "account" ? (
         <section className={styles.account}>
           <CenteredIntro
             heading={heading}
             title={
-              <Paint
-                src={artwork.accountTitle}
-                alt="ابدأ رحلتــــك مــــع التجــــارة الإلكترونيــــة"
-              />
+              english ? (
+                "Start your e-commerce journey"
+              ) : (
+                <Paint
+                  src={artwork.accountTitle}
+                  alt="ابدأ رحلتــــك مــــع التجــــارة الإلكترونيــــة"
+                />
+              )
             }
             description={
-              <Paint
-                src={artwork.accountDescription}
-                alt="سواء كنت عميلاً تبحث عن أفضل المنتجات، أو بائعًا ترغب في تنمية تجارتك، أو مستثمرًا تبحث عن فرص — كل ما تحتاجه متاح هنا في مكان واحد"
-              />
+              english ? (
+                "Find the products, tools, and opportunities you need as a customer, seller, or investor."
+              ) : (
+                <Paint
+                  src={artwork.accountDescription}
+                  alt="سواء كنت عميلاً تبحث عن أفضل المنتجات، أو بائعًا ترغب في تنمية تجارتك، أو مستثمرًا تبحث عن فرص — كل ما تحتاجه متاح هنا في مكان واحد"
+                />
+              )
             }
           />
-          <div
+          <RadioCard
             className={styles.cards}
-            role="radiogroup"
-            aria-label="نوع الحساب"
+            value="vendor"
+            dir={direction}
+            aria-label={english ? "Account type" : "نوع الحساب"}
           >
-            {accountTypes.map(([key, label, description]) => (
-              <label className={styles.card} key={key}>
-                <input
-                  type="radio"
-                  name="vendor-onboarding-role"
-                  disabled={key !== "vendor"}
-                  defaultChecked={key === "vendor"}
-                  aria-label={`${label}. ${description}`}
-                />
-                <Paint src={artwork[key]} />
-              </label>
-            ))}
-          </div>
-          <PaintedButton
-            src={artwork.accountContinue}
-            label="استمرار"
-            onClick={advance}
-          />
+            {accountTypes.map(
+              ([key, arabicLabel, arabicDescription], index) => {
+                const [label, description] = english
+                  ? accountTypesEnglish[index]
+                  : [arabicLabel, arabicDescription];
+
+                return (
+                  <RadioCardItem
+                    key={key}
+                    ref={key === "vendor" ? merchantRadio : undefined}
+                    className={
+                      english
+                        ? `${styles.card} ${styles.translatedCard}`
+                        : styles.card
+                    }
+                    value={key}
+                    disabled={key !== "vendor"}
+                    aria-label={`${label}. ${description}`}
+                  >
+                    {english ? (
+                      <>
+                        <div className={styles.croppedArt}>
+                          <Paint src={artwork[key]} />
+                        </div>
+                        <div className={styles.translatedCopy}>
+                          <strong>{label}</strong>
+                          <p>{description}</p>
+                        </div>
+                      </>
+                    ) : (
+                      <Paint src={artwork[key]} />
+                    )}
+                  </RadioCardItem>
+                );
+              },
+            )}
+          </RadioCard>
+          {english ? (
+            <button
+              type="button"
+              className={`${styles.paintedButton} ${styles.englishContinue}`}
+              aria-label="Continue"
+              onClick={advance}
+            >
+              Continue →
+            </button>
+          ) : (
+            <PaintedButton
+              src={artwork.accountContinue}
+              label="استمرار"
+              onClick={advance}
+            />
+          )}
           <div className={styles.contact}>
-            <PaintedButton src={artwork.contact} label="التواصل عبر واتساب" />
+            <PaintedButton
+              src={artwork.contact}
+              label={english ? "Contact on WhatsApp" : "التواصل عبر واتساب"}
+            />
           </div>
         </section>
       ) : stage === "details" ? (
