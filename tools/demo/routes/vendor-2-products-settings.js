@@ -1543,8 +1543,9 @@
   });
 
   /* Add or edit a product: V057 basics, V058 images, V061 price and options, V059 shipping, V060 published. */
-  const nameField = "main .fields input[type=text]";
-  const categoryField = "main .field-pair label:nth-child(2) select";
+  const nameField = "main input[data-placeholder=example]";
+  const categoryField = "main select:has(option[value=watches])";
+  const brandField = "main select:has(option[value=example])";
   const draft = () => read().draft ?? {};
   const setDraft = (patch) => save({ draft: { ...draft(), ...patch } });
   const keep = (status) => {
@@ -1566,21 +1567,21 @@
   /* Arabic pages write Arabic digits. */
   const digits = (text) => String(text).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776).replace("٫", ".").replace(/[٬,]/g, "");
   const number = (text) => parseFloat(digits(text));
-  const priceInputs = () => $$('main section input[type=text]');
+  const priceField = "#money-0";
   const readPrice = () => {
-    const all = priceInputs();
-    if (all.length < 4) return;
-    setDraft({ price: number(all[0].value) || 135, stock: String(Math.trunc(number(all[3].value)) || 0).padStart(2, "0") });
+    const price = $(priceField), quantity = $("#qty");
+    if (!price || !quantity) return;
+    setDraft({ price: number(price.value) || 135, stock: String(Math.trunc(number(quantity.value)) || 0).padStart(2, "0") });
   };
-  const notices = { V057: "#notice", V058: "#offline-reason", V061: "#options-notice, .offline-notice", V059: "#fixture-notice" };
+  const notices = { V057: "#notice", V058: "#images-reason, #actions-reason", V061: "#actions-reason", V059: "#note-actions" };
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
     const d = draft();
     /* The preview card shows the name the person typed. */
-    if (d.name && frame !== "V058") swap(t("ساعة بسوار جلدي", "Leather strap watch"), d.name, $("main aside") ?? document.createElement("div"));
+    const title = $("main aside h3");
+    if (d.name && title) title.textContent = d.name;
     if (d.key) {
-      const heading = $("main h1");
-      if (heading) heading.textContent = t("تعديل المنتج", "Edit product");
+      for (const element of $$("main h1, main nav [aria-current=page]")) element.textContent = t("تعديل المنتج", "Edit product");
     }
   };
   for (const frame of ["V057", "V058", "V061", "V059"]) {
@@ -1606,7 +1607,7 @@
   const basics = () => {
     if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
     const category = valueOf(categoryField);
-    setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf("main .field-pair select"),
+    setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf(brandField),
       category, cat: category === "watches" ? 2 : Number(category.slice(1)) || draft().cat });
     return true;
   };
@@ -1626,66 +1627,87 @@
       const line = make("p");
       line.className = "souqak-d-spec";
       line.textContent = `${t("اللون", "Color")}: ${color.selectedOptions[0].textContent}`;
-      if (!$$(".souqak-d-spec").some((item) => item.textContent === line.textContent)) color.closest("section").append(line);
+      /* A full row among the chips, inside the card's own padding. */
+      line.style.flexBasis = "100%";
+      line.style.margin = "0";
+      if (!$$(".souqak-d-spec").some((item) => item.textContent === line.textContent)) color.closest(".pb-chips").append(line);
     },
   });
   onEnter("V057", () => {
     const category = $(categoryField);
     if (category) CATS.forEach((cat, i) => category.add(new Option(pick(cat), `c${i + 1}`)));
+    note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the colour can be added.");
     draftSteps("V057");
     const d = draft();
     if ($(nameField) && d.name) $(nameField).value = d.name;
     if ($("main textarea") && d.title) $("main textarea").value = d.title;
-    if ($("main .field-pair select") && d.brand) $("main .field-pair select").value = d.brand;
+    if ($(brandField) && d.brand) $(brandField).value = d.brand;
     if (category && (d.category || d.cat)) category.value = d.category || `c${d.cat}`;
     /* The preview follows the name while it is typed. */
-    const title = $$("main aside *").find((element) => element.childElementCount === 0 && element.textContent === t("ساعة بسوار جلدي", "Leather strap watch"))
-      ?? $$("main aside *").find((element) => element.childElementCount === 0 && element.textContent === d.name);
-    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || t("ساعة بسوار جلدي", "Leather strap watch"); });
+    const title = $("main aside h3");
+    const sample = t("ساعة رجالية جلد فاخرة", "Luxury leather watch");
+    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || sample; });
   });
 
   rule("V058", "main button", { text: both("التالي", "Next"), to: "V061" });
   rule("V058", "main button", { text: both("العودة", "Back"), to: "V057" });
-  rule("V058", "button.remove", { see: "main", run: (button) => { button.closest("li").remove(); } });
+  rule("V058", "button.pi-remove", { see: "main", run: (button) => { button.closest("li").remove(); } });
   rule("V058", "main button", { text: [/انقر للتصفح/, /click to browse/, /إضافة صورة/, /Add image/], see: ".d-files li", run: (button) => uploads(button, true, "sample-picture.png", "240 KB") });
   onEnter("V058", () => draftSteps("V058"));
 
   rule("V061", "main button", { text: both("التالي", "Next"), to: "V059", run: () => {
-    const first = priceInputs()[0];
+    const first = $(priceField);
     if (first && !(number(first.value) > 0)) { say("اكتب سعر البيع أولًا.", "Enter the sale price first."); first.focus(); return false; }
     readPrice();
   } });
   rule("V061", "main button", { text: both("العودة", "Back"), to: "V058", run: () => { readPrice(); } });
-  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create an option"), to: "V062", run: () => { readPrice(); } });
-  rule("V061", "button.option-remove", { see: "main", run: (button) => { button.closest("tr").remove(); } });
+  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create a new option"), to: "V062", run: () => { readPrice(); } });
+  rule("V061", "button.op-delete", { see: "main", run: (button) => {
+    const row = button.closest("tr");
+    /* A removed option of the person's own stays removed. */
+    if (row.dataset.option) save({ options: (read().options ?? []).filter((option) => option !== row.dataset.option) });
+    row.remove();
+  } });
   onEnter("V061", () => {
     editable();
     draftSteps("V061");
     const d = draft();
-    const all = priceInputs();
-    if (all.length > 3) {
-      if (d.price) all[0].value = t(`${d.price} ر.س`, `${d.price}.00 SAR`);
-      if (d.stock) all[3].value = String(Number(d.stock));
-    }
+    for (const why of $$("#price-reason")) why.hidden = true;
+    note("#stock-reason", "عرض تجريبي: سهم الحد الأدنى غير متاح.", "Demo: the minimum order arrow is unavailable.");
+    note("#options-reason", "عرض تجريبي: يمكنك إنشاء سمة جديدة. المقاس واللون ثابتان.", "Demo: you can create a new option. Size and colour are fixed.");
+    note("#table-reason", "عرض تجريبي: يمكنك تعديل الصفوف وحذفها. اختيار اللون ثابت.", "Demo: rows can be edited and removed. The colour choice is fixed.");
+    if ($(priceField) && d.price) $(priceField).value = Number(d.price).toFixed(2);
+    if ($("#qty") && d.stock) $("#qty").value = String(Number(d.stock));
     const toggle = $("main input[role=switch]");
     toggle?.addEventListener("change", () => {
-      for (let part = toggle.parentElement.nextElementSibling; part; part = part.nextElementSibling) part.hidden = !toggle.checked;
+      for (const part of $$(":scope > :not(header)", toggle.closest("section"))) part.style.display = toggle.checked ? "" : "none";
     });
     const first = $("main tbody tr");
     if (!first) return;
     for (const [index, option] of (read().options ?? []).entries()) {
       const row = first.cloneNode(true);
-      const cells = row.querySelectorAll("th, td");
-      cells[0].textContent = option;
-      cells[1].textContent = `DEMO-N${index + 1}`;
-      row.querySelector("button")?.setAttribute("aria-label", `${t("إزالة", "Remove")} · ${option}`);
+      row.dataset.option = option;
+      const name = $("th span", row);
+      const before = name.textContent.trim();
+      name.textContent = option;
+      for (const element of $$("[aria-label]", row)) element.setAttribute("aria-label", element.getAttribute("aria-label").replace(before, option));
+      const dot = $("th i", row);
+      if (dot) dot.style.visibility = "hidden";
+      const code = $("td input", row);
+      if (code) code.value = `DEMO-N${index + 1}`;
       $("main tbody").append(row);
     }
   });
 
   rule("V059", "main button", { text: both("نشر المنتج", "Publish product"), to: "V060", run: () => { keep("on"); } });
   rule("V059", "main button", { text: both("العودة", "Back"), to: "V061" });
-  onEnter("V059", () => { editable(); draftSteps("V059"); });
+  onEnter("V059", () => {
+    editable();
+    draftSteps("V059");
+    for (const why of $$("#note-visibility")) why.hidden = true;
+    note("#note-shipping", "عرض تجريبي: يمكنك كتابة الأبعاد والتكلفة. الوحدات والقوائم ثابتة.", "Demo: you can type the sizes and cost. Units and menus are fixed.");
+    note("#note-seo", "عرض تجريبي: يمكنك الكتابة هنا. نسخ الرابط وإزالة الكلمات غير متاحين.", "Demo: you can type here. Copying the link and removing tags are unavailable.");
+  });
 
   rule("V062", "button.close", { to: "V061" });
   rule("V062", "button.cancel", { to: "V061" });
@@ -1715,8 +1737,8 @@
   });
 
   rule("V060", ".publish-success-close button", { to: "V056" });
-  rule("V060", "main button", { text: both("عرض المنتج", "View product"), to: "V054" });
-  rule("V060", "main button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { save({ draft: null }); } });
+  rule("V060", ".publish-success-actions button", { text: both("عرض المنتج", "View product"), to: "V054" });
+  rule("V060", ".publish-success-actions button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { save({ draft: null }); } });
   onEnter("V060", () => note("#success-notice", "عرض تجريبي ببيانات نموذجية.", "Demo with sample data."));
 
   demo.routes({ rules, open, enter });
