@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:36 Asia/Amman
+- Updated: 2026-12-23 02:45 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -16,14 +16,15 @@ It replaces Max and Ultracode, for everybody.
 2. All of Souqak has 12 places for long-running sessions.
 3. **At work now: 3, 9, 10, 14.** 1, 4, 5 and 7 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
-5. Nothing goes to main. 174 is merged (main `d5871e00`). Next report to the Head: the result of pull request 176, see "Next steps".
+5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
 ## backend/base
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- Being checked: `98b141a2`, piece 1 complete (group 3, stock and documents; read, no objection). Log `join-logs/piece-1-group-3`. Piece 1 is told.
-- **Pushed: `18619e7e`**, all eight check parts passed on that exact version (802 passed, 1 skipped). New: group 2 of piece 1 (`fea320e4`). Piece 1 is told.
+- Joined, check state in "Next steps" 1: `63a598e9` = `98b141a2` + JIT off in `lib/server/db.ts` + piece 14's findings (`c4f5a623`, read, no objection).
+- **Pushed: `98b141a2`**, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
+- Before it `18619e7e`, all eight check parts passed on that exact version (802 passed, 1 skipped). New: group 2 of piece 1 (`fea320e4`). Piece 1 is told.
 - Before it `627e6cbc`, all eight check parts passed on that exact version (796 passed, 1 skipped). New: main with 174, and `tests/two-at-once-native.mjs`.
 - Before it `e63cc99f`, all eight check parts passed on that exact version (794 passed, 1 skipped), scan clean. New: pieces 4 and 7 complete (`03da7680`, `ea139ace`): supplier products, their pictures, Souqak's approval as a switch that is OFF, changed pictures wait again. Told: 1, 2, 4, 7, Frontend.
 - Before it `6301833f`, all eight check parts passed on that exact version, scan clean. New: the basket (piece 1, `49063f00`) and F3 to F10 of sign-in (piece 2, `5f02f4fd`).
@@ -82,7 +83,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 
 | Piece | Thread | Proven commit | Newest commit, not proven | Next step |
 |---|---|---|---|---|
-| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | Groups 2 and 3, at work |
+| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | All groups complete and joined (`98b141a2`). Nothing |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `5f02f4fd`, joined | waits for Saad's answer | All findings settled. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | `03da7680`, joined. Complete | Its rows of Frontend's map |
@@ -94,7 +95,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `7f69efa6`, joined under the name `2026-12-23-shared-notifications.sql` | none | List, read state, opening, settings, routes. Merge the base first, because of the new name |
-| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `e5420a65`, joined | `applications-staff` `f09b6187`: SQL for support and disputes that never ran | Findings, `route.ts`, then support and disputes. Piece 5 must replace `service_private.order_customer(order_id, store)` |
+| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `e5420a65`, joined | `c4f5a623`, findings, joined in `63a598e9` | At work: routes, team members into memberships, support and disputes. Piece 5 must replace `service_private.order_customer(order_id, store)` |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `3ebd5bf9`: all written, most tests never ran on the final code. It changes `createAccounts` of piece 2 | Merge the base, run its suites and `tests/sign-in.mjs`, tell piece 2. It tells the person through a trigger on `auth_private.history` |
@@ -158,11 +159,12 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. **Pull request 176, result:** on `627e6cbc` both `database-native` jobs and `database` are green; `tests/two-at-once-native.mjs` ran on PostgreSQL 17.12, all cases passed, 25 rounds for the last item gave 25 orders (18 and 7). `verify` is green too.
-2. **Finding: checkout is slow on the real server.** Those 25 rounds took 28 seconds (1.2 on the embedded database). Suspected, not proven: JIT compilation. The last commit of `backend/two-at-once` is TEMPORARY and measures it (review, place, settle, with and without JIT). NEVER join that commit. If JIT is the cause: switch it off for the app's connection in `lib/server/db.ts`, with a native test; otherwise piece 5 looks at `checkout_quote`.
-3. **One message to the Head** with the result of 176, 174 merged, what was joined, and for Saad: when Souqak's approval of products is switched on; may Souqak's staff see the pictures of a waiting product; category, brand, size, weight and SKU without options have no owner. Then close 176.
-4. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows, and must also correct `tests/two-at-once-native.mjs`. Its F9 was already solved by `2026-12-24-sign-in-tidy.sql`. After the join run `tests/people-lists-native.mjs` through 176.
-5. Join what 14 and 10 report. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
+1. **`63a598e9`:** log `join-logs/jit-and-14`. When all eight parts passed on exactly that commit and it is not pushed yet: push it to `backend/base`. Then tell 14 (joined; go on with step 2; its comment "Also the id of the store" now stands above `sent_steps`, move it) and Frontend: staff changes need `version`; the list of applications needs `after` and `afterAt`; new code `last` (409) and `unconfirmed`; staff who only read get a number of documents, not their names.
+2. **Draft pull request 176** (`backend/two-at-once` `5ed60f84`, same files as `63a598e9`, the temporary measurement is reverted): read `database-native`. The 25 rounds must now take about a second, not 28, and the case "keeps its limits" in `tests/app-database-native.mjs` must show JIT off. Proven before: both timing cases pass, 25 rounds gave 25 orders; JIT cost 380 ms for a review (4 without) and 273 ms for an order (8 without).
+3. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows and also corrects `tests/two-at-once-native.mjs`. F9 was already solved by `2026-12-24-sign-in-tidy.sql`: tell it. After the join run `tests/people-lists-native.mjs` through 176, then close 176.
+4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
+5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
+6. One of five places is free. Next in the order: 13.
 8. The next place after the release follows the order above.
 9. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 10. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
