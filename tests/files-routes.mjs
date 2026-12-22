@@ -23,6 +23,8 @@ const people = {
   writer: ["shop-a", ["vendor.catalog.read", "vendor.catalog.write"]],
   reader: ["shop-a", ["vendor.catalog.read"]],
   other: ["shop-b", catalog],
+  maker: ["shop-s", ["supplier.catalog.read", "supplier.catalog.write"]],
+  misfit: ["shop-s", catalog],
   applicant: [], stranger: [],
 };
 
@@ -48,13 +50,15 @@ test("files from the request to the storage and back", async t => {
   await pglite.exec(`
     GRANT USAGE ON SCHEMA souqak TO sq_scanner;
     GRANT EXECUTE ON FUNCTION souqak.next_file_scans(integer), souqak.set_scan_result(uuid,text) TO sq_scanner;
-    RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true)`);
+    RESET ROLE; INSERT INTO souqak.stores (id, active, kind) VALUES
+      ('shop-a',true,'vendor'),('shop-b',true,'vendor'),('shop-s',true,'supplier')`);
   for (const [name, [store, permissions]] of Object.entries(people)) {
     await pglite.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     if (store) await pglite.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
   }
   await pglite.query(`INSERT INTO souqak.products VALUES
-    ('cup','shop-a','cup',false,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
+    ('cup','shop-a','cup',false,'a','b','c','d','cat','brand',101,110,4,'store',7),
+    ('bolt','shop-s','bolt',false,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
 
   // The single connection of PGlite, for one login at a time.
   let free = Promise.resolve();
@@ -168,6 +172,9 @@ test("files from the request to the storage and back", async t => {
     return { files: files.length, noted: noted.length, kept: names.length };
   }
 
+  // What the database says after 10 minutes.
+  const later = () => admin("UPDATE souqak.file_leftovers SET due=now()");
+
   const photo = jpeg(900, 700, { turn: 6 });
   let main;
   await t.test("a picture arrives whole, waits for its scan, and is public only with its product", async () => {
@@ -199,6 +206,22 @@ test("files from the request to the storage and back", async t => {
     assert.equal((await file(new Request(`${origin}/api/files/${main.id}`), main.id)).status, 200);
     await publish(false);
     assert.equal((await open(null, main.id, "", { "if-none-match": shown.headers.get("etag") })).status, 401);
+  });
+
+  await t.test("a supplier adds and sees a picture, and publishing makes it public to nobody", async () => {
+    const box = { store: "shop-s", record: "bolt" };
+    assert.deepEqual(await upload("misfit", png(600, 600), box), { status: 403, error: "denied" });
+    const { result: saved } = await upload("maker", png(600, 600), box);
+    await scan();
+    await admin("UPDATE souqak.products SET published=true WHERE id='bolt'");
+    assert.deepEqual([(await open("maker", saved.id)).status, (await open("misfit", saved.id)).status], [200, 404]);
+    assert.deepEqual([(await open(null, saved.id)).status, (await open("applicant", saved.id)).status,
+      (await open("owner", saved.id)).status], [401, 404, 404]);
+    await admin("DELETE FROM souqak.products WHERE id='bolt'");
+    await later();
+    const { result: draft } = await upload("applicant", pdf(), paper);
+    await read(await file(request("DELETE", "applicant", { search: "?revision=1" }), draft.id));
+    assert.deepEqual(await nothingForgotten(), { files: 1, noted: 0, kept: 1 });
   });
 
   await t.test("a person without a store uploads, and a PDF is saved under its Arabic name", async () => {
@@ -298,8 +321,6 @@ test("files from the request to the storage and back", async t => {
     assert.equal((await change("owner", "DELETE", bad.id, { revision: "1" })).status, 200);
   });
 
-  // What the database says after 10 minutes.
-  const later = () => admin("UPDATE souqak.file_leftovers SET due=now()");
   const broken = put => createFiles(parts, { ...services, store: { ...store, put } }).box;
   await t.test("a step that is killed in the middle leaves nothing behind", async () => {
     const before = await nothingForgotten();
