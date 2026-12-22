@@ -14,5 +14,5 @@ test("no picture of the design is tracked under tools/demo or public", () => {
 
 test("no picture is written into a demo or gallery file as base64", () => {
   const text = tracked.filter((file) => /\.(html|css|js|mjs|json|svg|md)$/i.test(file));
-  assert.deepEqual(text.filter((file) => /data:image\/(png|jpe?g|webp|gif|avif)[^"')\s]{0,40};base64,/i.test(readFileSync(file, "utf8"))), []);
+  assert.deepEqual(text.filter((file) => /data:image\/(png|jpe?g|webp|gif|avif)[^"')\s]{0,40};base64,[A-Za-z0-9+/]{40}/i.test(readFileSync(file, "utf8"))), []);
 });

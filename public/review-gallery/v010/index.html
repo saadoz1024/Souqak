@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-awJ4zciOZSm1/DH9Qwwv2hWpoPSpMCbi0tzajj4twz8='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-VntIfFGIMdyMlpdh34B7kvNzpW7pkaD+H5T5RYa6u9I='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الرئيسية</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -684,6 +684,11 @@ dialog.drawer section > h3 { padding-inline: 8px; }
 .notices li div span { display: block; margin-top: 2px; color: #636978; font-size: 12px; line-height: 18px; }
 .notices time { align-self: flex-end; margin-bottom: 10px; color: #636978; font-size: 10px; line-height: 18px; white-space: nowrap; }
 
+/* In the narrower side column the English "65 products" would cross the line between the two figures. */
+@media (min-width: 1300px) and (max-width: 1420px) {
+  .facts { grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr); }
+  .facts > div { gap: 6px; padding-inline: 8px; }
+}
 @media (max-width: 1299px) {
   .top { grid-template-columns: minmax(0, 1fr); }
   .bottom { flex-direction: column; align-items: stretch; }
