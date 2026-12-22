@@ -5,6 +5,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
+import { runInNewContext } from "node:vm";
+import { forReviewers } from "../tools/demo/notes.mjs";
 
 const gallery = join(import.meta.dirname, "../public/review-gallery");
 const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8"));
@@ -62,6 +64,52 @@ test("every frame has its own short name in both languages", () => {
       seen.set(same, frame);
     }
   }
+});
+
+// flow.js with just enough of a browser to ask it about a sentence.
+const isNote = (() => {
+  const window = { SOUQAK_DEMO_FRAMES: {} };
+  const document = { querySelector: () => null };
+  runInNewContext(readFileSync(join(import.meta.dirname, "../tools/demo/flow.js"), "utf8"), { window, document, location: new URL("http://demo/"), URL, URLSearchParams });
+  return window.SouqakDemo.isNote;
+})();
+
+test("the demo hides the gallery's notes for reviewers and nothing else", () => {
+  for (const note of [
+    "معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.", "Preview: unavailable buttons and links do nothing.",
+    "معاينة للتصميم فقط: الإجراءات والتنقل غير متاحة.", "Examples: balances and amounts are fictional",
+    "التعديل معطّل: لا توجد خدمة شحن أو صلاحية موصولة.", "Saving is off: local review, no server or permission.",
+    "خيارات التخصيص غير متاحة: لم يُعتمد تصميمها بعد.", "Customization options are off: not designed or approved yet.",
+    "أزرار المتاجر والتنقل غير متاحة في المعاينة.", "Uploads are unavailable in this preview.", "Download is unavailable here.",
+  ]) assert.ok(isNote(note), note);
+  for (const own of [
+    "معاينة", "معاينة المنتج", "معاينة الموقع", "Preview", "Product preview", "Site preview", "المراجعات", "Reviews", "قيد المراجعة", "In review",
+    "FaceTime غير متاح في جميع البلدان أو المناطق :", "FaceTime is not available in all countries or regions:", "الدفع عند الاستلام: غير متاح",
+    "الرصيد المتاح", "Available balance", "Offline store", "عميل تجريبي 1", "Sample customer 1", "بيانات تجريبية. لا يُرسل أي شيء.",
+    "Sample data. Nothing is sent.", "Demo: changes stay in this browser.", "Review your transfer settings", "أضف المستندات المطلوبة لإتمام مراجعة طلبك",
+  ]) assert.ok(!isNote(own), own);
+});
+
+// A new page of the gallery may bring a note in new words. It must be hidden (NOTES in flow.js) or be allowed (notes.mjs, or here).
+test("no sentence of the gallery that is only for reviewers stays in the demo", () => {
+  const unseen = [
+    /^V\d{3} (synthetic|\|)|— (local review|مراجعة محلية)$|\((review sample|نموذج مراجعة)\)$/, // tab titles, which the demo replaces
+    /Fixture$|^Fixture Readex|^(link-hint review-note|muted fixture-note|upload-rules unavailable|impact unavailable|card preview)$/, // names in the code
+    /^(Basket confirmation preview|Preview block confirmation|معاينة تأكيد .*|Block confirmation preview .*)$/, // names of dialogs and buttons for screen readers
+    /^(Original logo unavailable|الشعار الأصلي غير متاح|غير متاح)$/, // names of pictures, and V037's comparison for screen readers
+    /^(Fixture view switch|تبديل العرض التجريبي|Comparison view|عرض المقارنة)$|^V02[2-5] · /, // the two switches that flow.css hides
+    /needs JavaScript\.$/, // noscript
+  ];
+  const left = new Set();
+  for (const name of list(gallery).filter((item) => item.includes("/") && /\.(html|js)$/.test(item) && !/framework|main-|polyfills|webpack/.test(item))) {
+    const code = readFileSync(join(gallery, name), "utf8");
+    for (const [, tag, double, single] of code.matchAll(/>([^<>{}]{3,400})<|"((?:[^"\\\n]|\\.){3,400})"|'((?:[^'\\\n]|\\.){3,400})'/g)) {
+      const text = (tag ?? double ?? single).replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(parseInt(code, 16))).replace(/\s+/g, " ").trim();
+      if (/[<>{}=;\[\]\\]|https?:/.test(text) || !/[\u0600-\u06ff]|[a-z] [a-z]/i.test(text)) continue;
+      if (forReviewers(text) && !isNote(text) && !unseen.some((item) => item.test(text))) left.add(`${name}: ${text}`);
+    }
+  }
+  assert.deepEqual([...left], []);
 });
 
 test("both start pages list every screen and the way home", () => {

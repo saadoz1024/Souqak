@@ -276,6 +276,52 @@
     }
     place(button, "start");
   };
+  /* The gallery's notes for reviewers: that a page is a preview, that its data is made up, what does not work in it.
+     They are not part of the design, so the demo hides them. A screen reader still hears one as the reason of its control.
+     The words are compared without Arabic vowel signs. README.md says how to add one. */
+  const NOTES = [
+    /في (هذه )?المعاينة|من هذه المعاينة|في هذه المراجعة|بنموذج المراجعة|للمعاينة المحلية/,
+    /^معاينة(:| فقط| للمراجعة| للتصميم| ببيانات| محلية| اصطناعية| دون )/,
+    /^(تحتاج )?هذه (ال)?معاينة/,
+    /^(مراجعة|مقارنة) (ببيانات|محلية)|^نسخة (مراجعة|تجريبية)/,
+    /(^|[^\s:] )غير (متاح|متاحة|متاحين|متاحتين)( هنا| في هذه الصفحة| في هذا العرض التجريبي|[.:،])/,
+    /[^\s:] غير (متاح|متاحة|متاحين|متاحتين)$/,
+    /معطلة?:/,
+    /بيانات (خيالية|وهمية)|أمثلة.* (خيالية|وهمية)|^شركة خيالية$/,
+    /\bin (this |the )?preview\b|\bin (this|the) review\b/i,
+    /^(review|design|offline|local|synthetic|read-only) (preview|review|demo|comparison|copy)\b/i,
+    /^preview(:| only| with )|^this (is a )?preview\b/i,
+    /\b(unavailable|not available)( here\b| on this page\b| in this sample\b|[.,:;])/i,
+    /\S (unavailable|not available)$/i,
+    /\b(is|are) off:/i,
+    /\b(fictional|made-up) data\b|\bare fictional\b|^fictional company$/i,
+  ];
+  const isNote = (text) => {
+    const plain = text.replace(/[\u064B-\u0652\u0640]/g, "").replace(/\s+/g, " ").trim();
+    return NOTES.some((pattern) => pattern.test(plain));
+  };
+  const quiet = () => {
+    const notes = new Set();
+    /* The words of an element without the notes inside it. */
+    const words = (element) => [...element.childNodes].map((node) =>
+      node.nodeType === Node.TEXT_NODE ? node.data : node.nodeType === Node.ELEMENT_NODE && !notes.has(node) ? words(node) : "").join("");
+    const holders = new Set();
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (texts.currentNode.data.trim()) holders.add(texts.currentNode.parentElement);
+    /* From the inside out, so that a button keeps its own words when only the note inside it goes. */
+    for (const element of [...holders].reverse()) {
+      if (element.matches(`script,style,noscript,option,${CONTROLS}`) || !isNote(words(element)) || element.querySelector(CONTROLS)) continue;
+      notes.add(element);
+      /* A box or footer with nothing else in it goes with its note. A table keeps its cells. */
+      for (let box = element.parentElement; box !== document.body && !box.matches(`main,dialog,td,th,${CONTROLS}`); box = box.parentElement) {
+        if (words(box).trim() || box.querySelector(`img,${CONTROLS}`)) break;
+        notes.add(box);
+      }
+    }
+    for (const old of document.querySelectorAll("[data-demo-note]")) if (!notes.has(old)) old.removeAttribute("data-demo-note");
+    for (const element of notes) if (!element.hasAttribute("data-demo-note")) element.setAttribute("data-demo-note", "");
+  };
+
   /* Built React pages must take over their own markup before it is changed. React marks each element that it takes, but
      some are never its own. So it is done when all are marked, or when the number of marks has stopped growing. */
   const react = !!document.querySelector('script[src*="/_next/"]');
@@ -341,6 +387,7 @@
     },
     elements,
     applies,
+    isNote,
     ready: false,
     start() {
       const run = async () => {
@@ -416,6 +463,10 @@
       };
       /* The page is drawn already, so its own title need not show until everything has loaded. */
       if (!react) name();
+      /* Hiding only sets an attribute, which React leaves alone, so it need not wait either. A note that is written later is
+         hidden before it is drawn. */
+      quiet();
+      new MutationObserver(quiet).observe(document.body, { childList: true, characterData: true, subtree: true });
       if (document.readyState === "complete") run();
       else addEventListener("load", run, { once: true });
     },

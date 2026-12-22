@@ -1,10 +1,12 @@
 // Clicks every rule of the demo in a real browser and reports which frames can be reached by clicking.
 //   node tools/demo/walk.mjs <folder that holds demo-app> [--area=Website,Vendor] [--lang=ar,en] [--width=1440,390] [--frame=W001,W002] [--inventory=file.json]
 // PASS means: the control was visible, was clicked with the mouse, and the wanted frame opened without a page error.
+// A note for the design's reviewers that shows on opening or after a click is a FAIL too (notes.mjs).
 import http from "node:http";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
+import { forReviewers, shownTexts } from "./notes.mjs";
 
 const [folder, ...flags] = process.argv.slice(2);
 const flag = (name, fallback) => flags.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
@@ -40,6 +42,11 @@ const openFrame = async (page, frame, lang) => {
   await ready(page);
 };
 
+const noNotes = async (page) => {
+  const note = (await page.evaluate(shownTexts)).find(forReviewers);
+  if (note) throw Error(`a note for reviewers shows: ${note.replace(/\s+/g, " ").trim().slice(0, 120)}`);
+};
+
 const first = await browser.newPage();
 await first.goto(`${origin}/demo-app/en.html`);
 await ready(first);
@@ -70,6 +77,7 @@ async function one({ width, lang, frame }) {
     const shown = await page.evaluate(() => ({ frame: window.SouqakDemo.frame, lang: window.SouqakDemo.lang }));
     if (shown.frame !== frame || shown.lang !== lang) results.push({ at, ok: false, why: `opened as ${shown.frame} ${shown.lang}` });
     if (errors.length) results.push({ at, ok: false, why: `error on opening: ${errors[0]}` });
+    await noNotes(page).catch((error) => results.push({ at, ok: false, why: error.message }));
     if (flag("inventory", "")) {
       inventory[`${frame} ${lang} ${width}`] = await page.evaluate(() =>
         [...document.querySelectorAll("a[href],button,summary,[role=button],[role=tab],[role=menuitem],input[type=submit]")]
@@ -109,6 +117,7 @@ async function one({ width, lang, frame }) {
         const language = await page.evaluate(() => window.SouqakDemo?.lang);
         if (language !== wanted) throw Error(goal.lang === "other" ? `language stayed ${language}` : `language changed to ${language}`);
         if (errors.length) throw Error(`page error: ${errors[0]}`);
+        await noNotes(page);
         results.push({ ...record, ok: true });
       } catch (error) {
         const now = await page.evaluate(() => window.SouqakDemo?.frame).catch(() => "?");
