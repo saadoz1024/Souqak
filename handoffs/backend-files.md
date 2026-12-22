@@ -80,7 +80,7 @@ The addresses, headers and answers for Frontend are at the top of `lib/server/fi
 - Joined with `lib/server/route.ts` and `App` from `lib/server/request.ts`. It opens by itself when `app()` answers.
 
 ## Next step
-1. Look at "Checked". Whatever is marked "not run" comes first, through `D:/Souqak-Setup/backend/slot.sh`: `tests/files.mjs`, `tests/files-routes.mjs`, the type check, the build.
+1. Look at "Checked". Whatever is marked "not run" comes first, through `D:/Souqak-Setup/backend/slot.sh`: `tests/files.mjs`, `tests/files-routes.mjs`, the type check, the build. Then take the corrections F1, F2, F4 and F6 out of a copy of the migration: the new tests must fail there. Nobody has seen that yet.
 2. The other findings of the independent reader, in `D:/Souqak-Setup/backend/findings/files.md` (outside Git). F1, F2, F4, F5 and F6 are corrected. Open and not yet proved: F3, F7, F8, F9, F10, F11. F3, F9 and F10 look right to me from reading the code.
 3. Break rules of the server part on purpose in copies and see the tests fail.
 4. The other embedded suites, and `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum.
