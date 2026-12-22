@@ -110,12 +110,12 @@ A new product without a picture has no `/design` file either, so it needs a plac
 None.
 
 ## Checked
-All on PGlite, on the commit that brings this table.
+All on PGlite, at `674f28d5`. Later commits here change only this handoff.
 
 | Check | Result |
 |---|---|
 | `tests/files.mjs` | 28 of 28 |
-| `tests/listing-review.mjs`, of piece 4 | 12 of 12 |
+| `tests/listing-review.mjs`, of piece 4 | 11 of 11 |
 | `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | 14 of 14 |
 | `tests/files.test.ts`, the server part with fakes | 11 of 11 |
 | Type check | no errors |
