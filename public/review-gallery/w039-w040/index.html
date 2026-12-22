@@ -8,7 +8,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-OZaDmk5dUH7fqutPUEjwyYsgcB7RdxPgrMDWzrph9K8='; script-src 'sha256-/PrbB2MhDnt9cXclXI112ADcN2KWKvcaLFwBWAVpGNA='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-OZaDmk5dUH7fqutPUEjwyYsgcB7RdxPgrMDWzrph9K8='; script-src 'sha256-xg3QC9b1UeTeWuLw+b9erFFl6OGmHEyNEWWvefnRpa0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>الشحن</title>
@@ -775,21 +775,28 @@ for (const field of document.querySelectorAll('textarea.one')) {
 const dialog = document.querySelector('#dialog');
 const opener = document.querySelector('#add');
 let returning = false;
+function openDialog() {
+  if (dialog.open) return;
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  document.querySelector('#dialog-title').focus({ preventScroll: true });
+}
+function shut() {
+  dialog.close();
+  opener.focus({ preventScroll: true });
+}
 function syncDialog() {
   returning = false;
-  if (history.state?.addressOpen) {
-    if (!dialog.open) {
-      dialog.showModal();
-      dialog.scrollTop = 0;
-      document.querySelector('#dialog-title').focus({ preventScroll: true });
-    }
-  } else if (dialog.open) {
-    dialog.close();
-    opener.focus({ preventScroll: true });
-  }
+  if (history.state?.addressOpen) openDialog();
+  else if (dialog.open) shut();
 }
 function close() {
   if (returning) return;
+  /* Opened by its address, the form has no step of its own in the history. */
+  if (!history.state?.addressOpen) {
+    shut();
+    return;
+  }
   returning = true;
   history.back();
 }
@@ -801,6 +808,12 @@ opener.addEventListener('click', () => {
 addEventListener('popstate', syncDialog);
 document.querySelector('#close').addEventListener('click', close);
 dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+/* The browser can also close the form by itself, on Escape before the first click. */
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+  if (history.state?.addressOpen) close();
+});
 let pressedOutside = false;
 const outside = (event) => {
   const box = dialog.getBoundingClientRect();
@@ -809,6 +822,14 @@ const outside = (event) => {
 dialog.addEventListener('pointerdown', (event) => { pressedOutside = outside(event); });
 dialog.addEventListener('click', (event) => { if (pressedOutside && outside(event)) close(); });
 document.title = english ? 'Shipping' : 'الشحن';
+
+/* W040 is the same page with the address form open. */
+if (new URLSearchParams(location.search).get('view') === 'address') {
+  const language = document.querySelector('#language');
+  language.href = language.getAttribute('href') + '&view=address';
+  document.title = english ? 'Shipping, new address' : 'الشحن، عنوان جديد';
+  openDialog();
+}
 </script>
 </body>
 </html>
