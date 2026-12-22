@@ -116,7 +116,8 @@ test("store applications and their review", async t => {
       assert.deepEqual([member[0], member[1].owner, member[1].manage], [person.accountId, true, true]);
       assert.deepEqual(member[1].permissions, [...names, "vendor.team.invite"].sort());
       assert.equal(await count("dashboard.entitlements", `merchant_id='${link}' AND area='${kind}' AND tab='home'`), 1);
-      assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), kind === "vendor" ? 2 : 0);
+      assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), ["vendor", "supplier"].includes(kind) ? 2 : 0);
+      assert.equal((await app.one("SELECT kind FROM souqak.stores WHERE id=$1", [link])).kind, kind);
     }
   });
 
