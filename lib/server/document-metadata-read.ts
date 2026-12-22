@@ -1,3 +1,4 @@
+import type { Database } from "./db.ts";
 import { createDocumentService } from "./document-service.ts";
 import type { Parent } from "./documents.ts";
 
@@ -7,7 +8,8 @@ type Selection = Readonly<{ session: string; generation: string }>;
 type ResolveSelection = () => Selection | null | Promise<Selection | null>;
 type Options = { enabled?: boolean; isCurrent?: (selection: Selection) => boolean };
 type ServiceDependencies = Parameters<typeof createDocumentService>;
-type AccountPool = { connect(): ReturnType<ServiceDependencies[2]> };
+type Connect = Extract<ServiceDependencies[2], (accountId: string) => unknown>;
+type AccountPool = { connect(): ReturnType<Connect> };
 
 export function createDocumentMetadataRead(
   service: DocumentReader,
@@ -47,22 +49,24 @@ export function bindDocumentMetadataRead(
   return (parent: Parent, id: string) => read(resolveSelection, parent, id);
 }
 
-/** Compose the synthetic server reader with its persisted selection and dedicated login pools. */
+/** Compose the synthetic server reader with its persisted selection, on the app's database or on
+ * dedicated login pools. */
 export function createPostgresDocumentMetadataRead({
   actor, memberships, poolForAccount, readTeam, resolveSelection, enabled,
 }: {
   actor: ServiceDependencies[0];
   memberships: ServiceDependencies[1];
-  poolForAccount: (accountId: string) => AccountPool | undefined;
+  poolForAccount: Database | ((accountId: string) => AccountPool | undefined);
   readTeam: ServiceDependencies[3];
   resolveSelection: ResolveSelection;
   enabled?: boolean;
 }) {
-  const service = createDocumentService(actor, memberships, accountId => {
+  const connect = typeof poolForAccount !== "function" ? poolForAccount : (accountId: string) => {
     const pool = poolForAccount(accountId);
     if (!pool) throw new Error("Document reader pool unavailable");
     return pool.connect();
-  }, readTeam);
+  };
+  const service = createDocumentService(actor, memberships, connect, readTeam);
   return bindDocumentMetadataRead(service, resolveSelection, {
     enabled,
     isCurrent: ({ session, generation }) => actor.resolveSelection(session, generation) !== null,

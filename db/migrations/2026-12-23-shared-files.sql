@@ -37,6 +37,7 @@
 --    For 'add' and 'change' read the record FOR SHARE (so the function is VOLATILE), but never for
 --    'read' and 'public'. Every function that sends or deletes the record locks its row FOR UPDATE
 --    before it touches the files. Otherwise a file could still change after the record was sent.
+--    When a change of the files also writes to the record, use FOR NO KEY UPDATE instead of FOR SHARE.
 -- 2. UPDATE souqak.file_purposes SET gate = 'souqak.<piece>_files',
 --      read_permissions = '{...}', write_permissions = '{...}' WHERE name = '<purpose>';
 --    The server checks the same names. A new kind of upload box is one INSERT into that table.
@@ -193,12 +194,24 @@ BEGIN
     ELSIF parent IS NULL THEN
         RETURN true;
     END IF;
-    -- The lock keeps the product from being published or archived in the middle.
+    -- The lock keeps the product from being published or archived in the middle. pictures_changed()
+    -- may write to it afterwards: with FOR SHARE two uploads at once would wait for each other.
     SELECT * INTO product FROM souqak.products p
-    WHERE p.id = parent AND p.merchant_id = store_id FOR SHARE;
-    -- Changing what shoppers already see is publishing too.
+    WHERE p.id = parent AND p.merchant_id = store_id FOR NO KEY UPDATE;
+    -- Changing what shoppers already see, or what waits for Souqak's approval, is publishing too.
     RETURN FOUND AND product.archived_at IS NULL
-        AND (NOT product.published OR souqak.catalog_allowed(store_id, 'publish'));
+        AND (NOT (product.published OR product.waiting) OR souqak.catalog_allowed(store_id, 'publish'));
+END
+$$;
+
+-- After any change of the pictures of a record. While Souqak approves products, a published one waits
+-- again, and one that waits already gets a new revision: a decision about the old pictures is stale.
+CREATE FUNCTION souqak.pictures_changed(purpose_name text, parent text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF purpose_name = 'product-picture' AND NOT souqak.review_again(parent) THEN
+        UPDATE souqak.products p SET sent_at = clock_timestamp() WHERE p.id = parent AND p.waiting;
+    END IF;
 END
 $$;
 
@@ -585,6 +598,7 @@ BEGIN
     RETURNING * INTO saved;
     IF parent IS NOT NULL THEN
         PERFORM souqak.add_file_line(saved, 'add', jsonb_build_object('name', saved.name, 'bytes', saved.bytes));
+        PERFORM souqak.pictures_changed(saved.purpose, saved.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'file', souqak.file_view(saved));
 END
@@ -659,6 +673,7 @@ BEGIN
         PERFORM souqak.add_file_line(saved, 'replace', jsonb_build_object(
             'name', jsonb_build_object('from', old.name, 'to', saved.name),
             'bytes', jsonb_build_object('from', old.bytes, 'to', saved.bytes)));
+        PERFORM souqak.pictures_changed(saved.purpose, saved.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'file', souqak.file_view(saved));
 END
@@ -675,6 +690,7 @@ BEGIN
     INSERT INTO souqak.file_leftovers VALUES (gone.storage_key, false, clock_timestamp());
     IF gone.parent_id IS NOT NULL THEN
         PERFORM souqak.add_file_line(gone, 'delete', jsonb_build_object('name', gone.name, 'bytes', gone.bytes));
+        PERFORM souqak.pictures_changed(gone.purpose, gone.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok');
 END
@@ -720,6 +736,7 @@ BEGIN
             PERFORM souqak.add_file_line(saved, 'move', jsonb_build_object('position',
                 jsonb_build_object('from', old.position, 'to', place)));
         END LOOP;
+        PERFORM souqak.pictures_changed(purpose_name, parent);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'files', souqak.files_of(store_id, purpose_name, parent));
 END
@@ -860,7 +877,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION souqak.next_file_scans(integer), souqak.set_scan_result(uuid,text),
-    souqak.product_files(text,text,text), souqak.acts_for(text), souqak.file_allowed(text,text,text,text),
+    souqak.product_files(text,text,text), souqak.pictures_changed(text,text), souqak.acts_for(text), souqak.file_allowed(text,text,text,text),
     souqak.file_allowed(souqak.files,text), souqak.files_at(text,text,text), souqak.file_view(souqak.files),
     souqak.file_limits(text), souqak.add_file_line(souqak.files,text,jsonb), souqak.lock_membership(),
     souqak.lock_files(text,text,text),

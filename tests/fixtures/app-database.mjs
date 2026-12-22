@@ -51,10 +51,6 @@ export async function prepare({ exec, query, password }, a, b) {
     CREATE ROLE backup_member LOGIN${secret} IN ROLE sq_app, sq_backup;
     CREATE ROLE publish_member LOGIN${secret} IN ROLE sq_app, sq_publish;
     CREATE ROLE writer_member LOGIN${secret} IN ROLE sq_app, pg_write_all_data;
-    -- Dashboard reading has no grant in the migrations yet. Fixture only.
-    GRANT USAGE ON SCHEMA dashboard TO sq_app;
-    GRANT EXECUTE ON FUNCTION dashboard.reader(text,text,text) TO sq_app;
-    GRANT SELECT ON dashboard.activity TO sq_app;
     INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true);
     INSERT INTO souqak.identities VALUES ('legacy','legacy_login')`);
   // App people have no database login of their own, so no principal.
