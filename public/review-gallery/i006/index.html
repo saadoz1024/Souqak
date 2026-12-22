@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-erhHFbZcUcXL9NLLi9rIQXK6D9yTxMvb2d6w5U1Z0dA='; script-src 'sha256-xX4C9vyYN2Oe6tqobEFURSmzRVblrjKsCdsOXKudYR8='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-xlu8P8oUPGEEj9hbufYe1GqxHLeSRlZI6RZ0b43ll9A='; script-src 'sha256-xX4C9vyYN2Oe6tqobEFURSmzRVblrjKsCdsOXKudYR8='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>معاينة: محادثات المستثمر</title>
@@ -633,6 +633,8 @@ table.rows,.rows tbody{display:block}
 .plus{display:grid;place-items:center;inline-size:24px;block-size:24px;border-radius:50%;color:#fff;background:#8f69b6}
 .write input{flex:1;min-inline-size:0;block-size:47px;margin:0;padding:0;border:0;color:var(--ink);background:none}
 .vf-content .write input{font:16px/24px var(--font-field)}
+/* Typed text decides its own direction; the hint of the empty box keeps the page's. */
+.write input:not(:placeholder-shown){unicode-bidi:plaintext}
 .write input:focus-visible{outline:0}.write:has(input:focus-visible){outline:2px solid var(--purple);outline-offset:2px}
 .send{display:grid;flex:none;place-items:center;inline-size:48px;block-size:47px}
 .vf-content .send{border-radius:50%;color:#fff;background:linear-gradient(#8f69b6,#6d3d9e);outline:1px solid transparent}
