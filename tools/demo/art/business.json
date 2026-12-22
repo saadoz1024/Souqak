@@ -1,12 +1,102 @@
 {
+  "vectors": {
+    "s008-own": {"frame": "S008", "rect": [65, 421, 43, 43]},
+    "s011-card": {"frame": "S011", "rect": [358, 1252, 64, 64]},
+    "s013-card": {"frame": "S013", "rect": [886, 466, 65, 65]},
+    "s014-apple": {"frame": "S014", "rect": [1086, 528, 40, 40]},
+    "s014-flag": {"frame": "S014", "rect": [1108.2, 607.2, 19.4, 14]},
+    "i006-own": {"frame": "I006", "rect": [701, 420, 43, 43]}
+  },
   "frames": {
     "S001": [
       {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".product > .k-art", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": ".product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "S002": [
+      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+    ],
+    "S004": [
+      {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "S007": [
+      {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": ".q-image > span:first-child", "art": ["p008", "p009", "p007", "p010", "p007", "p009"], "fit": "auto 62%"}
+    ],
+    "S008": [
+      {"on": ".person .face:not(.letter)", "art": ["p016@S008", "p062@S008", "p067@S008", "p070@S008", "p069@S008", "p064@S008"], "fit": "cover"},
+      {"on": "header > .face", "art": "p016@S008", "fit": "cover"},
+      {"on": ".msg .face.brand", "art": "s008-own"},
+      {"on": ".msg .face:not(.brand)", "art": "p016@S008", "fit": "cover"}
+    ],
+    "S009": [
+      {"on": ".product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "S010": [
+      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+    ],
+    "S011": [
+      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".d-store > .k-avatar", "art": "p018@S011", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
+      {"on": ".d-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": ".d-card > .k-art", "art": "s011-card", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}},
+      {"on": ".d-store .flag", "art": "s014-flag"}
+    ],
+    "S013": [
+      {"on": ".w-top > .w-art", "art": "p073@S013"},
+      {"on": ".w-card > .k-art", "art": "s013-card", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}}
+    ],
+    "S014": [
+      {"on": "li.card > .cover", "art": ["p003@S015#1", "p048@S014", "p051@S014", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1"], "fit": "cover", "keep": true},
+      {"on": "li.card .cover > .logo", "art": "s014-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": "li.card .flag", "art": "s014-flag"}
+    ],
+    "S015": [
+      {"on": ".hero-pic", "art": "p003@S015", "fit": "cover", "keep": true},
+      {"on": ".hero-t > .logo", "art": "s014-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".hero-t .flag", "art": "s014-flag"},
+      {"on": ".strip-pic", "art": "p003@S015#1", "fit": "cover"},
+      {"on": ".good-pic.slim", "art": "p010@S015", "fit": "auto 61%", "keep": true},
+      {"on": ".good-pic.wide", "art": "p008@S015", "fit": "auto 61%", "keep": true},
+      {"on": ".good-pic:not(.slim):not(.wide)", "art": ["p009@S015", "p007@S015"], "fit": "auto 66%", "keep": true}
+    ],
+    "S016": [
+      {"on": ".tile > .art", "art": ["p043@S016", "p077@S016", "p107@S016"], "alt": {"ar": "كرسي", "en": "Chair"}}
     ],
     "F002": [
       {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".who > .pic.small", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": ".who > .pic.small", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "F003": [
+      {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".maker > .maker-l", "art": "p018@F003", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
+      {"on": ".maker-f .flag", "art": "s014-flag"}
+    ],
+    "I002": [
+      {"on": "article.store > .badge", "art": "p018@I002", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
+      {"on": "article.store .flag", "art": "s014-flag"}
+    ],
+    "I003": [
+      {"on": "article.shopcard > .cover", "art": "p003@I003", "fit": "cover", "keep": true},
+      {"on": ".about > .logo", "art": "s014-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".about .flag", "art": "s014-flag"}
+    ],
+    "I004": [
+      {"on": ".shopcard.one > .cover", "art": "p003@I004", "fit": "cover", "keep": true},
+      {"on": "article.shopcard > .cover", "art": "p003@I003", "fit": "cover", "keep": true},
+      {"on": ".about > .logo", "art": "s014-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".about .flag", "art": "s014-flag"}
+    ],
+    "I005": [
+      {"on": ".card.shop > .photo", "art": "p003@S015", "fit": "cover", "keep": true},
+      {"on": ".info > .logo", "art": "s014-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".info .flag", "art": "s014-flag"},
+      {"on": ".who > .pic", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "I006": [
+      {"on": "button > .face.ph", "art": ["p016@I006", "p062@I006", "p067@I006", "p070@I006", "p069@I006", "p064@I006"], "fit": "cover"},
+      {"on": "header > .face.ph", "art": "p016@I006", "fit": "cover"},
+      {"on": ".turn.me > .face.ph", "art": "i006-own"},
+      {"on": ".turn:not(.me) > .face.ph", "art": "p016@I006", "fit": "cover"}
     ]
   }
 }

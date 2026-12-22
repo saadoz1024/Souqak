@@ -235,7 +235,19 @@ checks["a route that fails on its page leaves the demo working"] = async () => {
 };
 
 let failed = 0;
-for (const [name, check] of Object.entries(checks)) {
+checks["Start again clears the demo's data and leaves the real app's alone"] = async () => {
+  const { page, context } = await open("W001", "en");
+  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); });
+  await page.locator("#souqak-demo-guide > button").click();
+  await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
+  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), JSON.parse(sessionStorage.getItem("souqak-demo") || "{}").seen?.length ?? 0]);
+  if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
+  await context.close();
+};
+// --part=1/3 runs every third check, so that parts can run side by side.
+const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+for (const [name, check] of mine) {
   try {
     await check();
     console.log(`PASS ${name}`);
@@ -246,5 +258,5 @@ for (const [name, check] of Object.entries(checks)) {
 }
 await browser.close();
 server.close();
-console.log(`${Object.keys(checks).length - failed} passed, ${failed} failed`);
+console.log(`${mine.length - failed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;
