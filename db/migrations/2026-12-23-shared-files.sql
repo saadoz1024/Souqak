@@ -71,7 +71,8 @@ CREATE TABLE souqak.file_purposes (
     -- Smallest width and height of a picture, in pixels.
     min_side integer CHECK (min_side > 0),
     -- Any one of these names is enough. Without a gate they decide alone: a store's names must be
-    -- held in the owning store, and a personal purpose has drafts only.
+    -- held in the owning store, its files are drafts or at the one record 'documents', and a
+    -- personal purpose has drafts only.
     read_permissions text[] NOT NULL DEFAULT '{}',
     write_permissions text[] NOT NULL DEFAULT '{}',
     gate text CHECK (gate COLLATE "C" ~ '^[a-z_]+\.[a-z0-9_]+$'),
@@ -139,9 +140,13 @@ CREATE TABLE souqak.file_leftovers (
     storage_key uuid PRIMARY KEY,
     -- True while the upload may still finish. False: only waits to be deleted from the storage.
     uploading boolean NOT NULL,
-    due timestamptz NOT NULL
+    due timestamptz NOT NULL,
+    -- Of an upload: who sends it, and how much. Null for the content of a former file.
+    person_id text,
+    bytes bigint
 );
 CREATE INDEX file_leftovers_by_due ON souqak.file_leftovers (due);
+CREATE INDEX file_uploads_by_person ON souqak.file_leftovers (person_id) WHERE uploading;
 
 -- No foreign key to files: the history outlives a deleted file.
 CREATE TABLE souqak.file_history (
@@ -180,7 +185,9 @@ BEGIN
             WHERE p.id = parent AND p.merchant_id = store_id AND p.published AND s.active);
     ELSIF step = 'read' THEN
         RETURN souqak.allowed(store_id, 'vendor.catalog.read');
-    ELSIF NOT souqak.allowed(store_id, 'vendor.catalog.write') THEN
+    ELSIF NOT souqak.allowed(store_id, 'vendor.catalog.write')
+        -- As for the products themselves: a closed store changes nothing.
+        OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store_id AND s.active) THEN
         RETURN false;
     ELSIF parent IS NULL THEN
         RETURN true;
@@ -228,6 +235,9 @@ BEGIN
         -- Nobody can say yet whose record the parent is.
         RETURN parent IS NULL AND EXISTS (
             SELECT FROM unnest(rule.write_permissions) AS n WHERE souqak.shopper_allowed(n));
+    ELSIF parent <> 'documents' THEN
+        -- Nobody can say which records exist. Invented ones would each get the limits of a record anew.
+        RETURN false;
     END IF;
     RETURN EXISTS (
         SELECT FROM unnest(CASE step WHEN 'read' THEN rule.read_permissions ELSE rule.write_permissions END) AS n
@@ -275,14 +285,15 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         coalesce(souqak.request_user(), session_user::text), step, f.revision, details)
 $$;
 
--- Every change takes its locks in this order: membership, the parent record, the person, the
--- store or the files of the record, the rows. The first lock gives a withdrawn permission and
--- the change a definite order.
+-- Every change takes its locks in this order: membership and store, the parent record, the person,
+-- the files of the store or of the record, the rows. The first lock gives a withdrawn permission or
+-- a closed store and the change a definite order.
 CREATE FUNCTION souqak.lock_membership() RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    PERFORM 1 FROM souqak.memberships m WHERE m.user_id = souqak.request_user()
-        AND m.merchant_id = current_setting('souqak.merchant_id', true) FOR SHARE;
+    PERFORM 1 FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
+    WHERE m.user_id = souqak.request_user() AND m.merchant_id = current_setting('souqak.merchant_id', true)
+    FOR SHARE OF m, s;
 END
 $$;
 
@@ -305,7 +316,8 @@ RETURNS text
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT CASE WHEN bytes > rule.max_bytes THEN 'too_large'
         WHEN media_type <> ALL(rule.media_types) THEN 'wrong_type'
-        WHEN least(width, height) < rule.min_side THEN 'too_small' END
+        WHEN rule.min_side IS NOT NULL AND (width IS NULL OR height IS NULL OR least(width, height) < rule.min_side)
+            THEN 'too_small' END
 $$;
 
 -- Is there room for more files? Null means yes. growth is what the owner would keep in addition.
@@ -461,9 +473,9 @@ INSERT INTO souqak.file_purposes
     ('product-picture', 'store', '{image/jpeg,image/png}', 10485760, 8, NULL, NULL, 600,
         '{vendor.catalog.read}', '{vendor.catalog.write}', 'souqak.product_files', true),
     -- What an approved application hands over, and what the store adds later.
-    ('store-document', 'store', '{application/pdf,image/jpeg,image/png}', 33554432, NULL, 5368709120, NULL, NULL,
+    ('store-document', 'store', '{application/pdf,image/jpeg,image/png}', 33554432, NULL, 5368709120, 5368709120, NULL,
         '{business.document.read}', '{business.document.write}', NULL, false),
-    ('manufacturing-attachment', 'store', '{application/pdf,image/jpeg,image/png}', 26214400, 20, NULL, NULL, NULL,
+    ('manufacturing-attachment', 'store', '{application/pdf,image/jpeg,image/png}', 26214400, 20, NULL, 5368709120, NULL,
         '{supplier.attachment.read}', '{supplier.attachment.write}', NULL, false),
     -- Only drafts until piece 14 sets the gate.
     ('application-document', 'person', '{application/pdf,image/jpeg,image/png}', 33554432, NULL, 5368709120,
@@ -503,9 +515,13 @@ DECLARE
     answer jsonb;
     refusal text;
 BEGIN
-    IF NOT souqak.file_allowed(store_id, purpose_name, parent, 'add') THEN
+    -- The server never sends such a record or size. Without this the content would be stored first.
+    IF size IS NULL OR size < 1 OR length(parent) > 128 OR parent COLLATE "C" !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+        OR NOT souqak.file_allowed(store_id, purpose_name, parent, 'add') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
+    -- The person alone: their own uploads take turns here, nobody else waits.
+    PERFORM souqak.lock_files(NULL, purpose_name, NULL);
     answer := souqak.clicked_file(store_id, purpose_name, click_key);
     IF answer IS NOT NULL THEN RETURN answer; END IF;
     refusal := CASE WHEN size > (SELECT p.max_bytes FROM souqak.file_purposes p WHERE p.name = purpose_name)
@@ -513,8 +529,14 @@ BEGIN
     IF refusal IS NOT NULL THEN
         RETURN jsonb_build_object('outcome', refusal);
     END IF;
+    -- The limits count saved files only, so uploads under way have a small limit of their own.
+    IF (SELECT count(*) >= 10 OR sum(l.bytes) + size > 134217728 FROM souqak.file_leftovers l
+        WHERE l.person_id = souqak.request_user() AND l.uploading AND l.due > clock_timestamp()) THEN
+        RETURN jsonb_build_object('outcome', 'busy');
+    END IF;
     -- Longer than the server lets an upload take.
-    INSERT INTO souqak.file_leftovers VALUES (content_key, true, clock_timestamp() + interval '10 minutes');
+    INSERT INTO souqak.file_leftovers
+    VALUES (content_key, true, clock_timestamp() + interval '10 minutes', souqak.request_user(), size);
     RETURN jsonb_build_object('outcome', 'ok');
 END
 $$;
@@ -820,9 +842,14 @@ BEGIN
     IF result IS NULL OR result NOT IN ('clean', 'refused') THEN
         RAISE EXCEPTION 'A scan ends clean or refused' USING ERRCODE = '22023';
     END IF;
-    UPDATE souqak.files f SET scan = result
-    WHERE f.storage_key = content_key AND f.scan <> result AND f.scan <> 'refused' RETURNING * INTO saved;
-    IF NOT FOUND THEN RETURN false; END IF;
+    -- While this waits for a replacement, the content moves from the draft to the file that takes it
+    -- over. Only a second look finds it there, and a refusal must not get lost.
+    FOR look IN 1..2 LOOP
+        UPDATE souqak.files f SET scan = result
+        WHERE f.storage_key = content_key AND f.scan <> result AND f.scan <> 'refused' RETURNING * INTO saved;
+        EXIT WHEN saved.id IS NOT NULL;
+    END LOOP;
+    IF saved.id IS NULL THEN RETURN false; END IF;
     IF saved.parent_id IS NOT NULL THEN
         PERFORM souqak.add_file_line(saved, 'scan', jsonb_build_object('name', saved.name, 'result', result));
     END IF;

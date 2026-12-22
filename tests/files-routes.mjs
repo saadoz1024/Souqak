@@ -250,6 +250,15 @@ test("files from the request to the storage and back", async t => {
     assert.deepEqual(await nothingForgotten(), { files: 1, noted: 0, kept: 1 });
   });
 
+  await t.test("too many uploads under way: try again soon", async () => {
+    await admin(`INSERT INTO souqak.file_leftovers
+      SELECT gen_random_uuid(), true, now() + interval '1 hour', 'applicant', 1 FROM generate_series(1,10)`);
+    const response = await box(request("POST", "applicant", { body: png(5, 5), headers: {
+      "content-length": String(png(5, 5).length), "x-file-name": "a.png", "x-upload-key": randomUUID() } }), null, paper.purpose, null);
+    assert.deepEqual([response.status, response.headers.get("retry-after"), await response.json()], [503, "10", { error: "busy" }]);
+    await admin("DELETE FROM souqak.file_leftovers");
+  });
+
   await t.test("order, replace and delete: the second editor is stale, and old content goes", async () => {
     const { result: draft } = await upload("writer", png(600, 600), { record: null });
     const order = (name, files) => box(request("PUT", name, { body: JSON.stringify({ files }),
