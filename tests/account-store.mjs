@@ -212,6 +212,31 @@ test("the step that uses a code checks its time once more", async t => {
   assert.equal(await store.reset(recovery, 999 + limits.recoveryMs, credentials), true);
 });
 
+test("tidying up takes a limited number of rows, and its trouble costs nobody an answer", async t => {
+  const { db, query } = await own(t);
+  let time = 1_000;
+  let broken = false;
+  const { auth, email, password } = await enrolled(async (text, values) => {
+    if (broken && text.includes(".prune(")) throw Error("canceling statement due to statement timeout");
+    return query(text, values);
+  }, () => time);
+  const log = t.mock.method(console, "error", () => {});
+  broken = true;
+  time += limits.windowMs;
+  assert.ok((await auth.signIn(email, password)).ok);
+  assert.equal(log.mock.callCount(), 1);
+
+  const left = () => asOwner(db, async () =>
+    Number((await db.query("SELECT count(*) AS n FROM auth_private.budgets WHERE key LIKE 'old:%'")).rows[0].n));
+  await asOwner(db, () => db.query("INSERT INTO auth_private.budgets SELECT 'old:' || n, 1, 1 FROM generate_series(1, 5001) n"));
+  const store = createPostgresAccountStore(query);
+  // The rows with the earliest end go first.
+  await store.prune(1);
+  assert.equal(await left(), 1);
+  await store.prune(1);
+  assert.equal(await left(), 0);
+});
+
 test("two recovery codes at the same moment change the password once", async t => {
   const { query } = await own(t);
   const { auth, codes, email } = await enrolled(query);
