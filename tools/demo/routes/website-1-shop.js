@@ -916,10 +916,44 @@
     draw();
   };
 
+  /* The gallery draws smaller stand-ins for some pictures, and hides them on phones. With the pictures in, the boxes take
+     the size and place of the design. Two cuts end at the tile's left edge, so the English page mirrors them.
+     The pages allow no inline style, so the rules go in a sheet of their own. */
+  const pictureBoxes = () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+      .thumbs li:nth-child(${demo.frame === "W028" ? 5 : 3}) > .thumb > .ph, .viewer-list li:nth-child(5) > button > .ph { inline-size: 100%; block-size: 100%; border-radius: inherit; }
+      .rest .art.handset, .rest .art.case { block-size: auto; border-radius: 0; }
+      .rest .art.handset { inline-size: 64.7%; aspect-ratio: 398 / 409; max-inline-size: 199px; }
+      .rest .art.case { inline-size: 93.5%; aspect-ratio: 819 / 476; }
+      [dir="ltr"] .rest :is(.art.handset, .art.case, .art.cable) { transform: scaleX(-1); }
+      @media (min-width: 1101px) {
+        .rest .watch { overflow: visible; }
+        .rest .art.watches { inline-size: 109%; block-size: auto; aspect-ratio: 916 / 884; border-radius: 0; }
+        .rest .art.cable { inline-size: 52.4%; block-size: 100%; inset-inline-end: 0; top: 0; border-radius: 0; }
+        .rest .art.cable[data-art] { mask: linear-gradient(to left, #0000, #000 20%) !important; }
+      }
+      @media (max-width: 1100px) {
+        .banner { flex-direction: column; }
+        .banner > .phones { display: block; order: 1; position: relative; left: auto; top: auto; align-self: center; width: min(100% - 48px, 480px); height: auto; aspect-ratio: 1392 / 736; }
+        .rest .perfume-banner, .rest .tile { display: flex; flex-direction: column; align-items: flex-start; }
+        .rest :is(.art.bottle, .art.watches, .art.cable, .art.handset, .art.case) { display: block; position: relative; inset: auto; order: 1; block-size: auto; border-radius: 0; margin-block: 16px -32px; }
+        .rest .art.bottle { inline-size: min(80%, 360px); aspect-ratio: 975 / 857; align-self: flex-end; }
+        .rest .art.watches { inline-size: min(100%, 360px); aspect-ratio: 916 / 884; align-self: center; margin-block-end: 0; }
+        .rest .art.cable { inline-size: calc(100% + 48px); aspect-ratio: 952 / 658; max-block-size: 330px; margin-inline: -24px; }
+        .rest .art.cable[data-art] { mask: linear-gradient(#0000, #000 25%) !important; }
+        .rest .art.handset, .rest .art.case { align-self: flex-end; margin-inline-end: -24px; }
+        .rest .art.case { inline-size: min(100%, 410px); }
+      }
+    `);
+    document.adoptedStyleSheets.push(sheet);
+  };
+
   /* What each page shows, filled in before the page's own demo rules run. */
   const fillPage = () => {
     const frame = demo.frame;
     if (demo.frames[frame]?.area !== "Website") return;
+    pictureBoxes();
     if (PRODUCT.includes(frame)) { remembered("product", "macbook"); productPage(); }
     if (frame === "W023") specifications();
     if (frame === "W026") comparison();

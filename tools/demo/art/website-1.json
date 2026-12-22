@@ -43,9 +43,9 @@
       {"on": ".shot > .ph.earphones", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
       {"on": ".perfume-banner > .ph.art.bottle", "art": "p125@W001", "at": "center bottom", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
       {"on": ".tile > .ph.art.watches", "art": "p104", "at": "center bottom", "alt": {"ar": "ساعتان ذكيتان", "en": "Two smart watches"}},
-      {"on": ".tile > .ph.art.cable", "art": "p098", "alt": {"ar": "كابل شحن", "en": "Charging cable"}},
-      {"on": ".tile > .ph.art.handset", "art": "p117@W001", "at": "end bottom", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
-      {"on": ".tile > .ph.art.case", "art": "p116@W001", "at": "end bottom", "alt": {"ar": "أغطية هواتف", "en": "Phone cases"}},
+      {"on": ".tile > .ph.art.cable", "art": "p098", "fit": "cover", "at": "left center", "alt": {"ar": "كابل شحن", "en": "Charging cable"}},
+      {"on": ".tile > .ph.art.handset", "art": "p117@W001", "at": "left bottom", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
+      {"on": ".tile > .ph.art.case", "art": "p116@W001", "at": "left bottom", "alt": {"ar": "أغطية هواتف", "en": "Phone cases"}},
       {"on": ".shot > .ph.pouch", "art": "p054", "alt": {"ar": "طعام قطط", "en": "Cat food"}},
       {"on": ".shot > .ph.hoodie", "art": "p046", "alt": {"ar": "سترة بقلنسوة", "en": "Hooded top"}},
       {"on": ".shot > .ph.vacuum", "art": "p034", "alt": {"ar": "مكنسة روبوت", "en": "Robot vacuum"}},
@@ -54,6 +54,7 @@
     ],
     "W022": [
       {"on": ".gallery .ph.main-photo:not([data-picture])", "art": "p004@W022#0", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".thumbs li:nth-child(3) > .thumb > .ph", "art": "p028", "fit": "83.3% auto", "at": "right center", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
       {"on": ".thumbs .thumb > .ph", "art": ["p004@W022#2", "p031", "p028", "p013", "p027", "p026"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
       {"on": ".box[data-store=\"market\"] > .ph.cover", "art": "p059", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
       {"on": ".box[data-store=\"market\"] > .shop-body > .ph.shop-logo", "art": "store-b"},
@@ -80,10 +81,12 @@
     ],
     "W027": [
       {"on": "#viewer-photo:not([data-picture])", "art": "p004@W027#4", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".viewer-list li:nth-child(5) > button > .ph", "art": "p028", "fit": "83.3% auto", "at": "right center", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
       {"on": ".viewer-list button > .ph", "art": ["p004@W027#0", "p026", "p027", "p013", "p028", null, null, null], "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
     ],
     "W028": [
       {"on": ".gallery .ph.photo:not([data-picture])", "art": "p004@W028#0", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".thumbs li:nth-child(5) > .thumb > .ph", "art": "p028", "fit": "83.3% auto", "at": "right center", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
       {"on": ".thumbs .thumb > .ph", "art": ["p004", "p026", "p027", "p013", "p028", "p031"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
       {"on": ".item .shot > .ph:not([data-picture])", "art": "p004@W028#3", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
       {"on": "li > span.ph", "art": ["pay-1", "pay-2", "pay-3", "pay-4", "pay-5"], "alt": {"ar": "وسيلة دفع", "en": "Payment method"}},
