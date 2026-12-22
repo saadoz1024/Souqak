@@ -6,7 +6,7 @@
 - Running version: none
 - Updated: 23 December 2026
 
-How the runner and the jobs work is in [backend-pr-database-tests.md](backend-pr-database-tests.md). The Vice Head read part A, accepted it and opens its pull request. Push nothing more to that branch unless asked.
+How the runner and the jobs work is in [backend-pr-database-tests.md](backend-pr-database-tests.md). The Vice Head accepted part A and opened pull request 174. All four checks pass there, with 42 native tests. Push nothing more to that branch unless asked.
 
 ## Goal
 The suites that find PostgreSQL only in a Mac folder run on GitHub on every pull request. The two files with a fixed number of migrations accept new ones, because twelve more are coming.
@@ -44,7 +44,7 @@ Start with 1. One commit per point, pushed each time.
    - `tests/checkout-native-postgres.mjs:241`: the same rule instead of 19, and the names without a kind equal the sorted files in `db/migrations`. Line 246 prints the real number.
    - That file is a helper for `local-cart-browser.mjs` without a test, so the runner would fail it. Give it one that runs only when it is started directly: `if (import.meta.main) test("...", t => openCheckoutDatabase(t))`. Then take it off `leftOut`.
    - Neither file can run on this PC. Put the shared rule in one small helper with a unit test: today's list passes, one more migration passes, a second fixture fails, two swapped positions fail.
-5. **GitHub job.** `postgres` cannot write next to the checkout, so add `chown postgres:postgres ..`. Raise the limit from 10 to 15 minutes: it also covers the image, `npm ci` and the build, and a stopped job does not show which suite hung. `merchant-appearance-smoke`, `merchant-stock-rehearsal` and `merchant-handover-http` start the built app. Give them their own part, so that the others skip `npm run build`.
+5. **GitHub job.** `postgres` cannot write next to the checkout, so add `chown postgres:postgres ..`. The runner sets no time limit per suite, so one that hangs uses up the 10 minutes of the job and the log does not name it. Give `run()` a `timeout`, for example 5 minutes. `merchant-appearance-smoke`, `merchant-stock-rehearsal` and `merchant-handover-http` start the built app. Give them their own part, so that the others skip `npm run build`. On pull request 174 the tests of the two native parts took 5 and 15 seconds. The rest of the job is installing and building: read its whole time in the log before adding more parts.
 6. **Checks here**: `node tools/test-db.mjs native --list`, `node --test tools/test-db.test.mjs`, unit tests, type check. Then the report.
 
 ## Waiting on

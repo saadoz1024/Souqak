@@ -1,6 +1,6 @@
 # Backend piece 3: database tests on every pull request
 
-- Status: part A is done and accepted by the Vice Head, who opens the pull request
+- Status: part A is done. The Vice Head accepted it and opened pull request 174, where all four checks pass
 - Owner session: backend builder for piece 3. Reports go to the Backend Vice Head
 - Branch: `backend/pr-database-tests`
 - Last code commit: `8058fb4b`
@@ -34,7 +34,7 @@ Every pull request applies all migrations to an empty database and runs the data
 | Unit tests | 453 of 454. The other one skips itself and is older |
 | Type check | clean |
 | Production build | passed at `d5b6565b`, not repeated since |
-| Native suites and the GitHub jobs | never run |
+| Pull request 174 on GitHub | all four checks pass. 46 embedded tests in 14 seconds, the runner's 7 tests in 11, 42 native tests on PostgreSQL 17.12 in 5 and 15 seconds |
 
 ## Next step
 Part B, on its own branch: [backend-native-suites-on-github.md](backend-native-suites-on-github.md).
@@ -55,9 +55,8 @@ None for a pull request, a merge or a release. The Vice Head opens the pull requ
 - No secret, no online database, no spending.
 
 ## Not tested or not certain
-- The GitHub jobs. A review by reading, against the sources of the runner, the actions, `su` and PostgreSQL, found no step that breaks. The real run times are unknown.
-- The native suites. Five were read line by line and should pass on Linux: `team-repository`, `shopper-order-native`, `shopper-basket-native`, `document-metadata-read-native`, `local-shopper-returns-db`. The three that start the built app are the least certain.
-- Watch in the first run: suites allow 1 to 1.5 seconds for a connection and 30 seconds for `initdb`, while two suites run at once. If one fails that way, repeat it with `SOUQAK_TEST_CONCURRENCY=1` before changing anything. `shopper-order-native.mjs:140` already uses `initdb --no-sync`, the smallest cure for a slow start.
+- The native suites have passed once on GitHub. They are strict about time: 1 to 1.5 seconds for a connection, about 4.5 seconds for PostgreSQL to start, and in `merchant-handover-http.mjs:87` 5 seconds to stop. If one fails that way, repeat it with `SOUQAK_TEST_CONCURRENCY=1` before changing anything.
+- The three suites that start the built app delete the PostgreSQL log at the end, so a failure there does not show the reason.
 
 ## To report
 - `PROJECT.md` line 12 says the repository is private. GitHub says it is public.
