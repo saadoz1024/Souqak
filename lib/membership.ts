@@ -12,6 +12,9 @@ export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.publish",
   "vendor.catalog.archive",
   "vendor.team.invite",
+  "vendor.coupon.read",
+  "vendor.coupon.write",
+  "vendor.coupon.publish",
   "supplier.order.read",
   "supplier.document.read",
   "investor.metrics.read",
@@ -22,6 +25,7 @@ export const privateActions: ReadonlySet<string> = new Set([
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
 export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.basket.own",
+  "shopper.coupon.use",
 ]);
 
 function validId(id: unknown): boolean {
