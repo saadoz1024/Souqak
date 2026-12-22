@@ -19,7 +19,7 @@ PW_ROOT=<folder with playwright> node tools/demo/art-make.mjs <render dir> <art 
 ```
 
 `<render dir>` is written by the private renderer, outside Git. On the build PC: render data in
-`D:/Souqak-Setup/demo/g/src/render`, pictures in `D:/Souqak-Setup/demo/g/art`, tools in `D:/Souqak-Setup/demo/g/tools`:
+`<private>/src/render`, pictures in `<private>/art`, tools in `<private>/tools`:
 
 - `node boxes.cjs W001` lists a frame's picture boxes: key, place and size as the design draws them.
 - `../src/sheet*.jpg` shows every picture with its key.
