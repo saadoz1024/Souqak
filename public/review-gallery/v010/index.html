@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-VntIfFGIMdyMlpdh34B7kvNzpW7pkaD+H5T5RYa6u9I='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-i/x3nBXjjZBbJWCshLFToIb7p3oSBD8o6U0lzOM1ta8='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الرئيسية</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -122,7 +122,9 @@ body {
 
 /* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
    a transparent edge would show in high contrast and make the line 2px. */
+/* The gap keeps the search box off the logo and the buttons where the row is full. */
 .vf-bar {
+  gap: 24px;
   block-size: 100px;
   padding-block-start: 1px;
   border-block-start: 0;
