@@ -7,7 +7,7 @@
   const setText = (selector, text) => { const element = $(selector); if (element) element.textContent = text; };
 
   /* Frames that carry the website header. */
-  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W028", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W036", "W037", "W038", "W039", "W040", "W041", "W042", "W044", "W051"];
+  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W036", "W037", "W038", "W039", "W040", "W041", "W042", "W044", "W051"];
   /* Some frames open with a box or panel over the header; it works once the person has closed it. */
   const uncover = () => {
     for (const box of document.querySelectorAll("dialog[open]")) box.close();
@@ -1077,7 +1077,7 @@
       { from: except(PRODUCT, "W027", "W030"), on: ".similar .fav", run: (button) => { favourite(button); return false; } },
 
       /* The pictures under the product photo, on every product page. The page's own script runs first where it has one. */
-      { from: [...except(PRODUCT, "W027", "W030"), "W028"], setup: [uncover], on: ".strip .thumb, .strip .strip-next, .strip .next", after: true, run: (control) => { choosePicture(control); } },
+      { from: except(PRODUCT, "W027", "W030"), setup: [uncover], on: ".strip .thumb, .strip .strip-next, .strip .next", after: true, run: (control) => { choosePicture(control); } },
 
       /* Specifications and comparison */
       { from: ["W023", "W026"], on: ".media .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), run: (control) => { favourite(control, current().id); return false; } },
@@ -1092,16 +1092,8 @@
 
       /* Basket feedback */
       { from: "W028", on: "#added .go", to: cartFrame },
+      /* The page under the box is the design's English one, so every way out of the box leaves this page. */
       { from: "W028", on: "#stay, #dismiss", back: true, to: "W022" },
-      { from: "W028", on: "main .options .option", setup: [uncover], run: (button) => { choose(button); return false; }, see: 'main .options .option[aria-pressed="true"]' },
-      { from: "W028", on: "main .stepper .step", setup: [uncover], run: (button) => { step(button); return false; }, see: "main .stepper span" },
-      { from: "W028", on: "main .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), setup: [uncover], run: (control) => { favourite(control, current().id); say(control.getAttribute("aria-pressed") === "true" ? t("أُضيف إلى المفضلة", "Added to favourites") : t("أُزيل من المفضلة", "Removed from favourites")); return false; } },
-      { from: "W028", on: "main .tools .round", text: word("مشاركة", "Share"), setup: [uncover], run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; }, see: "#demo-box" },
-      { from: "W028", on: "main .tools .round", text: word("تكبير الصورة", "Enlarge image"), setup: [uncover], to: "W027" },
-      { from: "W028", on: "main .buy-now", setup: [uncover], to: "W039" },
-      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id, quantity()); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
-      ...[["حول", "About", "W022"], ["المواصفات", "Specs", "W023"], ["المراجعات", "Reviews", "W024"], ["تحذيرات", "Warnings", "W025"], ["قارن", "Compare", "W026"]]
-        .map(([ar, en, to]) => ({ from: "W028", on: "main ul.tabs li", text: word(ar, en), setup: [uncover], to })),
 
       /* Results */
       { from: ["W031", "W033", "W034"], on: ".card .add", run: (control) => { addCard(control); return false; } },
@@ -1149,6 +1141,7 @@
       W009: ["#notice-panel", "W001"],
       W010: ["#language-panel", "W001"],
       W027: [".viewer-close", "W022"],
+      W028: ["#added", () => { const { from } = demo.read(); demo.go(from && from !== "W028" ? from : "W022"); }],
       W030: ["#share-close", "W022"],
     },
     enter: {

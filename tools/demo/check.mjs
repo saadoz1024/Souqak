@@ -301,6 +301,49 @@ for (const [lang, width] of [["ar", 1440], ["en", 390]]) for (const how of ["Esc
     expect(!wrong.length, wrong.join("; "));
   };
 }
+/* The same two on the way that a person takes: put in the basket, and publish. Both windows lie over a page that is left with them. */
+const press = (page, on, text) => page.locator(on).filter({ hasText: text }).filter({ visible: true }).first().click({ timeout: 4000 });
+const at = (page, frame, lang) => page.waitForFunction(([goal, own]) => window.SouqakDemo?.ready && window.SouqakDemo.frame === goal && window.SouqakDemo.lang === own && document.documentElement.lang.startsWith(own), [frame, lang], { timeout: 6000 });
+for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
+  checks[`the basket box closed by the page returns to the product (${lang} ${width})`] = async () => {
+    for (const how of ["Escape", "beside"]) {
+      const { page, context, errors } = await open("W022", lang, { width });
+      await press(page, ".add-basket", /./);
+      await at(page, "W028", lang);
+      await page.waitForTimeout(300);
+      if (how === "Escape") await page.keyboard.press("Escape");
+      else await page.mouse.click(...(await beside(page, "#added")));
+      await at(page, "W022", lang).catch(() => { throw Error(`${how}: did not return to the product`); });
+      await press(page, ".add-basket", /./);
+      await at(page, "W028", lang);
+      expect(!errors.length, errors[0]);
+      await context.close();
+    }
+  };
+  checks[`the published box closed by the page opens the product list (${lang} ${width})`] = async () => {
+    for (const how of ["Escape", "beside"]) {
+      const { page, context, errors } = await open("V057", lang, { width });
+      await page.evaluate(() => window.SouqakDemo.go("V059"));
+      await at(page, "V059", lang);
+      await press(page, "main button", lang === "ar" ? "نشر المنتج" : "Publish product");
+      await at(page, "V060", lang);
+      await page.waitForTimeout(300);
+      if (how === "beside") {
+        /* The design does not close this box with a click beside it. It must stay open and usable. */
+        await page.mouse.click(...(await beside(page, "#success")));
+        await page.waitForTimeout(300);
+        expect(await page.locator("#success").isVisible() && (await state(page)).frame === "V060", "a click beside it left a half-closed box");
+        await page.locator("#close").click({ timeout: 3000 });
+      } else await page.keyboard.press("Escape");
+      await at(page, "V056", lang).catch(() => { throw Error(`${how}: did not open the product list`); });
+      if (width < 700) await page.locator("#demo-menu").click({ timeout: 3000 });
+      await press(page, ":is(aside,nav) :is(a,button,li)", lang === "ar" ? /^\s*الطلبات/ : /^\s*Orders/);
+      await at(page, "V011", lang);
+      expect(!errors.length, errors[0]);
+      await context.close();
+    }
+  };
+}
 // --part=1/3 runs every third check, so that parts can run side by side.
 const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
 const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
