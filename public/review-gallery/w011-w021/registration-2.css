@@ -32,4 +32,5 @@
 @media (forced-colors: active) {
   .options::after { content: none; }
   .option:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .option:has(:focus-visible) { outline: 3px dashed CanvasText; outline-offset: -3px; }
 }

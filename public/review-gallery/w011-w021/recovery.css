@@ -10,7 +10,7 @@
 .digit:has(input:placeholder-shown)::after { border-color: var(--line); }
 .digit.next input { box-shadow: inset 0 0 0 1px var(--purple); }
 .digit.next:has(input)::after { border-color: var(--purple); }
-.digit input:focus { box-shadow: inset 0 0 0 2px var(--purple); outline: 2px solid transparent; }
+.digit input:focus { box-shadow: inset 0 0 0 1px var(--purple), 0 0 0 2px var(--purple); outline: 2px solid transparent; }
 .code-status { height: 40px; }
 .code-status > .reason { inset: 8px 0 auto; padding: 0; }
 .code-status ~ .button.soft { color: #1a144f; }
@@ -41,4 +41,5 @@
   .bars i.on { background: Highlight; forced-color-adjust: none; }
   .rules .mark { border: 1px solid CanvasText; }
   .digit.next input { outline: 2px solid Highlight; }
+  .digit input:focus { outline: 3px dashed CanvasText; }
 }
