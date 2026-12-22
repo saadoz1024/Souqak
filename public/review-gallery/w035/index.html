@@ -9,7 +9,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-1+xqBFwLWNPXwSneqCgiPMenqnQz1VkhN+P3VBPSt0o='; script-src 'sha256-qa7mhi06Xi4vt25Mkzp8usVNNSqzsA0V5g7JH+tE+C0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-btDfHVDWwUydY1aVUeAEpSIXCy4io+MGUsm5iPX2ZVo='; script-src 'sha256-vTi0tdhc+i7d3Bq+/tLLEcJNbc8xExyw9gU/QYnXr4k='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>مواقع المتجر</title>
@@ -349,6 +349,8 @@ dialog .close { position: relative; flex: none; inline-size: 32px; block-size: 3
 
 .card button.directions { color: var(--button-directions-main-text); }
 .card button.directions .i { color: var(--button-directions-main-icon); }
+/* High contrast keeps an icon's own colour: the pin takes the colour of the words beside it. */
+@media (forced-colors: active) { .card button.directions .i { color: inherit; } }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .slogan { position: relative; }
 .acts, .arrivals-head { position: relative; }
@@ -375,7 +377,13 @@ dialog .close { position: relative; flex: none; inline-size: 32px; block-size: 3
   .shop.first-view:has(~ dialog[open]) { block-size: 864px; }
   .shop.first-view:has(~ dialog[open]) .arrivals { block-size: 192px; }
 }
+/* The English slogan is one long line: beside the photo it takes a second line where it would run over it. */
+@media (min-width: 761px) { [dir="ltr"] .slogan { white-space: normal; text-wrap: balance; } }
+/* From here all five products fit, so the Arabic row starts at the right. */
+@media (min-width: 1692px) { [dir="rtl"] .products { justify-content: flex-end; } }
 @media (max-width: 1100px) {
+  /* The open drawer hides the scroll bar: this keeps its room free, so the page does not move on closing. */
+  body:has(dialog[open]) { padding-right: var(--scroll-bar, 0px); }
   .intro { block-size: auto; }
   .arrivals { padding-block-end: 24px; }
   .store-row { flex-wrap: wrap; padding-inline: 24px; padding-block-end: 24px; }
@@ -641,6 +649,8 @@ const opener = document.querySelector('#open-locations');
 const close = document.querySelector('#close');
 
 function openLocations() {
+  const root = document.documentElement;
+  root.style.setProperty('--scroll-bar', `${innerWidth - root.clientWidth}px`);
   dialog.showModal();
   dialog.focus();
 }
