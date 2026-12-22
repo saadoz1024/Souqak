@@ -52,7 +52,7 @@ An item that is no longer for sale has `null` names, image and prices and can on
 
 # Backend: the older server files on the one database connection
 
-Branch `backend/shared-connection`, `backend/base` `ff63e4d7` merged in. Status 23 December: the basket of group 1 works. Next: the other shopper files of group 1. Groups 2 and 3 wait for the Backend Vice Head's word. Reports go to them. Shared rules: `D:/Souqak-Setup/backend/BRIEF.md`.
+Branch `backend/shared-connection`, `backend/base` `ff63e4d7` merged in. Status 23 December: group 1 is complete: the basket works, the other shopper files have no caller in the app. Groups 2 and 3 wait for the Backend Vice Head's word. Reports go to them. Shared rules: `D:/Souqak-Setup/backend/BRIEF.md`.
 
 ## Done: basket
 - `lib/server/shopper-basket.ts`: the four functions of the contract above, on the same rules as the older `createShopperBasket`.
@@ -89,8 +89,21 @@ Each function keeps its name and place of its parameter. Where it took a login p
 
 Push after each group.
 
+## Group 1: the other shopper files were not moved
+No page or route of the real app reaches them (searched `app`, `lib`, `tools`), so nothing was changed:
+
+| File | Who uses it | What does its work in the app now |
+|---|---|---|
+| `shopper-basket-selection.ts` | Tests only | `basketListings` and `changeBasket` |
+| `local-saved-items.ts`, `local-saved-items-mount.ts` | Tests only | `readBasket`: items with `saved` |
+| `local-cart.ts` | `app/(shop)/local-cart` and `api/local-cart`, closed unless a local test host binds them | `readBasket` and `souqak.review_checkout` |
+| `shopper-order-reader.ts`, `shopper-order-handlers.ts`, `local-shopper-orders-http.ts` | A local test host, on sample data | `lib/server/orders.ts` (piece 5) |
+| `stock-reservation.ts` | Tests only | The order's own stock hold (pieces 4 and 5) |
+
+`shopper-read-transaction.ts` needed no change either. If `stock-reservation.ts` gets a caller on the app's database, its last `catch` must first pass on an `isCommitUnknown` error.
+
 ## Next step
-The other shopper files of group 1: first see which of them still has a caller in the app. Push after each group.
+Wait for the Backend Vice Head: groups 2 and 3 start only on their word.
 
 ## Found while reading, not tested
 - Helper `account-scope.ts`: `db.transaction({ personId, businessId }, work, { readOnly })` on the app's database. On a login per person: BEGIN, setting, work, last word, release. The last word is ROLLBACK for dashboards and directories, COMMIT for stock and documents: the old unit tests assert exactly this order. A failed last word discards the connection.
