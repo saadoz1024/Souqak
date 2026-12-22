@@ -1188,13 +1188,55 @@
     if (foot && innerWidth < 700) foot.style.paddingBlockEnd = "68px";
   };
 
+  /* Sample values of I002, a row for each measure and a column for each store. The gallery page has one value in every column. */
+  const COMPARED = [
+    ["+32%", "+18%", "+41%", "+12%"],
+    ["+24%", "+15%", "+9%", "+11%"],
+    ["245", "310", "186", "128"],
+    ["+30%", "+22%", "+36%", "+14%"],
+    ["+3%", "+5%", "+2%", "+4%"],
+    ["+28%", "+35%", "+31%", "+17%"],
+    ["+16%", "+12%", "+21%", "+9%"],
+  ];
+  const compareStores = () => {
+    /* The first store has one name on its card and another in the table: the table follows the cards. */
+    const names = [...document.querySelectorAll("article.store h2")].map((name) => name.textContent.trim());
+    [...document.querySelectorAll("#compare thead th .mid")].forEach((head, i) => { if (names[i]) head.lastChild.textContent = names[i]; });
+    [...document.querySelectorAll("#compare tbody tr")].forEach((row, r) => {
+      [...row.querySelectorAll("td")].forEach((cell, i) => {
+        const value = cell.querySelector(".up > :last-child");
+        if (value && COMPARED[r]?.[i]) value.textContent = COMPARED[r][i];
+        if (names[i]) cell.dataset.label = names[i];
+      });
+    });
+  };
+
+  /* The quote's totals: Latin digits like the rest of the box, also after each change. The shipping cost is typed on S005,
+     so until then S004 says so instead of "free". */
+  const quoteTotals = (demo) => {
+    const list = document.querySelector(".q-summary dl");
+    if (!list) return;
+    const write = () => {
+      for (const element of list.querySelectorAll("#t-count, #t-sub, #t-save, #t-ship, #t-total")) {
+        const later = element.id === "t-ship" && ["S004", "S007"].includes(demo.frame) && stored(QUOTE).ship === undefined;
+        const text = later ? demo.t("تُحدد في الخطوة التالية", "Set in the next step") : digits(element.textContent).replace(/٬/g, ",").replace(/٫/g, ".");
+        if (element.textContent !== text) element.textContent = text;
+      }
+    };
+    write();
+    new MutationObserver(write).observe(list, { childList: true, characterData: true, subtree: true });
+  };
+
   const arrive = {
+    S004: quoteTotals,
     S005: (demo) => {
+      quoteTotals(demo);
       freshDate();
       note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing.");
     },
     /* One message only: the page's own lines say both "sent" and "not sent". */
     S006: (demo) => {
+      quoteTotals(demo);
       freshDate();
       const quote = (kept(demo).quotes || []).at(-1);
       const own = document.getElementById("done-note");
@@ -1209,6 +1251,7 @@
     },
     S018: (demo) => note(demo, "save-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
     S007: (demo) => {
+      quoteTotals(demo);
       /* The page marks two samples that "Add" then refuses. In the demo they are really chosen. */
       if (document.getElementById("pick-note")?.hidden === false) {
         for (const id of ["p2", "p4"]) document.querySelector(`#picker li[data-id="${id}"] .q-pick`)?.click();
@@ -1236,6 +1279,15 @@
     F003: (demo) => {
       clearGuide(".drawer footer");
       drawerExits(demo, "F003", ".shade", "F002", ["F001", "F002"]);
+    },
+    I002: (demo) => {
+      /* The gallery page leaves an empty card beside the revenue chart. The chart takes the full width. */
+      const empty = document.querySelector(".two > .card.empty");
+      if (empty) {
+        empty.style.display = "none";
+        empty.parentElement.style.gridTemplateColumns = "minmax(0, 1fr)";
+      }
+      compareStores();
     },
     I004: (demo) => {
       document.getElementById("plans")?.addEventListener("close", () => { if (demo.frame === "I004") leave(demo, "I003"); });
