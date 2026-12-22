@@ -1057,6 +1057,7 @@
         renews.textContent = state.billing === "year" ? t("يتجدد تلقائيًا كل سنة", "Renews automatically each year") : t("يتجدد تلقائيًا كل شهر", "Renews automatically each month");
       }
       button.toggleAttribute("data-current", current);
+      button.classList.toggle("isCurrent", current);
       if (current) button.setAttribute("aria-disabled", "true");
       else button.removeAttribute("aria-disabled");
       button.textContent = current ? t("الباقة الحالية", "Current plan") : t("اشترك الآن", "Subscribe now");
