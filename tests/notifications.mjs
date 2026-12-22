@@ -5,16 +5,6 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { notify } from "../lib/server/notifications.ts";
 
-// Only until 2026-12-23-permissions.sql is in this tree. Then delete it.
-const permissionsStandIn = `
-  CREATE TABLE souqak.permissions (name text PRIMARY KEY, kind text NOT NULL);
-  INSERT INTO souqak.permissions VALUES ('vendor.catalog.read','business'), ('supplier.order.read','business');
-  CREATE FUNCTION souqak.shopper_allowed(permission text) RETURNS boolean
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT souqak.request_user() IS NOT NULL AND EXISTS (
-      SELECT FROM souqak.permissions p WHERE p.name = permission AND p.kind = 'shopper')
-  $$;`;
-
 const members = {
   owner: ["shop-a", true, ["vendor.catalog.read", "supplier.order.read"]],
   clerk: ["shop-a", true, ["vendor.catalog.read"]],
@@ -28,18 +18,14 @@ test("notifications", async t => {
   t.after(() => db.close());
   await db.exec(`
     CREATE ROLE migrator; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
-    CREATE ROLE sq_shopper; CREATE ROLE sq_app; CREATE ROLE app_login IN ROLE sq_app;
-    GRANT sq_guest, sq_member, sq_shopper TO sq_app WITH INHERIT TRUE, SET FALSE;
+    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts; CREATE ROLE sq_app; CREATE ROLE app_login IN ROLE sq_app;
+    GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;`);
   const { rows: [{ name: database }] } = await db.query("SELECT current_database() AS name");
   await db.exec(`ALTER DATABASE ${database} OWNER TO migrator; SET ROLE migrator`);
   const migrations = new URL("../db/migrations/", import.meta.url);
   const files = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
-  for (const file of files) {
-    if (file.endsWith("-notifications.sql") && !files.some(name => name.endsWith("-permissions.sql")))
-      await db.exec(permissionsStandIn);
-    await db.exec(await readFile(new URL(file, migrations), "utf8"));
-  }
+  for (const file of files) await db.exec(await readFile(new URL(file, migrations), "utf8"));
   await db.exec("RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true)");
   for (const name of ["shopper", "quiet", ...Object.keys(members)])
     await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
