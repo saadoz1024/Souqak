@@ -432,6 +432,43 @@ BEGIN
 END
 $$;
 
+-- ---------------------------------------------------------------- The team of a store
+
+-- The team code (lib/server/team.ts) changes only its own record. Rights are read from
+-- souqak.memberships, so each member it adds, changes or removes is copied there in the same
+-- transaction. Members it leaves as they are keep what they hold. A new record is not copied:
+-- whoever writes it (approval, or the database owner) writes the memberships.
+CREATE FUNCTION service_private.copy_team() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text;
+    grant_now jsonb;
+BEGIN
+    FOR person, grant_now IN
+        SELECT coalesce(n.member->>0, o.member->>0), n.member->1
+        FROM jsonb_array_elements(OLD.payload->'members') AS o(member)
+        FULL JOIN jsonb_array_elements(NEW.payload->'members') AS n(member) ON n.member->>0 = o.member->>0
+        WHERE o.member->1 IS DISTINCT FROM n.member->1
+    LOOP
+        IF grant_now IS NULL THEN
+            UPDATE souqak.memberships m SET active = false, permissions = '{}'
+            WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id;
+        ELSE
+            INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
+            -- The right to invite is no name of the list: it stays in the team record alone.
+            SELECT i.user_id, s.id, true, ARRAY(SELECT p.name FROM souqak.permissions p
+                WHERE p.kind = 'business' AND grant_now->'permissions' ? p.name ORDER BY p.name)
+            FROM souqak.identities i, souqak.stores s
+            WHERE i.user_id = person AND s.id = NEW.merchant_id
+            ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
+        END IF;
+    END LOOP;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER copy_team AFTER UPDATE OF payload ON team_private.state
+    FOR EACH ROW EXECUTE FUNCTION service_private.copy_team();
+
 -- ---------------------------------------------------------------- Staff rights
 
 -- The version of a person's rights: the last line about them, 0 before the first.

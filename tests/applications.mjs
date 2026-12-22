@@ -8,6 +8,7 @@ import { changeProduct, createProduct } from "../lib/server/products.ts";
 import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
 } from "../lib/server/staff.ts";
+import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { teamEngine } from "../lib/server/team.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -532,6 +533,37 @@ test("store applications and their review", async t => {
     }
     assert.equal(why(await decideListing(judge, made.id, sentIn.revision, "approve")), "stale");
     assert.deepEqual(good(await setListingReview(judge, false)), { isOn: false });
+  });
+
+  await t.test("who accepts an invitation can work in the store, until they are removed", async () => {
+    const newcomer = randomUUID();
+    await app.addPerson(newcomer);
+    const pool = { connect: async () => ({
+      query: async (sql, values) => {
+        const { rows, affectedRows } = await db.query(sql, values);
+        return { rows, rowCount: affectedRows ?? null };
+      },
+      release: () => {},
+    }) };
+    const sessions = { resolve: who => ({ accountId: who, expiresAt: 1e13 }) };
+    const team = createTeamRepository(pool, sessions, "test-shop", () => 1, () => true);
+    const held = () => app.one("SELECT active, permissions FROM souqak.memberships WHERE user_id=$1", [newcomer]);
+    const owners = () => app.one("SELECT active, permissions FROM souqak.memberships WHERE user_id='sara' AND merchant_id='test-shop'");
+    const before = await owners();
+
+    const grant = { manage: false, owner: false, permissions: ["vendor.catalog.read", "vendor.team.invite"] };
+    const code = await team.issueInvitation("sara", newcomer, grant);
+    assert.equal(await held(), undefined, "an invitation alone gives nothing");
+    assert.equal(await team.acceptInvitation(newcomer, code), true);
+    assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.read"] });
+    assert.equal((await app.member(newcomer, "test-shop")).memberships.length, 1);
+
+    assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
+      { ...grant, permissions: ["vendor.order.read"] }), true);
+    assert.deepEqual(await held(), { active: true, permissions: ["vendor.order.read"] });
+    assert.equal(await team.remove((await team.read()).revision, "sara", newcomer), true);
+    assert.deepEqual(await held(), { active: false, permissions: [] });
+    assert.deepEqual(await owners(), before, "nobody else changes");
   });
 
   await t.test("no app role reaches the tables, and each function has its role", async () => {
