@@ -1,0 +1,75 @@
+/* S015: the unavailable "view all" buttons keep the colours of the original. */
+.rowhead .vf-note {
+  flex: 1;
+  margin-inline: 16px;
+  text-align: end;
+}
+
+main .rowhead .all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 16px;
+  color: #4a32e3;
+  font-weight: 500;
+}
+
+.hero-a {
+  min-inline-size: 166px;
+}
+
+@media (max-width: 1099px) {
+  main .rowhead .all {
+    min-block-size: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .rowhead:has(.vf-note) {
+    flex-wrap: wrap;
+  }
+
+  .rowhead .vf-note {
+    flex: 1 0 100%;
+    order: 1;
+    margin-inline: 0;
+    text-align: start;
+  }
+}
+
+/* The line between two facts belongs to the second one, so it never hangs at the end of a row. */
+.facts {
+  clip-path: inset(-4px 0);
+}
+
+.facts li:not(:last-child)::after {
+  content: none;
+}
+
+.facts li + li::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: -13px;
+  border-inline-start: 1px solid #d1d5de;
+}
+
+@media (forced-colors: active) {
+  main .rowhead .all {
+    padding-inline: 8px;
+  }
+
+  /* A product heart is an outline until it is chosen, then filled. */
+  main .heart.big {
+    color: ButtonText;
+  }
+
+  main .heart.big[aria-pressed="false"] .ic {
+    fill: none;
+  }
+
+  main .heart.big[aria-pressed="true"] {
+    color: HighlightText;
+  }
+}
