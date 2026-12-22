@@ -22,8 +22,9 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `e63cc99f`**, all eight check parts passed on that exact version (794 passed, 1 skipped), scan clean. New: pieces 4 and 7 complete (`03da7680`, `ea139ace`): supplier products, their pictures, Souqak's approval as a switch that is OFF, changed pictures wait again. Told: 1, 2, 4, 7, Frontend.
-- Being checked: `627e6cbc` = `e63cc99f` + main with 174 + `tests/two-at-once-native.mjs`.
+- **Pushed: `627e6cbc`**, all eight check parts passed on that exact version (796 passed, 1 skipped). New: main with 174, and `tests/two-at-once-native.mjs`.
+- Being checked: `18619e7e`, adds group 2 of piece 1 (`fea320e4`, dashboards and directories on the shared connection; read, no objection). Log `join-logs/piece-1-group-2`.
+- Before it `e63cc99f`, all eight check parts passed on that exact version (794 passed, 1 skipped), scan clean. New: pieces 4 and 7 complete (`03da7680`, `ea139ace`): supplier products, their pictures, Souqak's approval as a switch that is OFF, changed pictures wait again. Told: 1, 2, 4, 7, Frontend.
 - Before it `6301833f`, all eight check parts passed on that exact version, scan clean. New: the basket (piece 1, `49063f00`) and F3 to F10 of sign-in (piece 2, `5f02f4fd`).
 - Before it `da2d7cb7`, all eight check parts passed on that exact version (750 passed, 1 skipped), scan clean. New: F1 and F2 of sign-in (`f1da1a42`, migration `2026-12-24-sign-in-codes.sql`). `confirm(code, password)` of stored accounts needs the password.
 - Before it `e8e8509b`, all eight check parts passed on that exact version (745 passed, 1 skipped), scan clean. New: F3 and F7 to F11 of files (`509e4538`).
@@ -157,7 +158,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. **Pull request 176:** read its four checks. `database-native` runs `tests/two-at-once-native.mjs`: last item in stock, file changed while its record is sent, pictures. A failure there is a finding: find out whether the test or the code is wrong, never weaken the test. Its dry run on the embedded database passed, except one case that only overlapping connections can show.
-2. **Base `627e6cbc`:** push it to `backend/base` when all eight parts pass (log `join-logs/main-174`).
+2. **Base `18619e7e`:** push it to `backend/base` when all eight parts pass. Then tell piece 1.
 3. **One message to the Head** with the result of 176, 174 merged, what was joined, and for Saad: when Souqak's approval of products is switched on; may Souqak's staff see the pictures of a waiting product; category, brand, size, weight and SKU without options have no owner. Then close 176.
 4. Join what 14, 9 and 1 report. 14 and 9 report their findings first. Keep a place for 3, which has Quality's points.
 8. The next place after the release follows the order above.
