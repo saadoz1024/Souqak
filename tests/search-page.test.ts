@@ -1,41 +1,13 @@
 // Draws the search page on the server without Next, in both languages.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ts from "typescript";
 import type { Product } from "../lib/catalog.ts";
 import { searchResults } from "../lib/search-results.ts";
+import { component } from "./fixtures/draw.ts";
 
-const stand = (code: string) => "data:text/javascript," + encodeURIComponent(code);
-const react = import.meta.resolve("react");
-// `import css from "x.module.css"` gives the class name back. A name the file does not have becomes "MISSING".
-const styles = (url: string) => {
-  const names = [...new Set([...readFileSync(fileURLToPath(url), "utf8").matchAll(/\.(-?[a-z_][\w-]*)/gi)].map(m => m[1]))];
-  return `const names = new Set(${JSON.stringify(names)}); export default new Proxy({}, { get: (_, n) => names.has(n) ? n : "MISSING-" + String(n) })`;
-};
-registerHooks({
-  resolve(specifier, context, next) {
-    if (specifier === "next/link") return { shortCircuit: true, url: stand(
-      `import { createElement } from ${JSON.stringify(react)}; export default ({ scroll, ...props }) => createElement("a", props)`) };
-    if (specifier === "next/navigation") return { shortCircuit: true, url: stand("export const useRouter = () => ({ push() {}, refresh() {} })") };
-    if (/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier) && context.parentURL?.includes("/components/")) {
-      for (const end of [".tsx", ".ts"]) try { return next(specifier + end, context); } catch { /* the other ending */ }
-    }
-    return next(specifier, context);
-  },
-  load(url, context, next) {
-    if (url.endsWith(".module.css")) return { format: "module", shortCircuit: true, source: styles(url) };
-    if (url.endsWith(".tsx")) return { format: "module", shortCircuit: true, source: ts.transpileModule(
-      readFileSync(fileURLToPath(url), "utf8"),
-      { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText };
-    return next(url, context);
-  },
-});
-const { Search } = await import(new URL("../components/store/search.tsx", import.meta.url).href);
+const { Search } = await component("store/search");
 
 const products: Product[] = Array.from({ length: 40 }, (_, i) => ({
   slug: "p-" + i, name: { ar: "كوب " + i, en: "Cup " + i }, description: { ar: "وصف", en: "Text" },
@@ -43,7 +15,7 @@ const products: Product[] = Array.from({ length: 40 }, (_, i) => ({
   image: `/design/p-${i}.webp`, rating: 4.7, store: "shop",
 }));
 const draw = (lang: "ar" | "en", query: string) => renderToStaticMarkup(createElement(Search, {
-  lang, query, products, results: searchResults(products, new URLSearchParams(query)),
+  lang, query, products, visitor: "out", results: searchResults(products, new URLSearchParams(query)),
   categories: [{ slug: "home", ar: "المنزل", en: "Home" }],
 })) as string;
 const count = (html: string, part: string) => html.split(part).length - 1;

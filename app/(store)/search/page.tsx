@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { publicSnapshot } from "../../../lib/dashboard-server";
 import { visibleLabels } from "../../../lib/labels";
 import { searchResults } from "../../../lib/search-results";
+import { visitor } from "../../../lib/visitor";
 import { Search } from "../../../components/store/search";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,8 @@ export default async function SearchPage({ searchParams }: {
     for (const one of value === undefined ? [] : [value].flat()) params.append(name, one);
 
   // A failed search must not look like an empty one.
-  const snapshot = await publicSnapshot(await headers()).catch(() => null);
+  const asked = await headers();
+  const [snapshot, who] = await Promise.all([publicSnapshot(asked).catch(() => null), visitor(asked)]);
   if (!snapshot) {
     return (
       <main style={{ padding: 48 }}>
@@ -33,5 +35,5 @@ export default async function SearchPage({ searchParams }: {
   }
   const { items } = snapshot.query(new URLSearchParams());
   return <Search lang={lang} query={params.toString()} results={searchResults(items, params)}
-    products={items} categories={visibleLabels(items).categories} />;
+    products={items} categories={visibleLabels(items).categories} visitor={who} />;
 }

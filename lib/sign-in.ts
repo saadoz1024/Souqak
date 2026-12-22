@@ -1,0 +1,68 @@
+// Signing in and out from a page: the calls to our own routes, and what the person reads. For the browser.
+import type { Locale } from "./catalog.ts";
+
+export type SignInAnswer =
+  | { kind: "done" | "code" | "refused" | "closed" | "failed" }
+  | { kind: "wait"; ms: number };
+
+type Send = (address: string, init: RequestInit) => Promise<Response>;
+
+const post = (send: Send, address: string, body: unknown) => send(address, {
+  method: "POST",
+  credentials: "same-origin",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export async function signIn(email: string, password: string, send: Send = fetch): Promise<SignInAnswer> {
+  try {
+    const response = await post(send, "/api/account/sign-in", { email, password });
+    const { result, retryAfterMs } = await response.json();
+    if (response.ok && (result?.next === "done" || result?.next === "code")) return { kind: result.next };
+    if (response.status === 429) return { kind: "wait", ms: Number(retryAfterMs) || 60_000 };
+    // 413 is a text longer than any address and password together.
+    if (response.status === 401 || response.status === 413) return { kind: "refused" };
+    if (response.status === 404) return { kind: "closed" };
+  } catch {
+    // No connection, or an answer that is not ours.
+  }
+  return { kind: "failed" };
+}
+
+/** True once the server has ended the session. */
+export async function signOut(send: Send = fetch): Promise<boolean> {
+  try {
+    return (await post(send, "/api/account/sign-out", {})).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** What the page says. It never tells which part was wrong, because the server does not tell either. */
+export function signInWords(answer: SignInAnswer, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  switch (answer.kind) {
+    case "done": return "";
+    case "refused": return t("البريد الإلكتروني أو كلمة المرور غير صحيحة. حاول مرة أخرى.", "Wrong email or password. Try again.");
+    case "wait": {
+      const seconds = new Intl.NumberFormat(lang === "ar" ? "ar-u-nu-latn" : "en",
+        { style: "unit", unit: "second", unitDisplay: "long" }).format(Math.max(1, Math.ceil(answer.ms / 1000)));
+      return t(`محاولات كثيرة. انتظر ${seconds} ثم حاول مرة أخرى.`, `Too many tries. Wait ${seconds}, then try again.`);
+    }
+    case "code": return t("يحتاج هذا الحساب إلى رمز تحقق أيضًا، وهذه الخطوة غير متاحة بعد.",
+      "This account also needs a code. That step is not available yet.");
+    case "closed": return t("تسجيل الدخول غير متاح هنا بعد.", "Signing in is not available here yet.");
+    case "failed": return t("تعذّر تسجيل الدخول الآن. ما كتبته ما زال هنا، حاول مرة أخرى.",
+      "Signing in did not work just now. What you typed is still here. Try again.");
+  }
+}
+
+/** Where to go after signing in: a page of this app only, never another site. */
+export function nextPage(value: unknown): string {
+  const here = "http://here.invalid";
+  if (typeof value !== "string" || !value.startsWith("/") || !URL.canParse(value, here)) return "/";
+  // The browser's own reading of the address: it drops tabs and turns \ into /.
+  const { origin, pathname, search, hash } = new URL(value, here);
+  if (origin !== here || pathname.startsWith("//") || /^\/(?:sign-in|api)(?:\/|$)/.test(pathname)) return "/";
+  return pathname + search + hash;
+}

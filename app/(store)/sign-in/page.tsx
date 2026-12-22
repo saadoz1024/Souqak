@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { nextPage } from "../../../lib/sign-in";
+import { visitor } from "../../../lib/visitor";
+import { SignIn } from "../../../components/store/sign-in";
+
+export const dynamic = "force-dynamic";
+
+const locale = async () => (await cookies()).get("souqak-lang")?.value === "en" ? "en" as const : "ar" as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: await locale() === "en" ? "Souqak | Sign in" : "سوقك | تسجيل الدخول" };
+}
+
+export default async function SignInPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const next = nextPage((await searchParams).next);
+  const who = await visitor(await headers());
+  if (who === "in") redirect(next);
+  return <SignIn lang={await locale()} next={next} open={who === "out"} />;
+}

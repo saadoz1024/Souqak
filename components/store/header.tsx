@@ -1,16 +1,20 @@
 "use client";
 import { useRouter } from "next/navigation";
 import type { Locale } from "../../lib/catalog";
+import type { Visitor } from "../../lib/visitor";
+import { AccountButton } from "./account";
 
 type Label = { slug: string; ar: string; en: string };
 
-/** The approved shop header. `basket` is the number of items in it. */
-export function StoreHeader({ lang, categories, category = "", query = "", basket }: {
+/** The approved shop header. `basket` is the number of items in it, `here` this page's address. */
+export function StoreHeader({ lang, categories, category = "", query = "", basket, visitor, here }: {
   lang: Locale;
   categories: Label[];
   category?: string;
   query?: string;
   basket: number;
+  visitor: Visitor;
+  here: string;
 }) {
   const router = useRouter();
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -63,13 +67,11 @@ export function StoreHeader({ lang, categories, category = "", query = "", baske
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z" /><rect x="4" y="8.5" width="17" height="8.2" rx="2.3" /><circle cx="8.2" cy="20.5" r="1.75" /><circle cx="16.2" cy="20.5" r="1.75" /></svg>
             <span className="badge" aria-hidden="true">{basket}</span>
           </a>
-          {/* Notifications wait for piece 13, the account menu for the sign-in page. */}
+          {/* Notifications wait for piece 13. */}
           <button type="button" className="action" disabled aria-label={t("الإشعارات غير متاحة بعد", "Notifications are not available yet")}>
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z" /></svg>
           </button>
-          <button type="button" className="action" disabled aria-label={t("قائمة الحساب غير متاحة بعد", "The account menu is not available yet")}>
-            <span className="profile-picture" aria-hidden="true" />
-          </button>
+          <AccountButton lang={lang} visitor={visitor} here={here} />
         </div>
       </div>
     </header>

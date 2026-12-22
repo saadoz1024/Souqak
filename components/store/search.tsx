@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
+import type { Visitor } from "../../lib/visitor";
 import { priceDistribution } from "../price-distribution";
 import { useBasket } from "../basket";
 import { StoreHeader } from "./header";
@@ -16,7 +17,7 @@ type Words = (ar: string, en: string) => string;
 const number = new Intl.NumberFormat("en-US");
 const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
 
-export function Search({ lang, query, results, products, categories }: {
+export function Search({ lang, query, results, products, categories, visitor }: {
   lang: Locale;
   /** The search part of the address, without the question mark. */
   query: string;
@@ -24,6 +25,7 @@ export function Search({ lang, query, results, products, categories }: {
   /** The whole public list: the basket on this device forgets a product that is not in it. */
   products: Product[];
   categories: Label[];
+  visitor: Visitor;
 }) {
   const router = useRouter();
   const [waiting, start] = useTransition();
@@ -71,7 +73,7 @@ export function Search({ lang, query, results, products, categories }: {
   });
 
   const header = <StoreHeader lang={lang} categories={categories} category={params.get("category") ?? ""}
-    query={words} basket={basket.count} />;
+    query={words} basket={basket.count} visitor={visitor} here={"/search" + (query && "?" + query)} />;
 
   if (results.nothing) {
     return (

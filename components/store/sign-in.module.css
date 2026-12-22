@@ -1,0 +1,83 @@
+/* W011 and W012, taken over from the approved pages. The notes about original values are the approved file's. */
+.split {
+  --edge: #8a909e;  /* original #e9ebf0: control edges darkened to 3 to 1 */
+  --page: #f9fafc;
+  --red: #c9372a;   /* original #d54033, darkened a little for small text */
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 1024px;
+}
+.main { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 40px 24px; }
+/* The picture is made for this place: 720 by 1024 at the approved width. */
+.wall { background: var(--page) url("/design/sign-in-demo/products.webp") center / cover no-repeat; }
+
+.card {
+  width: 100%;
+  max-width: 480px;
+  padding: 40px 24px 24px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--line);
+  outline: 1px solid transparent;
+}
+.card h1 { color: #1f242e; font-size: 26px; /* original 28px: Readex Pro is wider */ font-weight: 600; line-height: 42px; margin-block: -5px; text-align: center; }
+.lead { max-width: 318px; margin: 12px auto 32px; color: var(--grey); font-size: 14px; line-height: 20px; text-align: center; }
+.mark { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 32px; border-radius: 16px; background: linear-gradient(135deg, #8454d0, #392265); outline: 1px solid transparent; }
+.mark:focus-visible { outline: 2px solid var(--purple); }
+
+.field { display: block; min-width: 0; }
+.field + .field { margin-top: 12px; }
+.field > label { position: relative; top: -2.5px; display: block; margin-bottom: 6px; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 21px; }
+.control { position: relative; display: flex; align-items: center; height: 48px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--edge); outline: 1px solid transparent; }
+.control input { flex: 1; width: 100%; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-radius: 12px; outline: 0; background: none; color: var(--ink); font-size: 14px; }
+.control input::placeholder { color: var(--grey); opacity: 1; }
+.control:focus-within { box-shadow: inset 0 0 0 1px var(--purple), 0 0 0 2px #7444a4; }
+.wrong { box-shadow: inset 0 0 0 1px var(--red); }
+.wrong:focus-within { box-shadow: inset 0 0 0 1px var(--red), 0 0 0 2px var(--red); }
+.control:has(.eye:focus-visible) { box-shadow: inset 0 0 0 1px var(--edge); }
+/* Arabic: what is typed reads left to right at the right edge, an empty field keeps its Arabic hint. */
+[dir="rtl"] .control input:not(:placeholder-shown) { direction: ltr; text-align: right; }
+.secret:not(.shown, :placeholder-shown) { font-size: 22px; } /* dots as large as in the design */
+.eye { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: var(--ink); }
+.eye:focus-visible { outline-offset: -4px; }
+.message { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; min-height: 16px; color: var(--red); font-size: 12px; line-height: 18px; margin-bottom: -2px; }
+
+.forgot { margin: 20px 0 24px; color: var(--grey); font-size: 14px; font-weight: 500; line-height: 20px; text-align: end; }
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 24px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--purple);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.button:disabled { background: #bba4ff; cursor: not-allowed; }
+.reason { color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.under { position: relative; }
+.under > .reason { position: absolute; inset: 100% 0 auto; padding-top: 3px; }
+.switch { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 12px; margin: 24px 0 6px; color: var(--grey); font-size: 16px; line-height: 24px; }
+
+@media (max-width: 1100px) {
+  .split { grid-template-columns: 1fr; }
+  .wall { display: none; }
+}
+@media (max-width: 760px) {
+  .split { min-height: 100vh; }
+  .main { align-items: start; padding: 24px 16px; }
+  .card { padding: 24px 16px 16px; }
+  .control input { font-size: 16px; } /* no zoom on phones */
+  .lead { line-height: 22px; }
+  .under > .reason { position: static; padding-top: 6px; }
+}
+@media (forced-colors: active) {
+  .button:disabled { color: GrayText; border-color: GrayText; }
+  .wrong { outline-width: 2px; }
+  .control:focus-within { outline: 3px dashed CanvasText; }
+}
