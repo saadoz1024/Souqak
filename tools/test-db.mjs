@@ -22,28 +22,19 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const comingRoles = ["sq_app", "sq_accounts"];
 
 const leftOut = {
-  "basket-import-loopback.mjs": "needs a running local web server",
+  "basket-import-loopback.mjs": "needs a running local web server, except for its first case",
   "checkout-auth-fixture.mjs": "helper for local-cart-browser.mjs, no tests",
   "dashboard-service-fixture.mjs": "helper for dashboard-service.mjs, no tests",
   "discount-catalog-fixture.mjs": "browser check",
   "fac-007-launcher.mjs": "local launcher, no tests",
   "local-cart-browser.mjs": "browser test",
-  "local-storefront.mjs": "local launcher, no tests",
+  "local-storefront.mjs": "browser check function, no tests",
   "merchant-handover-tab.mjs": "browser test",
-  "order-review-loopback.mjs": "needs a running local web server",
+  "order-review-loopback.mjs": "needs a running local web server, except for its first case",
   "render-production.mjs": "checks a built web server, no database",
   "team-removal.mjs": "browser test",
-  // Native suites that cannot run on the job's Linux PostgreSQL container as written.
-  "catalog-integration.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "catalog-upgrade.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "document-metadata.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "document-repository.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "document-service.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "document-withdrawal.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "native-catalog.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
+  "merchant-pilot-compose.mjs": "needs the Docker CLI, which the PostgreSQL container has not",
   "recovery-rehearsal.mjs": "takes the PostgreSQL folder as an argument, default is the macOS arm64 path",
-  "merchant-pilot-db.mjs": "two cases need the Docker CLI, which the PostgreSQL container has not",
-  "checkout-native-postgres.mjs": "helper for local-cart-browser.mjs, no tests. Expects 19 pinned migrations, there are 21",
 };
 
 // Each older native suite reads its own variable names; all mean the same two folders.
