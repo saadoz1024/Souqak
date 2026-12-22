@@ -319,7 +319,7 @@
       "area": "Vendor",
       "title": "Suppliers, supplier profile and quote request",
       "titleAr": "الموردين وملف المورد وطلب عرض سعر",
-      "pr": 0,
+      "pr": 161,
       "commit": "5490a421b740992b15c1a71f918220c5d30e0b8a",
       "pages": [
         {
@@ -433,7 +433,7 @@
       "area": "Vendor",
       "title": "Chats",
       "titleAr": "الدردشات",
-      "pr": 0,
+      "pr": 161,
       "commit": "6063f535583dfab6c17f0dc49ef60f83d939738c",
       "pages": [
         {
@@ -1181,7 +1181,7 @@
       "area": "Website",
       "title": "Sign in, password recovery and registration",
       "titleAr": "تسجيل الدخول واستعادة كلمة المرور والتسجيل",
-      "pr": 0,
+      "pr": 161,
       "commit": "7054b0d0006df5fe82277589b933bd83226df87b",
       "pages": [
         {
@@ -1389,7 +1389,7 @@
       "area": "Website",
       "title": "Empty search results",
       "titleAr": "لا توجد نتائج بحث",
-      "pr": 0,
+      "pr": 161,
       "commit": "c1783bc67e5b05b356f0d676326f0567de934ce4",
       "pages": [
         {
@@ -1473,7 +1473,7 @@
       "area": "Website",
       "title": "Remove an item from the basket",
       "titleAr": "إزالة العنصر من السلة",
-      "pr": 0,
+      "pr": 161,
       "commit": "c1783bc67e5b05b356f0d676326f0567de934ce4",
       "pages": [
         {
@@ -1725,12 +1725,12 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "0a4f5ef599bbe8d1b999de150e6ab2d4a756de934ea5bcc0a9a2ee0666a33271",
+    "en.html": "52cf99d7ba398f87f45c99bcc15bd3f2269a11a46b31cbbac0e0fd61f59341f1",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
     "fonts-readex/readex-pro-latin-wght-normal.woff2": "7074eeb987a25349069ed5c784e204904b928f4c878e9c3c88d636c01081ae52",
-    "index.html": "eff43549f40b6aed3b80fa43ebc465be1c453b098d920289be04f6f42bb676de",
+    "index.html": "c86117a2d1da40979b05b6e0984e71263b773c9e28d5a16180566a000e9e4e0e",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
