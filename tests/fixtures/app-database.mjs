@@ -19,6 +19,10 @@ export function customers() {
   return { auth, a, b };
 }
 
+/** Logins that lib/server/db.ts must refuse, besides the superuser. */
+export const refusedLogins = ["owner_login", "bypass_login", "legacy_login", "maker_login",
+  "backup_member", "publish_member", "writer_member"];
+
 /** Migrates as an ordinary owner, then provisions the logins as the migration header describes. */
 export async function prepare({ exec, query, password }, a, b) {
   const secret = password ? ` PASSWORD '${password}'` : "";
@@ -33,13 +37,20 @@ export async function prepare({ exec, query, password }, a, b) {
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
     await exec(await readFile(new URL(file, migrations), "utf8"));
   await exec(`RESET ROLE;
-    CREATE ROLE sq_app NOLOGIN;
+    -- PostgreSQL makes whoever creates a role a member of it, without its rights.
+    CREATE ROLE maker_login LOGIN CREATEROLE${secret} IN ROLE sq_shopper, sq_member;
+    SET ROLE maker_login; CREATE ROLE sq_app NOLOGIN; RESET ROLE;
+    ALTER ROLE maker_login NOCREATEROLE;
     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     CREATE ROLE souqak_app LOGIN${secret} IN ROLE sq_app;
     CREATE ROLE legacy_login LOGIN${secret} IN ROLE sq_shopper, sq_member;
     CREATE ROLE unmapped_login LOGIN${secret} IN ROLE sq_shopper, sq_member;
     CREATE ROLE owner_login LOGIN${secret} IN ROLE sq_app, sq_owner;
     CREATE ROLE bypass_login LOGIN BYPASSRLS${secret} IN ROLE sq_app;
+    CREATE ROLE sq_backup NOLOGIN BYPASSRLS;
+    CREATE ROLE backup_member LOGIN${secret} IN ROLE sq_app, sq_backup;
+    CREATE ROLE publish_member LOGIN${secret} IN ROLE sq_app, sq_publish;
+    CREATE ROLE writer_member LOGIN${secret} IN ROLE sq_app, pg_write_all_data;
     -- Dashboard reading has no grant in the migrations yet. Fixture only.
     GRANT USAGE ON SCHEMA dashboard TO sq_app;
     GRANT EXECUTE ON FUNCTION dashboard.reader(text,text,text) TO sq_app;
