@@ -5,7 +5,8 @@ export type Membership = Session & {
   permissions: readonly string[];
 };
 
-const privateActions = new Set([
+// Granted to a member of a store. The table souqak.permissions lists the same names, kind 'business'.
+export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.read",
   "vendor.catalog.write",
   "vendor.catalog.publish",
@@ -16,6 +17,11 @@ const privateActions = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+]);
+
+// Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
+export const shopperActions: ReadonlySet<string> = new Set([
+  "shopper.basket.own",
 ]);
 
 function validId(id: unknown): boolean {
@@ -62,4 +68,9 @@ export function permits(
   }
 
   return match?.active === true && match.permissions.includes(action);
+}
+
+/** The account comes from a checked session. The caller still compares the owner of the record. */
+export function shopperPermits(accountId: string, action: string): boolean {
+  return validId(accountId) && shopperActions.has(action);
 }

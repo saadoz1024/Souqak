@@ -1,17 +1,29 @@
 # Backend piece 1: one database connection for the whole app
 
-Branch `backend/app-database-connection`. Status 23 December 2026: built, embedded tests pass, not finished. Reports go to the Backend Vice Head.
+Branch `backend/app-database-connection`. Status 23 December 2026: built and checked on this PC. Open: the native run on GitHub and the independent review. Reports go to the Backend Vice Head.
 
 ## How to use it
 ```ts
 const db = await appDatabase(); // null without SOUQAK_DATABASE_URL: keep sample data
 const { rows } = await db.query({ personId, businessId }, "SELECT id FROM souqak.products");
-const saved = await db.transaction({ personId }, async query => { await query(sql, values); return true; });
+try { await db.query({ personId, businessId }, "UPDATE ...", values); }
+catch (error) { if (isCommitUnknown(error)) return "check before you try again"; throw error; }
 ```
 - A `null` identity sees public data only. `personId` must come from a session the server has checked.
-- `db.forAccount({ readOnly: true })` fits repositories that take `(account, work)`.
-- Keep the shapes of `Query`, `Result` and `query()`: pieces 2 and 4 use them.
+- `db.transaction(identity, async query => { ... })` runs several statements together. `db.forAccount({ readOnly: true })` fits repositories that take `(account, work)`.
+- Keep the shapes of `Query`, `Result` and `query()`: pieces 2 and 4 use them. They hold older copies (`8d603045` and `53737e39`) and need `3c365555`.
 - Later migrations identify the person with `souqak.request_user()`.
+
+## How a transaction ends
+| What happens | The caller gets | Connection |
+|---|---|---|
+| COMMIT is answered | The result | Cleaned and reused |
+| COMMIT is refused by the server (`ERROR`) | That error: not saved | Cleaned and reused |
+| COMMIT gets no answer in 6 seconds, or the connection breaks | `CommitUnknownError`, code `COMMIT_UNKNOWN`: may be saved or not | Destroyed, nothing more is sent |
+| The same in a read-only request | `Database unavailable`: there was nothing to save | Destroyed |
+| ROLLBACK or the clean-up gets no answer in 6 seconds | The saved result, or the original error | Destroyed |
+
+Everything before COMMIT has 15 seconds. PostgreSQL stops its own 5-second clock before it commits (`finish_xact_command` in its source), so for COMMIT our limit is the only one.
 
 ## Files
 `lib/server/db.ts`, `lib/server/shopper-basket-reader.ts` (the moved reader is `createDatabaseShopperBasketReader`; the old one stays), `db/migrations/2026-12-22-app-connection.sql`, `tests/db.test.ts`, `tests/app-database.mjs`, `tests/app-database-native.mjs`, `tests/fixtures/app-database.mjs`. `pg` came from piece 3 by merging `d5b6565b`.
@@ -23,20 +35,22 @@ Line for `db/pilot/migrations.json`, added by the Vice Head, not here. SHA-256 w
 | Check | Result |
 |---|---|
 | Type check | Pass |
-| `tests/db.test.ts` | 11 of 11 |
+| `npm run build` without `SOUQAK_DATABASE_URL` | Pass. `pg` is not in the browser files |
+| All unit tests, 75 files | 460 of 461 pass. One older test is skipped without `SOUQAK_WEB060_LOOPBACK` |
+| `tests/db.test.ts` | 17 of 17 |
 | `tests/app-database.mjs` on PGlite 0.3.14 | 8 of 8, counting the parent |
-| `tests/app-database-native.mjs`, before the split | 7 of 9 on PostgreSQL 17.12. The gate case failed on a mistake in the test (a probe not limited to shop A) and took the parent with it. That case now passes on PGlite |
-| `tests/app-database-native.mjs`, as it is now | NOT run. It fails without `SOUQAK_PG_BIN`, as intended |
+| The six older suites that load every migration: `basket-price-inventory`, `checkout-review`, `inventory`, `shopper-basket`, `stock-reservation`, `web-049-signed-in-selection` | 43 of 43 |
+| `db.ts` broken on purpose in 14 ways, against the unit tests | All 14 caught |
+| `db.ts` and the migration broken in 13 ways, against the PGlite test | 12 caught. The last is a second check inside `inventory.adjust_stock`; `inventory.authorized` refuses before and after it, so nobody gets in |
+| The real `pg` driver against a stand-in server that goes silent (a throwaway script, not in the repository) | 10 silent COMMITs at once: all unknown after 6.0 s, nothing sent after them, all connections closed, the next 10 requests work |
+| `tests/app-database-native.mjs` | NOT run in its present form. Before the split 7 of 9 passed on PostgreSQL 17.12; the gate case failed on a mistake in the test, since corrected and passing on PGlite |
 
 ## Still to do
-1. Run the existing PGlite suites against the new migration, at most two files at a time: `inventory`, `stock-reservation`, `shopper-basket`, `basket-price-inventory`, `checkout-review`, `merchant-handover`, `web-049-signed-in-selection` (check first that each uses PGlite).
-2. Run the unit tests and `npm run build` without `SOUQAK_DATABASE_URL`.
-3. Break the code on purpose (session-wide settings and no `DISCARD ALL`) and see the tests fail, then restore it.
-4. Have piece 3's GitHub job run the native file.
-5. Send the final report, under 200 words.
+1. Have piece 3's GitHub job run the native file.
+2. Answer the findings of the independent review.
 
 ## Limits
-- Do not start PostgreSQL on this PC: it serves the demo. PGlite only. No browser. Keep 4 GB of memory free.
+- Do not start PostgreSQL on this PC: it serves the demo. PGlite only. No browser. Keep 4 GB of memory free, at most two test files at once.
 - Do not edit `package.json`, the lock file or `db/pilot/migrations.json`. No pull request, merge or release.
 - `node_modules` holds packages installed with `--no-save`: PGlite, `@types/pg` and embedded PostgreSQL.
 
@@ -53,8 +67,10 @@ Line for `db/pilot/migrations.json`, added by the Vice Head, not here. SHA-256 w
 - Dashboard tables have no grant for the app login in any migration. The test fixture adds it.
 
 ## Risks
+- After an unknown result the change can still land a moment later. A write that must not happen twice needs its own key in the database, not only a careful screen.
 - The server is trusted to name the person. SQL built from user text could name someone else, so always pass values as parameters.
 - Three gates never read the active business: basket stock, appearance draft and appearance publish. They check the business passed to them, as before.
 - The stock gate has its own entitlement, so an inactive membership does not close it.
 - A cancelled statement can run on the server for up to 5 seconds, then rolls back.
 - PGlite switches logins with `SET SESSION AUTHORIZATION`. It cannot show real sign-in, parallel requests, time limits or cancellation.
+- `keepAlive` is on, but no test shows how fast it notices a dead network.
