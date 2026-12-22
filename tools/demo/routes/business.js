@@ -46,10 +46,11 @@
       if (document.querySelector(shade)) return;
       watch.disconnect();
       removeEventListener("popstate", popped);
-      const { popped: gone } = over;
+      /* Back has already taken one of the steps. */
+      const steps = over.popped ? back - 1 : back;
       over = null;
       demo.frame = list;
-      if (!gone) history.go(-back);
+      if (steps) history.go(-steps);
     });
     watch.observe(document.body, { childList: true });
   };
@@ -239,7 +240,8 @@
   const plain = (element) => (element?.innerText || element?.textContent || "").replace(/\s+/g, " ").trim();
   const money = (demo, value) => demo.t(`${value} ر.س`, `SAR ${value}`);
   const digits = (text) => String(text).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
-  const amount = (element) => Number(digits(plain(element)).replace(/[^\d.]/g, ""));
+  /* The first number in a text, in either language's digits and marks. The dot of "ر.س" is not a decimal point. */
+  const amount = (element) => Number(digits(plain(element)).replace(/[,٬]/g, "").replace("٫", ".").match(/\d+(\.\d+)?/)?.[0] ?? 0);
 
   /* ---------- kept while the tab is open ---------- */
   const kept = (demo) => demo.read().biz || {};
@@ -484,9 +486,8 @@
   const keepQuote = (demo) => {
     const state = quoteState();
     const quotes = kept(demo).quotes || [];
-    const total = Number(digits(plain(document.getElementById("t-total"))).replace(/٫/g, ".").replace(/[^\d.]/g, ""));
     add(demo, "quotes", {
-      id: String(960001 + quotes.length), trader: state.trader ?? 2, total, ends: state.date ?? "04 / 06 / 2024",
+      id: String(960001 + quotes.length), trader: state.trader ?? 2, total: amount(document.getElementById("t-total")), ends: state.date ?? "04 / 06 / 2024",
       ship: state.ship ?? "15.00", delivery: state.delivery ?? "5", notes: state.notes ?? "", count: 9 + (state.added || []).length,
     });
   };
