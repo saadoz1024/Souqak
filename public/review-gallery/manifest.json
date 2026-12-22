@@ -378,6 +378,135 @@
       ]
     },
     {
+      "id": "v001-v009",
+      "frames": [
+        "V001",
+        "V002",
+        "V003",
+        "V004",
+        "V005",
+        "V006",
+        "V007",
+        "V008",
+        "V009"
+      ],
+      "area": "Vendor",
+      "title": "Store registration",
+      "titleAr": "تسجيل المتجر",
+      "pr": 0,
+      "commit": "5765d426a846736c47a7a8017c0b19989d0aa5be",
+      "pages": [
+        {
+          "label": "V001 Registration entry",
+          "labelAr": "V001 مدخل التسجيل",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v001&lang=ar"
+        },
+        {
+          "label": "V001 Registration entry",
+          "labelAr": "V001 مدخل التسجيل",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v001&lang=en"
+        },
+        {
+          "label": "V002 Account type",
+          "labelAr": "V002 نوع الحساب",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v002&lang=ar"
+        },
+        {
+          "label": "V002 Account type",
+          "labelAr": "V002 نوع الحساب",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v002&lang=en"
+        },
+        {
+          "label": "V003 Merchant account details",
+          "labelAr": "V003 بيانات حساب التاجر",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v003&lang=ar"
+        },
+        {
+          "label": "V003 Merchant account details",
+          "labelAr": "V003 بيانات حساب التاجر",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v003&lang=en"
+        },
+        {
+          "label": "V004 Account confirmation",
+          "labelAr": "V004 تأكيد الحساب",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v004&lang=ar"
+        },
+        {
+          "label": "V004 Account confirmation",
+          "labelAr": "V004 تأكيد الحساب",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v004&lang=en"
+        },
+        {
+          "label": "V005 Business activity",
+          "labelAr": "V005 اختيار النشاط",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v005&lang=ar"
+        },
+        {
+          "label": "V005 Business activity",
+          "labelAr": "V005 اختيار النشاط",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v005&lang=en"
+        },
+        {
+          "label": "V006 Store setup",
+          "labelAr": "V006 إعداد المتجر",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v006&lang=ar"
+        },
+        {
+          "label": "V006 Store setup",
+          "labelAr": "V006 إعداد المتجر",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v006&lang=en"
+        },
+        {
+          "label": "V007 Delivery address",
+          "labelAr": "V007 وجهة التسليم",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v007&lang=ar"
+        },
+        {
+          "label": "V007 Delivery address",
+          "labelAr": "V007 وجهة التسليم",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v007&lang=en"
+        },
+        {
+          "label": "V008 Documents",
+          "labelAr": "V008 رفع المستندات",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v008&lang=ar"
+        },
+        {
+          "label": "V008 Documents",
+          "labelAr": "V008 رفع المستندات",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v008&lang=en"
+        },
+        {
+          "label": "V009 Request sent",
+          "labelAr": "V009 تم إرسال الطلب",
+          "lang": "ar",
+          "href": "/review-gallery/v001-v009/index.html?frame=v009&lang=ar"
+        },
+        {
+          "label": "V009 Request sent",
+          "labelAr": "V009 تم إرسال الطلب",
+          "lang": "en",
+          "href": "/review-gallery/v001-v009/index.html?frame=v009&lang=en"
+        }
+      ]
+    },
+    {
       "id": "v010",
       "frames": [
         "V010"
@@ -2490,7 +2619,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "128539cec90ea6e67558bea0c9cd4d80eb81e23954c80bf8c833da177c23c4bc",
+    "en.html": "766f729145e9d048e7219093b0eb60e7b0fe2acb6167acece48eef96c901db95",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2507,7 +2636,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "a4d3f9fdc34433e218a1bd980400cfcc64d36578c8be5b44c16a50bcafb50478",
+    "index.html": "6cbe853ffd094818d6c45f571864ec79c05476a9ecfaa54d51bd353252f526f0",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -2543,6 +2672,21 @@
     "s016-s018/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
     "s016-s018/page.css": "7b8a12879aa7a16f812653d472f095874a94180eb29be129067c08848a4e87f3",
     "s016-s018/page.js": "f81d3e9f80fb5f3793c726a96026419f8f0b083ecf1579d964ec20332683d92c",
+    "v001-v009/auth.css": "c082ff008199c786a195ad3aa8a7f582566e6c58ce1e0c9631c610c292467ee9",
+    "v001-v009/auth.js": "58d645e6052166fa64e6f2dec4ca55dc2b4f6e47ca5a97807a27a54b378dd6f5",
+    "v001-v009/frames-v001.js": "88328dd60e2fc3faca7d4bcfacf98e5aa344a7e642659a8dbe4ec9bc6217c469",
+    "v001-v009/frames-v002.js": "9f1a039b790fa91fc6f7a270e15c669346bac918ce7fb0bce12e5dc158427b3f",
+    "v001-v009/frames-v003.js": "203093563fce76272919604604be8d045f4d71423564381b605cb3b72c986131",
+    "v001-v009/frames-v004.js": "612930f7a246a8a492b954f30928269402f1998148bf8ccc374687450d33fae0",
+    "v001-v009/frames-v005.js": "68d81e601385111b69bbc053b9b477071cbf54ac37c93374d1e34bb25e38ab0b",
+    "v001-v009/frames-v006.js": "be6dd8491fe9e9798d056508dda32930e41491188509a95c9ffe5f5bc849bb84",
+    "v001-v009/frames-v007.js": "fe75a9c1158b8609b5ab514760f297295bb2396632c1c7984a8bc961c7d0e1ef",
+    "v001-v009/frames-v008.js": "ebee3f7d1589f0ea2a75437d9d382e02ab7a9e4cdb925befb53f568387b4a8e1",
+    "v001-v009/frames-v009.js": "6ffaf98105b048b3259f33039d6a291fc40adb3dca40d03122148e481d263d53",
+    "v001-v009/index.html": "1a1304bed39d97e40610a7c612a0a9c71eba6f189f5859f53cab5c734d9fb8a7",
+    "v001-v009/registration.css": "0eeaa8afe320a8308b63f908c1ff0c230e9e013b46d488823c1ed9ea17895a48",
+    "v001-v009/shared.js": "5ef9768a9257da7b05cc0ce28dc7f41c59bbc756a014dd97a08342820d4a9236",
+    "v001-v009/start.js": "e9dc231d3676f70f917ff48989baf2c5d750b551ad5a42ed9ec31059fc9f67d0",
     "v010/index.html": "7f91a14720bb196ef73ac6f75c7b3b5af9e3983a6bed5cd78e00c0962d6717f1",
     "v011-v012/index.html": "b5a56f7088062a934ab04b9efb866482a1eca23a6f79f40ba8a56c2ce61f90af",
     "v013-v014/index.html": "2d17a18a85642820f8cfbda8a9934e9d21d5fbdc6d247f80871698630afada33",
