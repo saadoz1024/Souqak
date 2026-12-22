@@ -1,7 +1,7 @@
 # Backend piece 6: quotes between vendor and supplier
 
-- Status: active. The tables, both sides' steps, the lists and the routes are written and tested on the embedded database. Open work is under "Next step"
-- Branch: `backend/quotes`, with `backend/base` merged in up to `7557ae04`
+- Status: paused at 01:30 on the Head's order (at most 12 sessions). Everything is pushed. The newest code commit `a02da5f3` has NOT run on a database yet, see "Next step"
+- Branch: `backend/quotes`, with `backend/base` merged in up to `88a5486c`
 - Running version: none, not released
 - Reports go to the Backend Vice Head
 - Updated: 23 December 2026
@@ -45,27 +45,25 @@ Functions SUP-004, 005, 006, 007, 024 and VEN-030, 059. Screens S003 to S007, V0
 
 - Request: `lines [{ productId, quantity }]`, `wantedBy`, `deliveryAddress`, `notes`.
 - Offer: `lines [{ productId, quantity, unitPriceMinor }]`, `currency`, `discountMinor`, `shippingMinor`, `validUntil`, `deliveryDaysMin`, `deliveryDaysMax`, `notes`.
-- Wrong input: 400 with a code per field, such as `lines.0.quantity: below_minimum`. Conflicts: 409 with `stale` (and `revision`), `sent`, `draft`, `closed`, `no_offer`, `expired`, `partner_inactive`, `key_used`. An unknown COMMIT: 503 `unknown`.
+- Wrong input: 400 with a code per field, such as `lines.0.quantity: below_minimum`. Conflicts: 409 with `stale` (and `revision`), `sent`, `draft`, `closed`, `no_offer`, `expired`, `partner_inactive`, `key_used`. An unknown COMMIT: 503 `unconfirmed`.
+- Every answer is `{ result }` or `{ error }` with `fields` or `revision` beside it, as the brief asks. Also: 401 `signed_out`, 403 `denied`, 405 `method`, 413 `too_large`, 415 `not_json`.
 - All routes answer 404 until `app()` in `lib/server/request.ts` is filled in.
 
 ## Checked
-| Check | Result |
-|---|---|
-| `tests/quotes.mjs`, embedded database | 19 of 19, counting the parent |
-| `tests/quotes.test.ts` | 11 of 11 |
-| `tests/membership.test.ts` | 17 of 17 |
-| The five suites of the quote preview | 39 of 39 |
+| Check | Result | On commit |
+|---|---|---|
+| `tests/quotes.mjs`, embedded database | 19 of 19, counting the parent | `cf219830` |
+| Type check | clean | `cf219830` |
+| `tests/quotes.test.ts` and `tests/membership.test.ts` | 29 of 29 together | `a02da5f3` |
+| The five suites of the quote preview | 39 of 39 | before `cf219830` |
 
-One change came after that database run: a vendor's old draft cannot be sent to a supplier that left the directory. Its test is written and has not run yet.
+`a02da5f3` came after the database run. It turns seven functions of the migration (`today`, `utc`, `trader_view`, `supplier_view`, `partner_view`, `name_matches`, `status`) from SQL into plpgsql, changes the form of the answers and takes in `backend/base` up to `88a5486c`. The migration in this form has never been applied.
 
 ## Next step
-1. Run `tests/quotes.mjs` again (see the line above) and the type check. Fix what they find.
-2. Break one check on purpose, for example the expiry test in `sourcing.change_quote`, see the test fail, put it back.
-3. Run `tests/permissions.mjs`, `tests/app-database.mjs`, `tests/product-management.mjs`, `node tools/test-db.mjs migrations`, all unit tests and the build. The pilot list check fails until the Vice Head adds this migration.
-4. Join the files of piece 7 once they are in `backend/base` (next section).
-5. Read the code once more as a stranger, scan, push, last report.
-
-The queue `slot.sh` is crowded: one run waited 9 minutes. Put several checks into one place in the queue, and run it in the background.
+1. Run everything on the newest commit. The parts wait in the queue side by side: `sh D:/Souqak-Setup/backend/check.sh <this worktree> <log folder>` (types, migrations, all database suites, all unit tests), and the build with `sh D:/Souqak-Setup/backend/slot.sh npm run build`. The pilot list check in `migrations` fails until the Vice Head adds this migration.
+2. Break one check on purpose in a scratch copy: delete the line with `sourcing.status(quote) = 'expired'` in `sourcing.change_quote` and see `tests/quotes.mjs` fail.
+3. Use `lib/server/route.ts` and join the files of piece 7, once each is in `backend/base` (next section).
+4. Read the code once more as a stranger, scan, push, last report.
 
 ## To join
 - Piece 7 (files): offers have no attachments yet, `attachmentIds` answers `not_supported`. Plan: each version is a record of its own for purpose `quote-attachment`, such as `q-2026-00015-v2`. Write the gate `sourcing.quote_files(owner, parent, step)`: the supplier reads always and may add or change while that version is not sent, the vendor reads once it is sent. Attach with `souqak.attach_files` in `save_draft`. Decide how a revised offer keeps the files of the one before: a file has one record only.
@@ -76,7 +74,7 @@ The queue `slot.sh` is crowded: one run waited 9 minutes. Put several checks int
 - Supplier home: its quote list and counters read `dashboard.activity`, where quotes do not appear. They should read `sourcing.list_quotes`.
 - Minimum order: `sourcing.minimums` is read and enforced, but no screen writes it. It belongs on the supplier's product form (S009).
 - Screens: S003 to S007 draw e-mail and phone, which the function board forbids, so they are not served. V032 has no box for delivery wishes, S004 and S005 have none for the discount.
-- About 50 lines of request handling repeat `lib/server/products.ts`. One shared file would serve all pieces.
+- Piece 2 (`lib/server/route.ts`, on `backend/sign-in`, not in `backend/base` yet): `createQuotes` still has its own `readJson`, `reply` and origin check. The answers already have the same form. Replace them with `stop`, `readJson`, `send` and `failed`, and rename `fields` to `errors` in the `Result` type.
 
 ## For Saad to decide
 Starting values in brackets.
@@ -87,7 +85,8 @@ Starting values in brackets.
 
 ## Not tested
 - Two people at the very same moment. The embedded database has one connection, so equal clicks ran one after the other. This needs the native PostgreSQL on GitHub.
-- Type check, build, the other database suites and the whole unit test run, for this branch.
+- For `a02da5f3`: the migration, `tests/quotes.mjs` and the type check. For this branch at all: the build, the other database suites and the whole unit test run. They were queued and stopped before they started.
+- No check has been broken on purpose yet.
 - The routes with a real session.
 
 ## Limits
