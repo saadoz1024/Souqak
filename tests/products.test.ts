@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { changeProduct, createVendorProducts, validateProduct, type Actor } from "../lib/server/products.ts";
+import { POST } from "../app/api/vendor/products/[store]/route.ts";
+
+const origin = "http://127.0.0.1:3000";
+const input = {
+  nameAr: "كوب", nameEn: " Cup ", descriptionAr: "وصف", descriptionEn: "A cup",
+  priceMinor: 100, currency: "SAR",
+};
+
+function actor(answer: unknown, permissions = ["vendor.catalog.read", "vendor.catalog.write"]) {
+  const calls: unknown[][] = [];
+  const value: Actor = {
+    accountId: "user-a", merchantId: "shop-a",
+    memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions }],
+    query: async (_sql, values = []) => { calls.push(values); return { rows: [{ answer }], rowCount: 1 }; },
+  };
+  return { value, calls };
+}
+
+function request(body?: unknown, extra: Record<string, string> = {}, method = "POST") {
+  return new Request(`${origin}/api/vendor/products/shop-a`, {
+    method,
+    headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json", ...extra },
+    ...(method === "POST" && { body: typeof body === "string" ? body : JSON.stringify(body) }),
+  });
+}
+
+test("each wrong field has its own answer", () => {
+  assert.deepEqual(validateProduct(input), {
+    fields: { ...input, nameEn: "Cup", originalPriceMinor: 100 },
+  });
+  const wrong = validateProduct({
+    nameEn: "x".repeat(201), descriptionAr: "line\nbreak", descriptionEn: 4, priceMinor: -1,
+    currency: "USD", category: "cups", images: [],
+  });
+  assert.deepEqual(wrong, { errors: {
+    category: "not_supported", images: "not_supported", nameAr: "required", nameEn: "too_long",
+    descriptionAr: "invalid", descriptionEn: "invalid", priceMinor: "invalid", currency: "invalid",
+  } });
+  assert.deepEqual(validateProduct({ ...input, originalPriceMinor: 99 }),
+    { errors: { originalPriceMinor: "below_price" } });
+  const sneaky = validateProduct(JSON.parse(`{"__proto__":1,"nameAr":"a"}`)) as { errors: object };
+  assert.ok(Object.hasOwn(sneaky.errors, "__proto__"));
+});
+
+test("action, version and permission are checked before the database", async () => {
+  const { value, calls } = actor({ outcome: "ok" });
+  assert.equal((await changeProduct(value, "p1", "destroy", "1") as { code: string }).code, "invalid");
+  assert.equal((await changeProduct(value, "p1", "constructor", "1") as { code: string }).code, "invalid");
+  assert.equal((await changeProduct(value, "p1", "publish", "1") as { code: string }).code, "denied");
+  assert.equal((await changeProduct(value, "p1", "edit", "0", input) as { code: string }).code, "invalid");
+  assert.equal(calls.length, 0);
+});
+
+test("the handler refuses the wrong origin, person, store and body", async () => {
+  const { value } = actor({ outcome: "ok", product: { id: "p-1" } });
+  const handle = createVendorProducts(() => value, origin);
+  assert.equal((await handle(request({}, { origin: "http://evil.invalid" }), "shop-a")).status, 403);
+  assert.equal((await handle(request({}, { host: "evil.invalid" }), "shop-a")).status, 403);
+  assert.equal((await handle(request(undefined, {}, "GET"), "shop-a")).status, 405);
+  assert.equal((await createVendorProducts(() => null, origin)(request({}), "shop-a")).status, 401);
+  assert.equal((await handle(request({}), "shop-b")).status, 403);
+  assert.equal((await handle(request({}, { "content-type": "text/plain" }), "shop-a")).status, 415);
+  assert.equal((await handle(request("{"), "shop-a")).status, 400);
+  assert.equal((await handle(request(JSON.stringify({ product: "x".repeat(70000) })), "shop-a")).status, 400);
+  const extra = await handle(request({ product: input, merchantId: "shop-b" }), "shop-a");
+  assert.deepEqual(await extra.json(), { error: "invalid", fields: { merchantId: "not_supported" } });
+  const created = await handle(request({ product: input }), "shop-a");
+  assert.equal(created.status, 201);
+  assert.equal(created.headers.get("cache-control"), "no-store");
+});
+
+test("conflicts and failures give a clear status and no database detail", async () => {
+  const stale = createVendorProducts(() => actor({ outcome: "stale", revision: "3" }).value, origin);
+  const conflict = await stale(request({ action: "edit", revision: "1", product: input }), "shop-a", "p1");
+  assert.equal(conflict.status, 409);
+  assert.deepEqual(await conflict.json(), { error: "stale", revision: "3" });
+  const broken = createVendorProducts(() => ({
+    ...actor({}).value, query: async () => { throw Error("secret table name"); },
+  }), origin);
+  const down = await broken(request({ product: input }), "shop-a");
+  assert.equal(down.status, 503);
+  assert.deepEqual(await down.json(), { error: "unavailable" });
+});
+
+test("the route stays closed until a launcher supplies the database", async () => {
+  const response = await POST(request({ product: input }), { params: Promise.resolve({ store: "shop-a" }) });
+  assert.equal(response.status, 404);
+});
