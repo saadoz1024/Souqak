@@ -5,7 +5,7 @@
 - Head: thread `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958`
 - Quality Vice Head: thread `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254`
 - Branch and worktree: `coordination/vice-backend`, find it with `git worktree list`. Its commits are local, not pushed.
-- Updated: 2026-12-23 00:51 Asia/Amman
+- Updated: 2026-12-23 00:53 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it.
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list and Saad's open decisions](backend-stocktake-2026-12-22.md), [my detailed briefs for pieces 5 to 9](backend-wave-2-briefs.md). Not needed: [older records](backend-history.md).
 
@@ -66,7 +66,7 @@ A builder that sends "RESTART ME" gets `t3_thread_send` on its own thread with `
 The brief holds the rules on migration names, permissions, staff rights and who is asking. In addition:
 
 - **Files (7):** a piece writes `souqak.<piece>_files(owner_id, parent, step)`, which says who may read, add or change. It sets the gate of its purpose in `souqak.file_purposes` and calls `souqak.attach_files(owner_id, purpose, record_id, file_ids)`, where null means done. This matters for 6, 8, 10, 12, 14 and 19b. Piece 12 offers `manufacturing.file_allowed(file_id)`.
-- **Files without a store (7, 8, 14, later 15):** decided on 23 December at 00:55. A file belongs to a store or to a person. New purpose `application-picture`; `souqak.hand_over_files(ids, store_id, purpose_name, parent)` moves files to the new store on approval. Piece 7's migration becomes `2026-12-23-shared-files.sql`, so that it runs before all others. Pieces 7, 8 and 14 are told. Do not join `6d5f7cbc`, wait for the changed tables.
+- **Files without a store (7, 8, 14, later 15):** decided on 23 December at 00:52. A file belongs to a store or to a person. New purpose `application-picture`; `souqak.hand_over_files(ids, store_id, purpose_name, parent)` moves files to the new store on approval. Piece 7's migration becomes `2026-12-23-shared-files.sql`, so that it runs before all others. Pieces 7, 8 and 14 are told. Do not join `6d5f7cbc`, wait for the changed tables.
 - **Coupons (19a and 5):** `souqak.use_coupon(order_id, code, lines)` inside the order's transaction, `souqak.release_coupon(order_id)` where the stock is released.
 - **Orders (5 and 4):** piece 4 puts the question into `souqak.product_is_ordered(product_id)`. Piece 5 replaces only that function, so that it also knows its own order lines. Both are told.
 - **Delivery choice (9 and 5):** piece 9 builds the address book first.
