@@ -1237,6 +1237,14 @@
       clearGuide(".drawer footer");
       drawerExits(demo, "F003", ".shade", "F002", ["F001", "F002"]);
     },
+    I002: (demo) => {
+      /* The gallery page leaves an empty card beside the revenue chart. The chart takes the full width. */
+      const empty = document.querySelector(".two > .card.empty");
+      if (empty) {
+        empty.style.display = "none";
+        empty.parentElement.style.gridTemplateColumns = "minmax(0, 1fr)";
+      }
+    },
     I004: (demo) => {
       document.getElementById("plans")?.addEventListener("close", () => { if (demo.frame === "I004") leave(demo, "I003"); });
     },
