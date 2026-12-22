@@ -584,11 +584,15 @@ $$;
 -- Support is between one side and Souqak. A dispute is about one order, and holds the words of
 -- the customer and of the store, and the decision of Souqak's staff. No money moves here.
 
--- The customer of this store's part of an order, or null. The orders piece replaces it, as it does
--- souqak.product_is_ordered. Until then no dispute can be opened.
+-- The customer of this store's part of an order, or null. A part that was never paid is no order
+-- yet. The orders tables come in a later migration, so this is plpgsql: it looks them up when run.
 CREATE FUNCTION service_private.order_customer(order_id text, store text) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT NULL::text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT o.account_id FROM souqak.shopper_orders o
+        JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+        WHERE o.id = order_customer.order_id AND s.merchant_id = order_customer.store AND s.status <> 'unpaid');
+END
 $$;
 
 CREATE TABLE service_private.cases (
@@ -910,6 +914,10 @@ BEGIN
     IF NOT service_private.staff_may(CASE WHEN step IN ('assign', 'reopen')
         THEN 'staff.' || wanted || '.assign' ELSE service_private.case_right(wanted) END) THEN
         RETURN '{"outcome":"denied"}';
+    END IF;
+    -- Only a dispute is opened again.
+    IF step = 'reopen' AND wanted <> 'dispute' THEN
+        RETURN '{"outcome":"invalid","fields":{"action":"invalid"}}';
     END IF;
     IF step <> 'take' AND coalesce(btrim(entered), '') = '' THEN
         RETURN '{"outcome":"invalid","fields":{"words":"required"}}';
