@@ -156,8 +156,8 @@
     go(current, other);
   };
 
-  /* Demo guide: five starting points and every screen. */
-  const areas = [["Website", "الموقع", "W001"], ["Vendor", "البائع", "V010"], ["Supplier", "المورد", "S001"], ["Factory", "المصنع", "F001"], ["Investor", "المستثمر", "I001"]];
+  /* Demo guide: where to start, and every screen for those who look for one. */
+  const starts = [["W001", "المتسوق", "Shopper"], ["V001", "بائع جديد", "New vendor"], ["V010", "البائع", "Vendor"], ["S001", "المورد", "Supplier"], ["F001", "المصنع", "Factory"], ["I001", "المستثمر", "Investor"]];
   const guide = () => {
     const host = document.createElement("div");
     host.id = "souqak-demo-guide";
@@ -194,23 +194,32 @@
         } catch { /* nothing kept */ }
         location.assign(`/demo-app/${lang === "en" ? "en" : "index"}.html`);
       });
-      const seen = new Set(read().seen);
-      for (const [area, ar, first] of areas) {
-        const list = Object.entries(frames).filter(([, item]) => item.area === area).sort(([a], [b]) => a.localeCompare(b));
-        const box = line("details", "", dialog);
-        box.open = area === frames[current]?.area;
-        line("summary", `${t(ar, area)} · ${list.filter(([frame]) => seen.has(frame)).length}/${list.length}`, box);
-        const start = line("a", t("ابدأ من هنا", "Start here"), box);
-        start.href = address(first);
-        const items = line("ul", "", box);
-        for (const [frame, item] of list) {
-          const link = line("a", `${seen.has(frame) ? "✓ " : ""}${frame} ${t(item.titleAr, item.title)}`, line("li", "", items));
+      const list = (entries, parent) => {
+        const items = line("ul", "", parent);
+        for (const [frame, text] of entries) {
+          const link = line("a", text, line("li", "", items));
           link.href = address(frame);
           if (frame === current) link.setAttribute("aria-current", "page");
         }
+      };
+      list(starts.map(([frame, ar, en]) => [frame, t(ar, en)]), dialog);
+      const all = line("details", "", dialog);
+      line("summary", t("كل الشاشات", "All screens"), all);
+      for (const [first, ar, en] of starts) {
+        /* The screens of a new vendor stand with the vendor's. */
+        if (first === "V001") continue;
+        line("h2", t(ar, en), all);
+        list(Object.entries(frames).filter(([, item]) => item.area === frames[first].area)
+          .sort(([a], [b]) => a.localeCompare(b)).map(([frame, item]) => [frame, t(item.titleAr, item.title)]), all);
       }
     };
     button.addEventListener("click", () => { draw(); dialog.showModal(); });
+    /* A tap beside the panel closes it. The browser reports it as a click on the dialog itself, like one on its own edge. */
+    dialog.addEventListener("click", (event) => {
+      const box = dialog.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (event.target === dialog && !inside) dialog.close();
+    });
     host.append(button, dialog);
     document.documentElement.append(host);
     /* Coming back with the browser must not show the guide still open. */
@@ -251,15 +260,20 @@
       document.body.style.marginBlockEnd = need ? `${need}px` : "";
     }
     /* On a phone, content scrolls out from under the button, so only a bar, sheet or drawer that stays on screen
-       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner. */
+       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner.
+       It moves away from a message that stays on screen at any width, and comes back when the message goes. */
     const wide = innerWidth >= 700;
+    const messages = [...document.body.querySelectorAll("[role=status],[role=alert]")].filter((message) =>
+      message.textContent.trim() && message.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && stuck(message));
     const covered = () => {
       const own = button.getBoundingClientRect();
-      return controls.find((element) => {
+      return [...controls, ...messages].find((element) => {
         const box = element.getBoundingClientRect();
         const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right);
         const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
-        if (right <= left || bottom <= top || !(wide || stuck(element))) return false;
+        if (right <= left || bottom <= top) return false;
+        if (messages.includes(element)) return true;
+        if (!(wide || stuck(element))) return false;
         const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
         return !!hit && element.contains(hit);
       });
@@ -366,8 +380,6 @@
     current = frame;
     name();
     document.documentElement.dataset.demoFrame = frame;
-    const seen = new Set(read().seen);
-    save({ seen: [...seen.add(frame)] });
   };
   /* Opens the state a frame shows when its page starts without it, for example a drawer. */
   const show = async (steps) => {

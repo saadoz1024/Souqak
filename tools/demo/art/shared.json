@@ -7,7 +7,8 @@
     "*": [
       {"on": ".main-bar > .logo,.vf-bar > .vf-logo,.bar > .logo,.mainBar > .logo,.mainBar > .brand,.masthead > .brand,.store > .brand,.storefront > .wordmark,.brand > .wordmark,.header-top > .wordmark,.navigation > .wordmark,.navigation > strong,.store-row > .wordmark,[class*=\"fixture_bar\"] > [class*=\"fixture_logo\"]", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
       {"on": ".footer-logo,.foot-top > .logo", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
-      {"on": ".vf-flag", "art": "flag"},
+      {"on": ".vf-flag,html[lang=\"en\"] .language > .flag", "art": "flag"},
+      {"on": "html[lang=\"ar\"] .language > .flag", "art": "v002-flag"},
       {"on": ".profile-picture,.vf-avatar,.masthead button > .avatar,.bar button > .avatar", "art": "p001", "fit": "cover"}
     ]
   }

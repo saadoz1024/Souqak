@@ -54,6 +54,8 @@
     } else element.setAttribute("aria-hidden", "true");
   };
 
+  /* The language switch shows the flag of the language it leads to. The maps name the British one, for the Arabic pages. */
+  const flag = (key) => (key === "flag" && (document.documentElement.lang.slice(0, 2) || demo.lang) === "en" ? "v030-flag" : key);
   const paint = () => {
     const taken = new Set();
     for (const entry of entries()) {
@@ -62,7 +64,7 @@
         if (taken.has(element)) return;
         taken.add(element);
         const keys = [].concat(entry.art);
-        const key = keys[index % keys.length];
+        const key = flag(keys[index % keys.length]);
         if (key && have.has(key) && element.dataset.artWanted !== key) fill(element, entry, key);
       });
     }
