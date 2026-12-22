@@ -339,7 +339,7 @@
       "area": "Supplier",
       "title": "Quote confirmation",
       "titleAr": "تأكيد عرض السعر",
-      "pr": 0,
+      "pr": 169,
       "commit": "6481c24986545d8bdf5d27aad0401cd3b3323dbc",
       "pages": [
         {
@@ -1665,7 +1665,7 @@
       "area": "Vendor",
       "title": "Product basics",
       "titleAr": "بيانات المنتج الأساسية",
-      "pr": 0,
+      "pr": 169,
       "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
@@ -1686,7 +1686,7 @@
       "area": "Vendor",
       "title": "Product images",
       "titleAr": "صور المنتج",
-      "pr": 0,
+      "pr": 169,
       "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
@@ -1749,7 +1749,7 @@
       "area": "Vendor",
       "title": "Product options",
       "titleAr": "خيارات المنتج",
-      "pr": 0,
+      "pr": 169,
       "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
@@ -2285,7 +2285,7 @@
       "area": "Website",
       "title": "Product comparison",
       "titleAr": "مقارنة المنتجات",
-      "pr": 0,
+      "pr": 169,
       "commit": "f61bb4cb54598033c7b347e3cf217bbfd4d16c88",
       "pages": [
         {
@@ -2306,7 +2306,7 @@
       "area": "Website",
       "title": "Basket feedback",
       "titleAr": "تأكيد الإضافة إلى السلة",
-      "pr": 0,
+      "pr": 169,
       "commit": "b45dfc54a6cdec4a17da62d788134ddd348d91a0",
       "pages": [
         {
@@ -2759,7 +2759,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "9329ee9e185eda823447426ee54e2e7b21b6d7e6ddc09e7df1e891b722d67774",
+    "en.html": "8076bb818b79cc25d06696723fd3f349f6d77e784535032017d2392f80e6be26",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2776,7 +2776,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "5d51a4ac00ec2813b399f6d18db6724bdd0190da83e32722f407d61202719257",
+    "index.html": "64a7367c0a11e06e44045c23c9fead3bd13ab7e31c2301692fab69aaf510d028",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
