@@ -11,51 +11,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-NLrj8NSKe+54ks511lf5Bf+MGb9/DYjpBFJIkZTT/vw='; script-src 'sha256-MgLUduWu7ZQFNWKjLUtZPwXhvRvZ7vmTuFESkbQ3/aE='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-WIGzTDf41c9whrxPAO8jR4ELQyXaNdeNIii8JRQgjgg='; script-src 'sha256-MgLUduWu7ZQFNWKjLUtZPwXhvRvZ7vmTuFESkbQ3/aE='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>سوقك | تأكيد تسجيل الخروج</title>
 <style>
 /* shared:base start */
-/* Alexandria comes from the repository's pinned package. Without it the page falls back to system fonts.
-   91% brings its wider letters to the line lengths of the original,
-   and the ascent and descent put its text on the original's height. */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
 @font-face {
-  font-family: "Souqak Alexandria";
-  font-weight: 100 900;
-  size-adjust: 91%;
-  ascent-override: 90%;
-  descent-override: 32%;
-  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-latin-wght-normal.woff2") format("woff2");
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Souqak Alexandria";
-  font-weight: 100 900;
-  size-adjust: 91%;
-  ascent-override: 90%;
-  descent-override: 32%;
-  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2") format("woff2");
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
 }
-/* Browsers cut text in a field to the font's own height, which took the hamza and the dots under letters.
-   The same files with 30% more room above and below: nothing is cut and the text stays on the same line. */
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
 @font-face {
-  font-family: "Souqak Alexandria Field";
-  font-weight: 100 900;
-  size-adjust: 91%;
-  ascent-override: 120%;
-  descent-override: 62%;
-  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-latin-wght-normal.woff2") format("woff2");
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Souqak Alexandria Field";
-  font-weight: 100 900;
-  size-adjust: 91%;
-  ascent-override: 120%;
-  descent-override: 62%;
-  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2") format("woff2");
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
 }
 :root {
-  font-family: "Souqak Alexandria", Tahoma, Arial, sans-serif;
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
   color: #1f242e;
   background: #fff;
   --ink: #0c0a20;
@@ -79,7 +79,7 @@
 body { position: relative; margin: 0; }
 [hidden] { display: none !important; }
 button, input, a { font: inherit; }
-input { font-family: "Souqak Alexandria Field", Tahoma, Arial, sans-serif; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
 h1, h2, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 a { color: inherit; text-decoration: none; }
@@ -274,10 +274,10 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .banner-copy h1 { font-size: 48px; font-weight: 600; line-height: 52.8px; }
 .banner-copy .line { display: block; white-space: nowrap; }
 .banner-copy .accent { color: #bba4ff; }
-/* Alexandria stretches the long Arabic joins differently; these bring each line to the original's length. */
-[dir="rtl"] .banner-copy .second { transform: scaleX(.956); transform-origin: right; }
-[dir="rtl"] .banner-copy .third { transform: scaleX(1.05); transform-origin: right; }
-[dir="rtl"] .categories h2 { transform: scaleX(.925); transform-origin: right; }
+/* The stretch marks in the Arabic copy bring each line to the original's length.
+   In the headline the first line ends a little further out and the second a little further in, so that their last letters do not touch.
+   The section heading is also set tighter, as in the original. */
+[dir="rtl"] .categories h2 { transform: scaleX(.97); transform-origin: right; }
 [dir="rtl"] .flame { margin-inline-start: -8.5px; }
 .banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
 .banner-button {
@@ -386,7 +386,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .confirm-box, .confirm-box:focus { outline: 1px solid transparent; } /* an edge in high contrast */
 .confirm-art { display: block; width: 172px; height: 154px; margin: 13px auto 0; outline: 1px solid transparent; background: var(--placeholder); }
 #confirm-title { margin-block-start: 37px; color: var(--ink); font-size: 28px; font-weight: 600; line-height: 32px; }
-[dir="rtl"] #confirm-title { transform: scaleX(.92); } /* the original line is 260px */
+[dir="rtl"] #confirm-title { transform: scaleX(.939); } /* the original line is 260px */
 #confirm-text { max-width: 320px; margin: 12px auto 0; color: #6f7585; font-size: 16px; line-height: 24px; } /* original #9fa5b2, darkened for contrast */
 #confirm button { display: block; width: 100%; min-height: 48px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 500; line-height: 20px; }
 #confirm-yes { margin-block-start: 32px; background: var(--button-confirm); color: var(--button-confirm-text); }
@@ -450,7 +450,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
     <span class="glow glow-tall"></span><span class="glow glow-base"></span><span class="glow glow-wide"></span><span class="glow glow-warm"></span>
     <span class="phones"></span>
     <div class="banner-copy">
-      <h1 id="hero-title" data-copy="hero"><span class="line">والآن أصبـــــــح</span> <span class="line accent second">المستقبــــــــــل</span> <span class="line accent third">أســــــــــــــــــــرع</span></h1>
+      <h1 id="hero-title" data-copy="hero"><span class="line">والآن أصبـــــــــــــــــــح</span> <span class="line accent second">المستقبـــــــــــــــــــــــل</span> <span class="line accent third">أســــــــــــــــــــــــــــــــــــــــــــــــــرع</span></h1>
       <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
       <button type="button" class="banner-button" aria-disabled="true" aria-describedby="preview-note">
         <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
@@ -461,20 +461,20 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   </section>
   <section class="categories" aria-labelledby="categories-title">
     <div class="categories-head">
-      <h2 id="categories-title" data-copy="categories">تصفّــح الاقســام <span class="flame">🔥</span></h2>
+      <h2 id="categories-title" data-copy="categories">تصفّــــح الاقســــــام <span class="flame">🔥</span></h2>
       <span class="view-all" role="link" aria-disabled="true" aria-describedby="preview-note">
         <span data-copy="viewAll">عرض الكل</span>
         <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
       </span>
     </div>
     <ul class="category-grid">
-      <li class="sweets"><p data-copy="sweets">الحلويــــات<br>والتســــالي</p><span class="category-picture"></span></li>
-      <li class="dairy"><p data-copy="dairy">الألبــــــان</p><span class="category-picture"></span></li>
-      <li class="frozen"><p data-copy="frozen">أطعــــمة<br>مجمــــدة</p><span class="category-picture"></span></li>
-      <li class="produce off-centre"><p data-copy="produce">فــــواكه<br>وخضــــروات</p><span class="category-picture"></span></li>
-      <li class="electronics"><p data-copy="electronics">إلكتـــرونيـــات</p><span class="category-picture"></span></li>
-      <li class="kids off-centre"><p data-copy="kids">رعــــاية<br>الطفــــل</p><span class="category-picture"></span></li>
-      <li class="homecare off-centre"><p data-copy="homecare">الرعــــاية<br>المنــــزلية</p><span class="category-picture"></span></li>
+      <li class="sweets"><p data-copy="sweets">الحلويـــــــــــــات<br>والتســــــــــالي</p><span class="category-picture"></span></li>
+      <li class="dairy"><p data-copy="dairy">الألبــــــــــــــــان</p><span class="category-picture"></span></li>
+      <li class="frozen"><p data-copy="frozen">أطعــــــــــــــمة<br>مجمـــــــــدة</p><span class="category-picture"></span></li>
+      <li class="produce off-centre"><p data-copy="produce">فــــــــــــــــواكه<br>وخضـــــــــروات</p><span class="category-picture"></span></li>
+      <li class="electronics"><p data-copy="electronics">إلكتــــــــرونيـــــــات</p><span class="category-picture"></span></li>
+      <li class="kids off-centre"><p data-copy="kids">رعــــــــــــاية<br>الطفـــــــــــل</p><span class="category-picture"></span></li>
+      <li class="homecare off-centre"><p data-copy="homecare">الرعــــــــــــاية<br>المنــــــــزلية</p><span class="category-picture"></span></li>
     </ul>
   </section>
 </main>
