@@ -31,7 +31,7 @@ async function enrolled() {
   const auth = createStoredAuth(() => 1_000, (_to, _purpose, proof) => { code = proof; });
   const email = address();
   const password = fresh();
-  assert.ok((await auth.register(email, password)).ok && (await auth.confirm(code)).ok);
+  assert.ok((await auth.register(email, password)).ok && (await auth.confirm(code, password)).ok);
   return { auth, email, password };
 }
 

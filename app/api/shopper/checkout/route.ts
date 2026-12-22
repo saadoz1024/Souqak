@@ -4,5 +4,5 @@ import { closed } from "../../../../lib/server/orders.ts";
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  return await (await shopperOrders())?.review(request) ?? closed(404);
+  return await (await shopperOrders())?.review(request) ?? closed();
 }
