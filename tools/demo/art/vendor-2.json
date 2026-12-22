@@ -93,8 +93,9 @@
     "V049": [
       {"on": "a.language > svg.lucide-globe", "art": "flag"},
       {"on": ".account > button:has(> svg.lucide-user-round)", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"},
-      {"on": ".accountList .tile", "art": ["v049-visa", "v049-mc", "p052@V049#0"], "color": "#f9fafb", "fit": "70%"},
-      {"on": ".defaultAccount > .tile", "art": "v049-visa", "color": "#f9fafb", "fit": "70%"},
+      {"on": ".tile[data-logo=visa]", "art": "v049-visa", "color": "#f9fafb", "fit": "70%"},
+      {"on": ".tile[data-logo=mastercard]", "art": "v049-mc", "color": "#f9fafb", "fit": "70%"},
+      {"on": ".tile[data-logo=vodafone]", "art": "p052@V049#0", "color": "#f9fafb", "fit": "70%"},
       {"on": "tbody > tr:nth-child(3) .to > svg", "art": "p052@V049#1"}
     ],
     "V050": [

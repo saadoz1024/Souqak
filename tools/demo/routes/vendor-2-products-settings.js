@@ -1142,6 +1142,14 @@
   const accounts = () => read().accounts ?? { list: [{ id: 0, type: "bank" }, { id: 1, type: "card", expired: true }, { id: 2, type: "wallet" }], def: 0 };
   const setAccounts = (change) => { save({ accounts: { ...accounts(), ...change } }); drawAccounts(); };
   const accountName = (account) => (account.id < 3 ? templates.names[account.id] : `${pick(NUMBERS[account.type][1])} ${account.id - 2}`);
+  /* The picture goes with the account, not with its place in the list. A bank keeps the drawn bank icon. */
+  const LOGOS = { 1: "mastercard", 2: "vodafone" };
+  const accountTile = (account) => {
+    const tile = templates.tiles[account.type].cloneNode(true);
+    const logo = LOGOS[account.id] ?? (account.type === "card" ? "visa" : "");
+    if (logo) tile.dataset.logo = logo;
+    return tile;
+  };
   const plansSection = () => $('section[aria-labelledby="plans-title"]');
   const drawPlans = () => {
     const state = plans();
@@ -1177,6 +1185,7 @@
       const item = templates.item.cloneNode(true);
       item.dataset.account = account.id;
       const name = accountName(account);
+      $(".tile", item).replaceWith(accountTile(account));
       $("h3", item).textContent = name;
       const line = $("h3", item).nextElementSibling;
       line.textContent = account.expired ? t("انتهت البطاقة 01/26", "Card expired 01/26") : `${pick(NUMBERS[account.type][2])} ${NUMBERS[account.type][3]}`;
@@ -1191,6 +1200,7 @@
     }
     const chosen_ = state.list.find((account) => account.id === state.def);
     const box = $(".defaultAccount") ?? $('section[aria-labelledby="payout-title"] h3').parentElement;
+    $(".tile", box)?.replaceWith(accountTile(chosen_));
     $("h3", box).textContent = accountName(chosen_);
     $("h3", box).nextElementSibling.textContent = `${pick(NUMBERS[chosen_.type][2])} ${NUMBERS[chosen_.type][3]}`;
     const iban = $(".iban", box);
@@ -1265,6 +1275,7 @@
     templates = {
       names: items_.map((item) => $("h3", item).textContent),
       item: items_[0].cloneNode(true),
+      tiles: Object.fromEntries(["bank", "card", "wallet"].map((type, i) => [type, $(".tile", items_[i]).cloneNode(true)])),
       chip: $(".chip", items_[0]).cloneNode(true),
       expired: $(".expired", items_[1]).cloneNode(true),
       link: $(".link", items_[2]).cloneNode(true),
