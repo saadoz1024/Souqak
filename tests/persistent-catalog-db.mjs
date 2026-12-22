@@ -7,7 +7,8 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { readPublicSnapshot } from "../lib/persistent-catalog.ts";
 
-const sqlFile = path => readFile(new URL(path, import.meta.url), "utf8");
+const sqlFile = async path =>
+  (await readFile(new URL(path, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
 const seed = `
   INSERT INTO souqak.stores VALUES ('open', true), ('closed', false);
   INSERT INTO souqak.products
