@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 01:32 Asia/Amman
+- Updated: 2026-12-23 01:36 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -13,9 +13,8 @@
 It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
-2. All of Souqak has 12 places for long-running sessions. **Backend has 4: me and three builders.**
-3. The Head told every builder to finish the piece in its hands, test, push, write its handoff and end. Do not wake or start a builder above the three. Join finished work as before.
-4. The others come back one by one when a place is free. My order is below; I sent it to the Head at 01:32.
+2. All of Souqak has 12 places for long-running sessions.
+3. **All 15 builders stop tonight. None starts again before the Head gives places back** (Head, 01:33). Then three come back first.
 
 ## backend/base
 
@@ -41,7 +40,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Pull requests
 
-[174](https://github.com/saadoz1024/Souqak/pull/174), piece 3 at `8fdf0a19`: all four checks green, reviewed by Quality at 01:26, **no blocker**. It waits only for the Head's order to merge, asked at 01:32. Main requires only `verify`, so look at all four checks before merging.
+[174](https://github.com/saadoz1024/Souqak/pull/174), piece 3 at `8fdf0a19`: all four checks green, reviewed by Quality at 01:26, **no blocker**. It waits only for the Head's order to merge, asked at 01:30. Main requires only `verify`, so look at all four checks before merging.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
 ## What the readers found
@@ -59,33 +58,35 @@ The reader who should check that all pieces fit together was stopped too. The jo
 
 ## Order in which the builders come back
 
-First the three who keep working, then one for each free place. Piece names and threads are in the table below.
+Sent to the Head at 01:30. One for each place that the Head gives back:
 **2, 4, 5** · then 7, 1, 14, 9, 3, 10, 13, 6, 20, 8, 19b, 12, 19a · then the new pieces 11 and 16 (after 5), 15, 17, 18.
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders
+## The builders, all stopped in the night of 23 December
 
-Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`. All branches start with `backend/`. Look at `state.sh` for the newest commits.
+Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
-| Piece | Thread | Branch, commit | What it leaves open |
-|---|---|---|---|
-| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `app-database-connection` `2b3f29d0`, joined. `shared-connection` | Moving all older server files to the one connection |
-| 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `sign-in` `b68853bd`, joined | Findings, then mailbox, register, confirm, recovery, change of email |
-| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `native-suites-on-github` `c5858976` | Part B. It may move the Docker case of `merchant-pilot-db.mjs` into its own file. Then Quality's points |
-| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `product-editing` `bf34724f` | **Product list V056 with search, filter, pages and counts**, `product_is_ordered`, routes on `route.ts`, listing review |
-| 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `orders` `87e68ed4` | Tables and main path tested, 10 of 10. Server code, five routes, reading functions and coupon calls are written, not tested. Join its tables next |
-| 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `quotes` `a02da5f3` | Works, 30 tests. Files, options and store names to connect. Not read by me |
-| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `files` `6ea68777`, joined | The confirmed finding, then server part, simulated storage, routes |
-| 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | `messages` | Its migration was being written. Nothing pushed but the design |
-| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `people-lists` `f93447ae`, joined up to `1c073063` | Findings, server part and tests of the profile, saved lists, `route.ts` in place of its own copy |
-| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `product-options` `e9cc4794` | Migration being tested |
-| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | `manufacturing` `e0c5f0a6` | Works, 48 tests with a stand-in for permissions. Its last test with the real table. Files: `manufacturing.file_allowed(file_id, file_owner)`, always give the owner |
-| 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `notifications` `7f69efa6`, joined | List, read state, opening, settings, routes: designed, not written. Tell it that its file has the new name |
-| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `applications-staff` `e5420a65`, joined | Findings, `route.ts`, then support, disputes, staff routes of the listing review |
-| 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | `coupons-reviews` `3b282ee8` | Being written |
-| 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | `store-settings` `9b35afe0` | Being tested |
-| 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | `account-security` `6857c3cf` | Being written. It tells the person through a trigger on `auth_private.history`, because no app role may call `souqak.notify` |
+| Piece | Thread | Proven commit | Newest commit, not proven | Next step |
+|---|---|---|---|---|
+| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `shared-connection` `d3682d19`: a plan, no code | Group 1 of the older server files, the shopper files |
+| 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
+| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
+| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `8b2853d7`, joined | `product-editing` `5bb6dec5`: **product list V056 written**, unit tests pass, database tests and type check not run | Run them, join, send Frontend the field names. Then `product_is_ordered`, `route.ts`, listing review |
+| 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | none to join | `orders` `2f72e004`: main path passed 10 of 10 earlier. `test-db.mjs` does not recognise `tests/orders.mjs`, the fix is in its handoff | That fix, then tests of the server part, five routes, reading functions and coupon calls |
+| 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
+| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `01b83cf0`, joined as `6ea68777` | Correction of the confirmed finding, ordered at 01:27. Look at the branch | Findings, server part, simulated storage, routes |
+| 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
+| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `1c073063`, joined | `people-lists` `f93447ae` or newer: profile SQL without tests | Findings, server part and tests of the profile, saved lists |
+| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
+| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
+| 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `7f69efa6`, joined under the name `2026-12-23-shared-notifications.sql` | none | List, read state, opening, settings, routes. Merge the base first, because of the new name |
+| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `e5420a65`, joined | `applications-staff` `f09b6187`: SQL for support and disputes that never ran | Findings, `route.ts`, then support and disputes. Piece 5 must replace `service_private.order_customer(order_id, store)` |
+| 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
+| 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
+| 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `6857c3cf` or newer. No last report seen | Read its handoff. It tells the person through a trigger on `auth_private.history` |
+
+**Question to settle before registration opens:** the screens show a code of five digits and passwords from 8 characters, `auth.ts` uses codes of 64 characters and passwords from 12. A short code needs a strict limit on tries. Ask the Head, with a recommendation.
 
 ## Agreed between the pieces
 
@@ -120,12 +121,11 @@ More from the reports of this night:
 
 ## Next steps, in order
 
-1. Read the results of the check of `bedd14df`, push, tell Frontend and the builders at work.
-2. Read what the Head answered: the merge of 174 and the order of the builders. Then keep exactly three builders at work: 2, 4 and 5.
-3. Join piece 4's product list, the correction of piece 7, and piece 5's tables, in this order, as soon as each is pushed. Read each difference first.
-4. Send piece 2 its findings with its next job.
-5. Second group of pull requests: native suites, then connection, permissions, sign-in and products. Before each: its findings settled, one fresh Sonnet reader, up to date with main, secret scan, exact version checked, all four checks green.
-6. When a place is free, bring back the next builder of the list, with its findings file and `backend/base`.
+1. If `bedd14df` is not pushed yet: read the results of its check, push, tell Frontend.
+2. Wait for the Head: the merge of 174, and the places for builders. Start nobody before that.
+3. When 2, 4 and 5 are back: each gets `backend/base` and its findings file. The first join after that is the product list of piece 4.
+4. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
+5. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
 
 ## For Saad, through the Head
 
