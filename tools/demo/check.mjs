@@ -262,7 +262,7 @@ const WINDOWS = [
     "W008 #cart-panel", "W009 #notice-panel", "W010 #language-panel"].map((item) => [...item.split(" "), ".categories .view-all", "W003"]),
   ["W027", "#viewer", ".add-basket", "W028"],
   ["W030", "#share-box", ".add-basket", "W028"],
-  ["V054", ".drawer", "side menu", "V018"],
+  ["V054", ".drawer", "side menu", "V011"],
 ];
 /* These two fill the screen, so nothing is beside them. */
 const FULL = ["W027 1440", "W027 390", "V054 390"];
