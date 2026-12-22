@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appDatabase, createDatabase, type Pool } from "../lib/server/db.ts";
+import { appDatabase, createDatabase, isCommitUnknown, type Pool } from "../lib/server/db.ts";
 
-type Script = { fail?: RegExp; hang?: RegExp; limited?: boolean; commitTag?: string; refuse?: boolean };
+type Script = {
+  fail?: RegExp; error?: object; hang?: RegExp; limited?: boolean; commitTag?: string; refuse?: boolean;
+  onCommit?: () => void;
+};
 
 function fake(script: Script = {}) {
   const log: string[] = [];
@@ -14,8 +17,9 @@ function fake(script: Script = {}) {
         async query({ text, values }) {
           const name = text.includes("set_config") ? "IDENTIFY " + values!.join("|") : text;
           log.push(name);
+          if (name === "COMMIT") script.onCommit?.();
           if (script.hang?.test(name)) return new Promise<never>(() => {});
-          if (script.fail?.test(name)) throw Error("query failed");
+          if (script.fail?.test(name)) throw Object.assign(Error("query failed"), script.error);
           return {
             rows: [{ limited: script.limited ?? true }], rowCount: 1,
             command: name === "COMMIT" ? script.commitTag ?? "COMMIT" : name.split(" ")[0],
@@ -29,10 +33,13 @@ function fake(script: Script = {}) {
     on: () => {},
     async end() {},
   };
-  return { db: createDatabase(pool), pool, log, released };
+  // This pool answers before any timer can run, so only a missing answer meets the short end limit.
+  return { db: createDatabase(pool, undefined, 20), pool, log, released };
 }
 
 const alice = { personId: "alice", businessId: "shop" };
+// Without its limit a missing answer would hang the whole run instead of failing one test.
+const mustEnd = { timeout: 2_000 };
 
 test("without a connection setting there is no database", async () => {
   const before = process.env.SOUQAK_DATABASE_URL;
@@ -113,7 +120,7 @@ test("connection failures do not expose server details", async () => {
   await assert.rejects(db.transaction(alice, async () => {}), { message: "Database unavailable" });
 });
 
-test("cancel and time limit destroy the connection without committing", async () => {
+test("cancel and time limit destroy the connection without committing", mustEnd, async () => {
   const hung = fake({ hang: /^SELECT/ });
   const stop = new AbortController();
   const pending = hung.db.transaction(alice, query => query("SELECT 1"), { signal: stop.signal });
@@ -130,4 +137,74 @@ test("cancel and time limit destroy the connection without committing", async ()
   const early = fake();
   await assert.rejects(early.db.transaction(alice, async () => {}, { signal: AbortSignal.abort(Error("early")) }), /early/);
   assert.deepEqual(early.log, []);
+});
+
+test("a COMMIT without an answer is unknown, and nothing is sent after it", mustEnd, async () => {
+  const { db, log, released } = fake({ hang: /^COMMIT$/ });
+  await assert.rejects(db.transaction(alice, async () => "saved"),
+    { name: "CommitUnknownError", code: "COMMIT_UNKNOWN", message: "The change may or may not be saved" });
+  await assert.rejects(db.query(alice, "UPDATE a"), isCommitUnknown);
+  assert.equal(log.filter(name => name === "ROLLBACK" || name === "DISCARD ALL").length, 0);
+  assert.deepEqual(released, [true, true]);
+});
+
+test("only the server's own refusal of COMMIT means not saved", async () => {
+  for (const error of [undefined, { severity: "FATAL", code: "57P01" }, { severity: "PANIC", code: "XX000" },
+    { severity: "ERROR", code: "08P01" }]) {
+    const broken = fake({ fail: /^COMMIT$/, error });
+    await assert.rejects(broken.db.query(alice, "UPDATE a"), isCommitUnknown);
+    assert.equal(broken.log.at(-1), "COMMIT");
+    assert.deepEqual(broken.released, [true]);
+  }
+  const refused = fake({ fail: /^COMMIT$/, error: { severity: "ERROR", code: "23505" } });
+  await assert.rejects(refused.db.query(alice, "UPDATE a"), { message: "query failed", code: "23505" });
+  assert.deepEqual(refused.log.slice(-3), ["COMMIT", "ROLLBACK", "DISCARD ALL"]);
+  assert.deepEqual(refused.released, [false]);
+  assert.ok(![undefined, null, "COMMIT_UNKNOWN", Error("x")].some(isCommitUnknown));
+});
+
+test("a read-only request has nothing to save, so it fails as usual", mustEnd, async () => {
+  const { db, log, released } = fake({ hang: /^COMMIT$/ });
+  await assert.rejects(db.query(alice, "SELECT 1", [], { readOnly: true }), { message: "Database unavailable" });
+  assert.equal(log.at(-1), "COMMIT");
+  assert.deepEqual(released, [true]);
+});
+
+test("a cancel during COMMIT cannot hide what happened", mustEnd, async () => {
+  for (const hang of [undefined, /^COMMIT$/]) {
+    const stop = new AbortController();
+    const { db, released } = fake({ hang, onCommit: () => stop.abort(Error("gone")) });
+    const saving = db.transaction(alice, async () => "saved", { signal: stop.signal });
+    if (hang) await assert.rejects(saving, isCommitUnknown);
+    else assert.equal(await saving, "saved");
+    assert.deepEqual(released, [Boolean(hang)]);
+  }
+});
+
+test("a ROLLBACK or clean-up without an answer ends in time and destroys the connection", mustEnd, async () => {
+  for (const hang of [/^ROLLBACK$/, /^DISCARD/]) {
+    const failing = fake({ hang });
+    await assert.rejects(failing.db.transaction(alice, async () => { throw Error("boom"); }), /boom/);
+    assert.deepEqual(failing.released, [true]);
+  }
+  const saved = fake({ hang: /^DISCARD/ });
+  assert.equal(await saved.db.transaction(alice, async () => "saved"), "saved");
+  assert.deepEqual(saved.released, [true]);
+});
+
+test("the app waits a little longer than the server's 5 seconds for the end", mustEnd, async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const hang of [/^COMMIT$/, /^ROLLBACK$/, /^DISCARD/]) {
+    const { pool, released } = fake({ hang });
+    const pending = createDatabase(pool).transaction(alice, async () => {
+      if (hang.source.includes("ROLLBACK")) throw Error("boom");
+    }).catch(() => {});
+    await new Promise(setImmediate);
+    t.mock.timers.tick(5_000);
+    await new Promise(setImmediate);
+    assert.deepEqual(released, []);
+    t.mock.timers.tick(1_000);
+    await pending;
+    assert.deepEqual(released, [true]);
+  }
 });
