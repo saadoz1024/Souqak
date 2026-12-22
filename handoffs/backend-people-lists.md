@@ -1,12 +1,27 @@
 # Backend piece 9: address book, profile, saved products, favourites, watchlist
 
-- Status: handed off, 23 December 2026, 01:30. The Head asked every session to stop. Nothing is wrong with the work, and somebody is called back.
-- Done: the address book with the delivery copy, tested and accepted by the Vice Head. The profile is written, its unit tests pass.
-- Open: **the database test of the profile has never run.** The lists are designed only.
-- Branch and worktree: `backend/people-lists`, with `backend/base` merged in up to 88a5486c.
-- Commits: `1c073063` is finished work and can be joined. `ded5bb8e` adds the profile: join it only after `tests/profile.mjs` has passed.
+- Status: at work, 23 December 2026, after the restart. `backend/base` `ca576d50` is merged in.
+- Done: the address book; the profile (its database tests run now); the findings, each with a test.
+- Open: routes of the profile on `lib/server/route.ts`, `rememberEmail` with piece 2, `order_address` and `delivery_quote`, the lists, the gap rows.
 - Reports go to the Backend Vice Head, `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
-- Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. It changes during the day, so read it again first. New from Saad, 01:14: Opus 5.6 Medium, no Ultracode, no workflows, at most 12 sessions at work in all of Souqak.
+- Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. Sonnet 5.6 Medium, no workflows, no new threads, at most two Sonnet helpers.
+
+## Findings (D:/Souqak-Setup/backend/findings/people-lists.md)
+| Finding | What was done |
+|---|---|
+| F1 | No limit is a parameter any more: 20 addresses, 5 tries, 5 minutes are fixed in SQL |
+| F2 | Budgets: one person to one number 2 an hour and 3 a day; one person, and one number, 5 an hour and 10 a day. A refused request counts against nobody |
+| F3 | Removing the phone deletes the code line; a request deletes every line that ended more than an hour ago |
+| F4 | `sent` mark, set by the server. The same key sends again after 30 seconds when nothing left, and when the code ended |
+| F5 | Check on the table and in the function, before anything is counted |
+| F6 | The version of an address is of what an order copies. Becoming or ceasing to be the default does not raise it |
+| F7 | Direction overrides are removed; a text of invisible marks only answers `required` |
+| F8 | Titles say only what they show. `tests/people-lists-native.mjs` is written and **has not run** (needs PostgreSQL 17, on GitHub) |
+| F9 | Holds, and belongs to the accounts piece: `auth_private.prune` should skip locked rows |
+| F10 | `forget_phone_code` and the new `mark_phone_code_sent` check the permission |
+| Test of 01:37 | Birth date `infinity` and a list in place of the fields are refused |
+
+All 14 corrections were broken on purpose, one at a time, and a test caught each.
 
 ## The order
 Functions WEB-021, WEB-040, WEB-052, WEB-059, WEB-062, WEB-079, WEB-085, VEN-029 and the investor's watchlist.

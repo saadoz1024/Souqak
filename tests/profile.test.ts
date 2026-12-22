@@ -104,6 +104,7 @@ test("a code goes only to the phone, and never into an answer or a log", async t
   const good = shopper({ outcome: "ok", send: true });
   assert.deepEqual(await requestPhoneCode(good.value, send, key, "0500000000"), { ok: true, value: { phone } });
   assert.equal(sent.length, 1);
+  assert.deepEqual(good.calls[1], { sql: "SELECT souqak.mark_phone_code_sent($1::uuid)", values: [key] });
   const [to, code] = sent[0]!;
   assert.equal(to, phone);
   assert.match(code!, /^\d{6}$/);

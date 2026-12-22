@@ -1,16 +1,12 @@
 // A person's own profile: read it, edit it, and confirm a new phone number with a code. Server only.
 import { createHash, randomInt } from "node:crypto";
 import { shopperPermits } from "../membership.ts";
-import { limits } from "./auth.ts";
 import {
   call, createRoute, exactDigits, invalid, isKey, isRevision, record, refuse, saudiMobile, text, unexpected, wrong,
   type Errors, type FieldError, type Resolve, type Result, type Shopper,
 } from "./own-records.ts";
 
 const permission = "shopper.profile.own";
-
-/** Most code messages in one hour, for one person and for one number. A setting that Saad has not decided yet. */
-export const codesPerHour = limits.attempts;
 
 /** ISO 3166-1. The names in Arabic and English come from Intl.DisplayNames, which also knows codes that are
  * no country, such as ZZ. */
@@ -121,15 +117,15 @@ export async function requestPhoneCode({ accountId, query }: Shopper, sendSms: S
   if (!shopperPermits(accountId, permission)) return refuse("denied");
   if (!sendSms) return refuse("unavailable");
   const code = String(randomInt(1_000_000)).padStart(6, "0");
-  const asked = await call(query,
-    "SELECT souqak.request_phone_code($1::uuid,$2,$3,$4::bigint,$5::integer,$6::bigint) AS answer",
-    [key, number, digest(accountId, key, code), limits.contactChangeMs, codesPerHour, 3_600_000],
-    answer => answer.send === true);
+  const asked = await call(query, "SELECT souqak.request_phone_code($1::uuid,$2,$3) AS answer",
+    [key, number, digest(accountId, key, code)], answer => answer.send === true);
   if (!asked.ok && asked.code !== "unconfirmed") return asked;
   if (asked.ok) {
     if (!asked.value) return { ok: true, value: { phone: number } };
     try {
       await sendSms(number, code);
+      // Without the mark the same key would send once more, which the limits count.
+      await query("SELECT souqak.mark_phone_code_sent($1::uuid)", [key]).catch(() => {});
       return { ok: true, value: { phone: number } };
     } catch (error) {
       // Only the code or name of the error: its text can quote the number.
@@ -148,8 +144,7 @@ export async function confirmPhone({ accountId, query }: Shopper, key: unknown, 
   const typed = exactDigits(code, 6);
   if (!typed) return invalid({ code: wrong(code) });
   if (!shopperPermits(accountId, permission)) return refuse("denied");
-  return call(query, "SELECT souqak.confirm_phone($1::uuid,$2,$3::integer) AS answer",
-    [key, digest(accountId, key, typed), limits.attempts], saved);
+  return call(query, "SELECT souqak.confirm_phone($1::uuid,$2) AS answer", [key, digest(accountId, key, typed)], saved);
 }
 
 /** What the profile shows of a person's orders. Money is in halalas. */

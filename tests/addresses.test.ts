@@ -55,6 +55,14 @@ test("each wrong field of the form has its own answer", () => {
   assert.ok(Object.hasOwn(sneaky.errors, "__proto__"));
 });
 
+test("words that nobody can see are no name, and direction overrides are removed", () => {
+  for (const unseen of ["\u200f", "\u200b\u200b", " \u200e \u2066 ", "\u202e"])
+    assert.deepEqual(validateAddress({ ...input, firstName: unseen, city: unseen }),
+      { errors: { firstName: "required", city: "required" } }, JSON.stringify(unseen));
+  assert.deepEqual(validateAddress({ ...input, firstName: "\u202eShop\u2067per\u2069", city: "\u0645\u06cc\u200c\u062e" }),
+    { fields: { ...fields, firstName: "Shopper", city: "\u0645\u06cc\u200c\u062e" }, isDefault: undefined });
+});
+
 test("phone numbers and postal codes are read as people write them", () => {
   for (const written of ["0500000000", "500000000", "+966500000000", "966 50 000 0000", "00966-50-000-0000",
     "+966 (0) 500000000", "٠٥٠٠٠٠٠٠٠٠", "۰۵۰۰۰۰۰۰۰۰", "\u202a+966 50 000 0000\u202c"])
@@ -119,7 +127,7 @@ test("the handler refuses the wrong origin, person and body", async () => {
   assert.deepEqual([added.status, added.headers.get("cache-control"), await added.json()], [200, "no-store", { result: { addresses: [] } }]);
   assert.deepEqual(calls, [[key, JSON.stringify({ firstName: "Shopper", lastName: "Souqak", city: "Riyadh", district: null,
     building: null, fullAddress: fields.fullAddress, country: "SA", region: "riyadh", buildingType: "villa",
-    postalCode: "00000", phone: "+966500000000" }), false, 20]]);
+    postalCode: "00000", phone: "+966500000000" }), false]]);
   assert.equal(await status(handle(request({ action: "delete", revision: "1" }), key)), 200);
   assert.equal(await status(handle(request(undefined, {}, "GET"))), 200);
   assert.equal(await status(handle(request(undefined, {}, "GET", "?person=b"))), 400);

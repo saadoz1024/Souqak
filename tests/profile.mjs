@@ -6,7 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { createPostgresAccountStore } from "../lib/server/account-store.ts";
 import { createStoredAuth } from "../lib/server/auth.ts";
 import {
-  codesPerHour, confirmPhone, editProfile, readProfile, rememberEmail, requestPhoneCode,
+  confirmPhone, editProfile, readProfile, rememberEmail, requestPhoneCode,
 } from "../lib/server/profile.ts";
 import { start } from "./fixtures/people-lists.mjs";
 
@@ -80,7 +80,7 @@ test("profile", async t => {
     const [address, next] = [0, 1].map(() => randomUUID() + "@example.invalid");
     const password = randomUUID();
     assert.ok((await auth.register(address, password)).ok);
-    assert.ok((await auth.confirm(inbox.at(-1))).ok);
+    assert.ok((await auth.confirm(inbox.at(-1), password)).ok);
     const { session } = await auth.signIn(address, password);
     const c = person((await auth.resolve(session)).accountId);
     assert.deepEqual([(await read(c)).email, (await read(c)).revision], [null, "1"]);
@@ -123,7 +123,8 @@ test("profile", async t => {
     assert.deepEqual(await requestPhoneCode(a, send, randomUUID(), first), { ok: false, code: "invalid", errors: { phone: "unchanged" } });
     // Removed since: a late repeat of the old code does not bring it back.
     assert.equal((await edit({ phone: null })).value.profile.phone, null);
-    assert.equal((await confirmPhone(a, key, code)).value.profile.phone, null);
+    assert.deepEqual(await confirmPhone(a, key, code), codeError("expired"));
+    assert.equal((await read()).phone, null);
     await clear();
   });
 
@@ -157,16 +158,134 @@ test("profile", async t => {
     await clear();
   });
 
-  await t.test("messages are limited for one person and for one number", async () => {
-    for (let count = 0; count < codesPerHour; count++) await ask();
+  const tooMany = async (who, phone, atLeast) => {
+    const answer = await requestPhoneCode(who, send, randomUUID(), phone);
+    assert.equal(answer.code, "too_many", JSON.stringify(answer));
+    assert.ok(answer.retryAfterMs > atLeast && answer.retryAfterMs <= atLeast + 100_000, String(answer.retryAfterMs));
+  };
+  const counted = () => admin("SELECT key, tries FROM auth_private.budgets ORDER BY key");
+  const people = async count => {
+    const made = Array.from({ length: count }, () => person(randomUUID()));
+    for (const one of made) await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", [one.accountId]);
+    return made;
+  };
+  const numbers = Array.from({ length: 12 }, (_, i) => "+9665000001" + String(i).padStart(2, "0"));
+  /** An hour later: the budgets of a day stay. */
+  const nextHour = () => admin("DELETE FROM auth_private.budgets WHERE key NOT LIKE '%Day:%'");
+
+  await t.test("one account sends at most two codes an hour and three a day to one number", async () => {
+    await later();
+    await ask(), await ask();
+    const before = await counted();
+    await tooMany(a, first, 3_500_000);
+    assert.deepEqual(await counted(), before, "a refused request counts against nobody");
+    await nextHour();
+    await ask();
+    await nextHour();
+    await tooMany(a, first, 86_300_000);
+    // The owner of the number is not kept from it.
+    await ask(first, b);
+    await clear();
+  });
+
+  await t.test("one person has five messages an hour and ten a day, and so has one number", async () => {
+    await later();
+    for (const phone of numbers.slice(0, 5)) await ask(phone);
+    await tooMany(a, numbers[5], 3_500_000);
+    await nextHour();
+    for (const phone of numbers.slice(5, 10)) await ask(phone);
+    await nextHour();
+    await tooMany(a, numbers[10], 86_300_000);
+    await later();
+
+    const others = await people(11);
+    for (const who of others.slice(0, 5)) await ask(numbers[11], who);
+    await tooMany(others[5], numbers[11], 3_500_000);
+    await nextHour();
+    for (const who of others.slice(5, 10)) await ask(numbers[11], who);
+    await nextHour();
+    await tooMany(others[10], numbers[11], 86_300_000);
+    for (const who of others) await admin("DELETE FROM souqak.identities WHERE user_id=$1", [who.accountId]);
+    await clear();
+  });
+
+  const request = (who, key, phone) => who.query("SELECT souqak.request_phone_code($1,$2,$3) AS answer",
+    [key, phone, "0".repeat(64)]).then(result => result.rows[0].answer);
+
+  await t.test("the same key sends again only when nothing left or the code has ended", async () => {
+    await later();
+    const key = randomUUID();
+    // The server stopped before it could send: the line is there without the mark.
+    assert.deepEqual(await request(a, key, first), { outcome: "ok", send: true });
+    assert.deepEqual(await request(a, key, first), { outcome: "ok", send: false }, "the first message may be on its way");
+    await admin("UPDATE souqak.phone_codes SET asked_at = asked_at - interval '1 minute'");
     const count = sent.length;
-    for (const [who, phone] of [[a, second], [b, first]]) {
-      const answer = await requestPhoneCode(who, send, randomUUID(), phone);
-      assert.equal(answer.code, "too_many");
-      assert.ok(answer.retryAfterMs > 3_500_000 && answer.retryAfterMs <= 3_600_000, String(answer.retryAfterMs));
+    assert.ok((await requestPhoneCode(a, send, key, first)).ok);
+    assert.equal(sent.length, count + 1);
+    // Sent, so the same key stays quiet, also later.
+    await admin("UPDATE souqak.phone_codes SET asked_at = asked_at - interval '1 minute'");
+    assert.ok((await requestPhoneCode(a, send, key, first)).ok);
+    assert.equal(sent.length, count + 1);
+    await later();
+    await admin("UPDATE souqak.phone_codes SET expires_at = clock_timestamp()");
+    assert.ok((await requestPhoneCode(a, send, key, first)).ok);
+    assert.equal(sent.length, count + 2);
+    assert.equal((await confirmPhone(a, key, sent.at(-1).code)).value.profile.phone, first);
+    await clear();
+  });
+
+  await t.test("the database takes only a Saudi mobile number, before it counts", async () => {
+    await later();
+    for (const phone of ["0500000001", "966500000001", "+62812000000000", "", null])
+      assert.deepEqual(await request(a, randomUUID(), phone), { outcome: "invalid", field: "phone", error: "invalid" }, String(phone));
+    assert.deepEqual(await counted(), []);
+    await assert.rejects(admin(`INSERT INTO souqak.phone_codes (account_id, key, phone, digest, asked_at, expires_at)
+      VALUES ($1, $2, '0500000001', $3, now(), now())`, [a.accountId, randomUUID(), "0".repeat(64)]), { code: "23514" });
+  });
+
+  const codes = () => admin("SELECT account_id, phone FROM souqak.phone_codes");
+
+  await t.test("a number that is removed or only asked for does not stay", async () => {
+    await later();
+    await admin("DELETE FROM souqak.phone_codes");
+    const { key, code } = await ask();
+    assert.ok((await confirmPhone(a, key, code)).ok);
+    await edit({ phone: null });
+    assert.deepEqual(await codes(), []);
+    // Asked for and never confirmed, maybe a stranger's: removing the phone takes it too.
+    await ask(second);
+    await edit({ phone: null });
+    assert.deepEqual(await codes(), []);
+    // And a line that ended long ago goes with the next request of anybody.
+    await ask(second);
+    await admin("UPDATE souqak.phone_codes SET expires_at = clock_timestamp() - interval '2 hours'");
+    await ask(first, b);
+    assert.deepEqual(await codes(), [{ account_id: b.accountId, phone: first }]);
+    await clear();
+    await b.query("SELECT souqak.change_profile((souqak.read_profile()->'profile'->>'revision')::bigint, '{\"phone\": null}')");
+  });
+
+  await t.test("without the permission a waiting code stays", async () => {
+    await later();
+    await admin("DELETE FROM souqak.phone_codes");
+    const { key } = await ask();
+    await admin("DELETE FROM souqak.permissions WHERE name='shopper.profile.own'");
+    await a.query("SELECT souqak.forget_phone_code($1)", [key]);
+    await a.query("SELECT souqak.mark_phone_code_sent($1)", [key]);
+    await admin("INSERT INTO souqak.permissions VALUES ('shopper.profile.own','shopper')");
+    assert.equal((await codes()).length, 1);
+    await clear();
+  });
+
+  await t.test("the database refuses an endless date and a list in place of the fields", async () => {
+    await edit(full);
+    const mine = await read();
+    await assert.rejects(a.query("SELECT souqak.change_profile($1,$2)", [mine.revision, '{"birthDate":"infinity"}']), { code: "23514" });
+    for (const fields of ["[]", '["fullName"]', '"x"', "null"]) {
+      const { rows } = await a.query("SELECT souqak.change_profile($1,$2::jsonb) AS answer", [mine.revision, fields]);
+      assert.deepEqual(rows[0].answer, { outcome: "invalid", field: "profile", error: "invalid" }, fields);
     }
-    assert.equal(sent.length, count);
-    assert.ok((await requestPhoneCode(b, send, randomUUID(), second)).ok, "another person and another number are free");
+    assert.deepEqual(await read(), mine);
     await clear();
   });
 

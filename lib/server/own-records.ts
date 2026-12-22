@@ -75,8 +75,11 @@ export function unexpected(input: Record<string, unknown>, expected: readonly st
 /** Trimmed text of one line, or of several. A line break pasted into a one-line field becomes a space. */
 export function text(raw: unknown, limit: number, lines = false): { value: string } | { error: FieldError } {
   if (typeof raw !== "string") return { error: wrong(raw) };
-  const value = (lines ? raw.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ") : raw.replace(/\s+/g, " ")).trim();
-  if (!value) return { error: "required" };
+  // Direction overrides can reverse the words on a delivery label.
+  const plain = raw.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+  const value = (lines ? plain.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ") : plain.replace(/\s+/g, " ")).trim();
+  // Marks that nobody sees are not words. The joiners inside a word stay.
+  if (!value.replace(/[\p{Cf}\s]/gu, "")) return { error: "required" };
   if (/[\p{Cc}\p{Cs}\uFFFD]/u.test(lines ? value.replaceAll("\n", " ") : value)) return { error: "invalid" };
   return value.length > limit ? { error: "too_long" } : { value };
 }

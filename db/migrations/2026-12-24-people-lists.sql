@@ -110,7 +110,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Every change answers with the whole book, because it can also change the default of another address.
-CREATE FUNCTION souqak.add_address(new_id uuid, fields jsonb, make_default boolean, most integer) RETURNS jsonb
+-- A person keeps at most 20 addresses. A setting that Saad has not decided yet.
+CREATE FUNCTION souqak.add_address(new_id uuid, fields jsonb, make_default boolean) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.hold_shopper('shopper.address.own');
@@ -134,11 +135,11 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
     SELECT count(*) INTO held FROM souqak.shopper_addresses a WHERE a.account_id = person;
-    IF held >= most THEN
+    IF held >= 20 THEN
         RETURN jsonb_build_object('outcome', 'full');
     END IF;
     IF make_default THEN
-        UPDATE souqak.shopper_addresses a SET is_default = false, revision = a.revision + 1
+        UPDATE souqak.shopper_addresses a SET is_default = false
         WHERE a.account_id = person AND a.is_default;
     END IF;
     INSERT INTO souqak.shopper_addresses (account_id, id, is_default, country, first_name, last_name,
@@ -175,7 +176,7 @@ BEGIN
         DELETE FROM souqak.shopper_addresses a WHERE a.account_id = person AND a.id = target;
         IF saved.is_default THEN
             -- The newest one left takes over, so that a book is never without a default.
-            UPDATE souqak.shopper_addresses a SET is_default = true, revision = a.revision + 1
+            UPDATE souqak.shopper_addresses a SET is_default = true
             WHERE a.account_id = person AND a.id = (
                 SELECT n.id FROM souqak.shopper_addresses n WHERE n.account_id = person
                 ORDER BY n.added_at DESC, n.id LIMIT 1);
@@ -191,11 +192,13 @@ BEGIN
     END IF;
     make_default := coalesce(make_default, false) AND NOT saved.is_default;
     IF make_default THEN
-        UPDATE souqak.shopper_addresses a SET is_default = false, revision = a.revision + 1
+        UPDATE souqak.shopper_addresses a SET is_default = false
         WHERE a.account_id = person AND a.is_default;
     END IF;
     IF make_default OR fields IS DISTINCT FROM souqak.address_fields(saved) THEN
-        UPDATE souqak.shopper_addresses a SET revision = a.revision + 1,
+        UPDATE souqak.shopper_addresses a SET
+            -- The version is of what an order copies. Becoming the default does not change it.
+            revision = a.revision + (fields IS DISTINCT FROM souqak.address_fields(saved))::integer,
             is_default = a.is_default OR make_default, country = fields->>'country',
             first_name = fields->>'firstName', last_name = fields->>'lastName',
             region = fields->>'region', city = fields->>'city', district = fields->>'district',
@@ -254,7 +257,7 @@ CREATE TABLE souqak.shopper_profiles (
     full_name text CHECK (btrim(full_name) <> '' AND length(full_name) <= 200),
     country text CHECK (country COLLATE "C" ~ '^[A-Z]{2}$'),
     language text CHECK (language IN ('ar', 'en')),
-    birth_date date CHECK (birth_date >= DATE '1900-01-01'),
+    birth_date date CHECK (birth_date >= DATE '1900-01-01' AND birth_date <= DATE '2200-01-01'),
     -- Only a number that was confirmed with a code.
     phone text CHECK (phone COLLATE "C" ~ '^[+]9665[0-9]{8}$'),
     -- The accounts keep only a digest of the address. This is the readable one, for its owner.
@@ -314,12 +317,19 @@ BEGIN
     IF person IS NULL THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
+    IF jsonb_typeof(fields) IS DISTINCT FROM 'object' THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'profile', 'error', 'invalid');
+    END IF;
     SELECT * INTO saved FROM souqak.shopper_profiles p WHERE p.account_id = person;
     IF saved.revision IS DISTINCT FROM expected THEN
         RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
     END IF;
     IF fields->>'phone' IS NOT NULL AND fields->>'phone' IS DISTINCT FROM saved.phone THEN
         RETURN jsonb_build_object('outcome', 'invalid', 'field', 'phone', 'error', 'confirm_first');
+    END IF;
+    -- A number that the person removes, or only asked a code for, is deleted everywhere.
+    IF fields ? 'phone' AND fields->>'phone' IS NULL THEN
+        DELETE FROM souqak.phone_codes c WHERE c.account_id = person;
     END IF;
     wanted := souqak.profile_fields(saved) || fields;
     IF wanted <> souqak.profile_fields(saved) THEN
@@ -345,54 +355,91 @@ END
 $$;
 
 -- The newest code of each person, for a number that is not in the profile yet. Of the code only a
--- digest is kept. A confirmed line stays until the next request, so that a double click is safe.
+-- digest is kept. A confirmed line stays for a while, so that a double click is safe. Lines that ended
+-- more than an hour ago are deleted, because they hold a phone number.
 CREATE TABLE souqak.phone_codes (
     account_id text PRIMARY KEY REFERENCES souqak.identities ON DELETE CASCADE,
     key uuid NOT NULL,
-    phone text NOT NULL,
+    phone text NOT NULL CHECK (phone COLLATE "C" ~ '^[+]9665[0-9]{8}$'),
     digest text NOT NULL CHECK (digest COLLATE "C" ~ '^[a-f0-9]{64}$'),
+    asked_at timestamptz NOT NULL,
     expires_at timestamptz NOT NULL,
     tries integer NOT NULL DEFAULT 0,
+    -- Set by the server when the message has left.
+    sent boolean NOT NULL DEFAULT false,
     confirmed boolean NOT NULL DEFAULT false
 );
+CREATE INDEX phone_codes_by_end ON souqak.phone_codes (expires_at);
 
--- The caller sends the message only when "send" is true. The limit counts per person and per
--- number, so that nobody can flood a stranger's phone. It uses the counters of the accounts.
-CREATE FUNCTION souqak.request_phone_code(
-    new_key uuid, new_phone text, new_digest text, lifetime_ms bigint, sends integer, window_ms bigint
-) RETURNS jsonb
+-- The caller sends the message only when "send" is true. A code lasts 5 minutes. The limits are fixed
+-- here, so that no caller can raise them. Settings that Saad has not decided yet:
+--   one person to one number: 2 an hour, 3 a day, so that one account cannot fill a number's budget;
+--   one person, and one number: 5 an hour, 10 a day.
+CREATE FUNCTION souqak.request_phone_code(new_key uuid, new_phone text, new_digest text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.hold_shopper('shopper.profile.own');
-    sent souqak.phone_codes%ROWTYPE;
-    budget text;
+    last souqak.phone_codes%ROWTYPE;
+    number text;
+    budget record;
     wait_ms bigint;
 BEGIN
     IF person IS NULL THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
-    SELECT * INTO sent FROM souqak.phone_codes c WHERE c.account_id = person AND c.key = new_key;
+    IF new_phone IS NULL OR new_phone COLLATE "C" !~ '^[+]9665[0-9]{8}$' THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'phone', 'error', 'invalid');
+    END IF;
+    DELETE FROM souqak.phone_codes c WHERE c.account_id IN (
+        SELECT o.account_id FROM souqak.phone_codes o
+        WHERE o.expires_at < clock_timestamp() - interval '1 hour' FOR UPDATE SKIP LOCKED);
+    SELECT * INTO last FROM souqak.phone_codes c WHERE c.account_id = person AND c.key = new_key;
     IF FOUND THEN
-        RETURN CASE WHEN sent.phone = new_phone THEN jsonb_build_object('outcome', 'ok', 'send', false)
-            ELSE jsonb_build_object('outcome', 'used') END;
+        IF last.phone <> new_phone THEN
+            RETURN jsonb_build_object('outcome', 'used');
+        END IF;
+        -- The same click again. A message that never left, or a code that has ended, is sent again. The
+        -- half minute is for the double click whose first message is still on its way.
+        IF last.confirmed OR (last.expires_at > clock_timestamp()
+            AND (last.sent OR last.asked_at > clock_timestamp() - interval '30 seconds')) THEN
+            RETURN jsonb_build_object('outcome', 'ok', 'send', false);
+        END IF;
     END IF;
     IF EXISTS (SELECT FROM souqak.shopper_profiles p WHERE p.account_id = person AND p.phone = new_phone) THEN
         RETURN jsonb_build_object('outcome', 'invalid', 'field', 'phone', 'error', 'unchanged');
     END IF;
-    FOREACH budget IN ARRAY ARRAY['phoneCode:' || person,
-        'phoneCodeTo:' || encode(sha256(convert_to(new_phone, 'UTF8')), 'hex')] LOOP
-        wait_ms := auth_private.throttle(budget, sends, window_ms,
-            (extract(epoch FROM clock_timestamp()) * 1000)::bigint);
-        IF wait_ms IS NOT NULL THEN
-            RETURN jsonb_build_object('outcome', 'too_many', 'retryAfterMs', wait_ms);
-        END IF;
-    END LOOP;
-    INSERT INTO souqak.phone_codes (account_id, key, phone, digest, expires_at)
-    VALUES (person, new_key, new_phone, new_digest, clock_timestamp() + lifetime_ms * interval '1 millisecond')
+    number := encode(sha256(convert_to(new_phone, 'UTF8')), 'hex');
+    -- A request that one limit refuses counts against none of them: the block takes the counting back.
+    BEGIN
+        FOR budget IN SELECT * FROM (VALUES
+            ('phoneCodePair:' || person || ':' || number, 2, 3600000::bigint),
+            ('phoneCodePairDay:' || person || ':' || number, 3, 86400000),
+            ('phoneCode:' || person, 5, 3600000),
+            ('phoneCodeDay:' || person, 10, 86400000),
+            ('phoneCodeTo:' || number, 5, 3600000),
+            ('phoneCodeToDay:' || number, 10, 86400000)
+        ) AS v (key, most, window_ms) LOOP
+            wait_ms := auth_private.throttle(budget.key, budget.most, budget.window_ms,
+                (extract(epoch FROM clock_timestamp()) * 1000)::bigint);
+            IF wait_ms IS NOT NULL THEN RAISE SQLSTATE 'SQ429'; END IF;
+        END LOOP;
+    EXCEPTION WHEN SQLSTATE 'SQ429' THEN
+        RETURN jsonb_build_object('outcome', 'too_many', 'retryAfterMs', wait_ms);
+    END;
+    INSERT INTO souqak.phone_codes (account_id, key, phone, digest, asked_at, expires_at)
+    VALUES (person, new_key, new_phone, new_digest, clock_timestamp(), clock_timestamp() + interval '5 minutes')
     ON CONFLICT (account_id) DO UPDATE SET key = excluded.key, phone = excluded.phone,
-        digest = excluded.digest, expires_at = excluded.expires_at, tries = 0, confirmed = false;
+        digest = excluded.digest, asked_at = excluded.asked_at, expires_at = excluded.expires_at,
+        tries = 0, sent = false, confirmed = false;
     RETURN jsonb_build_object('outcome', 'ok', 'send', true);
 END
+$$;
+
+CREATE FUNCTION souqak.mark_phone_code_sent(sent_key uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    UPDATE souqak.phone_codes c SET sent = true
+    WHERE c.account_id = souqak.request_user() AND c.key = sent_key
+        AND souqak.shopper_allowed('shopper.profile.own')
 $$;
 
 -- When the message could not be sent, so that the same key can try again.
@@ -400,9 +447,11 @@ CREATE FUNCTION souqak.forget_phone_code(old_key uuid) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     DELETE FROM souqak.phone_codes c
     WHERE c.account_id = souqak.request_user() AND c.key = old_key AND NOT c.confirmed
+        AND souqak.shopper_allowed('shopper.profile.own')
 $$;
 
-CREATE FUNCTION souqak.confirm_phone(sent_key uuid, typed_digest text, most_tries integer) RETURNS jsonb
+-- Five tries for one code.
+CREATE FUNCTION souqak.confirm_phone(sent_key uuid, typed_digest text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.hold_shopper('shopper.profile.own');
@@ -413,7 +462,7 @@ BEGIN
     END IF;
     SELECT * INTO sent FROM souqak.phone_codes c WHERE c.account_id = person AND c.key = sent_key;
     IF NOT FOUND OR (NOT sent.confirmed
-        AND (sent.expires_at <= clock_timestamp() OR sent.tries >= most_tries)) THEN
+        AND (sent.expires_at <= clock_timestamp() OR sent.tries >= 5)) THEN
         RETURN jsonb_build_object('outcome', 'invalid', 'field', 'code', 'error', 'expired');
     END IF;
     IF sent.digest IS DISTINCT FROM typed_digest THEN
@@ -444,12 +493,12 @@ DECLARE
     signature text;
 BEGIN
     FOREACH signature IN ARRAY ARRAY[
-        'read_addresses()', 'add_address(uuid, jsonb, boolean, integer)',
+        'read_addresses()', 'add_address(uuid, jsonb, boolean)',
         'change_address(uuid, bigint, text, jsonb, boolean)',
         'copy_delivery(text, uuid, bigint, uuid, bigint)',
         'read_profile()', 'change_profile(bigint, jsonb)', 'remember_email(text)',
-        'request_phone_code(uuid, text, text, bigint, integer, bigint)', 'forget_phone_code(uuid)',
-        'confirm_phone(uuid, text, integer)'
+        'request_phone_code(uuid, text, text)', 'mark_phone_code_sent(uuid)', 'forget_phone_code(uuid)',
+        'confirm_phone(uuid, text)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
         EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
