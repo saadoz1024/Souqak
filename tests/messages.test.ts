@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import * as conversationRoute from "../app/api/messages/[conversation]/route.ts";
 import * as listRoute from "../app/api/messages/route.ts";
@@ -7,7 +8,7 @@ import type { Who } from "../lib/server/request.ts";
 
 const origin = "https://souqak.example";
 const id = "0b6f8a52-5b0e-4c55-9a43-2f1d8f0f7a11";
-const key = "6a3f3c1e-9d57-4f0e-8a51-7c1f0b2d9e44";
+const key = randomUUID();
 const hello = { key, text: "Hello" };
 const start = { subject: { kind: "product", id: "cup" }, ...hello };
 

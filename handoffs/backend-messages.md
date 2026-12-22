@@ -78,6 +78,8 @@ Ready: `product` (by slug), `store` (by store id), `directory` (by public id, fo
 | Type check, and three checks broken on purpose | Waiting in the shared queue |
 
 ## Not tested, and risks
+- **Too slow for a very large inbox:** the list took 3.3 seconds for a business with 5,000 conversations (100,000 messages), on a busy PC. The database stops a statement after 5 seconds. Measure `messaging.list_conversations` and `messaging.inbox` first, before other pieces build on them. The cause is not known yet. `dist/probe/speed.mjs` in this worktree measures it (not in Git).
+- The secret scan marks one line in commit `9ab41a42`: an invented message key in `tests/messages.test.ts`, not a credential. That commit was pushed before the result was read. The value is now made at run time.
 - Two clicks at the very same moment. The embedded database has one connection, so this needs step 2 on GitHub. The row lock and a unique key are there for it.
 - The other embedded suites, the build and a page in a browser were not run for this commit.
 - Piece 7's file is still being written. I tested against its unsaved draft of 23 December, about 01:25.
