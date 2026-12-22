@@ -14,6 +14,12 @@
     upload: '<path d="M14 3H9a3 3 0 0 0-3 3v1m0 6v5a3 3 0 0 0 3 3h6l5-5V6a3 3 0 0 0-3-3h-3M20 15.500h-3a2 2 0 0 0-2 2v3M7 13V3m-3 3 3-3 3 3"/>',
     trash: '<path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M6 7l1 11a3 3 0 0 0 3 3h4a3 3 0 0 0 3-3l1-11M10 11v5M14 11v5"/>',
     download: '<path d="M7 18H6.500a4.500 4.500 0 0 1-.600-8.960 6 6 0 0 1 11.700-.2A4.500 4.500 0 0 1 17.500 18H17M12 12v9m-3-3 3 3 3-3"/>',
+    economy: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="2" d="m9 10 3 3 3.500-4"/>',
+    normal: '<rect x="4" y="5" width="16" height="16" rx="4" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="2" d="M8 3v4M16 3v4M7 10h10M10 14v3M13.500 14h2l-1.500 3"/>',
+    fast: '<path d="M13 3 6 12.500h6Z" fill="currentColor" stroke="none" opacity=".4"/><path d="M11 21l7-9.500h-6Z" fill="currentColor" stroke="none"/>',
+    plain: '<path d="M12 3 20 7v10l-8 4-8-4V7Z" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="2" d="m8 11 7-3.500M8 13.500l2-1"/>',
+    gift: '<rect x="4" y="11" width="16" height="10" rx="3" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="2.500" d="M4.500 9.500h15M12 9v12"/><path stroke-width="1.800" d="M12 8C9 8 7.500 7 7.500 5.500S10 3 12 8c2-5 4.500-4 4.500-2.500S15 8 12 8"/>',
+    basic: '<rect x="3.500" y="4" width="17" height="17" rx="5" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="1.800" d="M4 9.500h16M12 4v5.500M10 13.500h4"/>',
   };
 
   const crumbs = () => `<nav class="crumbs" aria-label="${L("مسار الصفحة", "Breadcrumb")}"><ol>${[L("الصفحة الرئيسية", "Home"), L("الموردين", "Suppliers"), L("مصنع تجريبي", "Sample factory"), L("طلب عرض سعر", "Quote request")]
@@ -61,6 +67,9 @@
     });
   };
 
+  // A group of large choices, one chosen. options: [value, picture, title, ...lines].
+  const choices = (name, label, options, chosen) => `<fieldset class="choice-area"><legend class="vf-sr">${label}</legend><div class="choices ${name}">${options.map(([value, picture, title, ...lines]) => `<label class="choice"><input type="radio" class="vf-sr" name="${name}" value="${value}"${value === chosen ? " checked" : ""}><span class="mark"></span><span class="round">${draw(art[picture])}</span><strong>${title}</strong>${lines.map((line, i) => `<span class="${i === lines.length - 1 ? "quiet" : ""}">${line}</span>`).join("")}</label>`).join("")}</div></fieldset>`;
+
   const frames = {
     s016: {
       height: 1382,
@@ -98,6 +107,26 @@
           <div class="field notes"><label class="vf-sr" for="notes">${L("ملاحظات إضافية", "Additional notes")}</label><textarea id="notes" placeholder="${L("اكتب ملاحظاتك هنا ...", "Write your notes here ...")}"></textarea></div>`)}
         ${footer({ back: "s016", next: "s018" })}`;
       },
+    },
+    s018: {
+      height: 1535,
+      // The original's stepper still marks step 2 on this step.
+      render: () => `${stepper(2, 3)}
+        ${card("ship", names[2], L("حدد مدة التسليم المطلوبة وطريقة الشحن ومعلومات إضافية", "Choose the delivery time, the shipping method and any other details"),
+          choices("speed", L("مدة التسليم", "Delivery time"), [
+            ["economy", "economy", L("اقتصادي", "Economy"), L("46 - 60 يوم", "46 - 60 days"), L(`${num("-5%")} تكلفة`, `${num("5%")} lower cost`)],
+            ["normal", "normal", L("عادي", "Standard"), L("31 - 45 يوم", "31 - 45 days"), L("لا توجد تكلفة إضافية", "No extra cost")],
+            ["fast", "fast", L("سريع", "Express"), L("21 - 30 يوم", "21 - 30 days"), L(`${num("+5%")} تكلفة إضافية`, `${num("+5%")} extra cost`)],
+          ], "normal"))}
+        ${card("pack", L("تغليف وتعبئة", "Packaging"), L("اختر نوع التغليف المطلوب لمنتجاتك", "Choose the packaging your products need"),
+          choices("packaging", L("نوع التغليف", "Packaging type"), [
+            ["none", "plain", L("بدون تغليف مخصص", "No custom packaging"), L("بدون تغليف خاص", "No special packaging")],
+            ["custom", "gift", L("تغليف مخصص", "Custom packaging"), L("تصميم تغليف خاص بعلامتك التجارية", "Packaging designed for your brand")],
+            ["basic", "basic", L("تغليف أساسي", "Basic packaging"), L("تغليف قياسي للمصنع", "The factory's standard packaging")],
+          ], "custom"))}
+        ${card("special", L("ملاحظات ومطالب خاصة (اختياري)", "Notes and special requirements (optional)"), L("أي متطلبات خاصة مثل جودة معينة، فحص قبل الشحن، شهادات مطلوبة ... إلخ", "Any special requirement, such as a quality level, checks before shipping or certificates"), `
+          <div class="field notes"><label class="vf-sr" for="requirements">${L("ملاحظات ومطالب خاصة", "Notes and special requirements")}</label><textarea id="requirements" placeholder="${L("اكتب ملاحظاتك هنا ...", "Write your notes here ...")}"></textarea></div>`)}
+        ${footer({ back: "s017" })}`,
     },
   };
 
