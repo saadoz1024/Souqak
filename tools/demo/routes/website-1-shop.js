@@ -528,7 +528,7 @@
     free("main .add-cart, main .buy-now, #added .go");
     const product = current();
     for (const around of all("main, #added .item")) around.dataset.product = product.id;
-    /* The drawn box says USD 910.00 for a product whose page says 849.99. One product, one price. */
+    /* The box says the same price as the product page, for the MacBook too. */
     setText("#added .item-price", priceText(product));
     if (product.id === "macbook") return;
     const name = pick(product.name);
