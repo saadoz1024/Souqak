@@ -1,8 +1,8 @@
 # Backend piece 4: create, edit, unpublish and archive a product
 
-- Status: active. The permission list is finished and pushed. The product part works. Six steps are open, listed under "Next step"
+- Status: paused on 23 December 2026, because only a few sessions may work at once. The permission list is finished. Step 1, the vendor's list, is written, but its database tests and the type check HAVE NOT RUN. Do not join it into `backend/base` before they pass. Steps 2 to 6 are open
 - Owner session: backend builder for piece 4. Reports go to the Backend Vice Head
-- Branch: `backend/product-editing`. It contains `backend/base` at `7557ae04` and `backend/permission-list` at `a00ed522`
+- Branch: `backend/product-editing`. It contains `backend/base` at `88a5486c`. The last commit whose database tests passed is `1734db3e`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -10,7 +10,7 @@
 A store's team member with the right permission can create a draft, edit, publish, unpublish, archive and delete it. Checked on the server and in the database. Functions VEN-017, 018, 020, 049, 050, 060, 061. Screens V054, V055, V057 to V060. The other backend builders copy this piece, so it must be a good example.
 
 ## Done: the permission list
-Branch `backend/permission-list`. `bcd43173` is joined into `backend/base`. `a00ed522` adds Souqak staff, was read by the Vice Head and is being joined.
+Branch `backend/permission-list`. `bcd43173`, and `a00ed522` with Souqak staff, are joined into `backend/base`.
 - `db/migrations/2026-12-23-permissions.sql`: the table `souqak.permissions` with the kinds business, shopper and staff, the table `souqak.staff`, one trigger that refuses unknown names or names of the wrong kind, `souqak.shopper_allowed` and `souqak.staff_allowed`.
 - `lib/membership.ts`: `privateActions`, `shopperActions`, `staffActions` (empty), `shopperPermits`, `staffPermits`.
 - `tests/permissions.mjs`: compares everybody's access before and after all migrations, and the server's lists with the table.
@@ -22,16 +22,39 @@ Branch `backend/permission-list`. `bcd43173` is joined into `backend/base`. `a00
 ## Next step
 The Vice Head fixed this order. Push after each step and send the commit: every step is joined on its own. The product migration has not been applied anywhere, so it may be edited.
 
-### Step 1, first: the vendor's product list (screen V056)
-The first real page of the app waits for it.
-- `listProducts(actor, input)` in `lib/server/products.ts`, permission `vendor.catalog.read`, checked on the server and in the database. A page calls it directly, and `GET` on the route without an id calls it too.
-- Search, filter, pages and counts as V056 shows them, so look at that screen first. Answer: `{ items, total, counts }`. Fixed order, for example last change, then id, so that no product appears twice or is skipped between pages. An upper limit for the page size.
-- The route refuses every search part in the address today. Allow only the names the list knows, and answer 400 for any other.
-- Prove that another store's products are neither listed nor counted.
-- When the names of the call and the fields are fixed, send them to the Frontend Vice Head, who connects the page. Do not wait for an answer.
-- To know: `souqak.products` has no time of the last change. `product_history` has one, but only for changes after this migration.
-- Write the new SQL function without a store argument from the start, see step 2.
-- A function that a list calls for every row must be `plpgsql` (new rule in the shared brief: PostgreSQL plans an SQL function again on every call). `product_view` is an SQL function today.
+### Step 1, first: finish the vendor's product list (screen V056)
+The first real page of the app waits for it. Server, route, SQL and tests are written. Only the 7 unit tests in `tests/products.test.ts` have run, and they pass.
+1. Run `node --test tests/product-management.mjs` (the five new cases start at "the list pages, filters and counts") and the type check, both through the queue. Correct what they show.
+2. Break each rule once on purpose and see a test fail: the store in `WHERE p.merchant_id = store`, the read permission on the server and in the database, `sees_stock`, the order, the limit of 100, archived products left out, the counts of the whole store, the folding of the search text.
+3. Measure the list with about 2,000 products in one store, once with a search word.
+4. Run the other database tests that insert products, because `souqak.products` has the new column `number`.
+5. Push, tell the Vice Head, and send the section "The list: call and fields" to the Frontend Vice Head. It HAS NOT been sent.
+
+### The list: call and fields
+`listProducts(actor, input)` in `lib/server/products.ts`. `actor` is the `Member` from `who.member(headers, store)`. `GET /api/vendor/products/<store>` answers the same as `{ result }`. Permission `vendor.catalog.read`.
+
+| Input, all optional | Values |
+|---|---|
+| `search` | Part of the name in Arabic or English, up to 200 characters. Case, marks, spelling variants and Arabic digits do not matter |
+| `category` | One of the answered `categories` |
+| `status` | `published`, `draft` or `archived`. Without it everything except archived |
+| `stock` | `in` or `out`. The screen's choice "Out of stock" is `stock=out`, its box "In stock only" is `stock=in` |
+| `page`, `size` | From 1, and 1 to 100. Without them 1 and 10 |
+
+An empty field counts as not chosen. A wrong one gives `{ error: "invalid", fields }` with 400.
+
+Answer: `{ items, total, page, size, counts, categories }`
+- `items`: `id`, `number`, `slug`, `status`, `nameAr`, `nameEn`, `category`, `priceMinor`, `originalPriceMinor`, `currency`, `revision`, `stock`. The descriptions come from `readProduct`.
+- `total`: how many match. `counts`: `all`, `published`, `draft`, `archived`, `outOfStock` for the whole store, whatever was searched for. `all` leaves out archived ones.
+- `stock` is null when nobody entered a number, and in every row when the person may not see stock. `counts.outOfStock` is null only in the second case, so the page can hide the column. The filter `stock` then answers `denied`.
+- `number` is the short number of the drawer in V054, "#100001".
+- Publish, hide and delete of several products: one `changeProduct` per product, with the `revision` of its row.
+
+Why it is built this way:
+- Newest product first, by `number`, not by last change: with the latter a product jumps to page 1 when somebody uses its switch.
+- Stock needs the right `inventory.read`, as on the stock screen. Showing it with `vendor.catalog.read` alone would widen access. Piece 14 gives this right to a new owner. Staff added later have no way to receive it yet.
+- Piece 10 replaces only the view `souqak.product_stock` (`product_id`, `on_hand`) when stock is counted per option.
+- `souqak.plain_text(value text)` is the function piece 10 planned under the same name, here in `plpgsql`. Piece 10 must drop its own `CREATE FUNCTION`.
 
 ### Step 2: `product_is_ordered` and the rest of the SQL
 Piece 5 needs the first point.
@@ -39,7 +62,7 @@ Piece 5 needs the first point.
 - Make `souqak.shopper_allowed` and `souqak.staff_allowed` `plpgsql` as well. The row rules of the other pieces call them for every row. They are in `2026-12-23-permissions.sql`, which is already joined, so tell the Vice Head that its checksum changes.
 - The store comes from `current_setting('souqak.merchant_id', true)`. Drop the `owner_id` arguments and both `set_config` calls: `may_change_catalog(permission)`, `create_product(new_id, fields)`, `change_product(target_id, expected, step, fields)`, `read_product(target_id)`, the last one STABLE.
 - Drop the check for open stock holds when deleting. Holds never expire today, so one abandoned basket would block deletion for ever. Checked: stock rows are deleted with the product, holds do not point at the product row, `release_basket_stock` copes with a deleted product, and checkout locks the product row, so an order in progress cannot be missed. Do not update holds here: checkout locks them in the other order, which can deadlock.
-- History uses the names of the API. Compare `product_view` before and after with a FULL JOIN, without `id` and `revision`. Use typed `souqak.products%ROWTYPE` variables, because NEW and OLD cannot be passed directly. Creating goes from null, deleting goes to null. A change outside the view still leaves a line, with empty changes. `read_product` also returns `historyTotal`, because it sends only the newest 100 lines.
+- History uses the names of the API. Compare `product_view` (now `plpgsql`, with `category` and `number`) before and after with a FULL JOIN, without `id` and `revision`. Use typed `souqak.products%ROWTYPE` variables, because NEW and OLD cannot be passed directly. Creating goes from null, deleting goes to null. A change outside the view still leaves a line, with empty changes. `read_product` also returns `historyTotal`, because it sends only the newest 100 lines.
 - A double click on Create: the caller sends `key`, a UUID, and the id is `p-<key>`. On `unique_violation` return the stored product if it is in this store and `product_view(saved) @> fields`, otherwise the outcome `used` (409). This also covers a key whose draft was deleted, because the identity trigger refuses it.
 - Decided: keep the rule that every write needs an active store. The stock and appearance writes have the same rule.
 
@@ -54,7 +77,7 @@ Piece 5 needs the first point.
 Today a first product shows shoppers the store id, because no store name is stored: `souqak.stores` has only `id` and `active`. Look first whether the store settings piece stores a name by now, and use that.
 
 ### Tests that belong to steps 1 to 4
-- Run through the real `createDatabase` on PGlite. Piece 1 has the needed adapter inside `tests/app-database.mjs`. Put one in a new fixture file, so that the others can use it too. `customers` and `prepare` come from `tests/fixtures/app-database.mjs`.
+- Run through the real `createDatabase` on PGlite. Piece 5 has written the needed fixture: `tests/fixtures/embedded-app.mjs` on `backend/orders`. Use it once it is in the base. `customers` and `prepare` come from `tests/fixtures/app-database.mjs`.
 - Read the catalogue through `readPublicSnapshot` without a person, by search and by direct link (VEN-049).
 - Add: an edit of a published product shows at once and stays published; two edits sent together, one wins; the same create twice makes one product; an ordered product keeps its order row after archiving (VEN-050); a draft with an abandoned hold can be deleted; `unknown` after a lost COMMIT; the two new names in the list of `tests/membership.test.ts`.
 - Break each new rule once on purpose and see a test fail.
@@ -111,11 +134,12 @@ None. Nobody has approved a grant, a database change on test, or a release.
 - No pull request, merge to `backend/base` or main, or release. No subagents, workflows or threads.
 
 ## Not tested or not certain
+- Done meanwhile: broken versions of the permission rules. The tests noticed all 36.
 - Two saves at the very same moment. The embedded database has one connection. This needs a case that runs on GitHub's PostgreSQL, and those checks run only for a pull request to main.
 - All native PostgreSQL suites, and everything in a browser.
 - The routes with a real session: `app()` still answers null.
 - The full unit suite and the production build since the merge with `7557ae04`. Both passed before it (459 of 460 unit tests, one old test skipped). On the merged tree the database tests (112 of 112) and the type check passed.
-- Half of the broken versions of the permission rules. The tests noticed all 18 of the first half. The second half was still waiting in the queue when this was written.
+- Step 1: the five new database cases, the type check, broken versions, speed with many products, and the other database tests with the new column `number`. Both jobs were still waiting in the queue when the work was stopped.
 - A new product on the storefront. It has no picture, and `uncategorized` is not in `lib/labels.ts`.
 
 ## To report
@@ -125,5 +149,7 @@ None. Nobody has approved a grant, a database change on test, or a release.
 - The screens have one name and one description box. This needs both languages.
 - Text with a line break is refused, because `lib/catalog.ts` hides such a product from shoppers.
 - Stock can be set only after publishing: the existing stock code refuses drafts.
-- The vendor product list (V056) reads `dashboard.activity`, not the stored products, so a saved draft does not appear there.
+- The vendor page for V056 still reads `dashboard.activity`, not the stored products. It must call `listProducts`.
+- V054 and V056 show an SKU and a picture for every product. Nobody stores an SKU for a product without options, and pictures wait for pieces 7 and 10.
+- `lib/labels.ts` has no name for the category `uncategorized`.
 - The history names people by account id. A screen needs the people piece for the name.
