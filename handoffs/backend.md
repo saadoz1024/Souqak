@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:45 Asia/Amman
+- Updated: 2026-12-23 02:52 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 3, 9, 10, 14.** 1, 4, 5 and 7 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
+3. **At work now: 3, 9, 10, 13, 14 (all five places).** 1, 4, 5 and 7 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -77,7 +77,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 3, 9, 10 and 14 at work, 1, 4, 5 and 7 complete, 2 waits, all others stopped
+## The builders: 3, 9, 10, 13 and 14 at work, 1, 4, 5 and 7 complete, 2 waits, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -159,12 +159,12 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. **Tell 14 and Frontend about `63a598e9`** (pushed, nobody is told yet). 14: joined, go on with step 2; its comment "Also the id of the store" now stands above `sent_steps`, move it. Frontend: staff changes need `version`; the list of applications needs `after` and `afterAt`; new code `last` (409) and `unconfirmed`; staff who only read get a number of documents, not their names.
+1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
 2. **Draft pull request 176** (`backend/two-at-once` `5ed60f84`, same files as `63a598e9`): all four checks green. Stays open only for the native suite of piece 9, then close it.
-3. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows and also corrects `tests/two-at-once-native.mjs`. F9 was already solved by `2026-12-24-sign-in-tidy.sql`: tell it. After the join run `tests/people-lists-native.mjs` through 176, then close 176.
+3. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows and also corrects `tests/two-at-once-native.mjs`. F9 was already solved by `2026-12-24-sign-in-tidy.sql`: told. After the join run `tests/people-lists-native.mjs` through 176, then close 176.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
-6. One of five places is free. Next in the order: 13.
+6. Piece 13 started at 02:52 with part 2 (Sonnet 5.6 Medium). No place is free. Next in the order: 6.
 8. The next place after the release follows the order above.
 9. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 10. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
