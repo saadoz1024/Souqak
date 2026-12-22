@@ -1,46 +1,80 @@
-﻿const english = new URLSearchParams(location.search).get("lang") === "en";
-const language = english ? "en" : "ar";
+// shared:base start
+'use strict';
 
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart, notifications and the account menu are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+// shared:product start
 function local(arabic, englishText) {
   return english ? englishText : arabic;
 }
 
-document.documentElement.lang = language;
-document.documentElement.dir = english ? "ltr" : "rtl";
-document.title = local("المواصفات", "Specifications");
-document.getElementById("page-title").textContent = document.title;
-document.getElementById("fixture-note").textContent = local(
-  "بيانات منتج خيالية",
-  "Fictional product data",
-);
-
-const languageLink = document.getElementById("language");
-languageLink.href = english ? "?lang=ar" : "?lang=en";
-languageLink.lang = english ? "ar" : "en";
-languageLink.dir = english ? "rtl" : "ltr";
-languageLink.textContent = local("English", "العربية");
-
-const sectionNames = [
-  ["حول", "About"],
-  ["المواصفات", "Specifications"],
-  ["المراجعات", "Reviews"],
-  ["تحذيرات", "Warnings"],
-  ["قارن", "Compare"],
-];
-
-const sectionList = document.getElementById("sections");
-for (const [arabic, englishText] of sectionNames) {
-  const item = document.createElement("li");
-  item.textContent = local(arabic, englishText);
-  if (englishText === "Specifications") {
-    item.id = "active-section";
-    item.setAttribute("aria-current", "true");
-  }
-  sectionList.append(item);
+if (english) {
+  for (const node of document.querySelectorAll("[data-en]")) node.textContent = node.dataset.en;
+  for (const node of document.querySelectorAll("main [data-en-label]")) node.setAttribute("aria-label", node.dataset.enLabel);
+  for (const node of document.querySelectorAll("[data-en-placeholder]")) node.placeholder = node.dataset.enPlaceholder;
 }
+// shared:product end
 
-document.getElementById("specifications").setAttribute("aria-labelledby", "active-section");
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
 
+document.title = local("المواصفات", "Specifications");
+
+// Text, digits and repeats follow the original picture.
 const groups = [
   {
     title: ["المنتجات", "Products"],
@@ -48,41 +82,42 @@ const groups = [
       [
         ["اسم المنتج", "Product name"],
         [
-          "حاسوب سدرة المحمول من مدار، بشاشة ١٤ بوصة ومعالج ثماني النواة وذاكرة ١٦ جيجابايت وقرص SSD بسعة ٥١٢ جيجابايت",
-          "Madar Sidra laptop with a 14-inch display, eight-core processor, 16 GB memory and a 512 GB SSD",
+          'ماك بوك إير 13" من أبل بشريحة M4، معالج 10 نواة / معالج رسومي 8 نواة، ذاكرة 16 جيجابايت، SSD بسعة 256 جيجابايت',
+          '13" MacBook Air from Apple with M4 chip, 10-core CPU / 8-core GPU, 16GB memory, 256GB SSD',
         ],
       ],
-      [["العلامة التجارية", "Brand"], ["مدار", "Madar"]],
+      [["العلامة التجارية", "Brand"], ["Apple", "Apple"]],
     ],
   },
   {
     title: ["خصائص المنتجات", "Product properties"],
     facts: [
-      [["السلسلة", "Series"], ["سدرة", "Sidra"]],
-      [["سنة الإصدار", "Release year"], ["٢٠٢٦", "2026"]],
-      [["اللون", "Color"], ["رمادي", "Gray"]],
-      [["لون الشركة المصنعة", "Manufacturer color"], ["رمادي صخري", "Slate gray"]],
+      [["السلسلة", "Series"], ['ماك بوك إير 13" من أبل', '13" MacBook Air from Apple']],
+      [["سنة الإصدار", "Release year"], ["2025", "2025"]],
+      [["اللون", "Color"], ["Silver", "Silver"]],
+      [["لون الشركة المصنعة", "Manufacturer color"], ["Silver", "Silver"]],
       [["لوحة الأرقام", "Numeric keypad"], false],
-      [["حجم الشاشة", "Screen size"], ["١٤ بوصة", "14 inches"]],
-      [["نظام التشغيل", "Operating system"], ["مدار أو إس", "Madar OS"]],
+      [["حجم الشاشة", "Screen size"], ['\u200e13.6 "', '13.6 "']],
+      [["نظام التشغيل", "Operating system"], ["macOS", "macOS"]],
     ],
   },
   {
     title: ["التخزين", "Storage"],
     facts: [
-      [["قارئ بطاقات الذاكرة", "Memory card reader"], true],
+      [["قارئ بطاقات الذاكرة", "Memory card reader"], false],
       [["نوع القرص الصلب", "Drive type"], ["SSD", "SSD"]],
-      [["حجم SSD", "SSD capacity"], ["٥١٢ جيجابايت", "512 GB"]],
+      [["حجم SSD", "SSD capacity"], ["256 جيجابايت/512 جيجابايت", "256GB/512GB"]],
       [["محرك الأقراص البصرية", "Optical drive"], ["لا شيء", "None"]],
     ],
   },
   {
     title: ["الميزات", "Features"],
+    tall: true,
     facts: [
-      [["TPM 2.0", "TPM 2.0"], true],
+      [["TPM \u00a02.0", "TPM 2.0"], false],
       [["لوحة مفاتيح مضاءة", "Backlit keyboard"], true],
       [["التعرف على الوجه", "Facial recognition"], false],
-      [["قارئ بصمات الأصابع", "Fingerprint reader"], true],
+      [["قارئ بصمات الأصابع", "Fingerprint reader"], false],
       [["قابل للتحويل/هجين", "Convertible / hybrid"], false],
     ],
   },
@@ -96,13 +131,15 @@ function renderValue(value) {
   }
 
   const badge = document.createElement("span");
-  badge.className = "badge";
+  badge.className = "answer";
   badge.dataset.value = value ? "yes" : "no";
   badge.textContent = value ? local("نعم", "Yes") : local("لا", "No");
 
-  const icon = document.createElement("span");
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("aria-hidden", "true");
-  icon.textContent = value ? "✓" : "×";
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", value ? "#i-check-dot" : "#i-cross-dot");
+  icon.append(use);
   badge.append(icon);
   return badge;
 }
@@ -126,6 +163,7 @@ for (const [index, group] of groups.entries()) {
     header.append(labelText);
     row.append(header);
     row.insertCell().append(renderValue(value));
+    if (group.tall || typeof value === "boolean") row.className = "tall";
   }
 
   if (index === 0) body.rows[0].className = "product-name";
