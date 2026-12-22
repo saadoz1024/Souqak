@@ -6,6 +6,7 @@ One demo made of all 140 review screens. Sample data only: no requests, no accou
 - `flow.js` finds which frame is open, follows the rules, keeps shared state in `sessionStorage` and draws the Demo guide.
 - `routes/<slice>.js` says what each control does. One owner per file.
 - `walk.mjs` clicks every rule in a real browser.
+- `art.js` and `art/*.json` put the design's pictures, which are kept outside Git, into the grey boxes. See [art/README.md](art/README.md).
 
 `public/demo-app` is built, never committed; `npm run build` builds it before Next does. Start at `/demo-app/index.html` (Arabic) or `/demo-app/en.html`.
 

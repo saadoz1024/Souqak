@@ -1,0 +1,19 @@
+{
+  "vectors": {
+    "setup-v010": {"frame": "V010", "rect": [1026, 205, 96, 102]}
+  },
+  "frames": {
+    "V010": [
+      {"on": ".setup > .ph.art", "art": "setup-v010"},
+      {"on": ".pay > .ph.art", "art": ["p045@V010#1", "p045@V010#0"]}
+    ],
+    "V017": [
+      {"on": ".choice > .ph.art.a0", "art": "p033@V017#2"},
+      {"on": ".choice > .ph.art.a1", "art": "p033@V017#1"},
+      {"on": ".choice > .ph.art.a2", "art": "p033@V017#0"},
+      {"on": ".choice > .ph.art.a3", "art": "p079"},
+      {"on": ".choice > .ph.art.a4", "art": "p082"},
+      {"on": ".choice > .ph.art.a5", "art": "p124"}
+    ]
+  }
+}
