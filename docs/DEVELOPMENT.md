@@ -29,6 +29,11 @@ Status words: planned → active → checked → approved → released → verif
 - A bug fix comes with a test that fails without the fix.
 - End with one list: **tested live**, **tested only in code**, **not tested**.
 
+## Database tests
+- `npm run test:db` applies every migration to an empty embedded database and runs its tests. It works on Windows and Mac after `npm ci`.
+- Tests that need a real PostgreSQL run only when `SOUQAK_PG_BIN` points to a PostgreSQL 17 `bin` folder. GitHub runs them on every pull request.
+- A new database test needs no list: use `tests/<name>.mjs` for the embedded database, or `tests/<name>-native.mjs` for real PostgreSQL.
+
 ## Never
 - Force-push, skip checks, or reset a shared branch.
 - Mix unrelated changes into one commit.
