@@ -2,7 +2,7 @@
 
 - Reviewed commit: `8d603045`. The Backend Vice Head also read the correction up to `25661f75` in full.
 - Method: two independent readers, one for the database part and one for the server part, then one sceptic.
-- State on 23 December 2026, 00:50: both readers are finished. **The sceptic's verdict was still outstanding.** If it exists, it is the sixth result line in `journal.jsonl` in the folder `subagents/workflows/wf_e311394b-4b6` of session `d7e5b0d4-701a-4a83-995d-5b46d489d049`, under the Claude project folder of this worktree.
+- State on 23 December 2026, 00:50: both readers are finished. **The sceptic's verdict was still outstanding.** If it exists, it is the sixth result line in `journal.jsonl` in the folder `subagents/workflows/wf_e311394b-4b6` of session `d7e5b0d4-701a-4a83-995d-5b46d489d049`, under the Claude project folder of this worktree. If the line is missing, the restart stopped the sceptic. Do not repeat this review: the corrected version gets its own, with a sceptic, before its pull request.
 - Nothing was run on PostgreSQL for this review.
 
 ## Result

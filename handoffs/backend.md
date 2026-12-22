@@ -5,7 +5,7 @@
 - Head: thread `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958`
 - Quality Vice Head: thread `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254`
 - Branch and worktree: `coordination/vice-backend`, find it with `git worktree list`. Its commits are local, not pushed.
-- Updated: 2026-12-23 00:58 Asia/Amman
+- Updated: 2026-12-23 00:51 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it.
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list and Saad's open decisions](backend-stocktake-2026-12-22.md), [my detailed briefs for pieces 5 to 9](backend-wave-2-briefs.md). Not needed: [older records](backend-history.md).
 
