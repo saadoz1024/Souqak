@@ -490,9 +490,23 @@
     const state = stored(QUOTE);
     const quotes = kept(demo).quotes || [];
     add(demo, "quotes", {
-      id: String(960001 + quotes.length), trader: state.trader ?? 2, total: amount(document.getElementById("t-total")), ends: state.date ?? "04 / 06 / 2024",
+      id: String(960001 + quotes.length), trader: state.trader ?? 2, total: amount(document.getElementById("t-total")), ends: document.getElementById("date").value.trim(),
       ship: state.ship ?? "15.00", delivery: state.delivery ?? "5", notes: state.notes ?? "", count: 9 + (state.added || []).length,
     });
+  };
+  /* The design's sample date has passed, so a new quote is valid for 30 days. The page keeps it like a typed one. */
+  const freshDate = () => {
+    const field = document.getElementById("date");
+    if (!field || stored(QUOTE).date !== undefined) return;
+    const [year, month, day] = new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-CA").split("-");
+    field.value = `${day} / ${month} / ${year}`;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  /* The typed date as the list writes its dates. What is no date stays as it was typed. */
+  const typedDate = (demo, text) => {
+    const [, day, month, year] = digits(text).match(/^(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})$/) || [];
+    const date = `${year}-${month?.padStart(2, "0")}-${day?.padStart(2, "0")}`;
+    return day && new Date(date).toJSON()?.startsWith(date) ? longDate(demo, date) : text || "-";
   };
   const traderName = (demo, i) => demo.t(`تاجر تجريبي ${i + 1}`, `Sample trader ${i + 1}`);
   const quoteFacts = (demo, quote) => [
@@ -517,7 +531,7 @@
     row.cells[2].textContent = money(demo, quote.total.toLocaleString("en-US"));
     setBadge(demo, row, demo.t("بانتظار الرد", "Awaiting reply"), "k-orange");
     row.cells[4].textContent = longDate(demo, today());
-    row.cells[5].textContent = quote.ends;
+    row.cells[5].replaceChildren(h("bdi", { text: typedDate(demo, quote.ends) }));
     first.parentElement.prepend(row);
   };
 
@@ -1175,9 +1189,13 @@
   };
 
   const arrive = {
-    S005: (demo) => note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
+    S005: (demo) => {
+      freshDate();
+      note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing.");
+    },
     /* One message only: the page's own lines say both "sent" and "not sent". */
     S006: (demo) => {
+      freshDate();
       const quote = (kept(demo).quotes || []).at(-1);
       const own = document.getElementById("done-note");
       if (own) own.hidden = true;
