@@ -178,6 +178,92 @@ test("files in the database", async t => {
     assert.equal(await open(null, main.id), "missing");
   });
 
+  await t.test("pictures of a supplier's published product are not public", async () => {
+    await db.exec(`INSERT INTO souqak.stores (id, active, kind) VALUES ('shop-s',true,'supplier');
+      INSERT INTO souqak.identities (user_id) VALUES ('maker'),('misfit');
+      INSERT INTO souqak.memberships VALUES
+        ('maker','shop-s',true,'{supplier.catalog.read,supplier.catalog.write,supplier.catalog.publish}'),
+        ('misfit','shop-s',true,'{vendor.catalog.read,vendor.catalog.write,vendor.catalog.publish}');
+      INSERT INTO souqak.products VALUES
+        ('bolt','shop-s','bolt',true,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
+    for (const parent of ["bolt", null]) {
+      const { outcome } = await as("misfit", "begin_upload($1,$2,'shop-s','product-picture',$3,1000)",
+        [randomUUID(), randomUUID(), parent], "shop-s");
+      assert.equal(outcome, "denied", "a vendor's rights open no supplier's store");
+    }
+    const [key, click] = [randomUUID(), randomUUID()];
+    await as("maker", "begin_upload($1,$2,'shop-s','product-picture','bolt',1000)", [key, click], "shop-s");
+    const { file } = await as("maker", "finish_upload($1,$2,'shop-s','product-picture','bolt',$3,$4)",
+      [key, click, `f-${randomUUID()}`, picture()], "shop-s");
+    await scan(file.id);
+    const seen = async (name, business) => (await as(name, "open_file($1)", [file.id], business)).outcome;
+    assert.equal(await seen("maker", "shop-s"), "ok");
+    assert.equal(await seen("misfit", "shop-s"), "missing");
+    for (const name of [null, "applicant", "owner"]) {
+      assert.equal(await open(name, file.id), "missing", String(name));
+      assert.deepEqual(await as(name, "product_pictures('bolt')"), [], String(name));
+    }
+    await db.exec("DELETE FROM souqak.products WHERE id='bolt'; DELETE FROM souqak.file_leftovers");
+  });
+
+  await t.test("new pictures need a new approval, and nobody approves pictures they did not see", async () => {
+    await db.exec(`INSERT INTO souqak.products VALUES
+        ('mug','shop-a','mug',true,'a','b','c','d','cat','brand',101,110,4,'store',7);
+      INSERT INTO souqak.identities (user_id) VALUES ('judge');
+      INSERT INTO souqak.staff VALUES ('judge',true,'{staff.listing.review}')`);
+    const turn = on => db.query("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES ($1,'chief')", [on]);
+    const state = async () => {
+      const { rows: [{ published, waiting, revision }] } = await db.query("SELECT * FROM souqak.products WHERE id='mug'");
+      return { is: published ? "published" : waiting ? "waiting" : "draft", revision: String(revision) };
+    };
+    const decide = revision => as("judge", "decide_listing('mug',$1,true,NULL)", [revision]);
+    const files = async () => (await db.query(
+      "SELECT id, revision FROM souqak.files WHERE parent_id='mug' ORDER BY position")).rows;
+    const order = (name, wanted) => as(name, "arrange_files('shop-a','product-picture','mug',$1,$2)",
+      [wanted.map(f => f.id), wanted.map(f => f.revision)]);
+    const changes = {
+      add: name => upload(name, "mug"),
+      async replace(name) {
+        const { file } = await upload(name);
+        const [first] = await files();
+        return as(name, "replace_file($1,$2,$3)", [first.id, first.revision, file.id]);
+      },
+      reorder: async name => order(name, (await files()).toReversed()),
+      async remove(name) {
+        const [first] = await files();
+        return as(name, "delete_file($1,$2)", [first.id, first.revision]);
+      },
+    };
+    for (let n = 0; n < 2; n += 1) assert.equal((await changes.add("owner")).outcome, "ok");
+    assert.equal((await state()).is, "published", "without the switch nothing waits");
+    await turn(true);
+    for (const [step, change] of Object.entries(changes)) {
+      assert.equal((await change("owner")).outcome, "ok", step);
+      const seen = await state();
+      assert.equal(seen.is, "waiting", step);
+      assert.equal((await change("writer")).outcome, "denied", `${step} without the right to publish`);
+      assert.deepEqual(await state(), seen, step);
+
+      // The staff member looks at the product. Then its pictures change, and the decision comes.
+      assert.equal((await change("owner")).outcome, "ok", step);
+      const now = await state();
+      assert.equal(now.is, "waiting", step);
+      assert.deepEqual(await decide(seen.revision), { outcome: "stale", revision: now.revision }, step);
+      assert.deepEqual(await state(), now, step);
+      assert.equal((await decide(now.revision)).outcome, "ok", step);
+      assert.equal((await state()).is, "published", step);
+    }
+    const approved = await state();
+    assert.equal((await order("owner", await files())).outcome, "ok");
+    assert.equal((await upload("owner")).outcome, "ok");
+    assert.deepEqual(await state(), approved, "the same order again and a draft change nothing");
+    await turn(false);
+    assert.equal((await changes.add("owner")).outcome, "ok");
+    assert.deepEqual(await state(), approved, "the switch is off again");
+    await db.exec(`DELETE FROM souqak.products WHERE id='mug'; DELETE FROM souqak.files WHERE parent_id IS NULL;
+      DELETE FROM souqak.file_leftovers`);
+  });
+
   await t.test("arrange, replace and delete keep versions and history", async () => {
     const draft = (await upload("writer")).file;
     assert.equal(await open("owner", draft.id), "missing", "a draft belongs to its uploader");

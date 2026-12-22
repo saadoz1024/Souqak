@@ -37,6 +37,7 @@
 --    For 'add' and 'change' read the record FOR SHARE (so the function is VOLATILE), but never for
 --    'read' and 'public'. Every function that sends or deletes the record locks its row FOR UPDATE
 --    before it touches the files. Otherwise a file could still change after the record was sent.
+--    When a change of the files also writes to the record, use FOR NO KEY UPDATE instead of FOR SHARE.
 -- 2. UPDATE souqak.file_purposes SET gate = 'souqak.<piece>_files',
 --      read_permissions = '{...}', write_permissions = '{...}' WHERE name = '<purpose>';
 --    The server checks the same names. A new kind of upload box is one INSERT into that table.
@@ -174,30 +175,43 @@ REVOKE ALL ON souqak.file_purposes, souqak.files, souqak.file_leftovers, souqak.
 
 -- ---------------------------------------------------------------- Who may
 
--- Pictures of a product: hidden with a draft, public with a published product of an active store.
+-- Pictures of a product: hidden with a draft, public with a published product of a store that sells
+-- to the public. A supplier's products are for traders, so guests and shoppers never see theirs.
 CREATE FUNCTION souqak.product_files(store_id text, parent text, step text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     product souqak.products%ROWTYPE;
 BEGIN
     IF step = 'public' THEN
-        RETURN EXISTS (SELECT FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
-            WHERE p.id = parent AND p.merchant_id = store_id AND p.published AND s.active);
+        RETURN EXISTS (SELECT FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+            WHERE p.id = parent AND p.merchant_id = store_id AND p.published);
     ELSIF step = 'read' THEN
-        RETURN souqak.allowed(store_id, 'vendor.catalog.read');
-    ELSIF NOT souqak.allowed(store_id, 'vendor.catalog.write')
+        RETURN souqak.catalog_allowed(store_id, 'read');
+    ELSIF NOT souqak.catalog_allowed(store_id, 'write')
         -- As for the products themselves: a closed store changes nothing.
         OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store_id AND s.active) THEN
         RETURN false;
     ELSIF parent IS NULL THEN
         RETURN true;
     END IF;
-    -- The lock keeps the product from being published or archived in the middle.
+    -- The lock keeps the product from being published or archived in the middle. pictures_changed()
+    -- may write to it afterwards: with FOR SHARE two uploads at once would wait for each other.
     SELECT * INTO product FROM souqak.products p
-    WHERE p.id = parent AND p.merchant_id = store_id FOR SHARE;
-    -- Changing what shoppers already see is publishing too.
+    WHERE p.id = parent AND p.merchant_id = store_id FOR NO KEY UPDATE;
+    -- Changing what shoppers already see, or what waits for Souqak's approval, is publishing too.
     RETURN FOUND AND product.archived_at IS NULL
-        AND (NOT product.published OR souqak.allowed(store_id, 'vendor.catalog.publish'));
+        AND (NOT (product.published OR product.waiting) OR souqak.catalog_allowed(store_id, 'publish'));
+END
+$$;
+
+-- After any change of the pictures of a record. While Souqak approves products, a published one waits
+-- again, and one that waits already gets a new revision: a decision about the old pictures is stale.
+CREATE FUNCTION souqak.pictures_changed(purpose_name text, parent text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF purpose_name = 'product-picture' AND NOT souqak.review_again(parent) THEN
+        UPDATE souqak.products p SET sent_at = clock_timestamp() WHERE p.id = parent AND p.waiting;
+    END IF;
 END
 $$;
 
@@ -471,7 +485,8 @@ INSERT INTO souqak.file_purposes
     (name, owner_kind, media_types, max_bytes, max_files, max_total_bytes, max_owner_bytes, min_side,
      read_permissions, write_permissions, gate, public) VALUES
     ('product-picture', 'store', '{image/jpeg,image/png}', 10485760, 8, NULL, NULL, 600,
-        '{vendor.catalog.read}', '{vendor.catalog.write}', 'souqak.product_files', true),
+        '{vendor.catalog.read,supplier.catalog.read}', '{vendor.catalog.write,supplier.catalog.write}',
+        'souqak.product_files', true),
     -- What an approved application hands over, and what the store adds later.
     ('store-document', 'store', '{application/pdf,image/jpeg,image/png}', 33554432, NULL, 5368709120, 5368709120, NULL,
         '{business.document.read}', '{business.document.write}', NULL, false),
@@ -583,6 +598,7 @@ BEGIN
     RETURNING * INTO saved;
     IF parent IS NOT NULL THEN
         PERFORM souqak.add_file_line(saved, 'add', jsonb_build_object('name', saved.name, 'bytes', saved.bytes));
+        PERFORM souqak.pictures_changed(saved.purpose, saved.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'file', souqak.file_view(saved));
 END
@@ -657,6 +673,7 @@ BEGIN
         PERFORM souqak.add_file_line(saved, 'replace', jsonb_build_object(
             'name', jsonb_build_object('from', old.name, 'to', saved.name),
             'bytes', jsonb_build_object('from', old.bytes, 'to', saved.bytes)));
+        PERFORM souqak.pictures_changed(saved.purpose, saved.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'file', souqak.file_view(saved));
 END
@@ -673,6 +690,7 @@ BEGIN
     INSERT INTO souqak.file_leftovers VALUES (gone.storage_key, false, clock_timestamp());
     IF gone.parent_id IS NOT NULL THEN
         PERFORM souqak.add_file_line(gone, 'delete', jsonb_build_object('name', gone.name, 'bytes', gone.bytes));
+        PERFORM souqak.pictures_changed(gone.purpose, gone.parent_id);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok');
 END
@@ -718,6 +736,7 @@ BEGIN
             PERFORM souqak.add_file_line(saved, 'move', jsonb_build_object('position',
                 jsonb_build_object('from', old.position, 'to', place)));
         END LOOP;
+        PERFORM souqak.pictures_changed(purpose_name, parent);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'files', souqak.files_of(store_id, purpose_name, parent));
 END
@@ -784,9 +803,9 @@ CREATE FUNCTION souqak.product_pictures(product_slug text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'width', f.width, 'height', f.height)
         ORDER BY f.position, f.id), '[]')
-    FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
+    FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
     CROSS JOIN LATERAL souqak.files_at(p.merchant_id, 'product-picture', p.id) f
-    WHERE p.slug = product_slug AND p.published AND s.active AND f.scan = 'clean'
+    WHERE p.slug = product_slug AND p.published AND f.scan = 'clean'
 $$;
 
 -- What the storage must delete now. Asked again later for anything it does not confirm.
@@ -858,7 +877,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION souqak.next_file_scans(integer), souqak.set_scan_result(uuid,text),
-    souqak.product_files(text,text,text), souqak.acts_for(text), souqak.file_allowed(text,text,text,text),
+    souqak.product_files(text,text,text), souqak.pictures_changed(text,text), souqak.acts_for(text), souqak.file_allowed(text,text,text,text),
     souqak.file_allowed(souqak.files,text), souqak.files_at(text,text,text), souqak.file_view(souqak.files),
     souqak.file_limits(text), souqak.add_file_line(souqak.files,text,jsonb), souqak.lock_membership(),
     souqak.lock_files(text,text,text),
