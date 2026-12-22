@@ -1,11 +1,12 @@
 # Backend piece 9: address book, profile, saved products, favourites, watchlist
 
-- Status: active. The address book with the delivery copy is done and accepted by the Vice Head. The profile has its SQL, but no server
-  code and no test yet. The lists are designed only.
-- Branch and worktree: `backend/people-lists`, with `backend/base` merged in up to 7557ae04. Base has moved on since.
-- Commits: `1c073063` is finished work and can be joined. The commit after it adds the untested profile SQL.
+- Status: handed off, 23 December 2026, 01:30. The Head asked every session to stop. Nothing is wrong with the work, and somebody is called back.
+- Done: the address book with the delivery copy, tested and accepted by the Vice Head. The profile is written, its unit tests pass.
+- Open: **the database test of the profile has never run.** The lists are designed only.
+- Branch and worktree: `backend/people-lists`, with `backend/base` merged in up to 88a5486c.
+- Commits: `1c073063` is finished work and can be joined. `ded5bb8e` adds the profile: join it only after `tests/profile.mjs` has passed.
 - Reports go to the Backend Vice Head, `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
-- Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. It changes during the day, so read it again first. Updated: 23 December 2026.
+- Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. It changes during the day, so read it again first. New from Saad, 01:14: Opus 5.6 Medium, no Ultracode, no workflows, at most 12 sessions at work in all of Souqak.
 
 ## The order
 Functions WEB-021, WEB-040, WEB-052, WEB-059, WEB-062, WEB-079, WEB-085, VEN-029 and the investor's watchlist.
@@ -46,38 +47,36 @@ deleted. The `key` of "add" becomes the id: the same key adds once, with other w
 City is text, because no list of Saudi cities is decided. The building types besides "office" are the builder's choice.
 
 ## Next step
-1. `git fetch origin && git merge origin/backend/base`. It brings Souqak staff and soon `lib/server/route.ts` from piece 2 (`stop`,
-   `readJson`, `send`, `failed`). **Asked by the Vice Head:** put that file in the place of `reply`, `readJson` and the origin checks in
-   `lib/server/own-records.ts`. `createRoute`, `call` and the field checks may stay on top. Answers are `{ result }` or
-   `{ error, fields | revision | field }`. "Saved or not, nobody knows" is called `unconfirmed`.
-2. Write `lib/server/profile.ts`, its routes and tests (below). Push. Tell piece 2 that `rememberEmail` exists, and in which file:
-   `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e`.
+1. Run what has not run: `node --test tests/profile.mjs` (the first call of every profile function in the migration, so expect to repair
+   something) and `npx tsc --noEmit`, both through `slot.sh`, side by side. Then `tests/addresses.mjs` and `tests/permissions.mjs` again,
+   because `own-records.ts` and the migration changed.
+2. `git fetch origin && git merge origin/backend/base`. **Asked by the Vice Head:** when `lib/server/route.ts` is there (piece 2 has it on
+   `origin/backend/sign-in`, commit bb82dca6), put `stop`, `readJson`, `send`, `failed` in the place of `reply`, `readJson` and the origin checks in
+   `lib/server/own-records.ts`. `createRoute`, `call` and the field checks may stay on top. `send` knows no `too_many`: answer that one with
+   `refuse(429, "too_many", { retryAfterMs }, { "Retry-After": ... })`, as `lib/server/account.ts` of piece 2 does. The unit tests then change where
+   the shared file differs: a refusal has a body, broken JSON is `not_json`, a body that is too large is 413.
 3. Write `lib/server/lists.ts`, its SQL, routes and tests (below). Push.
-4. Break checks on purpose, run every suite, update this file, send the last report (under 200 words).
+4. Break checks of the profile and the lists on purpose, run every suite, update this file, send the last report (under 200 words).
 
-## Profile: the SQL is in the migration, the rest is to be written
-SQL functions, all for `sq_shopper`: `read_profile()`, `change_profile(revision, fields)`, `remember_email(address)`,
-`request_phone_code(key, phone, digest, lifetime_ms, sends, window_ms)`, `forget_phone_code(key)`, `confirm_phone(key, digest, tries)`.
-They apply to an empty database. **None of them has been called by a test.**
-
-What `profile.ts` must do:
-- `readProfile`, and `editProfile(shopper, revision, input)` that changes only the given fields. `fullName` (200, empty is `required`),
-  `country` (two capital letters that `Intl.DisplayNames` knows), `language` (`ar`, `en`), `birthDate` (a real day from 1900-01-01 to today
-  in Riyadh, or null). `phone`: null removes it, the same number is fine, another one answers `confirm_first`. `email` is `not_supported`.
-- `requestPhoneCode(shopper, sendSms, key, phone)`: six digits from `randomInt`, digest = SHA-256 of `account:key:code`. Send only when the
-  database answers `send: true`. When sending fails, call `forget_phone_code` and answer `unavailable`. Limits: `limits.contactChangeMs` and
-  `limits.attempts` from `auth.ts` for the code, and `limits.attempts` messages an hour per person and per number.
-- `confirmPhone(shopper, key, code)`: Arabic digits are fine. Answers `expired` or `invalid` on `code`. A repeat after success is `ok`.
-- `sendSms` is a small interface with a **simulated** sender whose name says so. It keeps messages in memory and logs no number or code.
-- `rememberEmail(person: Person, email: string): Promise<unknown>`, agreed with piece 2: it gets the trimmed, lower-case address after every
-  sign-in and after a confirmed change, and must be safe to call every time. The SQL compares the hash and ignores a foreign address.
-- `call` in `own-records.ts` still needs the outcome `wait` (429 with `retryAfterMs`) and the field errors `confirm_first`, `unchanged`, `expired`.
-- Orders, products bought and total payments: a function passed in by pieces 5 and 17. Until then the profile answers null for them.
+## Built: profile
+Files: `lib/server/profile.ts`, `app/api/account/profile/`, `tests/profile.test.ts`, `tests/profile.mjs`, and the SQL in the migration.
+- **For piece 2:** `rememberEmail(person, email)` in `lib/server/profile.ts`, made for the `rememberEmail` parameter of `createAccounts`. It gets the
+  trimmed, lower-case address. The database keeps it only when its hash is the one of this account, and only the owner reads it.
+- `GET /api/account/profile` answers `{ result: { profile, purchases } }`. `profile` = `revision`, `fullName`, `country`, `language`, `birthDate`,
+  `phone`, `email`, `since`, null where nothing is known.
+- `POST /api/account/profile` with `{ revision, profile }` changes only the given fields. An empty `birthDate` or `phone` removes it. A new number
+  answers `phone: confirm_first` and saves nothing. `email` and `photo` are `not_supported`.
+- `POST /api/account/profile/phone` with `{ key, phone }` asks for a code, with `{ key, code }` gives it back. `key` is a new UUID per message.
+  Codes last 5 minutes and 5 tries; 5 messages an hour per person and per number, then 429 `too_many` with `retryAfterMs`.
+- `purchases` is null until pieces 5 and 17 pass a `CountPurchases` function to `createProfile`: `{ orders, products, paidMinor, currency }`.
+- **Changed from the accepted design:** no simulated sender that keeps messages in memory, because nobody could read a code there. The route
+  passes no sender, so asking for a code answers 503 `unavailable` everywhere. To join: `createPhoneCodes(resolve, origin, (phone, code) => ...)`
+  with the mailbox that piece 2 plans, which writes a file on a developer's own computer.
+- Countries are the 249 of ISO 3166-1, exported as `countries` for the form. `Intl.DisplayNames` alone also accepts ZZ, EU and SU.
 - Photo: piece 7 attaches files to a record (`souqak.attach_files`, header of its migration `2026-12-23-shared-files.sql`). When it is in base:
-  add a purpose `profile-picture` for a person, a gate `souqak.profile_files` and the call. Until then a photo is `not_supported`.
-- Routes: `GET` and `POST /api/account/profile`, `POST /api/account/profile/phone`.
-
-The person contract has no session, so a phone code is tied to the `key` that only the asking browser knows, and to the account.
+  add a purpose `profile-picture` for a person, a gate `souqak.profile_files` and the call.
+- The person contract has no session, so a code is tied to the `key` that only the asking browser knows, and to the account.
+- Two accounts may confirm the same number, because nobody signs in with it.
 
 ## Lists: design, accepted, nothing written
 - **Saved products** stay in `souqak.shopper_items.saved`, the same row as the basket line (key: account and slug). Add `saved_at`, set by a
@@ -131,9 +130,12 @@ The samples show Indonesia and dollars. Souqak needs Saudi Arabia, +966 and riya
 | All 14 embedded suites, at `8a4f8ac0` | 125 of 125, none skipped |
 | Type check, at `8a4f8ac0` | clean |
 | Ten checks of the address book broken on purpose | all 10 caught |
-| `node tools/test-db.mjs migrations` | applies all. The pilot list check fails until the Vice Head adds the line |
+| `tests/profile.test.ts` with `tests/addresses.test.ts`, at `ded5bb8e` | 13 of 13 |
+| `node tools/test-db.mjs migrations`, before the staff join | applies all. The pilot list check fails until the Vice Head adds the line |
 
 ## Not tested or not certain
+- **`tests/profile.mjs` is written and has not run once**, so the SQL of the profile is unproven. No check of the profile was broken on purpose.
+- The type check of `ded5bb8e`, and every database suite since `own-records.ts` and the migration changed and the staff join came in.
 - Two people saving at the very same moment. The embedded database has one connection, so the locks need a run on GitHub's PostgreSQL.
 - The routes with a real session, and `npm run build` with the new routes.
 - That a save during an open checkout leaves the stock hold valid.
