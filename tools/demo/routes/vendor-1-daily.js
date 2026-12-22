@@ -95,9 +95,9 @@
   add("V021", "header .store .search", "W031");
   add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"), { widths: [700, 9999] });
 
-  /* The logo goes to the home page. */
-  add("*Vendor", ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong",
-    "W001", { when: inPlace, not: covered });
+  /* The site's logo goes to the home page. A logo or face inside a page or a panel belongs to a store, a person or a bank card. */
+  const logos = ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, p.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong";
+  add("*Vendor", `:is(${logos}):not(main *, dialog *)`, "W001", { when: inPlace, not: covered });
 
   /* ---------- V001-V009 new store ---------- */
 
@@ -354,6 +354,62 @@
 
   /* ---------- V030-V032 suppliers, V036 chats ---------- */
 
+  /* V031, V032 and V036 are drawn for the first supplier of V030, and V030 holds one language at a time. So the others are kept
+     here in both, in the order of its cards: name, place, products, rating, orders. */
+  const SUPPLIERS = [
+    null,
+    ["سوق .كوم", "Souq.com", "مصر", "Egypt", 210, 4.5, 789],
+    ["الأسواق الحرة", "Duty free", "الأردن", "Jordan", 210, 4.2, 963],
+    ["موقع نون", "Noon", "الإمارات", "United Arab Emirates", 567, 4.4, 654],
+    ["أمازون", "Amazon", "الإمارات", "United Arab Emirates", 872, 4.9, 456],
+    ["متجر 6th Street", "6th Street", "عمان", "Oman", 50, 4.1, 147],
+    ["هارفي نيكولز", "Harvey Nichols", "الكويت", "Kuwait", 143, 4.6, 321],
+    ["مكتبة جرير", "Jarir Bookstore", "السعودية", "Saudi Arabia", 320, 4.7, 123],
+    ["موقع سنتر بوينت", "Centrepoint", "السعودية", "Saudi Arabia", 430, 4.3, 852],
+  ];
+  /* Before a person sorts the cards. */
+  enter.V030 = () => document.querySelectorAll("main .cards > .card").forEach((card, at) => { card.dataset.demoSupplier = at; });
+  const openSupplier = {
+    run: (el, demo) => {
+      const card = el.closest(".card");
+      demo.save({ supplier: { at: Number(card.dataset.demoSupplier), cover: card.querySelector(".cover")?.dataset.artKey } });
+    },
+  };
+  const third = ".hero[data-demo-supplier='2']";
+  add("V030", ".card[data-demo-supplier='2'] a[href*='v031']", "V031", { ...openSupplier, see: third });
+  add("V030", ".card a[href*='v031']", "V031", openSupplier);
+  /* The button at the top asks no supplier in particular: the design's own one is shown. */
+  add("V030", ".head a[href*='v032']", "V032", { run: (el, demo) => demo.save({ supplier: null }) });
+  enter.V031 = enter.V032 = enter.V036 = (demo) => {
+    const { at, cover } = demo.read().supplier ?? {};
+    if (!SUPPLIERS[at]) return;
+    const [ar, en, placeAr, placeEn, products, rating, orders] = SUPPLIERS[at];
+    const name = demo.t(ar, en);
+    const crumb = document.querySelector("nav.crumbs li:nth-child(3) > *");
+    if (crumb) crumb.textContent = name;
+    /* The chat names the supplier only in its breadcrumb. */
+    const hero = document.querySelector("main .hero");
+    if (!hero) return;
+    hero.dataset.demoSupplier = at;
+    /* The words stand beside a picture that stays. */
+    const write = (selector, text) => { [...hero.querySelector(selector).childNodes].find((node) => node.nodeType === 3 && node.textContent.trim()).textContent = text; };
+    write("#hero-name", name);
+    write(".place", demo.t(placeAr, placeEn));
+    hero.querySelectorAll(".facts bdi").forEach((figure, i) => { figure.textContent = [products, rating, orders][i]; });
+    hero.querySelector(".heart").setAttribute("aria-label", demo.t(`إضافة إلى المفضلة: ${ar}`, `Add to favourites: ${en}`));
+    /* The same photo as on the card. art.js takes the first entry that fits a box. */
+    if (cover) window.SOUQAK_ART.frames[demo.frame].unshift({ on: ".hero > .hero-pic", art: cover, fit: "cover", keep: true });
+    /* The figures below the name of V031 agree with it. */
+    const figures = document.querySelectorAll("main .kpis bdi");
+    if (figures.length) [figures[1].textContent, figures[2].textContent] = [products, orders];
+    const count = document.querySelector("main .tools .count");
+    if (count) count.textContent = demo.t(`${products} منتج`, `${products} products`);
+  };
+  /* For walk.mjs: the chosen supplier stays the same one between the pages' own links. */
+  const sameSupplier = { native: true, setup: [(demo) => demo.save({ supplier: { at: 2 } })], see: third };
+  add("V031", ".hero a[href*='v032']", "V032", sameSupplier);
+  add("V032", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
+  add("V036", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
   add(["V031", "V032"], "a[href*='v036']", "V036");
   add("V032", "button.btn.main", "V036");
   add("V032", "button.btn.grey", undefined, {
