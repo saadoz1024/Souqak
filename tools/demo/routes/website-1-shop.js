@@ -835,8 +835,8 @@
     linkCards();
   };
 
-  /* Every frame that shows product cards, also the home page behind an open panel. */
-  const CARDS = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W031", "W033", "W034", ...except(PRODUCT, "W027")];
+  /* Every frame that shows product cards. The panels W002 to W010 lie over a home page without any. */
+  const CARDS = ["W001", "W031", "W033", "W034", ...except(PRODUCT, "W027")];
   const word = (...patterns) => patterns;
   const tab = (from, to, name, ar, en) => ({ from: except(from, "W023", "W026", "W027"), setup: [uncover], on: `#tab-${name}`, to, name: `tab ${name} ${ar} ${en}` });
 
