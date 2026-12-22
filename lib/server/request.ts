@@ -1,6 +1,14 @@
-// Who is asking. Every route gets the person from here and from nowhere else. Server only.
-import type { Membership } from "../membership.ts";
-import type { Query } from "./db.ts";
+// Who is asking. Every route and page gets the person from here and from nowhere else. Server only.
+//
+// Settings: SOUQAK_DATABASE_URL opens the routes (see db.ts). SOUQAK_ORIGIN is then needed too: the
+// address people use, such as https://www.example.com. SOUQAK_ADDRESS_HEADER names the one header in
+// which our own proxy writes the caller's network address. Without it tries are limited per account only.
+import { isIP } from "node:net";
+import { privateActions, type Membership } from "../membership.ts";
+import { createPostgresAccountStore } from "./account-store.ts";
+import { createStoredAuth, type StoredAuth } from "./auth.ts";
+import { appDatabase, type Database, type Query } from "./db.ts";
+import { sessionCookie, type SessionCookie } from "./session-cookie.ts";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
 export type Person = Readonly<{
@@ -17,18 +25,151 @@ export type Member = Person & Readonly<{ merchantId: string; memberships: readon
 /** The same person as Souqak staff. `granted` is empty when they are not active staff. */
 export type Staff = Person & Readonly<{ granted: readonly string[] }>;
 
+/** A store the person is an active member of. `active` says whether the store itself is open. */
+export type Business = Readonly<{ id: string; active: boolean; permissions: readonly string[] }>;
+
 /** Each answers null when nobody is signed in. None checks a permission: that is the caller's job. */
 export type Who = Readonly<{
   person(headers: Headers): Promise<Person | null>;
   member(headers: Headers, store: string): Promise<Member | null>;
   staff(headers: Headers): Promise<Staff | null>;
+  /** To offer the choice of store. Empty for a person without one. */
+  businesses(headers: Headers): Promise<readonly Business[] | null>;
 }>;
 
 /** `guest` reads public data only. `origin` comes from the settings, never from a request header. */
 export type App = Readonly<{ who: Who; guest: Query; origin: string }>;
 
+/** What the account routes need besides. */
+export type Accounts = App & Readonly<{
+  cookie: SessionCookie;
+  /** The rules of signing in, for the request with these headers. */
+  authFor(headers: Headers): StoredAuth;
+  /** The caller's network address, or undefined when no setting names its header. */
+  address(headers: Headers): string | undefined;
+  /** Hands the profile the typed address of a person who has just signed in. Never throws. */
+  keepEmail(accountId: string, email: string): Promise<void>;
+}>;
+
+type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
+type Parts = Readonly<{
+  auth: StoredAuth;
+  /** The profile's own function. It accepts an address only when its hash belongs to the person. */
+  rememberEmail?: (person: Person, email: string) => Promise<unknown>;
+}>;
+
+/** Browsers send exactly this text as Origin. Plain http is for this computer only. */
+function checkedOrigin(value = "") {
+  const url = URL.canParse(value) ? new URL(value) : null;
+  const here = url?.protocol === "http:" && /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
+  if (url?.origin !== value || (url.protocol !== "https:" && !here)) {
+    throw new Error("SOUQAK_ORIGIN must be the https address of the app, such as https://www.example.com");
+  }
+  return value;
+}
+
+// A header without exactly one address is a caller we cannot tell apart, so all of them share one limit.
+function networkOf(value: string | null) {
+  const given = value?.trim().replace(/^::ffff:(?=\d+\.)/i, "") ?? "";
+  if (isIP(given) !== 6) return isIP(given) ? given : "unknown";
+  // One customer has a whole /64 of IPv6 addresses, so the first four groups count as one caller.
+  const [left, right] = new URL(`http://[${given.split("%")[0]}]`).hostname.slice(1, -1).split("::")
+    .map(half => half.split(":").filter(Boolean));
+  const groups = right ? [...left!, ...Array(8 - left!.length - right.length).fill("0"), ...right] : left!;
+  return groups.slice(0, 4).join(":");
+}
+
+export function createAccounts(database: Database, settings: Settings, parts: Parts): Accounts {
+  const origin = checkedOrigin(settings.origin);
+  const { addressHeader } = settings;
+  const cookie = sessionCookie(origin);
+  const authFor = () => parts.auth;
+
+  function personOf(accountId: string, businessId?: string): Person {
+    const identity = { personId: accountId, businessId };
+    return {
+      accountId,
+      query: (sql, values) => database.query(identity, sql, values),
+      transaction: work => database.transaction(identity, work),
+    };
+  }
+
+  async function accountOf(headers: Headers) {
+    const session = cookie.read(headers);
+    return session ? (await authFor().resolve(session))?.accountId : undefined;
+  }
+
+  // Read again for every request, so that a withdrawn right stops at once.
+  async function businessesOf(accountId: string): Promise<Business[]> {
+    const { rows } = await database.query({ personId: accountId }, "SELECT * FROM souqak.my_memberships()");
+    return rows.map(row => ({
+      id: String(row.merchant_id),
+      active: row.store_active === true,
+      // During a release the database can already know a newer name. Here it opens nothing yet, and
+      // permits() would refuse the whole membership because of it.
+      permissions: (row.permissions as string[]).filter(name => privateActions.has(name)),
+    }));
+  }
+
+  return {
+    origin,
+    guest: (sql, values) => database.query(null, sql, values),
+    cookie,
+    authFor,
+    address: headers => addressHeader ? networkOf(headers.get(addressHeader)) : undefined,
+    async keepEmail(accountId, email) {
+      try {
+        await parts.rememberEmail?.(personOf(accountId), email);
+      } catch {
+        console.error("The address of a signed-in person could not be kept for the profile");
+      }
+    },
+    who: {
+      async person(headers) {
+        const accountId = await accountOf(headers);
+        return accountId ? personOf(accountId) : null;
+      },
+      async member(headers, store) {
+        const accountId = await accountOf(headers);
+        if (!accountId) return null;
+        const memberships = (await businessesOf(accountId)).filter(({ id }) => id === store)
+          .map(({ permissions }) => ({ userId: accountId, merchantId: store, active: true, permissions }));
+        return { ...personOf(accountId, store), merchantId: store, memberships };
+      },
+      async staff(headers) {
+        const accountId = await accountOf(headers);
+        if (!accountId) return null;
+        const person = personOf(accountId);
+        const { rows } = await person.query("SELECT souqak.my_staff_rights() AS granted");
+        return { ...person, granted: rows[0]!.granted as string[] };
+      },
+      async businesses(headers) {
+        const accountId = await accountOf(headers);
+        return accountId ? businessesOf(accountId) : null;
+      },
+    },
+  };
+}
+
+// One for the whole process, because Next can load this file twice.
+const shared = globalThis as typeof globalThis & { souqakAccounts?: { database: Database; accounts: Accounts } };
+
+/** For the account routes. Null without a database. */
+export async function accounts(): Promise<Accounts | null> {
+  const database = await appDatabase();
+  if (!database) return null;
+  if (shared.souqakAccounts?.database !== database) {
+    const store = createPostgresAccountStore((sql, values) => database.query(null, sql, values));
+    // No mail company is connected yet, so a code cannot leave the app.
+    const noMailbox = () => { throw new Error("No mailbox is connected"); };
+    shared.souqakAccounts = { database, accounts: createAccounts(database,
+      { origin: process.env.SOUQAK_ORIGIN, addressHeader: process.env.SOUQAK_ADDRESS_HEADER },
+      { auth: createStoredAuth(Date.now, noMailbox, store, noMailbox) }) };
+  }
+  return shared.souqakAccounts.accounts;
+}
+
 /** Null without a database. The route then answers 404. */
 export async function app(): Promise<App | null> {
-  // Signing in with stored accounts is not joined yet, so every route stays closed.
-  return null;
+  return accounts();
 }

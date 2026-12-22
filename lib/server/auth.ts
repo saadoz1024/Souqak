@@ -1,5 +1,5 @@
 // Local Node prototype. Keep the inbox capability inside the test harness.
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   createMemoryAccountStore, type AccountStore, type Credentials, type Purpose,
 } from "./account-store.ts";
@@ -50,27 +50,50 @@ export type StoredAuth = {
 
 // Settings are stored beside each hash, so they can be raised for new passwords.
 const scryptSettings = { n: 32768, r: 8, p: 1 };
+type Cost = typeof scryptSettings;
+type Hash = (password: string, salt: Buffer, cost: Cost) => Buffer | Promise<Buffer>;
 
-function derive(password: string, salt: Buffer = randomBytes(16), { n, r, p } = scryptSettings): Credentials {
-  const hash = scryptSync(password, salt, 64, { N: n, r, p, maxmem: 64 * 1024 ** 2 });
-  return { salt, hash, n, r, p };
-}
+const hashBytes = 64;
+const scryptOptions = ({ n, r, p }: Cost) => ({ N: n, r, p, maxmem: 64 * 1024 ** 2 });
 
-function matches(password: string, stored: Credentials) {
-  return timingSafeEqual(derive(password, stored.salt, stored).hash, stored.hash);
-}
+// Stops the whole process for the length of one hash. Only for the in-memory version.
+const hashNow: Hash = (password, salt, cost) =>
+  scryptSync(password, salt, hashBytes, scryptOptions(cost));
+
+// One hash holds 32 MB while it runs. Counted for the whole process, not for each
+// createStoredAuth, so that a flood of sign-ins waits in line instead of filling the memory.
+const hashesAtOnce = 4;
+const line: (() => void)[] = [];
+let hashing = 0;
+
+const hashInTurn: Hash = async (password, salt, cost) => {
+  if (hashing < hashesAtOnce) hashing++;
+  else await new Promise<void>(resolve => { line.push(resolve); });
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(password, salt, hashBytes, scryptOptions(cost),
+        (error, hash) => error ? reject(error) : resolve(hash));
+    });
+  } finally {
+    // The place passes straight to the next in line, so nobody can slip in between.
+    const next = line.shift();
+    if (next) next();
+    else hashing--;
+  }
+};
 
 function digest(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-function normalize(email: string) {
+/** The one form of an address that is hashed and stored. Empty when it is not an address. */
+export function normalizeEmail(email: string) {
   if (typeof email !== "string" || email.length > 254) return "";
   const value = email.trim().toLowerCase();
   return /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value) ? value : "";
 }
 
-function valid(password: string) {
+export function validPassword(password: string) {
   return typeof password === "string" && password.length >= 12 && password.length <= 256
     && password.isWellFormed();
 }
@@ -105,9 +128,30 @@ function drive<T>(steps: Step<T>, next = steps.next()): T | Promise<T> {
   return next.value;
 }
 
+function* derive(hash: Hash, password: string): Step<Credentials> {
+  const salt = randomBytes(16);
+  return { salt, hash: yield* wait(hash(password, salt, scryptSettings)), ...scryptSettings };
+}
+
+function* matches(hash: Hash, password: string, known: Credentials): Step<boolean> {
+  return timingSafeEqual(yield* wait(hash(password, known.salt, known)), known.hash);
+}
+
+// For other account work on the server, such as changing a known password.
+// They wait in the same line as the sign-ins.
+export async function hashPassword(password: string): Promise<Credentials> {
+  return drive(derive(hashInTurn, password));
+}
+
+export async function passwordMatches(password: string, known: Credentials): Promise<boolean> {
+  return drive(matches(hashInTurn, password, known));
+}
+
 function operations(clock: () => number, deliver: Inbox, contactInbox: ContactInbox | undefined,
   store: AccountStore, stored: boolean, background: Background = () => {}) {
-  const dummy = derive(randomBytes(32).toString("hex"));
+  const hash = stored ? hashInTurn : hashNow;
+  // Stands in for an unknown account. No password leads to it, so it needs no hash of its own.
+  const dummy: Credentials = { salt: randomBytes(16), hash: randomBytes(hashBytes), ...scryptSettings };
   let previous = 0;
   let pruned = -Infinity;
 
@@ -172,13 +216,13 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
 
   function* register(email: string, password: string, from?: string): Step<Result> {
     const { at, seen } = yield* now();
-    const recipient = normalize(email);
+    const recipient = normalizeEmail(email);
     const key = digest(recipient);
     const blocked = yield* throttle("register", seen, key, from);
     if (blocked) return blocked;
-    if (!recipient || !valid(password)) return { ok: false };
+    if (!recipient || !validPassword(password)) return { ok: false };
     const existing = yield* wait(store.byEmail(key, seen));
-    const credentials = derive(password);
+    const credentials = yield* derive(hash, password);
     if (!existing) {
       yield* issue(recipient, "confirmation", at + limits.confirmationMs, function* (proof) {
         yield* wait(store.claim(key, randomUUID(), credentials, proof, seen));
@@ -197,14 +241,14 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
 
   function* signIn(email: string, password: string, from?: string): Step<Login> {
     const { at, seen } = yield* now();
-    const recipient = normalize(email);
+    const recipient = normalizeEmail(email);
     const key = digest(recipient);
     const blocked = yield* throttle("signIn", seen, key, from);
     if (blocked) return blocked;
-    if (!valid(password)) return { ok: false };
+    if (!validPassword(password)) return { ok: false };
     const account = yield* wait(store.byEmail(key, seen));
     // Unknown accounts do the same slow work and give the same answer.
-    const correct = matches(password, account?.credentials ?? dummy);
+    const correct = yield* matches(hash, password, account?.credentials ?? dummy);
     if (!account || !account.confirmed || !correct) return { ok: false };
     const session = randomBytes(32).toString("hex");
     const created = yield* wait(
@@ -225,7 +269,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
 
   function* requestRecovery(email: string, from?: string): Step<Result> {
     const { at, seen } = yield* now();
-    const recipient = normalize(email);
+    const recipient = normalizeEmail(email);
     const key = digest(recipient);
     const blocked = yield* throttle("requestRecovery", seen, key, from);
     if (blocked) return blocked;
@@ -243,8 +287,9 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const id = opaque(code) ? yield* wait(store.byCode("recovery", digest(code), seen)) : undefined;
     const blocked = yield* throttle("reset", seen, id, from);
     if (blocked) return blocked;
-    if (!valid(password) || !id) return { ok: false };
-    return { ok: yield* wait(store.reset(digest(code), seen, derive(password))) };
+    if (!validPassword(password) || !id) return { ok: false };
+    const credentials = yield* derive(hash, password);
+    return { ok: yield* wait(store.reset(digest(code), seen, credentials)) };
   }
 
   function* requestContactChange(session: string, currentPassword: string, newEmail: string,
@@ -254,9 +299,9 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     if (!account) return { ok: false };
     const blocked = yield* throttle("requestContactChange", seen, account.id, from);
     if (blocked) return blocked;
-    const recipient = normalize(newEmail);
-    if (!recipient || !valid(currentPassword)) return { ok: false };
-    if (!matches(currentPassword, account.credentials)) return { ok: false };
+    const recipient = normalizeEmail(newEmail);
+    if (!recipient || !validPassword(currentPassword)) return { ok: false };
+    if (!(yield* matches(hash, currentPassword, account.credentials))) return { ok: false };
 
     // Acknowledge only acceptance. Never disclose occupancy or inbox failure.
     const target = digest(recipient);
@@ -305,7 +350,8 @@ export function createAuth(clock: () => number, deliver: Inbox, contactInbox?: C
 }
 
 /**
- * Auth over a given store, such as createPostgresAccountStore. A delivery that
+ * Auth over a given store, such as createPostgresAccountStore. Passwords are hashed beside
+ * the server's other work instead of stopping it. A delivery that
  * returns a promise is not waited for; `background` receives the rest of that work.
  * Without a contact inbox the two contact change operations are absent.
  */
