@@ -6,6 +6,10 @@ import { test } from "node:test";
 import { createActorResolver } from "../lib/server/actor.ts";
 import { createDashboardService } from "../lib/server/dashboard-service.ts";
 import { createDirectoryService } from "../lib/server/directories.ts";
+import { isCommitUnknown } from "../lib/server/db.ts";
+import { createDocumentMetadataRead } from "../lib/server/document-metadata-read.ts";
+import { createDocumentService } from "../lib/server/document-service.ts";
+import { createInventory } from "../lib/server/inventory.ts";
 import { createOwnTeamReader } from "../lib/server/team-repository.ts";
 import { createDatabaseShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { basketListings, changeBasket, clearBasket, readBasket } from "../lib/server/shopper-basket.ts";
@@ -174,7 +178,7 @@ async function business(t) {
     }));
     return { actor, session: person.session, generation: actor.select(person.session, shop) };
   };
-  return { ...app, readTeam, claim, permissions };
+  return Object.assign(app, { readTeam, claim, permissions });
 }
 
 test("team place, dashboard and directory on the app's database", async t => {
@@ -245,5 +249,79 @@ test("team place, dashboard and directory on the app's database", async t => {
     const started = performance.now();
     assert.equal((await dashboard(claim(a, "shop-a"))).tabs[0].items.length, 3002);
     t.diagnostic(`3002 rows: ${Math.round(performance.now() - started)} ms`);
+  });
+});
+
+test("stock and documents on the app's database", async t => {
+  const app = await business(t);
+  const { admin, db, a, b, readTeam, claim, permissions } = app;
+  const stock = who => createInventory(who.actor, db, readTeam);
+  const count = () => admin("SELECT on_hand::int, revision::int FROM inventory.stock WHERE product_id='shop-a-cup'");
+  const mine = claim(a, "shop-a");
+  const read = (who = mine) => stock(who).read(who.session, who.generation, "shop-a-cup");
+  const adjust = (expected, onHand, who = mine) =>
+    stock(who).adjust(who.session, who.generation, "shop-a-cup", expected, onHand);
+
+  await t.test("the right person reads and counts stock, once for one expected revision", async () => {
+    assert.deepEqual(await read(), { onHand: 7, revision: "1" });
+    const twice = await Promise.allSettled([adjust("1", 9), adjust("1", 9)]);
+    assert.deepEqual(twice.map(r => r.value ?? r.reason.message), ["2", "Stale"]);
+    assert.deepEqual(await count(), [{ on_hand: 9, revision: 2 }]);
+  });
+
+  await t.test("another store, a missing entitlement and a withdrawn right change nothing", async () => {
+    const lying = who => createInventory(who.actor, db, async (shop, id) => ({ memberships: [{ userId: id,
+      merchantId: shop, active: true, permissions, membershipVersion: shop + "-v1" }] }));
+    const other = claim(b, "shop-a");
+    await assert.rejects(read(other), /Denied/);
+    await assert.rejects(lying(other).adjust(other.session, other.generation, "shop-a-cup", "2", 1), /Denied/);
+    await admin("DELETE FROM inventory.entitlements WHERE user_id=$1 AND capability='inventory.adjust'", [a.id]);
+    await assert.rejects(adjust("2", 1), /Denied/);
+    assert.equal((await read()).onHand, 9);
+    await admin("UPDATE souqak.memberships SET active=false WHERE user_id=$1", [a.id]);
+    await assert.rejects(read(), /Denied/);
+    await admin("UPDATE souqak.memberships SET active=true WHERE user_id=$1", [a.id]);
+    await admin("INSERT INTO inventory.entitlements VALUES ($1,'shop-a','shop-a-v1','inventory.adjust')", [a.id]);
+    assert.deepEqual(await count(), [{ on_hand: 9, revision: 2 }]);
+  });
+
+  await t.test("a count whose COMMIT gets no answer is unknown, not unavailable", async () => {
+    const lost = createInventory(mine.actor, { transaction: (identity, work, options) => {
+      app.loseNextCommit = !options.readOnly;
+      return db.transaction(identity, work, options);
+    } }, readTeam);
+    await assert.rejects(lost.adjust(mine.session, mine.generation, "shop-a-cup", "2", 3),
+      error => isCommitUnknown(error));
+    assert.deepEqual(await count(), [{ on_hand: 3, revision: 3 }]);
+  });
+
+  await t.test("document details only with both grants, in the own store, while ready", async () => {
+    const grants = ["supplier.order.read", "supplier.document.read"];
+    await admin(`UPDATE souqak.memberships SET permissions = permissions || $2::text[] WHERE user_id=$1`,
+      [a.id, grants]);
+    await admin("INSERT INTO souqak.orders (id, merchant_id, status) VALUES ('o1','shop-a','new')");
+    await admin("INSERT INTO souqak.documents (id, merchant_id, order_id) VALUES ('d1','shop-a','o1')");
+    await admin(`INSERT INTO document_private.metadata (document_id, merchant_id, order_id, media_type, bytes,
+      expires_at, retain_until) VALUES ('d1','shop-a','o1','application/pdf',10,
+      date_trunc('milliseconds', now()) + interval '1 day', date_trunc('milliseconds', now()) + interval '2 days')`);
+    const details = (person, shop) => {
+      const members = [{ userId: person.id, merchantId: shop, active: true,
+        permissions: grants, membershipVersion: shop + "-v1" }];
+      const actor = createActorResolver(app.auth, () => ({ memberships: members, orders: [], products: [], files: [], requests: [] }));
+      const generation = actor.select(person.session, shop);
+      // What the session layer and team claim is generous on purpose. The database decides.
+      const service = createDocumentService(actor, () => members, db, async () => ({ memberships: members }));
+      return createDocumentMetadataRead(service, { enabled: true, isCurrent: () => true })(
+        () => ({ session: person.session, generation }), { kind: "order", id: "o1" }, "d1");
+    };
+    assert.equal(await details(a, "shop-a"), null, "not scanned yet");
+    await admin("UPDATE document_private.metadata SET scan='clean', complete=true");
+    assert.deepEqual(await details(a, "shop-a"), { id: "d1", mediaType: "application/pdf", bytes: 10 });
+    assert.equal(await details(b, "shop-a"), null);
+    await admin("UPDATE souqak.memberships SET permissions = array_remove(permissions, 'supplier.document.read') WHERE user_id=$1",
+      [a.id]);
+    assert.equal(await details(a, "shop-a"), null);
+    await assert.rejects(db.query({ personId: a.id, businessId: "shop-a" },
+      "SELECT scan FROM document_private.metadata"), { code: "42501" });
   });
 });
