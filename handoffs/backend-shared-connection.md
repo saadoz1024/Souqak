@@ -1,6 +1,6 @@
 # Basket contract (for Frontend)
 
-**Status: PLANNED. None of the four functions below exists yet.** What works today: the basket tables, their row rules and `createShopperBasket` for the older sign-in. No migration is needed.
+**Status: WORKS, 23 December. All four functions exist, tested on the embedded database only** (`tests/shared-connection.mjs`). No web address yet: Frontend writes it. No migration.
 
 In `lib/server/shopper-basket.ts`. `person` is `await (await app())?.who.person(request.headers)`; never the old sign-in.
 
@@ -52,7 +52,15 @@ An item that is no longer for sale has `null` names, image and prices and can on
 
 # Backend: the older server files on the one database connection
 
-Branch `backend/shared-connection`, from `backend/base` `88a5486c` with `backend/app-database-connection` `2b3f29d0` merged in. Status 23 December 2026, 01:30: only this plan is done. No code, no migration, and no test or type check has run on this branch, not even on the merge. Stopped at the request of the Head. Reports go to the Backend Vice Head. The shared rules are in `D:/Souqak-Setup/backend/BRIEF.md`.
+Branch `backend/shared-connection`, `backend/base` `ff63e4d7` merged in. Status 23 December: the basket of group 1 works. Next: the other shopper files of group 1. Groups 2 and 3 wait for the Backend Vice Head's word. Reports go to them. Shared rules: `D:/Souqak-Setup/backend/BRIEF.md`.
+
+## Done: basket
+- `lib/server/shopper-basket.ts`: the four functions of the contract above, on the same rules as the older `createShopperBasket`.
+- The reader and the read transaction needed no change: `createDatabaseShopperBasketReader` was already there, and `tests/fixtures/order-draft-reader-v1.ts` relies on the older type.
+- Permission `shopper.basket.own` is checked with `shopperPermits`. The database's side is the row rules on `souqak.shopper_id()`.
+- Room for piece 10: an item is keyed by slug today. A chosen option is a new column and field there.
+- `souqak.review_checkout` and `souqak.place_order` are the checkout. `basket-price-check.ts` and `checkout-review.ts` were not moved: nothing in the app calls them.
+- To join with piece 4 or 5: `souqak.shopper_basket_availability()` ignores stock held for unpaid orders, `checkout_quote` counts it. The basket can say "sufficient" where checkout says less.
 
 ## Goal
 `appDatabase()` serves dashboards, directories, stock, documents, baskets, selections, price check and order reading. Until now these files expect one database login per person.
@@ -83,7 +91,7 @@ Each function keeps its name and place of its parameter. Where it took a login p
 Push after each group.
 
 ## Next step
-Start with group 1: `shopper-read-transaction.ts`. If the source is not a function, return `source.forAccount({ readOnly: true })`.
+The other shopper files of group 1: first see which of them still has a caller in the app. Push after each group.
 
 ## Found while reading, not tested
 - Helper `account-scope.ts`: `db.transaction({ personId, businessId }, work, { readOnly })` on the app's database. On a login per person: BEGIN, setting, work, last word, release. The last word is ROLLBACK for dashboards and directories, COMMIT for stock and documents: the old unit tests assert exactly this order. A failed last word discards the connection.
@@ -100,4 +108,4 @@ Start with group 1: `shopper-read-transaction.ts`. If the source is not a functi
 ## Tests to write and run
 - New `tests/shared-connection.mjs` on PGlite: each service for the right person, another store, a missing permission, a withdrawn right, a double click, an edit conflict, nothing left after a failure, and no right on `cancel_order` and `request_return`.
 - Unit tests for the unknown COMMIT in stock and reservations.
-- Then everything: `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>`. Its `migrations` part should fail until the Vice Head updates `db/pilot/migrations.json`: the list still holds the old digest of `2026-12-22-app-connection.sql`. The new one is in `handoffs/backend-app-database-connection.md`.
+- Then everything: `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>`.
