@@ -1,0 +1,51 @@
+# Souqak clickable demo
+
+One demo made of all 140 review screens. Sample data only: no requests, no accounts, nothing leaves the browser.
+
+- `build.mjs` copies `public/review-gallery` to `public/demo-app`, keeps every link inside the demo and adds one script. The gallery is never edited. A screen fixed in the gallery is in the demo after the next build.
+- `flow.js` finds which frame is open, follows the rules, keeps shared state in `sessionStorage` and draws the Demo guide.
+- `routes/<slice>.js` says what each control does. One owner per file.
+- `walk.mjs` clicks every rule in a real browser.
+
+`public/demo-app` is built, never committed. Start at `/demo-app/index.html` (Arabic) or `/demo-app/en.html`.
+
+## Build and test
+
+```
+node tools/demo/build.mjs <your folder>/demo-app
+PW_ROOT=<folder with playwright> node tools/demo/walk.mjs <your folder> --area=Vendor --lang=ar,en --width=1440,390 --lanes=3
+```
+
+`--frame=W001,W002` tests only those frames: use it while you work. `--area` takes Website, Vendor, Supplier, Factory, Investor. `--inventory=file.json` also writes every visible control of every frame.
+
+## Rules
+
+```js
+SouqakDemo.routes({
+  rules: [
+    { from: "W001", on: "#profile-button", to: "W002" },
+    { from: "*Website", not: ["W008"], on: "button.action", text: [/^Cart/, /^السلة/], to: (el, demo) => (demo.read().basket?.length ? "W036" : "W008") },
+    { from: "W022", on: ".add-basket", run: (el, demo) => demo.save({ basket: ["lamp"] }), to: "W028" },
+    { from: "W016", on: "a.next", to: "W017", native: true },
+  ],
+  open: { W002: ["#profile-button"] },
+  enter: { W036: (demo) => {} },
+});
+```
+
+| Key | Meaning |
+|---|---|
+| `from` | Frame, list of frames, `*Website` for an area, or `*`. `not` leaves frames out. |
+| `on`, `text` | CSS selector, and the exact label or a pattern. Give both languages. Prefer a selector that works in both. |
+| `to` | Frame, or `(element, demo) => frame`. |
+| `run` | Runs first. Return `false` to stay. Without `to` the control only does its own thing. |
+| `back` | Returns to the frame the person came from, else `to`. |
+| `after`, `ok` | Lets the page's own click work first, then goes on when `ok(demo)` is true. |
+| `native` | The page already does this itself. The rule only lets `walk.mjs` test it. |
+| `see` | For `walk.mjs`: a selector that must become visible, for changes inside a page. |
+| `setup` | For `walk.mjs`: selectors or functions to run first, such as opening a menu. |
+| `widths` | For `walk.mjs`: `[min, max]` window width where the control exists. |
+| `when` | The rule only counts when `when(demo)` is true. |
+| `open` | Clicks that show a frame's own state when it is opened directly. |
+
+The first matching rule wins, in file name order and then line order. A control with a rule loses its "unavailable" state and its reason. A control without a rule stays honestly unavailable.

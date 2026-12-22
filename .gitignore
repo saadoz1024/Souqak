@@ -59,3 +59,6 @@ Thumbs.db
 /planning/
 /.planning/
 *.local.md
+
+# Built from public/review-gallery by tools/demo/build.mjs
+/public/demo-app/
