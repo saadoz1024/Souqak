@@ -23,7 +23,7 @@ Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 2. Add support and disputes to the SAME migration, then `lib/server/support.ts`, its routes and tests.
 3. Files: when piece 7 is in the base as `2026-12-23-shared-files.sql`, join it as described below.
 4. Listing review: thin staff routes over piece 4's functions.
-5. Break one check on purpose and see its test fail (not done yet). Ideas: the `own` test in `decide_application`, the line in `open_application`, the right in `change_staff`.
+5. Break checks on purpose. Two are proven: without the `own` test in `decide_application`, and without the line in `open_application`, the right tests fail. Three were prepared but the queue took too long, so they did NOT run: the right in `change_staff` (`beyond`), the staff right in `decide_application`, and `repeated`. Do it in a copy inside the worktree (`.mut/<n>` with `lib`, `db/migrations`, `tests/fixtures` and the test), never in the real file.
 6. Last report, under 200 words.
 
 ## What is built
