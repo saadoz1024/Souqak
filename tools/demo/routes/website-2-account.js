@@ -368,6 +368,21 @@
   /* The bag at the right end of the logo. */
   const SOUQAK = ["logo", "auto 100%", "شعار سوقك", "Souqak logo"];
   const RIGHT = { at: "right center" };
+  /* The stores by the names the shop gives them. A store without a mark of its own gets the plain shop. */
+  const PLAIN = ["w006-store", "contain", "شعار المتجر", "Store logo"];
+  const SELLERS = {
+    apple: [["المتجر الرسمي لأبل", "Official Apple store"], DRAWN_MARKS[0]],
+    microsoft: [["مايكروسوفت الرسمية", "Microsoft official"], DRAWN_MARKS[1]],
+    logitech: [["متجر لوجيتك الرسمي", "Logitech official store"], DRAWN_MARKS[2]],
+    market: [["متجر سوقك", "Souqak Market"], SOUQAK, RIGHT],
+    furniture: [["متجر أثاث السلطان", "Al Sultan Furniture"], PLAIN],
+    bags: [["متجر حقائب زارا", "Zara Bags store"], PLAIN],
+  };
+  const SOLD_BY = { s1: "apple", s2: "apple", s3: "apple", s4: "microsoft", s5: "logitech", macbook: "apple", watchse: "apple", aldo: "bags", dress: "bags", handbag: "bags", gown: "bags" };
+  /* The shop's sample items end with their store: g|Arabic|English|number|store. */
+  const sellerOf = (item) => SELLERS[SOLD_BY[item.id] ?? String(item.id).split("|")[4]] ?? SELLERS.market;
+  const sellersOf = (items) => [...new Set(items.map(sellerOf))];
+  const sellerNames = (items) => sellersOf(items).map(([name]) => word(name)).join(t("، ", ", "));
 
   /* ---------- Addresses, shared by W037, W039, W040 and W050 ---------- */
   const sample =(id, ar, en, streetAr, streetEn, phone) => ({ id, name: { ar, en }, line: { ar: streetAr, en: streetEn }, phone });
@@ -470,11 +485,8 @@
       template.querySelector("h3").removeAttribute("id");
       template.querySelector("input").removeAttribute("aria-labelledby");
       $$(".action-note", template).forEach((note) => note.remove());
-      const [store, ...others] = $$(".stores .store");
-      others.forEach((other) => other.remove());
-      set(store.querySelector("h2"), t("سوقك", "Souqak"));
-      picture(store.querySelector(".store-logo"), SOUQAK, RIGHT);
-      const rows = (removing ? [removing, ...items.filter((item) => item !== removing)] : items).map((item, index) => {
+      const lines = removing ? [removing, ...items.filter((item) => item !== removing)] : items;
+      const rows = new Map(lines.map((item, index) => {
         const line = index === 0 && asking ? asking : template.cloneNode(true);
         line.dataset.id = item.id;
         picture(line.querySelector(".shot"), DRAWN_PICTURES[item.id] ?? pictureOf(item), TILE);
@@ -485,10 +497,26 @@
         line.querySelector(".options")?.remove();
         line.querySelector(".qty").lastChild.textContent = ` ${item.qty || 1}`;
         line.querySelector("input").checked = !item.off;
-        return line;
+        return [item, line];
+      }));
+      /* One box for each store, in the order of the lines. */
+      const box = $(".stores .store");
+      const boxes = sellersOf(lines).map((seller) => {
+        const store = box.cloneNode(true);
+        const [name, ...mark] = seller;
+        const sold = lines.filter((item) => sellerOf(item) === seller);
+        [store, ...$$("[aria-labelledby]", store)].forEach((element) => element.removeAttribute("aria-labelledby"));
+        store.querySelector("h2").removeAttribute("id");
+        set(store.querySelector("h2"), word(name));
+        picture(store.querySelector(".store-logo"), ...mark);
+        store.querySelector("ul").replaceChildren(...sold.map((item) => rows.get(item)));
+        const head = store.querySelector(".store-head input");
+        head.setAttribute("aria-label", word(name));
+        head.checked = sold.some((item) => !item.off);
+        return store;
       });
-      store.querySelector("ul").replaceChildren(...rows);
-      store.querySelector(".store-head input").checked = items.some((item) => !item.off);
+      box.before(...boxes);
+      $$(".stores .store").filter((store) => !boxes.includes(store)).forEach((store) => store.remove());
       badge();
     }
     paintAsked();
@@ -513,7 +541,9 @@
   const dropLine = (line) => {
     materialise();
     drop(line.dataset.id);
+    const store = line.closest(".store");
     line.remove();
+    if (!store.querySelector("li.product")) store.remove();
     badge();
     if (!$(".store li.product")) return demo.go("W037");
     basketSummary();
@@ -1116,8 +1146,8 @@
       const chip = row.querySelector(".chip");
       chip.className = "chip pending";
       set(chip.querySelector("span"), t("انتظار", "Pending"));
-      set(row.querySelector(".shop [data-copy=shop]"), t("سوقك", "Souqak"));
-      picture(row.querySelector(".shop-mark"), SOUQAK, RIGHT);
+      set(row.querySelector(".shop [data-copy=shop]"), sellerNames(order.items));
+      picture(row.querySelector(".shop-mark"), ...sellerOf(order.items[0]).slice(1));
       picture(row.querySelector(".item-picture"), pictureOf(order.items[0]), WHITE);
       set(row.querySelector(".item-name"), order.items.map((item) => `${nameOf(item)} × ${item.qty}`).join("، "));
       set(row.querySelector(".item-total"), `${t("الإجمالي : ", "Total: ")}${money(order.total)}`);
@@ -1236,8 +1266,8 @@
     const count = items.reduce((sum, item) => sum + (item.qty || 1), 0);
     set($("#items-heading"), t(`عناصر الطلب (${count})`, `Order items (${count})`));
     const mark = make("span", "", null, "mark");
-    $("#items-heading + .merchant").replaceChildren(mark, make("span", order ? t("سوقك", "Souqak") : t("متجر أبل الرسمي", "Official Apple Store")), drawing(SEAL, 14));
-    if (order) picture(mark, SOUQAK, RIGHT);
+    $("#items-heading + .merchant").replaceChildren(mark, make("span", order ? sellerNames(order.items) : t("متجر أبل الرسمي", "Official Apple Store")), drawing(SEAL, 14));
+    if (order) picture(mark, ...sellerOf(order.items[0]).slice(1));
     else picture(mark, ["w046-apple", "contain", "شعار أبل", "Apple logo"]);
 
     const rows = $("#summary-heading + dl");
