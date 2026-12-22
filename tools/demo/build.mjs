@@ -119,8 +119,22 @@ writeFileSync(
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
+/* The start pages list every screen, by area, from the manifest. */
+const escape = (text) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
+const areas = [["Website", "الموقع"], ["Vendor", "البائع"], ["Supplier", "المورد"], ["Factory", "المصنع"], ["Investor", "المستثمر"]];
+const screens = (lang) =>
+  areas.map(([area, ar]) => {
+    const items = Object.entries(frames)
+      .filter(([, frame]) => frame.area === area)
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([id, frame]) => {
+        const href = `${frame[lang]}${frame[lang].includes("?") ? "&" : "?"}demo=${id}`;
+        return `<li><a href="${escape(href)}">${id} ${escape(lang === "ar" ? frame.titleAr : frame.title)}</a></li>`;
+      });
+    return `<h3>${lang === "ar" ? ar : area} (${items.length})</h3>\n<ul class="screens">\n${items.join("\n")}\n</ul>`;
+  }).join("\n");
 for (const lang of ["ar", "en"]) {
-  const source = readFileSync(join(here, `start-${lang}.html`), "utf8");
+  const source = readFileSync(join(here, `start-${lang}.html`), "utf8").replace("<!-- screens -->", () => screens(lang));
   writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), source.replace("</head>", () => `${tags}</head>`));
 }
 if (!existsSync(join(out, "fonts-readex"))) throw Error("The Readex font folder is missing");
