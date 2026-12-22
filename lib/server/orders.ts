@@ -49,6 +49,8 @@ export type Order = Amounts & {
   revision: string;
   delivery: string;
   shipTo: ShipTo;
+  /** For the invoice. A store never sees it. */
+  billTo: ShipTo;
   couponCode: string | null;
   payment: {
     provider: "simulated";
@@ -79,7 +81,8 @@ export type StoreOrder = Amounts & {
   receivedAt: string | null;
   revision: string;
   delivery: string;
-  shipTo: ShipTo;
+  /** Without the phone, until the owner decides. */
+  shipTo: Omit<ShipTo, "phone">;
   couponCode: string | null;
   paymentMethod: PaymentMethod;
   currency: "SAR";
@@ -97,10 +100,10 @@ export type Refusal = {
   /**
    * changed: not what the person saw, `review` holds what it is now.
    * open: an earlier order still waits for its payment, it is in `order`.
-   * uncertain: saved or not, nobody knows. Read the order or the attempt again. Never pay twice,
+   * unconfirmed: saved or not, nobody knows. Read the order or the attempt again. Never pay twice,
    * and never show it as done.
    */
-  code: "denied" | "missing" | "invalid" | "empty" | "changed" | "open" | "conflict" | "unavailable" | "uncertain";
+  code: "denied" | "missing" | "invalid" | "empty" | "changed" | "open" | "conflict" | "unavailable" | "unconfirmed";
   errors?: Errors;
   order?: Order;
   review?: Review;
@@ -109,7 +112,7 @@ export type Answer<T> = { ok: true; value: T } | Refusal;
 
 const statuses: Record<Refusal["code"], number> = {
   denied: 403, missing: 404, invalid: 400, empty: 409, changed: 409, open: 409, conflict: 409,
-  unavailable: 503, uncertain: 503,
+  unavailable: 503, unconfirmed: 503,
 };
 const partStatuses: ReadonlySet<unknown> = new Set(["new", "accepted", "shipped", "completed", "cancelled"]);
 
@@ -125,7 +128,7 @@ export async function ask<T>(query: Query, sql: string, values: unknown[], name:
   } catch (error) {
     // Only the code: the message of a database error can quote what the person typed.
     console.error("Order request failed", (error as { code?: unknown } | null)?.code ?? "no code");
-    return refuse(isCommitUnknown(error) ? "uncertain" : "unavailable");
+    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
   const { outcome, ...rest } = answer ?? {};
   if (outcome === "ok") return { ok: true, value: rest[name] as T };

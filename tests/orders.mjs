@@ -2,15 +2,25 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { isCommitUnknown } from "../lib/server/db.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
-const shipTo = { name: "Test Person", phone: "+966500000000", city: "Riyadh", street: "Example street 1" };
-const choice = { delivery: "express", method: "card", shipTo };
+const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
+  building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
 
 test("orders", async t => {
   const app = await embeddedApp(t);
   const { admin, db, auth, a, b } = app;
+  const newAddress = async (person, fields) => {
+    const id = randomUUID();
+    const { rows } = await db.query({ personId: person.id },
+      "SELECT souqak.add_address($1,$2::jsonb,false,20) AS answer", [id, JSON.stringify(fields)]);
+    assert.equal(rows[0].answer.outcome, "ok");
+    return { id, revision: "1" };
+  };
+  const address = await newAddress(a, home);
+  const choice = { delivery: "express", method: "card", address };
   const one = async (sql, values) => (await admin(sql, values))[0];
   const ask = async (person, sql, values, businessId) =>
     (await db.query({ personId: person.id, businessId }, sql, values)).rows[0].answer;
@@ -58,7 +68,7 @@ test("orders", async t => {
     assert.deepEqual([quote.itemsMinor, quote.savingsMinor, quote.discountMinor, quote.shippingMinor,
       quote.taxMinor, quote.totalMinor], [303, 27, 0, 1198, 0, 1501]);
     assert.deepEqual(quote.deliveries.map(d => [d.service, d.shippingMinor]),
-      [["standard", 0], ["express", 1198], ["sameday", quote.deliveries[2].shippingMinor]]);
+      [["standard", 0], ["express", 1198], ["same-day", quote.deliveries[2].shippingMinor]]);
     assert.deepEqual(await counts(), before, "a review saves nothing");
 
     const placed = await place(a, randomUUID(), quote.review);
@@ -66,6 +76,7 @@ test("orders", async t => {
     const { order: made } = placed;
     assert.match(made.number, /^#ORD-\d{6}-[0-9A-HJKMNP-TV-Z]{8}$/);
     assert.equal(made.status, "awaiting_payment");
+    assert.deepEqual([made.shipTo, made.billTo], [{ ...home, name: "Test Person" }, { ...home, name: "Test Person" }]);
     assert.deepEqual(made.payment, { provider: "simulated", method: "card", status: "processing" });
     assert.deepEqual(made.stores.map(s => [s.merchantId, s.status, s.itemsMinor, s.shippingMinor, s.totalMinor,
       s.lines.map(l => [l.line, l.slug, l.quantity, l.unitPriceMinor])]), [
@@ -150,7 +161,7 @@ test("orders", async t => {
     assert.deepEqual(await pay(b, id, "succeeded"), { outcome: "missing" });
     assert.deepEqual(await pay(b, "ord-261224-00000000", "succeeded"), { outcome: "missing" });
     for (const sql of ["SELECT souqak.review_checkout('{}') AS answer",
-      "SELECT souqak.place_order(gen_random_uuid(),'x','{\"shipTo\":{\"name\":\"x\",\"phone\":\"x\"}}') AS answer",
+      "SELECT souqak.place_order(gen_random_uuid(),'x','{}') AS answer",
       `SELECT souqak.settle_simulated_payment('${id}','succeeded') AS answer`])
       assert.deepEqual((await db.query(null, sql)).rows[0].answer, { outcome: "denied" }, "nobody signed in");
     assert.deepEqual([await stock(), await counts()], before);
@@ -210,6 +221,198 @@ test("orders", async t => {
     const { order: seen } = await pay(a, id, "succeeded");
     assert.deepEqual([seen.status, seen.stores.map(s => [s.status, s.receivedAt !== null])],
       ["completed", [["cancelled", false], ["completed", true]]]);
+  });
+
+  // Every case below starts from an empty basket, no unpaid order and seven pieces of each cup.
+  async function fresh() {
+    for (const { id } of await admin("SELECT id FROM souqak.shopper_orders WHERE status='awaiting_payment' AND account_id=$1", [a.id]))
+      await pay(a, id, "abandoned");
+    await restock();
+    await fill();
+  }
+  const list = (person, status = null, page = 1, size = 10) =>
+    ask(person, "SELECT souqak.list_orders($1,$2,$3) AS answer", [status, page, size]);
+  const read = (person, id) => ask(person, "SELECT souqak.read_order($1) AS answer", [id]);
+  const attempt = (person, key) => ask(person, "SELECT souqak.read_attempt($1) AS answer", [key]);
+
+  await t.test("the address is a copy, and one that changed or belongs to somebody else stops the order", async () => {
+    await fresh();
+    const office = await newAddress(a, { ...home, firstName: "Office", city: "Jeddah", region: "makkah" });
+    const wanted = { ...choice, address: office, billing: address };
+    const key = randomUUID();
+    const { review: { review: seen } } = await review(a, wanted);
+    const placed = await place(a, key, seen, wanted);
+    assert.deepEqual([placed.order.shipTo.name, placed.order.shipTo.city, placed.order.billTo.name],
+      ["Office Person", "Jeddah", "Test Person"]);
+    const change = (action, revision, fields) => ask(a, "SELECT souqak.change_address($1,$2,$3,$4::jsonb,NULL) AS answer",
+      [office.id, revision, action, fields && JSON.stringify(fields)]);
+    assert.equal((await change("edit", 1, { ...home, city: "Abha" })).outcome, "ok");
+    assert.deepEqual(await place(a, key, seen, wanted), placed, "the same key finds its order after the edit");
+    assert.equal((await pay(a, placed.order.id, "abandoned")).order.shipTo.city, "Jeddah");
+    const before = await counts();
+    const stale = { outcome: "stale", field: "address", revision: "2" };
+    assert.deepEqual([await review(a, wanted), await place(a, randomUUID(), seen, wanted)], [stale, stale]);
+    assert.equal((await change("delete", 2)).outcome, "ok");
+    const theirs = { ...choice, address: await newAddress(b, home) };
+    for (const [other, field] of [[wanted, "address"], [theirs, "address"], [{ ...choice, billing: theirs.address }, "billing"],
+      [{ delivery: "express", method: "card", shipTo: home }, "address"]])
+      assert.deepEqual(await place(a, randomUUID(), seen, other), { outcome: "missing", field });
+    assert.deepEqual(await counts(), before);
+    assert.equal((await review(a, { delivery: "express" })).outcome, "ok", "prices can be seen before an address is chosen");
+  });
+
+  await t.test("a shopper reads only the own orders, by number, by attempt and in the list", async () => {
+    await fresh();
+    const key = randomUUID();
+    const made = (await place(a, key, (await review(a)).review.review)).order;
+    assert.deepEqual([(await read(a, made.id)).order, (await attempt(a, key)).order], [made, made]);
+    const missing = { outcome: "missing" };
+    assert.deepEqual([await read(b, made.id), await attempt(b, key), await read(b, "ord-261224-00000000"),
+      await attempt(a, randomUUID())], [missing, missing, missing, missing]);
+    const mine = (await list(a, null, 1, 50)).page;
+    assert.deepEqual(mine.orders[0], made);
+    assert.equal(mine.total, mine.orders.length);
+    assert.deepEqual(mine.orders.map(o => o.placedAt), mine.orders.map(o => o.placedAt).sort().reverse(), "newest first");
+    assert.ok(mine.orders.every(o => !["payment_failed", "abandoned", "expired"].includes(o.status)));
+    assert.deepEqual((await list(b)).page, { page: 1, size: 10, total: 0, orders: [] });
+    const second = (await list(a, null, 2, 1)).page;
+    assert.deepEqual([second.total, second.orders], [mine.total, [mine.orders[1]]]);
+    const completed = (await list(a, "completed")).page;
+    assert.ok(completed.total > 0 && completed.total < mine.total);
+    assert.ok(completed.orders.every(o => o.status === "completed"));
+
+    await admin("UPDATE souqak.shopper_orders SET held_until=now()-interval '1 second' WHERE id=$1", [made.id]);
+    assert.equal((await read(a, made.id)).order.status, "expired", "also before the clean-up");
+    assert.equal((await list(a)).page.total, mine.total - 1);
+    for (const sql of [`souqak.read_order('${made.id}')`, `souqak.read_attempt('${key}')`, "souqak.list_orders(NULL,1,10)"])
+      assert.deepEqual((await db.query(null, `SELECT ${sql} AS answer`)).rows[0].answer, { outcome: "denied" }, sql);
+  });
+
+  await t.test("a store sees its own paid part and no sign of another store", async () => {
+    await fresh();
+    const { id } = await order();
+    const partOf = (person, store) => ask(person, "SELECT souqak.read_store_order($1) AS answer", [id], store);
+    const parts = (person, store, status = null, size = 50) =>
+      ask(person, "SELECT souqak.list_store_orders($1,1,$2) AS answer", [status, size], store);
+    for (const answer of [await partOf(a, "shop-a"), await parts(a, "shop-a")])
+      assert.deepEqual(answer, { outcome: "denied" }, "a member without the permission");
+    await admin("UPDATE souqak.memberships SET permissions=permissions || ARRAY['vendor.order.read']");
+    assert.deepEqual(await partOf(b, "shop-b"), { outcome: "missing" }, "nobody paid yet");
+    const before = (await parts(b, "shop-b")).page.total;
+    await pay(a, id, "succeeded");
+
+    const { order: part } = await partOf(b, "shop-b");
+    assert.deepEqual([part.id, part.status, part.itemsMinor, part.shippingMinor, part.totalMinor, part.shipTo.name],
+      [id, "new", 101, 599, 700, "Test Person"]);
+    assert.deepEqual(part.lines.map(l => [l.line, l.slug]), [[1, "shop-b-cup"]]);
+    const { phone: _, ...withoutPhone } = home;
+    const said = JSON.stringify([part, await parts(b, "shop-b")]);
+    for (const secret of ["shop-a", "billTo", "accountId", a.id, "1501", "phone", home.phone, home.phone.slice(-9)])
+      assert.ok(!said.includes(secret), secret);
+    assert.deepEqual(part.shipTo, { ...withoutPhone, name: "Test Person" }, "the parcel still finds its way");
+    assert.equal((await read(a, id)).order.shipTo.phone, home.phone, "the shopper sees the whole address");
+    const all = (await parts(b, "shop-b")).page;
+    assert.deepEqual([all.total, all.orders[0]], [before + 1, part]);
+    assert.ok((await parts(b, "shop-b", "completed")).page.orders.every(o => o.status === "completed"));
+    assert.equal((await parts(b, "shop-b", null, 1)).page.orders.length, 1);
+    assert.deepEqual([await partOf(a, "shop-b"), await parts(a, "shop-b"), await partOf(b, null)],
+      [{ outcome: "denied" }, { outcome: "denied" }, { outcome: "denied" }], "not a member there");
+    await admin("UPDATE souqak.memberships SET permissions=array_remove(permissions,'vendor.order.read')");
+  });
+
+  await t.test("when the answer to the COMMIT is lost, the order and the payment are found again and made once", async () => {
+    await fresh();
+    const key = randomUUID();
+    const { review: { review: seen } } = await review(a);
+    const before = await counts();
+    app.loseNextCommit = true;
+    await assert.rejects(place(a, key, seen), isCommitUnknown);
+    const { order: found } = await attempt(a, key);
+    assert.equal(found.status, "awaiting_payment");
+    assert.deepEqual((await place(a, key, seen)).order, found);
+    const after = await counts();
+    assert.deepEqual([after.orders - before.orders, after.payments - before.payments, after.holds - before.holds], [1, 1, 2]);
+    const full = await stock();
+    app.loseNextCommit = true;
+    await assert.rejects(pay(a, found.id, "succeeded"), isCommitUnknown);
+    assert.equal((await read(a, found.id)).order.payment.status, "succeeded");
+    assert.equal((await pay(a, found.id, "succeeded")).outcome, "ok");
+    assert.deepEqual(await stock(), { "shop-a": [full["shop-a"][0] - 2, 0, 0], "shop-b": [full["shop-b"][0] - 1, 0, 0] });
+  });
+
+  await t.test("a coupon is used once by an order, given back when nobody pays, and untouched by a review", async () => {
+    await fresh();
+    // Stands in for the coupon piece, with the agreed names and answers. 10 halalas off the first line.
+    await admin(`CREATE TABLE souqak.test_uses (order_id text PRIMARY KEY, code text, lines jsonb)`);
+    await admin(`CREATE FUNCTION souqak.use_coupon(order_id text, code text, lines jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+      BEGIN
+        IF code <> 'TEN' THEN RETURN '{"outcome":"unknown"}'; END IF;
+        INSERT INTO souqak.test_uses VALUES (order_id, code, lines);
+        RETURN jsonb_build_object('outcome','ok','discountMinor',10,'currency','SAR',
+          'lines',(SELECT jsonb_agg(jsonb_build_object('line',l->>'line','discountMinor',CASE WHEN l->>'line'='1' THEN 10 ELSE 0 END))
+            FROM jsonb_array_elements(lines) l),
+          'coupons','[{"id":"c1","merchantId":"shop-a","code":"TEN","kind":"amount","value":10,"discountMinor":10}]'::jsonb);
+      END $$`);
+    await admin(`CREATE FUNCTION souqak.release_coupon(order_id text) RETURNS void LANGUAGE sql SECURITY DEFINER AS
+      'DELETE FROM souqak.test_uses u WHERE u.order_id = $1'`);
+    const uses = () => admin("SELECT order_id, lines FROM souqak.test_uses");
+    const coupon = { ...choice, coupon: "TEN" };
+    const { review: quote } = await review(a, coupon);
+    assert.deepEqual([quote.coupon.outcome, quote.discountMinor, quote.totalMinor], ["ok", 10, 1491]);
+    assert.deepEqual(await uses(), []);
+    for (const result of ["failed", "abandoned"]) {
+      const made = await order(a, coupon);
+      assert.deepEqual(await uses(), [{ order_id: made.id, lines: [
+        { line: "1", productId: "shop-a-cup", amountMinor: 202 }, { line: "2", productId: "shop-b-cup", amountMinor: 101 }] }]);
+      assert.deepEqual([made.couponCode, made.discountMinor, made.stores.map(s => [s.discountMinor, s.totalMinor])],
+        ["TEN", 10, [[10, 791], [0, 700]]]);
+      await pay(a, made.id, result);
+      assert.deepEqual(await uses(), [], result);
+    }
+    const late = await order(a, coupon);
+    await admin("UPDATE souqak.shopper_orders SET held_until=now()-interval '1 second' WHERE id=$1", [late.id]);
+    await ask(b, "SELECT souqak.expire_unpaid_orders(20) AS answer");
+    assert.deepEqual(await uses(), [], "expired");
+    const wrong = { ...choice, coupon: "NONE" };
+    assert.deepEqual([(await review(a, wrong)).review.coupon, (await review(a, wrong)).review.review], [{ outcome: "unknown" }, null]);
+    assert.equal((await place(a, randomUUID(), "0".repeat(64), wrong)).outcome, "changed");
+    const kept = await order(a, coupon);
+    await pay(a, kept.id, "succeeded");
+    assert.deepEqual((await uses()).map(u => u.order_id), [kept.id]);
+  });
+
+  await t.test("tax is added, and a charge that is missing is never free", async () => {
+    await fresh();
+    await admin("UPDATE souqak.order_settings SET tax_basis_points=1500");
+    // 15 percent of 801 and of 700, rounded for each store.
+    const { taxMinor, totalMinor } = await order();
+    assert.deepEqual([taxMinor, totalMinor], [225, 1726]);
+    await admin("UPDATE souqak.order_settings SET tax_basis_points=0");
+    await fresh();
+    await admin("UPDATE souqak.delivery_services SET order_before='00:00' WHERE name='same-day'");
+    const sameDay = { ...choice, delivery: "same-day" };
+    const { review: late } = await review(a, sameDay);
+    assert.deepEqual([late.review, late.shippingMinor, late.taxMinor, late.totalMinor, late.deliveries[2].shippingMinor],
+      [null, null, null, null, null]);
+    assert.equal((await place(a, randomUUID(), "0".repeat(64), sameDay)).outcome, "changed");
+    await admin("UPDATE souqak.delivery_services SET order_before=NULL WHERE name='same-day'");
+    const { review: early } = await review(a, sameDay);
+    assert.deepEqual([early.shippingMinor, early.totalMinor], [2598, 2901]);
+    assert.match(early.review, /^[0-9a-f]{64}$/);
+    await admin("UPDATE souqak.delivery_services SET order_before='12:00' WHERE name='same-day'");
+  });
+
+  await t.test("what changes in the basket during the payment stays there", async () => {
+    await fresh();
+    const { id } = await order();
+    await put(a, "shop-a-cup", 5);
+    const { revision, items } = await basket.read(a.session);
+    const cup = items.find(i => i.slug === "shop-b-cup");
+    await basket.write(a.session, revision, { type: "save", slug: cup.slug, saved: true,
+      selection: await basket.select(a.session, cup.slug) });
+    await pay(a, id, "succeeded");
+    assert.deepEqual((await basket.read(a.session)).items.map(i => [i.slug, i.quantity, i.saved]).sort(),
+      [["shop-a-cup", 3, false], ["shop-b-cup", null, true]]);
   });
 
   await t.test("an ordered product counts as ordered", async () => {

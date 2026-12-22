@@ -1,48 +1,83 @@
 # Backend piece 5: one order record, place an order, simulated payment
 
-- Status: paused on 23 December 2026, 01:29 Amman, on the Head's order. Not complete. Tables, checkout, simulated payment and reading are written in SQL. Server code and routes are written, their tests are not.
-- Branch: `backend/orders`, with `backend/base` 88a5486c merged. Reports go to the Backend Vice Head (thread named in the brief). Updated: 23 December 2026.
-- Permission or product code from other pieces is not edited here, only `lib/membership.ts` (three names).
+- Status: active, 23 December 2026. **The migration and its functions are proven and can be joined.** The server part follows.
+- Branch: `backend/orders`, with `backend/base` e12303c7 merged. Reports go to the Backend Vice Head (thread named in the brief).
+- Migration: `db/migrations/2026-12-24-orders.sql`, SHA-256 with LF line ends `fe76f00ba8119a06b945ce6e6cccac1803f913413317ad3567c7a6824b0d91a9`.
 
-## Where it stands
-| Part | State |
+## What pieces 11, 15, 16 and 17 may use
+Everything is in schema `souqak`. The app login has no right on the tables or on the functions of the second table. Use them
+inside your own `SECURITY DEFINER` functions, in a migration `2026-12-25-...`, after your own permission check.
+
+| Table | What it holds |
 |---|---|
-| `db/migrations/2026-12-24-orders.sql` | Written. The head of the file says how other pieces join |
-| `tests/orders.mjs`, `tests/fixtures/embedded-app.mjs` | Main path tested. The fixture runs the real `db.ts` on PGlite, and `app.loseNextCommit = true` loses one COMMIT answer |
-| `lib/server/orders.ts`, `checkout-submission.ts`, `simulated-payment.ts`, five routes in `app/api/shopper` | Written. NOT run by any test yet |
-| `souqak.read_order`, `read_attempt`, `list_orders`, `read_store_order`, `list_store_orders` | Written. NOT called by any test yet |
-| Coupon calls | Written against the agreed contract. NOT tested: needs a stand-in `souqak.use_coupon(order_id text, code text, lines jsonb)` and `souqak.release_coupon(order_id text)` in the test |
+| `shopper_orders` | One row per order: `id`, `account_id`, `status`, `delivery`, `ship_to`, `bill_to`, amounts, `placed_at`, `paid_at`, `revision` |
+| `shopper_order_stores` | One part per store, key (`order_id`, `merchant_id`): `status`, `coupon_code`, amounts, `expected_on`, `received_at`, `placed_at`, `revision` |
+| `shopper_order_lines` | Key (`order_id`, `merchant_id`, `line`), numbered from 1 in each store: `product_id`, names, option (empty until piece 10), `quantity`, `unit_price_minor`, `original_price_minor`, `discount_minor` of the whole line |
+| `shopper_order_payments` | One row per order: `provider` simulated, `method`, `amount_minor`, `status`, `started_at`, `ended_at` |
+| `shopper_order_history` | Who, when, which status, which store. Triggers write it: never insert here yourself |
 
-## Checked
+Amounts are whole halalas (`items_minor`, `savings_minor`, `discount_minor`, `shipping_minor`, `tax_minor`, `total_minor`), currency SAR.
+`total = items - discount + shipping + tax`. Savings are information and are not taken off again.
+
+| Function | Answer | For |
+|---|---|---|
+| `store_order_view(order_id text, merchant_id text)` | jsonb of that part, or NULL when it is missing or unpaid. No phone, no billing address | every answer to a store |
+| `order_view(order_id text)` | jsonb of the whole order | the shopper who owns it only. Check `account_id = request_user()` first |
+| `order_part_may_move(was text, becomes text)` | boolean | 11 and 15 may replace the body |
+| `delivery_quote(store text, service text, address jsonb)` | one row `price_minor bigint, expected_on date`, or no row: not deliverable, and then nobody can order | 11 replaces the body. `address` is `ship_to`, or NULL before one is chosen |
+| `order_store_name(store text)` | one row `name_ar, name_en` | 19b replaces the body |
+| `product_is_ordered(product_id text)` | boolean | piece 4 |
+
+**States of a part:** `unpaid` → `new` → `accepted` → `shipped` → `completed`. `new` and `accepted` may also become `cancelled`.
+Every other step raises SQLSTATE 23514. `unpaid` becomes `new` only through the payment. Read the parts with `status <> 'unpaid'` and you never count a sale nobody paid.
+**States of an order:** `awaiting_payment`, then `paid`, `payment_failed`, `abandoned` or `expired`. It stays `paid` whatever happens to its parts.
+**States of a payment:** `processing`, then `succeeded`, `failed`, `abandoned` or `expired`. There is no `refunded`: piece 16 keeps refunds in its own ledger.
+
+**To move a part:** `SELECT ... FOR UPDATE` the part, compare `revision` with the one the person saw (different: answer `stale`), then `UPDATE ... SET status`.
+Triggers raise the revision, set `received_at` at `completed`, write the history line and, at `cancelled`, put the pieces back in stock.
+
+| Piece | Joins like this |
+|---|---|
+| 11 shipping | Moves parts to `accepted`, `shipped`, `completed`. Replaces `delivery_quote`. Keeps parcels in its own table with the key of the part |
+| 15 cancelling, returns | Cancels by moving the part. A return points at a line and counts its days from `received_at`. A return does not restock by itself |
+| 16 money | A sale is a part that is not `unpaid`. Its money is the part's `total_minor`, its moment the order's `paid_at` |
+| 17 reports | Parts by `merchant_id` and `placed_at` (indexed), lines by `product_id` (indexed). Leave out `unpaid` and `cancelled` |
+
+## What the server calls (piece 5 only, by the app login)
+| Function | Outcomes besides `denied` |
+|---|---|
+| `review_checkout(choice jsonb)` | `ok` with `review`, `open` with `order`, `empty`, `missing` or `stale` with `field` |
+| `place_order(key uuid, seen text, choice jsonb)` | `ok`, `open`, `empty`, `changed` with `review`, `conflict`, `unavailable`, `missing` or `stale` with `field`, `invalid` |
+| `settle_simulated_payment(order_id text, result text)` | `ok`, `conflict` with `order`, `missing`, `invalid`. Result: `succeeded`, `failed`, `abandoned` |
+| `read_order(id)`, `read_attempt(key uuid)` | `ok` with `order`, `missing` |
+| `list_orders(status, page, size)`, `list_store_orders(status, page, size)` | `ok` with `page` |
+| `read_store_order(id)` | `ok` with `order`, `missing`. Needs `vendor.order.read` |
+| `expire_unpaid_orders(batch)` | the number of orders that ended |
+
+`choice`: `slugs`, `delivery` (`standard`, `express`, `same-day`), `coupon`, `address` and `billing` (each `{id, revision}` from the address book), `method`.
+
+## Checked on 23 December, embedded PostgreSQL
 | Check | Result |
 |---|---|
-| `tests/orders.mjs`, final table shape | 10 of 10, counting the parent |
-| `stock-reservation`, `app-database`, `permissions` | 26 of 26. Run before the lines were numbered per store and before the reading functions. The stock functions have not changed since |
-| `shopper-basket`, `product-management` | 24 of 24, at the same moment |
-| Type check with the server code and the routes | Pass |
-| Four rules broken on purpose in a copy | All four noticed, on the table shape before the last change |
-
-## Found in the last session, nothing of it changed yet
-No test has run since `backend/base` 88a5486c (staff permissions) was merged. The merge had no conflicts. Do these before the list below:
-1. **`node tools/test-db.mjs` stops on this branch, before any suite.** It looks for the text `@electric-sql/pglite` in each `tests/*.mjs`, and `tests/orders.mjs` reaches PGlite only through the fixture. Let the test create the `PGlite` and pass it to `embeddedApp`. Check with `node tools/test-db.mjs embedded --list`.
-2. Rename the answer `uncertain` to `unconfirmed`, the word in the brief.
-3. Refusals in `createOrderDoor` have an empty body. The shared form is `{ error }`: 401 `signed_out`, 403 `denied`, 404 `missing`, 413 `too_large`, 415 and unreadable JSON `not_json`. `lib/server/route.ts` (piece 2) is on `origin/backend/sign-in`, not in the base. Once it is there, use it instead of the door. Its `send` does not carry `order` and `review`; its `refuse(status, code, more)` can.
-4. The lists call `order_time`, `order_status`, `order_steps`, `order_lines_view`, `order_view` and `store_order_view` for every row. They are SQL functions, and the brief asks for plpgsql there. Not measured: `test-results/measure-lists.mjs` (local, not in Git) was stopped in the queue.
-
-Joins, looked up on 23 December: no pushed branch of piece 4 calls `product_is_ordered`. Piece 19a has pushed `use_coupon` and `release_coupon` (`origin/backend/coupons-reviews`, 2763d77b). By reading, they match the calls here; they have not run together.
+| `tests/orders.mjs` | 17 of 17, counting the parent |
+| `permissions`, `stock-reservation`, `app-database`, `shopper-basket`, `product-management`, `addresses`, `applications` | 84 of 84, before the phone rule. `permissions` again after it: pass |
+| 30 migrations on an empty database as the ordinary owner | Pass. The pilot list still needs this file, from the Vice Head |
+| Type check | Pass |
+| Seven rules broken on purpose in copies | All seven noticed: owner of an order, owner of an attempt, unpaid part hidden, coupon given back, store permission, missing charge, phone hidden from a store |
+| Lists with 20,000 orders in one store and 200 for one person | 20 to 100 ms on this busy PC. A person with 19,800 orders: over a second, because their status is worked out for each |
 
 ## Next step, in this order
-1. Extend `tests/orders.mjs`: the three reading functions for shoppers, the two for stores (own part only, no line number or total that shows another store, a member without `vendor.order.read` refused by server and database, unpaid part invisible), the lost COMMIT for placing and for paying, coupons with the stand-in (used once, given back on failure and expiry, a review uses nothing up), tax and a missing charge, same day after its hour, quantity raised during the payment, a saved item that stays saved.
-2. Write `tests/orders.test.ts` (unit): field errors, every refusal and its HTTP status, 404 without a database, 401, 403 for a wrong origin, 415, `uncertain` never looks like success.
-3. Run all older embedded suites in parts through the queue: `node tools/test-db.mjs embedded --shard=1/4` and so on. `node tools/test-db.mjs migrations` ends with an error about the pilot list until the Vice Head adds the file: expected.
-4. Break rules on purpose in a copy (put the copy in `test-results/`, which Git ignores, because Node refuses TypeScript below `node_modules`). Done so far for the owner check, the price check, the late yes and the restock: all four were noticed.
-5. Add the migration's SHA-256 with LF line ends to this file, push, last report.
+1. Server part: `createOrderDoor` in `lib/server/orders.ts` out, `lib/server/route.ts` in. `checkout-submission.ts` still checks the old `shipTo` and `addressId`: it must send `address` and `billing`. Until then **no order can be placed through the routes**.
+2. `tests/orders.test.ts` (unit): field errors, each refusal and its HTTP status, 404 without a database, 401, 403 for a wrong origin, 415, `unconfirmed` never looks like success.
+3. The coupon calls together with the real functions of piece 19a (`origin/backend/coupons-reviews`). So far only a stand-in with the agreed answers.
+4. All older embedded suites once, in parts through the queue. Then the last report.
 
 ## Changed against the design below
+- 23 December: a store never receives the customer's phone, email or picture. A safe default from the Head until Saad decides, in one place: `store_order_view`.
+- 23 December: addresses come only from the address book (`copy_delivery`), as copies in `ship_to` and `bill_to`. A typed address is not accepted. Without `billing` the bill goes to the delivery address.
 - No `stale` outcome and no basket version from the page. The fingerprint `review` covers lines, prices and charges, so an unrelated change of the basket does not disturb an order. Any relevant one answers `changed` with a fresh review.
 - Lines are numbered inside each store, key (order_id, merchant_id, line). One numbering would show a store that others are in the order. The `line` that `use_coupon` receives is the place in the list it is given.
 - Cancelling a paid part puts its pieces back in stock by a trigger. Whoever cancels only changes the status.
-- Small functions that another piece replaces: `order_address(choice)` (9), `delivery_quote(store, service, address)` (11), `order_store_name(store)` (19b), `order_part_may_move(was, becomes)` (11, 15).
 - `souqak.product_is_ordered(product_id)` is created here. It does not count open holds, because `tests/stock-reservation.mjs` deletes a product with a hold. Piece 4 must call it in `change_product` and `keep_ordered_products`: until then an ordered draft can still be deleted.
 - The server asks `expire_unpaid_orders(20)` before a review and before an order. A timer is not needed for correctness.
 

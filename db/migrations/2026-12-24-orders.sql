@@ -13,9 +13,9 @@
 --   To move a part, UPDATE souqak.shopper_order_stores SET status = '...' for (order_id, merchant_id)
 --   and the revision that was read. An impossible step is refused, the history line writes itself, and
 --   a cancelled part puts its pieces back in stock. Money that goes back belongs to the money piece.
---   ship_to always has 'name' and 'phone'. The rest is the address as the person saved it.
+--   ship_to and bill_to are copies of the person's addresses, with 'name' for the whole name. bill_to is
+--   for the invoice only. A store never gets bill_to or the phone: answer it with souqak.store_order_view.
 --   To give a better answer, CREATE OR REPLACE one small function and keep its arguments:
---     souqak.order_address(choice)                    the address to send to   (address book)
 --     souqak.delivery_quote(store, service, address)  price and day per store  (shipping)
 --     souqak.order_store_name(store)                  the name of a store      (store settings)
 --     souqak.order_part_may_move(was, becomes)        the steps of a part      (shipping, returns)
@@ -51,7 +51,7 @@ CREATE TABLE souqak.delivery_services (
 INSERT INTO souqak.delivery_services VALUES
     ('standard', 1, 0, 5, 7, true, NULL),
     ('express', 2, 599, 1, 3, false, NULL),
-    ('sameday', 3, 1299, 0, 0, false, '12:00');
+    ('same-day', 3, 1299, 0, 0, false, '12:00');
 
 ---------------------------------------------------------------------------------------------------
 -- The record. Money is whole halalas.
@@ -70,8 +70,9 @@ CREATE TABLE souqak.shopper_orders (
     held_until timestamptz NOT NULL,
     delivery text NOT NULL REFERENCES souqak.delivery_services,
     -- No link: the copy below is what counts, whatever happens to the address book later.
-    address_id text,
+    address_id uuid,
     ship_to jsonb NOT NULL CHECK (jsonb_typeof(ship_to) = 'object'),
+    bill_to jsonb NOT NULL CHECK (jsonb_typeof(bill_to) = 'object'),
     coupon_code text,
     currency text NOT NULL DEFAULT 'SAR' CHECK (currency = 'SAR'),
     items_minor bigint NOT NULL CHECK (items_minor >= 0),
@@ -445,11 +446,27 @@ $$;
 ---------------------------------------------------------------------------------------------------
 -- The answers that other pieces will improve. See the top of this file.
 
--- Null: no usable address. Until the address book is joined, the server sends the checked fields.
-CREATE FUNCTION souqak.order_address(choice jsonb) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT choice->'shipTo'
-    WHERE btrim(choice->'shipTo'->>'name') <> '' AND btrim(choice->'shipTo'->>'phone') <> ''
+-- Copies of the chosen addresses out of the person's own address book, or why there are none: missing or
+-- stale, with the field. Without a billing address the bill goes where the parcel goes. The address book
+-- comes in a later migration, so its function is only looked up when this one runs.
+CREATE FUNCTION souqak.order_addresses(choice jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    ship jsonb := choice->'address';
+    bill jsonb := coalesce(choice->'billing', choice->'address');
+    copies jsonb;
+BEGIN
+    copies := souqak.copy_delivery('shipping', (ship->>'id')::uuid, (ship->>'revision')::bigint,
+        (bill->>'id')::uuid, (bill->>'revision')::bigint);
+    IF copies->>'outcome' <> 'ok' THEN
+        RETURN copies;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok',
+        'shipTo', copies->'address' || jsonb_build_object('name',
+            (copies->'address'->>'firstName') || ' ' || (copies->'address'->>'lastName')),
+        'billTo', copies->'billing' || jsonb_build_object('name',
+            (copies->'billing'->>'firstName') || ' ' || (copies->'billing'->>'lastName')));
+END
 $$;
 
 -- No row: this store does not deliver this way now, and nothing can be bought with it.
@@ -477,89 +494,110 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 ---------------------------------------------------------------------------------------------------
--- What the person sees.
+-- What the person sees. The lists call these for every row, so they are plpgsql: PostgreSQL plans an
+-- SQL function again on every call.
 
 CREATE FUNCTION souqak.order_time(moment timestamptz) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'));
+END
 $$;
 
 -- One word for the whole order: the part that is furthest behind. An order whose time ran out reads
 -- as expired even before the clean-up reached it.
 CREATE FUNCTION souqak.order_status(o souqak.shopper_orders) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE
-        WHEN o.status = 'awaiting_payment' AND o.held_until <= now() THEN 'expired'
-        WHEN o.status <> 'paid' THEN o.status
-        ELSE coalesce((
-            SELECT s.status FROM souqak.shopper_order_stores s
-            WHERE s.order_id = o.id AND s.status <> 'cancelled'
-            ORDER BY array_position(ARRAY['new', 'accepted', 'shipped', 'completed'], s.status) LIMIT 1),
-            'cancelled') END
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT CASE
+            WHEN o.status = 'awaiting_payment' AND o.held_until <= now() THEN 'expired'
+            WHEN o.status <> 'paid' THEN o.status
+            ELSE coalesce((
+                SELECT s.status FROM souqak.shopper_order_stores s
+                WHERE s.order_id = o.id AND s.status <> 'cancelled'
+                ORDER BY array_position(ARRAY['new', 'accepted', 'shipped', 'completed'], s.status) LIMIT 1),
+                'cancelled') END);
+END
 $$;
 
 CREATE FUNCTION souqak.order_steps(target text, store text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT coalesce(jsonb_agg(jsonb_build_object('status', h.action, 'at', souqak.order_time(h.at)) ORDER BY h.id), '[]')
-    FROM souqak.shopper_order_history h WHERE h.order_id = target AND h.merchant_id = store
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('status', h.action, 'at', souqak.order_time(h.at)) ORDER BY h.id), '[]')
+        FROM souqak.shopper_order_history h WHERE h.order_id = target AND h.merchant_id = store);
+END
 $$;
 
 CREATE FUNCTION souqak.order_lines_view(target text, store text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_agg(jsonb_build_object(
-        'line', l.line, 'productId', l.product_id, 'slug', l.slug,
-        'nameAr', l.name_ar, 'nameEn', l.name_en, 'optionAr', l.option_ar, 'optionEn', l.option_en,
-        'quantity', l.quantity, 'unitPriceMinor', l.unit_price_minor,
-        'originalPriceMinor', l.original_price_minor,
-        'amountMinor', l.unit_price_minor * l.quantity, 'discountMinor', l.discount_minor) ORDER BY l.line)
-    FROM souqak.shopper_order_lines l WHERE l.order_id = target AND l.merchant_id = store
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT jsonb_agg(jsonb_build_object(
+            'line', l.line, 'productId', l.product_id, 'slug', l.slug,
+            'nameAr', l.name_ar, 'nameEn', l.name_en, 'optionAr', l.option_ar, 'optionEn', l.option_en,
+            'quantity', l.quantity, 'unitPriceMinor', l.unit_price_minor,
+            'originalPriceMinor', l.original_price_minor,
+            'amountMinor', l.unit_price_minor * l.quantity, 'discountMinor', l.discount_minor) ORDER BY l.line)
+        FROM souqak.shopper_order_lines l WHERE l.order_id = target AND l.merchant_id = store);
+END
 $$;
 
 -- The whole order, for the person who placed it. Never for a store.
 CREATE FUNCTION souqak.order_view(target text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object(
-        'id', o.id, 'number', '#' || upper(o.id), 'status', souqak.order_status(o),
-        'placedAt', souqak.order_time(o.placed_at), 'paidAt', souqak.order_time(o.paid_at),
-        'heldUntil', souqak.order_time(o.held_until), 'revision', o.revision::text,
-        'delivery', o.delivery, 'shipTo', o.ship_to, 'couponCode', o.coupon_code,
-        'payment', jsonb_build_object('provider', p.provider, 'method', p.method, 'status', p.status),
-        'currency', o.currency, 'itemsMinor', o.items_minor, 'savingsMinor', o.savings_minor,
-        'discountMinor', o.discount_minor, 'shippingMinor', o.shipping_minor,
-        'taxMinor', o.tax_minor, 'totalMinor', o.total_minor,
-        'stores', (
-            SELECT jsonb_agg(jsonb_build_object(
-                'merchantId', s.merchant_id, 'nameAr', s.store_name_ar, 'nameEn', s.store_name_en,
-                'status', s.status, 'expectedOn', s.expected_on,
-                'receivedAt', souqak.order_time(s.received_at), 'revision', s.revision::text,
-                'itemsMinor', s.items_minor, 'savingsMinor', s.savings_minor,
-                'discountMinor', s.discount_minor, 'shippingMinor', s.shipping_minor,
-                'taxMinor', s.tax_minor, 'totalMinor', s.total_minor,
-                'steps', souqak.order_steps(s.order_id, s.merchant_id),
-                'lines', souqak.order_lines_view(s.order_id, s.merchant_id)) ORDER BY s.merchant_id COLLATE "C")
-            FROM souqak.shopper_order_stores s WHERE s.order_id = o.id))
-    FROM souqak.shopper_orders o JOIN souqak.shopper_order_payments p ON p.order_id = o.id
-    WHERE o.id = target
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT jsonb_build_object(
+            'id', o.id, 'number', '#' || upper(o.id), 'status', souqak.order_status(o),
+            'placedAt', souqak.order_time(o.placed_at), 'paidAt', souqak.order_time(o.paid_at),
+            'heldUntil', souqak.order_time(o.held_until), 'revision', o.revision::text,
+            'delivery', o.delivery, 'shipTo', o.ship_to, 'billTo', o.bill_to, 'couponCode', o.coupon_code,
+            'payment', jsonb_build_object('provider', p.provider, 'method', p.method, 'status', p.status),
+            'currency', o.currency, 'itemsMinor', o.items_minor, 'savingsMinor', o.savings_minor,
+            'discountMinor', o.discount_minor, 'shippingMinor', o.shipping_minor,
+            'taxMinor', o.tax_minor, 'totalMinor', o.total_minor,
+            'stores', (
+                SELECT jsonb_agg(jsonb_build_object(
+                    'merchantId', s.merchant_id, 'nameAr', s.store_name_ar, 'nameEn', s.store_name_en,
+                    'status', s.status, 'expectedOn', s.expected_on,
+                    'receivedAt', souqak.order_time(s.received_at), 'revision', s.revision::text,
+                    'itemsMinor', s.items_minor, 'savingsMinor', s.savings_minor,
+                    'discountMinor', s.discount_minor, 'shippingMinor', s.shipping_minor,
+                    'taxMinor', s.tax_minor, 'totalMinor', s.total_minor,
+                    'steps', souqak.order_steps(s.order_id, s.merchant_id),
+                    'lines', souqak.order_lines_view(s.order_id, s.merchant_id)) ORDER BY s.merchant_id COLLATE "C")
+                FROM souqak.shopper_order_stores s WHERE s.order_id = o.id))
+        FROM souqak.shopper_orders o JOIN souqak.shopper_order_payments p ON p.order_id = o.id
+        WHERE o.id = target);
+END
 $$;
 
 -- One store's own part, for its members. It says nothing about another store, about the total of the
 -- whole order or about the account. An unpaid part does not exist for the store.
+-- 23 December 2026, a safe default until the owner decides: no phone, email or picture of the customer.
+-- Every answer to a store is made here, so this is the one place to change it.
 CREATE FUNCTION souqak.store_order_view(target text, store text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object(
-        'id', o.id, 'number', '#' || upper(o.id), 'status', s.status,
-        'placedAt', souqak.order_time(s.placed_at), 'expectedOn', s.expected_on,
-        'receivedAt', souqak.order_time(s.received_at), 'revision', s.revision::text,
-        'delivery', o.delivery, 'shipTo', o.ship_to, 'couponCode', s.coupon_code,
-        'paymentMethod', p.method, 'currency', s.currency, 'itemsMinor', s.items_minor,
-        'savingsMinor', s.savings_minor, 'discountMinor', s.discount_minor,
-        'shippingMinor', s.shipping_minor, 'taxMinor', s.tax_minor, 'totalMinor', s.total_minor,
-        'steps', souqak.order_steps(s.order_id, s.merchant_id),
-        'lines', souqak.order_lines_view(s.order_id, s.merchant_id))
-    FROM souqak.shopper_order_stores s
-    JOIN souqak.shopper_orders o ON o.id = s.order_id
-    JOIN souqak.shopper_order_payments p ON p.order_id = s.order_id
-    WHERE s.order_id = target AND s.merchant_id = store AND s.status <> 'unpaid'
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT jsonb_build_object(
+            'id', o.id, 'number', '#' || upper(o.id), 'status', s.status,
+            'placedAt', souqak.order_time(s.placed_at), 'expectedOn', s.expected_on,
+            'receivedAt', souqak.order_time(s.received_at), 'revision', s.revision::text,
+            'delivery', o.delivery, 'shipTo', o.ship_to - 'phone', 'couponCode', s.coupon_code,
+            'paymentMethod', p.method, 'currency', s.currency, 'itemsMinor', s.items_minor,
+            'savingsMinor', s.savings_minor, 'discountMinor', s.discount_minor,
+            'shippingMinor', s.shipping_minor, 'taxMinor', s.tax_minor, 'totalMinor', s.total_minor,
+            'steps', souqak.order_steps(s.order_id, s.merchant_id),
+            'lines', souqak.order_lines_view(s.order_id, s.merchant_id))
+        FROM souqak.shopper_order_stores s
+        JOIN souqak.shopper_orders o ON o.id = s.order_id
+        JOIN souqak.shopper_order_payments p ON p.order_id = s.order_id
+        WHERE s.order_id = target AND s.merchant_id = store AND s.status <> 'unpaid');
+END
 $$;
 
 ---------------------------------------------------------------------------------------------------
@@ -567,6 +605,7 @@ $$;
 -- 'review' is a fingerprint of everything in it, so an order is saved only when the person saw
 -- exactly these lines, prices and charges. It is null while something is missing or not for sale.
 --
+-- The caller puts the copied address into choice as 'shipTo'. Before one is chosen it is absent.
 -- A coupon is really used here, for the order named new_id. The caller undoes that when no order
 -- follows, so the discount on the page and the discount in the order come from the same code.
 CREATE FUNCTION souqak.checkout_quote(person text, new_id text, choice jsonb) RETURNS jsonb
@@ -644,8 +683,7 @@ BEGIN
         FROM jsonb_array_elements(lines) l GROUP BY 1
     ) t
     CROSS JOIN souqak.order_settings setting
-    LEFT JOIN LATERAL souqak.delivery_quote(t.merchant_id, choice->>'delivery',
-        souqak.order_address(choice)) d ON true
+    LEFT JOIN LATERAL souqak.delivery_quote(t.merchant_id, choice->>'delivery', choice->'shipTo') d ON true
     CROSS JOIN LATERAL (
         SELECT round((t.items - t.discount + d.price_minor) * setting.tax_basis_points / 10000) AS tax) x
     CROSS JOIN LATERAL souqak.order_store_name(t.merchant_id) n
@@ -678,7 +716,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
         SELECT CASE WHEN count(*) = count(d.price_minor) THEN sum(d.price_minor) END AS price,
             CASE WHEN count(*) = count(d.price_minor) THEN max(d.expected_on) END AS expected_on
         FROM jsonb_array_elements(quote->'stores') s
-        LEFT JOIN LATERAL souqak.delivery_quote(s->>'merchantId', v.name, souqak.order_address(choice)) d ON true
+        LEFT JOIN LATERAL souqak.delivery_quote(s->>'merchantId', v.name, choice->'shipTo') d ON true
     ) q
 $$;
 
@@ -754,13 +792,15 @@ $$;
 ---------------------------------------------------------------------------------------------------
 -- Checkout.
 
--- choice: slugs (absent: everything in the basket), delivery, coupon, shipTo or addressId, method.
+-- choice: slugs (absent: everything in the basket), delivery, coupon, address and billing (both {id, revision}
+-- from the address book), method. Here an address may still be missing.
 -- Changes nothing. The order number in it belongs to nobody.
 CREATE FUNCTION souqak.review_checkout(choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
     unpaid text;
+    addresses jsonb;
     quote jsonb;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.checkout.submit') THEN
@@ -771,6 +811,13 @@ BEGIN
     IF FOUND THEN
         RETURN jsonb_build_object('outcome', 'open', 'order', souqak.order_view(unpaid));
     END IF;
+    IF choice->'address' IS NOT NULL THEN
+        addresses := souqak.order_addresses(choice);
+        IF addresses->>'outcome' <> 'ok' THEN
+            RETURN addresses;
+        END IF;
+    END IF;
+    choice := choice || jsonb_build_object('shipTo', addresses->'shipTo');
     BEGIN
         quote := souqak.checkout_quote(person, 'ord-review', choice);
         -- Variables survive this, rows do not: the coupon is not used up by looking.
@@ -794,7 +841,7 @@ DECLARE
     digest text := encode(sha256(convert_to(jsonb_build_array(seen, choice)::text, 'UTF8')), 'hex');
     picked text[] := CASE WHEN jsonb_typeof(choice->'slugs') = 'array'
         THEN ARRAY(SELECT jsonb_array_elements_text(choice->'slugs')) END;
-    address jsonb := souqak.order_address(choice);
+    addresses jsonb;
     basket bigint;
     prior souqak.shopper_orders%ROWTYPE;
     new_id text;
@@ -807,9 +854,6 @@ BEGIN
     END IF;
     IF attempt IS NULL OR seen IS NULL THEN
         RETURN jsonb_build_object('outcome', 'invalid');
-    ELSIF address IS NULL THEN
-        RETURN jsonb_build_object('outcome', 'invalid', 'errors', jsonb_build_object(
-            CASE WHEN choice ? 'addressId' THEN 'addressId' ELSE 'shipTo' END, 'invalid'));
     END IF;
 
     -- Basket changes, orders and payments of one person all take this row first.
@@ -833,6 +877,13 @@ BEGIN
     IF FOUND AND prior.held_until > clock_timestamp() THEN
         RETURN jsonb_build_object('outcome', 'open', 'order', souqak.order_view(prior.id));
     END IF;
+
+    -- Only now: a repeated request finds its order even after the address was changed or deleted.
+    addresses := souqak.order_addresses(choice);
+    IF addresses->>'outcome' <> 'ok' THEN
+        RETURN addresses;
+    END IF;
+    choice := choice || jsonb_build_object('shipTo', addresses->'shipTo');
 
     -- From here on nobody can change a price, hide a product or take a piece. Products come before
     -- stock, as in the stock functions, and both in product order.
@@ -868,11 +919,11 @@ BEGIN
         END IF;
 
         INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
-            held_until, delivery, address_id, ship_to, coupon_code, items_minor, savings_minor,
+            held_until, delivery, address_id, ship_to, bill_to, coupon_code, items_minor, savings_minor,
             discount_minor, shipping_minor, tax_minor, total_minor)
         SELECT new_id, person, attempt, digest, basket,
             clock_timestamp() + make_interval(mins => setting.hold_minutes), q.delivery,
-            choice->>'addressId', address, quote->'coupon'->'coupons'->0->>'code', q."itemsMinor",
+            (choice->'address'->>'id')::uuid, addresses->'shipTo', addresses->'billTo', quote->'coupon'->'coupons'->0->>'code', q."itemsMinor",
             q."savingsMinor", q."discountMinor", q."shippingMinor", q."taxMinor", q."totalMinor"
         FROM souqak.order_settings setting, jsonb_to_record(quote) AS q(delivery text, "itemsMinor" bigint,
             "savingsMinor" bigint, "discountMinor" bigint, "shippingMinor" bigint, "taxMinor" bigint,
@@ -1039,7 +1090,7 @@ $$;
 REVOKE ALL ON FUNCTION souqak.order_part_may_move(text,text), souqak.guard_order(), souqak.guard_order_part(),
     souqak.record_order_history(), souqak.restock_cancelled_part(), inventory.hold_stock(text,text,text,text,bigint,integer,uuid),
     inventory.release_stock(text,text,uuid), inventory.spend_stock(text,text,uuid),
-    souqak.product_is_ordered(text), souqak.order_address(jsonb), souqak.delivery_quote(text,text,jsonb),
+    souqak.product_is_ordered(text), souqak.order_addresses(jsonb), souqak.delivery_quote(text,text,jsonb),
     souqak.order_store_name(text), souqak.order_time(timestamptz), souqak.order_status(souqak.shopper_orders),
     souqak.order_steps(text,text), souqak.order_lines_view(text,text), souqak.order_view(text),
     souqak.store_order_view(text,text), souqak.checkout_quote(text,text,jsonb),
