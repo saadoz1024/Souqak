@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LU4eNEGYM6xPTNCRVkZWc4UceZxiaKK9JgGiy1mmBdU='; script-src 'sha256-IBQsyYFgFX4Xktk2+tqMrcg4WISLp4d6AuHUoEDLRuA='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LU4eNEGYM6xPTNCRVkZWc4UceZxiaKK9JgGiy1mmBdU='; script-src 'sha256-sEMKHrFMfpwUq8hN5km3Ty55XJAef0j4pnnuD2Pvpac='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>سوقك | متجر أبل الرسمي</title>
 <link rel="icon" href="data:,">
 <style>
@@ -1113,7 +1113,9 @@ if (frame === 'w033') {
     if (edge.textContent !== words) edge.textContent = words;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const move = (step) => rail.scrollBy({ left: step * way * (rail.firstElementChild.offsetWidth + 24), behavior: calm.matches ? 'auto' : 'smooth' });
+  /* One press is the real distance from one card to the next, so it follows the gap of every screen width. */
+  const stride = () => Math.abs(rail.children[1].getBoundingClientRect().left - rail.children[0].getBoundingClientRect().left);
+  const move = (step) => rail.scrollBy({ left: step * way * stride(), behavior: calm.matches ? 'auto' : 'smooth' });
   back.addEventListener('click', () => move(-1));
   next.addEventListener('click', () => move(1));
   rail.addEventListener('scroll', showEdge);
