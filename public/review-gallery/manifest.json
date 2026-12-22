@@ -169,8 +169,8 @@
       "area": "Investor",
       "title": "Investor chats",
       "titleAr": "محادثات المستثمر",
-      "pr": 162,
-      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pr": 0,
+      "commit": "6f0b45c9fcc855c1e6fc2d98bf30fe51de12c7bb",
       "pages": [
         {
           "lang": "ar",
@@ -278,8 +278,8 @@
       "area": "Supplier",
       "title": "Create a quote",
       "titleAr": "إنشاء عرض سعر",
-      "pr": 166,
-      "commit": "4c7775b44d1bbbd2756e616c65deabcc67349636",
+      "pr": 0,
+      "commit": "80ff3a598498de28c0dbdb933c5fcc6cb0fc92ba",
       "pages": [
         {
           "label": "S003 Quote: choose a trader",
@@ -339,8 +339,8 @@
       "area": "Supplier",
       "title": "Quote confirmation",
       "titleAr": "تأكيد عرض السعر",
-      "pr": 169,
-      "commit": "6481c24986545d8bdf5d27aad0401cd3b3323dbc",
+      "pr": 0,
+      "commit": "80ff3a598498de28c0dbdb933c5fcc6cb0fc92ba",
       "pages": [
         {
           "lang": "ar",
@@ -360,8 +360,8 @@
       "area": "Supplier",
       "title": "Supplier chats",
       "titleAr": "دردشات المورد",
-      "pr": 166,
-      "commit": "824f5f375da92aa7d1770dc7d749dc36596e5b02",
+      "pr": 0,
+      "commit": "aa5d9b386c315ef09af0254eac7ea99245d39500",
       "pages": [
         {
           "lang": "ar",
@@ -459,8 +459,8 @@
       "area": "Supplier",
       "title": "Manufacturing request",
       "titleAr": "طلب تصنيع",
-      "pr": 164,
-      "commit": "e01463a0c906b082e739be9639f41de98550b038",
+      "pr": 0,
+      "commit": "f1c0b80b34b13c2ee82cf39f9bac8392500ab74e",
       "pages": [
         {
           "label": "S016 Manufacturing request: product",
@@ -637,8 +637,8 @@
       "area": "Vendor",
       "title": "Store dashboard",
       "titleAr": "لوحة تحكم المتجر",
-      "pr": 164,
-      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pr": 0,
+      "commit": "7263092dec2a98c284c474094efbf3976536e584",
       "pages": [
         {
           "lang": "ar",
@@ -1158,8 +1158,8 @@
       "area": "Vendor",
       "title": "Chats",
       "titleAr": "الدردشات",
-      "pr": 161,
-      "commit": "6063f535583dfab6c17f0dc49ef60f83d939738c",
+      "pr": 0,
+      "commit": "aa5d9b386c315ef09af0254eac7ea99245d39500",
       "pages": [
         {
           "lang": "ar",
@@ -1211,6 +1211,9 @@
           "lang": "en",
           "href": "/review-gallery/v038/v038-en.html"
         }
+      ],
+      "adaptations": [
+        "Added <link rel=\"icon\" href=\"data:,\"> so the browser does not request a missing /favicon.ico"
       ]
     },
     {
@@ -1307,6 +1310,9 @@
           "lang": "en",
           "href": "/review-gallery/v042/v042-en.html"
         }
+      ],
+      "adaptations": [
+        "Added <link rel=\"icon\" href=\"data:,\"> so the browser does not request a missing /favicon.ico"
       ]
     },
     {
@@ -1817,6 +1823,9 @@
           "lang": "en",
           "href": "/review-gallery/w002/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1883,6 +1892,9 @@
           "lang": "en",
           "href": "/review-gallery/w005/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1904,6 +1916,9 @@
           "lang": "en",
           "href": "/review-gallery/w006/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1925,6 +1940,9 @@
           "lang": "en",
           "href": "/review-gallery/w007/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1967,6 +1985,9 @@
           "lang": "en",
           "href": "/review-gallery/w009/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -2547,8 +2568,8 @@
       "area": "Website",
       "title": "Payment processing and order summary",
       "titleAr": "معالجة الدفع وملخص الطلب",
-      "pr": 126,
-      "commit": "38eac32960805cf6f9e7a21c83165baeffed2777",
+      "pr": 0,
+      "commit": "e375121152d72e2be99baed05f13d889c29ce0da",
       "pages": [
         {
           "label": "W043 Processing",
@@ -2584,8 +2605,8 @@
       "area": "Website",
       "title": "My account",
       "titleAr": "حسابي",
-      "pr": 134,
-      "commit": "4fe5426e108b084b4d8003254a549c8d6b180b7a",
+      "pr": 0,
+      "commit": "78b99173518978226025111e88b9fdde918ce9b0",
       "pages": [
         {
           "lang": "ar",
@@ -2610,8 +2631,8 @@
       "area": "Website",
       "title": "My orders",
       "titleAr": "طلباتي",
-      "pr": 136,
-      "commit": "571fa6400a1d85946939be63a23563e7ff6bb13d",
+      "pr": 0,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "label": "With orders",
@@ -2717,8 +2738,8 @@
       "area": "Website",
       "title": "Customer addresses",
       "titleAr": "عناوين العميل",
-      "pr": 120,
-      "commit": "637ba4dbdc85f037a3be63302cd612eb9676cc56",
+      "pr": 0,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2754,7 +2775,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "896903aeed818e6377e26361d0d2d2440e8eede873fb817bccbb5566bf0c0e98",
+    "en.html": "b8f0157a5cefbe18ad0f5db3c5d34e2d971fae707d20fd61b7f232b3f9e5c7c8",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2770,8 +2791,8 @@
     "i002/index.html": "4c7b32b2defb99da86fb3eb54d4a5b840ce58d41ef4fe5568e6bbb07c87dd254",
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
-    "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "2cb6014996046da773fb79d84eb14affc763e59074676d8d147dfe6dc0abcb72",
+    "i006/index.html": "895a0f0b386c0f2a8d0726cdbc1317f9222f447a86a55874a773a0dc19377d24",
+    "index.html": "567ec56a4124ab114ffa54e6a9c393dbb048a511e08c99bafb7469b613fc17b9",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -2795,19 +2816,19 @@
     "s003-s007/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
     "s003-s007/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
     "s003-s007/page.css": "248b95762337813797c6a4e870f8d7f967f286dad9f4f7f9a423a89da917d089",
-    "s003-s007/page.js": "ae25b78ed3f5ec1edae200fde8f11a5fd7dfe2e6d9b470b0b872fc94993a777e",
+    "s003-s007/page.js": "69396b1cb5c5410cd1b7e47c6f212d2746c6b571e3501775b1c4e37e5c4bec39",
     "s006/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s006/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s006/index.html": "ad1c439208b3242cb84cfb755e05022431614a2241b1f98bf25412ba1852f259",
     "s006/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
     "s006/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
     "s006/page.css": "faa608627d78f77ecf283d881dd722308be241d673c5041300377c058efc0dc1",
-    "s006/page.js": "5051fe44e0cd4648f0e38c0625a06af4b4f5d777cb0d02a6e022bd8644ec6e82",
-    "s008/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
+    "s006/page.js": "23d170a5cf13fb43e6de920f1b912e6c3d68d6d987a344f7db2a78ae3b7387ec",
+    "s008/bodies.css": "1cfacc8f8603b431162ee178a32731204d8c38a0f1b46011cfdc0373bd8bea76",
     "s008/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s008/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s008/index.html": "8408a1dd3aee5dbfde3432ee6206cbbd51a664a9a10758aa0dcf03303a6657c7",
-    "s008/kit.js": "13d6422f0c18f53ed5ddc195e9d6553be576e72dcc7443af16fc49f39ffb2e09",
+    "s008/kit.js": "b3dc5894d69ab2783bdeb5ebb0436959d90ee9b67816c161eb7d9750f1bac809",
     "s008/page.css": "4ff0ba2ef652f006d2b5f2007e46a15f6a9cc52e7d5ead6c43a08b80237614f0",
     "s008/page.js": "518b37fc9784ff6d59e9a7596bc16123c76cc566dd1fe920fe39983742cb07ad",
     "s012-s013/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2833,7 +2854,7 @@
     "s016-s018/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
     "s016-s018/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
     "s016-s018/page.css": "7b8a12879aa7a16f812653d472f095874a94180eb29be129067c08848a4e87f3",
-    "s016-s018/page.js": "f81d3e9f80fb5f3793c726a96026419f8f0b083ecf1579d964ec20332683d92c",
+    "s016-s018/page.js": "a5c0cfee713dd8abb9a526f4cf3db70c888d58ecf9f83a892d9cf693fff0fe26",
     "v001-v009/auth.css": "c082ff008199c786a195ad3aa8a7f582566e6c58ce1e0c9631c610c292467ee9",
     "v001-v009/auth.js": "58d645e6052166fa64e6f2dec4ca55dc2b4f6e47ca5a97807a27a54b378dd6f5",
     "v001-v009/frames-v001.js": "88328dd60e2fc3faca7d4bcfacf98e5aa344a7e642659a8dbe4ec9bc6217c469",
@@ -2849,7 +2870,7 @@
     "v001-v009/registration.css": "0eeaa8afe320a8308b63f908c1ff0c230e9e013b46d488823c1ed9ea17895a48",
     "v001-v009/shared.js": "5ef9768a9257da7b05cc0ce28dc7f41c59bbc756a014dd97a08342820d4a9236",
     "v001-v009/start.js": "e9dc231d3676f70f917ff48989baf2c5d750b551ad5a42ed9ec31059fc9f67d0",
-    "v010/index.html": "7f91a14720bb196ef73ac6f75c7b3b5af9e3983a6bed5cd78e00c0962d6717f1",
+    "v010/index.html": "32c96c09447d8758f9029b1593b7ccbb3d1689909006aa4f3629a10426296db2",
     "v011-v012/index.html": "b5a56f7088062a934ab04b9efb866482a1eca23a6f79f40ba8a56c2ce61f90af",
     "v013-v014/index.html": "2d17a18a85642820f8cfbda8a9934e9d21d5fbdc6d247f80871698630afada33",
     "v015/index.html": "63f1bade48382ee04ca0a4c6f30364d2a7423e49a1b0473021f3a8c3e304b6fd",
@@ -3017,10 +3038,10 @@
     "v035/_next/static/media/alexandria-vietnamese-wght-normal.40711b89.woff2": "ad5f96f2ed804f3a3ee0e4b41d5cb56eb52777adec0d9f838cd72fcabe78112a",
     "v035/ar.html": "35c55f8c17ef933856de7d9c954e65004e99a2a5bd6144ec016129402904e123",
     "v035/en.html": "662fa714ae6f83471019c91d535994ab341b558c0c17b7a2c709b4c6fbd8a9e7",
-    "v036/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
+    "v036/bodies.css": "6de26a3f1e5f8f192822ba418c6dd8326fea897c794b00c42fcc1672c7cdb7ca",
     "v036/frame.css": "866701cf80241c129d2c554ae7420793bc233f12504116c04e4c62148fd42448",
     "v036/index.html": "680df1db70021e9705976abb5b41d62f8369aa3dbae7a485fe2987a8ec41a8b9",
-    "v036/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "v036/kit.js": "b3dc5894d69ab2783bdeb5ebb0436959d90ee9b67816c161eb7d9750f1bac809",
     "v036/page.js": "76742e4dae063129795c88879238dde50303455ec9ac6f7ad0dcf31fd676b5f2",
     "v037/fixture.js": "b2f10385978b0f1ad60850c3f7921c1638ef1efa26d82c33129170160f7a19dc",
     "v037/index.html": "a4cc69e49f573976c44e44b6e7f266c5876e52cbc063b76183da276eb13c13cd",
@@ -3341,39 +3362,39 @@
     "w038/index.html": "f9c3469fc8d5feb51473b13f4cdfa9fe4528181aa9936b6fb1e0c245245d3a48",
     "w039-w040/index.html": "c13584cad079183b1d70e233951bee1621c747202b98665a590be9b9c314df34",
     "w041-w042/index.html": "46189c2db865eefac3a7e854f9d9ed562006030f48f3b1601da5fafa88bd5581",
-    "w043-w044/index.html": "6f26070fe0d2f9d28c6e13a5d130ecabb08d7ec93e6193c4ac8bc9eaf85f4dbc",
-    "w045/ar.html": "48099310506123b9039ca539b4e9f93c21a191cc8df270b1872c317d48f1639e",
-    "w045/en.html": "dfa52ca7037538be2f9023f5eb4bd49028a2e8b876918bcddc389a764e81ed78",
-    "w046/ar-all-empty.html": "77caa7de22041ffd958dd8dc0566528301a23941676718dfc745c0c1ea1da4e8",
-    "w046/ar-all.html": "732820536f005658d67be0cf9642fbfb12dfbd2d6fa8bade67b4b9707d3824b1",
-    "w046/ar-cancelled-empty.html": "b6f2d8c41ef12f064e1624ddba64e70d0813c24aeaeb4defd250e4d6569b9b0c",
-    "w046/ar-cancelled.html": "363a06f58d659cff88de99b54e6f665f2d55358115ef8a9b47ac9ecc6988188c",
-    "w046/ar-completed-empty.html": "51a0635d5b251ca1364d3816afa88aa4bedf49447e917d2c9053388c94e42f7e",
-    "w046/ar-completed.html": "af521103049605f20b89ff0c95760de7eb4b10e8121626f9949a98adaf6fdfe9",
-    "w046/ar-confirmed-empty.html": "b67b3930853d8e5789b0a60133cf4060d8e6c9ccb68b30aad8b736b2872f8797",
-    "w046/ar-confirmed.html": "399c1fc45dbf921065863f4821fc00d67de5112a422c1e84cba2d2cc2f504a06",
-    "w046/ar-packing-empty.html": "7d8fe625d640ae37481f089210357dad74068532ea84dd737995721b323d904c",
-    "w046/ar-packing.html": "98a4aa5987e925ad80bb901179d76172a230c7c1823f720255cb2f98d779308d",
-    "w046/ar-shipped-empty.html": "c23ccd5c766735ca274e6a6ef2efd6990f0ee8e1ae9d051986411970c1a8e19a",
-    "w046/ar-shipped.html": "da57d6571d30f96f992198c96a427ad240a60a67b96f15fa5d633dd27efd4d1b",
-    "w046/en-all-empty.html": "95c29b3e464c800524e948e6d5bcf45a880b8e58dc625d7d5abe08c817fdf142",
-    "w046/en-all.html": "85d1770fc093661f0c03e192ac0d2fc84e2afbdbf6c56e345a27f6adb1f9e40f",
-    "w046/en-cancelled-empty.html": "392c4248dd26664652b05587803099b404b0a564ec792c015fff02b447cbe336",
-    "w046/en-cancelled.html": "f8bde1dd1005a2126884ea2fcfc7b7a580b46dd5bdfffae8d98cc60de6d311a4",
-    "w046/en-completed-empty.html": "5224e08f3ea88a0caa35696d82bd2f401e49daf580a5c80f5c6c1417662011d7",
-    "w046/en-completed.html": "40083e8c807baeba0d9a377be63e0623970c53057708b7f3b0b0f30ed8bdb1cb",
-    "w046/en-confirmed-empty.html": "96e5d68aa9d37629bf7e55c27a5089f709fd2b20c5068ff4ceb814096b85dd1d",
-    "w046/en-confirmed.html": "0b6b1f296d1aba2ce1415b4a32a7b345eadc678c165b4581f56e6f8d4f0ca286",
-    "w046/en-packing-empty.html": "9f8040eada80b1118ba7808d300aa22aedffe4f9f8ef3c9f8e302245e2443e3b",
-    "w046/en-packing.html": "40c70f2fbe1106c247b0017d485825679d1e11b430c0fc946c03455628f7c460",
-    "w046/en-shipped-empty.html": "74df521ad4e7930fe9256ff6f14579fcaff9dcd3d7a83e0210c6f2c9913d070b",
-    "w046/en-shipped.html": "ed140804345a27ec64c9bbac351fcebea0079f681f95b3a1ff20e1e8bed5e080",
+    "w043-w044/index.html": "09e6894cad953e527b34bc8ad5d98c4e3cb7442e7abd956c0c8ad5e51bfefa32",
+    "w045/ar.html": "24c940030ea0fdfd472543471ba48de4d9761ea59ae7fb2f0919b9044534eda1",
+    "w045/en.html": "24c940030ea0fdfd472543471ba48de4d9761ea59ae7fb2f0919b9044534eda1",
+    "w046/ar-all-empty.html": "e580d8564a89e814272ec49b35dce21a13d51db869b0dba0bcf10fe8edd40f4f",
+    "w046/ar-all.html": "1244d5a865ff5cec6e9f1142e5b2a6219ac0005acbecc19bed1a2628e99a6b66",
+    "w046/ar-cancelled-empty.html": "13af85103e4a158bb1eab74353da25f07fd7d0175ae916081a135aea3b6fbb2d",
+    "w046/ar-cancelled.html": "06cc6a0f72c1b8cd52a3fe130cf2d8ed359932e21182ee64f9f2d471a36433df",
+    "w046/ar-completed-empty.html": "1ce4350ffa5cb1c2d7e4b8cfe95410df95983fb98c248f8dcb78da1374e54ea1",
+    "w046/ar-completed.html": "b4eaf27295242e05d494643ca44232260b2288fb33302a2ff3754c758d370681",
+    "w046/ar-confirmed-empty.html": "454d6707dab8a00b5d4c2e271015676eeeab61656a04363630675209adb8a152",
+    "w046/ar-confirmed.html": "381d118c4af44bd79c36a5cbdad90b9b1b3a47c77c4f8fba3ec455f3ca6fbbd8",
+    "w046/ar-packing-empty.html": "dc651fd85b4bfc8892933b303dca43f898a7823d95185f12b35aba6cd29176c6",
+    "w046/ar-packing.html": "0fdd00cf98e85d25ce0dde773e37d17c5711f339f32d5cdad7dbb32888204a4f",
+    "w046/ar-shipped-empty.html": "1c04af0b19dc0a8d62660728dd6de64ebd3c775376c37416fc2ed59798fb9b76",
+    "w046/ar-shipped.html": "60c9de1b4a5a2e5477004009e959627b609a849533cdbaa1bde0ec520a63381a",
+    "w046/en-all-empty.html": "a520dd4afc3c1f59b0659f6c9d8939de315b58e170d72cc69b886cc76fc732b4",
+    "w046/en-all.html": "296a23a0213a8df1ecd55762f4b0f7c82cafd1dd4b40b120545e6c2a68364593",
+    "w046/en-cancelled-empty.html": "5d08c0e422e1061f8bc79eed7b1a26b2b571b78579224070d8e823b392d39076",
+    "w046/en-cancelled.html": "3778239c6ae2ec6170ecfb2af451655d3fde8af909e1d3f2ac521b70edf84202",
+    "w046/en-completed-empty.html": "0e43b5fb541edf1742650d31ff7048d1870621f70a2a55f500eea8da90568f72",
+    "w046/en-completed.html": "3cc8c4500337291d92111f68509ba36805be22f0e32adca6144e1862d94582f8",
+    "w046/en-confirmed-empty.html": "a7d10a0f9c662ec69069fe8d2c5d1d08001b0007d508dc3e8224ef5dfef5108c",
+    "w046/en-confirmed.html": "20dadc942db7e47e3e46d94a536c97eeb76cf3b3cfdffc0b028e29f03e0e1808",
+    "w046/en-packing-empty.html": "526b54ce09ca6e30b718a254d2ffe2eb00542c957cbbdd567b5d187b092af61b",
+    "w046/en-packing.html": "2cfd6fd7ffc1b8a738d09795fad8f0c4a1dd429883ac47f87fc288dbf197776a",
+    "w046/en-shipped-empty.html": "86e4181b63a76b75673e635cec3b4ba3ecd1fb6fea06246945813f5b8fea0bbc",
+    "w046/en-shipped.html": "159a0a4c9b1ca26cd06d8382ec63f1378fdb7e441ae13c1ebc2287c96e2e91f0",
     "w047-w048/ar-completed.html": "0be2352b5fedcfd734117082b6acd83119be2e162e8d39ddb709dd791fcab408",
     "w047-w048/ar-detail.html": "9c24c55d2d9e84db3afbb5ca7900dfedd6526583b2c1a05410cf0d0da23a2997",
     "w047-w048/en-completed.html": "03ea043906c1def0093802e5c9c081b76e8e499c5cead03a4afb90ca205e6f22",
     "w047-w048/en-detail.html": "ee6f6dc78f1605688bc80be63e803ae8289a48990f97f0343c9b0ea1e76eab15",
     "w049/index.html": "089bd2a247c27f82fd683962b7ffb677c98678196b9ede122f241e7b06c56669",
-    "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464",
+    "w050/index.html": "ee846d3801b555d9ab00815885a66768896d61f33faab50308f4746f2f2fcfb8",
     "w051/index.html": "d7e1a84736b36379a2da1bff71bf4808c73c792a49b001538afd593dddb53dee"
   }
 }

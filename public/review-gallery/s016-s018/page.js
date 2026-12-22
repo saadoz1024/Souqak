@@ -3,6 +3,19 @@
 {
   const { L, icon, head, num } = Kit;
 
+  // What the person changed stays while the tab is open, so it follows them between steps.
+  // Chosen files are never stored: only which sample rows were removed.
+  const KEY = "souqak-s016-request";
+  let state = {};
+  const load = () => {
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(KEY));
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) state = stored;
+    } catch { /* damaged or blocked: keep what the page has */ }
+  };
+  const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(state)); } catch { /* storage is off */ } };
+  const removed = () => (Array.isArray(state.removed) ? state.removed : []);
+
   const href = (frame) => `?frame=${frame}&amp;lang=${Frame.lang}`;
   // Plain drawings on a 24 box.
   const draw = (body, cls = "") => `<svg class="k-icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -57,6 +70,9 @@
       const row = button.closest("li");
       const next = row.nextElementSibling || row.previousElementSibling;
       const name = row.querySelector(".file-name").textContent;
+      load();
+      state.removed = [...removed(), Number(row.dataset.file)];
+      save();
       row.remove();
       document.getElementById("files-status").textContent = L(`حُذف ${name}`, `${name} removed`);
       const empty = !list.children.length;
@@ -79,7 +95,7 @@
         ${card("kind", names[0], L("اختر نوع المنتج الذي ترغب في تصنيعه", "Choose the type of product you want to manufacture"), `
           <div class="pair kind-pair">${select("category", L("فئة المنتج", "Product category"), [L("كراسي", "Chairs"), L("طاولات", "Tables"), L("ملابس", "Clothing")])}${select("type", L("نوع المنتج", "Product type"), [L("هودي (Hoodie)", "Hoodie"), L("قميص", "T-shirt"), L("كرسي", "Chair")])}</div>
           <fieldset class="photos" aria-describedby="photos-hint"><legend>${L("نوع المنتج", "Product picture")}</legend><p id="photos-hint">${L("اختر أو ارفع صورة توضح شكل المنتج الذي ترغب في تصنيعه", "Choose or upload a picture that shows the product you want to manufacture")}</p>
-            <div class="tiles">${photos.map((name, i) => `<label class="tile"><input type="radio" class="vf-sr" name="photo"${i === 2 ? " checked" : ""}><span class="vf-sr">${name}</span><span class="art"></span><span class="mark"></span></label>`).join("")}<button type="button" class="add" disabled aria-describedby="add-note">${draw(art.image)}<span>${L("إضافة صورة", "Add a picture")}</span></button>${reason("add-note", L("رفع الصور غير متاح في المعاينة.", "Uploading pictures is unavailable in this preview."))}</div></fieldset>`)}
+            <div class="tiles">${photos.map((name, i) => `<label class="tile"><input type="radio" class="vf-sr" name="photo" value="${i}"${i === 2 ? " checked" : ""}><span class="vf-sr">${name}</span><span class="art"></span><span class="mark"></span></label>`).join("")}<button type="button" class="add" disabled aria-describedby="add-note">${draw(art.image)}<span>${L("إضافة صورة", "Add a picture")}</span></button>${reason("add-note", L("رفع الصور غير متاح في المعاينة.", "Uploading pictures is unavailable in this preview."))}</div></fieldset>`)}
         ${card("specs", L("المواصفات", "Specifications"), L("حدد المواصفات المطلوبة للمنتج", "Set the specifications the product needs"), `
           <div class="specs"><div class="field quantity"><label for="quantity">${L("الكمية المطلوبة", "Quantity needed")}</label><input id="quantity" type="text" value="${L("500 قطعة", "500 pieces")}"></div>
           <div class="pair">${select("color", L("اللون", "Colour"), ["black", "white", "grey"])}${select("size", L("المقاس", "Size"), ["xl", "l", "m"])}</div>
@@ -98,8 +114,8 @@
         ${card("files", names[1], L("ارفع أي ملفات تساعد المصنع على فهم طلبك بشكل أفضل", "Upload any files that help the factory understand your request"), `
           <div class="drop-area"><button type="button" class="drop" disabled aria-describedby="files-note">${draw(art.upload)}<strong>${L("رفع ملفات التصميم", "Upload design files")}</strong><span>${L(`PNG, JPG, PDF, AI — حد أقصى ${num("25MB")} لكل ملف`, "PNG, JPG, PDF, AI — up to 25MB per file")}</span><span>${L("يمكنك رفع الشعارات، ملفات الطباعة، صور المنتج، والتغليف دفعة واحدة.", "You can upload logos, print files, product pictures and packaging at once.")}</span></button>
           <ul class="files" aria-label="${L("الملفات المرفقة", "Attached files")}">
-            <li class="sending">${fileArt()}<div class="file-text"><p><bdi class="file-name">${first}</bdi> · <bdi class="file-size">${small}</bdi></p><div class="upload"><progress max="100" value="90" aria-label="${L("تقدم رفع الملف التجريبي", "Sample upload progress")}"></progress><span>${num("90%")}</span></div></div>${bin(`${first}${L("،", ",")} ${small}`)}</li>
-            <li>${fileArt()}<div class="file-text"><p class="file-name"><bdi>${first}</bdi></p><p class="file-size">${large}</p></div><button type="button" class="tool" disabled aria-describedby="files-note" aria-label="${L("تنزيل", "Download")} ${first}${L("،", ",")} ${large}">${draw(art.download)}</button>${bin(`${first}${L("،", ",")} ${large}`)}</li>
+            <li class="sending" data-file="0">${fileArt()}<div class="file-text"><p><bdi class="file-name">${first}</bdi> · <bdi class="file-size">${small}</bdi></p><div class="upload"><progress max="100" value="90" aria-label="${L("تقدم رفع الملف التجريبي", "Sample upload progress")}"></progress><span>${num("90%")}</span></div></div>${bin(`${first}${L("،", ",")} ${small}`)}</li>
+            <li data-file="1">${fileArt()}<div class="file-text"><p class="file-name"><bdi>${first}</bdi></p><p class="file-size">${large}</p></div><button type="button" class="tool" disabled aria-describedby="files-note" aria-label="${L("تنزيل", "Download")} ${first}${L("،", ",")} ${large}">${draw(art.download)}</button>${bin(`${first}${L("،", ",")} ${large}`)}</li>
           </ul>
           <p class="vf-note" id="files-empty" hidden>${L("لا توجد ملفات مرفقة.", "No files attached.")}</p><p class="vf-sr" id="files-status" role="status"></p></div>`,
           reason("files-note", L("رفع الملفات وتنزيلها غير متاحين في المعاينة.", "Uploading and downloading files is unavailable in this preview.")))}
@@ -143,4 +159,32 @@
     </div>`,
   });
   if (frame.wire) frame.wire();
+
+  // Puts the kept values on the drawn page. Anything that does not fit is left alone.
+  const request = document.querySelector(".request");
+  const restore = () => {
+    load();
+    for (const field of request.querySelectorAll("select, textarea, input")) {
+      if (field.type === "radio") {
+        if (state[field.name] === field.value) field.checked = true;
+        continue;
+      }
+      const value = state[field.id];
+      if (field.tagName === "SELECT") {
+        if (Number.isInteger(value) && value >= 0 && value < field.options.length) field.selectedIndex = value;
+      } else if (typeof value === "string") field.value = value;
+    }
+    for (const row of request.querySelectorAll(".files li")) if (removed().includes(Number(row.dataset.file))) row.remove();
+    const empty = document.getElementById("files-empty");
+    if (empty) empty.hidden = document.querySelector(".files").children.length > 0;
+  };
+  restore();
+  request.addEventListener("input", ({ target }) => {
+    load();
+    if (target.type === "radio") state[target.name] = target.value;
+    else state[target.id] = target.tagName === "SELECT" ? target.selectedIndex : target.value;
+    save();
+  });
+  // On browser Back the browser may put older values into the fields after this script; apply ours again.
+  addEventListener("pageshow", restore);
 }
