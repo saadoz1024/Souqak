@@ -353,6 +353,7 @@ main .empty { background: #fff; }
 .who small, .who .cut { font-size: 12px; line-height: 18px; }
 .who small { color: var(--grey); }
 .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list td > .cut { display: block; padding-block: 2px; }
 /* A long Arabic name that ends in Latin letters is cut by hand: the browser would hide the start of the Latin part. */
 .short + .full { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
 .pic { flex: none; inline-size: 48px; block-size: 48px; border-radius: 5px; background: var(--picture); }
