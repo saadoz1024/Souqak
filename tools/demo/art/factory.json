@@ -2,7 +2,12 @@
   "frames": {
     "F002": [
       {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".who > .pic.small", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": ".who > .pic.small", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "F003": [
+      {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".maker > .maker-l", "art": "p018@F003", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
+      {"on": ".maker-f .flag", "art": "s014-flag"}
     ]
   }
 }
