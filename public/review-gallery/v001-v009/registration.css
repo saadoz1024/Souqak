@@ -180,3 +180,10 @@
   .upload-progress .bar > span { background: Highlight; forced-color-adjust: none; }
   .file-action:disabled { color: GrayText; }
 }
+
+/* V009 request sent */
+.under-card.sent-wrap, .card.done.sent { max-width: 424px; }
+.sent-art { width: 108px; height: 172px; margin: 4px auto 28px; }
+@media (max-width: 760px) {
+  .sent-art { margin-bottom: 24px; }
+}
