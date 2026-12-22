@@ -9,7 +9,7 @@ type FieldError = "required" | "invalid" | "too_long" | "not_supported";
 const bodyLimit = 4096;
 
 /** The named texts from the body, or the refusal to send back. */
-async function readTexts<Name extends string>(request: Request, names: readonly Name[]) {
+export async function readTexts<Name extends string>(request: Request, names: readonly Name[]) {
   const input = await readJson(request, bodyLimit);
   if (input instanceof Response) return input;
   const errors: [string, FieldError][] = Object.keys(input)

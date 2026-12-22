@@ -27,8 +27,7 @@ CREATE TABLE auth_private.history (
     at timestamptz NOT NULL DEFAULT now(),
     xact xid8 NOT NULL DEFAULT pg_current_xact_id()
 );
-CREATE INDEX history_by_account ON auth_private.history (account_id, id);
-CREATE INDEX history_by_xact ON auth_private.history (xact);
+CREATE INDEX history_by_account ON auth_private.history (account_id, at, id);
 
 CREATE TABLE auth_private.two_step (
     account_id text PRIMARY KEY REFERENCES souqak.identities,
@@ -103,23 +102,39 @@ $$;
 CREATE TRIGGER record_account_change AFTER UPDATE OF hash, email_key ON auth_private.accounts
     FOR EACH ROW EXECUTE FUNCTION auth_private.record_account_change();
 
--- The history lines of this transaction, so that the server can send their notices with it. The
--- start time is compared too: a restored copy counts its transactions from a lower number.
--- new_device: this account has signed in before, but never with this browser and system.
-CREATE FUNCTION auth_private.written_now()
-RETURNS TABLE (id bigint, account_id text, event text, detail text, device text, new_device boolean)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT h.id, h.account_id, h.event, h.detail, h.device,
-        h.event = 'signed_in' AND coalesce((SELECT bool_and(o.device IS DISTINCT FROM h.device)
-            FROM auth_private.history o
-            WHERE o.account_id = h.account_id AND o.event = 'signed_in' AND o.id < h.id), false)
-    FROM auth_private.history h
-    WHERE h.xact = pg_current_xact_id_if_assigned() AND h.at = now()
-    ORDER BY h.id
+-- Tells the person in the same transaction, so a notice that fails takes its change back with it.
+-- The notices have their own migration, which runs after this one. Without it nobody is told.
+-- A sign-in is told only when its browser and system are new to an account that was used before.
+CREATE FUNCTION auth_private.tell_the_person() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    notice text := CASE NEW.event
+        WHEN 'password_changed' THEN 'account.password.changed'
+        WHEN 'password_reset' THEN 'account.password.changed'
+        WHEN 'email_changed' THEN 'account.email.changed'
+        WHEN 'two_step_on' THEN 'account.two-step.on'
+        WHEN 'two_step_off' THEN 'account.two-step.off'
+        WHEN 'signed_in' THEN 'account.sign-in.new' END;
+BEGIN
+    IF notice IS NULL OR to_regproc('souqak.notify') IS NULL THEN
+        RETURN NULL;
+    END IF;
+    IF NEW.event = 'signed_in' AND (SELECT bool_and(o.device IS DISTINCT FROM NEW.device)
+        FROM auth_private.history o
+        WHERE o.account_id = NEW.account_id AND o.event = 'signed_in' AND o.id < NEW.id) IS NOT TRUE THEN
+        RETURN NULL;
+    END IF;
+    -- The line's id is the step, because the same thing can happen to one account again.
+    PERFORM souqak.notify(notice, NEW.account_id, person => NEW.account_id, step => NEW.id::text);
+    RETURN NULL;
+END
 $$;
+CREATE TRIGGER tell_the_person AFTER INSERT ON auth_private.history
+    FOR EACH ROW EXECUTE FUNCTION auth_private.tell_the_person();
 
 -- For another piece's own SQL: true only in the transaction in which this person gave the
--- password for this step.
+-- password for this step. The start time is compared too, because a restored copy of the database
+-- counts its transactions from a lower number and can come to the same one again.
 CREATE FUNCTION souqak.password_confirmed(step text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT EXISTS (SELECT FROM auth_private.history h
@@ -215,9 +230,9 @@ BEGIN
                 ORDER BY current DESC, s.used_at DESC LIMIT 50) l),
         'history', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', l.id::text, 'event', l.event,
                 'detail', l.detail, 'device', l.device,
-                'at', to_char(l.at AT TIME ZONE 'UTC', iso)) ORDER BY l.id DESC), '[]')
+                'at', to_char(l.at AT TIME ZONE 'UTC', iso)) ORDER BY l.at DESC, l.id DESC), '[]')
             FROM (SELECT * FROM auth_private.history h WHERE h.account_id = me
-                ORDER BY h.id DESC LIMIT 20) l));
+                ORDER BY h.at DESC, h.id DESC LIMIT 20) l));
 END
 $$;
 
@@ -452,7 +467,6 @@ DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'sq_accounts') THEN
         GRANT EXECUTE ON FUNCTION
-            auth_private.written_now(),
             auth_private.open_session(text),
             auth_private.security_page(text, bigint),
             auth_private.change_password(text, text, bytea, bytea, integer, integer, integer, bigint),

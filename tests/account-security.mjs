@@ -1,73 +1,18 @@
 // Run with: node --test tests/account-security.mjs
-// Password change, two-step sign-in, sessions and their history on embedded PostgreSQL.
+// The tables and functions of the account security migration, on embedded PostgreSQL. The server
+// and its routes are in tests/account-security-routes.mjs.
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { after, before, test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
-import { createDatabase } from "../lib/server/db.ts";
+import { after, test } from "node:test";
+import { openSecurityDatabase } from "./fixtures/security-database.mjs";
 
 const minute = 60_000;
 const hex = () => randomBytes(32).toString("hex");
 
-let db;
-let database;
-
-// Every migration, then the roles as the app connection migration describes them. The app's
-// login is only a member of sq_app, so every call below has exactly the rights of the website.
-before(async () => {
-  db = new PGlite();
-  await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish;
-    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE outsider`);
-  const folder = new URL("../db/migrations/", import.meta.url);
-  for (const file of (await readdir(folder)).filter(name => name.endsWith(".sql")).sort())
-    await db.exec(await readFile(new URL(file, folder), "utf8"));
-  await db.exec(`CREATE ROLE sq_app NOLOGIN;
-    GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
-    CREATE ROLE app IN ROLE sq_app;
-    -- Stands in for the SQL of the pieces with phone and payout.
-    CREATE SCHEMA other_piece; GRANT USAGE ON SCHEMA other_piece TO sq_shopper;
-    CREATE FUNCTION other_piece.may_change(step text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-      SET search_path = pg_catalog, pg_temp AS 'SELECT souqak.password_confirmed(step)';
-    SET SESSION AUTHORIZATION app`);
-  database = createDatabase(onePlace(db));
-});
-after(() => db.close());
-
-// PGlite has one connection. A second caller waits until the first has given it back.
-function onePlace(source) {
-  let free = Promise.resolve();
-  return {
-    on() {},
-    async end() {},
-    async connect() {
-      const before = free;
-      let release;
-      free = new Promise(resolve => { release = resolve; });
-      await before;
-      return {
-        async query({ text, values }) {
-          const result = await source.query(text, values);
-          // DISCARD ALL drops the login as well, so take it again.
-          if (text === "DISCARD ALL") await source.exec("SET SESSION AUTHORIZATION app");
-          return { rows: result.rows, rowCount: result.affectedRows ?? null, command: text.split(" ")[0] };
-        },
-        release,
-        on() {},
-        removeListener() {},
-      };
-    },
-  };
-}
-
-async function asOwner(sql, values) {
-  await db.exec("SET SESSION AUTHORIZATION postgres");
-  try {
-    return (await db.query(sql, values)).rows;
-  } finally {
-    await db.exec("SET SESSION AUTHORIZATION app");
-  }
-}
+const opened = await openSecurityDatabase();
+const { database, as, notices } = opened;
+after(() => opened.close());
+const asOwner = (sql, values) => as(null, sql, values);
 
 const statement = (name, params) =>
   [`SELECT * FROM auth_private.${name}(${params.map((_, i) => "$" + (i + 1)).join(",")})`, params];
@@ -385,12 +330,9 @@ test("the app's login reads no table and runs no helper", async () => {
   await assert.rejects(call(owner.id, "caller", key, "shopper.security.read", 0, false), refused);
   await assert.rejects(call(owner.id, "use_code", owner.id, 1, null), refused);
   await assert.rejects(database.query(named(owner.id), "SELECT souqak.password_confirmed('payout')"), refused);
-  await db.exec("SET SESSION AUTHORIZATION outsider");
-  try {
-    await assert.rejects(db.query("SELECT auth_private.security_page($1, 0)", [key]), refused);
-  } finally {
-    await db.exec("SET SESSION AUTHORIZATION app");
-  }
+  await assert.rejects(database.query(named(owner.id), "SELECT souqak.notify('account.two-step.on', 'x', person => 'x')"), refused);
+  await asOwner("CREATE ROLE outsider IN ROLE sq_guest, sq_member, sq_shopper");
+  await assert.rejects(as("outsider", "SELECT auth_private.security_page($1, 0)", [key]), refused);
 });
 
 test("a confirmed password counts for one step, one person and one transaction", async () => {
@@ -416,34 +358,62 @@ test("a confirmed password counts for one step, one person and one transaction",
   assert.deepEqual(await events(owner.id), ["signed_in", "password_confirmed payout"]);
 });
 
-test("the lines of one transaction are handed to the notices, and a failure leaves nothing", async () => {
+test("a change and its notice are saved together or not at all", async () => {
   const owner = await person();
   const key = await signIn(owner);
   const [next, time] = [hex(), Date.now()];
   const before = await everything();
-  await assert.rejects(database.transaction(named(owner.id), async query => {
-    await query(...statement("change_password", [key, next, ...password(), time]));
-    const { rows } = await query(...statement("written_now", []));
-    assert.deepEqual(rows.map(row => [row.account_id, row.event, row.new_device]), [[owner.id, "password_changed", false]]);
-    throw Error("The notice failed");
-  }), /The notice failed/);
+  await opened.breakNotices(owner.id);
+  try {
+    await assert.rejects(call(owner.id, "change_password", key, next, ...password(), time), { code: "23514" });
+  } finally {
+    await opened.mendNotices();
+  }
   assert.deepEqual(await everything(), before);
-  assert.deepEqual(await call(null, "written_now"), []);
+  assert.deepEqual(await notices(owner.id), []);
+
+  assert.equal(await answer(owner.id, "change_password", key, next, ...password(), time), "ok");
+  const [line] = await asOwner(
+    "SELECT id FROM auth_private.history WHERE account_id = $1 AND event = 'password_changed'", [owner.id]);
+  assert.deepEqual(await notices(owner.id),
+    [{ kind: "account.password.changed", subject_id: owner.id, step: String(line.id) }]);
 });
 
-test("only a sign-in from a browser and system not seen before is new", async () => {
+test("the person is told about the changes that matter for safety", async () => {
   const owner = await person();
-  const fresh = device => database.transaction(null, async query => {
-    await query("SELECT set_config('souqak.device', $1, true)", [device]);
-    await query(...statement("create_session", [hex(), owner.id, 0, Date.now() + minute]));
-    return (await query(...statement("written_now", []))).rows.map(row => row.new_device);
-  });
-  assert.deepEqual(await fresh("chrome/windows"), [false], "the first sign-in ever");
-  assert.deepEqual(await fresh("chrome/windows"), [false]);
-  assert.deepEqual(await fresh("safari/ios"), [true]);
-  assert.deepEqual(await fresh(""), [true]);
-  assert.deepEqual(await fresh(""), [false]);
-  await assert.rejects(fresh("Mozilla/5.0 (a whole browser text)"), { code: "23514" });
+  const { key, codes } = await withTwoStep(owner);
+  const [time, recovery, code, address] = [Date.now(), hex(), hex(), hex()];
+  assert.equal(await answer(owner.id, "end_two_step", key, null, codes[0], time), "ok");
+  await call(null, "set_recovery", owner.id, 0, recovery, time + minute);
+  assert.equal(await answer(null, "reset", recovery, time, ...password()), true);
+  const again = await signIn(owner, { version: 1 });
+  await call(null, "set_change", owner.id, 0, again, address, code, time + minute, time);
+  assert.equal(await answer(null, "apply_change", again, code, time), true);
+  assert.deepEqual((await notices(owner.id)).map(notice => notice.kind),
+    ["account.two-step.on", "account.two-step.off", "account.password.changed", "account.email.changed"]);
+});
+
+test("a sign-in is told only from a browser and system not seen before", async () => {
+  const owner = await person();
+  const told = async device => {
+    const before = (await notices(owner.id)).length;
+    await signIn(owner, { device });
+    return (await notices(owner.id)).slice(before).map(notice => notice.kind);
+  };
+  assert.deepEqual(await told("chrome/windows"), [], "the first sign-in ever");
+  assert.deepEqual(await told("chrome/windows"), []);
+  assert.deepEqual(await told("safari/ios"), ["account.sign-in.new"]);
+  assert.deepEqual(await told(""), ["account.sign-in.new"]);
+  assert.deepEqual(await told(""), []);
+  await assert.rejects(told("Mozilla/5.0 (a whole browser text)"), { code: "23514" });
+
+  // With two-step on, only the finished sign-in counts.
+  const { codes } = await withTwoStep(owner);
+  const time = Date.now();
+  assert.deepEqual(await told("firefox/linux"), []);
+  const held = await signIn(owner, { device: "firefox/linux" });
+  await onDevice("firefox/linux", null, "finish_sign_in", held, hex(), null, codes[0], time, time + 480 * minute);
+  assert.equal((await notices(owner.id)).at(-1).kind, "account.sign-in.new");
 });
 
 test("blocked tries leave one line for each window, and only for a real account", async () => {
