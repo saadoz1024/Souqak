@@ -1,6 +1,6 @@
 # Backend piece 2, second job: signing in for real
 
-- Status: active. The first two parts are pushed. The sign-in itself is written but its tests have not run yet
+- Status: active. `app()` answers for a signed-in person. Mailbox, registration, recovery and change of email are still to do
 - Branch: `backend/sign-in`, made from `backend/base`. Reports go to the Backend Vice Head
 - Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. No subagents, no workflows, no new threads
 - Updated: 23 December 2026, about 01:15
@@ -14,15 +14,16 @@ Cookie, sessions, routes under `app/api/account`, and `app()` in `lib/server/req
 | `lib/server/auth.ts` | Stored accounts hash with the asynchronous scrypt, four at once for the whole process, the rest wait in line. Exports `hashPassword`, `passwordMatches`, `validPassword`, `normalizeEmail`. `tests/auth-hashing.test.ts`: 4 of 4, broken on purpose in 3 ways, all caught. `tests/account-store.mjs`: 38 of 38 |
 | `lib/server/route.ts` | The one file for origin, methods, JSON body and answers (`stop`, `readJson`, `answer`, `refuse`, `send`, `failed`, type `Result`). `tests/route.test.ts`: 6 of 6, broken in 11 ways, all caught. All other pieces will use it: do not change its form without telling the Vice Head |
 
-## Written, not tested, in a local commit that is NOT pushed
+## Pushed too: signing in, signing out, who is signed in
+`tests/sign-in.mjs`: 10 of 10 on the embedded database. It has NOT been broken on purpose yet.
 - `db/migrations/2026-12-24-sign-in.sql`: `souqak.my_memberships()` (merchant_id, store_active, permissions) and `souqak.my_staff_rights()`. No parameter, only the asking person, EXECUTE for `sq_member` only.
 - `lib/server/request.ts`: `createAccounts(database, settings, parts)`, `accounts()` for the account routes, `app()`, and `who.businesses(headers)`.
 - `lib/server/session-cookie.ts`, `lib/server/account.ts` (sign in, sign out, who am I), three files under `app/api/account`.
-- `tests/sign-in.mjs` (10 cases) with `tests/fixtures/embedded-pool.mjs`.
-The type check passed with these files.
+- `tests/fixtures/embedded-pool.mjs`: the pool over PGlite for the real `db.ts`.
+- The Vice Head adds the migration to `db/pilot/migrations.json`. Until then `node tools/test-db.mjs migrations` refuses it.
 
 ## Next, in this order (the Vice Head's order of 01:00)
-1. Run `tests/sign-in.mjs` through the queue, repair, break it on purpose, then `tests/account-store.mjs`, `tests/permissions.mjs` and the type check again. Push at once and tell the Vice Head that `app()` answers for a signed-in person. He joins it immediately. Do not wait for the rest.
+1. Break the sign-in on purpose in scratch copies and see `tests/sign-in.mjs` fail: `my_memberships` without the person or without `active`, the origin check, the session of another person, the limit, the cookie flags. Run `tests/account-store.mjs` and `tests/permissions.mjs` once more on the joined tree.
 2. Unit tests for what the database test does not reach: `SOUQAK_ORIGIN` (https, or http on this computer, nothing after the port), the cookie name on http, the network address (IPv6 counts per /64, `::ffff:` is IPv4, a missing or odd header shares one limit).
 3. Mailbox: `lib/server/mailbox.ts`, `send({ to, kind, code })` with kinds confirmation, recovery, new-email. Simulated: one file per message in a folder outside Git, named by a setting, only when the origin is this computer. No mailbox: every route that sends a code answers 503 to everybody, known or not. `send` returns a promise, so the answer never waits for it.
 4. Routes `register`, `confirm`, `recovery`, `new-password`, `email`, `email/confirm`, all POST under `/api/account`. Field codes: required, invalid, too_short, too_long. After a new password or a changed address the cookie is removed, because all sessions have ended.
