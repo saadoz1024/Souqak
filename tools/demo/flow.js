@@ -216,7 +216,7 @@
   };
 
   /* The guide button floats over the page, so it must never be the only thing between a person and a control. */
-  const CONTROLS = "a[href],button,input,select,textarea,summary,[role=button],[role=tab]";
+  const CONTROLS = "a[href],button,input,select,textarea,summary,label,[role=button],[role=tab],[role=link],[role=menuitem]";
   const ROOM = 72;
   let added = 0;
   const stuck = (element) => {
@@ -225,8 +225,13 @@
     }
     return false;
   };
-  const clear = (button) => {
+  const place = (button, corner) => {
     button.style.insetBlockEnd = "";
+    button.style.insetInlineStart = corner === "end" ? "auto" : "";
+    button.style.insetInlineEnd = corner === "end" ? "12px" : "";
+  };
+  const clear = (button) => {
+    place(button, "start");
     const controls = [...document.body.querySelectorAll(CONTROLS)];
     const home = button.getBoundingClientRect();
     const beside = (box) => box.width > 0 && box.height > 0 && box.right > home.left && box.left < home.right;
@@ -242,22 +247,31 @@
       added = need;
       document.body.style.marginBlockEnd = need ? `${need}px` : "";
     }
-    /* A bar, sheet or drawer that stays on screen cannot be scrolled clear: the button moves above its control. */
-    for (let tries = 0; tries < 5; tries++) {
+    /* On a phone, content scrolls out from under the button, so only a bar, sheet or drawer that stays on screen
+       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner. */
+    const wide = innerWidth >= 700;
+    const covered = () => {
       const own = button.getBoundingClientRect();
-      const under = controls.find((element) => {
+      return controls.find((element) => {
         const box = element.getBoundingClientRect();
         const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right);
         const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
-        if (right <= left || bottom <= top || !stuck(element)) return false;
+        if (right <= left || bottom <= top || !(wide || stuck(element))) return false;
         const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
         return !!hit && element.contains(hit);
       });
-      if (!under) return;
-      const lift = innerHeight - under.getBoundingClientRect().top + 8;
-      if (lift > innerHeight * 0.7) break;
-      button.style.insetBlockEnd = `${lift}px`;
+    };
+    for (const corner of ["start", "end"]) {
+      place(button, corner);
+      for (let tries = 0; tries < 8; tries++) {
+        const under = covered();
+        if (!under) return;
+        const lift = innerHeight - under.getBoundingClientRect().top + 8;
+        if (lift > innerHeight * 0.7) break;
+        button.style.insetBlockEnd = `${lift}px`;
+      }
     }
+    place(button, "start");
   };
   /* Built React pages must take over their own markup before it is changed. Never longer than five seconds. */
   const hydrated = async () => {
@@ -314,7 +328,12 @@
         if (current) {
           await hydrated();
           const asked = new URLSearchParams(location.search).get("demo");
-          if (open[current] && asked === current) await show(open[current]);
+          /* A route that no longer fits its page must not take the guide and every click down with it.
+             The error stays in the console, where walk.mjs reports it. */
+          const safely = async (work) => {
+            try { await work(); } catch (error) { console.error(`Demo setup of ${current}: ${error.message}`); }
+          };
+          if (open[current] && asked === current) await safely(() => show(open[current]));
           /* The page's own <html lang> says which language it shows, also after it changes it in place. */
           const shown = () => {
             const own = document.documentElement.lang.slice(0, 2);
@@ -322,7 +341,7 @@
           };
           lang = shown();
           visit(current);
-          await enter[current]?.(demo);
+          await safely(() => enter[current]?.(demo));
           unlock();
           const { button, words } = guide();
           /* Some pages move between frames without loading a new page. */
@@ -364,9 +383,15 @@
         }
         document.addEventListener("click", click, true);
         document.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" || !(event.target instanceof Element) || event.target.matches("a[href],button,input,select,textarea,summary")) return;
+          /* Drawn controls that are not buttons or links get what those give for free: Enter and Space. */
+          if ((event.key !== "Enter" && event.key !== " ") || event.repeat) return;
+          if (!(event.target instanceof Element) || event.target.matches("a[href],button,input,select,textarea,summary,[contenteditable]")) return;
           const hit = find(event.target);
-          if (hit && hit.element === event.target) { event.preventDefault(); hit.element.click(); }
+          if (hit && hit.element === event.target) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            hit.element.click();
+          }
         }, true);
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";

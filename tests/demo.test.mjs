@@ -50,6 +50,14 @@ test("every frame of the manifest is in the demo in both languages", () => {
   assert.deepEqual(oneLanguage.filter((frame) => frame !== "V053"), []);
 });
 
+test("both start pages list every screen and the way home", () => {
+  for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
+    const html = read(name).replaceAll("&#38;", "&").replaceAll("&amp;", "&");
+    for (const frame of Object.keys(frames)) assert.ok(html.includes(`demo=${frame}">${frame} `), `${name} ${frame}`);
+    assert.ok(html.includes(`class="home" href="/demo-app/w001/index.html?lang=${lang}&demo=W001"`), name);
+  }
+});
+
 test("every page loads the flow script once", () => {
   assert.ok(pages.includes("index.html") && pages.includes("en.html"));
   for (const name of pages) {
