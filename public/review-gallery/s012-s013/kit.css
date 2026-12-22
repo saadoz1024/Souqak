@@ -1,0 +1,450 @@
+/* Shared pieces of the Supplier review pages: headings, figures, cards, tables, badges, buttons. */
+:root {
+  --ink: #1f242e;
+  --muted: #686e7d;
+  --line: #f1f3f7;
+  --edge: #e9ebf0;
+  /* Edges of working controls: 3 to 1 on white. */
+  --control: #8b91a0;
+  --purple: #7444a4;
+  --tint: rgb(116 68 164 / 5%);
+  --link: #4a32e3;
+  /* The original #a27607 is 4.1 to 1 on white. */
+  --gold: #8a6406;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.vf-content {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+:where(.vf-content, .k-drawer) :where(h1, h2, h3, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+  padding: 0;
+}
+
+:where(.vf-content, .k-drawer) :where(ul, ol) {
+  list-style: none;
+}
+
+:where(.vf-content, .k-drawer) :where(button, input, select, textarea) {
+  color: inherit;
+  font: inherit;
+}
+
+.k-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-block-size: 52px;
+}
+
+.k-head h1 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.k-head p {
+  margin-block-start: 4px;
+  color: var(--muted);
+}
+
+/* Numbers, money and codes keep their own order inside Arabic text. */
+.k-num {
+  unicode-bidi: isolate;
+}
+
+.k-icon {
+  display: block;
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Four figures in one row. */
+.k-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-start: 20px;
+}
+
+.k-figure {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  min-block-size: 82px;
+  padding: 15px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.k-figure dl {
+  position: relative;
+  z-index: 1;
+}
+
+.k-figure dt {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-figure dd {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.k-figure .k-gold {
+  color: var(--gold);
+}
+
+/* The faint shape in the far top corner. */
+.k-figure .k-mark {
+  position: absolute;
+  inset-block-start: -18px;
+  inset-inline-end: -2px;
+  inline-size: 56px;
+  block-size: 56px;
+  color: #f4f6f9;
+}
+
+.k-round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  color: var(--purple);
+  background: #f8f5fa;
+}
+
+.k-round.k-green {
+  color: #35c964;
+  background: #d3fcdf;
+}
+
+.k-round.k-blue {
+  color: #1b9be0;
+  background: #fdf8f9;
+}
+
+.k-round.k-amber {
+  color: #e3ab17;
+}
+
+.k-round.k-rose {
+  color: #cf3f60;
+  background: #f0f9ff;
+}
+
+.k-round .k-icon {
+  inline-size: 28px;
+  block-size: 28px;
+}
+
+.k-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.k-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 59px;
+  padding-inline: 15px 35px;
+}
+
+.k-card-head h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 27px;
+}
+
+.k-card-head .vf-note {
+  flex: 1;
+}
+
+.k-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 32px;
+  padding: 0;
+  border: 0;
+  color: var(--link);
+  background: none;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.k-link .k-icon {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* Arrows drawn for Arabic; English reads the other way. */
+[dir="ltr"] .k-flip {
+  transform: scaleX(-1);
+}
+
+.k-table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.k-table th {
+  block-size: 44px;
+  padding: 0 16px;
+  color: var(--muted);
+  background: #fafbfc;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: start;
+}
+
+.k-table td {
+  block-size: 56px;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.k-table .k-small {
+  font-size: 12px;
+}
+
+.k-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.k-person small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.k-avatar {
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: #d1d1d1;
+}
+
+.k-art {
+  flex: none;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 4.5px;
+  background: var(--line);
+}
+
+.k-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: 32px;
+  padding-inline: 15px;
+  border: 1px solid #abf0c6;
+  border-radius: 16px;
+  /* The original #17b26a is 2.6 to 1 on this green. */
+  color: #067647;
+  background: #ecfdf3;
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.k-badge.k-orange {
+  /* The original #ef6820 is 2.9 to 1 on this green. */
+  color: #b54708;
+}
+
+.k-badge.k-grey {
+  padding-inline: 20px;
+  border-color: #eef2f6;
+  color: #5b6677;
+  background: #f8fafc;
+}
+
+.k-badge.k-red {
+  border-color: transparent;
+  color: #c0281c;
+  background: #fef3f2;
+}
+
+.k-row-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.k-square {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+}
+
+.k-square:first-child {
+  color: var(--purple);
+}
+
+.vf-content button:not(:disabled) {
+  cursor: pointer;
+}
+
+.vf-content :focus-visible,
+.k-drawer :focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+/* Tablets and phones: a table row becomes a card with its column names. */
+@media (max-width: 899px) {
+  .k-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .k-card-head {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .k-card-head .vf-note {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .k-card-head h2 {
+    flex: 1;
+  }
+
+  .k-table,
+  .k-table tbody {
+    display: block;
+  }
+
+  .k-table thead {
+    display: none;
+  }
+
+  .k-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    padding: 16px;
+    border-block-start: 1px solid var(--edge);
+  }
+
+  .k-table td {
+    display: block;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .k-table td.k-wide {
+    grid-column: 1 / -1;
+  }
+
+  .k-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .k-square {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+
+  .k-link {
+    min-block-size: 44px;
+  }
+}
+
+@media (max-width: 479px) {
+  .k-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .k-head {
+    flex-wrap: wrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .k-round,
+  .k-avatar,
+  .k-art,
+  .k-badge {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .k-mark {
+    display: none;
+  }
+}
+
+/* Dialogs and drawers lie over the whole page, as in the originals. */
+.k-overlay {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  min-block-size: 100%;
+  background: rgb(12 10 32 / 20%);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+body.k-open {
+  position: relative;
+  background: white;
+}
+
+.k-overlay [role="dialog"]:focus {
+  outline: 0;
+}
+
+.k-drawer button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* On phones the drawer is the page. */
+@media (max-width: 699px) {
+  .k-open > :not(.k-overlay) {
+    display: none;
+  }
+
+  .k-overlay {
+    position: static;
+  }
+}
