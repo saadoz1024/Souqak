@@ -88,7 +88,7 @@
         ${filters(search(L("ابحث عن منتج SKU أو باركود ...", "Search by product, SKU or barcode ...")) + statusChoice(Object.entries(kinds).map(([key, k]) => [key, k[0]])) + advanced("rows-note"), L("التصفية المتقدمة وعرض المنتج وخياراته غير متاحة في المعاينة.", "Advanced filter, product view and options are unavailable in this preview."))}
         <div class="l-rows l-card inventory" id="rows">
         ${table(L("المنتجات", "Products"), [{ label: L("المنتج", "Product"), wide: true }, { label: L("باركود", "Barcode"), cls: "k-small" }, { label: L("الفئة", "Category") }, { label: L("سعر الجملة (SAR)", "Wholesale price (SAR)"), cls: "k-small" }, { label: L("المخزون", "Stock"), cls: "k-small" }, { label: L("الحالة", "Status") }, { label: L("الحد الأدنى للطلب", "Minimum order"), cls: "k-small" }, actionsColumn],
-          list.map((p) => [`<span class="product"><span class="k-art"></span><span><span class="name">${p[0]}</span><small>${num(`SKU: ${p[1]}`)}</small></span></span>`, `<bdi dir="ltr">PRD-${p[2]}</bdi><br><bdi dir="ltr">${p[3]}</bdi>`, p[4], money(p[5]), `<span class="stock-${p[6] ? p[7] : "out"}">${pieces(p[6])}</span>`, badge(...kinds[p[7]]), pieces(p[8]), actions(p[0])]))}${empty()}</div>${pages()}`,
+          list.map((p) => [`<span class="product"><span class="k-art"></span><span><span class="name">${p[0]}</span><span class="short" aria-hidden="true">${p[0].length > 39 ? `${p[0].slice(0, 38).trim()}...` : p[0]}</span><small>${num(`SKU: ${p[1]}`)}</small></span></span>`, `<bdi dir="ltr">PRD-${p[2]}</bdi><br><bdi dir="ltr">${p[3]}</bdi>`, p[4], money(p[5]), `<span class="stock-${p[6] ? p[7] : "out"}">${pieces(p[6])}</span>`, badge(...kinds[p[7]]), pieces(p[8]), actions(p[0])]))}${empty()}</div>${pages()}`,
     };
   };
 

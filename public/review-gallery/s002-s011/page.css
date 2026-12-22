@@ -484,16 +484,25 @@
   }
 }
 
-/* At the original's own width (1700) a long product name stays on one shortened line. */
+/* At the original's own width (1700) a long product name is shortened to one line.
+   The text itself is cut, because an ellipsis would cut the wrong end of mixed Arabic and Latin.
+   The full name stays for screen readers. */
+.product .short {
+  display: none;
+}
+
 @media (min-width: 1600px) {
-  .product > span:last-child {
-    min-inline-size: 0;
+  .product .short {
+    display: block;
+    white-space: nowrap;
   }
 
   .product .name {
-    display: block;
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
     overflow: hidden;
-    text-overflow: ellipsis;
+    clip-path: inset(50%);
     white-space: nowrap;
   }
 }
