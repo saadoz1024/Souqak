@@ -599,6 +599,17 @@
 .q-info .k-icon {
   inline-size: 16px;
   block-size: 16px;
+  color: #7c8596;
+}
+
+@media (forced-colors: active) {
+  .q-info .k-icon {
+    color: inherit;
+  }
+
+  .q-info-i {
+    stroke: ButtonFace;
+  }
 }
 
 .q-summary .q-ship,

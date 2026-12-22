@@ -19,6 +19,7 @@
     back: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     minus: '<path d="M5 12h14"/>',
     upload: '<path d="M6 11v7a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3h-4M3 6l3-3 3 3M6 3v8"/>',
+    info: '<circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path class="q-info-i" stroke="#fff" stroke-width="2.200" d="M12 11v6M12 7.200h.01"/>',
     riyal: '<path d="M10 3v14l-7 2M15 3v12M3 12l18-4M3 15.500l18-4M15 20l6-1.500"/>',
   };
   const ic = (name, cls = "", width = 1.5) => own[name]
