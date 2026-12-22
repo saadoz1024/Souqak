@@ -184,7 +184,7 @@ test("the answer of the database becomes a clear answer, without its detail", as
   const secret = Error("Failing row contains (secret)");
   assert.deepEqual(await changeQuote(member(all, secret).who, "vendor", "q-2026-00001", accept), { ok: false, code: "unavailable" });
   const lost = Object.assign(Error("lost"), { code: "COMMIT_UNKNOWN" });
-  assert.deepEqual(await changeQuote(member(all, lost).who, "vendor", "q-2026-00001", accept), { ok: false, code: "unknown" });
+  assert.deepEqual(await changeQuote(member(all, lost).who, "vendor", "q-2026-00001", accept), { ok: false, code: "unconfirmed" });
 });
 
 test("list filters are checked and passed on", async () => {
@@ -221,14 +221,15 @@ test("the routes check origin, person, store and body, in that order", async () 
   assert.equal(asked, 0);
   assert.equal(await status(call("POST", input), "shop-b"), 403);
   assert.equal(await status(call("POST", input, { "content-type": "text/plain" })), 415);
-  for (const body of ["{", "[]", "1", "x".repeat(70_000)]) assert.equal(await status(call("POST", body)), 400);
+  for (const body of ["{", "[]", "1"]) assert.equal(await status(call("POST", body)), 400);
+  assert.equal(await status(call("POST", "x".repeat(70_000))), 413);
   assert.equal(await status(call("POST", input, {}, "?x=1")), 400);
   assert.equal(calls.length, 0);
 
   const created = await routes.quotes(call("POST", input), "vendor", "shop-a");
   assert.equal(created.status, 201);
   assert.equal(created.headers.get("cache-control"), "no-store");
-  assert.deepEqual(await created.json(), { quote: null });
+  assert.deepEqual(await created.json(), { result: { quote: null } });
   assert.equal((await routes.quote(call("POST", { key, action: "accept", revision: "1" }), "vendor", "shop-a", "q-2026-00001")).status, 200);
   const wrong = await routes.quotes(call("POST", { ...input, request: {} }), "vendor", "shop-a");
   assert.equal(wrong.status, 400);
@@ -239,7 +240,8 @@ test("the routes check origin, person, store and body, in that order", async () 
   assert.deepEqual(await conflict.json(), { error: "stale", revision: "4" });
 
   current = null;
-  assert.equal(await status(call("GET")), 401);
+  const signedOut = await routes.quotes(call("GET"), "vendor", "shop-a");
+  assert.deepEqual([signedOut.status, await signedOut.json()], [401, { error: "signed_out" }]);
   const broken = createQuotes(async () => { throw Error("secret"); }, origin);
   assert.equal((await broken.quotes(call("GET"), "vendor", "shop-a")).status, 503);
 });

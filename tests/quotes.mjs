@@ -252,7 +252,7 @@ test("quotes", async t => {
       const quotes = await count("sourcing.quotes");
       const click = { supplierId: "north-mill", request: request(), key: randomUUID() };
       loseCommit = moment;
-      assert.equal(await code(step(buyer, "vendor", null, "send", click)), "unknown");
+      assert.equal(await code(step(buyer, "vendor", null, "send", click)), "unconfirmed");
       loseCommit = undefined;
       assert.equal(await count("sourcing.quotes"), quotes + added);
       assert.equal(await code(step(buyer, "vendor", null, "send", click)), "ok");

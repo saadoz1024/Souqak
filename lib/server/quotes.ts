@@ -47,7 +47,7 @@ const refusals = {
   key_used: 409,
   unavailable: 503,
   // Saved or not, nobody knows. The person looks first, and may then repeat the same click key.
-  unknown: 503,
+  unconfirmed: 503,
 } as const;
 type Refusal = keyof typeof refusals;
 
@@ -261,7 +261,7 @@ async function ask<T>(member: Member, call: string, values: unknown[],
     answer = rows[0]?.answer as typeof answer;
   } catch (error) {
     // The detail stays out of the answer: it can quote what somebody wrote.
-    return refuse(isCommitUnknown(error) ? "unknown" : "unavailable");
+    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
   const outcome = answer?.outcome;
   if (!answer || typeof outcome !== "string") return refuse("unavailable");
@@ -350,9 +350,9 @@ export const listTraders = (member: Member, params: URLSearchParams): Shown =>
 const headers = { "Cache-Control": "no-store" };
 const bodyLimit = 65536;
 
-async function readJson(request: Request): Promise<object | null> {
+async function readJson(request: Request): Promise<object | "not_json" | "too_large"> {
   const reader = request.body?.getReader();
-  if (!reader) return null;
+  if (!reader) return "not_json";
   const chunks: Uint8Array[] = [];
   let length = 0;
   try {
@@ -362,19 +362,19 @@ async function readJson(request: Request): Promise<object | null> {
       length += value.length;
       if (length > bodyLimit) {
         void reader.cancel().catch(() => {});
-        return null;
+        return "too_large";
       }
       chunks.push(value);
     }
     const input: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return isObject(input) ? input : null;
+    return isObject(input) ? input : "not_json";
   } catch {
-    return null;
+    return "not_json";
   }
 }
 
 function reply(result: Result<Record<string, unknown>>, status = 200) {
-  if (result.ok) return Response.json(result.value, { status, headers });
+  if (result.ok) return Response.json({ result: result.value }, { status, headers });
   if (result.code === "invalid")
     return Response.json({ error: result.code, fields: result.fields }, { status: 400, headers });
   return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
@@ -388,31 +388,31 @@ export function createQuotes(resolve: (headers: Headers) => Promise<Member | nul
 
   async function serve(request: Request, store: string, show: (member: Member, params: URLSearchParams) => Shown,
     change?: (member: Member, input: object) => Shown, saved?: number): Promise<Response> {
-    const failure = (status: number, extra?: Record<string, string>) =>
-      new Response(null, { status, headers: { ...headers, ...extra } });
+    const failure = (status: number, error: string, extra?: Record<string, string>) =>
+      Response.json({ error }, { status, headers: { ...headers, ...extra } });
     const write = request.method === "POST" && change !== undefined;
-    if (!write && request.method !== "GET") return failure(405, { Allow: change ? "GET, POST" : "GET" });
+    if (!write && request.method !== "GET") return failure(405, "method", { Allow: change ? "GET, POST" : "GET" });
     const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403);
+    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403, "denied");
 
     try {
       const member = await resolve(request.headers);
-      if (!member) return failure(401);
-      if (member.merchantId !== store) return failure(403);
+      if (!member) return failure(401, "signed_out");
+      if (member.merchantId !== store) return failure(403, "denied");
       const params = new URL(request.url).searchParams;
       if (!write) return reply(await show(member, params));
-      if (params.size) return failure(400);
+      if (params.size) return failure(400, "invalid");
       if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415);
+        return failure(415, "not_json");
       const input = await readJson(request);
-      if (!input) return failure(400);
+      if (typeof input === "string") return failure(input === "too_large" ? 413 : 400, input);
       // A slow upload gives time to sign out or to lose a permission.
       const current = await resolve(request.headers);
-      if (!current) return failure(401);
-      if (current.accountId !== member.accountId || current.merchantId !== store) return failure(403);
+      if (!current) return failure(401, "signed_out");
+      if (current.accountId !== member.accountId || current.merchantId !== store) return failure(403, "denied");
       return reply(await change(current, input), saved);
     } catch {
-      return failure(503);
+      return failure(503, "unavailable");
     }
   }
 

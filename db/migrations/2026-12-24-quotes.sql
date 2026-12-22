@@ -178,14 +178,19 @@ CREATE POLICY supplier_order_from_quote ON dashboard.activity FOR INSERT TO CURR
 -- Everything below runs as the migration owner. Only the last five functions can be called by
 -- the app. They take the person and the store from the request, never from an argument.
 
+-- What a list calls for every row is plpgsql: PostgreSQL plans an SQL function on every call.
 CREATE FUNCTION sourcing.today() RETURNS date
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT (statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (statement_timestamp() AT TIME ZONE 'Asia/Riyadh')::date;
+END
 $$;
 
 CREATE FUNCTION sourcing.utc(moment timestamptz) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+END
 $$;
 
 -- The store the person acts for, when they hold every right named. Otherwise null.
@@ -226,36 +231,50 @@ $$;
 -- What one side learns about the other: a name, a city and an ID. Never a contact.
 -- No store name is saved yet, so a vendor appears under the label on its products.
 CREATE FUNCTION sourcing.trader_view(store text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object('id', store, 'name', jsonb_build_object('ar', n.name, 'en', n.name),
-        'city', NULL)
-    FROM (SELECT coalesce((SELECT p.store_label FROM souqak.products p WHERE p.merchant_id = store
-        ORDER BY p.id LIMIT 1), store)) AS n(name)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT jsonb_build_object('id', store, 'name', jsonb_build_object('ar', n.name, 'en', n.name),
+            'city', NULL)
+        FROM (SELECT coalesce((SELECT p.store_label FROM souqak.products p WHERE p.merchant_id = store
+            ORDER BY p.id LIMIT 1), store)) AS n(name)
+    );
+END
 $$;
 
 CREATE FUNCTION sourcing.supplier_view(store text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object('id', p.item->'id', 'name', p.item->'name', 'city', p.item->'city')
-    FROM directory.profiles p WHERE p.merchant_id = store AND p.kind = 'supplier'
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT jsonb_build_object('id', p.item->'id', 'name', p.item->'name', 'city', p.item->'city')
+        FROM directory.profiles p WHERE p.merchant_id = store AND p.kind = 'supplier'
+    );
+END
 $$;
 
 CREATE FUNCTION sourcing.partner_view(q sourcing.quotes, viewer text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE viewer WHEN 'vendor' THEN sourcing.supplier_view(q.supplier_id)
-        ELSE sourcing.trader_view(q.vendor_id) END
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN CASE viewer WHEN 'vendor' THEN sourcing.supplier_view(q.supplier_id)
+        ELSE sourcing.trader_view(q.vendor_id) END;
+END
 $$;
 
 CREATE FUNCTION sourcing.name_matches(partner jsonb, search text) RETURNS boolean
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT strpos(lower(concat_ws(' ', partner->'name'->>'ar', partner->'name'->>'en')), lower(search)) > 0
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN strpos(lower(concat_ws(' ', partner->'name'->>'ar', partner->'name'->>'en')), lower(search)) > 0;
+END
 $$;
 
 CREATE FUNCTION sourcing.status(q sourcing.quotes) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE WHEN q.state = 'offered' AND EXISTS (
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN CASE WHEN q.state = 'offered' AND EXISTS (
         SELECT FROM sourcing.versions v
         WHERE v.quote_id = q.id AND v.version = q.version AND v.valid_until < sourcing.today()
-    ) THEN 'expired' ELSE q.state END
+    ) THEN 'expired' ELSE q.state END;
+END
 $$;
 
 CREATE FUNCTION sourcing.version_view(v sourcing.versions) RETURNS jsonb
