@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:16 Asia/Amman
+- Updated: 2026-12-23 02:19 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. All 15 builders stopped in the night. **By the Head's order 2, 4, 5 and, since 01:54, 7 are at work.** That fills the limit of 12. More places after the demo release.
+3. All 15 builders stopped in the night. **By the Head's order 2, 4, 7 and, since 02:18, 1 are at work; 5 is finished. New builders run on Sonnet 5.6 Medium.** That fills the limit of 12. More places after the demo release.
 4. Until the demo release is out: one heavy backend job at a time on this PC, joins included. The number stands in `D:/Souqak-Setup/backend/places`; write 2 there after the release, when the Head agrees.
 5. Nothing goes to main. 174 is merged after the demo release, on the Head's order. Next report to the Head: when 2 or 5 is joined, or the fix of 7 is proven.
 
@@ -68,13 +68,13 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 2, 4 and 7 at work, 5 finished, all others stopped
+## The builders: 2, 4, 7 and 1 at work, 5 finished, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
 | Piece | Thread | Proven commit | Newest commit, not proven | Next step |
 |---|---|---|---|---|
-| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `shared-connection` `d3682d19`: a plan, no code | Group 1 of the older server files, the shopper files |
+| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | at work since 02:18, by the Head's yes, on **Sonnet 5.6 Medium** | First the basket contract, straight to Frontend. Then the basket, then the other shopper files. Groups 2 and 3 only when I say so |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | at work | The listing review. Then its rows of Frontend's map |
@@ -130,6 +130,7 @@ More from the reports of this night:
 2. Solved in `2bc8e5e1`: a file could change after its record was sent. Piece 7's tests fail when the correction is taken out. Two people at the same moment are still not tested on a real server.
 3. The findings on sign-in, address book and applications, see "What the readers found".
 4. Saad's own yes that every confirmed account may buy and manage its own records.
+6. **A real PostgreSQL server, and two buyers at the same moment for the last item in stock** (Head, 02:17). No suite here can show it; GitHub runs a real server only in a pull request to main.
 5. **Simulated payment:** the shopper says whether the payment worked (`souqak.settle_simulated_payment`). It must be closed before real customers can order.
 
 ## Safe defaults until Saad decides (Head, 23 December). Not Saad's decision
@@ -147,7 +148,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. The place of piece 5 is free. The Head is asked at 02:16 whether piece 1 may take it; start nobody before the answer. Next join: what 2 reports, F3 and F7 to F11 of piece 7 (written, not run, the same migration), and the wholesale solution of piece 4. Start nobody else.
+1. Next join: the basket of piece 1, what 2 reports, F3 and F7 to F11 of piece 7 (written, not run, the same migration), and the wholesale solution of piece 4. Start nobody else.
 2. The next place after the release follows the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 4. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
