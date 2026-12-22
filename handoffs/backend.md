@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:00 Asia/Amman
+- Updated: 2026-12-23 02:01 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -78,7 +78,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `d5759902`, joined | at work | `product_is_ordered`, then the listing review. Then its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `d98b9133`, tables and functions, joined in `e82499e6` | at work | Server part and routes on `route.ts`. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
-| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `b76f2c37`, not joined yet (`01b83cf0` is) | at work | F3, F7 to F11, type check. Then the condition "sells to the public" from piece 4 for product pictures |
+| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `01b83cf0`, joined. `b76f2c37`: database tests pass, type check fails | at work | F3, F7 to F11, type check. Then the condition "sells to the public" from piece 4 for product pictures |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `1c073063`, joined | `people-lists` `1a8aa6a3`: profile written, unit tests pass, `tests/profile.mjs` never ran | Findings, server part and tests of the profile, saved lists |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
@@ -145,7 +145,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. Then join together, with one check: `e74115b6` of piece 4 (`product_is_ordered`) and `b76f2c37` of piece 7 (files, routes 12 of 12). Not read by me yet: read the change of the files migration first. Pin the migrations, full check, scan, push. Then report to the Head that the file fault is corrected.
+1. Join with one check: `e74115b6` of piece 4 (`product_is_ordered`) and the small commit of piece 7 that follows `b76f2c37`. **Not `b76f2c37` itself: its type check fails with 3 errors.** Piece 7 sends the number. If it is not there, join piece 4 alone. Read the change of the files migration first, I have not read it. Pin the migrations, full check, scan, push. Report to the Head when the file fault is corrected.
 2. Then what 2 reports, F3 and F7 to F11 of piece 7 (written, not run, the same migration), and the wholesale solution of piece 4. Start nobody else.
 3. The next place after the release follows the order above.
 4. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
