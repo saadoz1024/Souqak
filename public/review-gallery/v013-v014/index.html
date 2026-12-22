@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-cXHqUuQQfda3twxRDqDYmlibhgYMJBijjrqnK0xz/lk='; script-src 'sha256-eNm1ZAkshyTPnqeem9FsexCACimaIeX8sz59S3RhFso='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-yWutsLWBKucUcaftPoEr8USjkrR5yv8UzoQ4u4u7Geo='; script-src 'sha256-eNm1ZAkshyTPnqeem9FsexCACimaIeX8sz59S3RhFso='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>العملاء</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -677,19 +677,13 @@ col.w-acts { width: 14.28%; }
 .dr-scroll > section { margin-top: 32px; }
 .dr-scroll > section h3 { margin-bottom: 12px; }
 .sales { display: flex; flex-direction: column; gap: 4px; padding: 7px !important; }
-.sales li { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; justify-items: center; gap: 8px; height: 72px; padding: 0 16px; border-radius: 12px; background: #f9fafc; }
-.sales .price { justify-self: start; font-weight: 500; }
-.sales .ref { justify-self: end; text-align: center; }
+.sales li { display: grid; grid-template-columns: 119fr 104fr 103fr; align-items: center; justify-items: start; gap: 8px; height: 72px; padding: 0 24px; border-radius: 12px; background: #f9fafc; }
+.sales .price { font-weight: 500; }
 .ref b { display: block; color: #7444a4; font-weight: 500; }
 .ref span { display: block; margin-top: 4px; color: #636978; font-size: 12px; line-height: 16px; white-space: nowrap; }
 dialog .all-orders { width: 100%; height: 40px; margin-top: 12px; border: 1px solid #7444a4; color: #7444a4; font-weight: 500; line-height: 16px; }
 dialog .act { width: 100%; height: 40px; font-weight: 500; line-height: 16px; }
 dialog .block { margin-top: 12px; background: #fdf4f3; color: #c81e12; }
-/* At exactly the design's size the drawer and its shade end where the design ends them. */
-@media (min-width: 1100px) and (height: 1206px) {
-  dialog.drawer { height: 1116px; }
-  dialog.drawer::backdrop { bottom: 90px; }
-}
 @media (max-width: 799px) {
   .customer-head { height: auto; }
   .add { flex-wrap: wrap; justify-content: flex-end; }
