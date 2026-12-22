@@ -16,6 +16,10 @@ const privateActions = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "vendor.document.read",
+  "vendor.document.write",
+  "supplier.attachment.read",
+  "supplier.attachment.write",
 ]);
 
 function validId(id: unknown): boolean {
