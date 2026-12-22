@@ -1,0 +1,125 @@
+{
+  "vectors": {
+    "w003-brand-0": {"frame": "W003", "rect": [853, 246, 64, 64]},
+    "w003-brand-1": {"frame": "W003", "rect": [773, 246, 64, 64]},
+    "w003-brand-2": {"frame": "W003", "rect": [693, 246, 64, 64]},
+    "w003-brand-3": {"frame": "W003", "rect": [613, 246, 64, 64]},
+    "w003-brand-4": {"frame": "W003", "rect": [853, 358, 64, 64]},
+    "w003-brand-5": {"frame": "W003", "rect": [773, 358, 64, 64]},
+    "w003-brand-6": {"frame": "W003", "rect": [693, 358, 64, 64]},
+    "w003-brand-7": {"frame": "W003", "rect": [613, 358, 64, 64]},
+    "w003-brand-8": {"frame": "W003", "rect": [853, 470, 64, 64]},
+    "w003-brand-9": {"frame": "W003", "rect": [773, 470, 64, 64]},
+    "w003-tile-0": {"frame": "W003", "rect": [506, 256, 64, 64]},
+    "w003-tile-1": {"frame": "W003", "rect": [426, 256, 64, 64]},
+    "w003-tile-2": {"frame": "W003", "rect": [346, 256, 64, 64]},
+    "w003-tile-3": {"frame": "W003", "rect": [266, 256, 64, 64]},
+    "w003-tile-4": {"frame": "W003", "rect": [186, 256, 64, 64]},
+    "w003-tile-5": {"frame": "W003", "rect": [506, 405, 64, 64]},
+    "w003-tile-6": {"frame": "W003", "rect": [426, 405, 64, 64]},
+    "w003-tile-7": {"frame": "W003", "rect": [346, 405, 64, 64]},
+    "w003-tile-8": {"frame": "W003", "rect": [266, 405, 64, 64]},
+    "w003-tile-9": {"frame": "W003", "rect": [186, 405, 64, 64]},
+    "w003-tile-10": {"frame": "W003", "rect": [506, 554, 64, 64]},
+    "w003-tile-11": {"frame": "W003", "rect": [426, 554, 64, 64]},
+    "w003-tile-12": {"frame": "W003", "rect": [346, 554, 64, 64]},
+    "w003-tile-13": {"frame": "W003", "rect": [266, 554, 64, 64]},
+    "w003-tile-14": {"frame": "W003", "rect": [186, 554, 64, 64]},
+    "w003-tile-15": {"frame": "W003", "rect": [506, 703, 64, 64]},
+    "w003-tile-16": {"frame": "W003", "rect": [426, 703, 64, 64]},
+    "w003-tile-17": {"frame": "W003", "rect": [346, 703, 64, 64]},
+    "w003-tile-18": {"frame": "W003", "rect": [266, 703, 64, 64]},
+    "w003-tile-19": {"frame": "W003", "rect": [186, 703, 64, 64]},
+    "w004-art": {"frame": "W004", "rect": [634, 317, 172, 154]},
+    "w005-art": {"frame": "W005", "rect": [688, 365, 64, 64]},
+    "w006-store": {"frame": "W006", "rect": [1072, 628, 52, 52]},
+    "w011-mark": {"frame": "W011", "rect": [1063, 179, 34, 37]},
+    "w011-google": {"frame": "W011", "rect": [1165, 392, 20, 18]},
+    "w011-apple": {"frame": "W011", "rect": [1157, 456, 18, 19]},
+    "w015-rocket": {"frame": "W015", "rect": [639, 378, 162, 176]},
+    "w021-diamond": {"frame": "W021", "rect": [665, 346, 110, 176]},
+    "w009-bell": {"frame": "W009", "rect": [239, 384, 64, 64]}
+  },
+  "frames": {
+    "W036": [
+      {"on": "li.product > .photo", "art": ["p004@W036", "p035@W036", "p002@W036", "p063@W036", "p061@W036"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
+    ],
+    "*Website": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "W002": [
+      {"on": "#account-panel .portrait", "art": "p078@W002", "fit": "cover"}
+    ],
+    "W003": [
+      {"on": "#groups > section:nth-child(2) .tiles > li:first-child > .mark,#groups > section:nth-child(2) .tiles > li:last-child > .mark", "art": "p013@W003", "keep": true, "hide": "i", "fit": "48px auto"},
+      {"on": ".brands .mark", "art": ["w003-brand-0", "w003-brand-1", "w003-brand-2", "w003-brand-3", "w003-brand-4", "w003-brand-5", "w003-brand-6", "w003-brand-7", "w003-brand-8", "w003-brand-9"], "keep": true, "hide": "i"},
+      {"on": ".tiles .mark", "art": ["w003-tile-0", "w003-tile-1", "w003-tile-2", "w003-tile-3", "w003-tile-4", "w003-tile-5", "w003-tile-6", "w003-tile-7", "w003-tile-8", "w003-tile-9", "w003-tile-10", "w003-tile-11", "w003-tile-12", "w003-tile-13", "w003-tile-14", "w003-tile-15", "w003-tile-16", "w003-tile-17", "w003-tile-18", "w003-tile-19"], "keep": true, "hide": "i"}
+    ],
+    "W004": [
+      {"on": ".confirm-box > .confirm-art", "art": "w004-art"}
+    ],
+    "W005": [
+      {"on": ".empty > .empty-art", "art": "w005-art", "fit": "auto 58px"}
+    ],
+    "W006": [
+      {"on": ".store > .store-logo", "art": "w006-store", "alt": {"ar": "شعار المتجر", "en": "Store logo"}}
+    ],
+    "W007": [
+      {"on": ".store > .store-logo", "art": "w006-store", "alt": {"ar": "شعار المتجر", "en": "Store logo"}}
+    ],
+    "W009": [
+      {"on": ".notice-empty > .notice-art", "art": "w009-bell", "fit": "auto 56px"}
+    ],
+    "W011": [
+      {"on": ".wall-grid > .tile.photo:nth-child(2)", "art": "p030@W011#0", "fit": "100% auto", "at": "center bottom"},
+      {"on": ".wall-grid > .tile.photo:nth-child(10)", "art": "p030@W011#1", "fit": "100% auto", "at": "center top"},
+      {"on": ".wall-grid > .tile.photo", "art": ["p030@W011#0", "p042@W011", "p053@W011", "p040@W011", "p030@W011#1"], "fit": "cover"},
+      {"on": ".tile > .art.o1", "art": "p049@W011", "fit": "48.5px auto", "at": "24px 90px"},
+      {"on": ".tile > .art.o2", "art": "p037@W011"},
+      {"on": ".tile > .art.o3", "art": "p012@W011"},
+      {"on": ".tile > .art.o4", "art": "p044@W011"},
+      {"on": ".tile > .art.o5", "art": "p041@W011", "fit": "100% auto", "at": "center top"},
+      {"on": ".app-mark > .art", "art": "w011-mark"},
+      {"on": ".button > .art.provider.google", "art": "w011-google"},
+      {"on": ".button > .art.provider.apple", "art": "w011-apple"}
+    ],
+    "W012": [
+      {"on": ".wall-grid > .tile.photo:nth-child(2)", "art": "p030@W011#0", "fit": "100% auto", "at": "center bottom"},
+      {"on": ".wall-grid > .tile.photo:nth-child(10)", "art": "p030@W011#1", "fit": "100% auto", "at": "center top"},
+      {"on": ".wall-grid > .tile.photo", "art": ["p030@W011#0", "p042@W011", "p053@W011", "p040@W011", "p030@W011#1"], "fit": "cover"},
+      {"on": ".tile > .art.o1", "art": "p049@W011", "fit": "48.5px auto", "at": "24px 90px"},
+      {"on": ".tile > .art.o2", "art": "p037@W011"},
+      {"on": ".tile > .art.o3", "art": "p012@W011"},
+      {"on": ".tile > .art.o4", "art": "p044@W011"},
+      {"on": ".tile > .art.o5", "art": "p041@W011", "fit": "100% auto", "at": "center top"},
+      {"on": ".app-mark > .art", "art": "w011-mark"},
+      {"on": ".button > .art.provider.google", "art": "w011-google"},
+      {"on": ".button > .art.provider.apple", "art": "w011-apple"}
+    ],
+    "W015": [
+      {"on": ".card > .art.rocket", "art": "w015-rocket"}
+    ],
+    "W016": [
+      {"on": ".wall-grid > .tile.photo:nth-child(2)", "art": "p030@W011#0", "fit": "100% auto", "at": "center bottom"},
+      {"on": ".wall-grid > .tile.photo:nth-child(10)", "art": "p030@W011#1", "fit": "100% auto", "at": "center top"},
+      {"on": ".wall-grid > .tile.photo", "art": ["p030@W011#0", "p042@W011", "p053@W011", "p040@W011", "p030@W011#1"], "fit": "cover"},
+      {"on": ".tile > .art.o1", "art": "p049@W011", "fit": "48.5px auto", "at": "24px 90px"},
+      {"on": ".tile > .art.o2", "art": "p037@W011"},
+      {"on": ".tile > .art.o3", "art": "p012@W011"},
+      {"on": ".tile > .art.o4", "art": "p044@W011"},
+      {"on": ".tile > .art.o5", "art": "p041@W011", "fit": "100% auto", "at": "center top"},
+      {"on": ".app-mark > .art", "art": "w011-mark"},
+      {"on": ".button > .art.provider.google", "art": "w011-google"},
+      {"on": ".button > .art.provider.apple", "art": "w011-apple"}
+    ],
+    "W017": [
+      {"on": "section.type > .art[data-size=\"106x133\"]", "art": "p066@W017#2", "at": "center bottom"},
+      {"on": "section.type > .art[data-size=\"131x133\"]", "art": "p066@W017#1", "at": "center bottom"},
+      {"on": "section.type > .art[data-size=\"123x133\"]", "art": "p066@W017#0", "at": "center bottom"}
+    ],
+    "W021": [
+      {"on": ".card > .art.diamond", "art": "w021-diamond"}
+    ]
+  },
+  "like": {"W002": "W001", "W003": "W001", "W004": "W001", "W005": "W001", "W006": "W001", "W007": "W001", "W008": "W001", "W009": "W001", "W010": "W001"}
+}
