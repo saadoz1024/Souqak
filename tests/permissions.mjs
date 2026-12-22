@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { privateActions, shopperActions } from "../lib/membership.ts";
+import { privateActions, shopperActions, staffActions } from "../lib/membership.ts";
 
 // What a membership could hold before the table existed.
 const old = [
@@ -70,25 +70,27 @@ test("permission names", async t => {
   }
   const before = await access();
   await migrate([files[at]]);
-  const filled = { business: await names("business"), shopper: await names("shopper") };
+  const filled = { business: await names("business"), shopper: await names("shopper"), staff: await names("staff") };
   await migrate(files.slice(at + 1));
 
   await t.test("the table starts with the seven old names and one for shoppers", () => {
-    assert.deepEqual(filled, { business: old.toSorted(), shopper: ["shopper.basket.own"] });
+    assert.deepEqual(filled, { business: old.toSorted(), shopper: ["shopper.basket.own"], staff: [] });
   });
 
-  await t.test("nobody's access changes, and nobody receives a new name", async () => {
+  await t.test("nobody's access changes, nobody receives a new name and nobody is staff", async () => {
     for (const name of old) assert.deepEqual(before[name.replaceAll(".", "-") + " in shop-a"], [name]);
     assert.deepEqual(before["everything in shop-a"], old);
     assert.deepEqual(before["everything in closed"], old.filter(name => name !== "vendor.catalog.publish"));
     for (const none of ["everything in shop-b", "nothing in shop-a", "ended in shop-a", "elsewhere in shop-a"])
       assert.deepEqual(before[none], [], none);
     assert.deepEqual(await access(), before);
+    assert.deepEqual((await db.query("SELECT user_id FROM souqak.staff")).rows, []);
   });
 
   await t.test("every name is both on the server and in the table", async () => {
     assert.deepEqual([...privateActions].sort(), [...await names("business"), ...serverOnly].sort());
     assert.deepEqual([...shopperActions].sort(), await names("shopper"));
+    assert.deepEqual([...staffActions].sort(), await names("staff"));
   });
 
   await t.test("a membership holds only known business names", async () => {
@@ -105,9 +107,12 @@ test("permission names", async t => {
     for (const list of [await names("business"), ["vendor.catalog.read", "vendor.catalog.read"], []]) await change(list);
   });
 
+  const may = async (gate, person, name, store = null) =>
+    (await as(person, store, `SELECT souqak.${gate}($1) AS ok`, [name]))[0].ok;
+
   await t.test("only a known person holds a shopper name, and no other name", async () => {
     await db.exec("INSERT INTO souqak.identities (user_id) VALUES ('shopper')");
-    const asks = async (person, name) => (await as(person, null, "SELECT souqak.shopper_allowed($1) AS ok", [name]))[0].ok;
+    const asks = (person, name) => may("shopper_allowed", person, name);
     for (const name of await names("shopper")) {
       assert.equal(await asks("shopper", name), true, name);
       for (const person of [null, "", "nobody"]) assert.equal(await asks(person, name), false, `${person} ${name}`);
@@ -116,20 +121,54 @@ test("permission names", async t => {
       assert.equal(await asks("everything", name), false, String(name));
   });
 
-  await t.test("no app role reaches the table, and only shoppers may ask", async () => {
+  await t.test("only an active staff member holds a staff name, and only the ones granted", async () => {
+    const [read, write] = ["souqak.example.read", "souqak.example.write"];
+    await db.exec(`INSERT INTO souqak.permissions VALUES ('${read}','staff'),('${write}','staff');
+      INSERT INTO souqak.identities (user_id) VALUES ('helper'),('former');
+      INSERT INTO souqak.staff VALUES ('helper',true,'{${read}}'),('former',false,'{${read}}')`);
+    for (const store of [null, "shop-a"]) assert.equal(await may("staff_allowed", "helper", read, store), true);
+    // "everything" owns a store and holds every business name there.
+    for (const [person, name] of [["helper", write], ["helper", "vendor.catalog.read"], ["helper", "shopper.basket.own"],
+      ["helper", "souqak.example.erase"], ["helper", ""], ["helper", null], ["former", read], ["shopper", read],
+      ["everything", read], ["everything", "vendor.catalog.read"], ["nobody", read], ["", read], [null, read]])
+      assert.equal(await may("staff_allowed", person, name, "shop-a"), false, `${person} ${name}`);
+    assert.deepEqual(await as("helper", "shop-a", "SELECT name FROM unnest($1::text[]) AS name WHERE souqak.allowed('shop-a', name)",
+      [[read, ...await names("business")]]), [], "staff rights open no store");
+
+    const staff = list => db.query("UPDATE souqak.staff SET permissions=$1 WHERE user_id='helper'", [list]);
+    const enter = list => db.query("INSERT INTO souqak.staff VALUES ('shopper',true,$1)", [list]);
+    for (const list of [["vendor.catalog.read"], ["shopper.basket.own"], [read, "vendor.catalog.read"], ["souqak.example.erase"], [null]])
+      for (const put of [staff, enter]) await assert.rejects(put(list), { code: "23514" }, JSON.stringify(list));
+    await assert.rejects(db.exec(`UPDATE souqak.staff SET permissions='{{${read}},{${write}}}'`), { code: "23514" });
+    await assert.rejects(db.query("INSERT INTO souqak.staff VALUES ('nobody',true,'{}')"), { code: "23503" });
+    for (const list of [[read], ["vendor.catalog.read", read]])
+      await assert.rejects(db.query("UPDATE souqak.memberships SET permissions=$1 WHERE user_id='nothing'", [list]), { code: "23514" });
+    await staff([read, write]);
+    assert.equal(await may("staff_allowed", "helper", write), true);
+    // The kind is asked again at every check, not only when a name is granted.
+    await db.exec(`UPDATE souqak.permissions SET kind='business' WHERE name='${write}'`);
+    assert.equal(await may("staff_allowed", "helper", write), false);
+  });
+
+  await t.test("no app role reaches the tables, and each gate has one role", async () => {
     const roles = ["sq_guest", "sq_member", "sq_publish", "sq_accounts", "outsider", "sq_shopper", "app_login"];
-    const { rows } = await db.query(`SELECT role,
-        has_any_column_privilege(role, 'souqak.permissions', 'SELECT, INSERT, UPDATE, REFERENCES')
-          OR has_table_privilege(role, 'souqak.permissions', 'DELETE, TRUNCATE, TRIGGER') AS reaches,
-        has_function_privilege(role, 'souqak.shopper_allowed(text)', 'EXECUTE') AS asks
-      FROM unnest($1::text[]) AS role`, [roles]);
-    assert.deepEqual(rows, roles.map(role =>
-      ({ role, reaches: false, asks: role === "sq_shopper" || role === "app_login" })));
-    assert.deepEqual((await db.query("SELECT relrowsecurity AS on FROM pg_class WHERE oid='souqak.permissions'::regclass")).rows,
-      [{ on: true }]);
+    for (const table of ["souqak.permissions", "souqak.staff"]) {
+      const { rows } = await db.query(`SELECT role FROM unnest($1::text[]) AS role
+        WHERE has_any_column_privilege(role, $2, 'SELECT, INSERT, UPDATE, REFERENCES')
+          OR has_table_privilege(role, $2, 'DELETE, TRUNCATE, TRIGGER')`, [roles, table]);
+      assert.deepEqual(rows, [], table);
+      assert.deepEqual((await db.query("SELECT relrowsecurity AS on FROM pg_class WHERE oid=$1::regclass", [table])).rows, [{ on: true }]);
+    }
+    for (const [gate, role] of [["shopper_allowed", "sq_shopper"], ["staff_allowed", "sq_member"]]) {
+      const { rows } = await db.query(`SELECT role FROM unnest($1::text[]) AS role
+        WHERE has_function_privilege(role, 'souqak.' || $2 || '(text)', 'EXECUTE')`, [roles, gate]);
+      assert.deepEqual(rows.map(row => row.role), [role, "app_login"], gate);
+    }
     for (const sql of ["SELECT name FROM souqak.permissions", "DELETE FROM souqak.permissions",
-      "INSERT INTO souqak.permissions VALUES ('vendor.example.write','business')"])
-      await assert.rejects(as("everything", "shop-a", sql), { code: "42501" }, sql);
+      "INSERT INTO souqak.permissions VALUES ('vendor.example.write','business')",
+      "SELECT user_id FROM souqak.staff", "UPDATE souqak.staff SET active=true", "DELETE FROM souqak.staff",
+      "INSERT INTO souqak.staff VALUES ('everything',true,'{}')"])
+      for (const person of ["everything", "helper"]) await assert.rejects(as(person, "shop-a", sql), { code: "42501" }, sql);
   });
 
   await t.test("later pieces add names without erasing each other's", async () => {
