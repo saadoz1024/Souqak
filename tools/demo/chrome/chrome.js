@@ -35,6 +35,7 @@
       if (!old) continue;
       if (!boxes.has(template)) boxes.set(template, make(template));
       const box = boxes.get(template);
+      if (template.dataset.hide) document.querySelector(template.dataset.hide)?.classList.add("demo-old");
       if (box.nextElementSibling !== old) old.before(box);
       /* The old part stays, empty: the page's script may want to draw into it again. */
       if (old.childNodes.length) old.replaceChildren();

@@ -6,10 +6,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 
-/* Pages drawn by their own script. header, side: the reduced parts to replace. current: the entry that is lit up. */
+/* Pages drawn by their own script. header, side: the reduced parts to replace. current: the entry that is lit up.
+   hide: a second language switch outside the header. */
 const pages = {
   "v033-v034/index.html": { header: ".site-header", side: ".sidebar", menu: "vendor", current: "invest" },
-  "v022-v025/index.html": { header: "#masthead", side: "#sidebar", menu: "vendor", current: "categories", change: categories },
+  "v022-v025/index.html": { header: "#masthead", side: "#sidebar", menu: "vendor", current: "categories", change: categories, hide: ".preview #language" },
   "f001/index.html": { header: "header.top", side: "aside.sidebar", menu: "factory", current: "home", change: factoryHome },
 };
 /* Finished pages without a script: one file for each language and state. */
@@ -42,6 +43,8 @@ function frame(gallery, lang, { menu, current, change }) {
   let html = document.body.innerHTML;
   html = swap(html, cut(html, '<p class="vf-reason"', "</p>"), "").replaceAll(' aria-describedby="vf-reason"', "");
   html = swap(html, '<a class="vf-lang"', `<a class="vf-lang" hreflang="${other}"`);
+  /* The flag is the British one, so it stands only beside "EN". */
+  if (lang === "en") html = swap(html, '<span class="vf-flag"></span>', "");
   const parts = { header: cut(html, '<header class="vf-header">', "</header>"), side: cut(html, '<nav class="vf-side"', "</nav>") };
   if (!parts.side.includes('aria-current="page"')) throw Error(`chrome.mjs: no menu entry ${current}`);
   if (change) change(parts, lang, gallery);
@@ -143,7 +146,7 @@ export const chrome = (html, name, gallery) => {
   const templates = ["ar", "en"].flatMap((lang) => {
     const parts = frame(gallery, lang, page);
     return ["header", "side"].filter((part) => page[part]).map((part) =>
-      `<template data-chrome="${part}" data-lang="${lang}" data-old="${page[part]}">${box(page.menu, lang, parts[part])}</template>`);
+      `<template data-chrome="${part}" data-lang="${lang}" data-old="${page[part]}"${page.hide ? ` data-hide="${page.hide}"` : ""}>${box(page.menu, lang, parts[part])}</template>`);
   });
   return swap(fonts(html), "</head>",
     `<link rel="stylesheet" href="${file("chrome-vendor.css")}">${templates.join("")}<script src="${file("chrome.js")}" defer></script></head>`);
