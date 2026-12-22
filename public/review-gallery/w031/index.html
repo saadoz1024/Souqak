@@ -1,0 +1,902 @@
+<!doctype html>
+<!--
+  W031 filtered search results. A preview: unavailable controls do nothing. Favourites, adding to the basket and
+  opening and closing the filter groups work and stay on this page.
+  Flat grey boxes stand for artwork waiting for the owner: the logo, the profile picture and the product pictures.
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-pOEYMP3s2ErorpbUlhBZE3qiet0w4KAc1icMZ9x71j0='; script-src 'sha256-FoZG+XuWpVyaGoiyj8e+1why4gbff9ZMbPVdw0VAd1E='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>سوقك | نتائج البحث</title>
+<link rel="icon" href="data:,">
+<style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* shared:products start */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.why { color: var(--grey); font-size: 12px; font-weight: 400; line-height: 18px; }
+.art { position: absolute; outline: 1px solid transparent; background: var(--placeholder); }
+h3 { margin: 0; }
+button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 24px 16px; }
+.card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 404px; border-radius: 16px; background: #fff; }
+.card::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+.card-art { position: relative; height: 240px; border-radius: 16px 16px 8px 8px; background: #e9ebf0; }
+.card-art .art { max-width: 80%; }
+.sale { position: absolute; top: 16px; inset-inline-start: 12px; display: flex; align-items: center; gap: 4px; min-width: 102px; height: 40px; padding-inline: 8px; outline: 1px solid transparent; border-radius: 20px; background: #392265; color: #fff; font-size: 12px; font-weight: 500; line-height: 18px; }
+.like { position: absolute; top: 12px; inset-inline-end: 12px; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid transparent; border-radius: 50%; background: #fff; }
+/* The pale heart of the original gets a readable edge, because the button works. */
+.like svg { fill: #e9ebf0; stroke: #868c9b; stroke-width: 1.2; stroke-linejoin: round; }
+.like[aria-pressed="true"] svg { fill: var(--purple); stroke: var(--purple); }
+.card-text { display: flex; flex: 1; flex-direction: column; padding: 16px; }
+.stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; color: #686d73; font-size: 14px; line-height: 20px; }
+.rate { display: flex; align-items: center; gap: 4px; }
+.rate b { color: #0d0d12; font-weight: 400; }
+.rate .star { width: 18px; height: 18px; color: #ffbe4c; }
+.card h3 { margin-block-start: 8px; color: #1f242e; font-size: 16px; font-weight: 500; line-height: 24px; }
+.buy { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: auto; padding-block-start: 12px; }
+.buy p { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.now { color: var(--purple); font-size: 18px; font-weight: 500; line-height: 27px; }
+.was { color: #e22014; font-size: 14px; line-height: 21px; }
+.add { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #1f242e; }
+.toast { position: fixed; z-index: 5; inset-inline: 16px; bottom: 24px; width: fit-content; max-width: calc(100vw - 32px); margin-inline: auto; padding: 10px 20px; outline: 1px solid transparent; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; line-height: 21px; text-align: center; }
+.toast:empty { display: none; }
+@media (forced-colors: active) {
+  .like svg { fill: Canvas; stroke: CanvasText; }
+  .like[aria-pressed="true"] svg { fill: Highlight; stroke: Highlight; }
+  .rate .star { color: CanvasText; }
+}
+/* Position and size of each missing picture. */
+.o-food { left: 112px; top: 53px; width: 111px; height: 154px; }
+.o-hoodie { left: 91px; top: 54px; width: 155px; height: 150px; }
+.o-robot { left: 91px; top: 46px; width: 146px; height: 158px; }
+.o-perfume { left: 125px; top: 53px; width: 85px; height: 167px; }
+.o-chair { left: 88px; top: 51px; width: 140px; height: 176px; }
+.o-sweater { left: 77px; top: 28px; width: 183px; height: 207px; }
+.o-pods { left: 94px; top: 52px; width: 147px; height: 161px; }
+.o-p1 { left: 116px; top: 60px; width: 104px; height: 142px; }
+.o-p2 { left: 108px; top: 57px; width: 119px; height: 147px; }
+.o-p3 { left: 111px; top: 58px; width: 114px; height: 143px; }
+.o-p4 { left: 113px; top: 65px; width: 109px; height: 145px; }
+.o-p5 { left: 110px; top: 62px; width: 113px; height: 155px; }
+.o-p6 { left: 107px; top: 50px; width: 121px; height: 152px; }
+.o-p7 { left: 110px; top: 61px; width: 116px; height: 145px; }
+.o-p8 { left: 108px; top: 54px; width: 120px; height: 151px; }
+.o-p9 { left: 107px; top: 64px; width: 121px; height: 154px; }
+.o-n1 { left: 77px; top: 52px; width: 146px; height: 159px; }
+.o-n3 { left: 108px; top: 53px; width: 84px; height: 168px; }
+.o-n4 { left: 70px; top: 51px; width: 158px; height: 177px; }
+.o-n5 { left: 58px; top: 29px; width: 183px; height: 206px; }
+.o-c1 { left: 51px; top: 57px; width: 206px; height: 125px; }
+.o-c2 { left: 61px; top: 45px; width: 186px; height: 148px; }
+.o-c3 { left: 103px; top: 43px; width: 102px; height: 154px; }
+.o-c4 { left: 95px; top: 48px; width: 117px; height: 145px; }
+.o-c5 { left: 62px; top: 57px; width: 185px; height: 123px; }
+.o-c6 { left: 114px; top: 33px; width: 80px; height: 167px; }
+.o-c7 { left: 75px; top: 47px; width: 157px; height: 147px; }
+.o-c8 { left: 80px; top: 49px; width: 122px; height: 141px; }
+/* shared:products end */
+
+/* shared:results start */
+.results { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 24px; padding: 48px; }
+.side-toggle { display: none; }
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 28px; margin-block-end: 16px; }
+.side-head.second { margin-block-start: 16px; }
+.side-head h2 { flex: none; color: #131826; font-size: 23px; font-weight: 600; line-height: 36px; }
+.side-head .why { text-align: end; }
+.pill { display: flex; align-items: center; gap: 12px; height: 40px; padding-inline: 15px 23px; border: 1px solid var(--line); border-radius: 20px; background: #fff; color: #1f242e; }
+.pill input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: #1f242e; font-size: 14px; opacity: 1; }
+.pill input::placeholder { color: #6f7585; opacity: 1; }
+.group { padding-block: 24px; background: repeating-linear-gradient(90deg, var(--line-strong) 0 2px, transparent 2px 4px) bottom / 100% 1px no-repeat; }
+.group.last { background: none; }
+.group.last:last-child { padding-block-end: 0; }
+.group h3 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.group h3 button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 24px; color: #131826; font-weight: 500; text-align: start; }
+.group h3 svg { color: #131826; }
+.group [aria-expanded="true"] svg { transform: scaleY(-1); }
+.group-body { padding-block-start: 16px; }
+.loose .group-body { padding-block-start: 20px; }
+.hist { width: 100%; height: auto; }
+.on { fill: var(--purple); }
+.off { fill: #e9ebf0; }
+.line.on { fill: none; stroke: var(--purple); stroke-width: 2; }
+.line.off { fill: none; stroke: #e4e3e6; stroke-width: 2; }
+.speed .off:not(.line) { fill: #e4e3e6; }
+.knob { fill: #fff; stroke: var(--purple); stroke-width: 1; }
+.grip { stroke: #b9a2d2; stroke-width: 1; }
+.ends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-start: 13px; }
+.ends label { display: grid; gap: 4px; color: #131826; font-size: 12px; font-weight: 500; line-height: 18px; }
+.ends input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #131826; font-size: 14px; font-weight: 400; opacity: 1; }
+[dir="ltr"] .ends .max { order: 1; }
+.opts { display: grid; gap: 16px; }
+.ends + .opts, .pill + .opts { margin-block-start: 16px; }
+.opts label { display: flex; align-items: center; gap: 8px; min-height: 20px; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 20px; }
+.opts input { flex: none; appearance: none; width: 16px; height: 16px; margin: 0; border: 1px solid #dfe2e8; border-radius: 50%; background: #fff; }
+.opt { display: flex; }
+.num { margin-inline-start: auto; padding-inline: 8px; outline: 1px solid transparent; border-radius: 10px; background: var(--surface); color: #131826; font-size: 12px; font-weight: 400; line-height: 20px; }
+.stars { display: flex; direction: ltr; }
+.stars .star { width: 20px; height: 20px; padding: 2.5px; color: #131826; }
+.stars .faint { color: #686e7d; }
+.more { margin-block-start: 12px; color: var(--purple); font-size: 14px; font-weight: 500; line-height: 24px; text-decoration: underline; text-underline-offset: 3px; }
+.g-speed .group-body { padding-block-start: 22px; }
+.speed svg { width: 100%; height: auto; }
+[dir="ltr"] .speed svg { transform: scaleX(-1); }
+.speed p { display: flex; justify-content: space-between; margin-block: 8px -2px; color: var(--grey); font-size: 12px; font-weight: 500; line-height: 18px; }
+.found { min-width: 0; }
+.found-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 30px; margin-block-end: 16px; }
+.count { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin-inline-start: auto; color: var(--grey); font-size: 14px; line-height: 21px; }
+.count strong { color: #131826; font-size: 20px; font-weight: 600; line-height: 30px; }
+.count b { font-weight: 500; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #1f242e; font-size: 14px; line-height: 20px; }
+.chips .flame { fill: #1f242e; } .chips .up { color: #8b5cf6; } .chips .zap { fill: #d9480f; color: #d9480f; }
+.tools > .pill { flex: 0 1 233px; }
+.sort { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 21px; }
+.sort > * { display: flex; align-items: center; gap: 8px; min-height: 38px; padding-inline: 19px; }
+.sort button { gap: 12px; color: #1f242e; font-weight: 500; }
+.sort label { position: relative; border-inline-start: 1px solid var(--line); }
+.sort input { position: absolute; opacity: 0; width: 16px; height: 16px; margin: 0; }
+.tick { display: grid; place-items: center; width: 16px; height: 16px; outline: 1px solid transparent; border-radius: 50%; background: var(--purple); color: #fff; }
+.info { color: #868c9b; }
+.pages { display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: center; gap: 12px; margin-block-start: 48px; color: #1f242e; }
+.pages .why { text-align: center; }
+.pages ul { display: flex; gap: 12px; }
+.pages li > * { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; color: #1f242e; font-size: 16px; font-weight: 500; line-height: 24px; }
+.pages li > .current { border-color: var(--purple); background: var(--purple); color: #fff; }
+.step { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 16px; border: 1px solid transparent; border-radius: 20px; background: var(--surface); color: #131826; font-size: 14px; font-weight: 500; line-height: 21px; }
+[dir="ltr"] .way { transform: scaleX(-1); }
+@media (max-width: 1100px) {
+  .results { grid-template-columns: minmax(0, 1fr); padding: 24px 16px; }
+  .side-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding-inline: 16px; border: 1px solid #868c9b; border-radius: 12px; font-size: 16px; font-weight: 500; }
+  .side-toggle[aria-expanded="true"] svg { transform: scaleY(-1); }
+  .side-toggle[aria-expanded="false"] + .side-body { display: none; }
+  .side-body { padding-block-start: 24px; }
+  .hist, .speed svg { max-width: 280px; }
+  .speed p { max-width: 280px; }
+  .pill { height: 46px; } .pill input { height: 44px; }
+  .group { padding-block: 12px; }
+  .group h3 button { min-height: 44px; }
+  .opts { gap: 0; } .opts label { min-height: 44px; } .more { min-height: 44px; }
+  .ends input { height: 44px; }
+}
+@media (max-width: 760px) {
+  .count { margin-inline-start: 0; }
+  .chips button, .sort > * { min-height: 44px; }
+  .sort { width: 100%; } .sort > * { flex: 1 1 auto; justify-content: center; padding-inline: 12px; white-space: nowrap; }
+  .tools > .pill { flex-basis: 100%; }
+  .pages { grid-template-columns: 1fr 1fr; }
+  .pages ul { grid-row: 1; grid-column: 1 / -1; justify-content: center; gap: 8px; }
+  .pages .why { grid-row: 3; grid-column: 1 / -1; } .pages .gap { display: none; }
+  .pages li > *, .step { min-width: 44px; min-height: 44px; } .step { justify-content: center; }
+}
+@media (max-width: 400px) { .sort label { border-inline-start: 0; border-block-start: 1px solid var(--line); } }
+@media (forced-colors: active) {
+  .group:not(.last) { border-block-end: 1px dotted; }
+  .on { fill: CanvasText; } .off { fill: GrayText; } .line.on { stroke: CanvasText; } .line.off { stroke: GrayText; }
+  .knob { fill: Canvas; stroke: CanvasText; } .stars .star { color: CanvasText; } .stars .faint { fill: Canvas; }
+  .tick, .pages li > .current { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+/* shared:results end */
+</style>
+</head>
+<body>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<main>
+<h1 class="spoken"><span data-copy="t20">نتائج البحث عن منتجات أبل</span></h1>
+<div class="results">
+<aside class="side" aria-label="فلتر النتائج" data-label="t53">
+  <button type="button" class="side-toggle" id="side-toggle" aria-expanded="false" aria-controls="side-body"><span data-copy="t54">الفلاتر</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div class="side-body" id="side-body">
+  <div class="side-head"><h2 data-copy="t55">فلتر</h2><p class="why" id="why-filter" data-copy="t56">الفلاتر غير متاحة في هذه المعاينة.</p></div>
+  <div class="pill "><input type="search" disabled aria-label="ابحث عن الفلتر" data-label="t57" placeholder="ابحث عن الفلتر" data-placeholder="t57" aria-describedby="why-filter"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></div>
+  <section class="group "><h3><button type="button" aria-expanded="true" aria-controls="group-14"><span data-copy="t58">نطاق السعر</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-14"><svg class="hist" viewBox="0 0 280 93" width="280" height="93" aria-hidden="true"><rect x="0.0" y="69" width="12" height="11" class="off"/><rect x="14.9" y="59" width="12" height="21" class="off"/><rect x="29.8" y="54" width="12" height="26" class="on"/><rect x="44.7" y="43" width="12" height="37" class="on"/><rect x="59.6" y="37" width="12" height="43" class="on"/><rect x="74.4" y="21" width="12" height="59" class="on"/><rect x="89.3" y="26" width="12" height="54" class="on"/><rect x="104.2" y="11" width="12" height="69" class="on"/><rect x="119.1" y="21" width="12" height="59" class="on"/><rect x="134.0" y="0" width="12" height="80" class="on"/><rect x="148.9" y="5" width="12" height="75" class="on"/><rect x="163.8" y="11" width="12" height="69" class="on"/><rect x="178.7" y="21" width="12" height="59" class="on"/><rect x="193.6" y="26" width="12" height="54" class="on"/><rect x="208.4" y="32" width="12" height="48" class="on"/><rect x="223.3" y="37" width="12" height="43" class="on"/><rect x="238.2" y="54" width="12" height="26" class="on"/><rect x="253.1" y="59" width="12" height="21" class="off"/><rect x="268.0" y="69" width="12" height="11" class="off"/><rect y="79" width="280" height="2" class="off"/><rect x="35" y="79" width="210" height="2" class="on"/><g><circle cx="35" cy="80" r="12.700" fill="#fff"/><circle cx="35" cy="80" r="11" class="knob"/><path d="M32.5 75.500v9M37.5 75.500v9" class="grip"/></g><g><circle cx="245" cy="80" r="12.700" fill="#fff"/><circle cx="245" cy="80" r="11" class="knob"/><path d="M242.5 75.500v9M247.5 75.500v9" class="grip"/></g></svg><div class="ends"><label class="max"><span data-copy="t22">الحد الأقصى</span><input disabled aria-describedby="why-filter" value="2500 دولار" data-value="2500 dollars"></label><label><span data-copy="t23">الحد الأدنى</span><input disabled aria-describedby="why-filter" value="500 دولار" data-value="500 dollars"></label></div><ul class="opts"><li><label><input type="radio" name="g1" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t24">أقل من ٥٠٠ دولار</span></span><span class="num">820</span></label></li><li><label><input type="radio" name="g1" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t25"><bdi>٥٠٠ - ٢٥٠٠</bdi> دولار</span></span><span class="num"><span data-copy="t26">١٣٢٠</span></span></label></li><li><label><input type="radio" name="g1" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t27">أكثر من ٢٥٠٠ دولار</span></span><span class="num">410</span></label></li></ul></div></section>
+  <section class="group "><h3><button type="button" aria-expanded="true" aria-controls="group-15"><span data-copy="t59">علامة تجارية</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-15"><div class="pill "><input type="search" disabled aria-label="ابحث عن العلامة التجارية" data-label="t28" placeholder="ابحث عن العلامة التجارية" data-placeholder="t28" aria-describedby="why-filter"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></div><ul class="opts"><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t29">تفاحة</span></span><span class="num">960</span></label></li><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t30">شاومي</span></span><span class="num">420</span></label></li><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t31">إتش بي</span></span><span class="num">370</span></label></li><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t32">سامسونج</span></span><span class="num">340</span></label></li><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span lang="en">Dell</span></span><span class="num">260</span></label></li><li><label><input type="checkbox" name="g2" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t33">لينوفو</span></span><span class="num">200</span></label></li></ul><button type="button" class="more" disabled aria-describedby="why-filter"><span data-copy="t34">عرض الكل 23</span></button></div></section>
+  <section class="group g-speed"><h3><button type="button" aria-expanded="true" aria-controls="group-16"><span data-copy="t35">سرعة التوصيل</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-16"><div class="speed" role="slider" tabindex="0" aria-disabled="true" aria-describedby="why-filter" aria-valuemin="1" aria-valuemax="4" aria-valuenow="3" aria-valuetext="بضعة أيام" aria-label="سرعة التوصيل" data-label="t35"><svg viewBox="0 0 280 16" width="280" height="16" aria-hidden="true"><path d="M14 8h76" class="line off"/><path d="M108 8h67M191 8h75" class="line on"/><circle cx="6" cy="8" r="5" class="off"/><circle cx="98.500" cy="8" r="7" class="on"/><circle cx="183" cy="8" r="5" class="on"/><circle cx="274" cy="8" r="5" class="on"/></svg><p><span data-copy="t36">اليوم</span><span data-copy="t37">غداً</span><span data-copy="t38">بضعة أيام</span><span data-copy="t39">في أي وقت</span></p></div></div></section>
+  <section class="group loose"><h3><button type="button" aria-expanded="true" aria-controls="group-17"><span data-copy="t60">التقييمات</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-17"><ul class="opts"><li><label><input type="checkbox" name="g3" disabled aria-describedby="why-filter"><span class="opt"><span class="spoken"><span data-copy="t40">5 من 5 نجوم</span></span><span class="stars" aria-hidden="true"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg></span></span><span class="num">890</span></label></li><li><label><input type="checkbox" name="g3" disabled aria-describedby="why-filter"><span class="opt"><span class="spoken"><span data-copy="t41">4 من 5 نجوم</span></span><span class="stars" aria-hidden="true"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg></span></span><span class="num">960</span></label></li><li><label><input type="checkbox" name="g3" disabled aria-describedby="why-filter"><span class="opt"><span class="spoken"><span data-copy="t42">3 من 5 نجوم</span></span><span class="stars" aria-hidden="true"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg></span></span><span class="num">420</span></label></li><li><label><input type="checkbox" name="g3" disabled aria-describedby="why-filter"><span class="opt"><span class="spoken"><span data-copy="t43">2 من 5 نجوم</span></span><span class="stars" aria-hidden="true"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg></span></span><span class="num">190</span></label></li><li><label><input type="checkbox" name="g3" disabled aria-describedby="why-filter"><span class="opt"><span class="spoken"><span data-copy="t44">1 من 5 نجوم</span></span><span class="stars" aria-hidden="true"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><svg class="star faint" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg></span></span><span class="num">90</span></label></li></ul></div></section>
+  <section class="group loose last"><h3><button type="button" aria-expanded="true" aria-controls="group-18"><span lang="en">Sale</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-18"><ul class="opts"><li><label><input type="radio" name="g4" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t45">حتى 15%</span></span><span class="num">620</span></label></li><li><label><input type="radio" name="g4" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t46">حتى 25%</span></span><span class="num">710</span></label></li><li><label><input type="radio" name="g4" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t47">حتى 50%</span></span><span class="num">520</span></label></li><li><label><input type="radio" name="g4" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t48">حتى 65%</span></span><span class="num">390</span></label></li><li><label><input type="radio" name="g4" disabled aria-describedby="why-filter"><span class="opt"><span data-copy="t49">حتى 75%</span></span><span class="num">310</span></label></li></ul></div></section>
+  <div class="side-head second"><h2 data-copy="t61">مواصفات المنتج</h2><p class="why" id="why-spec" data-copy="t62">غير متاحة هنا.</p></div>
+  <div class="pill "><input type="search" disabled aria-label="ابحث عن الفلتر" data-label="t57" placeholder="ابحث عن الفلتر" data-placeholder="t57" aria-describedby="why-spec"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></div>
+  <section class="group "><h3><button type="button" aria-expanded="true" aria-controls="group-19"><span data-copy="t63">ذاكرة الوصول العشوائي</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-19"><ul class="opts"><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">4GB</bdi></span><span class="num">310</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">8GB</bdi></span><span class="num">690</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">12GB</bdi></span><span class="num">450</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">16GB</bdi></span><span class="num">520</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">18GB</bdi></span><span class="num">230</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">48GB</bdi></span><span class="num">180</span></label></li><li><label><input type="checkbox" name="g5" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">64GB</bdi></span><span class="num">120</span></label></li></ul></div></section>
+  <section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-20"><span data-copy="t64">المعالج</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-20" hidden><ul class="opts"><li><label><input type="checkbox" name="g6" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Intel Core i5</bdi></span><span class="num">240</span></label></li><li><label><input type="checkbox" name="g6" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Intel Core i7</bdi></span><span class="num">180</span></label></li><li><label><input type="checkbox" name="g6" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Apple M4</bdi></span><span class="num">90</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-21"><span data-copy="t65">حجم الشاشة</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-21" hidden><ul class="opts"><li><label><input type="checkbox" name="g7" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">13"</bdi></span><span class="num">210</span></label></li><li><label><input type="checkbox" name="g7" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">14"</bdi></span><span class="num">160</span></label></li><li><label><input type="checkbox" name="g7" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">16"</bdi></span><span class="num">120</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-22"><span data-copy="t66">اللون</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-22" hidden><ul class="opts"><li><label><input type="checkbox" name="g8" disabled aria-describedby="why-spec"><span class="opt"><span data-copy="t50">أسود</span></span><span class="num">320</span></label></li><li><label><input type="checkbox" name="g8" disabled aria-describedby="why-spec"><span class="opt"><span data-copy="t51">فضي</span></span><span class="num">260</span></label></li><li><label><input type="checkbox" name="g8" disabled aria-describedby="why-spec"><span class="opt"><span data-copy="t52">أزرق</span></span><span class="num">140</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-23"><span data-copy="t67">نظام التشغيل</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-23" hidden><ul class="opts"><li><label><input type="checkbox" name="g9" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Windows</bdi></span><span class="num">430</span></label></li><li><label><input type="checkbox" name="g9" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">macOS</bdi></span><span class="num">210</span></label></li><li><label><input type="checkbox" name="g9" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">ChromeOS</bdi></span><span class="num">60</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-24"><span data-copy="t68">إصدار ويندوز</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-24" hidden><ul class="opts"><li><label><input type="checkbox" name="g10" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Windows 11 Home</bdi></span><span class="num">250</span></label></li><li><label><input type="checkbox" name="g10" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">Windows 11 Pro</bdi></span><span class="num">180</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-25"><span data-copy="t69">كاميرا ويب</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-25" hidden><ul class="opts"><li><label><input type="checkbox" name="g11" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">720p</bdi></span><span class="num">150</span></label></li><li><label><input type="checkbox" name="g11" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">1080p</bdi></span><span class="num">290</span></label></li></ul></div></section>
+<section class="group "><h3><button type="button" aria-expanded="false" aria-controls="group-26"><span data-copy="t70">معدل التحديث</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-26" hidden><ul class="opts"><li><label><input type="checkbox" name="g12" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">60 Hz</bdi></span><span class="num">340</span></label></li><li><label><input type="checkbox" name="g12" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">120 Hz</bdi></span><span class="num">130</span></label></li><li><label><input type="checkbox" name="g12" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">144 Hz</bdi></span><span class="num">70</span></label></li></ul></div></section>
+<section class="group last"><h3><button type="button" aria-expanded="false" aria-controls="group-27"><span data-copy="t71">إصدار USB</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3><div class="group-body" id="group-27" hidden><ul class="opts"><li><label><input type="checkbox" name="g13" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">USB 3.2</bdi></span><span class="num">280</span></label></li><li><label><input type="checkbox" name="g13" disabled aria-describedby="why-spec"><span class="opt"><bdi lang="en">USB4</bdi></span><span class="num">90</span></label></li></ul></div></section>
+  </div>
+</aside>
+<div class="found">
+  <div class="found-head"><p class="why" id="why-tools" data-copy="t72">الفرز والفلاتر السريعة غير متاحة في هذه المعاينة.</p><p class="count"><strong><span data-copy="t21">أكثر من 2,500</span></strong> <span><span data-copy="t73">منتجات لنتائج</span> <b><span data-copy="t74">"منتجات أبل"</span></b></span></p></div>
+  <div class="tools"><div class="chips"><button type="button" disabled aria-describedby="why-tools"><svg class="flame" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg><span data-copy="t17">على العلامة</span></button><button type="button" disabled aria-describedby="why-tools"><svg class="up" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/></svg><span data-copy="t18">الاتجاهات</span></button><button type="button" disabled aria-describedby="why-tools"><svg class="zap" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z"/></svg><span data-copy="t19">تخفيضات سريعة</span></button></div>
+    <div class="sort"><button type="button" disabled aria-describedby="why-tools"><span data-copy="t75">ترتيب حسب: الموصى به</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><label><input type="checkbox" checked disabled aria-describedby="why-tools"><span class="tick"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span data-copy="t76">متوفر في المتاجر</span><svg class="info" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 7.500v3.500M8 5h.01" stroke="#fff" stroke-width="1.600" stroke-linecap="round"/></svg></label></div>
+  </div>
+  <ul class="cards">
+<li class="card">
+  <div class="card-art"><span class="art o-food" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-1"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1000)</bdi></span><span><bdi dir="ltr">1500+</bdi> <span data-copy="t7">تم البيع</span></span></p>
+    <h3 id="p-1"><span class="spoken"><span data-copy="t3">غذاء قطط بالغ بنكهة الدجاج والخضار من غودلاندز، خالي من الأقفاص، كيس 1.43 كجم مع بروبيوتيك</span></span><span aria-hidden="true"><span data-copy="t4">غذاء قطط بالغ بنكهة الدجاج والخضار من غودلاندز، خالي من الأقفاص، كيس 1.43 كجم…</span></span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">189.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">189.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-hoodie" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-2"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.8</b> <bdi dir="ltr">(1500)</bdi></span><span><bdi dir="ltr">2500+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-2"><span data-copy="t8">سماعات رأس لاسلكية بتقنية إلغاء الضوضاء، صوت عالي الجودة</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">299.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">299.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-robot" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-3"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.5</b> <bdi dir="ltr">(2000)</bdi></span><span><bdi dir="ltr">3000+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-3"><span data-copy="t10">حقيبة يد جلدية فاخرة للنساء، تصميم عصري وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">350.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">350.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-3"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-perfume" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-4"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1700)</bdi></span><span><bdi dir="ltr">2800+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-4"><span data-copy="t11">حذاء رياضي مريح للرجال، تصميم عصري وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">280.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">280.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-4"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-chair" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-5"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.9</b> <bdi dir="ltr">(2200)</bdi></span><span><bdi dir="ltr">3200+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-5"><span data-copy="t12">هاتف ذكي بشاشة AMOLED، كاميرا عالية الدقة وذاكرة كبيرة</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">950.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">950.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-5"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-sweater" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-6"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.6</b> <bdi dir="ltr">(1100)</bdi></span><span><bdi dir="ltr">1800+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-6"><span data-copy="t13">فستان سهرة أنيق للنساء، تصميم فريد وقماش فاخر</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">420.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">420.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-6"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-robot" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-7"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1600)</bdi></span><span><bdi dir="ltr">2700+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-7"><span data-copy="t14">ساعة ذكية بشاشة لمس، مراقبة الصحة واللياقة البدنية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">320.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">320.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-7"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-food" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-8"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1500)</bdi></span><span><bdi dir="ltr">2600+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-8"><span data-copy="t15">قميص قطني مريح للرجال، تصميم كلاسيكي وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">150.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">150.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-8"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-pods" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-9"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1800)</bdi></span><span><bdi dir="ltr">2900+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-9"><span data-copy="t16">شاحن لاسلكي سريع للهواتف الذكية، تصميم مدمج وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">99.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">99.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-9"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-sweater" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-10"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1000)</bdi></span><span><bdi dir="ltr">1500+</bdi> <span data-copy="t7">تم البيع</span></span></p>
+    <h3 id="p-10"><span class="spoken"><span data-copy="t3">غذاء قطط بالغ بنكهة الدجاج والخضار من غودلاندز، خالي من الأقفاص، كيس 1.43 كجم مع بروبيوتيك</span></span><span aria-hidden="true"><span data-copy="t4">غذاء قطط بالغ بنكهة الدجاج والخضار من غودلاندز، خالي من الأقفاص، كيس 1.43 كجم…</span></span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">189.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">189.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-10"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-chair" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-11"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1100)</bdi></span><span><bdi dir="ltr">1800+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-11"><span data-copy="t13">فستان سهرة أنيق للنساء، تصميم فريد وقماش فاخر</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">420.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">420.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-11"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-hoodie" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-12"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1500)</bdi></span><span><bdi dir="ltr">2500+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-12"><span data-copy="t8">سماعات رأس لاسلكية بتقنية إلغاء الضوضاء، صوت عالي الجودة</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">299.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">299.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-12"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-robot" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-13"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1700)</bdi></span><span><bdi dir="ltr">2800+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-13"><span data-copy="t11">حذاء رياضي مريح للرجال، تصميم عصري وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">280.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">280.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-13"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-pods" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-14"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(2000)</bdi></span><span><bdi dir="ltr">3000+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-14"><span data-copy="t10">حقيبة يد جلدية فاخرة للنساء، تصميم عصري وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">350.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">350.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-14"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-perfume" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-15"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(2200)</bdi></span><span><bdi dir="ltr">3200+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-15"><span data-copy="t12">هاتف ذكي بشاشة AMOLED، كاميرا عالية الدقة وذاكرة كبيرة</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">950.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">950.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-15"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-perfume" aria-hidden="true"></span>
+    <p class="sale"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8.500 15.500 7-7M9 9h.01M15 15h.01" stroke-width="1.800"/></svg><span data-copy="t5">خصم 20%</span></p>
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-16"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1600)</bdi></span><span><bdi dir="ltr">2700+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-16"><span data-copy="t14">ساعة ذكية بشاشة لمس، مراقبة الصحة واللياقة البدنية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">320.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">320.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-16"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-chair" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-17"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1500)</bdi></span><span><bdi dir="ltr">2600+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-17"><span data-copy="t15">قميص قطني مريح للرجال، تصميم كلاسيكي وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">150.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">150.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-17"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+<li class="card">
+  <div class="card-art"><span class="art o-sweater" aria-hidden="true"></span>
+    
+    <button type="button" class="like" aria-pressed="false" aria-labelledby="like-word p-18"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button>
+  </div>
+  <div class="card-text">
+    <p class="stats"><span class="rate"><svg class="star " viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/></svg><span class="spoken"><span data-copy="t6">التقييم</span></span> <b>4.7</b> <bdi dir="ltr">(1800)</bdi></span><span><bdi dir="ltr">2900+</bdi> <span data-copy="t9">تم شراؤه</span></span></p>
+    <h3 id="p-18"><span data-copy="t16">شاحن لاسلكي سريع للهواتف الذكية، تصميم مدمج وجودة عالية</span></h3>
+    <div class="buy"><p><strong class="now"><bdi><span dir="ltr">99.00 SAR</span></bdi></strong> <s class="was"><bdi><span dir="ltr">99.00 SAR</span></bdi></s></p><button type="button" class="add" aria-labelledby="add-word p-18"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
+  </div>
+</li>
+  </ul>
+  <nav class="pages" aria-label="صفحات النتائج" data-label="t77">
+    <button type="button" class="step" disabled aria-describedby="why-pages"><span class="way"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span><span data-copy="t78">السابق</span></button>
+    <p class="why" id="why-pages" data-copy="t79">التنقل بين الصفحات غير متاح.</p>
+    <ul><li><button type="button" disabled aria-describedby="why-pages" aria-label="1">1</button></li><li><span class="current" aria-current="page">2</span></li><li><button type="button" disabled aria-describedby="why-pages" aria-label="3">3</button></li><li><span class="dots" aria-hidden="true">...</span></li><li><button type="button" disabled aria-describedby="why-pages" aria-label="8">8</button></li></ul>
+    <span class="gap"></span>
+    <button type="button" class="step" disabled aria-describedby="why-pages"><span data-copy="t80">التالي</span><span class="way"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span></button>
+  </nav>
+</div>
+</div>
+</main>
+<p hidden><span id="like-word"><span data-copy="t1">أضف إلى المفضلة</span></span><span id="add-word"><span data-copy="t2">أضف إلى السلة</span></span></p>
+<p class="toast" id="toast" role="status"></p>
+</div>
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<script>
+// shared:base start
+'use strict';
+
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+for (const control of document.querySelectorAll('#profile-button, .search-field input')) {
+  control.setAttribute('aria-disabled', 'true');
+  control.setAttribute('aria-describedby', 'header-note');
+}
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, search, cart, notifications and account are not available in this preview.'
+  : 'روابط المتجر والفئات والبحث والسلة والإشعارات والحساب غير متاحة في المعاينة.';
+
+translate({
+ "t1": "Add to favourites",
+ "t2": "Add to basket",
+ "t3": "Goodlands adult cat food, chicken and vegetables, cage-free, 1.43 kg bag",
+ "t4": "Goodlands adult cat food, chicken and vegetables, cage-free, 1.43 kg bag",
+ "t5": "20% off",
+ "t6": "Rating",
+ "t7": "sold",
+ "t8": "Wireless noise-cancelling headphones, high quality sound",
+ "t9": "bought",
+ "t10": "Premium leather handbag for women, modern design, high quality",
+ "t11": "Comfortable sports shoes for men, modern design, high quality",
+ "t12": "Smartphone with AMOLED screen, high resolution camera and large memory",
+ "t13": "Elegant evening dress for women, unique design, premium fabric",
+ "t14": "Smart watch with touch screen, health and fitness tracking",
+ "t15": "Comfortable cotton shirt for men, classic design, high quality",
+ "t16": "Fast wireless charger for smartphones, compact design, high quality",
+ "t17": "On brand",
+ "t18": "Trending",
+ "t19": "Flash sales",
+ "t20": "Search results for Apple products",
+ "t21": "Over 2,500",
+ "t22": "Maximum",
+ "t23": "Minimum",
+ "t24": "Under 500 dollars",
+ "t25": "500 - 2500 dollars",
+ "t26": "1320",
+ "t27": "Over 2500 dollars",
+ "t28": "Search for a brand",
+ "t29": "Apple",
+ "t30": "Xiaomi",
+ "t31": "HP",
+ "t32": "Samsung",
+ "t33": "Lenovo",
+ "t34": "View all 23",
+ "t35": "Delivery speed",
+ "t36": "Today",
+ "t37": "Tomorrow",
+ "t38": "A few days",
+ "t39": "Any time",
+ "t40": "5 out of 5 stars",
+ "t41": "4 out of 5 stars",
+ "t42": "3 out of 5 stars",
+ "t43": "2 out of 5 stars",
+ "t44": "1 out of 5 stars",
+ "t45": "Up to 15%",
+ "t46": "Up to 25%",
+ "t47": "Up to 50%",
+ "t48": "Up to 65%",
+ "t49": "Up to 75%",
+ "t50": "Black",
+ "t51": "Silver",
+ "t52": "Blue",
+ "t53": "Filter the results",
+ "t54": "Filters",
+ "t55": "Filter",
+ "t56": "Filters are not available in this preview.",
+ "t57": "Search for a filter",
+ "t58": "Price range",
+ "t59": "Brand",
+ "t60": "Ratings",
+ "t61": "Product details",
+ "t62": "Not available here.",
+ "t63": "Memory (RAM)",
+ "t64": "Processor",
+ "t65": "Screen size",
+ "t66": "Colour",
+ "t67": "Operating system",
+ "t68": "Windows version",
+ "t69": "Webcam",
+ "t70": "Refresh rate",
+ "t71": "USB version",
+ "t72": "Sorting and quick filters are not available in this preview.",
+ "t73": "products for",
+ "t74": "\"Apple products\"",
+ "t75": "Sort by: Recommended",
+ "t76": "Available in stores",
+ "t77": "Result pages",
+ "t78": "Previous",
+ "t79": "Other pages are not available.",
+ "t80": "Next"
+});
+
+// shared:products start
+const toast = document.querySelector('#toast');
+let toastTimer;
+function say(text) {
+  toast.textContent = text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.textContent = ''; }, 4000);
+}
+let inCart = 0;
+const cartButton = document.querySelector('.actions .action');
+document.addEventListener('click', (event) => {
+  const like = event.target.closest('.like');
+  if (like) like.setAttribute('aria-pressed', String(like.getAttribute('aria-pressed') !== 'true'));
+  if (event.target.closest('.add')) {
+    inCart += 1;
+    cartButton.querySelector('.badge').textContent = inCart;
+    cartButton.setAttribute('aria-label', (english ? 'Cart, ' : 'السلة، ') + inCart);
+    say(english ? 'Added to the basket in this preview.' : 'أُضيف إلى السلة في هذه المعاينة.');
+  }
+});
+// shared:products end
+
+// shared:results start
+if (english) {
+  for (const field of document.querySelectorAll('[data-value]')) field.value = field.dataset.value;
+  document.querySelector('.speed').setAttribute('aria-valuetext', 'A few days');
+}
+for (const button of document.querySelectorAll('.group h3 button, #side-toggle')) {
+  button.addEventListener('click', () => {
+    const open = button.getAttribute('aria-expanded') !== 'true';
+    button.setAttribute('aria-expanded', String(open));
+    if (button.id !== 'side-toggle') document.getElementById(button.getAttribute('aria-controls')).hidden = !open;
+  });
+}
+// shared:results end
+if (english) document.title = 'Souqak | Search results';
+</script>
+</body>
+</html>
