@@ -58,6 +58,14 @@ test("both start pages list every screen and the way home", () => {
   }
 });
 
+test("no policy blocks the demo's own tab icon", () => {
+  for (const name of pages) {
+    const html = read(name);
+    const value = html.match(/http-equiv="Content-Security-Policy"[^>]*?content="([^"]*)"/i)?.[1];
+    if (value && html.includes("_flow/icon.svg")) assert.match(value, /img-src [^;]*'self'/, name);
+  }
+});
+
 test("every page loads the flow script once", () => {
   assert.ok(pages.includes("index.html") && pages.includes("en.html"));
   for (const name of pages) {
