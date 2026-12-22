@@ -95,18 +95,19 @@ async function one({ width, lang, frame }) {
         document.querySelectorAll("[data-demo-target]").forEach((old) => old.removeAttribute("data-demo-target"));
         if (!element) return { missing: true };
         element.setAttribute("data-demo-target", "1");
-        return { to: typeof rule.to === "function" ? rule.to(element, demo) : rule.to, see: rule.see };
+        return { to: typeof rule.to === "function" ? rule.to(element, demo) : rule.to, see: rule.see, lang: rule.lang };
       }, index);
       const record = { at, rule: rule.name, from: frame, to: goal.to ?? "" };
       if (goal.skip) continue;
       if (goal.missing) { results.push({ ...record, ok: false, why: "control not visible" }); continue; }
       try {
+        const wanted = goal.lang === "other" ? (lang === "ar" ? "en" : "ar") : lang;
         await page.locator("[data-demo-target]").first().click({ timeout: 4000 });
         if (goal.see) await page.locator(goal.see).first().waitFor({ state: "visible", timeout: 4000 });
-        else if (goal.to) await page.waitForFunction((want) => window.SouqakDemo?.ready && window.SouqakDemo.frame === want, goal.to, { timeout: 6000 });
+        else if (goal.to) await page.waitForFunction(([frame, lang]) => window.SouqakDemo?.ready && window.SouqakDemo.frame === frame && window.SouqakDemo.lang === lang, [goal.to, wanted], { timeout: 6000 }).catch((error) => { if (goal.lang !== "other") throw error; });
         else await page.waitForTimeout(150);
         const language = await page.evaluate(() => window.SouqakDemo?.lang);
-        if (language !== lang) throw Error(`language changed to ${language}`);
+        if (language !== wanted) throw Error(goal.lang === "other" ? `language stayed ${language}` : `language changed to ${language}`);
         if (errors.length) throw Error(`page error: ${errors[0]}`);
         results.push({ ...record, ok: true });
       } catch (error) {
