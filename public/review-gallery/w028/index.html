@@ -5,7 +5,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-FQWjg6v0G6RS/irecr8jYeS5TLJZhGB4fP//Mu1oB60='; script-src 'sha256-OtgHOmA2dGwbQ4C2sDsnpuW89N1rtKQS3AAf+nlELIs='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-7S5Ig7Thee8RonTMvDWiZOhJwzFkl8xwdwsHDDUodMQ='; script-src 'sha256-OtgHOmA2dGwbQ4C2sDsnpuW89N1rtKQS3AAf+nlELIs='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>معاينة تأكيد الإضافة إلى السلة</title>
@@ -311,6 +311,8 @@ html:has(dialog[open]) { overflow: hidden; }
 .product-en .w137 { min-inline-size: 137px; } .product-en .w135 { min-inline-size: 135px; }
 .dot { inline-size: 16px; block-size: 16px; border-radius: 50%; box-shadow: 0 0 0 1px #fff, 0 1px 4px #0000001a; }
 .dot-midnight { background: #3b3b3b; } .dot-silver { background: #b9b9b9; } .dot-sky { background: #b3c5d0; } .dot-star { background: #ddd6c7; }
+/* High contrast would paint the dots like the page: here the colour is the content, so it stays, with an edge around it. */
+@media (forced-colors: active) { .dot { forced-color-adjust: none; box-shadow: 0 0 0 1px CanvasText; } }
 .stock { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 20px; padding-block-start: 19px; border-block-start: 1px solid #e4e3e5; font-weight: 600; }
 .stepper { display: flex; gap: 4px; align-items: center; }
 .stepper span { inline-size: 32px; text-align: center; font-weight: 500; }
