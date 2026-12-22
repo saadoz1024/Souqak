@@ -1,6 +1,6 @@
 # Backend: the older server files on the one database connection
 
-Branch `backend/shared-connection`, from `backend/base` `88a5486c` with `backend/app-database-connection` `2b3f29d0` merged in. Status 23 December 2026: plan written, code not started. Reports go to the Backend Vice Head. The shared rules are in `D:/Souqak-Setup/backend/BRIEF.md`.
+Branch `backend/shared-connection`, from `backend/base` `88a5486c` with `backend/app-database-connection` `2b3f29d0` merged in. Status 23 December 2026, 01:30: only this plan is done. No code, no migration, and no test or type check has run on this branch, not even on the merge. Stopped at the request of the Head. Reports go to the Backend Vice Head. The shared rules are in `D:/Souqak-Setup/backend/BRIEF.md`.
 
 ## Goal
 `appDatabase()` serves dashboards, directories, stock, documents, baskets, selections, price check and order reading. Until now these files expect one database login per person.
@@ -29,3 +29,23 @@ Each function keeps its name and place of its parameter. Where it took a login p
 1. Shopper files, orders and reservations. 2. Migration, team reader, dashboards and directories. 3. Stock and documents.
 
 Push after each group.
+
+## Next step
+Start with group 1: `shopper-read-transaction.ts`. If the source is not a function, return `source.forAccount({ readOnly: true })`.
+
+## Found while reading, not tested
+- Helper `account-scope.ts`: `db.transaction({ personId, businessId }, work, { readOnly })` on the app's database. On a login per person: BEGIN, setting, work, last word, release. The last word is ROLLBACK for dashboards and directories, COMMIT for stock and documents: the old unit tests assert exactly this order. A failed last word discards the connection.
+- `document-service.ts`: keep `session_user::text = $1` for a login per person, use `souqak.shopper_id() = $1` on the app's login. Older tests load no basket migration, so one text cannot serve both.
+- `dashboard-repository.ts`: let `query` return general rows, so that the `query` of `who.member()` fits `readDashboard` directly.
+- Rights go to `sq_member`, because `sq_app` does not exist when migrations run. Dashboard: USAGE, `dashboard.reader`, SELECT on `dashboard.activity`. Directory: USAGE, `directory.snapshot`. Documents: USAGE, SELECT (id) on `bound_ids`, and on `metadata` only document_id, merchant_id, order_id, request_id, media_type, bytes, expires_at, retain_until.
+- Then remove the three dashboard grants from `tests/fixtures/app-database.mjs`: they would hide a missing right.
+- Team reader: call `readTeam(merchantId, accountId)`, return only the person's own row from `team_private.state`, and drop permission names that `privateActions` does not know, as `who.member()` does. `who.member()` on `backend/sign-in` gives no `membershipVersion`.
+- `souqak.read_synthetic_shopper_orders` is a sample in `db/pilot`. `tests/shopper-order-native.mjs` asserts that `sq_shopper` may not run it, so give that right in the new test only.
+- In `inventory.ts` and `stock-reservation.ts` the final `catch` must pass on an error for which `isCommitUnknown` is true.
+- `backend/native-suites-on-github` edits the older native tests. Leave those files alone.
+- Measure a dashboard with some thousand rows: its row rule calls an SQL function for every row.
+
+## Tests to write and run
+- New `tests/shared-connection.mjs` on PGlite: each service for the right person, another store, a missing permission, a withdrawn right, a double click, an edit conflict, nothing left after a failure, and no right on `cancel_order` and `request_return`.
+- Unit tests for the unknown COMMIT in stock and reservations.
+- Then everything: `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>`. Its `migrations` part should fail until the Vice Head updates `db/pilot/migrations.json`: the list still holds the old digest of `2026-12-22-app-connection.sql`. The new one is in `handoffs/backend-app-database-connection.md`.
