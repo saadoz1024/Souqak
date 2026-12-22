@@ -364,6 +364,7 @@ select { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
 .pf-select { position: relative; display: block; }
 .pf-select select { appearance: none; opacity: 1; padding-inline-end: 40px; }
 .pf-select svg { position: absolute; top: 14px; inset-inline-end: 12px; color: #161616; pointer-events: none; }
+@media (forced-colors: active) { .pf-select svg { color: CanvasText; } }
 .pf-phone { display: flex; }
 /* In high contrast the input's line lies exactly on the field's border and on the dial divider, so one edge shows. */
 .pf-field .pf-phone input { flex: 1; height: 46px; border: 0; border-radius: 11px; border-start-start-radius: 0; border-end-start-radius: 0; outline: 1px solid #0000; outline-offset: 0; box-shadow: none; }
