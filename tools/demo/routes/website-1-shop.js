@@ -506,6 +506,8 @@
     free("main .add-cart, main .buy-now, #added .go");
     const product = current();
     for (const around of all("main, #added .item")) around.dataset.product = product.id;
+    /* The box says the same price as the product page, for the MacBook too. */
+    setText("#added .item-price", priceText(product));
     if (product.id === "macbook") return;
     const name = pick(product.name);
     setText("main .details .name", name);
@@ -514,7 +516,6 @@
     hide("main .details .options, main .details .options + .label, main .media .discount");
     all("main .details .label").slice(0, 2).forEach((label) => { label.hidden = true; });
     setText("#added .item-name", name);
-    setText("#added .item-price", priceText(product));
   };
   const branches = () => {
     free(".map-tools button, .finder input, .directions");
