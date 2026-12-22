@@ -242,7 +242,26 @@ test("files in the database", async t => {
     assert.equal((await upload("stranger", null, box)).outcome, "denied");
     const { file } = await upload("owner", null, box);
     assert.equal((await as("owner", "delete_file($1,1)", [file.id])).outcome, "ok");
+    const { file: closed } = await upload("owner", "r-3", box);
+    await scan(closed.id);
+    assert.equal(await open(null, closed.id), "missing", "a guest opens nothing of a purpose that is not public");
     await db.exec("UPDATE souqak.file_purposes SET gate='souqak.test_files' WHERE name='manufacturing-attachment'");
+  });
+
+  await t.test("a guest opens a file only when the gate answers the step 'public'", async () => {
+    await db.exec(`SET ROLE migrator;
+      CREATE TABLE souqak.test_looks (id text PRIMARY KEY, visible boolean);
+      INSERT INTO souqak.test_looks VALUES ('logo', false);
+      CREATE FUNCTION souqak.test_look_files(store_id text, parent text, step text) RETURNS boolean LANGUAGE sql AS $$
+        SELECT CASE step WHEN 'public' THEN EXISTS (SELECT FROM souqak.test_looks l WHERE l.id = parent AND l.visible)
+          WHEN 'read' THEN true WHEN 'add' THEN true ELSE false END $$;
+      UPDATE souqak.file_purposes SET gate='souqak.test_look_files' WHERE name='store-picture'; RESET ROLE`);
+    const { file } = await upload("owner", "logo", { purpose: "store-picture" });
+    await scan(file.id);
+    assert.equal(await open(null, file.id), "missing", "the right to read is not the right of everyone");
+    await db.exec("UPDATE souqak.test_looks SET visible=true");
+    assert.equal(await open(null, file.id), "ok");
+    await db.exec("UPDATE souqak.file_purposes SET gate=NULL WHERE name='store-picture'");
   });
 
   const paper = { purpose: "application-document", store: null, content: picture({ name: "licence.png" }) };
