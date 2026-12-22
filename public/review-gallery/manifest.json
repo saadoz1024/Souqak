@@ -23,6 +23,44 @@
       ]
     },
     {
+      "id": "f002-f003",
+      "frames": [
+        "F002",
+        "F003"
+      ],
+      "area": "Factory",
+      "title": "Manufacturing requests and details",
+      "titleAr": "طلبات التصنيع وتفاصيلها",
+      "pr": 164,
+      "commit": "47b6507eba9706ad2cb728d5f95d84096332dde9",
+      "pages": [
+        {
+          "label": "F002 Manufacturing requests",
+          "labelAr": "F002 طلبات التصنيع",
+          "lang": "ar",
+          "href": "/review-gallery/f002-f003/index.html?frame=f002&lang=ar"
+        },
+        {
+          "label": "F002 Manufacturing requests",
+          "labelAr": "F002 طلبات التصنيع",
+          "lang": "en",
+          "href": "/review-gallery/f002-f003/index.html?frame=f002&lang=en"
+        },
+        {
+          "label": "F003 Manufacturing request details",
+          "labelAr": "F003 تفاصيل طلب التصنيع",
+          "lang": "ar",
+          "href": "/review-gallery/f002-f003/index.html?frame=f003&lang=ar"
+        },
+        {
+          "label": "F003 Manufacturing request details",
+          "labelAr": "F003 تفاصيل طلب التصنيع",
+          "lang": "en",
+          "href": "/review-gallery/f002-f003/index.html?frame=f003&lang=en"
+        }
+      ]
+    },
+    {
       "id": "i001",
       "frames": [
         "I001"
@@ -145,6 +183,91 @@
       ]
     },
     {
+      "id": "s001",
+      "frames": [
+        "S001"
+      ],
+      "area": "Supplier",
+      "title": "Supplier dashboard",
+      "titleAr": "لوحة المورد",
+      "pr": 164,
+      "commit": "e01463a0c906b082e739be9639f41de98550b038",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/s001/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/s001/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "s002-s011",
+      "frames": [
+        "S002",
+        "S009",
+        "S010",
+        "S011"
+      ],
+      "area": "Supplier",
+      "title": "Quotes, inventory and orders",
+      "titleAr": "عروض الأسعار والمخزون والطلبات",
+      "pr": 164,
+      "commit": "e01463a0c906b082e739be9639f41de98550b038",
+      "pages": [
+        {
+          "label": "S002 Quotes",
+          "labelAr": "S002 عروض الأسعار",
+          "lang": "ar",
+          "href": "/review-gallery/s002-s011/index.html?frame=s002&lang=ar"
+        },
+        {
+          "label": "S002 Quotes",
+          "labelAr": "S002 عروض الأسعار",
+          "lang": "en",
+          "href": "/review-gallery/s002-s011/index.html?frame=s002&lang=en"
+        },
+        {
+          "label": "S009 Products and inventory",
+          "labelAr": "S009 المنتجات والمخزون",
+          "lang": "ar",
+          "href": "/review-gallery/s002-s011/index.html?frame=s009&lang=ar"
+        },
+        {
+          "label": "S009 Products and inventory",
+          "labelAr": "S009 المنتجات والمخزون",
+          "lang": "en",
+          "href": "/review-gallery/s002-s011/index.html?frame=s009&lang=en"
+        },
+        {
+          "label": "S010 Supplier orders",
+          "labelAr": "S010 طلبات المورد",
+          "lang": "ar",
+          "href": "/review-gallery/s002-s011/index.html?frame=s010&lang=ar"
+        },
+        {
+          "label": "S010 Supplier orders",
+          "labelAr": "S010 طلبات المورد",
+          "lang": "en",
+          "href": "/review-gallery/s002-s011/index.html?frame=s010&lang=en"
+        },
+        {
+          "label": "S011 Order details",
+          "labelAr": "S011 تفاصيل الطلب",
+          "lang": "ar",
+          "href": "/review-gallery/s002-s011/index.html?frame=s011&lang=ar"
+        },
+        {
+          "label": "S011 Order details",
+          "labelAr": "S011 تفاصيل الطلب",
+          "lang": "en",
+          "href": "/review-gallery/s002-s011/index.html?frame=s011&lang=en"
+        }
+      ]
+    },
+    {
       "id": "s006",
       "frames": [
         "S006"
@@ -166,6 +289,192 @@
       ]
     },
     {
+      "id": "s012-s013",
+      "frames": [
+        "S012",
+        "S013"
+      ],
+      "area": "Supplier",
+      "title": "Wallet and withdrawal",
+      "titleAr": "المحفظة وسحب الرصيد",
+      "pr": 164,
+      "commit": "e01463a0c906b082e739be9639f41de98550b038",
+      "pages": [
+        {
+          "label": "S012 Wallet",
+          "labelAr": "S012 المحفظة",
+          "lang": "ar",
+          "href": "/review-gallery/s012-s013/index.html?frame=s012&lang=ar"
+        },
+        {
+          "label": "S012 Wallet",
+          "labelAr": "S012 المحفظة",
+          "lang": "en",
+          "href": "/review-gallery/s012-s013/index.html?frame=s012&lang=en"
+        },
+        {
+          "label": "S013 Withdraw balance",
+          "labelAr": "S013 سحب الرصيد",
+          "lang": "ar",
+          "href": "/review-gallery/s012-s013/index.html?frame=s013&lang=ar"
+        },
+        {
+          "label": "S013 Withdraw balance",
+          "labelAr": "S013 سحب الرصيد",
+          "lang": "en",
+          "href": "/review-gallery/s012-s013/index.html?frame=s013&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "s016-s018",
+      "frames": [
+        "S016",
+        "S017",
+        "S018"
+      ],
+      "area": "Supplier",
+      "title": "Manufacturing request",
+      "titleAr": "طلب تصنيع",
+      "pr": 164,
+      "commit": "e01463a0c906b082e739be9639f41de98550b038",
+      "pages": [
+        {
+          "label": "S016 Manufacturing request: product",
+          "labelAr": "S016 طلب تصنيع: نوع المنتج",
+          "lang": "ar",
+          "href": "/review-gallery/s016-s018/index.html?frame=s016&lang=ar"
+        },
+        {
+          "label": "S016 Manufacturing request: product",
+          "labelAr": "S016 طلب تصنيع: نوع المنتج",
+          "lang": "en",
+          "href": "/review-gallery/s016-s018/index.html?frame=s016&lang=en"
+        },
+        {
+          "label": "S017 Manufacturing request: files",
+          "labelAr": "S017 طلب تصنيع: الملفات",
+          "lang": "ar",
+          "href": "/review-gallery/s016-s018/index.html?frame=s017&lang=ar"
+        },
+        {
+          "label": "S017 Manufacturing request: files",
+          "labelAr": "S017 طلب تصنيع: الملفات",
+          "lang": "en",
+          "href": "/review-gallery/s016-s018/index.html?frame=s017&lang=en"
+        },
+        {
+          "label": "S018 Manufacturing request: shipping",
+          "labelAr": "S018 طلب تصنيع: الشحن",
+          "lang": "ar",
+          "href": "/review-gallery/s016-s018/index.html?frame=s018&lang=ar"
+        },
+        {
+          "label": "S018 Manufacturing request: shipping",
+          "labelAr": "S018 طلب تصنيع: الشحن",
+          "lang": "en",
+          "href": "/review-gallery/s016-s018/index.html?frame=s018&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v010",
+      "frames": [
+        "V010"
+      ],
+      "area": "Vendor",
+      "title": "Store dashboard",
+      "titleAr": "لوحة تحكم المتجر",
+      "pr": 164,
+      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v010/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v010/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v011-v012",
+      "frames": [
+        "V011",
+        "V012"
+      ],
+      "area": "Vendor",
+      "title": "Orders and order details",
+      "titleAr": "الطلبات وتفاصيل الطلب",
+      "pr": 164,
+      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pages": [
+        {
+          "label": "V011 Orders",
+          "labelAr": "V011 الطلبات",
+          "lang": "ar",
+          "href": "/review-gallery/v011-v012/index.html?frame=v011&lang=ar"
+        },
+        {
+          "label": "V011 Orders",
+          "labelAr": "V011 الطلبات",
+          "lang": "en",
+          "href": "/review-gallery/v011-v012/index.html?frame=v011&lang=en"
+        },
+        {
+          "label": "V012 Order details",
+          "labelAr": "V012 تفاصيل الطلب",
+          "lang": "ar",
+          "href": "/review-gallery/v011-v012/index.html?frame=v012&lang=ar"
+        },
+        {
+          "label": "V012 Order details",
+          "labelAr": "V012 تفاصيل الطلب",
+          "lang": "en",
+          "href": "/review-gallery/v011-v012/index.html?frame=v012&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v013-v014",
+      "frames": [
+        "V013",
+        "V014"
+      ],
+      "area": "Vendor",
+      "title": "Customers and customer details",
+      "titleAr": "العملاء وتفاصيل العميل",
+      "pr": 164,
+      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pages": [
+        {
+          "label": "V013 Customers",
+          "labelAr": "V013 العملاء",
+          "lang": "ar",
+          "href": "/review-gallery/v013-v014/index.html?frame=v013&lang=ar"
+        },
+        {
+          "label": "V013 Customers",
+          "labelAr": "V013 العملاء",
+          "lang": "en",
+          "href": "/review-gallery/v013-v014/index.html?frame=v013&lang=en"
+        },
+        {
+          "label": "V014 Customer details",
+          "labelAr": "V014 تفاصيل العميل",
+          "lang": "ar",
+          "href": "/review-gallery/v013-v014/index.html?frame=v014&lang=ar"
+        },
+        {
+          "label": "V014 Customer details",
+          "labelAr": "V014 تفاصيل العميل",
+          "lang": "en",
+          "href": "/review-gallery/v013-v014/index.html?frame=v014&lang=en"
+        }
+      ]
+    },
+    {
       "id": "v015",
       "frames": [
         "V015"
@@ -183,6 +492,48 @@
         {
           "lang": "en",
           "href": "/review-gallery/v015/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v016",
+      "frames": [
+        "V016"
+      ],
+      "area": "Vendor",
+      "title": "Coupons",
+      "titleAr": "الكوبونات",
+      "pr": 164,
+      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v016/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v016/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "v017",
+      "frames": [
+        "V017"
+      ],
+      "area": "Vendor",
+      "title": "Store management centre",
+      "titleAr": "مركز إدارة المتجر",
+      "pr": 164,
+      "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v017/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v017/index.html?lang=en"
         }
       ]
     },
@@ -982,6 +1333,44 @@
         {
           "lang": "ar",
           "href": "/review-gallery/v053/index.html"
+        }
+      ]
+    },
+    {
+      "id": "v054-v056",
+      "frames": [
+        "V054",
+        "V056"
+      ],
+      "area": "Vendor",
+      "title": "Products and product details",
+      "titleAr": "المنتجات وتفاصيل المنتج",
+      "pr": 164,
+      "commit": "47b6507eba9706ad2cb728d5f95d84096332dde9",
+      "pages": [
+        {
+          "label": "V054 Product details",
+          "labelAr": "V054 تفاصيل المنتج",
+          "lang": "ar",
+          "href": "/review-gallery/v054-v056/index.html?frame=v054&lang=ar"
+        },
+        {
+          "label": "V054 Product details",
+          "labelAr": "V054 تفاصيل المنتج",
+          "lang": "en",
+          "href": "/review-gallery/v054-v056/index.html?frame=v054&lang=en"
+        },
+        {
+          "label": "V056 Products",
+          "labelAr": "V056 المنتجات",
+          "lang": "ar",
+          "href": "/review-gallery/v054-v056/index.html?frame=v056&lang=ar"
+        },
+        {
+          "label": "V056 Products",
+          "labelAr": "V056 المنتجات",
+          "lang": "en",
+          "href": "/review-gallery/v054-v056/index.html?frame=v056&lang=en"
         }
       ]
     },
@@ -2101,8 +2490,15 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "2a54fdeceb045741bbcdbac901fb288eed5bd069449fadf434e71087ae16884c",
+    "en.html": "128539cec90ea6e67558bea0c9cd4d80eb81e23954c80bf8c833da177c23c4bc",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
+    "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
+    "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "f002-f003/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "f002-f003/index.html": "703801a812622436426fdec07825948320bb9bf990fa38bfb180bdb30e1b770e",
+    "f002-f003/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "f002-f003/lists.js": "223ecff03bc5e3f6fe488fe7cee297d2ac82da6ca1e40167dd408a7710edc4bc",
+    "f002-f003/page.js": "06a9e032a7466a487b4bfd464aa12a53d487440b153dd6d572c0c7afecaad192",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
     "fonts-readex/readex-pro-latin-wght-normal.woff2": "7074eeb987a25349069ed5c784e204904b928f4c878e9c3c88d636c01081ae52",
@@ -2111,9 +2507,48 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "e296beeebe747cc9ac290e714dccd7db032b566904c5d2e5e3e206f757793f9f",
+    "index.html": "a4d3f9fdc34433e218a1bd980400cfcc64d36578c8be5b44c16a50bcafb50478",
+    "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
+    "s001/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
+    "s001/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
+    "s001/page.css": "70932d548d5f541f5e1a8da5bfa122bf37f2bcad6a1ef7c7e9d3b77ae39edd29",
+    "s001/page.js": "f66f264199a644fc270e532b62daef2bdd4d9587b2b7b504a9f1894de34f05e3",
+    "s002-s011/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s002-s011/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s002-s011/index.html": "8ce40272275f7b1be58a596ef8c064b861bdd40015f568587c1695af62c76728",
+    "s002-s011/kit.css": "14612fa154074b67f9105321e0a358dab2479ae44948d3fab3d1545c11628102",
+    "s002-s011/kit.js": "93b27712247997562763493a566e0f68fc5fc7352bee699e5d98b507d24678f1",
+    "s002-s011/list.css": "53307de16456b1b920facf3c287c7985d9f8dadb4ddc9735265c13155c5bb49b",
+    "s002-s011/list.js": "b6f4e644e55251c6f0202aba2398e27ef45c45d1437cde5d87bd64c13728680e",
+    "s002-s011/overlay.js": "0fe3dd69a73e6b7f6ef97016445ee5fc955ad675fc703bf2cb1f9c9a2af7a90e",
+    "s002-s011/page.css": "b80a02bee9705768fd75597ab859f5ec56dad45cfdf071083ad1a9c00ce12fd7",
+    "s002-s011/page.js": "72aa217f93f0256e2d85cc7a751e33fd41ccc38bbd81ce4d6f5cf16acf4b461d",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
+    "s012-s013/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s012-s013/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s012-s013/index.html": "edb7ad5020da211756fdaa68c4cc3e13faa94b1259ea43d12ffaddd5fe3ef314",
+    "s012-s013/kit.css": "14612fa154074b67f9105321e0a358dab2479ae44948d3fab3d1545c11628102",
+    "s012-s013/kit.js": "93b27712247997562763493a566e0f68fc5fc7352bee699e5d98b507d24678f1",
+    "s012-s013/list.css": "53307de16456b1b920facf3c287c7985d9f8dadb4ddc9735265c13155c5bb49b",
+    "s012-s013/list.js": "b6f4e644e55251c6f0202aba2398e27ef45c45d1437cde5d87bd64c13728680e",
+    "s012-s013/overlay.js": "0fe3dd69a73e6b7f6ef97016445ee5fc955ad675fc703bf2cb1f9c9a2af7a90e",
+    "s012-s013/page.css": "5cfd04fb281bf126ee0a8caa5a84d879bed531c9ef2c82db8e43ad3f3b612f22",
+    "s012-s013/page.js": "494656ee5157ceed78299f466206a86bda46b6c78e8149b1cf346f7b9f926881",
+    "s016-s018/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s016-s018/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s016-s018/index.html": "a09fefb59dd8fd4ac8a58ec120e97e400502ceae0f89e17395d751bf4c090ea4",
+    "s016-s018/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
+    "s016-s018/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
+    "s016-s018/page.css": "7b8a12879aa7a16f812653d472f095874a94180eb29be129067c08848a4e87f3",
+    "s016-s018/page.js": "f81d3e9f80fb5f3793c726a96026419f8f0b083ecf1579d964ec20332683d92c",
+    "v010/index.html": "7f91a14720bb196ef73ac6f75c7b3b5af9e3983a6bed5cd78e00c0962d6717f1",
+    "v011-v012/index.html": "b5a56f7088062a934ab04b9efb866482a1eca23a6f79f40ba8a56c2ce61f90af",
+    "v013-v014/index.html": "2d17a18a85642820f8cfbda8a9934e9d21d5fbdc6d247f80871698630afada33",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
+    "v016/index.html": "354be789be6742de2e63d2dd482a9b782e71c9b2f4214f705d400eefd6f267b3",
+    "v017/index.html": "917b1ef5b66cc523149ddfc98d8c943f60276cafb1634adf149e4f8091403b2d",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
     "v021/index.html": "07edb7b745f892b7fd0d34d4aada3ca29a45ff528d6431321ab8b6c26821e84b",
     "v021/screen.css": "1b8441b6f7ab9c345a4af535cd28abcda0732269db331ff9458ea9c230ea21ad",
@@ -2513,6 +2948,12 @@
     "v053/index.html": "94a66114dc7d97b3c44bc50245ad7dd0a1cc12b93d66347c338a03dec1d6423d",
     "v053/screen.css": "fa1cb338a017640402a1d23482ac1aae104ee24f06deea0d317ff43094be8760",
     "v053/screen.js": "d911fa911a7a540e484f0abaa34c2e7ab5ead995d2bd32c83f9f97e82df1e01f",
+    "v054-v056/bodies.css": "c5fcbdaced4c26a4179aba7abb420ea6dba5062ffe43f38775d33110e434e228",
+    "v054-v056/frame.css": "866701cf80241c129d2c554ae7420793bc233f12504116c04e4c62148fd42448",
+    "v054-v056/index.html": "b9a00e556625f2c9768d4a7f9a4fdac6d267098b3f76a65fad4faac8d093efeb",
+    "v054-v056/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "v054-v056/lists.js": "223ecff03bc5e3f6fe488fe7cee297d2ac82da6ca1e40167dd408a7710edc4bc",
+    "v054-v056/page.js": "a01f33ac99dad3c2d996dbb399ee3c85836613475ca4d13a1b89a66a75a05b5e",
     "v055/_next/static/QnsOrovtchoWod4lxB2Rd/_buildManifest.js": "95ec9002f7be9bb25047fac15a1d2f06cd43dcbcc3caff79666a761d48d66e27",
     "v055/_next/static/QnsOrovtchoWod4lxB2Rd/_ssgManifest.js": "cfe4bd931cf31d4bdd85c86cd0450344205a1f3ccdc93619ed7659b51ef2d5c2",
     "v055/_next/static/chunks/301575a1-82335e28d3bca6b2.js": "d83a66f7877f54e6605aca3bb937b5fd56fdad928961304f2668146942af09d4",
