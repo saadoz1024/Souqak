@@ -840,23 +840,29 @@
   /* On the order pages the current entry is a plain line, not a button; it leads back to the list. */
   const side = menu.flatMap(([to, text, item]) => [
     { from: account45, not: to, on: ".sidebar button, .sidebar li.current:not([aria-current])", text, to },
-    { from: "W049", not: to, on: "aside button", text, to },
+    { from: ["W049", "W051"], not: to, on: `.acc-side .acc-item[data-item="${item}"]`, to },
     { from: "W050", not: to, on: "#sidebar li", text, to },
-    { from: "W051", not: to, on: `.acc-item[data-item="${item}"]`, to },
   ]);
   const signOut = [/Sign out/, /تسجيل الخروج/];
   const cartFrame = () => (bag().length ? "W036" : "W008");
   side.push(
     { from: account45, on: ".sidebar button", text: signOut, to: "W004" },
-    { from: "W049", on: "aside button", text: signOut, to: "W004" },
+    { from: ["W049", "W051"], on: ".acc-side .acc-logout", to: "W004" },
     { from: "W050", on: ".side-item.logout", to: "W004" },
-    { from: "W051", on: ".acc-logout", to: "W004" },
     /* These account pages carry their own plain header, not the shop's. */
     { from: account45, on: ".storefront .search button", to: "W003", widths: [700, 9999] },
     { from: account45, on: ".storefront input[type=search]", to: "W005" },
     { from: account45, on: ".storefront .wordmark", to: "W001" },
     { from: account45, on: ".breadcrumbs span:first-child", to: "W001" },
-    { from: "W049", on: ".breadcrumb span:first-child", to: "W001" },
+    { from: ["W049", "W051"], on: ".acc-crumbs span:first-child", to: "W001" },
+    /* W049 carries the shop's header; it behaves as on the shop's own pages. */
+    { from: "W049", on: ".store-header .logo", to: "W001" },
+    { from: "W049", on: ".store-header #language", to: "W010" },
+    { from: "W049", on: ".store-header .category", to: "W003" },
+    { from: "W049", on: ".store-header .search-field", to: () => (demo.read().searched ? "W007" : "W005") },
+    { from: "W049", on: '.store-header [data-label="cart"]', to: cartFrame },
+    { from: "W049", on: ".store-header #bell-button", to: "W009" },
+    { from: "W049", on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
     { from: "W050", on: "#brand, #home", to: "W001" },
     { from: "W050", on: "#categories", to: "W003", widths: [700, 9999] },
     { from: "W050", on: "#search", to: "W005", widths: [700, 9999] },
@@ -1077,12 +1083,17 @@
   let connectTemplate;
   let linkedTemplate;
   const cardCount = () => {
-    const count = $$("article.card").length;
-    set($("#cards"), t(`بطاقتك المحفوظة (${count})`, `Your saved cards (${count})`));
+    const count = $$("li.pay-card").length;
+    set($("#saved-title"), t(`بطاقتك المحفوظة (${count})`, `Your saved cards (${count})`));
+  };
+  const nameCard = (card) => {
+    const title = card.querySelector("h3").textContent.trim();
+    card.querySelector("button.edit").setAttribute("aria-label", t(`تعديل ${title}`, `Edit ${title}`));
+    card.querySelector("button.remove").setAttribute("aria-label", t(`حذف ${title}`, `Delete ${title}`));
   };
   const cardForm = (button, card) => {
     const box = panel(button, card ? t("تعديل بطاقة تجريبية", "Edit a sample card") : t("إضافة بطاقة تجريبية", "Add a sample card"));
-    const holder = card?.querySelector(".card-face div > p");
+    const holder = card?.querySelector(".holder");
     const name = box.field(t("اسم حامل البطاقة (تجريبي)", "Cardholder name (sample)"), { value: holder?.textContent.trim() || t("حامل تجريبي", "Sample cardholder") });
     box.field(t("رقم البطاقة (تجريبي، للقراءة فقط)", "Card number (sample, read only)"), { value: "0000 0000 0000 0000", readOnly: true });
     box.field(t("تاريخ الانتهاء (تجريبي)", "Expiry (sample)"), { value: "12/30", readOnly: true });
@@ -1091,60 +1102,68 @@
       if (card) holder.textContent = name.value.trim();
       else {
         const added = cardTemplate.cloneNode(true);
-        const number = $$("article.card").length + 1;
-        const title = added.querySelector("h3");
-        title.id = `demo-card-${Date.now().toString(36)}`;
-        added.setAttribute("aria-labelledby", title.id);
-        title.textContent = t(`بطاقة تجريبية ${number}`, `Sample card ${number}`);
-        set(added.querySelector(".card-face div > p"), name.value.trim());
-        set(added.querySelector(".card-details bdi"), "•••• 0000");
-        $(".tiles .add").before(added);
+        const number = $$("li.pay-card").length + 1;
+        set(added.querySelector("h3"), t(`بطاقة تجريبية ${number}`, `Sample card ${number}`));
+        set(added.querySelector(".holder"), name.value.trim());
+        set(added.querySelector(".number span"), "0000");
+        nameCard(added);
+        $("ul.cards li.add").before(added);
         cardCount();
       }
       box.close();
     }, true);
   };
   const removeCard = (button) => {
-    button.closest("article").remove();
+    button.closest("li.pay-card").remove();
     cardCount();
+    $("button.add-card").focus();
     return false;
   };
   const linked = (wallet, on) => {
-    set(wallet.querySelector("h3 + p"), on ? t("حساب تجريبي مرتبط", "Sample linked account") : t("غير مرتبط", "Not linked"));
-    const actions = wallet.querySelector(".actions");
-    actions.replaceWith((on ? linkedTemplate : connectTemplate).cloneNode(true));
+    set(wallet.querySelector(".wallet-text p"), on ? t("حساب تجريبي مرتبط", "Sample linked account") : t("غير مرتبط", "Not linked"));
+    const buttons = (on ? linkedTemplate : connectTemplate).cloneNode(true);
+    const name = wallet.querySelector("h3").textContent.trim();
+    $$("button", buttons).forEach((button) => button.setAttribute("aria-label", `${button.textContent.trim()}: ${name}`));
+    wallet.querySelector(".wallet-buttons").replaceWith(buttons);
+    buttons.firstElementChild.focus();
   };
   const disconnect = (button) => {
-    linked(button.closest("article"), false);
+    linked(button.closest("li.wallet"), false);
     return false;
   };
   const wallet = (button) => {
-    const article = button.closest("article");
-    const name = article.querySelector("h3").textContent.trim();
-    const connect = /Connect|^اتصال$/.test(button.textContent.trim());
+    const item = button.closest("li.wallet");
+    const name = item.querySelector("h3").textContent.trim();
+    const connect = button.classList.contains("connect");
     const box = panel(button, connect ? t(`ربط ${name}`, `Connect ${name}`) : t(`إدارة ${name}`, `Manage ${name}`));
     if (connect) {
       box.text(t("خطوة تجريبية: لا يُربط أي حساب حقيقي.", "A sample step: no real account is connected."));
-      box.button(t("اعتبره مرتبطًا (تجريبي)", "Mark as linked (sample)"), () => {
-        linked(article, true);
-        box.close();
-      }, true);
+      /* After the panel has closed, so that the keyboard lands on the wallet's new button. */
+      box.button(t("اعتبره مرتبطًا (تجريبي)", "Mark as linked (sample)"), () => box.close(() => linked(item, true)), true);
     } else {
-      box.text(article.querySelector("h3 + p").textContent.trim());
+      box.text(item.querySelector(".wallet-text p").textContent.trim());
       box.button(t("اجعله المفضل في العرض", "Prefer it in this demo"), () => box.say(t(`${name} هو المفضل في هذا العرض.`, `${name} is preferred in this demo.`)), true);
     }
   };
+  /* The shared header and account menu of W049 and W051 carry notes that the demo makes untrue. */
+  const accountShell = () => {
+    gone("#acc-why, #acc-out-why");
+    const search = $(".store-header .search-field input");
+    search?.removeAttribute("aria-disabled");
+    search?.removeAttribute("aria-describedby");
+  };
   const paymentMethods = () => {
-    followLanguage();
-    gone("#profile-reason, #cards-reason, #wallets-reason");
-    set($(".preview p"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
-    cardTemplate = $("article.card").cloneNode(true);
-    const actions = $$("article.wallet .actions");
-    linkedTemplate = actions[0].cloneNode(true);
-    connectTemplate = actions[actions.length - 1].cloneNode(true);
+    accountShell();
+    gone("[id^=why-]");
+    set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
+    cardTemplate = $("li.pay-card").cloneNode(true);
+    cardTemplate.querySelector(".why")?.remove();
+    linkedTemplate = $("button.manage").parentElement.cloneNode(true);
+    connectTemplate = $("button.connect").parentElement.cloneNode(true);
     for (const template of [cardTemplate, linkedTemplate, connectTemplate]) {
       $$("button", template).forEach((button) => {
         button.disabled = false;
+        button.removeAttribute("aria-disabled");
         button.removeAttribute("aria-describedby");
       });
     }
@@ -1247,11 +1266,11 @@
     { from: "W047", on: '.switch a[href*="-completed"]', to: "W048", native: true },
     { from: "W048", on: '.switch a[href*="-detail"]', to: "W047", native: true },
     { from: "W048", on: ".shipment button", run: received, see: "#shipment-heading" },
-    { from: "W049", on: "article.card button.remove", run: removeCard, see: "#cards" },
-    opens("W049", "article.card button:not(.remove)", (button) => cardForm(button, button.closest("article"))),
-    opens("W049", ".tiles button.add", (button) => cardForm(button)),
-    { from: "W049", on: "article.wallet button.remove", run: disconnect, see: "#wallets" },
-    opens("W049", "article.wallet button:not(.remove)", wallet),
+    { from: "W049", on: "li.pay-card button.remove", run: removeCard, see: "#saved-title" },
+    opens("W049", "li.pay-card button.edit", (button) => cardForm(button, button.closest("li"))),
+    opens("W049", "button.add-card", (button) => cardForm(button)),
+    { from: "W049", on: "li.wallet button.disconnect", run: disconnect, see: "#others-title" },
+    opens("W049", "li.wallet button.manage, li.wallet button.connect", wallet),
     { from: "W050", on: "button.delete", run: deleteAddress, see: "#address-title" },
     { from: "W050", on: "button.make-default", run: makeDefault, see: "#cards .default" },
     { from: "W050", on: "button.edit", run: editThere, to: "W040" },
@@ -1297,6 +1316,8 @@
     W045: () => {
       gone("#navigation-status, #recovery-status");
       $$(".fields [disabled]:not(button)").forEach((field) => (field.disabled = false));
+      /* This line also answers Save and Reset, so it must not be hidden as a "why unavailable" note. */
+      $$('button[aria-describedby="edit-status"]').forEach((button) => button.removeAttribute("aria-describedby"));
       set($("#edit-status"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample details. Nothing is sent."));
       paintAvatar();
     },
@@ -1315,9 +1336,14 @@
       const icons = $(".store-icons");
       icons.removeAttribute("aria-hidden");
       [...icons.children].forEach((icon, index) => icon.setAttribute("aria-label", [t("قائمة الحساب", "Account menu"), t("الإشعارات", "Notifications"), t("السلة", "Cart")][index]));
+      /* Else unlocking "Add" hides the notice as if it were its "why unavailable" note. */
+      $("#cards .add").removeAttribute("aria-describedby");
       addressCards();
     },
-    W051: () => gone("#why-mail, #why-call, #why-faq"),
+    W051: () => {
+      accountShell();
+      gone("#why-mail, #why-call, #why-faq");
+    },
   };
 
   demo.routes({
