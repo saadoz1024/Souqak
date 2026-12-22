@@ -22,7 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `63a598e9`**, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
+- **Pushed: `738e205a`**, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
+- Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
 - Before it `98b141a2`, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
 - Before it `18619e7e`, all eight check parts passed on that exact version (802 passed, 1 skipped). New: group 2 of piece 1 (`fea320e4`). Piece 1 is told.
 - Before it `627e6cbc`, all eight check parts passed on that exact version (796 passed, 1 skipped). New: main with 174, and `tests/two-at-once-native.mjs`.
@@ -91,7 +92,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
-| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `1c073063`, joined | `people-lists` `1a8aa6a3`: profile written, unit tests pass, `tests/profile.mjs` never ran | Findings, server part and tests of the profile, saved lists |
+| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `cd596fe1`, joined | none | Profile routes, email with piece 2, saved lists |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `7f69efa6`, joined under the name `2026-12-23-shared-notifications.sql` | none | List, read state, opening, settings, routes. Merge the base first, because of the new name |
@@ -160,8 +161,8 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. **Draft pull request 176** (`backend/two-at-once` `5ed60f84`, same files as `63a598e9`): all four checks green. Stays open only for the native suite of piece 9, then close it.
-3. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows and also corrects `tests/two-at-once-native.mjs`. F9 was already solved by `2026-12-24-sign-in-tidy.sql`: told. After the join run `tests/people-lists-native.mjs` through 176, then close 176.
+2. **Draft pull request 176** (`backend/two-at-once` `0c64681e`, same files as `738e205a`): the native suites, now with `tests/people-lists-native.mjs`, run on GitHub since about 03:00. Green: call `unwatch_pull_request`, close 176, write it down. Red: tell piece 9.
+3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
 6. Piece 13 started at 02:52 with part 2 (Sonnet 5.6 Medium). No place is free. Next in the order: 6.
