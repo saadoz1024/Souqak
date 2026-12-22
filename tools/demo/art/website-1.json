@@ -33,8 +33,14 @@
       {"on": "li.homecare > .category-picture", "art": "p021", "at": "center bottom"},
       {"on": ".promo.phone-ad", "art": "p109", "fit": "cover", "hide": ".ph", "alt": {"ar": "إعلان هاتف سامسونج", "en": "Samsung phone advert"}},
       {"on": ".promo:has(.chair-art)", "art": "p118", "fit": "cover", "keep": true, "hide": ".ph", "alt": {"ar": "تخفيضات الجمعة البيضاء", "en": "Black Friday sale"}},
-      {"on": "li.store .cover.ph", "art": ["p003", "p059", "p051", "p048"], "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
-      {"on": "li.store .logo-dot.ph", "art": ["store-a", "store-b", "store-c", "store-d"]},
+      {"on": "li.store[data-store=\"apple\"] .cover.ph", "art": "p003", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": "li.store[data-store=\"market\"] .cover.ph", "art": "p059", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": "li.store[data-store=\"furniture\"] .cover.ph", "art": "p051", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": "li.store[data-store=\"bags\"] .cover.ph", "art": "p048", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": "li.store[data-store=\"apple\"] .logo-dot.ph", "art": "store-a"},
+      {"on": "li.store[data-store=\"market\"] .logo-dot.ph", "art": "store-b"},
+      {"on": "li.store[data-store=\"furniture\"] .logo-dot.ph", "art": "store-c"},
+      {"on": "li.store[data-store=\"bags\"] .logo-dot.ph", "art": "store-d"},
       {"on": ".shot > .ph.airpods", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
       {"on": ".shot > .ph.handbag", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
       {"on": ".shot > .ph.chair", "art": "p009", "alt": {"ar": "كرسي بذراعين", "en": "Armchair"}},
@@ -51,6 +57,12 @@
       {"on": ".shot > .ph.vacuum", "art": "p034", "alt": {"ar": "مكنسة روبوت", "en": "Robot vacuum"}},
       {"on": ".shot > .ph.stick", "art": "p076", "alt": {"ar": "مزيل عرق", "en": "Deodorant"}},
       {"on": ".offers > .ph.art.tablet", "art": "p119", "at": "end bottom", "alt": {"ar": "جهاز لوحي", "en": "Tablet"}}
+    ],
+    "W006": [
+      {"on": "#search-panel .store[data-store=\"apple\"] > .store-logo", "art": "store-a", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
+      {"on": "#search-panel .store[data-store=\"market\"] > .store-logo", "art": "store-b", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
+      {"on": "#search-panel .store[data-store=\"furniture\"] > .store-logo", "art": "store-c", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
+      {"on": "#search-panel .store[data-store=\"bags\"] > .store-logo", "art": "store-d", "alt": {"ar": "شعار المتجر", "en": "Store logo"}}
     ],
     "W022": [
       {"on": ".gallery .ph.main-photo:not([data-picture], [data-view])", "art": "p004@W022#0", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
@@ -115,7 +127,7 @@
       {"on": ".cat-art > .art.o-c8", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}}
     ],
     "W034": [
-      {"on": ".collection > .collection-art:not([data-picture])", "art": "p015@W034", "alt": {"ar": "صورة المجموعة", "en": "Collection picture"}}
+      {"on": ".collection > .collection-art:not([data-picture])", "art": "p015@W034", "at": "center bottom", "alt": {"ar": "صورة المجموعة", "en": "Collection picture"}}
     ],
     "W035": [
       {"on": ".banner > .banner-photo.ph", "art": "p058@W035", "color": "#0a101c", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
