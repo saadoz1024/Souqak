@@ -31,6 +31,11 @@ test("store applications and their review", async t => {
   const good = result => { assert.ok(result.ok, JSON.stringify(result)); return result.value; };
   const why = result => { assert.equal(result.ok, false, JSON.stringify(result)); return result.errors ?? result.code; };
 
+  const version = async who => (await app.one(
+    "SELECT coalesce(max(id),0)::text AS v FROM service_private.history WHERE about='staff' AND about_id=$1", [who])).v;
+  /** A change from a page that was just loaded. */
+  const change = async (staff, who, action, right) => changeStaff(staff, who, action, right, await version(who));
+
   /** A complete application of a fresh person, not sent yet. */
   async function filled(kind = "vendor", link = `shop-${randomUUID()}`) {
     const name = `p-${randomUUID()}`;
@@ -208,7 +213,7 @@ test("store applications and their review", async t => {
       const staff = await app.staff(name, granted);
       assert.equal(why(await decideApplication(staff, application.id, application.revision, "approve")), "denied", name);
       assert.equal(why(await openDocument(staff, application.id, "f-1")), "denied");
-      assert.equal(why(await changeStaff(staff, "omar", "give", "staff.application.read")), "denied");
+      assert.equal(why(await change(staff, "omar", "give", "staff.application.read")), "denied");
       assert.equal(why(await listStaff(staff)), "denied");
       if (name === "reader") continue;
       assert.equal(why(await listApplications(staff)), "denied");
@@ -339,9 +344,10 @@ test("store applications and their review", async t => {
 
   await t.test("staff rights are given one by one, never to oneself and never beyond one's own", async () => {
     const head = await app.staff("head"), target = "outsider";
-    const give = (staff, right, who = target, action = "give") => changeStaff(staff, who, action, right);
+    const give = (staff, right, who = target, action = "give") => change(staff, who, action, right);
     for (let click = 0; click < 2; click++)
-      assert.deepEqual(good(await give(head, rights[0])), { personId: target, active: true, permissions: [rights[0]] });
+      assert.deepEqual(good(await give(head, rights[0])),
+        { personId: target, active: true, permissions: [rights[0]], version: await version(target) });
     assert.equal(await lines(target), 1);
     good(await listApplications(await app.staff(target)));
     assert.equal(why(await give(await app.staff(target), rights[0], "omar")), "denied");
@@ -354,23 +360,29 @@ test("store applications and their review", async t => {
     good(await give(helper, "staff.application.read", "omar"));
     for (const [staff, name] of [[head, "head"], [helper, target]])
       for (const [action, right] of [["give", rights[0]], ["withdraw", "staff.rights.manage"], ["end", undefined]]) {
-        assert.equal(why(await changeStaff(staff, name, action, right)), "own");
-        assert.equal(why(await changeStaff({ ...staff, accountId: "someone" }, name, action, right)), "own", "in the database too");
+        assert.equal(why(await change(staff, name, action, right)), "own");
+        assert.equal(why(await change({ ...staff, accountId: "someone" }, name, action, right)), "own", "in the database too");
       }
     assert.equal(why(await give(head, rights[0], "nobody")), "missing");
     for (const right of ["vendor.catalog.read", "shopper.basket.own", "staff.unknown.read", 7])
       assert.deepEqual(why(await give(head, right)), { permission: "invalid" });
-    assert.deepEqual(why(await changeStaff(head, target, "end", rights[0])), { permission: "not_supported" });
+    assert.deepEqual(why(await change(head, target, "end", rights[0])), { permission: "not_supported" });
 
+    // Only head may give the review right, so head cannot lose it, nor the right to give it.
+    const held = async () => (await app.staff("head")).granted.toSorted();
+    for (const [action, right] of [["withdraw", "staff.application.review"], ["withdraw", "staff.rights.manage"], ["end"]])
+      assert.equal(why(await change(helper, "head", action, right)), "last", `${action} ${right}`);
+    assert.deepEqual(await held(), rights.toSorted());
+    good(await give(head, "staff.application.review"));
     // Whoever makes a change stays, so one person who may give rights always remains.
     good(await give(helper, "staff.rights.manage", "head", "withdraw"));
     assert.equal(why(await give(head, "staff.rights.manage", target, "withdraw")), "denied", "head's old page no longer counts");
     assert.equal(await count("souqak.staff", "active AND 'staff.rights.manage' = ANY(permissions)"), 1);
-    assert.equal(why(await changeStaff(helper, target, "end")), "own");
+    assert.equal(why(await change(helper, target, "end")), "own");
 
     // Ending someone takes everything, and old rights do not come back with a new one.
-    good(await changeStaff(helper, "head", "end"));
-    good(await changeStaff(helper, "head", "end"));
+    good(await change(helper, "head", "end"));
+    good(await change(helper, "head", "end"));
     assert.deepEqual((await app.staff("head")).granted, []);
     assert.deepEqual(good(await give(helper, rights[0], "head")).permissions, [rights[0]]);
     await db.query("UPDATE souqak.staff SET active=false, permissions=$1 WHERE user_id='head'", [rights]);
@@ -407,6 +419,98 @@ test("store applications and their review", async t => {
     assert.equal(why(await readSetup(await app.member("omar", "test-shop", ["vendor.setup.read"]))), "denied");
   });
 
+  await t.test("an application that waits for an answer can still be refused, which frees the link", async () => {
+    const { person, application, link } = await sent();
+    const asked = good(await decideApplication(reviewer, application.id, application.revision, "ask", "Licence?"));
+    assert.equal(why(await decideApplication(reviewer, application.id, asked.revision, "approve")), "closed");
+    assert.equal(good(await decideApplication(reviewer, application.id, asked.revision, "refuse", "No answer")).status, "refused");
+    const other = await filled("vendor", link);
+    good(await sendApplication(other.person, other.application.id, other.application.revision));
+    assert.notEqual(good(await startApplication(person, "vendor")).id, application.id);
+  });
+
+  await t.test("who only reads sees how many documents, never which", async () => {
+    const { person, application } = await filled();
+    const check = async (_who, _purpose, ids) => ids.map(id => ({ id, name: `secret-${id}.pdf`, bytes: 10 }));
+    let mine = good(await saveApplication(person, application.id, application.revision, "documents", ["f-7", "f-8"], check));
+    mine = good(await sendApplication(person, mine.id, mine.revision));
+    good(await openDocument(reviewer, mine.id, "f-7"));
+    const seen = good(await openApplication(reader, mine.id));
+    assert.equal(seen.application.steps.documents, 2);
+    assert.ok(!/secret|"f-[78]"/.test(JSON.stringify(seen)), JSON.stringify(seen));
+    const whole = good(await openApplication(reviewer, mine.id));
+    assert.equal(whole.application.steps.documents.length, 2);
+    assert.ok(whole.history.some(line => line.action === "look" && line.note === "f-7"));
+  });
+
+  await t.test("staff see what was sent, not what is being typed", async () => {
+    const { person, application, link } = await sent();
+    const asked = good(await decideApplication(reviewer, application.id, application.revision, "ask", "?"));
+    good(await saveApplication(person, application.id, asked.revision, "store", { ...answers.store, name: "Half typed", link }));
+    assert.equal(good(await openApplication(reader, application.id)).application.steps.store.name, answers.store.name);
+    const row = good(await listApplications(reader, "more")).find(item => item.id === application.id);
+    assert.equal(row.storeName, answers.store.name);
+    assert.equal(good(await readApplication(person)).steps.store.name, "Half typed");
+  });
+
+  await t.test("saving over and over neither adds lines nor hides the decisions", async () => {
+    const { person, application: { id, revision } } = await sent();
+    let mine = good(await decideApplication(reviewer, id, revision, "ask", "Which toys?"));
+    mine = good(await saveApplication(person, id, mine.revision, "activities", ["toys"]));
+    const before = await lines(id);
+    assert.equal(good(await saveApplication(person, id, mine.revision, "activities", ["toys"])).revision, mine.revision);
+    assert.equal(await lines(id), before, "nothing changed");
+    for (let n = 0; n < 101; n++)
+      mine = good(await saveApplication(person, id, mine.revision, "activities", [n % 2 ? "toys" : "home"]));
+    const { history } = good(await openApplication(reader, id));
+    assert.ok(history.some(line => line.action === "ask" && line.note === "Which toys?"));
+    assert.equal(history.filter(line => line.action === "save").length, 100 - history.filter(line => line.action === "look").length);
+  });
+
+  await t.test("the next page starts where the last one ended, even when that one was sent again", async () => {
+    await db.exec("UPDATE service_private.applications SET status='refused' WHERE status='submitted'");
+    const made = [];
+    for (let n = 0; n < 3; n++) made.push(await sent());
+    const first = good(await listApplications(reviewer));
+    assert.deepEqual(first.map(row => row.id), made.map(one => one.application.id));
+    const [{ person, application }] = made;
+    const asked = good(await decideApplication(reviewer, application.id, application.revision, "ask", "?"));
+    good(await sendApplication(person, application.id, asked.revision));
+    const next = good(await listApplications(reviewer, "submitted", application.id, first[0].sentAt));
+    assert.deepEqual(next.map(row => row.id), [made[1], made[2], made[0]].map(one => one.application.id));
+    assert.deepEqual(why(await listApplications(reviewer, "submitted", application.id)), { afterAt: "required" });
+    assert.deepEqual(why(await listApplications(reviewer, "submitted", application.id, "2026-13-40T00:00:00.000Z")),
+      { afterAt: "invalid" });
+  });
+
+  await t.test("an old page of staff rights changes nothing", async () => {
+    for (const name of ["x", "boss"]) await app.addPerson(name);
+    await db.query("INSERT INTO souqak.staff VALUES ('boss',true,$1)", [rights]);
+    const boss = await app.staff("boss");
+    good(await change(boss, "x", "give", rights[0]));
+    const page = await version("x");
+    good(await change(boss, "x", "end"));
+    const late = await changeStaff(boss, "x", "give", rights[1], page);
+    assert.deepEqual([late.code, late.revision], ["stale", await version("x")]);
+    assert.equal(why(await changeStaff(boss, "x", "give", rights[0], page)), "stale", "the same right does not come back");
+    assert.deepEqual((await app.staff("x")).granted, []);
+    good(await changeStaff(boss, "x", "end", undefined, page), "already so: nothing to change");
+    assert.deepEqual(why(await changeStaff(boss, "x", "give", rights[0], undefined)), { version: "required" });
+  });
+
+  await t.test("documents added to the store after approval finish the setup step", async () => {
+    const { person, application, link } = await sent();
+    good(await decideApplication(reviewer, application.id, application.revision, "approve"));
+    const owner = await app.member(person.accountId, link);
+    const step = async () => good(await readSetup(owner)).steps.find(one => one.name === "documents").state;
+    assert.equal(await step(), "open");
+    assert.ok(owner.memberships[0].permissions.includes("business.document.write"));
+    await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, sha256,
+      storage_key, uploaded_by, upload_key) VALUES ('f-'||gen_random_uuid(),$1,'store-document','documents',1,'licence.pdf',
+      'application/pdf',10,repeat('a',64),gen_random_uuid(),$2,gen_random_uuid())`, [link, person.accountId]);
+    assert.equal(await step(), "done");
+  });
+
   await t.test("no app role reaches the tables, and each function has its role", async () => {
     const { rows: tables } = await db.query(`SELECT c.oid::regclass::text AS name, c.relrowsecurity AS rules FROM pg_class c
       WHERE c.relnamespace='service_private'::regnamespace AND c.relkind='r'`);
@@ -427,6 +531,9 @@ test("store applications and their review", async t => {
       own_application: shopper, start_application: shopper, save_application: shopper, send_application: shopper,
       list_applications: member, open_application: member, decide_application: member,
       list_staff: member, change_staff: member, setup_progress: member,
+      list_cases: member, open_assigned_case: member, answer_case: member, change_case: member,
+      ...Object.fromEntries(["open_case", "own_cases", "read_case", "write_case"]
+        .map(name => [name, "app_login sq_member sq_shopper"])),
     });
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])
