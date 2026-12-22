@@ -9,7 +9,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LU4eNEGYM6xPTNCRVkZWc4UceZxiaKK9JgGiy1mmBdU='; script-src 'sha256-sEMKHrFMfpwUq8hN5km3Ty55XJAef0j4pnnuD2Pvpac='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LU4eNEGYM6xPTNCRVkZWc4UceZxiaKK9JgGiy1mmBdU='; script-src 'sha256-MRxHg4KI4G3nJCZ84tPLaO2Pa9MO4OouKdQhEgOg590='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>سوقك | متجر أبل الرسمي</title>
 <link rel="icon" href="data:,">
 <style>
@@ -1113,9 +1113,23 @@ if (frame === 'w033') {
     if (edge.textContent !== words) edge.textContent = words;
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  /* One press is the real distance from one card to the next, so it follows the gap of every screen width. */
-  const stride = () => Math.abs(rail.children[1].getBoundingClientRect().left - rail.children[0].getBoundingClientRect().left);
-  const move = (step) => rail.scrollBy({ left: step * way * stride(), behavior: calm.matches ? 'auto' : 'smooth' });
+  /* A press heads for the next card's own place. While the row still slides, it counts from the card it is heading for. */
+  let goal = null;
+  let rest = 0;
+  const forget = () => { clearTimeout(rest); goal = null; };
+  function move(step) {
+    clearTimeout(rest);
+    const [a, b] = [...rail.children].map((card) => card.getBoundingClientRect().left);
+    const stride = Math.abs(b - a);
+    const from = (goal ?? Math.abs(rail.scrollLeft)) / stride;
+    const card = step > 0 ? Math.floor(from + 0.01) + 1 : Math.ceil(from - 0.01) - 1;
+    goal = Math.min(Math.max(card * stride, 0), furthest());
+    rail.scrollTo({ left: way * goal, behavior: calm.matches ? 'auto' : 'smooth' });
+  }
+  /* The real position counts again once the row rests, or as soon as someone moves it by hand. */
+  rail.addEventListener('scroll', () => { clearTimeout(rest); rest = setTimeout(forget, 200); });
+  for (const hand of ['pointerdown', 'touchstart', 'wheel', 'keydown']) rail.addEventListener(hand, forget, { passive: true });
+  addEventListener('resize', forget);
   back.addEventListener('click', () => move(-1));
   next.addEventListener('click', () => move(1));
   rail.addEventListener('scroll', showEdge);
