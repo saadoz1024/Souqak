@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:19 Asia/Amman
+- Updated: 2026-12-23 02:22 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -22,7 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `e8e8509b`**, all eight check parts passed on that exact version (745 passed, 1 skipped), scan clean. New: F3 and F7 to F11 of files (`509e4538`).
+- **Pushed: `da2d7cb7`**, all eight check parts passed on that exact version (750 passed, 1 skipped), scan clean. New: F1 and F2 of sign-in (`f1da1a42`, migration `2026-12-24-sign-in-codes.sql`). `confirm(code, password)` of stored accounts needs the password.
+- Before it `e8e8509b`, all eight check parts passed on that exact version (745 passed, 1 skipped), scan clean. New: F3 and F7 to F11 of files (`509e4538`).
 - Before it `ff63e4d7`, all eight check parts passed on that exact version (736 passed, 1 skipped), scan clean. New: server part and five routes of orders (`ff5912b0`). An order that ended unpaid no longer keeps a product.
 - Before it `2bc8e5e1`, all eight check parts passed on that exact version (one unit test skipped), scan clean. New: `product_is_ordered` of piece 4 (`e74115b6`), and the server part, routes and corrected file right of piece 7 (`e78c7c25`). Uploads stay closed in code.
 - Before it `e82499e6`, all eight check parts passed on that exact version, scan clean. It holds everything of `c90d49fe` (product list V056, test people for Frontend: `openTestPeople({ origin })` in `tests/fixtures/test-people.mjs`) and the orders of piece 5 (`d98b9133`), tables and functions. The Head and piece 5 are told.
@@ -56,7 +57,7 @@ One independent reader each for sign-in, files, address book and applications. T
 | Piece | The ones that matter most |
 |---|---|
 | 7 Files | **Confirmed:** the right to change a file is asked while it is a draft and used after it moved into a sent record. Corrected in `2bc8e5e1` |
-| 2 Sign-in | Anyone can lock a known address out by five wrong tries a minute. Who registers a stranger's address first keeps their own password on it. Without `SOUQAK_ADDRESS_HEADER` nothing limits tries over many addresses. Settle all three before the register and recovery routes open |
+| 2 Sign-in | The first two are corrected in `da2d7cb7`: locking a known address out, and a stranger's password on it. Ten or more networks together can still keep out a new browser. Without `SOUQAK_ADDRESS_HEADER` nothing limits tries over many addresses. F3, the missing header, before the register and recovery routes open |
 | 9 Address book, profile | The limits on phone codes are only parameters, null switches them off. A removed phone number stays in `phone_codes` |
 | 14 Applications | An application in state `more` can never be closed. `unconfirmed` is never answered. Who may only read already sees the names of documents. The last holder of a right can be removed by someone who cannot give it back |
 
@@ -76,7 +77,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | Piece | Thread | Proven commit | Newest commit, not proven | Next step |
 |---|---|---|---|---|
 | 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | at work since 02:14, by the Head's yes, on **Sonnet 5.6 Medium** | First the basket contract, straight to Frontend. Then the basket, then the other shopper files. Groups 2 and 3 only when I say so |
-| 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
+| 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `f1da1a42`, joined | at work | F3 to F10 of its findings. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | at work: `f7a6a4b7`, not to join yet | Remaining suites, then the listing review. Then its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
@@ -92,7 +93,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `3ebd5bf9`: all written, most tests never ran on the final code. It changes `createAccounts` of piece 2 | Merge the base, run its suites and `tests/sign-in.mjs`, tell piece 2. It tells the person through a trigger on `auth_private.history` |
 
-**Question to settle before registration opens:** the screens show a code of five digits and passwords from 8 characters, `auth.ts` uses codes of 64 characters and passwords from 12. A short code needs a strict limit on tries. Ask the Head, with a recommendation.
+**Question to settle before registration opens:** the screens show a code of five digits and passwords from 8 characters, `auth.ts` uses codes of 64 characters and passwords from 12. Sent to the Head at 02:22 with piece 2's recommendation: the code as a link in the mail, passwords from 12 characters, and a confirmation step on the screens. If digits must stay, 8. Reasons at the end of `findings/sign-in.md`. No answer yet, nothing built.
 
 ## Agreed between the pieces
 
@@ -104,6 +105,7 @@ The brief holds the rules on migration names, permissions, staff rights and who 
 - **Orders (5 and 4):** piece 4 puts the question into `souqak.product_is_ordered(product_id)`. Piece 5 replaces only that function, so that it also knows its own order lines. Both are told.
 - **Delivery choice (9 and 5):** piece 9 builds the address book first.
 - **Email address (9 and 2):** the account keeps only a hash. The sign-in route hands the typed address to the profile, which accepts it only when the hash matches. Piece 2 is told and agrees the function's name with piece 9.
+- **Piece 20 after the join of sign-in, tell it when it comes back:** `tries_spent` and `record_account_change` must follow the new counter names (`signIn:<address>:<caller>`), its tests pass the password to `confirm`, and its limit per account must not lock out strangers' victims again. See `findings/sign-in.md`.
 - **Second sign-in step (20 and 2):** agreed between them. The database holds a session closed until the code is given; the route answers `next: "code"`.
 - **Support and disputes (14 and 8):** piece 14 alone, with its own messages. Piece 8 has no subject `support`, because staff belong to no store. Both are told.
 - **Options (10 with 5, 6, 19a and the basket):** the column is `option_id` everywhere, text without a link. `souqak.sale_line(product_id, option_id)` gives price and state, `souqak.move_option_stock(option_id, units, step)` moves stock. Call both from plpgsql only, because piece 10's migration runs after coupons and orders. Planned names in `handoffs/backend-product-options.md` on its branch.
@@ -152,7 +154,6 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-0. **In progress since 02:21:** `da2d7cb7` in the backend-base worktree joins piece 2 `f1da1a42` (F1 and F2; read, no objection; I corrected `confirm` in `tests/fixtures/test-people.mjs`). `check.sh` running, logs in `D:/Souqak-Setup/backend/join-logs`. Not pushed. When all eight parts pass and the scan is clean: push, tell piece 2 and Frontend, and send the Head the question on codes and passwords.
 1. Next join: the basket of piece 1, what 2 reports, and the wholesale solution of piece 4 together with the supplier pictures of piece 7. Start nobody else.
 2. The next place after the release follows the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
