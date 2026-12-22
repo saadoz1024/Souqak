@@ -310,6 +310,57 @@
       ]
     },
     {
+      "id": "v030-v032",
+      "frames": [
+        "V030",
+        "V031",
+        "V032"
+      ],
+      "area": "Vendor",
+      "title": "Suppliers, supplier profile and quote request",
+      "titleAr": "الموردين وملف المورد وطلب عرض سعر",
+      "pr": 0,
+      "commit": "5490a421b740992b15c1a71f918220c5d30e0b8a",
+      "pages": [
+        {
+          "label": "V030 Suppliers",
+          "labelAr": "V030 الموردين",
+          "lang": "ar",
+          "href": "/review-gallery/v030-v032/index.html?frame=v030&lang=ar"
+        },
+        {
+          "label": "V030 Suppliers",
+          "labelAr": "V030 الموردين",
+          "lang": "en",
+          "href": "/review-gallery/v030-v032/index.html?frame=v030&lang=en"
+        },
+        {
+          "label": "V031 Supplier profile and catalog",
+          "labelAr": "V031 ملف المورد والمنتجات",
+          "lang": "ar",
+          "href": "/review-gallery/v030-v032/index.html?frame=v031&lang=ar"
+        },
+        {
+          "label": "V031 Supplier profile and catalog",
+          "labelAr": "V031 ملف المورد والمنتجات",
+          "lang": "en",
+          "href": "/review-gallery/v030-v032/index.html?frame=v031&lang=en"
+        },
+        {
+          "label": "V032 Quote request",
+          "labelAr": "V032 طلب عرض سعر",
+          "lang": "ar",
+          "href": "/review-gallery/v030-v032/index.html?frame=v032&lang=ar"
+        },
+        {
+          "label": "V032 Quote request",
+          "labelAr": "V032 طلب عرض سعر",
+          "lang": "en",
+          "href": "/review-gallery/v030-v032/index.html?frame=v032&lang=en"
+        }
+      ]
+    },
+    {
       "id": "v033-v034",
       "frames": [
         "V033",
@@ -372,6 +423,27 @@
         "Build only: added generateStaticParams (ar, en) to the fixture's page.tsx.",
         "Language link rewritten from /en and /ar to /review-gallery/v035/en.html and ar.html (in both HTML pages and the one JS chunk).",
         "Left out unrequested export files: RSC .txt payloads, 404.html and _not-found pages."
+      ]
+    },
+    {
+      "id": "v036",
+      "frames": [
+        "V036"
+      ],
+      "area": "Vendor",
+      "title": "Chats",
+      "titleAr": "الدردشات",
+      "pr": 0,
+      "commit": "6063f535583dfab6c17f0dc49ef60f83d939738c",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/v036/index.html?frame=v036&lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v036/index.html?frame=v036&lang=en"
+        }
       ]
     },
     {
@@ -1092,6 +1164,161 @@
       ]
     },
     {
+      "id": "w011-w021",
+      "frames": [
+        "W011",
+        "W012",
+        "W013",
+        "W014",
+        "W015",
+        "W016",
+        "W017",
+        "W018",
+        "W019",
+        "W020",
+        "W021"
+      ],
+      "area": "Website",
+      "title": "Sign in, password recovery and registration",
+      "titleAr": "تسجيل الدخول واستعادة كلمة المرور والتسجيل",
+      "pr": 0,
+      "commit": "7054b0d0006df5fe82277589b933bd83226df87b",
+      "pages": [
+        {
+          "label": "W011 Sign in",
+          "labelAr": "W011 تسجيل الدخول",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w011&lang=ar"
+        },
+        {
+          "label": "W011 Sign in",
+          "labelAr": "W011 تسجيل الدخول",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w011&lang=en"
+        },
+        {
+          "label": "W012 Sign in: wrong password",
+          "labelAr": "W012 تسجيل الدخول: كلمة المرور غير صحيحة",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w012&lang=ar"
+        },
+        {
+          "label": "W012 Sign in: wrong password",
+          "labelAr": "W012 تسجيل الدخول: كلمة المرور غير صحيحة",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w012&lang=en"
+        },
+        {
+          "label": "W013 Password recovery: enter the code",
+          "labelAr": "W013 استعادة كلمة المرور: رمز التحقق",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w013&lang=ar"
+        },
+        {
+          "label": "W013 Password recovery: enter the code",
+          "labelAr": "W013 استعادة كلمة المرور: رمز التحقق",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w013&lang=en"
+        },
+        {
+          "label": "W014 Password recovery: new password",
+          "labelAr": "W014 استعادة كلمة المرور: كلمة مرور جديدة",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w014&lang=ar"
+        },
+        {
+          "label": "W014 Password recovery: new password",
+          "labelAr": "W014 استعادة كلمة المرور: كلمة مرور جديدة",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w014&lang=en"
+        },
+        {
+          "label": "W015 Password recovery: password changed",
+          "labelAr": "W015 استعادة كلمة المرور: تم التغيير",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w015&lang=ar"
+        },
+        {
+          "label": "W015 Password recovery: password changed",
+          "labelAr": "W015 استعادة كلمة المرور: تم التغيير",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w015&lang=en"
+        },
+        {
+          "label": "W016 Create an account",
+          "labelAr": "W016 إنشاء حساب",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w016&lang=ar"
+        },
+        {
+          "label": "W016 Create an account",
+          "labelAr": "W016 إنشاء حساب",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w016&lang=en"
+        },
+        {
+          "label": "W017 Registration: account type",
+          "labelAr": "W017 التسجيل: نوع الحساب",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w017&lang=ar"
+        },
+        {
+          "label": "W017 Registration: account type",
+          "labelAr": "W017 التسجيل: نوع الحساب",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w017&lang=en"
+        },
+        {
+          "label": "W018 Registration: account details",
+          "labelAr": "W018 التسجيل: بيانات الحساب",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w018&lang=ar"
+        },
+        {
+          "label": "W018 Registration: account details",
+          "labelAr": "W018 التسجيل: بيانات الحساب",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w018&lang=en"
+        },
+        {
+          "label": "W019 Registration: delivery address",
+          "labelAr": "W019 التسجيل: وجهة التسليم",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w019&lang=ar"
+        },
+        {
+          "label": "W019 Registration: delivery address",
+          "labelAr": "W019 التسجيل: وجهة التسليم",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w019&lang=en"
+        },
+        {
+          "label": "W020 Registration: interests",
+          "labelAr": "W020 التسجيل: الاهتمامات",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w020&lang=ar"
+        },
+        {
+          "label": "W020 Registration: interests",
+          "labelAr": "W020 التسجيل: الاهتمامات",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w020&lang=en"
+        },
+        {
+          "label": "W021 Registration: account ready",
+          "labelAr": "W021 التسجيل: اكتمل الحساب",
+          "lang": "ar",
+          "href": "/review-gallery/w011-w021/index.html?frame=w021&lang=ar"
+        },
+        {
+          "label": "W021 Registration: account ready",
+          "labelAr": "W021 التسجيل: اكتمل الحساب",
+          "lang": "en",
+          "href": "/review-gallery/w011-w021/index.html?frame=w021&lang=en"
+        }
+      ]
+    },
+    {
       "id": "w023",
       "frames": [
         "W023"
@@ -1155,6 +1382,27 @@
       ]
     },
     {
+      "id": "w032",
+      "frames": [
+        "W032"
+      ],
+      "area": "Website",
+      "title": "Empty search results",
+      "titleAr": "لا توجد نتائج بحث",
+      "pr": 0,
+      "commit": "c1783bc67e5b05b356f0d676326f0567de934ce4",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w032/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w032/index.html?lang=en"
+        }
+      ]
+    },
+    {
       "id": "w035",
       "frames": [
         "W035"
@@ -1214,6 +1462,27 @@
         {
           "lang": "en",
           "href": "/review-gallery/w037/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w038",
+      "frames": [
+        "W038"
+      ],
+      "area": "Website",
+      "title": "Remove an item from the basket",
+      "titleAr": "إزالة العنصر من السلة",
+      "pr": 0,
+      "commit": "c1783bc67e5b05b356f0d676326f0567de934ce4",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w038/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w038/index.html?lang=en"
         }
       ]
     },
@@ -1456,12 +1725,12 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "2ebd16ba271aeeb1c1e65e19f213dfdc3b932ca58ec498172c2b88fd443556f6",
+    "en.html": "0a4f5ef599bbe8d1b999de150e6ab2d4a756de934ea5bcc0a9a2ee0666a33271",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
     "fonts-readex/readex-pro-latin-wght-normal.woff2": "7074eeb987a25349069ed5c784e204904b928f4c878e9c3c88d636c01081ae52",
-    "index.html": "587c790daef6fa876bc185cbc12c0a317b7a5bbb8487bf474ce76ca899bd83c1",
+    "index.html": "eff43549f40b6aed3b80fa43ebc465be1c453b098d920289be04f6f42bb676de",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
@@ -1591,6 +1860,11 @@
     "v029/_next/static/media/alexandria-vietnamese-wght-normal.40711b89.woff2": "ad5f96f2ed804f3a3ee0e4b41d5cb56eb52777adec0d9f838cd72fcabe78112a",
     "v029/ar.html": "42a59a9841b0350142df2002db7ade0b1b854608e68c80016f601968e8537e82",
     "v029/en.html": "4a15676f1373cca2b87fc7740df31d0830df645aafa17dbdb04c346bcdb82a2f",
+    "v030-v032/bodies.css": "ae47d1e81f42b4d03a66aa286139716069fc830beb4be4ff5b6e12ec622bd7aa",
+    "v030-v032/frame.css": "866701cf80241c129d2c554ae7420793bc233f12504116c04e4c62148fd42448",
+    "v030-v032/index.html": "cee4e37bfce079bdc88365afce706ce50d0eef15ef73df4333943c35a01b9770",
+    "v030-v032/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "v030-v032/page.js": "35fa0accd871e71162ecba3630d213cf7e6492dac2c89c5384c478f0b9ddf688",
     "v033-v034/index.html": "2c6af23d145b5d74f46f0456fbe2bbd5f850568fa11819a48413393b9c4a70fa",
     "v035/_next/static/2mVZdWFksdVLLkpt5w4bo/_buildManifest.js": "95ec9002f7be9bb25047fac15a1d2f06cd43dcbcc3caff79666a761d48d66e27",
     "v035/_next/static/2mVZdWFksdVLLkpt5w4bo/_ssgManifest.js": "cfe4bd931cf31d4bdd85c86cd0450344205a1f3ccdc93619ed7659b51ef2d5c2",
@@ -1621,6 +1895,11 @@
     "v035/_next/static/media/alexandria-vietnamese-wght-normal.40711b89.woff2": "ad5f96f2ed804f3a3ee0e4b41d5cb56eb52777adec0d9f838cd72fcabe78112a",
     "v035/ar.html": "35c55f8c17ef933856de7d9c954e65004e99a2a5bd6144ec016129402904e123",
     "v035/en.html": "662fa714ae6f83471019c91d535994ab341b558c0c17b7a2c709b4c6fbd8a9e7",
+    "v036/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
+    "v036/frame.css": "866701cf80241c129d2c554ae7420793bc233f12504116c04e4c62148fd42448",
+    "v036/index.html": "680df1db70021e9705976abb5b41d62f8369aa3dbae7a485fe2987a8ec41a8b9",
+    "v036/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "v036/page.js": "76742e4dae063129795c88879238dde50303455ec9ac6f7ad0dcf31fd676b5f2",
     "v037/fixture.js": "b2f10385978b0f1ad60850c3f7921c1638ef1efa26d82c33129170160f7a19dc",
     "v037/index.html": "a4cc69e49f573976c44e44b6e7f266c5876e52cbc063b76183da276eb13c13cd",
     "v038/v038-ar.html": "6833a62fa447737c40dba6a133baae784e4f5e02cfeccf27a74622b22d0c7b23",
@@ -1907,13 +2186,25 @@
     "w006/index.html": "5606b2772591b31af65f594e91b1b84e1d2273154adf6eb123306a02347cfd6e",
     "w007/index.html": "c48776c17bcf47ee0fcfd79413168fffb41f0792471233af7adcd8fea164dd52",
     "w009/index.html": "c4efbddd4eccd9bb63938e9d3bdfc24b2a9fb64d6be89821eab81cad5fe5200a",
+    "w011-w021/auth.css": "c082ff008199c786a195ad3aa8a7f582566e6c58ce1e0c9631c610c292467ee9",
+    "w011-w021/auth.js": "58d645e6052166fa64e6f2dec4ca55dc2b4f6e47ca5a97807a27a54b378dd6f5",
+    "w011-w021/frames-account.js": "f52a5c98f6bec833ac755c2440c7b4d5f29b40effbd364d6f7ef564420c9a4f2",
+    "w011-w021/frames-recovery.js": "7162a8ebb6b68132a0d7baf4b9d0866ac03d233c1ccb2fb98c3019fdd148bbd4",
+    "w011-w021/frames-registration-2.js": "ad0a3445bf7c03694ba26c235bd38053c812ecb6089e1c8ed389dc02e18b1c2f",
+    "w011-w021/frames-registration.js": "627599c8ae33063b0d43891c0b6338d37662331f1ce4bf78e16d3c7ebbd27390",
+    "w011-w021/index.html": "dde5f13491f18c37ba4f1b8560623632d1ec64065e1fcf6633ab48eeb42bd304",
+    "w011-w021/recovery.css": "83a59335dbd263110992ccfc8341038e42e9836c7ff57b97bd8b20a936aeb87e",
+    "w011-w021/registration-2.css": "1ece46b755c9a67dc3bedf217b2f3accefcc6ca7eb2c883d40a800e6fcd2186d",
+    "w011-w021/start.js": "4e35b64c2fc87250a0ac33500f5426dc002e73b8901fd30ef57ec406c8b9c4e5",
     "w023/index.html": "a8c015d334cdd62a5f47e5378bc07540fde1e4ef975be8c888bfd7300069699e",
     "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
     "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
     "w028/index.html": "7a09348043f22501c9cbb0bfbe82e2c366d0689df312587d68e5d82d513eed33",
+    "w032/index.html": "8a4a52d2561fbf0870c4f718200e36399431221a860d2d91c343d9e1ba8ca3df",
     "w035/index.html": "b2a0e4ac69c935477721aefb7a340aebf80df7b31667edacf182a898b2d8166c",
     "w036/index.html": "873dbfab41034f2078ca1bef3572c545d57d6dfab7cafa33a76d448a5451410c",
     "w037/index.html": "b4b8ca6283cb15a1e135fb5a682d7c25e6a6e6b55bf2bcf9b9c37e41629ea9db",
+    "w038/index.html": "f9c3469fc8d5feb51473b13f4cdfa9fe4528181aa9936b6fb1e0c245245d3a48",
     "w039-w040/index.html": "cc6000b8517783068d266c38400e0492a154a4b4269e3e4b56f133f55af38b2c",
     "w041-w042/index.html": "5c3955baca07805a5bc3e85dccb8bc62d23e124395a98bf9d44404f2a68f7dd0",
     "w043-w044/index.html": "6f26070fe0d2f9d28c6e13a5d130ecabb08d7ec93e6193c4ac8bc9eaf85f4dbc",

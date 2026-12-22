@@ -30,9 +30,19 @@ test("the gallery serves exactly the files recorded in its manifest", () => {
 });
 
 test("every screen names its source and links to files that exist", () => {
-  const prs = manifest.screens.map((screen) => screen.pr);
-  assert.equal(new Set(prs).size, prs.length);
+  // One gallery PR may add several entries, so a PR number may repeat (2026-12-22).
+  // An id, a frame or a page may not.
+  const ids = manifest.screens.map((screen) => screen.id);
+  const frames = manifest.screens.flatMap((screen) => screen.frames);
+  const hrefs = manifest.screens.flatMap((screen) =>
+    screen.pages.map((page) => page.href),
+  );
+  assert.equal(new Set(ids).size, ids.length, "duplicate id");
+  assert.equal(new Set(frames).size, frames.length, "duplicate frame");
+  assert.equal(new Set(hrefs).size, hrefs.length, "duplicate page");
   for (const screen of manifest.screens) {
+    assert.ok(Number.isInteger(screen.pr) && screen.pr > 0, screen.id);
+    for (const frame of screen.frames) assert.match(frame, /^[A-Z]\d{3}$/);
     assert.match(screen.commit, /^[0-9a-f]{40}$/, screen.id);
     assert.ok(screen.frames.length > 0 && screen.pages.length > 0, screen.id);
     for (const page of screen.pages) {

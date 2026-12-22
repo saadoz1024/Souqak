@@ -1,0 +1,36 @@
+/* W019 to W021 */
+.address .control input, .address .control textarea { padding-inline: 16px; }
+.address .row { margin-top: 16px; }
+.address .row label { top: 0; }
+.address .row input, .address .row select { font-size: 16px; }
+
+.options { position: relative; margin: 0; }
+.option-list { display: grid; gap: 12px; height: 572px; margin: 0 -8px; padding: 0 8px 40px; overflow-y: auto; scroll-padding-block: 4px 44px; scrollbar-width: none; }
+.options::after { content: ""; position: absolute; inset: auto 0 0; height: 40px; background: linear-gradient(#fff0, #fff); pointer-events: none; }
+.option { position: relative; display: flex; align-items: center; gap: 16px; height: 76px; padding: 0 20px 0 16px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--edge); outline: 1px solid transparent; outline-offset: -1px; cursor: pointer; }
+[dir="ltr"] .option { padding: 0 16px 0 20px; }
+.option:has(:checked) { box-shadow: inset 0 0 0 1.5px var(--purple); }
+.option:has(:focus-visible) { outline: 3px solid var(--purple); outline-offset: -4px; }
+.option input:focus-visible { outline: 0; }
+.option-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(#fff, var(--surface)); box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px #0000000d; outline: 1px solid transparent; color: var(--ink); }
+.option-text { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; }
+.interest-status { height: 32px; padding-top: 7px; }
+.pair { display: flex; justify-content: space-between; }
+.pair .button { margin: 0; }
+.pair .soft { padding-inline: 22px; }
+
+.diamond { width: 106px; height: 172px; margin: 4px auto 28px; }
+.finish > .reason { padding-top: 2px; }
+@media (max-width: 430px) {
+  .address .row { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .option-list { height: auto; padding-bottom: 0; overflow: visible; }
+  .options::after { content: none; }
+  .option { height: auto; min-height: 68px; }
+}
+@media (forced-colors: active) {
+  .options::after { content: none; }
+  .option:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .option:has(:focus-visible) { outline: 3px dashed CanvasText; outline-offset: -3px; }
+}
