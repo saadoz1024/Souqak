@@ -357,6 +357,8 @@
           lang = shown();
           visit(current);
           await attempt(() => enter[current]?.(demo));
+          /* The set-up may let the page draw itself again, with its own title. */
+          name();
           unlock();
           const { button, words } = guide();
           /* Some pages move between frames without loading a new page. */
