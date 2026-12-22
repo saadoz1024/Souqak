@@ -307,7 +307,8 @@
         history.replaceState(null, "", `?frame=s004&lang=${Frame.lang}`);
         $(".vf-lang").href = `?frame=s004&lang=${ar ? "en" : "ar"}`;
       }
-      opener.focus({ preventScroll: true });
+      // Scrolls only when the button is out of view.
+      opener.focus();
     };
     opener.addEventListener("click", open);
     all("[data-close]", shade).forEach((b) => b.addEventListener("click", close));
@@ -335,14 +336,18 @@
       showTotals();
       close();
     });
-    shade.addEventListener("keydown", (event) => {
+    // On the document, because a click beside the dialog takes the focus out of it.
+    document.addEventListener("keydown", (event) => {
+      if (shade.hidden) return;
       if (event.key === "Escape") { event.preventDefault(); close(); return; }
       if (event.key !== "Tab") return;
       const stops = all("button, input, select", dialog).filter((el) => el.offsetParent);
       const first = stops[0];
       const last = stops[stops.length - 1];
-      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      const now = document.activeElement;
+      if (!dialog.contains(now)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+      else if (event.shiftKey && (now === first || now === dialog)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && now === last) { event.preventDefault(); first.focus(); }
     });
     if (frame === "s007") open();
   }
