@@ -1,5 +1,5 @@
 /* Joins the separate Souqak screens into one clickable demo. Sample data only: no requests, nothing leaves the browser.
-   Route files call SouqakDemo.routes({ rules, open, enter }). See tools/demo/README.md. */
+   Route files call SouqakDemo.routes({ rules, open, enter, behind }). See tools/demo/README.md. */
 (() => {
   "use strict";
   const frames = window.SOUQAK_DEMO_FRAMES;
@@ -7,6 +7,7 @@
   const rules = [];
   const open = {};
   const enter = {};
+  const behind = {};
 
   /* State shared by all screens until the browser tab is closed. */
   const read = () => {
@@ -62,7 +63,9 @@
     url.searchParams.set("demo", frame);
     return url.pathname + url.search;
   };
+  let leaving = false;
   const go = (frame, language) => {
+    leaving = true;
     save({ from: current });
     location.assign(address(frame, language));
   };
@@ -369,6 +372,21 @@
     const seen = new Set(read().seen);
     save({ seen: [...seen.add(frame)] });
   };
+  /* A page may close its own window, with Escape or a click beside it, and then the screen behind it is the open one.
+     It may also open the same window again without loading. Nothing happens on the way to another screen. */
+  let over = "";
+  const settle = () => {
+    if (leaving) return;
+    const seen = (frame) => [...document.querySelectorAll(behind[frame][0])].some((element) => element.checkVisibility({ visibilityProperty: true }));
+    if (behind[current]) {
+      if (seen(current)) over = current;
+      else if (over === current) {
+        const next = behind[current][1];
+        if (typeof next === "function") next(demo);
+        else demo.frame = next;
+      }
+    } else if (over && behind[over][1] === current && seen(over)) demo.frame = over;
+  };
   /* Opens the state a frame shows when its page starts without it, for example a drawer. */
   const show = async (steps) => {
     for (const step of steps) {
@@ -392,6 +410,7 @@
       rules.push(...(area.rules || []));
       /* Two route files may set up the same frame: both count, in file order. */
       for (const [frame, steps] of Object.entries(area.open || {})) open[frame] = [...(open[frame] || []), ...steps];
+      Object.assign(behind, area.behind);
       for (const [frame, next] of Object.entries(area.enter || {})) {
         const first = enter[frame];
         enter[frame] = first ? async (demo) => { await attempt(() => first(demo)); await next(demo); } : next;
@@ -432,7 +451,7 @@
           const later = () => {
             if (queued) return;
             queued = true;
-            setTimeout(() => { queued = false; moved(); unlock(); clear(button); }, 0);
+            setTimeout(() => { queued = false; moved(); settle(); unlock(); clear(button); }, 0);
           };
           new MutationObserver(later).observe(document.body, {
             childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "hidden", "class", "open"],
@@ -446,6 +465,9 @@
             unlock();
             clear(button);
           }, 0)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+          settle();
+          /* Coming back with the browser may show the page as it was left. */
+          addEventListener("pageshow", () => { leaving = false; later(); });
           addEventListener("popstate", later);
           addEventListener("resize", later);
           /* Scrolling changes nothing but what lies under the button. */
