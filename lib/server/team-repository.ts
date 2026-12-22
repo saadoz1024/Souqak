@@ -1,5 +1,7 @@
+import { privateActions } from "../membership.ts";
 import { teamEngine } from "./team.ts";
 import type { SessionResolver } from "./auth.ts";
+import type { Database } from "./db.ts";
 
 type Engine = ReturnType<typeof teamEngine>;
 type Seeds = Parameters<typeof teamEngine>[2];
@@ -9,6 +11,23 @@ type Client = {
   release(destroy?: boolean): void;
 };
 type Pool = { connect(): Promise<Client> };
+
+/**
+ * The team reader for the services on the app's database: only the person's own place in the team,
+ * which is all they compare. The account comes from the checked session, never from a request.
+ */
+export function createOwnTeamReader(db: Database) {
+  return async function readTeam(merchantId: string, accountId: string) {
+    const { rows } = await db.query({ personId: accountId, businessId: merchantId },
+      "SELECT souqak.my_team_place($1) AS place", [merchantId], { readOnly: true });
+    const place = rows[0]?.place as { permissions: string[] | null; membershipVersion: string } | null | undefined;
+    return { memberships: place ? [{
+      userId: accountId, merchantId, active: true, membershipVersion: place.membershipVersion,
+      // As in request.ts: a name this code does not know yet opens nothing and spoils nothing.
+      permissions: (place.permissions ?? []).filter(name => privateActions.has(name)),
+    }] : [] };
+  };
+}
 
 // Dedicated owner pool and merchant binding are server configuration. Reads are for
 // trusted server consumers only. Never serialize this object or its audit to clients.

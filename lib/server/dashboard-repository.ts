@@ -6,7 +6,7 @@ export interface DashboardTransaction {
   accountId: string;
   merchantId: string;
   asOf: string; // Riyadh business date
-  query(sql: string, values: unknown[]): Promise<{ rows: Activity[] }>;
+  query(sql: string, values: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
 }
 
 type Activity = { id: null } | {
@@ -122,7 +122,7 @@ export async function readDashboard(tx: DashboardTransaction | null, input: unkn
     const { rows } = await tx.query(sql, [tx.merchantId, area, tx.accountId, tabs.map(t => t.id),
       asOf, period === "all" ? null : toDate(start)]);
     if (!rows.length) return null;
-    for (const row of rows) {
+    for (const row of rows as Activity[]) {
       if (row.id === null) continue;
       const tab = tabs.find(group => group.id === row.tab);
       if (!tab) throw Error();

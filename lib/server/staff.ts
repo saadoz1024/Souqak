@@ -12,14 +12,22 @@ type Decided = Pick<Application, "id" | "status" | "revision" | "storeId">;
 // What was never sent stays with the person, so staff cannot ask for drafts.
 const reviewStates = oneOf(["submitted", "more", "approved", "refused"]);
 
-/** Oldest first, 50 at a time. `after` is the last one of the page before. Holds no personal data. */
-export async function listApplications(staff: Staff, status: unknown = "submitted", after?: unknown):
+const moment = (value: unknown): value is string => typeof value === "string"
+  && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value))
+  && new Date(value).toISOString() === value;
+
+/** Oldest first, 50 at a time. `after` and `afterAt` are the id and `sentAt` of the last one of the
+ * page before. Holds no personal data. */
+export async function listApplications(staff: Staff, status: unknown = "submitted", after?: unknown, afterAt?: unknown):
   Promise<Result<WaitingApplication[]>> {
   if (!staffPermits(staff.granted, "staff.application.read")) return refuse("denied");
   const wanted = reviewStates(status);
   if ("error" in wanted) return invalid({ status: wanted.error });
-  if (after !== undefined && !isId(after)) return invalid({ after: "invalid" });
-  return ask(staff.query, "list_applications($1,$2)", [wanted.value, after ?? null],
+  if (after !== undefined || afterAt !== undefined) {
+    if (!isId(after)) return invalid({ after: after === undefined ? "required" : "invalid" });
+    if (!moment(afterAt)) return invalid({ afterAt: afterAt === undefined ? "required" : "invalid" });
+  }
+  return ask(staff.query, "list_applications($1,$2::timestamptz,$3)", [wanted.value, afterAt ?? null, after ?? null],
     answer => answer.applications as WaitingApplication[]);
 }
 
@@ -60,7 +68,7 @@ export async function decideApplication(staff: Staff, id: unknown, revision: unk
     answer => answer.application as Decided);
 }
 
-export type StaffPerson = { personId: string; active: boolean; permissions: string[] };
+export type StaffPerson = { personId: string; active: boolean; permissions: string[]; version: string };
 
 export async function listStaff(staff: Staff): Promise<Result<(StaffPerson & { history: Line[] })[]>> {
   if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
@@ -69,25 +77,31 @@ export async function listStaff(staff: Staff): Promise<Result<(StaffPerson & { h
 
 /** "give" or "withdraw" one right, or "end" all of a person's rights. Nobody changes their own
  * rights or gives one they do not hold, so one person who may give rights always remains.
+ * `version` is the one the page showed for this person, "0" for somebody not listed.
  * `value` is null when the person never was staff. */
-export async function changeStaff(staff: Staff, personId: unknown, action: unknown, permission?: unknown):
+export async function changeStaff(staff: Staff, personId: unknown, action: unknown, permission: unknown, version: unknown):
   Promise<Result<StaffPerson | null>> {
   if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
   const step = oneOf(["give", "withdraw", "end"])(action);
   if ("error" in step) return invalid({ action: step.error });
   if (action === "end" ? permission !== undefined : typeof permission !== "string" || !staffActions.has(permission))
     return invalid({ permission: action === "end" ? "not_supported" : permission === undefined ? "required" : "invalid" });
+  if (version !== "0" && !isRevision(version))
+    return invalid({ version: version === undefined ? "required" : "invalid" });
   if (!isId(personId)) return refuse("missing");
   if (personId === staff.accountId) return refuse("own");
   if (action === "give" && !staffPermits(staff.granted, permission as string)) return refuse("beyond");
-  return ask(staff.query, "change_staff($1,$2,$3)", [personId, action, permission ?? null],
+  return ask(staff.query, "change_staff($1,$2,$3,$4)", [personId, action, permission ?? null, version],
     answer => answer.person as StaffPerson | null);
 }
 
 /** Without `id`: the list. With it: one application, or one of its documents. */
 export function staffApplications(app: App | null, request: Request, id?: string, document?: string) {
   return serve(app, request, found => found.who.staff(request.headers), id === undefined ? {
-    GET: { takes: ["status", "after"], run: (staff, input) => listApplications(staff, input.status, input.after) },
+    GET: {
+      takes: ["status", "after", "afterAt"],
+      run: (staff, input) => listApplications(staff, input.status, input.after, input.afterAt),
+    },
   } : document !== undefined ? {
     GET: { run: staff => openDocument(staff, id, document) },
   } : {
@@ -103,8 +117,8 @@ export function staffPeople(app: App | null, request: Request) {
   return serve(app, request, found => found.who.staff(request.headers), {
     GET: { run: listStaff },
     POST: {
-      takes: ["personId", "action", "permission"],
-      run: (staff, input) => changeStaff(staff, input.personId, input.action, input.permission),
+      takes: ["personId", "action", "permission", "version"],
+      run: (staff, input) => changeStaff(staff, input.personId, input.action, input.permission, input.version),
     },
   });
 }

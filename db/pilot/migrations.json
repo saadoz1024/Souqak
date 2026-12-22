@@ -102,7 +102,7 @@
   ],
   [
     "2026-12-23-shared-files.sql",
-    "2493888f8099b6adf38762fea32f8029b379c71f49cefb4ced00b56d0ada8b5f"
+    "35dc3eabb397a9a6432928d00cffc8126090bf239fad44a960cd87fa6a8fb6d8"
   ],
   [
     "2026-12-23-shared-notifications.sql",
@@ -110,7 +110,7 @@
   ],
   [
     "2026-12-24-applications.sql",
-    "6117806e12031f70473eeaeee3bb8086a75b157953103229794ac52d70e7e2e7"
+    "68785233ced3767e00e67229e162bb2019c674431dd7a2de4a89311685bacbb8"
   ],
   [
     "2026-12-24-listing-review.sql",
@@ -123,6 +123,10 @@
   [
     "2026-12-24-people-lists.sql",
     "8750b71ddd5a0fe77d7df8632ae88e2afb03c234e0acb69818e1b1a7fe3dd258"
+  ],
+  [
+    "2026-12-24-shared-connection.sql",
+    "c980cf1e9ae2d69271ffe6702e7ca9eda851ac1739530b1bbc26d3db0f25d8d0"
   ],
   [
     "2026-12-24-sign-in-codes.sql",
