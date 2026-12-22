@@ -1236,6 +1236,7 @@
     },
     /* One message only: the page's own lines say both "sent" and "not sent". */
     S006: (demo) => {
+      quoteTotals(demo);
       freshDate();
       const quote = (kept(demo).quotes || []).at(-1);
       const own = document.getElementById("done-note");
