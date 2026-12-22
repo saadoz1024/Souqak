@@ -1,8 +1,8 @@
 # Backend piece 4: create, edit, unpublish and archive a product
 
-- Status: paused on 23 December 2026, because only a few sessions may work at once. The permission list is finished. Step 1, the vendor's list, is written, but its database tests and the type check HAVE NOT RUN. Do not join it into `backend/base` before they pass. Steps 2 to 6 are open
+- Status: working. The permission list and step 1, the vendor's list with its routes, are finished and tested. Steps 2 to 6 are open
 - Owner session: backend builder for piece 4. Reports go to the Backend Vice Head
-- Branch: `backend/product-editing`. It contains `backend/base` at `88a5486c`. The last commit whose database tests passed is `1734db3e`
+- Branch: `backend/product-editing`. It contains `backend/base` at `e12303c7`. The last commit whose database tests passed is `0c3f88d4`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -22,13 +22,9 @@ Branch `backend/permission-list`. `bcd43173`, and `a00ed522` with Souqak staff, 
 ## Next step
 The Vice Head fixed this order. Push after each step and send the commit: every step is joined on its own. The product migration has not been applied anywhere, so it may be edited.
 
-### Step 1, first: finish the vendor's product list (screen V056)
-The first real page of the app waits for it. Server, route, SQL and tests are written. Only the 7 unit tests in `tests/products.test.ts` have run, and they pass.
-1. Run `node --test tests/product-management.mjs` (the five new cases start at "the list pages, filters and counts") and the type check, both through the queue. Correct what they show.
-2. Break each rule once on purpose and see a test fail: the store in `WHERE p.merchant_id = store`, the read permission on the server and in the database, `sees_stock`, the order, the limit of 100, archived products left out, the counts of the whole store, the folding of the search text.
-3. Measure the list with about 2,000 products in one store, once with a search word.
-4. Run the other database tests that insert products, because `souqak.products` has the new column `number`.
-5. Push, tell the Vice Head, and send the section "The list: call and fields" to the Frontend Vice Head. It HAS NOT been sent.
+### Step 1: done, the vendor's product list (screen V056)
+At `0c3f88d4`: type check, 7 unit tests, and the database suites products, sign-in and permissions (35), applications, files, inventory and app database (48), baskets, checkout, stock and catalogue (34) pass. 11 rules of the list were broken on purpose and the tests noticed all 11. With 2,000 products in one store a page takes about 20 ms and a search about 50 ms, in the embedded database.
+Still to do: send the next section to the Frontend Vice Head, only after the Vice Head says that the commit is joined.
 
 ### The list: call and fields
 `listProducts(actor, input)` in `lib/server/products.ts`. `actor` is the `Member` from `who.member(headers, store)`. `GET /api/vendor/products/<store>` answers the same as `{ result }`. Permission `vendor.catalog.read`.
@@ -66,12 +62,10 @@ Piece 5 needs the first point.
 - A double click on Create: the caller sends `key`, a UUID, and the id is `p-<key>`. On `unique_violation` return the stored product if it is in this store and `product_view(saved) @> fields`, otherwise the outcome `used` (409). This also covers a key whose draft was deleted, because the identity trigger refuses it.
 - Decided: keep the rule that every write needs an active store. The stock and appearance writes have the same rule.
 
-### Step 3: the routes on `lib/server/request.ts`
-- Both route files use `const a = await app()`, 404 when it is null, otherwise `createVendorProducts(headers => a.who.member(headers, store), a.origin)`. Remove `configuredVendorProducts` and its global switch. Use the type `Member` from there instead of `Actor`.
-- Piece 2 is filling `app()` in now, so it may answer more than null by then. Merge the base first.
-- Order as in `docs/CODE-STYLE.md`: method, signed in, input, permission, work. Read the body first and ask who it is after that, so a session that ended meanwhile counts as ended. A store id with a wrong shape answers 404.
-- `isCommitUnknown(error)` from `lib/server/db.ts` gives the code `unknown`, any other error `unavailable`, both 503. With the version and the key, both can be sent again safely.
-- Answer `{ product }` and `{ product, history, historyTotal }` instead of `{ result }`. A line break gets its own code `line_break`. A missing `action`, `product` or `key` gets `required`. Write `\uFFFD` instead of the raw character. Stop exporting types nobody imports.
+### Step 3: the routes, mostly done
+Both route files use `app()` and `who.member`, and the handler uses `lib/server/route.ts`. The global switch is gone. A lost COMMIT answers `unconfirmed`. Open:
+- Answer `{ product, history, historyTotal }` after step 2. A line break gets its own code `line_break`. A missing `action` or `product` gets `required`. Write `\uFFFD` instead of the raw character.
+- `tests/sign-in.mjs` of piece 2 calls `createVendorProducts(headers => ...)`. The second argument `store` is new and may be ignored.
 
 ### Step 4: the store's name for a first product
 Today a first product shows shoppers the store id, because no store name is stored: `souqak.stores` has only `id` and `active`. Look first whether the store settings piece stores a name by now, and use that.
@@ -137,9 +131,9 @@ None. Nobody has approved a grant, a database change on test, or a release.
 - Done meanwhile: broken versions of the permission rules. The tests noticed all 36.
 - Two saves at the very same moment. The embedded database has one connection. This needs a case that runs on GitHub's PostgreSQL, and those checks run only for a pull request to main.
 - All native PostgreSQL suites, and everything in a browser.
-- The routes with a real session: `app()` still answers null.
+- The routes in a running app. A test signs in and creates a product through the handler, nobody has opened the address itself.
 - The full unit suite and the production build since the merge with `7557ae04`. Both passed before it (459 of 460 unit tests, one old test skipped). On the merged tree the database tests (112 of 112) and the type check passed.
-- Step 1: the five new database cases, the type check, broken versions, speed with many products, and the other database tests with the new column `number`. Both jobs were still waiting in the queue when the work was stopped.
+- The list with a real PostgreSQL server.
 - A new product on the storefront. It has no picture, and `uncategorized` is not in `lib/labels.ts`.
 
 ## To report
