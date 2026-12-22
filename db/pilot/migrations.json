@@ -94,15 +94,15 @@
   ],
   [
     "2026-12-23-permissions.sql",
-    "01ea119dcabbad2c62f87beb87ced3eeda4cc2b00ae7c38875aa66cb1be15f65"
+    "34c51d904146cacf180f0ce6476b9a85e1e6dde7752b94ae2f42d312a1928e01"
   ],
   [
     "2026-12-23-product-management.sql",
-    "76736fb6a106da62a122a92c15fcbb5e75e79cb8e1628a2ab6e041a988289b60"
+    "c19bcd6856df3cf4d0e639f202488ece62bd443d65b7d6592a025771f1a18154"
   ],
   [
     "2026-12-23-shared-files.sql",
-    "ed5aaf86b26f481c2a2a4e928cd60f399d0597aca45745da01bcafcb286c9c51"
+    "2493888f8099b6adf38762fea32f8029b379c71f49cefb4ced00b56d0ada8b5f"
   ],
   [
     "2026-12-23-shared-notifications.sql",
@@ -110,11 +110,15 @@
   ],
   [
     "2026-12-24-applications.sql",
-    "5b9c67fe9e0befd995a4ce979ada79c84cc24e2e12ceecbb9287b475db082306"
+    "6117806e12031f70473eeaeee3bb8086a75b157953103229794ac52d70e7e2e7"
+  ],
+  [
+    "2026-12-24-listing-review.sql",
+    "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
   ],
   [
     "2026-12-24-orders.sql",
-    "f3a23cbe7df2d9438a5fe469fd31b797e912f5d66d8649dd134a8cc4b97939b2"
+    "ec9eaf368f025418ab67d0a14dfa380f4e32905733a9a8ca73eeedd833166824"
   ],
   [
     "2026-12-24-people-lists.sql",
@@ -123,6 +127,10 @@
   [
     "2026-12-24-sign-in-codes.sql",
     "cf4bfd9079348abcf02192b2acc9174f869350d3787104b9fa305b96e466a586"
+  ],
+  [
+    "2026-12-24-sign-in-tidy.sql",
+    "8b34b6e588a40cc8a6c9d49f5fbfdf66aff85c83633735d27ded8856447dc1cf"
   ],
   [
     "2026-12-24-sign-in.sql",

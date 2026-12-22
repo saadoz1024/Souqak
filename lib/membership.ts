@@ -11,6 +11,10 @@ export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.write",
   "vendor.catalog.publish",
   "vendor.catalog.archive",
+  "supplier.catalog.read",
+  "supplier.catalog.write",
+  "supplier.catalog.publish",
+  "supplier.catalog.archive",
   "vendor.team.invite",
   "vendor.order.read",
   "supplier.order.read",
@@ -42,6 +46,8 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.application.read",
   "staff.application.review",
   "staff.rights.manage",
+  "staff.listing.review",
+  "staff.listing.manage",
 ]);
 
 function validId(id: unknown): boolean {

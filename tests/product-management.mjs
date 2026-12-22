@@ -1,5 +1,6 @@
 // Embedded PostgreSQL. Run with: node --test tests/product-management.mjs
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
@@ -22,6 +23,9 @@ const input = {
   nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup",
   priceMinor: 1200, currency: "SAR",
 };
+
+// Each call is a new form, unless a test sends the same key again.
+const create = (who, product, key = randomUUID()) => createProduct(who, product, key);
 
 test("product create, edit, publish, unpublish, archive and delete", async t => {
   const db = new PGlite();
@@ -78,7 +82,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   const lines = () => count("SELECT count(*) FROM souqak.product_history");
   const owner = actor("owner");
   async function draft(who = owner) {
-    const created = await createProduct(who, input);
+    const created = await create(who, input);
     assert.ok(created.ok, JSON.stringify(created));
     return created.value;
   }
@@ -142,12 +146,52 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
       ["edit", "writer", "2"], ["create", "owner", "1"],
     ]);
     const edit = value.history[3];
-    assert.deepEqual(edit.changes.price_halalas, { from: 1200, to: 900 });
-    assert.ok(!("cost_halalas" in edit.changes));
+    assert.deepEqual(edit.changes, {
+      priceMinor: { from: 1200, to: 900 }, originalPriceMinor: { from: 1200, to: 900 },
+    });
+    assert.deepEqual(value.history[0].changes, { status: { from: "draft", to: "archived" } });
+    assert.deepEqual(value.history[2].changes, { status: { from: "draft", to: "published" } });
+    const { id, revision, refusal, ...shown } = product;
+    assert.equal(refusal, null);
+    assert.deepEqual(value.history[4].changes,
+      Object.fromEntries(Object.entries(shown).map(([name, to]) => [name, { from: null, to }])));
+    assert.equal(value.historyTotal, 5);
     assert.match(edit.at, /^\d{4}-\d\d-\d\dT/);
     const before = await lines();
     await changeProduct(owner, (await draft()).id, "edit", "1", input);
     assert.equal(await lines(), before + 1, "a save that changes nothing adds no line");
+    // The cost is not for this screen: the line says that something changed, not what.
+    await db.query("UPDATE souqak.products SET cost_halalas=77 WHERE id=$1", [product.id]);
+    const [cost] = (await readProduct(owner, product.id)).value.history;
+    assert.deepEqual([cost.action, cost.changes], ["edit", {}]);
+  });
+
+  await t.test("the page gets the newest hundred lines and how many there are", async () => {
+    const product = await draft();
+    for (let n = 1; n <= 101; n++)
+      await db.query("UPDATE souqak.products SET price_halalas=$2, original_halalas=2000 WHERE id=$1", [product.id, n]);
+    const { value } = await readProduct(owner, product.id);
+    assert.deepEqual([value.history.length, value.historyTotal], [100, 102]);
+    assert.equal(value.history[0].changes.priceMinor.to, 101);
+  });
+
+  await t.test("a double click on Create makes one product", async () => {
+    const key = randomUUID();
+    const made = await create(owner, input, key);
+    const before = [await products(), await lines()];
+    assert.deepEqual(await create(owner, input, key), made);
+    assert.deepEqual(await create(actor("writer"), { ...input, nameEn: " Cup " }, key), made, "a colleague of the same store");
+    // The same key for something else, in another store, or after the product was changed or deleted.
+    assert.equal((await create(owner, { ...input, nameEn: "Mug" }, key)).code, "used");
+    assert.deepEqual(await create(actor("other"), input, key), { ok: false, code: "used" });
+    assert.deepEqual([await products(), await lines()], before);
+    await changeProduct(owner, made.value.id, "edit", "1", { ...input, nameEn: "Mug" });
+    assert.equal((await create(owner, input, key)).code, "used");
+    await changeProduct(owner, made.value.id, "delete", "2");
+    assert.equal((await create(owner, input, key)).code, "used");
+    assert.equal(await products(), before[0] - 1);
+    // Whoever may not create learns nothing from a key.
+    assert.equal((await create(actor("reader", { permissions: all }), input, key)).code, "denied");
   });
 
   await t.test("another store's member cannot read or change the product", async () => {
@@ -161,7 +205,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
         assert.equal((await changeProduct(who, product.id, step, "1")).code, code);
       assert.equal((await changeProduct(who, product.id, "edit", "1", input)).code, code);
     }
-    assert.equal((await createProduct(lying, input)).code, "denied");
+    assert.equal((await create(lying, input)).code, "denied");
     assert.equal(await lines(), before);
 
     const theirs = await draft(actor("other"));
@@ -178,13 +222,13 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     const writer = actor("writer");
     let asked = 0;
     const unasked = { ...reader, query: () => { asked++; throw Error(); } };
-    assert.equal((await createProduct(unasked, input)).code, "denied");
+    assert.equal((await create(unasked, input)).code, "denied");
     assert.equal((await changeProduct(unasked, product.id, "edit", "1", input)).code, "denied");
     assert.equal(asked, 0);
 
     const before = [await products(), await lines()];
     const faked = actor("reader", { permissions: all });
-    assert.equal((await createProduct(faked, input)).code, "denied");
+    assert.equal((await create(faked, input)).code, "denied");
     for (const step of ["publish", "archive", "delete"]) {
       assert.equal((await changeProduct(writer, product.id, step, "1")).code, "denied");
       assert.equal((await changeProduct(faked, product.id, step, "1")).code, "denied");
@@ -198,7 +242,35 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
 
     await assert.rejects(as("owner", "UPDATE souqak.products SET name_en='x'"), /permission denied/);
     await assert.rejects(as("owner", "SELECT * FROM souqak.product_history"), /permission denied/);
-    await assert.rejects(as("owner", "SELECT souqak.may_change_catalog('shop-a','x')"), /permission denied/);
+    for (const gate of ["may_change_catalog", "may_change_products"])
+      await assert.rejects(as("owner", `SELECT souqak.${gate}('shop-a','x')`), /permission denied/);
+  });
+
+  await t.test("a direct publication locks its store, so the kind cannot change in the middle", async () => {
+    // One connection cannot show the waiting. A row that was locked carries the number of the transaction.
+    const locked = async store => (await db.query("SELECT xmax::text FROM souqak.stores WHERE id=$1", [store])).rows[0].xmax;
+    const product = await draft();
+    const publish = name => as(name, "SELECT souqak.publish_product($1) AS done", [product.id]);
+    const before = await locked("shop-a");
+    assert.equal((await publish("other")).rows[0].done, false);
+    assert.equal(await locked("shop-a"), before, "a member of another store locks nothing here");
+    assert.equal((await publish("owner")).rows[0].done, true);
+    assert.notEqual(await locked("shop-a"), before);
+    await assert.rejects(as("owner", "SELECT souqak.hold_store_of($1)", [product.id]), /permission denied for function/);
+  });
+
+  await t.test("the gate for writes also serves the rights of other pieces", async () => {
+    // Their functions run as the migration owner. Here the app asks directly, and only for this test.
+    await db.exec(`GRANT EXECUTE ON FUNCTION souqak.may_change_catalog(text,text) TO sq_member;
+      INSERT INTO souqak.permissions VALUES ('vendor.example.write','business');
+      UPDATE souqak.memberships SET permissions = permissions || '{vendor.example.write}' WHERE user_id='collector';`);
+    const may = async (name, store, right) => (await as(name,
+      "SELECT souqak.may_change_catalog($1,$2) AS yes", [store, right])).rows[0].yes;
+    assert.equal(await may("collector", "shop-d", "vendor.example.write"), true);
+    assert.equal(await may("collector", "shop-c", "vendor.example.write"), false);
+    assert.equal(await may("keeper", "shop-c", "vendor.example.write"), false);
+    await db.exec(`REVOKE EXECUTE ON FUNCTION souqak.may_change_catalog(text,text) FROM sq_member;
+      UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.example.write') WHERE user_id='collector'`);
   });
 
   await t.test("revoked membership and inactive store stop writes", async () => {
@@ -208,7 +280,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     assert.equal((await readProduct(actor("writer"), product.id)).code, "denied");
     await db.exec("UPDATE souqak.memberships SET active=true WHERE user_id='writer'");
     await db.exec("UPDATE souqak.stores SET active=false WHERE id='shop-a'");
-    assert.equal((await createProduct(owner, input)).code, "denied");
+    assert.equal((await create(owner, input)).code, "denied");
     assert.equal((await changeProduct(owner, product.id, "archive", "1")).code, "denied");
     await db.exec("UPDATE souqak.stores SET active=true WHERE id='shop-a'");
   });
@@ -251,11 +323,12 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
 
   await t.test("wrong input names each field and saves nothing", async () => {
     const before = [await products(), await lines()];
-    const bad = await createProduct(owner, { ...input, nameAr: " ", priceMinor: 1.5, brand: "x" });
+    assert.deepEqual((await createProduct(owner, input)).errors, { key: "required" });
+    const bad = await create(owner, { ...input, nameAr: " ", priceMinor: 1.5, brand: "x" });
     assert.deepEqual(bad.errors, { brand: "not_supported", nameAr: "required", priceMinor: "invalid" });
     // Past the server check, the table constraints still refuse the whole row.
-    await assert.rejects(as("owner", "SELECT souqak.create_product('shop-a','p-raw',$1::jsonb)",
-      [JSON.stringify({ ...input, originalPriceMinor: 1200, currency: "USD" })]), /currency/);
+    await assert.rejects(as("owner", "SELECT souqak.create_product($1,$2::jsonb)",
+      [randomUUID(), JSON.stringify({ ...input, originalPriceMinor: 1200, currency: "USD" })]), /currency/);
     assert.deepEqual([await products(), await lines()], before);
   });
 
@@ -268,11 +341,11 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     };
     const ids = page => page.items.map(item => item.id);
     assert.deepEqual(await list(), { items: [], total: 0, page: 1, size: 10, categories: [],
-      counts: { all: 0, published: 0, draft: 0, archived: 0, outOfStock: null } });
+      counts: { all: 0, published: 0, waiting: 0, draft: 0, archived: 0, outOfStock: null } });
 
     const made = [];
     for (let n = 1; n <= 13; n++) {
-      const { value } = await createProduct(keeper, { ...input, nameEn: `Cup ${n}`, priceMinor: 100 * n });
+      const { value } = await create(keeper, { ...input, nameEn: `Cup ${n}`, priceMinor: 100 * n });
       made.push(value);
     }
     const [archived, sold, empty, stocked, unknown] = made;
@@ -301,12 +374,12 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
 
     const first = await list({ search: "cup 4" });
     assert.deepEqual(first.items, [{
-      id: stocked.id, number: stocked.number, slug: stocked.slug, status: "published", nameAr: "كوب", nameEn: "Cup 4",
+      id: stocked.id, number: stocked.number, slug: stocked.slug, status: "published", refusal: null, nameAr: "كوب", nameEn: "Cup 4",
       category: "home", priceMinor: 400, originalPriceMinor: 400, currency: "SAR", revision: "5", stock: 7,
     }]);
     assert.ok(stocked.number > sold.number && Number.isInteger(stocked.number));
     // The figures and the categories stay those of the whole store.
-    assert.deepEqual(first.counts, { all: 12, published: 4, draft: 8, archived: 1, outOfStock: 2 });
+    assert.deepEqual(first.counts, { all: 12, published: 4, waiting: 0, draft: 8, archived: 1, outOfStock: 2 });
     assert.deepEqual(first.categories, ["home", "uncategorized"]);
 
     const found = async input => ids(await list(input)).sort();
@@ -325,7 +398,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   await t.test("the vendor's search finds what the shop search finds in a name", async () => {
     const keeper = actor("keeper");
     const names = [["سمّاعة رأس أحمد", "HyperX Cloud Réf 3"], ["مُكيّف هواء ١٢", "Air  Conditioner"], ["قهوة على الريحة", "50% Coffee_Mix"]];
-    for (const [nameAr, nameEn] of names) await createProduct(keeper, { ...input, nameAr, nameEn });
+    for (const [nameAr, nameEn] of names) await create(keeper, { ...input, nameAr, nameEn });
     const shop = names.map(([ar, en]) => ({ name: { ar, en }, description: { ar: "", en: "" }, brand: "" }));
     for (const search of ["احمد", "سماعه", "hyperx cloud ref", "مكيف", "air conditioner", "قهوه علي", "مـكـيـف", "%", "_mix", "\\", "' OR 1=1", "nothing"]) {
       const { value } = await listProducts(keeper, { search });
@@ -339,7 +412,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   await t.test("the list shows nothing of another store and needs the right to read", async () => {
     const other = actor("other");
     const before = (await listProducts(other)).value;
-    const secret = await createProduct(actor("keeper"), { ...input, nameEn: "Secret kettle" });
+    const secret = await create(actor("keeper"), { ...input, nameEn: "Secret kettle" });
     await changeProduct(actor("keeper"), secret.value.id, "publish", "1");
     assert.deepEqual((await listProducts(other)).value, before);
     assert.equal((await listProducts(other, { search: "secret" })).value.total, 0);

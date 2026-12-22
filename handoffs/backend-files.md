@@ -2,7 +2,7 @@
 
 - Status: active, called back on 23 December 2026. The tables and the server part are proved on the embedded database: see "Checked"
 - Owner session: backend builder for piece 7. Reports go to the Backend Vice Head, who calls it back
-- Branch: `backend/files`, `backend/base` joined at `2bc8e5e1`
+- Branch: `backend/files`, `backend/base` joined at `e8e8509b`, and piece 4 at `f7a6a4b7`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -57,7 +57,7 @@ These four check no permission; your function does. No app role can call them.
 ## How the database part works
 - `begin_upload` checks and notes the storage key as a leftover; the server stores the whole content; `finish_upload` checks again and makes the file. A row in `souqak.files` therefore always has whole content. If the server dies in between, `next_file_cleaning` hands the key out for deletion after 10 minutes, and `file_cleaned` forgets it once the storage has deleted it.
 - `open_file` answers `missing` for everything the person may not read, otherwise `ok`, `waiting` or `refused`, with the names for the server check.
-- Editing the pictures of a published product also needs `vendor.catalog.publish`, as in piece 4.
+- Editing the pictures of a published product also needs the right to publish, as in piece 4. A supplier uses `supplier.catalog.*`, a vendor `vendor.catalog.*`; the kind of the store decides which counts.
 - A click key (UUID from the browser) makes a double click save one file. Versions make the second editor `stale`.
 - The history shows people only to members of the owning store. Others who may read see their own lines.
 
@@ -80,11 +80,11 @@ The addresses, headers and answers for Frontend are at the top of `lib/server/fi
 - Joined with `lib/server/route.ts` and `App` from `lib/server/request.ts`. It opens by itself when `app()` answers.
 
 ## Next step
-1. Public pictures only for a store that sells to the public. Piece 4 builds the shared condition and names it, and the rights with which a supplier adds product pictures. Use it in `product_files`, `product_pictures` and wherever this migration reads products and stores. Test: a guest cannot open the picture of a published supplier product.
+1. Join together with piece 4 (`backend/product-editing`): `product_files` and `product_pictures` use its `souqak.open_shops` and `souqak.catalog_allowed`. Pictures are public only for a store that sells to the public. Without this, a published supplier product would show its pictures to everyone.
 2. The build has not run.
 3. Pictures for traders: a trader from another store who may see a supplier's product does not see its pictures. Open on purpose. Piece 6 decides which products a trader may see, and the rule follows that.
 4. Break rules of the server part on purpose in copies and see the tests fail.
-5. The other embedded suites, and `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum.
+5. `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum. When piece 4 has `souqak.review_again(product_id)`: call it when a published product gets a new picture.
 6. In the running app, when signing in is joined: a 12 MB upload must arrive whole. Next.js 16.5 cuts a body at 10 MB when `proxy.ts` runs for the address; its matcher is only `/demo/help-center`.
 7. The older document files, which no other piece owns: `document-service.ts` line 16 expects one login per person (`session_user::text = $1`) and a connection per account; use `db.transaction({ personId, businessId }, work, { readOnly: true })` and compare `souqak.shopper_id()`. `document-metadata-read.ts` then needs no pool per account. `document-repository.ts` needs no change.
 
@@ -113,8 +113,8 @@ All on PGlite, on the commit that brings this table.
 
 | Check | Result |
 |---|---|
-| `tests/files.mjs` | 26 of 26 |
-| `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | 13 of 13 |
+| `tests/files.mjs` | 27 of 27 |
+| `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | 14 of 14 |
 | `tests/files.test.ts`, the server part with fakes | 11 of 11 |
 | Type check | no errors |
 | Each correction taken out of a scratch copy | the test of that correction fails |
@@ -122,7 +122,7 @@ All on PGlite, on the commit that brings this table.
 
 ## Not tested or not certain
 - Two steps at the very same moment, and the lock order, need the native PostgreSQL on GitHub. F1 is tested with a gate, and F8 with a trigger, that does what the other tab would do.
-- The Vice Head's joining checks passed with commit `e78c7c25`. With the later corrections F3 and F7 to F11 the other embedded suites and `tools/test-db.mjs migrations` have not run.
+- The Vice Head's joining checks passed with commit `509e4538`. With the later rule on supplier pictures the other embedded suites and `tools/test-db.mjs migrations` have not run.
 - Nothing was opened in the running app.
 - Location data inside phone photos is not removed. It would become public with a product picture.
 - A refused content stays stored, closed, until its file is deleted or replaced.
