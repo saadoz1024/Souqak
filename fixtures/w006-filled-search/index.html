@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-XDQfYCIqYqn0pPT0M3R6wmq/hyN4+cwdQ4Dwg32vFPA='; script-src 'sha256-ALtestdLsIAMMMWYik5Zx5qpOqHv57EYzZ092Weo4E8='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-P1p3VM/OcMrUvF0LC/3YQlxfpdZ9ngDJI0xEVo+eGPI='; script-src 'sha256-YXTRw54uj+sc1QoMZLPn7vxvzmAcEO2T8IZ4nc+xed8='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>سوقك | اقتراحات البحث</title>
 <style>
 /* shared:base start */
@@ -118,6 +118,8 @@ svg { display: block; flex: none; }
   font-weight: 500;
 }
 .language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
 .main-bar { height: 100px; gap: 16px; }
 /* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
 .logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
@@ -225,9 +227,15 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
   .search { flex-basis: 100%; }
 }
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
 @media (max-width: 480px) {
   .top-bar { align-items: flex-start; padding-block: 8px; }
-  .top-links { row-gap: 4px; padding-block: 12px; }
   .main-bar { column-gap: 8px; }
   .logo { width: 104px; height: 36px; }
   .actions { gap: 8px; }
@@ -286,6 +294,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 [dir="rtl"] .categories h2 { transform: scaleX(.97); transform-origin: right; }
 [dir="rtl"] .flame { margin-inline-start: -8.5px; }
 .banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
+.banner-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 24px; }
 .banner-button {
   display: flex;
   align-items: center;
@@ -293,7 +302,6 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   gap: 8px;
   width: 167px;
   height: 48px;
-  margin-block-start: 24px;
   border: 1px solid transparent;
   border-radius: 12px;
   background: var(--button-glass);
@@ -302,6 +310,9 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   font-weight: 500;
 }
 .banner-button:focus-visible { outline-color: #fff; }
+/* These notes say why the banner button, and "view all" with the categories, do nothing. They sit in empty space. */
+.banner-copy .banner-note { flex: 1 1 100px; margin-block-start: 0; font-size: 12px; line-height: 18px; text-wrap: balance; }
+.categories-note { margin-inline-start: auto; color: var(--grey); font-size: 12px; line-height: 18px; }
 .dots {
   position: absolute;
   left: 644px;
@@ -369,6 +380,10 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .category-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
   .category-grid .category-picture { left: 50%; max-width: 100%; transform: translateX(-50%); }
 }
+@media (max-width: 900px) {
+  .view-all { min-height: 44px; margin-block: -4px; } /* 44px to touch, in the same row height */
+  .categories-note { order: 1; flex-basis: 100%; margin-block: -8px; }
+}
 @media (max-width: 480px) {
   .banner { min-height: 0; }
   .banner-copy h1 { font-size: 32px; line-height: 40px; }
@@ -386,7 +401,6 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   top: 66px;
   left: 2.5px;
   width: 100%;
-  overflow: hidden;
   border-radius: 12px;
   outline: 1px solid transparent; /* an edge in high contrast */
   background: #fff;
@@ -438,6 +452,11 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 [dir="rtl"] .shop h2 { padding-inline: 12px; }
 .products { padding-block-end: 16px; }
 .products li + li { box-shadow: 0 -1px #f2f3f6; }
+/* Why the actions in the open panel do nothing. */
+#panel-note { position: absolute; inset-inline: 0; top: calc(100% + 12px); width: fit-content; max-width: 100%; margin-inline: auto; padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; line-height: 18px; text-align: center; text-wrap: balance; }
+@media (max-width: 760px) { /* the panel leaves no room below it on a phone, so the note uses the empty part of the first heading's row */
+  #panel-note { inset-inline: 88px 16px; top: 112px; display: grid; align-items: center; justify-items: end; width: auto; height: 48px; padding: 0; outline: 0; background: none; color: var(--grey); text-align: end; }
+}
 #shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
 @media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
   .trending { border-block-end: 1px solid; }
@@ -451,12 +470,13 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 <header class="store-header">
   <div class="top-bar">
     <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
-      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="mall">مول</span>
-      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="membership">عضويتنا</span>
-      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="about">من نحن</span>
-      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="contact">اتصل بنا</span>
-      <span role="link" aria-disabled="true" aria-describedby="preview-note" data-copy="codes">اكواد خصم</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
     </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
     <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
       <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
       <span id="language-name">EN</span>
@@ -466,22 +486,22 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   <div class="main-bar">
     <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
     <div class="search" role="search">
-      <button type="button" class="category" aria-disabled="true" aria-describedby="preview-note">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
         <span data-copy="allCategories">جميع الفئات</span>
       </button>
       <div class="search-field">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
-        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="preview-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
         <span class="search-caret" aria-hidden="true"></span>
       </div>
     </div>
     <div class="actions">
-      <button type="button" class="action" aria-disabled="true" aria-describedby="preview-note" aria-label="السلة، 0" data-label="cart">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
         <span class="badge" aria-hidden="true">0</span>
       </button>
-      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="preview-note" aria-label="الإشعارات، 0" data-label="bell">
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
         <span class="badge" aria-hidden="true">0</span>
       </button>
@@ -503,17 +523,21 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
     <div class="banner-copy">
       <h1 id="hero-title"><span class="spoken" data-copy="hero">والآن أصبح المستقبل أسرع</span><span aria-hidden="true" data-copy="hero"><span class="line first">والآن أصبـــــــــــــــــــح</span> <span class="line accent second">المستقبـــــــــــــــــــــــل</span> <span class="line accent third">أســــــــــــــــــــــــــــــــــــــــــــــــــرع</span></span></h1>
       <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
-      <button type="button" class="banner-button" aria-disabled="true" aria-describedby="preview-note">
+      <div class="banner-action">
+      <button type="button" class="banner-button" aria-disabled="true" aria-describedby="banner-note">
         <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
         <span data-copy="discover">اكتشف المزيد</span>
       </button>
+      <p class="banner-note" id="banner-note" data-copy="bannerNote">غير متاح في هذه المعاينة.</p>
+      </div>
     </div>
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
   </section>
   <section class="categories" aria-labelledby="categories-title">
     <div class="categories-head">
       <h2 id="categories-title"><span class="spoken" data-copy="categoriesName">تصفّح الاقسام</span><span aria-hidden="true" data-copy="categories">تصفّــــح الاقســــــام <span class="flame">🔥</span></span></h2>
-      <span class="view-all" role="link" aria-disabled="true" aria-describedby="preview-note">
+      <p class="categories-note" id="categories-note" data-copy="categoriesNote">عرض الكل وصفحات الأقسام غير متاحة في هذه المعاينة.</p>
+      <span class="view-all" role="link" aria-disabled="true" aria-describedby="categories-note">
         <span data-copy="viewAll">عرض الكل</span>
         <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
       </span>
@@ -542,37 +566,38 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
       <h2 id="trending-title" data-copy="trending">رائج</h2>
       <div class="chips-scroll" tabindex="0" role="region" aria-labelledby="trending-title">
         <ul class="chips">
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip1">قميص رياضي</span></li>
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip2">سترة جلدية</span></li>
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip3">أديباس</span></li>
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip4">قميص رياضي</span></li>
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip5">جينز واسع</span></li>
-          <li><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip6">سراويل رياضية</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip1">قميص رياضي</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip2">سترة جلدية</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip3">أديباس</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip4">قميص رياضي</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip5">جينز واسع</span></li>
+          <li aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.4" cy="9.4" r="7.4"/><path d="m15 15 3 3"/></svg><span data-copy="chip6">سراويل رياضية</span></li>
         </ul>
       </div>
     </div>
     <div class="group products">
       <h2 data-copy="product">منتج</h2>
       <ul>
-        <li class="row"><bdi class="label" data-copy="product1">سويت شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
-        <li class="row"><bdi class="label" data-copy="product2">هودي كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
-        <li class="row"><bdi class="label" data-copy="product3">قميص كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
-        <li class="row"><bdi class="label" data-copy="product4">تي شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
-        <li class="row"><bdi class="label" data-copy="product5">جاكيت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
-        <li class="row"><bdi class="label" data-copy="product6">معطف كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product1">سويت شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product2">هودي كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product3">قميص كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product4">تي شيرت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product5">جاكيت كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
+        <li class="row" aria-describedby="panel-note"><bdi class="label" data-copy="product6">معطف كبير الحجم</bdi><svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x=".4" y=".4" width="19.2" height="19.2" stroke="#e9ebf0" stroke-width=".8"/><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg></li>
       </ul>
     </div>
     <div class="group shop">
       <h2 data-copy="store">متجر</h2>
-      <div class="store">
+      <div class="store" role="group" aria-labelledby="store-name" aria-describedby="panel-note">
         <span class="store-logo" aria-hidden="true"></span>
         <span class="store-copy">
-          <span class="store-name"><bdi data-copy="storeName">إصلاح شامل</bdi><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2ea87c"/><path d="m4.6 8.2 2.3 2.3 4.5-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="store-name"><bdi id="store-name" data-copy="storeName">إصلاح شامل</bdi><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#2ea87c"/><path d="m4.6 8.2 2.3 2.3 4.5-4.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="store-handle"><bdi dir="ltr">@overhaulofficial</bdi></span>
         </span>
         <svg class="send" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.9 14.7 3.9 2.6M3.9 11.5V2.6h8.9M2.9 18.3h14.2"/></svg>
       </div>
     </div>
+    <p id="panel-note" data-copy="panelNote">هذه الاقتراحات غير متاحة في هذه المعاينة.</p>
   </div>
 </template>
 <script>
@@ -608,6 +633,7 @@ translate({
   contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
   searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
   bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
 });
 
 if (english) {
@@ -638,6 +664,8 @@ translate({
   hero: 'The future just got faster',
   heroText: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
   discover: 'Discover more', categories: 'Browse categories 🔥', categoriesName: 'Browse categories', viewAll: 'View all',
+  bannerNote: 'Not available in this preview.',
+  categoriesNote: 'View all and the category pages are not available in this preview.',
   sweets: 'Sweets and snacks', dairy: 'Dairy', frozen: 'Frozen food', produce: 'Fruit and vegetables',
   electronics: 'Electronics', kids: 'Child care', homecare: 'Home care',
 });
@@ -651,6 +679,7 @@ translate({
   chip1: 'Sports shirt', chip2: 'Leather jacket', chip3: 'Adidas', chip4: 'Sports shirt',
   chip5: 'Wide jeans', chip6: 'Sports trousers', trending: 'Trending',
   suggestions: 'Search suggestions',
+  panelNote: 'These suggestions are not available in this preview.',
   product: 'Product', product1: 'Oversized sweatshirt', product2: 'Oversized hoodie',
   product3: 'Oversized shirt', product4: 'Oversized T-shirt', product5: 'Oversized jacket',
   product6: 'Oversized coat', store: 'Store', storeName: 'Overhaul',
@@ -659,12 +688,16 @@ translate({
 /* This screen has no account menu, so the shared profile button is unavailable here. */
 const profileButton = document.querySelector('#profile-button');
 profileButton.setAttribute('aria-disabled', 'true');
-profileButton.setAttribute('aria-describedby', 'preview-note');
+profileButton.setAttribute('aria-describedby', 'header-note');
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, cart, notifications and account are not available in this preview.'
+  : 'روابط المتجر والفئات والسلة والإشعارات والحساب غير متاحة في المعاينة.';
 
 const input = document.querySelector('.search-field input');
 const search = document.querySelector('.search');
 const field = document.querySelector('.search-field');
 const shade = document.querySelector('#shade');
+input.removeAttribute('aria-describedby');
 input.setAttribute('role', 'combobox');
 input.setAttribute('aria-haspopup', 'dialog');
 input.setAttribute('aria-controls', 'search-panel');
