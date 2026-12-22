@@ -63,7 +63,7 @@ ${K.kpis([
   kpi(["متوسط مدة التنفيذ", "Average production time"], ["24 يوم", "24 days"], "bag", "gold", 1, "hidden"), kpi(["جاهزة للتسعير", "Ready to price"], ["8 طلبات", "8 requests"], "bag", "", 0, "bag"),
   kpi(["قيد المراجعة", "In review"], ["8 طلبات", "8 requests"], "eye", "blue", 1, "box"), kpi(["طلبات جديدة", "New requests"], ["124 طلب", "124 requests"], "done", "mint", 1, "done"),
 ], "low")}
-${L.filters([{ search: ["ابحث باسم التاجر أو رقم الطلب ...", "Search by trader or request number ..."] }, { key: "status", w: 164, label: ["الحالة:", "Status:"], options: [["الكل", "All"], ...states] },
+${L.filters([{ search: ["ابحث باسم التاجر أو رقم الطلب ...", "Trader or request number"] }, { key: "status", w: 164, label: ["الحالة:", "Status:"], options: [["الكل", "All"], ...states] },
   { key: "item", w: 164, hide: 1, cls: "plain", icon: "sliders-vertical", label: ["المنتج", "Product"], options: [["كل المنتجات", "All products"], { value: 1, text: ["SKU: sw-987654", "SKU: sw-987654"] }] }, months])}
 <section class="panel" aria-label="${t(["قائمة الطلبات", "Request list"])}">${L.table(f002Table())}</section>${NOTE}${K.pager("close")}`;
 
@@ -75,7 +75,7 @@ ${L.filters([{ key: "status", w: 164, hide: 1, cls: "plain", icon: "sliders-vert
 
   /* ---------- request drawer ---------- */
   const line = (label, value, cls = "") => `<div class="${cls}"><dt>${t(label)}</dt><dd>${value}</dd></div>`;
-  const file = (i) => `<li><span class="pdf" aria-hidden="true">${K.icon("file", 38, 1)}<b>PDF</b></span><span class="file-t"><b>${t([`اسم الملف ${i}.pdf`, `File name ${i}.pdf`])}</b><span>${t(["32 ميجابايت", "32 MB"])}</span></span><button type="button" class="down" disabled aria-describedby="file-note" aria-label="${t([`تنزيل الملف ${i}`, `Download file ${i}`])}">${K.icon("cloud-download", 20)}</button></li>`;
+  const file = (i) => `<li><span class="pdf" aria-hidden="true">${K.icon("file", 38, 1)}<b>PDF</b></span><span class="file-t"><b>${t(["اسم الملف", "File name"])} <bdi dir="ltr">${i}.pdf</bdi></b><span>${t(["32 ميجابايت", "32 MB"])}</span></span><button type="button" class="down" disabled aria-describedby="file-note" aria-label="${t([`تنزيل الملف ${i}`, `Download file ${i}`])}">${K.icon("cloud-download", 20)}</button></li>`;
   const details = (r, from) => {
     /* The drawer of the original belongs to no row of its list: number, date and texts stay as drawn there. */
     const own = !r, colour = own ? ["كحلي", "Navy"] : r.colour, status = own ? "new" : r.status;

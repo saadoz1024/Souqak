@@ -325,7 +325,9 @@ main .kpis { margin-block: 0 12px; }
 main .kpis + .filters { margin-block: 0 12px; }
 main .empty { background: #fff; }
 .kpis[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.low .kpi { block-size: 82px; }
+/* A card may grow, so its label is never hidden. */
+.low.kpis { align-items: stretch; }
+.low .kpi { block-size: auto; min-block-size: 82px; }
 .low .kpi .mark { inset-block-start: -29px; inset-inline: auto -13px; }
 /* The pale background sign stays behind the text on narrower cards. */
 .kpi-t { position: relative; z-index: 1; }
@@ -425,7 +427,8 @@ body.open > #page { grid-area: 1 / 1; align-self: start; min-inline-size: 0; bac
 @media (max-width: 640px) {
   .head-a { flex-direction: column; align-items: stretch; }
   .kpis[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .low .kpi { block-size: auto; }
+  .low.kpis { align-items: start; }
+  .low .kpi { min-block-size: 0; }
   .low .kpi .mark { display: none; }
   body.open > #page { display: none; }
   body.open .drawer { inline-size: 100%; min-block-size: 100vh; padding-inline: 16px; border-radius: 0; }
@@ -503,6 +506,14 @@ input[role="switch"]:checked::after { box-shadow: none; }
 .tone-sand .stat-i { color: #c79a06; background: #fefce8; }
 @media (min-width: 641px) { .drawer.product { min-block-size: 1204px; } }
 
+/* 44 px touch buttons below 1100 px need a wider last column while the list is still a table. */
+@media (max-width: 1099px) {
+  .c-name { inline-size: 25%; }
+  .c-price { inline-size: 11%; }
+  .c-cat { inline-size: 14.5%; }
+  .c-stock { inline-size: 9%; }
+}
+
 @container (max-width: 1000px) {
   .list td.c-name { padding: 0; }
   .c-name .who { flex: 1; }
@@ -517,7 +528,7 @@ input[role="switch"]:checked::after { box-shadow: none; }
 }
 @media (max-width: 640px) {
   .bulks { flex: 1 0 100%; margin: 0; }
-  main .bulk { flex: 1; }
+  main .bulk { flex: 1; padding-inline: 7px 6px; }
   .drawer .p-act .act { inline-size: 44px; block-size: 44px; }
   .drawer #read { min-block-size: 44px; }
   .p-stats .pick { inline-size: 150px; block-size: 46px; }

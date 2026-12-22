@@ -325,7 +325,9 @@ main .kpis { margin-block: 0 12px; }
 main .kpis + .filters { margin-block: 0 12px; }
 main .empty { background: #fff; }
 .kpis[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.low .kpi { block-size: 82px; }
+/* A card may grow, so its label is never hidden. */
+.low.kpis { align-items: stretch; }
+.low .kpi { block-size: auto; min-block-size: 82px; }
 .low .kpi .mark { inset-block-start: -29px; inset-inline: auto -13px; }
 /* The pale background sign stays behind the text on narrower cards. */
 .kpi-t { position: relative; z-index: 1; }
@@ -425,7 +427,8 @@ body.open > #page { grid-area: 1 / 1; align-self: start; min-inline-size: 0; bac
 @media (max-width: 640px) {
   .head-a { flex-direction: column; align-items: stretch; }
   .kpis[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .low .kpi { block-size: auto; }
+  .low.kpis { align-items: start; }
+  .low .kpi { min-block-size: 0; }
   .low .kpi .mark { display: none; }
   body.open > #page { display: none; }
   body.open .drawer { inline-size: 100%; min-block-size: 100vh; padding-inline: 16px; border-radius: 0; }
@@ -451,6 +454,9 @@ body.open > #page { grid-area: 1 / 1; align-self: start; min-inline-size: 0; bac
 .acts { justify-content: flex-end; }
 .spec { display: grid; line-height: 17px; }
 .panel + .vf-note { margin-block: 5px -23px; text-align: center; }
+/* The figures carry a word ("124 requests"): four beside each other need a page of 1240 px next to the side menu. */
+@media (min-width: 641px) { .low .kpi-t b { white-space: nowrap; } }
+@media (min-width: 1100px) and (max-width: 1239px) { .low[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .requests .c-no { inline-size: 10.18%; }
 .requests .c-who { inline-size: 14.58%; }
 .requests .c-item { inline-size: 15.52%; }
@@ -513,6 +519,14 @@ main .o-tab[aria-pressed="true"] { border-block-end: 3px double var(--vf-purple)
 .down { display: grid; place-items: center; inline-size: 28px; block-size: 28px; color: var(--ink); }
 .drawer footer .btn.all { flex: 1 0 100%; }
 @media (min-width: 641px) { .drawer.request { min-block-size: 1472px; } }
+
+/* 44 px touch buttons below 1100 px need a wider last column while the list is still a table. */
+@media (max-width: 1099px) {
+  .requests .c-who { inline-size: 12.4%; }
+  .requests .c-date { inline-size: 10.4%; }
+  .requests td.c-act { padding-inline: 4px; }
+  .orders .c-price, .orders .c-state, .orders .c-date { inline-size: 17.2%; }
+}
 
 @container (max-width: 1000px) {
   .list td.c-act { padding-inline: 0; }
