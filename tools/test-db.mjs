@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-// The only place that creates the roles the migrations expect to find.
-const roles = ["sq_guest", "sq_member", "sq_publish", "sq_shopper", "sq_app", "sq_accounts"];
+// Roles come from db/pilot/roles.sql. These two are added here only while that file lacks them.
+const comingRoles = ["sq_app", "sq_accounts"];
 
 const leftOut = {
   "basket-import-loopback.mjs": "needs a running local web server",
@@ -48,7 +48,7 @@ const leftOut = {
   "native-catalog.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
   "recovery-rehearsal.mjs": "takes the PostgreSQL folder as an argument, default is the macOS arm64 path",
   "merchant-pilot-db.mjs": "two cases need the Docker CLI, which the PostgreSQL container has not",
-  "checkout-native-postgres.mjs": "fails today: asserts 19 pinned migrations, there are 21",
+  "checkout-native-postgres.mjs": "helper for local-cart-browser.mjs, no tests. Expects 19 pinned migrations, there are 21",
 };
 
 // Each older native suite reads its own variable names; all mean the same two folders.
@@ -88,36 +88,47 @@ function discover() {
 }
 
 async function migrate() {
-  const { PGlite } = await import("@electric-sql/pglite");
-  const db = new PGlite();
   const files = readdirSync("db/migrations").filter(name => name.endsWith(".sql")).sort();
   if (!files.length) return fail("No migrations found in db/migrations.");
+  const { PGlite } = await import("@electric-sql/pglite");
+  // PGlite starts in template1, where it cannot grant rights on the database. Reopen in postgres.
+  const first = new PGlite();
+  const cluster = await first.dumpDataDir("none");
+  await first.close();
+  const db = new PGlite({ loadDataDir: cluster, database: "postgres" });
+  let file = "db/pilot/roles.sql";
   try {
-    await db.exec(roles.map(role => `CREATE ROLE ${role} NOLOGIN;`).join(""));
-    for (const file of files) {
-      try {
-        await db.exec(readFileSync(join("db/migrations", file), "utf8"));
-      } catch (error) {
-        return fail(`Migration failed: ${file}: ${error.message}`);
-      }
+    await db.exec(readFileSync(file, "utf8").replaceAll("souqak_merchant_pilot", "postgres"));
+    for (const role of comingRoles) {
+      const { rows } = await db.query("SELECT FROM pg_roles WHERE rolname = $1", [role]);
+      if (!rows.length) await db.exec(`CREATE ROLE ${role} NOLOGIN`);
     }
-    console.log(`${files.length} migrations applied in order to an empty database.`);
+    // An ordinary owner that may only SET ROLE sq_publish, as in the pilot. Changing the session
+    // user, not only the role, keeps the superuser out of reach of SET ROLE and RESET ROLE.
+    await db.exec("SET SESSION AUTHORIZATION sq_pilot_owner");
+    for (file of files) await db.exec(readFileSync(join("db/migrations", file), "utf8"));
+    console.log(`${files.length} migrations applied in order to an empty database, as sq_pilot_owner.`);
+  } catch (error) {
+    fail(`Migration failed: ${file}: ${error.message}`);
   } finally {
     await db.close();
   }
 }
 
-// The pilot runner refuses a migration that db/pilot/migrations.json does not list.
-// It checks that before it reaches for psql, so with no psql a "not found" means it passed.
+// The pilot runner refuses to go on when db/pilot/migrations.json and the files differ. It checks
+// that before it starts psql, so only one ending means "they match": this psql could not be started.
+// Any other missing file, such as the list itself, is a failure.
 function checkPilotList() {
-  const result = spawnSync(process.execPath, ["tools/merchant-pilot-db.mjs"], {
-    env: { ...process.env, SOUQAK_PILOT_PG_BIN: join(root, "no-such-folder") },
+  const folder = join(root, "no-such-folder");
+  const psql = join(folder, process.platform === "win32" ? "psql.exe" : "psql");
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["tools/merchant-pilot-db.mjs"], {
+    env: { ...process.env, SOUQAK_PILOT_PG_BIN: folder },
     encoding: "utf8",
   });
-  if (!/ENOENT/.test(result.stderr)) {
-    fail(`Pilot migration list check failed:\n${result.stderr || result.stdout}`);
-  } else {
+  if (status !== 0 && stderr.includes(`spawnSync ${psql} ENOENT`)) {
     console.log("db/pilot/migrations.json matches the migrations.");
+  } else {
+    fail(`Pilot migration list check failed:\n${stderr || stdout}`);
   }
 }
 
