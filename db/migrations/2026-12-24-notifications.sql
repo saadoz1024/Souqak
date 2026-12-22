@@ -2,8 +2,8 @@
 -- SIMULATED outbox for email, SMS and push. Nothing is sent: no company is connected.
 -- Apply after the permissions migration, under the same migration owner.
 --
--- Other pieces call souqak.notify() inside their own transaction. From TypeScript, notify() in
--- lib/server/notifications.ts does the same.
+-- Call souqak.notify() from your own database function, after that function has checked the
+-- permission. No app role may call it, so your function needs SECURITY DEFINER and the same owner.
 --   PERFORM souqak.notify('shop.order.shipped', order_id, person => shopper_id,
 --       vals => jsonb_build_object('number', order_number));
 --   PERFORM souqak.notify('vendor.order.new', order_id, business => store_id,
@@ -441,16 +441,21 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Saves one notice for a person, or for each active member of a business who holds the permission,
--- and returns how many were new. Call it in the transaction of the step that it tells about.
---   vals  exactly the values that the text of this kind has a place for:
---         number '1243' · amount {"minor":12000,"currency":"SAR"} · count 3 · percent 12
---   step  only when the same kind can happen again to the same subject: a message id or a revision
+-- and returns how many were new. It is part of the step that calls it: both are saved or neither is.
+--   subject   the id of what opening it leads to. The kind says whether that is an order, a quote...
+--   person    who is told, for the kinds 'account.' and 'shop.'
+--   business, permission
+--             for the other kinds: everyone there who holds the permission now, or only `person`
+--             among them. They must still hold it to see the notice.
+--   vals      exactly the values that the text of this kind has a place for:
+--             number '1243' · amount {"minor":12000,"currency":"SAR"} · count 3 · percent 12
+--   step      only when the same kind can happen again to the same subject: a message id or a revision
 -- A mistake in the call raises, so that the test of the calling piece finds it.
 CREATE FUNCTION souqak.notify(
     kind text, subject text, person text DEFAULT NULL, business text DEFAULT NULL,
     permission text DEFAULT NULL, vals jsonb DEFAULT '{}', step text DEFAULT ''
 ) RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     k souqak.notification_kinds%ROWTYPE;
     moment timestamptz := clock_timestamp();
@@ -517,10 +522,8 @@ BEGIN
 END
 $$;
 
+-- No grant on these. With one on notify, any route could tell any person anything from the list.
 REVOKE ALL ON FUNCTION souqak.notification_choices_of(text), souqak.after_quiet_hours(timestamptz, time, time),
     souqak.notice_text(text, jsonb, boolean), souqak.notify(text, text, text, text, text, jsonb, text) FROM PUBLIC;
--- The app may raise a notice for somebody else, as an order does for a store. It can only choose
--- from the fixed texts, and opening one checks the right of the reader again.
-GRANT EXECUTE ON FUNCTION souqak.notify(text, text, text, text, text, jsonb, text) TO sq_member, sq_shopper;
 
 COMMIT;
