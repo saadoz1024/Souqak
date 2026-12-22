@@ -1,0 +1,2012 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-awJ4zciOZSm1/DH9Qwwv2hWpoPSpMCbi0tzajj4twz8='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>الرئيسية</title>
+<style>
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  --font: "Souqak Readex", system-ui, sans-serif;
+  --font-field: "Souqak Readex Field", var(--font);
+  /* Height of the sidebar menu in the original; it differs per page and places Log out. */
+  --menu-h: 1548px;
+  --vf-ink: #0c0a20;
+  --vf-text: #686e7d;
+  --vf-line: #e9ebf0;
+  --vf-box-line: #d1d5de;
+  --vf-soft: #f6f8fa;
+  --vf-page: #f9fafc;
+  --vf-purple: #7444a4;
+  --vf-tint: rgb(116 68 164 / 5%);
+  /* White on the original #ef4261 is 3.74:1; this shade is easier to read. */
+  --vf-badge: #d62a4a;
+  /* The original #e92215 is 4.47:1 on white; this is the nearest passing shade. */
+  --vf-danger: #e61f12;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--vf-page);
+  font-family: var(--font);
+}
+
+.vf-header p,
+.vf-header ul,
+.vf-side p,
+.vf-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-header {
+  position: relative;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+}
+
+.vf-top,
+.vf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 39px;
+  border: 1px solid var(--vf-line);
+}
+
+.vf-top {
+  block-size: 60px;
+  border-radius: 12px 12px 0 0;
+}
+
+/* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
+   a transparent edge would show in high contrast and make the line 2px. */
+.vf-bar {
+  block-size: 100px;
+  padding-block-start: 1px;
+  border-block-start: 0;
+}
+
+.vf-links {
+  display: flex;
+  gap: 20px;
+}
+
+.vf-reason {
+  font-size: 12px;
+  /* A word longer than the row breaks instead of making a phone page scroll sideways. */
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* A long top bar line wraps between them instead of squeezing the links or the language button. */
+@media (min-width: 1100px) {
+  .vf-links,
+  .vf-header .vf-lang {
+    flex: none;
+  }
+}
+
+/* Why something is unavailable, next to the controls it speaks for. */
+.vf-note {
+  margin: 0;
+  color: var(--vf-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The same under a centred dialog. Put it inside the positioned box around the dialog, after it.
+   The transparent outline shows in high contrast. */
+.vf-dialog-note {
+  position: absolute;
+  inset-block-start: calc(100% + 12px);
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 6px 12px;
+  outline: 1px solid transparent;
+  border-radius: 8px;
+  color: white;
+  background: var(--vf-ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-header .vf-lang {
+  gap: 4px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+
+.vf-flag {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--vf-box-line);
+}
+
+.vf-lang svg {
+  margin-inline-start: 2px;
+}
+
+.vf-logo {
+  inline-size: 172px;
+  block-size: 60px;
+  border-radius: 8px;
+  background: var(--vf-line);
+}
+
+.vf-search {
+  display: flex;
+  flex: 0 1 840px;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 48px;
+  overflow: hidden;
+  border: 1px solid var(--vf-line);
+  border-radius: 12px;
+}
+
+.vf-header .vf-category {
+  gap: 8px;
+  align-self: stretch;
+  flex: none;
+  min-inline-size: 125px;
+  padding-inline: 8px;
+  margin-inline-end: 13px;
+  color: #4e5663;
+  background: var(--vf-soft);
+  white-space: nowrap;
+}
+
+.vf-search > svg {
+  flex: none;
+}
+
+.vf-search input {
+  flex: 1;
+  min-inline-size: 0;
+  margin-inline: 10px 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 16px/24px var(--font-field);
+  text-overflow: ellipsis;
+}
+
+.vf-search input::placeholder {
+  color: #9fa5b2;
+}
+
+.vf-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.vf-header .vf-action {
+  position: relative;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 1px solid var(--vf-box-line);
+  border-radius: 12px;
+}
+
+.vf-badge {
+  position: absolute;
+  inset-block-start: 3px;
+  /* The top right corner of the icon in both languages. */
+  right: 3px;
+  inline-size: 20px;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-badge);
+}
+
+.vf-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: #d1d1d1;
+}
+
+.vf-body {
+  display: flex;
+}
+
+.vf-content {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 24px;
+  padding-inline-end: 40px;
+}
+
+.vf-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 270px;
+  padding: 40px 24px 24px;
+  padding-inline-start: 40px;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-side .vf-title {
+  margin-block-end: 24px;
+  color: var(--vf-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.vf-menu {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--menu-h);
+}
+
+.vf-side li,
+.vf-side .vf-logout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 12px;
+}
+
+.vf-side ul {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-side li[aria-current] {
+  border-radius: 12px;
+  color: var(--vf-purple);
+  background: var(--vf-tint);
+  font-weight: 500;
+}
+
+.vf-side svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Every menu icon has an outline, and most a filled shape for the current page. */
+.vf-side li:not([aria-current]) .vf-on,
+.vf-side li[aria-current] .vf-off {
+  display: none;
+}
+
+.vf-side .vf-sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.vf-count {
+  inline-size: 20px;
+  margin-inline-start: auto;
+  border: 1px solid white;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-purple);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-side .vf-logout {
+  gap: 12px;
+  margin-block-start: auto;
+  color: var(--vf-danger);
+  font-weight: 500;
+}
+
+[dir="ltr"] .vf-logout svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1099px) {
+  .vf-top,
+  .vf-bar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    block-size: auto;
+    padding: 12px 15px;
+  }
+
+  .vf-bar {
+    padding-block-start: 13px;
+  }
+
+  .vf-links {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .vf-logo {
+    inline-size: 115px;
+    block-size: 40px;
+  }
+
+  /* The header wraps in markup order, so Tab follows what is on screen. The search takes a row of
+     its own as soon as its whole hint no longer fits between the logo and the buttons. */
+  .vf-search {
+    flex: 1 1 480px;
+  }
+
+  /* 44px to touch. On desktop both keep the size of the original. */
+  .vf-search input {
+    align-self: stretch;
+  }
+
+  .vf-header .vf-lang {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .vf-side {
+    display: none;
+  }
+
+  .vf-content {
+    padding: 16px;
+  }
+}
+/* Phones: the category button has its own line, so the search line has the full width. */
+@media (max-width: 699px) {
+  .vf-search {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .vf-header .vf-category {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    block-size: 44px;
+    margin: 0;
+    padding-inline: 12px;
+  }
+
+  .vf-search > svg {
+    margin-inline-start: 12px;
+  }
+
+  .vf-search input {
+    block-size: 44px;
+    margin-inline: 8px;
+  }
+}
+/* High contrast drops shadows and backgrounds, so shapes drawn only with them get an outline. */
+@media (forced-colors: active) {
+  button:where(:not(.vf-lang)),
+  .vf-logo,
+  .vf-flag,
+  .vf-avatar,
+  .vf-badge {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .vf-side li[aria-current] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  /* Keyboard focus must beat the plain outlines, whatever selector draws them. */
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+/* page: shared */
+.vf-header a.vf-lang { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+a.vf-lang:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #7444a4; outline-offset: 2px; }
+.vf-content { color: #1f242e; font-size: 14px; line-height: 20px; }
+.vf-content :is(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; padding: 0; list-style: none; }
+.vf-content button, dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; border: 0; border-radius: 12px; color: inherit; background: none; font: inherit; cursor: pointer; }
+.vf-content button:disabled, dialog button:disabled { cursor: default; opacity: 1; }
+.ic { flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.riyal { display: inline-block; vertical-align: -2px; margin-inline-end: 3px; }
+bdi { unicode-bidi: isolate; }
+.card { background: #fff; border: 1px solid #f1f3f7; border-radius: 16px; }
+.ph { display: block; flex: none; background: #d1d5de; }
+.page-head h1 { font-size: 18px; font-weight: 700; line-height: 28px; }
+.page-head p { margin-top: 4px; color: #686e7d; }
+.primary { background: #7444a4 !important; color: #fff !important; font-weight: 500; }
+.circle { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; }
+.c-purple { background: #f8f6fa; color: #7444a4; }
+.c-green { background: #f3fef6; color: #22c55e; }
+.c-yellow { background: #fefce8; color: #e0a800; }
+.c-blue { background: #f0f9ff; color: #0ea5e9; }
+.c-mint { background: #d3fcdf; color: #22c55e; }
+.c-gold { background: #f8f5fa; color: #e0a800; }
+.chip { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding-inline: 15px; border: 1px solid; border-radius: 16px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.s-new { color: #7444a4; background: #f8f6fa; border-color: #eee7f3; }
+.s-done { color: #067647; background: #ecfdf3; border-color: #abf0c6; }
+.s-busy { color: #b4470f; background: #fef6ee; border-color: #f9dbaf; }
+.s-off { color: #636978; background: #f9fafc; border-color: #e9ebf0; }
+
+/* Figure cards */
+.stat { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 15px; border-radius: 16px; background: #fff; border: 1px solid #f1f3f7; }
+.stat .label { color: #636978; font-size: 12px; line-height: 16px; }
+.stat .value { display: block; margin-top: 2px; font-size: 20px; font-weight: 700; line-height: 32px; }
+.stat .mark { position: absolute; color: #0c4668; opacity: .035; pointer-events: none; }
+.stat.short { height: 82px; }
+.stat.short .mark { inset-inline-end: 0; top: 2px; }
+.stat.tall { height: 164px; align-items: flex-end; padding-bottom: 15px; }
+.stat.tall .mark { inset-inline-start: 18px; top: 20px; }
+
+/* List toolbar, tabs, table, pager */
+.tools { display: flex; align-items: center; gap: 16px; height: 90px; margin-top: 12px; padding: 0 23px; }
+.search { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 42px; padding-inline: 14px; border: 1px solid #e9ebf0; border-radius: 8px; color: #636978; background: #fff; }
+.search input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; color: #1f242e; background: none; font: 14px/20px "Souqak Readex Field", Tahoma, sans-serif; }
+.search input::placeholder { color: #6b7385; }
+.search:focus-within { border-color: #7444a4; }
+.pick { position: relative; display: flex; flex: none; align-items: center; gap: 8px; width: 164px; height: 42px; padding-inline: 15px; border: 1px solid #e9ebf0; border-radius: 8px; color: #636978; }
+.pick select { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; color: #636978; background: transparent; font: 14px/20px "Souqak Readex Field", Tahoma, sans-serif; appearance: none; cursor: pointer; text-overflow: ellipsis; }
+.pick > .ic { pointer-events: none; }
+.pick .chev { color: #1f242e; }
+.tabs { display: flex; height: 54px; padding: 0 15px; }
+.tabs button { flex: 1; height: 54px; gap: 8px; border-radius: 0; border-bottom: 1px solid #e9ebf0; color: #636978; }
+.tabs button .n { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: 10px; background: #f1f3f7; color: #1f242e; font-size: 11px; font-weight: 500; }
+.tabs button.on { color: #7444a4; font-weight: 500; border-bottom: 2px solid #7444a4; }
+.tabs button.on .n { background: #f4f0f8; color: #7444a4; }
+.list { overflow: hidden; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.grid { width: 100%; margin-top: 7px; border-collapse: collapse; table-layout: fixed; }
+.grid th { height: 44px; padding: 0 15px; color: #636978; background: #fcfcfd; font-size: 12px; font-weight: 400; line-height: 16px; text-align: start; }
+.grid td { height: 56px; padding: 0 15px; border-bottom: 1px solid #f1f3f7; text-align: start; vertical-align: middle; }
+.grid tr > :last-child.acts, .grid td.acts { padding-inline: 15px 0; }
+.grid .num { color: #7444a4; font-weight: 500; }
+.grid .money { font-weight: 500; }
+.who { display: flex; align-items: center; gap: 8px; }
+.who .ph { width: 32px; height: 32px; border-radius: 50%; }
+.who b { display: block; font-size: 12px; font-weight: 400; line-height: 16px; }
+.who small { display: block; margin-top: 2px; color: #636978; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.row-actions { display: flex; gap: 8px; }
+.vf-content .mini { width: 28px; height: 28px; border: 1px solid #f1f3f7; border-radius: 8px; color: #7444a4; flex: none; }
+.vf-content .mini.kebab { color: #1f242e; }
+.empty { padding: 24px !important; text-align: center !important; color: #636978; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 42px; margin-top: 28px; color: #636978; }
+.pager .size { display: flex; align-items: center; gap: 12px; }
+.pager .size button { width: 64px; height: 42px; gap: 8px; border: 1px solid #e9ebf0; }
+.pager .pages { display: flex; align-items: center; gap: 4px; direction: inherit; }
+.pager .pages button { width: 36px; height: 36px; border-radius: 18px; color: #1f242e; }
+.pager .pages button.here { background: #242730; color: #fff; }
+.pager .pages .step { width: 94px; gap: 14px; border: 1px solid #e9ebf0; color: #636978; font-weight: 500; margin-inline: 8px; }
+.pager .pages .step.next { width: 85px; }
+[dir="ltr"] .flip { transform: scaleX(-1); }
+.pager-note { margin: 3px 0 -13px !important; text-align: center; }
+
+/* Drawer */
+dialog.drawer { position: fixed; top: 0; bottom: auto; left: 0; right: auto; width: 455px; max-width: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 1px solid #e9ebf0; border-radius: 16px; color: #1f242e; background: #fff; font: 14px/20px "Souqak Readex", Tahoma, sans-serif; overflow: hidden; }
+[dir="ltr"] dialog.drawer { left: auto; right: 0; }
+dialog.drawer:focus { outline: none; }
+dialog.drawer::backdrop { background: rgb(12 10 32 / 20%); }
+dialog.drawer :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; list-style: none; }
+.dr-scroll { display: flex; flex-direction: column; height: 100%; overflow-y: auto; padding: 31px 23px 31px; }
+.dr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dr-head h2 { color: #0c0a20; font-size: 20px; font-weight: 700; line-height: 30px; }
+.dr-side { display: flex; align-items: center; gap: 16px; }
+dialog .x { width: 24px; height: 24px; margin-top: 0; border-radius: 6px; color: #1f242e; }
+.dr-tag { display: inline-flex; align-items: center; justify-content: center; height: 24px; min-width: 56px; padding-inline: 15px; border-radius: 12px; font-size: 12px; line-height: 16px; }
+.dr-tag.s-done, .dr-tag.s-new, .dr-tag.s-busy, .dr-tag.s-off { border: 0; }
+.dr-foot { margin-top: auto; padding-top: 16px; }
+.dr-foot .vf-note { margin-bottom: 12px; text-align: center; }
+.box { border: 1px solid #e9ebf0; border-radius: 16px; }
+dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px; }
+.line { display: flex; align-items: center; gap: 4px; color: #636978; font-size: 12px; line-height: 16px; }
+.line .ic { width: 12px; height: 12px; }
+.avatar { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; background: #f1f3f7; color: #1f242e; }
+
+@media (min-width: 1100px) {
+  .vf-content { padding-top: 24px; }
+}
+@media (max-width: 1199px) {
+  .grid, .grid tbody, .grid tr, .grid td { display: block; width: auto; }
+  .grid thead { display: none; }
+  .grid colgroup { display: none; }
+  .grid tr { margin: 12px; padding: 8px 0; border: 1px solid #e9ebf0; border-radius: 12px; }
+  .grid td { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 40px; padding: 4px 12px; border: 0; overflow-wrap: anywhere; }
+  .grid td::before { content: attr(data-label); flex: none; color: #636978; font-size: 12px; }
+  .grid tr > :last-child.acts, .grid td.acts { padding-inline: 12px; }
+  .grid td.empty { display: block; }
+  .grid td.empty::before { content: none; }
+  .vf-content .mini { width: 44px; height: 44px; }
+  .tabs { flex-wrap: wrap; height: auto; padding: 0 8px; }
+  .tabs button { flex: 1 1 130px; height: 48px; }
+  .tools { flex-wrap: wrap; height: auto; padding: 16px; gap: 12px; }
+  .search { flex: 1 1 100%; height: 46px; }
+  .pick { flex: 1 1 200px; width: auto; height: 46px; }
+  .pager { flex-wrap: wrap; justify-content: center; height: auto; margin-top: 16px; }
+  .pager .pages { flex-wrap: wrap; justify-content: center; }
+  .pager .pages button, .pager .pages .step, .pager .size button { min-width: 44px; height: 44px; }
+  .pager-note { margin: 8px 0 0 !important; }
+  dialog .x { width: 44px; height: 44px; }
+}
+@media (forced-colors: active) {
+  .card, .stat, .list, .ph, .circle, .chip, .box, .avatar, .dr-tag { outline: 1px solid; outline-offset: -1px; }
+  .vf-content button:not(.tabs button), dialog button { outline: 1px solid; outline-offset: -1px; }
+  .tabs button.on { border-bottom: 4px solid Highlight; }
+  .pager .pages button.here { outline: 3px solid Highlight; }
+  dialog.drawer { border: 2px solid CanvasText; }
+  :focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px !important; }
+}
+
+body { display: flex; flex-direction: column; min-height: 100vh; }
+.vf-header { flex: none; }
+.vf-body { flex: 1 0 auto; }
+
+[hidden] { display: none !important; }
+
+.stat .mark [fill-opacity] { fill-opacity: 1; }
+dialog.drawer section > h3 { padding-inline: 8px; }
+.dr-side, dialog .x { flex: none; }
+/* Working controls need an edge that can be seen (3:1). Unavailable ones keep the pale colours. */
+.search, .pick, .vf-content .mini[data-open] { border-color: #8a90a0; }
+
+:root { --menu-h: 965px; }
+.top { display: grid; grid-template-columns: minmax(0, 716fr) minmax(0, 370fr); align-items: start; gap: 20px; }
+.main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.setup { display: flex; align-items: center; height: 144px; padding: 0 28px 0 23px; border: 1px solid #fef3c7; border-radius: 16px; background: #fefce8; }
+[dir="ltr"] .setup { padding: 0 23px 0 28px; }
+.setup .art { width: 86px; height: 92px; border-radius: 8px; }
+.setup .words { flex: 1; min-width: 0; margin-inline-start: 28px; }
+.setup h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.setup .words p { max-width: 224px; margin-top: 8px; color: #555463; }
+.go { position: relative; flex: none; width: 172px; }
+.vf-content .setup-btn { width: 172px; height: 48px; background: #fff; color: #8a6405; font-weight: 500; line-height: 16px; box-shadow: 0 1px 2px rgb(16 24 40 / 6%); }
+.go .vf-note { position: absolute; top: 56px; inset-inline: -10px; text-align: center; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.gold .value { color: #8a6405; }
+.payments { height: 172px; padding: 19px; }
+.payments h2, .quick h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.pays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.pay { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 96px; padding-inline: 16px 0; border-radius: 12px; overflow: hidden; }
+.pay.wait { background: linear-gradient(90deg, #f0f9ff, #f9fdff); }
+.pay.free { background: linear-gradient(90deg, #eefcf3, #fafefb); }
+[dir="ltr"] .pay.wait { background: linear-gradient(270deg, #f0f9ff, #f9fdff); }
+[dir="ltr"] .pay.free { background: linear-gradient(270deg, #eefcf3, #fafefb); }
+.pay .label { display: block; color: #636978; font-size: 12px; line-height: 16px; }
+.pay .value { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 20px; font-weight: 700; line-height: 32px; white-space: nowrap; }
+.pay .riyal { margin: 0; }
+.pay .art { width: 117px; height: 95px; margin-inline-end: 8px; border-radius: 8px; }
+.profile { min-width: 0; height: 422px; padding: 23px; text-align: center; background: linear-gradient(#ececfb, #fff 260px); }
+.logo { display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; margin: 0 auto; border: 1px dashed #7444a4; border-radius: 50%; }
+.profile h2 { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; font-size: 20px; font-weight: 700; line-height: 30px; }
+.verified { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #0a8f3c; color: #fff; }
+.meta { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px !important; color: #636978; }
+.meta + .meta { margin-top: 8px !important; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 74px; margin-top: 30px; border: 1px solid #f1f3f7; border-radius: 12px; }
+.facts > div { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 0 15px; }
+.facts > div + div { border-inline-start: 1px solid #f1f3f7; }
+.facts .circle { width: 40px; height: 40px; border: 1px solid #f1f3f7; color: #636978; }
+.facts p { flex: 1; text-align: start; }
+.facts p span { display: block; color: #636978; font-size: 12px; line-height: 16px; }
+.facts p b { display: block; margin-top: 2px; font-size: 16px; line-height: 24px; white-space: nowrap; }
+.vf-content .view { width: 100%; height: 48px; margin-top: 29px; font-size: 16px; }
+.profile .vf-note { margin-top: 2px; line-height: 16px; }
+.quick { height: 205px; margin-top: 20px; padding: 23px; }
+.quick header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 24px; }
+.quick h2 { flex: none; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 13px; }
+.vf-content .tile { flex-direction: column; gap: 12px; height: 120px; background: #f9fafc; font-weight: 500; }
+.bottom { display: flex; align-items: flex-start; gap: 16px; margin-top: 16px; }
+.latest { flex: 692 1 0; min-width: 0; height: 372px; overflow: hidden; }
+.notices { flex: 398 1 0; min-width: 0; height: 372px; }
+.bottom header { display: flex; align-items: center; gap: 12px; height: 59px; padding: 0 15px; }
+.bottom header h2 { flex: none; font-size: 16px; font-weight: 500; }
+.bottom header .vf-note { flex: 1; min-width: 0; text-align: center; line-height: 16px; }
+.vf-content .all { flex: none; min-height: 28px; margin-inline-end: 17px; border-radius: 6px; color: #7444a4; font-size: 12px; font-weight: 500; gap: 4px; }
+.notices .all { margin-inline: auto 17px; }
+.latest .grid { margin-top: 0; }
+.latest .grid th, .latest .grid td { height: 52px; }
+.latest col.c1, .latest col.c2, .latest col.c3, .latest col.c4 { width: 21.6%; }
+.latest col.c5 { width: 13.6%; }
+.latest .grid td.acts, .latest .grid th:last-child { padding-inline: 0; text-align: center; }
+.latest .row-actions { justify-content: center; }
+.latest .grid td:nth-child(2) { white-space: nowrap; padding-inline: 16px 2px; }
+.latest .grid th:nth-child(4) { text-align: start; }
+.notices ul { display: flex; flex-direction: column; gap: 8px; padding: 16px 15px 0; }
+.notices li { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 11px; border: 1px solid #e9ebf0; border-radius: 12px; }
+.notices li .circle { width: 40px; height: 40px; }
+.notices li div { flex: 1; min-width: 0; }
+.notices li b { display: block; font-weight: 500; }
+.notices li div span { display: block; margin-top: 2px; color: #636978; font-size: 12px; line-height: 18px; }
+.notices time { align-self: flex-end; margin-bottom: 10px; color: #636978; font-size: 10px; line-height: 18px; white-space: nowrap; }
+
+@media (max-width: 1299px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .bottom { flex-direction: column; align-items: stretch; }
+  .latest, .notices { flex: none; width: auto; }
+  .profile, .latest, .notices, .payments, .quick { height: auto; }
+  .profile { padding-bottom: 16px; }
+  .latest, .notices { padding-bottom: 8px; }
+  .vf-content .view { margin-top: 20px; }
+}
+@media (max-width: 1199px) {
+  .latest .grid td:nth-child(2) { padding-inline: 12px; }
+  .latest .grid td.acts { padding-inline: 12px; }
+  .vf-content .all { min-height: 44px; min-width: 44px; margin-inline-end: 0; }
+  .notices .all { margin-inline: auto 0; }
+  .bottom header { flex-wrap: wrap; height: auto; padding: 12px 15px; }
+  .bottom header .all { margin-inline-start: auto; }
+  .bottom header .vf-note { order: 3; flex-basis: 100%; text-align: start; }
+}
+@media (max-width: 699px) {
+  .setup { flex-direction: column; gap: 12px; height: auto; padding: 16px; text-align: center; }
+  [dir="ltr"] .setup { padding: 16px; }
+  .setup .words { flex: none; margin: 0; }
+  .go { width: 100%; }
+  .vf-content .setup-btn { width: 100%; }
+  .go .vf-note { position: static; margin-top: 8px; }
+  .stats, .pays { grid-template-columns: minmax(0, 1fr); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick { padding: 15px; }
+  .quick header { flex-wrap: wrap; height: auto; }
+  .payments { padding: 15px; }
+  .profile { padding: 16px; }
+  .facts { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .facts > div { min-height: 64px; }
+  .facts > div + div { border-inline-start: 0; border-top: 1px solid #f1f3f7; }
+  .notices li { flex-wrap: wrap; height: auto; padding: 10px; }
+  .notices time { flex-basis: 100%; margin: 0; text-align: end; }
+}
+</style>
+</head>
+<body>
+<template id="t-ar-header">
+    <header class="vf-header">
+      <div class="vf-top">
+        <ul class="vf-links" aria-label="روابط الموقع">
+          <li>مول</li>
+          <li>عضويتنا</li>
+          <li>من نحن</li>
+          <li>اتصل بنا</li>
+          <li>اكواد خصم</li>
+        </ul>
+        <p class="vf-reason" id="vf-reason">معاينة ببيانات تجريبية: التنقل والبحث والسلة والإشعارات والحساب غير متاحة.</p>
+        <a class="vf-lang" data-lang="en" hreflang="en" dir="ltr" aria-label="EN، English" href="?lang=en"><span class="vf-flag"></span><span>EN</span
+          ><svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            width="16"
+            height="16"
+          >
+            <path d="m2.5 6.5 7.5 7 7.5-7" />
+          </svg>
+        </a>
+      </div>
+      <div class="vf-bar">
+        <div class="vf-logo" role="img" aria-label="مكان شعار المتجر"></div>
+        <div class="vf-search">
+          <button
+            class="vf-category"
+            type="button"
+            disabled
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              width="16"
+              height="16"
+            >
+              <path d="m2.5 6.5 7.5 7 7.5-7" /></svg
+            ><span>جميع الفئات</span>
+          </button>
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            width="20"
+            height="20"
+          >
+            <circle cx="9.5" cy="9.5" r="8" />
+            <path d="m15.500 15.500 3 3" />
+          </svg>
+          <input
+            type="search"
+            disabled
+            aria-label="البحث في المتجر"
+            aria-describedby="vf-reason"
+            placeholder="ابحث عن منتج أو علامة تجارية هنا"
+          />
+        </div>
+        <div class="vf-actions">
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="السلة، 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              overflow="visible"
+              width="20"
+              height="20"
+            >
+              <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900"
+              />
+              <path
+                d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z"
+              />
+              <path
+                d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z"
+              />
+              <circle cx="6.4" cy="18.600" r="1.600" />
+              <circle cx="14.100" cy="18.600" r="1.600" /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="الإشعارات، 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              width="20"
+              height="20"
+            >
+              <path
+                d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z"
+              />
+              <path
+                d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z"
+              /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="الحساب"
+            aria-describedby="vf-reason"
+          >
+            <span class="vf-avatar"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    </template>
+<template id="t-ar-nav">
+      <nav class="vf-side" aria-labelledby="vf-side-title">
+        <svg
+          class="vf-sprite"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <symbol id="vf-home" viewBox="0 0 20 20">
+            <path
+              d="M1.6 8.5c0-1 .4-1.8 1.2-2.4L8.4 2c1-.7 2.2-.7 3.2 0l5.6 4.1c.8.6 1.2 1.4 1.2 2.4l-.9 6.6c-.3 2.3-1.7 3.4-3.7 3.4H6.2c-2 0-3.4-1.1-3.7-3.4Z"
+            />
+            <path d="M8.400 14.500h3.200" />
+          </symbol>
+          <symbol id="vf-home-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 8.500c0-1.200.5-2.100 1.4-2.800L8 1.500c1.200-.9 2.800-.9 4 0l5.600 4.200c.9.7 1.400 1.600 1.4 2.800l-.9 6.700c-.4 2.500-2 3.800-4.3 3.800H6.200c-2.300 0-3.900-1.300-4.3-3.8ZM8.500 14h3a1 1 0 0 1 0 2h-3a1 1 0 0 1 0-2Z"
+            />
+          </symbol>
+          <symbol id="vf-box" viewBox="0 0 20 20">
+            <path d="M10 1.5 17.5 4.8v10.4L10 18.7 2.5 15.2V4.8Z" />
+            <path
+              d="M2.5 6 10 9.5 17.5 5.8M10 9.5v9.2M13.7 3.1 6.2 6.9M5 10.7h1.7"
+            />
+          </symbol>
+          <symbol id="vf-box-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 1 18 4.5v11L10 19.2 2 15.5v-11ZM3.8 5.5 9.2 3c.6-.2 1.2 0 1.8.3L6 5.9ZM8.8 7.5l5.7-2.8 1.7.8-5.8 2.9ZM4.8 10h2.2v1.1H4.8Z"
+            />
+          </symbol>
+          <symbol id="vf-bag" viewBox="0 0 20 20">
+            <path
+              d="M2.500 6.500h15l-1.100 10c-.2 1.300-.9 2-2.2 2H5.800c-1.3 0-2-.7-2.2-2Z"
+            />
+            <path d="M6 6.500c0-2.9 1.7-4.9 4-4.900s4 2 4 4.9" />
+          </symbol>
+          <symbol id="vf-bag-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M2 6h16l-1.100 10.7c-.2 1.5-1.1 2.3-2.6 2.3H5.7c-1.500 0-2.4-.8-2.6-2.3Z"
+            />
+            <path d="M6.200 6.500c0-2.9 1.6-4.9 3.8-4.900s3.8 2 3.8 4.9" />
+          </symbol>
+          <symbol id="vf-users" viewBox="0 0 20 20">
+            <circle cx="7.5" cy="6.2" r="3.4" />
+            <ellipse cx="7.500" cy="15" rx="6.400" ry="2.900" />
+            <path
+              d="M13 3.400a3 3 0 0 1 0 5.700M15.800 12.300c1.4.5 2.300 1.3 2.3 2.400 0 .9-.7 1.600-1.9 2.100"
+            />
+          </symbol>
+          <symbol id="vf-invest" viewBox="0 0 20 20">
+            <path
+              d="M8.500 1.600C14.500 1.900 18.600 5.800 18.600 10.500c0 4.6-3.6 8.100-8.100 8.100-1.3 0-2-.7-2-2Z"
+            />
+            <path
+              d="M2 10.500h16.500M8.500 6C4.700 6.400 2 8.900 2 11.800c0 2.8 2.7 4.800 6.5 4.900"
+            />
+          </symbol>
+          <symbol id="vf-invest-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M9 1.1C14.7 1.4 19 5.2 19 10.1H9ZM9 11.6h8C16.5 15.9 13.2 18.8 9 18.9ZM8 6.2v3.9H3C3.6 8 5.5 6.4 8 6.2ZM1.3 11.6H8V17C4.5 16.8 1.6 14.6 1.3 11.6Z"
+            />
+          </symbol>
+          <symbol id="vf-factory" viewBox="0 0 20 20">
+            <path
+              d="M1.8 17.5h15.7M4 17.5 5.2 6.5h4.9l1 11M10.6 10.5h2.6L15.8 17M9.6 3.6c.8-1.3 1.8-1.6 2.6-.9s1 1.3 1.8 1 1.4-1.2 2.5-1.3 1.9.4 2 1.1"
+            />
+          </symbol>
+          <symbol id="vf-shapes" viewBox="0 0 20 20">
+            <path
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-shapes-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-wallet" viewBox="0 0 20 20">
+            <path
+              d="M1.600 7.800C1.600 5 3.100 3.500 5.800 3.500H9M1.600 7.500V15c0 2.2 1.500 3.500 3.8 3.500h9.200c2.3 0 3.9-1.3 3.9-3.5V9.700c0-1.9-1.3-3.200-3.1-3.200H5.500M9 3.800c1.4-1.7 2.9-2.4 4.4-2 1.700.4 2.6 2 2.600 4.700M7.500 3.500v3"
+            />
+            <circle cx="14.5" cy="11.8" r="1.1" />
+          </symbol>
+          <symbol id="vf-wallet-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 6h14.7c2.100 0 3.3 1.3 3.300 3.300V16c0 1.9-1.3 3-3.3 3H4.300C2.3 19 1 17.900 1 16ZM13.0 12.5a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0Z"
+            />
+            <path d="M1.600 5.500c.4-1.300 1.5-2 3-2h2.6" />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M7 5c.8-2.500 2.800-4 5-4s3.800 1.500 4.5 4Z"
+            />
+          </symbol>
+          <symbol id="vf-buy" viewBox="0 0 20 20">
+            <path
+              d="M2 6.500h16M2.6 6.500 3.900 16.500c.2 1.3 1 2 2.3 2h4.800M3.3 14.5h8.200M17.700 6.500v2.3M6 6.500c0-3 1.700-5 4-5s4 2 4 5M15.700 11.500v6.500m-2.3-2.2 2.3 2.3 2.3-2.3"
+            />
+          </symbol>
+          <symbol id="vf-gear" viewBox="0 0 20 20">
+            <path
+              d="M7.5 3.5C8.5 2.5 9 1.7 10 1.7s1.5.8 2.5 1.8h2.9c.7 0 1.1.4 1.1 1.1v2.9c1.2 1 2 1.7 2 2.5s-.8 1.5-2 2.5v2.9c0 .7-.4 1.1-1.1 1.1h-2.9c-1 1-1.5 1.8-2.5 1.8s-1.5-.8-2.5-1.8H4.6c-.7 0-1.1-.4-1.1-1.1v-2.9c-1.2-1-2-1.7-2-2.5s.8-1.5 2-2.5V4.6c0-.7.4-1.1 1.1-1.1Z"
+            />
+            <circle cx="10" cy="10" r="2.8" />
+          </symbol>
+          <symbol id="vf-store" viewBox="0 0 20 20">
+            <path
+              d="M2.6 9.5 2.3 5c0-1 .7-1.7 1.8-1.7h11.8c1.1 0 1.9.7 1.8 1.7l-.3 4.5M2.4 6.5c-.9 1.2-1 2.5-.4 3.3.4.5 1 .7 1.8.7h12.4c.8 0 1.4-.2 1.8-.7.6-.8.5-2.1-.4-3.3M6.3 10.5c.2-.9.7-1.6 1.4-1.9M12.3 8.6c.7.3 1.2 1 1.4 1.9M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-store-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M1.5 9.7 1.9 4.4C2 3.3 2.9 2.75 4 2.75h12c1.1 0 2 .55 2.1 1.65l.4 5.3c.1 1.8-2.6 1.8-3.5.4-1 1.4-2.6 1.4-3.5.1-.6.6-2.4.6-3 0-.9 1.3-2.5 1.3-3.5-.1-.9 1.4-3.6 1.4-3.5-.4Z"
+            />
+            <path
+              d="M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-card" viewBox="0 0 20 20">
+            <rect x="1.600" y="4.500" width="16.800" height="13" rx="3.500" />
+            <path d="M1.6 8.500h16.8M8.3 14.500h1.6M12.2 14.500h2.800" />
+          </symbol>
+          <symbol id="vf-card-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 7.6V7c0-2 1.4-3.2 3.2-3.2h11.6C17.6 3.8 19 5 19 7v.6ZM1 9h18v6c0 1.8-1.4 3-3.2 3H4.2C2.4 18 1 16.8 1 15ZM8.3 14h2v1h-2ZM12 14h3.5v1H12Z"
+            />
+          </symbol>
+          <symbol id="vf-truck" viewBox="0 0 20 20">
+            <path
+              d="M2 4.5h9.8M12.5 4.6V15.5M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5M18.5 12v2c0 .9-.7 1.5-1.6 1.5H16M12.5 13.5h2.6M2 6.6h3.4M2 9.5h2.7M1.6 11.4V14c0 .9.7 1.5 1.6 1.5h.7M7.8 15.5H12"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-truck-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M2 4h10.4c.5.2.7.7.7 1.3V16H1v-4.5h4.2L9 6.5 7.6 4.7ZM4.6 15.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0Z"
+            />
+            <path
+              d="M2 4.5h9.8M2 6.6h3.4M2 9.5h2.7M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5v2c0 .9-.7 1.5-1.6 1.5H16M13 13.5h2"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-bell" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-bell-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-shield" viewBox="0 0 20 20">
+            <path
+              d="M10 2.7c1.1 0 4.3 1.3 6.1 2.3.9.5 1.4 1.3 1.4 2.5v3.9c0 4.2-4 7.1-7.5 8.2-3.5-1.1-7.5-4-7.5-8.2V7.5c0-1.2.5-2 1.4-2.5C5.7 4 8.9 2.7 10 2.7Z"
+            />
+            <path d="M7.5 11.5 8.8 12.8 13.5 8.6" />
+          </symbol>
+          <symbol id="vf-shield-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2.2c1.2 0 4.4 1.3 6.3 2.3 1.1.6 1.7 1.6 1.7 2.9v4c0 4.3-4.3 7.2-8 8.3-3.7-1.1-8-4-8-8.3v-4c0-1.3.6-2.3 1.7-2.9C5.6 3.5 8.8 2.2 10 2.2ZM13.2 7.7 9 11.9 7.5 10.6 6.5 11.7 9 14l5.3-5Z"
+            />
+          </symbol>
+          <symbol id="vf-palette" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c5 0 8.5 3.5 8.5 8 0 2.1-1.1 3.4-3 3.4h-2.3c-1.1 0-1.7.6-1.7 1.8v2c0 1.2-.6 1.8-1.7 1.8C5.2 19.5 1.6 15.8 1.6 11 1.6 6.3 5.2 2.5 10 2.5Z"
+            />
+            <circle cx="8" cy="8" r="1.2" />
+            <circle cx="13.8" cy="9" r="1.2" />
+            <circle cx="5.6" cy="13.4" r="0.3" />
+          </symbol>
+          <symbol id="vf-palette-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2c5.2 0 9 3.6 9 8.7 0 2.3-1.5 3.6-3.6 3.6h-1.9c-.9 0-1.5.5-1.5 1.4v1.8c0 1.5-.8 2.3-2.2 2.3C4.9 19.8 1 16 1 11 1 5.9 5 2 10 2ZM6.4 8.2a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM12.2 9.1a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM5.0 13.5a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0Z"
+            />
+          </symbol>
+        </svg>
+        <p class="vf-title" id="vf-side-title">لوحة التحكم</p>
+        <div class="vf-menu">
+          <ul>
+            <li aria-current="page">
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-home" />
+                <use class="vf-on" href="#vf-home-on" /></svg
+              ><span>الرئيسية</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span>الطلبات</span><span class="vf-count">8</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-bag" />
+                <use class="vf-on" href="#vf-bag-on" /></svg
+              ><span>المنتجات</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span>الموردين</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-invest" />
+                <use class="vf-on" href="#vf-invest-on" /></svg
+              ><span>الاستثمار</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-factory" /></svg
+              ><span>المصانع</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span>المنتجات الرقمية</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-shapes" />
+                <use class="vf-on" href="#vf-shapes-on" /></svg
+              ><span>الفئات والسمات</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span>العملاء</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-wallet" />
+                <use class="vf-on" href="#vf-wallet-on" /></svg
+              ><span>المحفظة</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-buy" /></svg
+              ><span>شراء من متاجر اخرى </span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-gear" /></svg
+              ><span>إعدادات المتجر</span>
+            </li>
+          </ul>
+          <p class="vf-logout">
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3"
+              /></svg
+            ><span>تسجيل الخروج</span>
+          </p>
+        </div>
+      </nav>
+      </template>
+<template id="t-en-header">
+    <header class="vf-header">
+      <div class="vf-top">
+        <ul class="vf-links" aria-label="Site links">
+          <li>Mall</li>
+          <li>Our membership</li>
+          <li>About us</li>
+          <li>Contact us</li>
+          <li>Discount codes</li>
+        </ul>
+        <p class="vf-reason" id="vf-reason">Preview with fictional data: navigation, search, cart, notifications and account are unavailable.</p>
+        <a class="vf-lang" data-lang="ar" hreflang="ar" href="?lang=ar"><span class="vf-flag"></span><span lang="ar">العربية</span></a>
+      </div>
+      <div class="vf-bar">
+        <div
+          class="vf-logo"
+          role="img"
+          aria-label="Store logo placeholder"
+        ></div>
+        <div class="vf-search">
+          <button
+            class="vf-category"
+            type="button"
+            disabled
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              width="16"
+              height="16"
+            >
+              <path d="m2.5 6.5 7.5 7 7.5-7" /></svg
+            ><span>All categories</span>
+          </button>
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            width="20"
+            height="20"
+          >
+            <circle cx="9.5" cy="9.5" r="8" />
+            <path d="m15.500 15.500 3 3" />
+          </svg>
+          <input
+            type="search"
+            disabled
+            aria-label="Search the store"
+            aria-describedby="vf-reason"
+            placeholder="Search for a product or brand"
+          />
+        </div>
+        <div class="vf-actions">
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="Cart, 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              overflow="visible"
+              width="20"
+              height="20"
+            >
+              <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900"
+              />
+              <path
+                d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z"
+              />
+              <path
+                d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z"
+              />
+              <circle cx="6.4" cy="18.600" r="1.600" />
+              <circle cx="14.100" cy="18.600" r="1.600" /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="Notifications, 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              width="20"
+              height="20"
+            >
+              <path
+                d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z"
+              />
+              <path
+                d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z"
+              /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="Account"
+            aria-describedby="vf-reason"
+          >
+            <span class="vf-avatar"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    </template>
+<template id="t-en-nav">
+      <nav class="vf-side" aria-labelledby="vf-side-title">
+        <svg
+          class="vf-sprite"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <symbol id="vf-home" viewBox="0 0 20 20">
+            <path
+              d="M1.6 8.5c0-1 .4-1.8 1.2-2.4L8.4 2c1-.7 2.2-.7 3.2 0l5.6 4.1c.8.6 1.2 1.4 1.2 2.4l-.9 6.6c-.3 2.3-1.7 3.4-3.7 3.4H6.2c-2 0-3.4-1.1-3.7-3.4Z"
+            />
+            <path d="M8.400 14.500h3.200" />
+          </symbol>
+          <symbol id="vf-home-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 8.500c0-1.200.5-2.100 1.4-2.800L8 1.500c1.200-.9 2.800-.9 4 0l5.600 4.200c.9.7 1.400 1.600 1.4 2.800l-.9 6.700c-.4 2.500-2 3.800-4.3 3.800H6.200c-2.300 0-3.900-1.300-4.3-3.8ZM8.500 14h3a1 1 0 0 1 0 2h-3a1 1 0 0 1 0-2Z"
+            />
+          </symbol>
+          <symbol id="vf-box" viewBox="0 0 20 20">
+            <path d="M10 1.5 17.5 4.8v10.4L10 18.7 2.5 15.2V4.8Z" />
+            <path
+              d="M2.5 6 10 9.5 17.5 5.8M10 9.5v9.2M13.7 3.1 6.2 6.9M5 10.7h1.7"
+            />
+          </symbol>
+          <symbol id="vf-box-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 1 18 4.5v11L10 19.2 2 15.5v-11ZM3.8 5.5 9.2 3c.6-.2 1.2 0 1.8.3L6 5.9ZM8.8 7.5l5.7-2.8 1.7.8-5.8 2.9ZM4.8 10h2.2v1.1H4.8Z"
+            />
+          </symbol>
+          <symbol id="vf-bag" viewBox="0 0 20 20">
+            <path
+              d="M2.500 6.500h15l-1.100 10c-.2 1.300-.9 2-2.2 2H5.800c-1.3 0-2-.7-2.2-2Z"
+            />
+            <path d="M6 6.500c0-2.9 1.7-4.9 4-4.900s4 2 4 4.9" />
+          </symbol>
+          <symbol id="vf-bag-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M2 6h16l-1.100 10.7c-.2 1.5-1.1 2.3-2.6 2.3H5.7c-1.500 0-2.4-.8-2.6-2.3Z"
+            />
+            <path d="M6.200 6.500c0-2.9 1.6-4.9 3.8-4.900s3.8 2 3.8 4.9" />
+          </symbol>
+          <symbol id="vf-users" viewBox="0 0 20 20">
+            <circle cx="7.5" cy="6.2" r="3.4" />
+            <ellipse cx="7.500" cy="15" rx="6.400" ry="2.900" />
+            <path
+              d="M13 3.400a3 3 0 0 1 0 5.700M15.800 12.300c1.4.5 2.300 1.3 2.3 2.400 0 .9-.7 1.600-1.9 2.100"
+            />
+          </symbol>
+          <symbol id="vf-invest" viewBox="0 0 20 20">
+            <path
+              d="M8.500 1.600C14.500 1.900 18.600 5.800 18.600 10.500c0 4.6-3.6 8.100-8.100 8.100-1.3 0-2-.7-2-2Z"
+            />
+            <path
+              d="M2 10.500h16.500M8.500 6C4.700 6.400 2 8.900 2 11.800c0 2.8 2.7 4.800 6.5 4.900"
+            />
+          </symbol>
+          <symbol id="vf-invest-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M9 1.1C14.7 1.4 19 5.2 19 10.1H9ZM9 11.6h8C16.5 15.9 13.2 18.8 9 18.9ZM8 6.2v3.9H3C3.6 8 5.5 6.4 8 6.2ZM1.3 11.6H8V17C4.5 16.8 1.6 14.6 1.3 11.6Z"
+            />
+          </symbol>
+          <symbol id="vf-factory" viewBox="0 0 20 20">
+            <path
+              d="M1.8 17.5h15.7M4 17.5 5.2 6.5h4.9l1 11M10.6 10.5h2.6L15.8 17M9.6 3.6c.8-1.3 1.8-1.6 2.6-.9s1 1.3 1.8 1 1.4-1.2 2.5-1.3 1.9.4 2 1.1"
+            />
+          </symbol>
+          <symbol id="vf-shapes" viewBox="0 0 20 20">
+            <path
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-shapes-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-wallet" viewBox="0 0 20 20">
+            <path
+              d="M1.600 7.800C1.600 5 3.100 3.500 5.800 3.500H9M1.600 7.500V15c0 2.2 1.500 3.500 3.8 3.500h9.200c2.3 0 3.9-1.3 3.9-3.5V9.700c0-1.9-1.3-3.200-3.1-3.200H5.500M9 3.800c1.4-1.7 2.9-2.4 4.4-2 1.700.4 2.6 2 2.600 4.700M7.500 3.500v3"
+            />
+            <circle cx="14.5" cy="11.8" r="1.1" />
+          </symbol>
+          <symbol id="vf-wallet-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 6h14.7c2.100 0 3.3 1.3 3.300 3.300V16c0 1.9-1.3 3-3.3 3H4.300C2.3 19 1 17.900 1 16ZM13.0 12.5a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0Z"
+            />
+            <path d="M1.600 5.500c.4-1.300 1.5-2 3-2h2.6" />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M7 5c.8-2.500 2.800-4 5-4s3.800 1.500 4.5 4Z"
+            />
+          </symbol>
+          <symbol id="vf-buy" viewBox="0 0 20 20">
+            <path
+              d="M2 6.500h16M2.6 6.500 3.900 16.500c.2 1.3 1 2 2.3 2h4.800M3.3 14.5h8.200M17.700 6.500v2.3M6 6.500c0-3 1.700-5 4-5s4 2 4 5M15.700 11.500v6.500m-2.3-2.2 2.3 2.3 2.3-2.3"
+            />
+          </symbol>
+          <symbol id="vf-gear" viewBox="0 0 20 20">
+            <path
+              d="M7.5 3.5C8.5 2.5 9 1.7 10 1.7s1.5.8 2.5 1.8h2.9c.7 0 1.1.4 1.1 1.1v2.9c1.2 1 2 1.7 2 2.5s-.8 1.5-2 2.5v2.9c0 .7-.4 1.1-1.1 1.1h-2.9c-1 1-1.5 1.8-2.5 1.8s-1.5-.8-2.5-1.8H4.6c-.7 0-1.1-.4-1.1-1.1v-2.9c-1.2-1-2-1.7-2-2.5s.8-1.5 2-2.5V4.6c0-.7.4-1.1 1.1-1.1Z"
+            />
+            <circle cx="10" cy="10" r="2.8" />
+          </symbol>
+          <symbol id="vf-store" viewBox="0 0 20 20">
+            <path
+              d="M2.6 9.5 2.3 5c0-1 .7-1.7 1.8-1.7h11.8c1.1 0 1.9.7 1.8 1.7l-.3 4.5M2.4 6.5c-.9 1.2-1 2.5-.4 3.3.4.5 1 .7 1.8.7h12.4c.8 0 1.4-.2 1.8-.7.6-.8.5-2.1-.4-3.3M6.3 10.5c.2-.9.7-1.6 1.4-1.9M12.3 8.6c.7.3 1.2 1 1.4 1.9M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-store-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M1.5 9.7 1.9 4.4C2 3.3 2.9 2.75 4 2.75h12c1.1 0 2 .55 2.1 1.65l.4 5.3c.1 1.8-2.6 1.8-3.5.4-1 1.4-2.6 1.4-3.5.1-.6.6-2.4.6-3 0-.9 1.3-2.5 1.3-3.5-.1-.9 1.4-3.6 1.4-3.5-.4Z"
+            />
+            <path
+              d="M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-card" viewBox="0 0 20 20">
+            <rect x="1.600" y="4.500" width="16.800" height="13" rx="3.500" />
+            <path d="M1.6 8.500h16.8M8.3 14.500h1.6M12.2 14.500h2.800" />
+          </symbol>
+          <symbol id="vf-card-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 7.6V7c0-2 1.4-3.2 3.2-3.2h11.6C17.6 3.8 19 5 19 7v.6ZM1 9h18v6c0 1.8-1.4 3-3.2 3H4.2C2.4 18 1 16.8 1 15ZM8.3 14h2v1h-2ZM12 14h3.5v1H12Z"
+            />
+          </symbol>
+          <symbol id="vf-truck" viewBox="0 0 20 20">
+            <path
+              d="M2 4.5h9.8M12.5 4.6V15.5M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5M18.5 12v2c0 .9-.7 1.5-1.6 1.5H16M12.5 13.5h2.6M2 6.6h3.4M2 9.5h2.7M1.6 11.4V14c0 .9.7 1.5 1.6 1.5h.7M7.8 15.5H12"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-truck-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M2 4h10.4c.5.2.7.7.7 1.3V16H1v-4.5h4.2L9 6.5 7.6 4.7ZM4.6 15.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0Z"
+            />
+            <path
+              d="M2 4.5h9.8M2 6.6h3.4M2 9.5h2.7M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5v2c0 .9-.7 1.5-1.6 1.5H16M13 13.5h2"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-bell" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-bell-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-shield" viewBox="0 0 20 20">
+            <path
+              d="M10 2.7c1.1 0 4.3 1.3 6.1 2.3.9.5 1.4 1.3 1.4 2.5v3.9c0 4.2-4 7.1-7.5 8.2-3.5-1.1-7.5-4-7.5-8.2V7.5c0-1.2.5-2 1.4-2.5C5.7 4 8.9 2.7 10 2.7Z"
+            />
+            <path d="M7.5 11.5 8.8 12.8 13.5 8.6" />
+          </symbol>
+          <symbol id="vf-shield-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2.2c1.2 0 4.4 1.3 6.3 2.3 1.1.6 1.7 1.6 1.7 2.9v4c0 4.3-4.3 7.2-8 8.3-3.7-1.1-8-4-8-8.3v-4c0-1.3.6-2.3 1.7-2.9C5.6 3.5 8.8 2.2 10 2.2ZM13.2 7.7 9 11.9 7.5 10.6 6.5 11.7 9 14l5.3-5Z"
+            />
+          </symbol>
+          <symbol id="vf-palette" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c5 0 8.5 3.5 8.5 8 0 2.1-1.1 3.4-3 3.4h-2.3c-1.1 0-1.7.6-1.7 1.8v2c0 1.2-.6 1.8-1.7 1.8C5.2 19.5 1.6 15.8 1.6 11 1.6 6.3 5.2 2.5 10 2.5Z"
+            />
+            <circle cx="8" cy="8" r="1.2" />
+            <circle cx="13.8" cy="9" r="1.2" />
+            <circle cx="5.6" cy="13.4" r="0.3" />
+          </symbol>
+          <symbol id="vf-palette-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2c5.2 0 9 3.6 9 8.7 0 2.3-1.5 3.6-3.6 3.6h-1.9c-.9 0-1.5.5-1.5 1.4v1.8c0 1.5-.8 2.3-2.2 2.3C4.9 19.8 1 16 1 11 1 5.9 5 2 10 2ZM6.4 8.2a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM12.2 9.1a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM5.0 13.5a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0Z"
+            />
+          </symbol>
+        </svg>
+        <p class="vf-title" id="vf-side-title">Dashboard</p>
+        <div class="vf-menu">
+          <ul>
+            <li aria-current="page">
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-home" />
+                <use class="vf-on" href="#vf-home-on" /></svg
+              ><span>Home</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span>Orders</span><span class="vf-count">8</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-bag" />
+                <use class="vf-on" href="#vf-bag-on" /></svg
+              ><span>Products</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span>Suppliers</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-invest" />
+                <use class="vf-on" href="#vf-invest-on" /></svg
+              ><span>Investment</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-factory" /></svg
+              ><span>Factories</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span>Digital products</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-shapes" />
+                <use class="vf-on" href="#vf-shapes-on" /></svg
+              ><span>Categories and attributes</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span>Customers</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-wallet" />
+                <use class="vf-on" href="#vf-wallet-on" /></svg
+              ><span>Wallet</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-buy" /></svg
+              ><span>Buy from other stores</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-gear" /></svg
+              ><span>Store settings</span>
+            </li>
+          </ul>
+          <p class="vf-logout">
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3"
+              /></svg
+            ><span>Sign out</span>
+          </p>
+        </div>
+      </nav>
+      </template>
+<noscript><p>تحتاج هذه المعاينة إلى جافاسكربت. This preview needs JavaScript.</p></noscript>
+<script>
+'use strict';
+(() => {
+const TITLE = ['الرئيسية', 'Home'];
+const params = new URLSearchParams(location.search);
+const EN = params.get('lang') === 'en';
+const T = (ar, en) => (EN ? en : ar);
+const root = document.documentElement;
+root.lang = EN ? 'en' : 'ar';
+root.dir = EN ? 'ltr' : 'rtl';
+
+/* Lucide shapes (24 x 24) and a few plain drawings. */
+const ICONS = {
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.750 10.750 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.750 10.750 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="4"/><path d="m22 7-8.970 5.700a1.940 1.940 0 0 1-2.060 0L2 7"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  left: '<path d="m15 18-6-6 6-6"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  arrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  calendar: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="4"/><path d="M3 10h18"/>',
+  sliders: '<path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><path d="M2 14h4"/><path d="M10 8h4"/><path d="M18 16h4"/>',
+  download: '<path d="M12 15V3"/><path d="M21 12a9 9 0 1 1-18 0"/><path d="m7 10 5 5 5-5"/>',
+  plusSquare: '<rect width="18" height="18" x="3" y="3" rx="4"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+  plusCircle: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  userMinus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870"/><path d="M16 3.130a4 4 0 0 1 0 7.750"/>',
+  phone: '<path d="M22 16.920v3a2 2 0 0 1-2.180 2 19.790 19.790 0 0 1-8.630-3.070 19.500 19.500 0 0 1-6-6 19.790 19.790 0 0 1-3.070-8.670A2 2 0 0 1 4.110 2h3a2 2 0 0 1 2 1.720 12.840 12.840 0 0 0 .7 2.810 2 2 0 0 1-.450 2.110L8.090 9.910a16 16 0 0 0 6 6l1.270-1.270a2 2 0 0 1 2.110-.450 12.840 12.840 0 0 0 2.810.700A2 2 0 0 1 22 16.920z"/>',
+  pin: '<path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  chat: '<path d="M7.900 20A9 9 0 1 0 4 16.100L2 22Z"/><path d="M8 12h.010"/><path d="M12 12h.010"/><path d="M16 12h.010"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.010"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  bagCheck: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="m9 14 2 2 4-4"/>',
+  truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.650a1 1 0 0 0-.220-.624l-3.480-4.350A1 1 0 0 0 17.520 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  store: '<rect width="18" height="18" x="3" y="3" rx="4"/><path d="M3 9h18"/><path d="M8 15q4 3 8 0"/>',
+  fileUp: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  moneyBag: '<path d="M9 3h6l-2 4h-2Z"/><path d="M11 7C6 10 4 13 4 16c0 4 3 5 8 5s8-1 8-5c0-3-2-6-7-9"/><path d="M12 12v5"/>',
+  eyeOff: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><path d="m3 3 18 18"/>',
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',
+  /* A plain drawing in the look of the riyal sign. */
+  riyal: '<path d="M9 3v14l-6 2"/><path d="M15 2v12"/><path d="m3 13 18-4"/><path d="m3 9 6-1.500"/><path d="m14 19 7-1.500"/><path d="m14 15 7-1.500"/>',
+};
+const icon = (name, size = 20, cls = '') =>
+  `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+/* Own two-tone drawings: a pale body with solid details. */
+const line = (d, w = 2) => `<path fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+const soft = (d) => `<path fill-opacity=".4" d="${d}"/>`;
+const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const BAG = 'M4.500 8h15l-.9 11.200a3 3 0 0 1-3 2.800H8.400a3 3 0 0 1-3-2.800Z';
+const DUO = {
+  bag: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4'),
+  bagArrow: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4') + line('M17 12.500v8m-3-3 3 3 3-3', 2.2),
+  bagCheck: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4') + line('m12.500 17.500 2.800 2.800 5.700-5.800', 2.4),
+  truck: soft('M7.500 4.500h7A1.500 1.500 0 0 1 16 6v2h2.600a1.500 1.500 0 0 1 1.200.6l1.900 2.600a2 2 0 0 1 .3 1.100V17H7.500Z') + line('M2 7h7M2 10.500h5M3.500 14h3') + dot(10, 18, 2.4) + dot(18, 18, 2.4),
+  plus: '<circle cx="12" cy="12" r="10" fill-opacity=".4"/>' + line('M7.500 12h9M12 7.500v9'),
+  store: soft('M6 3h12a3 3 0 0 1 3 3v4H3V6a3 3 0 0 1 3-3Z') + line('M4 10v7.500A3.500 3.500 0 0 0 7.500 21h9a3.500 3.500 0 0 0 3.500-3.500V10M9 15q3 2.500 6 0', 1.8),
+  fileUp: soft('M8 2h8a4 4 0 0 1 4 4v9l-7 7H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z') + '<path d="M13 22v-4a3 3 0 0 1 3-3h4Z"/>' + line('M9 13V5.500M6 8l3-3 3 3'),
+  moneyBag: soft('M9.500 7.500C5 10.500 3 13.500 3 16.500 3 20.500 6.500 22 12 22s9-1.500 9-5.500c0-3-2-6-6.500-9Z') + '<path d="M9 2h6l-1.500 4h-3Z"/>' + line('M14 12.500c-1-1-4-1-4 .8s4 1.200 4 3-3 1.800-4 .8M12 11v1m0 6v1', 1.5),
+  users: soft('M2 20c0-4 3-6 7-6s7 2 7 6Z') + dot(9, 8, 4) + soft('M16.500 14c3.500.3 5.500 2.300 5.500 6h-4c0-2.500-.5-4.500-1.500-6Z') + '<path fill-opacity=".4" d="M15 4.200a4 4 0 0 1 0 7.600 6 6 0 0 0 0-7.600Z"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10" fill-opacity=".4"/>' + line('m7.500 12.500 3 3 6-6.500', 2.4),
+  user: dot(12, 7, 4.5) + '<path d="M4 18.500c0-4 3.500-5.500 8-5.500s8 1.500 8 5.500c0 2.500-2 3-8 3s-8-.5-8-3Z"/>',
+  eyeOff: soft('M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7Z') + line('m4 3 16 18', 2.5),
+  box: soft('M12 2 21 7v10l-9 5-9-5V7Z') + line('m4 7.500 8 4.500 8-4.500M12 12v9', 1.5),
+};
+const duo = (name, size = 24, cls = '') =>
+  `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${DUO[name]}</svg>`;
+/* A control that cannot work here: really disabled, with exactly one visible reason. */
+const off = (cls, content, reason, attrs = '') =>
+  `<button type="button" class="${cls}" disabled aria-describedby="${reason}" ${attrs}>${content}</button>`;
+const note = (id, ar, en, cls = '') => `<p class="vf-note ${cls}" id="${id}">${T(ar, en)}</p>`;
+const ltr = (value) => `<bdi dir="ltr">${value}</bdi>`;
+const riyal = () => (EN ? '<span class="cur">SAR</span>' : icon('riyal', 16, 'riyal') + '<span class="sr">ريال</span>');
+const sar = (n) => (EN ? `SAR ${n}` : `${n} ر.س`);
+const PHONE = '(+00) 000 - 0000 - 0000';
+const customer = (n) => T(`عميل تجريبي ${n}`, `Sample customer ${n}`);
+const dateText = (d, m, y) => {
+  const names = { 10: ['أكتوبر', 'October'], 11: ['نوفمبر', 'November'], 12: ['ديسمبر', 'December'] };
+  return `${d} ${names[m][EN ? 1 : 0]} ${y}`;
+};
+
+function mount(content, frameName) {
+  const lang = EN ? 'en' : 'ar';
+  const take = (id) => document.getElementById(`t-${lang}-${id}`).content.cloneNode(true);
+  const body = document.body;
+  body.classList.add(`f-${frameName}`);
+  body.append(take('header'));
+  const wrap = document.createElement('div');
+  wrap.className = 'vf-body';
+  wrap.append(take('nav'));
+  const main = document.createElement('main');
+  main.className = 'vf-content';
+  main.innerHTML = content;
+  wrap.append(main);
+  body.append(wrap);
+  const link = body.querySelector('a.vf-lang');
+  const next = new URLSearchParams(location.search);
+  next.set('lang', link.dataset.lang);
+  link.setAttribute('href', `?${next}`);
+  document.title = TITLE[EN ? 1 : 0];
+  return main;
+}
+
+/* Side drawer: a modal dialog. Focus moves in, Escape, the close button and a click outside close it. */
+let opener = null;
+function openDrawer(dialog, from) {
+  opener = from;
+  if (!dialog.open) dialog.showModal();
+  dialog.focus();
+  dialog.querySelector('.dr-scroll').scrollTop = 0;
+}
+function wireDrawer(dialog, fallback) {
+  dialog.addEventListener('click', (e) => {
+    const r = dialog.getBoundingClientRect();
+    const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (e.target.closest('[data-close]') || (e.target === dialog && outside)) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    const back = opener && opener.isConnected ? opener : fallback();
+    if (back) back.focus();
+  });
+}
+const stat = (cls, label, value, ic, gold) =>
+  `<div class="stat short ${gold ? 'gold' : ''}">${duo(ic, 58, 'mark')}<span class="circle ${cls}">${duo(ic, 24)}</span><p><span class="label">${label}</span><span class="value">${value}</span></p></div>`;
+const tile = (ic, label) => off('tile', `<span class="circle c-purple">${duo(ic, 26)}</span><span>${label}</span>`, 'n-quick');
+const payment = (cls, label, value) =>
+  `<div class="pay ${cls}"><p><span class="label">${label}</span><span class="value">${EN ? `${riyal()} ${ltr(value)}` : `${ltr(value)} ${riyal()}`}</span></p><span class="ph art" aria-hidden="true"></span></div>`;
+const orders = [
+  [1704, 1, '220', 's-new', T('جديد', 'New')],
+  [1179, 2, '190', 's-done', T('مكتمل', 'Completed')],
+  [1282, 3, '170', 's-done', T('مكتمل', 'Completed')],
+  [1384, 4, '300', 's-busy', T('قيد التنفيذ', 'Processing')],
+  [1940, 5, '250', 's-off', T('ملغى', 'Cancelled')],
+];
+const notices = [
+  ['bag', 'c-purple', T('طلب جديد', 'New order'), T('تم استلام طلب جديد رقم', 'A new order was received, no.') + ` ${ltr('#1243')}`],
+  ['truck', 'c-green', T('تم شحن الطلب', 'Order shipped'), T('تم شحن الطلب رقم', 'Order shipped, no.') + ` ${ltr('#1241')}`],
+  ['moneyBag', 'c-yellow', T('تم استلام دفعة', 'Payment received'), T('تم استلام دفعة بقيمة', 'A payment was received, value') + ` ${ltr('$120')}`],
+  ['truck', 'c-green', T('تم شحن الطلب', 'Order shipped'), T('تم شحن الطلب رقم', 'Order shipped, no.') + ` ${ltr('#1241')}`],
+];
+const viewAll = (reason) => off('all', `<span>${T('عرض الكل', 'View all')}</span>${icon(EN ? 'right' : 'left', 16)}`, reason);
+const head = [T('رقم الطلب', 'Order'), T('العميل', 'Customer'), T('السعر', 'Price'), T('الحالة', 'Status'), T('الإجراءات', 'Actions')];
+
+mount(`
+<h1 class="sr">${T('الرئيسية', 'Home')}</h1>
+<div class="top">
+  <div class="main">
+    <section class="setup">
+      <span class="ph art" aria-hidden="true"></span>
+      <div class="words"><h2>${T('أكمل إعداد متجرك', 'Finish setting up your store')}</h2>
+      <p>${T('لسه باقي شوية خطوات بسيطة علشان تفعّل متجرك وتبدأ البيع', 'A few simple steps are left to activate your store and start selling')}</p></div>
+      <div class="go">${off('setup-btn', `<span>${T('أكمل إعداد متجرك', 'Finish setup')}</span>${icon('arrowLeft', 18, EN ? 'flip' : '')}`, 'n-setup')}
+      ${note('n-setup', 'إعداد المتجر غير متاح هنا.', 'Store setup is unavailable here.')}</div>
+    </section>
+    <div class="stats">
+      ${stat('c-purple', T('الطلبات الجديدة', 'New orders'), '320', 'bagArrow', false)}
+      ${stat('c-mint', T('الطلبات مكتملة', 'Completed orders'), '240', 'bagCheck', true)}
+      ${stat('c-gold', T('قيد التنفيذ', 'Processing'), '320', 'truck', true)}
+    </div>
+    <section class="card payments"><h2>${T('المدفوعات', 'Payments')}</h2>
+      <div class="pays">${payment('wait', T('قيد التحويل', 'Being transferred'), '3200')}${payment('free', T('الرصيد المتاح', 'Available balance'), '1200,00')}</div>
+    </section>
+  </div>
+  <section class="card profile">
+    <span class="logo c-purple">${duo('store', 40)}</span>
+    <h2>${T('متجـر تجريبي', 'Sample store')} <span class="verified" role="img" aria-label="${T('متجر موثّق', 'Verified store')}">${icon('check', 12)}</span></h2>
+    <p class="meta">${icon('mail', 16)}${ltr('shopper@example.com')}</p>
+    <p class="meta">${icon('calendar', 16)}${T('منذ سبتمبر 2026', 'Since September 2026')}</p>
+    <div class="facts">
+      <div><span class="circle">${duo('bag', 18)}</span><p><span>${T('عدد المنتجات', 'Products')}</span><b>${T('65 منتجاً', '65 products')}</b></p></div>
+      <div><span class="circle">${duo('moneyBag', 18)}</span><p><span>${T('إجمالي المبيعات', 'Total sales')}</span><b>${ltr('$ 5,230')}</b></p></div>
+    </div>
+    ${off('primary view', `${icon('external', 18)}<span>${T('عرض المتجر', 'View store')}</span>`, 'n-store')}
+    ${note('n-store', 'المتجر غير متاح في هذه المعاينة.', 'The store is unavailable in this preview.')}
+  </section>
+</div>
+<section class="card quick">
+  <header><h2>${T('اجراءات سريعة', 'Quick actions')}</h2>${note('n-quick', 'هذه الإجراءات غير متاحة في هذه المعاينة.', 'These actions are unavailable in this preview.')}</header>
+  <div class="tiles">
+    ${tile('plus', T('إضافة منتج', 'Add a product'))}
+    ${tile('store', T('تعديل بيانات المتجر', 'Edit store details'))}
+    ${tile('fileUp', T('رفع المستندات', 'Upload documents'))}
+    ${tile('truck', T('إعداد الشحن', 'Set up shipping'))}
+  </div>
+</section>
+<div class="bottom">
+  <section class="card latest">
+    <header><h2>${T('آخر الطلبات', 'Latest orders')}</h2>${note('n-orders', 'عرض الكل وإجراءات الطلبات غير متاحة هنا.', 'View all and order actions are unavailable here.')}${viewAll('n-orders')}</header>
+    <table class="grid">
+      <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>
+      <thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+      <tbody>${orders.map(([no, c, price, cls, status]) => `<tr>
+        <td data-label="${head[0]}">${ltr(`#${no}`)}</td><td data-label="${head[1]}">${customer(c)}</td>
+        <td data-label="${head[2]}">${sar(price)}</td><td data-label="${head[3]}"><span class="chip ${cls}">${status}</span></td>
+        <td class="acts" data-label="${head[4]}"><span class="row-actions">
+          ${off('mini', icon('eye', 18), 'n-orders', `aria-label="${T('عرض الطلب', 'View order')} ${no}"`)}
+          ${off('mini kebab', icon('more', 18), 'n-orders', `aria-label="${T('خيارات الطلب', 'Order options')} ${no}"`)}
+        </span></td></tr>`).join('')}</tbody>
+    </table>
+  </section>
+  <section class="card notices">
+    <header><h2>${T('الإشعارات', 'Notifications')}</h2>${note('n-notices', 'القائمة الكاملة غير متاحة هنا.', 'The full list is unavailable here.')}${viewAll('n-notices')}</header>
+    <ul>${notices.map(([ic, cls, title, text]) => `<li><span class="circle ${cls}">${duo(ic, 20)}</span>
+      <div><b>${title}</b><span>${text}</span></div><time>${T('منذ 5 دقائق', '5 minutes ago')}</time></li>`).join('')}</ul>
+  </section>
+</div>
+`, 'v010');
+
+})();
+</script>
+</body>
+</html>
