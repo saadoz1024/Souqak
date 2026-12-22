@@ -544,11 +544,11 @@
       ? down ? t("نجمة التقييم: الأعلى", "Star rating: highest") : t("نجمة التقييم: الأقل", "Star rating: lowest")
       : down ? t("ترتيب حسب: الأحدث", "Sort by: Newest") : t("ترتيب حسب: الأقدم", "Sort by: Oldest");
   };
-  /* W023: what the demo knows about the product, and no invented specification. */
+  /* W023: the design draws the MacBook's tables. Any other product shows what the demo knows about it, and no invented specification. */
   const specifications = () => {
     const groups = $("#groups");
-    if (!groups) return;
     const product = current();
+    if (!groups || product.id === "macbook") return;
     const section = node("section");
     const heading = node("h2", t("المنتج", "Product"), section);
     heading.id = "group-1";
