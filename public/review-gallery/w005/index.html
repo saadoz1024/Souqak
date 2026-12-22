@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-0dSTElkGuUMrsLFBvWGMe0jdO/b3m0i0gH3Rnsmi48c='; script-src 'sha256-fIhN9LS05HfCIHY4a1SF5Db+xCZ2uTLcIdWey3t6+4E='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-35uPId71gx4VUeKMuW3CPlou2e+4FtOnZYh4EeF53pY='; script-src 'sha256-S6SUIOEWOncYKmB9vohIp7K8gTQyu5vOK4ENlOitM/g='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>سوقك | اقتراحات البحث</title>
 <style>
 /* shared:base start */
@@ -447,6 +447,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 #shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
 @media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
   .trending { border-block-end: 1px solid; }
+  .chips li svg { color: CanvasText; }
 }
 </style>
 </head>
@@ -705,6 +706,10 @@ document.addEventListener('keydown', (event) => {
   showPanel(false);
   input.focus({ preventScroll: true });
 });
+
+/* The address of this screen shows the panel open, with the keyboard in the search field. */
+showPanel(true);
+input.focus({ preventScroll: true });
 </script>
 </body>
 </html>

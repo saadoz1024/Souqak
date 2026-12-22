@@ -1,38 +1,188 @@
 /* Slice D: vendor products and settings (V022-V029, V035, V037-V052, V054-V062).
-   Header and side menu belong to slice C. Sample data only: nothing is uploaded or sent. */
+   Header and side menu belong to slice C. Sample data only: nothing is uploaded or sent,
+   no file of the person is opened, and no password, card or bank number is kept. */
 (() => {
   "use strict";
   const demo = window.SouqakDemo;
-  const $ = (selector) => document.querySelector(selector);
-  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const t = (ar, en) => demo.t(ar, en);
   const both = (ar, en) => [ar, en];
+  const pick = (pair) => t(pair[0], pair[1]);
+  const read = () => demo.read();
+  const save = (change) => demo.save(change);
+
+  /* ---------- small building blocks ---------- */
+  const make = (tag, text, parent, style) => {
+    const element = document.createElement(tag);
+    if (text !== undefined && text !== null) element.textContent = text;
+    if (tag === "button") element.type = "button";
+    if (style) Object.assign(element.style, style);
+    parent?.append(element);
+    return element;
+  };
+  const PURPLE = "#6b3fa0";
+  const plain = { minHeight: "44px", padding: "0 16px", border: `1px solid ${PURPLE}`, borderRadius: "10px", background: "#fff", color: "#4b2a76", font: "inherit", cursor: "pointer" };
+  const solid = { ...plain, background: PURPLE, color: "#fff" };
+  const field = { display: "block", width: "100%", boxSizing: "border-box", minHeight: "44px", padding: "0 12px", border: "1px solid #c9c7d4", borderRadius: "10px", background: "#fff", color: "#161524", font: "inherit" };
 
   /* A short message on this page, or on the page that opens next. */
   const say = (ar, en) => {
     let box = $("#souqak-d-say");
     if (!box) {
-      box = document.createElement("p");
-      box.id = "souqak-d-say";
-      box.setAttribute("role", "status");
-      Object.assign(box.style, {
+      box = make("p", "", document.body, {
         position: "fixed", insetInlineEnd: "12px", bottom: "68px", zIndex: "2147482000", margin: "0",
         maxWidth: "min(340px, calc(100vw - 24px))", padding: "10px 16px", borderRadius: "12px",
         background: "#161524", color: "#fff", font: '14px/1.5 "Readex Pro", Tahoma, sans-serif', pointerEvents: "none",
       });
-      document.body.append(box);
+      box.id = "souqak-d-say";
+      box.setAttribute("role", "status");
     }
     box.textContent = t(ar, en);
     box.hidden = false;
     clearTimeout(say.timer);
     say.timer = setTimeout(() => { box.hidden = true; }, 5000);
   };
-  const flash = (ar, en) => demo.save({ flash: [ar, en] });
+  const flash = (ar, en) => save({ flash: [ar, en] });
   const showFlash = () => {
-    const message = demo.read().flash;
+    const message = read().flash;
     if (!message) return;
-    demo.save({ flash: null });
+    save({ flash: null });
     say(...message);
+  };
+
+  /* A dialog in the page's colours. Escape closes it and focus returns to the control that opened it. */
+  const dialog = (title, from) => {
+    $("dialog.d-box")?.close();
+    const box = make("dialog", null, document.body, {
+      boxSizing: "border-box", width: "min(440px, calc(100vw - 24px))", maxHeight: "calc(100dvh - 24px)", margin: "auto",
+      padding: "24px", border: "0", borderRadius: "16px", background: "#fff", color: "#161524", overflow: "auto",
+      boxShadow: "0 24px 60px rgb(22 21 36 / 35%)",
+    });
+    box.className = "d-box";
+    box.dataset.own = "";
+    box.setAttribute("aria-label", title);
+    make("h2", title, box, { margin: "0 0 12px", fontSize: "20px" });
+    const body = make("div", null, box, { display: "grid", gap: "12px" });
+    const actions = make("div", null, box, { display: "flex", flexWrap: "wrap", gap: "12px", marginTop: "20px", justifyContent: "flex-end" });
+    const add = (label, run, primary) => {
+      const button = make("button", label, actions, primary ? solid : plain);
+      button.addEventListener("click", () => { if (run?.() !== false) box.close(); });
+      return button;
+    };
+    box.addEventListener("close", () => {
+      box.remove();
+      if (from?.isConnected && !$("dialog.d-box")) from.focus();
+    });
+    box.showModal();
+    return { box, body, add };
+  };
+  const ask = (title, text, yes, run, from) => {
+    const { body, add } = dialog(title, from);
+    make("p", text, body, { margin: "0" });
+    add(t("لا، احتفظ بهذا", "No, keep this"), null).autofocus = true;
+    add(yes, run, true);
+  };
+  const askDelete = (title, run, from) =>
+    ask(title, t("هل تريد إزالة هذا العنصر؟ يمكنك إضافته لاحقًا إذا غيّرت رأيك.", "Do you want to remove this item? You can add it again later if you change your mind."), t("حذف", "Delete"), run, from);
+  const labelled = (parent, label, control) => {
+    const wrap = make("label", null, parent, { display: "grid", gap: "4px" });
+    make("span", label, wrap);
+    wrap.append(control);
+    return control;
+  };
+  const input = (value = "", more = {}) => {
+    const element = make("input", null, null, field);
+    Object.assign(element, more);
+    element.value = value;
+    return element;
+  };
+  const select = (options, value) => {
+    const element = make("select", null, null, field);
+    for (const [key, label] of options) element.add(new Option(label, key));
+    if (value !== undefined) element.value = value;
+    return element;
+  };
+
+  /* A small menu under its button: arrows move, Escape returns to the button. */
+  let openMenu = null;
+  const closeMenu = (focus) => {
+    if (!openMenu) return;
+    const { box, from } = openMenu;
+    openMenu = null;
+    box.remove();
+    if (from.isConnected) {
+      from.setAttribute("aria-expanded", "false");
+      if (focus) from.focus();
+    }
+  };
+  const menu = (from, items) => {
+    const again = openMenu?.from === from;
+    closeMenu();
+    if (again) return;
+    const box = make("div", null, document.body, {
+      position: "fixed", zIndex: "2147482500", display: "grid", minWidth: "200px", maxHeight: "60dvh", overflow: "auto",
+      padding: "6px", border: "1px solid #dddce3", borderRadius: "12px", background: "#fff", boxShadow: "0 12px 32px rgb(22 21 36 / 22%)",
+    });
+    box.id = "d-menu";
+    box.dataset.own = "";
+    box.setAttribute("role", "menu");
+    for (const [label, run] of items) {
+      const item = make("button", label, box, { minHeight: "44px", padding: "0 12px", border: "0", borderRadius: "8px", background: "#fff", color: "#161524", font: "inherit", textAlign: "start", cursor: "pointer" });
+      item.setAttribute("role", "menuitem");
+      item.addEventListener("click", () => { closeMenu(true); run(); });
+    }
+    const at = from.getBoundingClientRect();
+    const size = box.getBoundingClientRect();
+    box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - size.width - 8))}px`;
+    box.style.top = `${at.bottom + size.height + 8 < innerHeight ? at.bottom + 4 : Math.max(8, at.top - size.height - 4)}px`;
+    from.setAttribute("aria-haspopup", "menu");
+    from.setAttribute("aria-expanded", "true");
+    openMenu = { box, from };
+    box.firstChild?.focus({ preventScroll: true });
+    box.addEventListener("keydown", (event) => {
+      const all = [...box.children];
+      const index = all.indexOf(document.activeElement);
+      const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: all.length - 1 }[event.key];
+      if (next !== undefined) { event.preventDefault(); all[(next + all.length) % all.length].focus(); }
+      else if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); closeMenu(true); }
+    });
+  };
+  document.addEventListener("pointerdown", (event) => {
+    if (openMenu && !openMenu.box.contains(event.target) && !openMenu.from.contains(event.target)) closeMenu();
+  }, true);
+
+  /* A neutral sample file stands in for an upload. The person's own files are never asked for. */
+  const uploads = (from, many, name, size) => {
+    const several = $$(":scope > button", from.parentElement).length > 1;
+    const anchor = from.closest("ul") || (several ? from.parentElement : from);
+    let list = anchor.nextElementSibling;
+    if (!list?.classList.contains("d-files")) {
+      list = make("ul", null, null, { listStyle: "none", margin: "8px 0", padding: "0", display: "grid", gap: "8px", gridColumn: "1 / -1" });
+      list.className = "d-files";
+      list.dataset.own = "";
+      anchor.after(list);
+    }
+    const key = from.id || from.getAttribute("aria-label") || from.textContent.trim().slice(0, 30);
+    if (!many) $$(":scope > li", list).filter((item) => item.dataset.for === key).forEach((item) => item.remove());
+    if (list.children.length >= 8) { say("الحد الأقصى ٨ ملفات تجريبية.", "Eight sample files at most."); return; }
+    const row = make("li", null, list, { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", padding: "8px 12px", border: "1px solid #dddce3", borderRadius: "10px", background: "#fff", textAlign: "start" });
+    row.dataset.for = key;
+    const title = many && list.children.length > 1 ? name.replace(".", `-${list.children.length}.`) : name;
+    make("strong", title, row);
+    make("span", `${t("ملف تجريبي", "Sample file")} · ${size}`, row);
+    const bar = make("progress", null, row, { flex: "1 1 120px", accentColor: PURPLE });
+    bar.max = 100;
+    bar.value = 0;
+    bar.setAttribute("aria-label", `${t("تقدم رفع", "Upload progress for")} ${title}`);
+    const remove = make("button", t("إزالة", "Remove"), row, plain);
+    remove.setAttribute("aria-label", `${t("إزالة", "Remove")} ${title}`);
+    remove.addEventListener("click", () => { row.remove(); from.focus(); });
+    const timer = setInterval(() => {
+      bar.value += 25;
+      if (bar.value >= 100 || !row.isConnected) clearInterval(timer);
+    }, 120);
+    say("أُضيف ملف تجريبي. لا تُفتح ملفاتك.", "A sample file was added. Your own files are not opened.");
   };
 
   /* The pages say their actions are off. Inside the demo say what is true instead. */
@@ -40,18 +190,59 @@
     for (const element of $$(selector)) element.textContent = t(ar, en);
   };
   const editable = (selector = "main") => {
-    for (const element of $$(`${selector} fieldset, ${selector} input, ${selector} textarea, ${selector} select`)) {
+    for (let element of $$(`${selector} fieldset, ${selector} input, ${selector} textarea, ${selector} select`)) {
       if (element.type === "file") continue;
+      /* React puts a fixed value back into its own field, so a fixed field gets a plain copy. */
+      if (element.readOnly && Object.keys(element).some((key) => key.startsWith("__react"))) {
+        const copy = element.cloneNode(true);
+        element.replaceWith(copy);
+        element = copy;
+      }
       for (const name of ["disabled", "readonly", "aria-disabled", "aria-describedby"]) element.removeAttribute(name);
     }
   };
+
+  /* What the person changed on a settings page stays for this tab. */
+  const FIELDS = "main input:not([type=file]), main textarea, main select, main [role=switch], main [role=checkbox], #app [role=switch]";
+  const toggles = (element) => element.matches('[type=checkbox], [type=radio], [role=switch], [role=checkbox]');
+  const record = (element) => {
+    const index = $$(FIELDS).indexOf(element);
+    if (index < 0) return;
+    const at = toggles(element) ? demo.frame : `${demo.frame} ${demo.lang}`;
+    const forms = { ...read().forms };
+    const now = !toggles(element) ? element.value : element.getAttribute("role") ? element.getAttribute("aria-checked") === "true" : element.checked;
+    forms[at] = { ...forms[at], [index]: now };
+    save({ forms });
+  };
+  const restore = () => {
+    const forms = read().forms ?? {};
+    const all = $$(FIELDS);
+    for (const [index, value] of Object.entries({ ...forms[demo.frame], ...forms[`${demo.frame} ${demo.lang}`] })) {
+      const element = all[index];
+      if (!element) continue;
+      if (element.getAttribute("role") === "switch" || element.getAttribute("role") === "checkbox") element.setAttribute("aria-checked", String(value));
+      else if (toggles(element)) element.checked = value;
+      else element.value = value;
+    }
+  };
+  const remember = () => {
+    restore();
+    document.addEventListener("change", (event) => {
+      if (event.target instanceof Element && !event.target.closest("[data-own]")) record(event.target);
+    });
+  };
+  const flip = (element) => {
+    element.setAttribute("aria-checked", String(element.getAttribute("aria-checked") !== "true"));
+    record(element);
+  };
+
   /* A link between two screens that the page content does not have, under the page heading. */
   const addLink = (id, ar, en) => {
     const heading = $("main h1");
     if (!heading || $(`#${id}`)) return;
     let row = $("#souqak-d-links");
     if (!row) {
-      row = document.createElement("div");
+      row = make("div");
       row.id = "souqak-d-links";
       /* The heading may sit in a row with a note; the links go below that row. */
       let block = heading;
@@ -59,19 +250,8 @@
       const subtitle = block === heading && block.nextElementSibling?.tagName === "P";
       (subtitle ? block.nextElementSibling : block).after(row);
     }
-    const button = document.createElement("button");
-    button.type = "button";
+    const button = make("button", t(ar, en), row, { ...plain, display: "inline-flex", alignItems: "center", margin: "8px 0", marginInlineEnd: "12px" });
     button.id = id;
-    button.textContent = t(ar, en);
-    Object.assign(button.style, {
-      display: "inline-flex", alignItems: "center", minHeight: "44px", margin: "8px 0", marginInlineEnd: "12px",
-      padding: "0 16px", border: "1px solid #6b3fa0", borderRadius: "10px", background: "#fff", color: "#4b2a76",
-      font: "inherit", cursor: "pointer",
-    });
-    row.append(button);
-  };
-  const flip = (element) => {
-    element.setAttribute("aria-checked", String(element.getAttribute("aria-checked") !== "true"));
   };
   const swap = (from, to, root = document.body) => {
     if (!from || !to || from === to) return;
@@ -80,9 +260,9 @@
       if (node.nodeValue.includes(from)) node.nodeValue = node.nodeValue.replaceAll(from, to);
     }
   };
-  const value = (selector) => ($(selector)?.value || "").trim();
+  const valueOf = (selector) => ($(selector)?.value || "").trim();
   const need = (selector, ar, en) => {
-    if (value(selector)) return true;
+    if (valueOf(selector)) return true;
     say(ar, en);
     $(selector)?.focus();
     return false;
@@ -100,7 +280,8 @@
   const rules = [];
   const open = {};
   const enter = {};
-  const rule = (from, on, more) => rules.push({ from, on, ...more });
+  /* Rules never reach into this file's own dialogs and menus, or the Demo guide. */
+  const rule = (from, on, more) => rules.push({ from, on: `:is(${on}):not([data-own] *, #souqak-demo-guide *)`, ...more });
   /* Built React pages must take over their own markup before it is changed. */
   const hydrated = async () => {
     if (!$('script[src*="/_next/"]')) return;
@@ -122,123 +303,394 @@
     };
   };
 
-  /* ---------- categories, attributes, brands, tags ---------- */
+  /* ================= categories, attributes, brands, tags ================= */
   const lists = [
-    { list: "V022", form: "V026", view: "categories", add: both("إضافة فئة ＋", "Add category ＋"), column: 2 },
-    { list: "V023", form: "V027", view: "attributes", add: both("إضافة سمة ＋", "Add attribute ＋"), column: 1 },
-    { list: "V024", form: "V028", view: "brands", add: both("إضافة علامة تجارية ＋", "Add brand ＋") },
-    { list: "V025", form: "V029", view: "tags", add: both("إضافة علامة ＋", "Add tag ＋"), column: 1 },
+    { list: "V022", form: "V026", view: "categories", add: both("إضافة فئة ＋", "Add category ＋"), column: 0, one: both("الفئة", "category") },
+    { list: "V023", form: "V027", view: "attributes", add: both("إضافة سمة ＋", "Add attribute ＋"), column: 1, one: both("السمة", "attribute") },
+    { list: "V024", form: "V028", view: "brands", add: both("إضافة علامة تجارية ＋", "Add brand ＋"), one: both("العلامة التجارية", "brand") },
+    { list: "V025", form: "V029", view: "tags", add: both("إضافة علامة ＋", "Add tag ＋"), column: 3, one: both("العلامة", "tag") },
   ];
-  const cellText = (cell, text) => {
-    const last = [...cell.childNodes].pop();
-    if (last) last.textContent = text;
+  /* More sample entries, so that search, filters and pages have something to work on. [category, attribute, value, tag, state] */
+  const extra = [
+    [["دفاتر الرسم", "Sketchbooks"], ["اللمسة", "Finish"], ["مطفي، لامع", "Matte, gloss"], ["جديد", "New arrival"], "published"],
+    [["أقلام التخطيط", "Fineliners"], ["سماكة الرأس", "Tip size"], ["٠٫٣، ٠٫٥ مم", "0.3, 0.5 mm"], ["دقيق", "Fine"], "published"],
+    [["حقائب القماش", "Canvas bags"], ["الإغلاق", "Closure"], ["سحاب، زر", "Zip, button"], ["يومي", "Everyday"], "draft"],
+    [["أحواض النباتات", "Plant pots"], ["القطر", "Diameter"], ["١٢، ١٨ سم", "12, 18 cm"], ["منزل", "Home"], "published"],
+    [["شموع معطرة", "Scented candles"], ["الرائحة", "Scent"], ["لافندر، ليمون", "Lavender, lemon"], ["هدية", "Gift"], "out"],
+    [["ملصقات", "Stickers"], ["الشكل", "Shape"], ["دائري، مربع", "Round, square"], ["ملوّن", "Colourful"], "published"],
+    [["أكياس التغليف", "Gift wrap"], ["النمط", "Pattern"], ["سادة، منقط", "Plain, dotted"], ["مناسبات", "Occasions"], "draft"],
+    [["حوامل الهاتف", "Phone stands"], ["المادة", "Build"], ["معدن، خشب", "Metal, wood"], ["مكتب", "Desk"], "published"],
+  ];
+  const extraBrands = [["سحابة الورد", "Rose Cloud"], ["نهر الفضة", "Silver Creek"], ["تلة الزيتون", "Olive Hill"], ["مدار النحل", "Bee Orbit"], ["قوس المطر", "Rain Arc"], ["حديقة الملح", "Salt Garden"], ["مصباح الشمال", "North Lamp"], ["غصن التين", "Fig Branch"]];
+  const lang2 = () => (typeof locale === "number" ? locale : demo.lang === "en" ? 1 : 0);
+  const L = (ar, en) => (lang2() ? en : ar);
+  const baseItems = (view) => view === "brands"
+    ? [...brandNames, ...extraBrands].map((name, day) => ({ day, name, count: (day + 2) * 5 }))
+    : [...examples, ...extra].map((ex, day) => ({ day, ex }));
+  /* Only the changes are kept: the sample rows exist on the list page, not on the form pages. */
+  const changes = (view) => ({ added: [], edits: {}, deleted: [], ...read().catalog?.[view] });
+  const setChanges = (view, patch) => save({ catalog: { ...read().catalog, [view]: { ...changes(view), ...patch } } });
+  const items = (view) => {
+    const { added, edits, deleted } = changes(view);
+    return [...baseItems(view), ...added].filter((entry) => !deleted.includes(entry.day)).map((entry) => edits[entry.day] ?? entry);
   };
-  const addedRows = ({ list, column }) => {
-    for (const name of demo.read().added?.[list] ?? []) {
-      if (list === "V024") {
-        const first = $("#catalog li");
-        if (!first) return;
-        const item = first.cloneNode(true);
-        item.querySelector(".mark").textContent = name[0];
-        item.querySelector("strong").textContent = name;
-        item.querySelector("p").textContent = t("عدد العناصر: ٠", "Items: 0");
-        first.before(item);
-      } else {
-        const first = $("#catalog tbody tr");
-        if (!first) return;
-        const row = first.cloneNode(true);
-        const cells = row.querySelectorAll("td");
-        cellText(cells[0], t("جديد", "New"));
-        cellText(cells[column], name);
-        if (list === "V023") cellText(cells[2], "—");
-        if (list === "V025") cellText(cells[2], "—");
-        for (const button of row.querySelectorAll("button")) button.remove();
-        first.before(row);
+  const nameOf = (entry, item) => (item.view === "brands" ? entry.name : entry.ex[item.column])[lang2()];
+  const stateOf = (entry, item) => (item.view === "attributes" && !entry.own ? "published" : entry.ex?.[4]);
+  const optionOf = (entry) => entry.option ?? Math.min(entry.day, 3) % 3;
+  const OPTIONS = [["قائمة منسدلة", "Dropdown"], ["زر اختيار", "Radio button"], ["مربع اختيار", "Checkbox"]];
+  const STATES = { published: ["منشور", "Published"], draft: ["غير منشور", "Unpublished"], out: ["نفد المخزون", "Out of stock"] };
+
+  const shown = { q: "", state: "", option: "", category: "", sort: "old", page: 1, size: 0 };
+  const matching = (item) => {
+    const q = shown.q.trim().toLocaleLowerCase();
+    const found = items(item.view).filter((entry) =>
+      (!q || (entry.name ? entry.name : entry.ex.slice(0, 4).flat()).join(" ").toLocaleLowerCase().includes(q))
+      && (!shown.state || stateOf(entry, item) === shown.state)
+      && (!shown.option || String(optionOf(entry)) === shown.option)
+      && (!shown.category || entry.ex[0][lang2()] === shown.category));
+    return found.sort((a, b) => (shown.sort === "new" ? b.day - a.day : a.day - b.day));
+  };
+  const rowButton = (parent, action, label, glyph, day) => {
+    const button = make("button", glyph, parent);
+    button.dataset.act = action;
+    button.dataset.day = day;
+    button.setAttribute("aria-label", label);
+    return button;
+  };
+  const drawList = (item) => {
+    const view = views[item.view];
+    const found = matching(item);
+    const pages = Math.max(1, Math.ceil(found.length / shown.size));
+    shown.page = Math.min(shown.page, pages);
+    const slice = found.slice((shown.page - 1) * shown.size, shown.page * shown.size);
+    const holder = $("#d-results");
+    holder.replaceChildren();
+    if (item.view === "brands") {
+      const grid = make("ul", null, holder);
+      grid.className = "brand-grid";
+      grid.setAttribute("aria-label", view.title[lang2()]);
+      for (const entry of slice) {
+        const card = make("li", null, grid);
+        const mark = make("span", entry.name[lang2()][0], card);
+        mark.className = "mark";
+        mark.setAttribute("aria-hidden", "true");
+        make("strong", entry.name[lang2()], card);
+        make("p", `${L("عدد العناصر:", "Items:")} ${new Intl.NumberFormat(L("ar", "en")).format(entry.count)}`, card);
+      }
+    } else {
+      const table = make("table", null, holder);
+      table.setAttribute("aria-label", view.title[lang2()]);
+      const head = make("tr", null, make("thead", null, table));
+      for (const key of view.columns) make("th", words[key][lang2()], head).scope = "col";
+      const body = make("tbody", null, table);
+      for (const entry of slice) {
+        const row = make("tr", null, body);
+        row.dataset.day = entry.day;
+        for (const key of view.columns) {
+          const cellBox = make("td", null, row);
+          const label = make("span", words[key][lang2()], cellBox);
+          label.className = "row-label";
+          label.setAttribute("aria-hidden", "true");
+          const text = { category: 0, attribute: 1, value: 2, tag: 3 }[key];
+          if (text !== undefined) cellBox.append(entry.ex[text][lang2()]);
+          else if (key === "option") cellBox.append(OPTIONS[optionOf(entry)][lang2()]);
+          else if (key === "status") make("span", STATES[stateOf(entry, item)][lang2()], cellBox).className = `status ${stateOf(entry, item)}`;
+          else if (key === "actions") {
+            const actions = make("div", null, cellBox);
+            actions.className = "row-actions";
+            rowButton(actions, "edit", `${words.edit[lang2()]} ${nameOf(entry, item)}`, "✎", entry.day);
+            rowButton(actions, "delete", `${words.delete[lang2()]} ${nameOf(entry, item)}`, "×", entry.day);
+          } else cellBox.insertAdjacentHTML("beforeend", cell(key, entry.ex, entry.day, view));
+        }
       }
     }
+    if (!found.length) make("p", L("لا توجد نتائج مطابقة.", "Nothing matches."), holder);
+
+    const bar = $("#d-pages");
+    bar.replaceChildren();
+    make("span", `${L("النتائج المعروضة:", "Results shown:")} ${new Intl.NumberFormat(L("ar", "en")).format(found.length)}`, bar);
+    const numbers = make("div", null, bar);
+    const step = (label, page, off) => {
+      const button = make("button", label, numbers);
+      button.dataset.page = page;
+      button.disabled = off;
+      return button;
+    };
+    step(L("السابق", "Previous"), shown.page - 1, shown.page === 1);
+    for (let page = 1; page <= pages; page++) {
+      const button = step(String(page), page, false);
+      if (page === shown.page) button.setAttribute("aria-current", "page");
+    }
+    step(L("التالي", "Next"), shown.page + 1, shown.page === pages);
+    const sizes = item.view === "brands" ? [20, 40] : [8, 16];
+    const size = make("select", null, bar);
+    size.setAttribute("aria-label", L("حجم الصفحة", "Page size"));
+    for (const n of sizes) size.add(new Option(`${L("حجم الصفحة:", "Page size:")} ${n}`, n));
+    size.value = shown.size;
+    size.addEventListener("change", () => { shown.size = Number(size.value); shown.page = 1; drawList(item); $("#d-pages select").focus(); });
   };
+  const buildList = (item) => {
+    const catalog = $("#catalog");
+    if (!catalog) return;
+    Object.assign(shown, { q: "", state: "", option: "", category: "", sort: "old", page: 1, size: item.view === "brands" ? 20 : 8 });
+    catalog.replaceChildren();
+    const bar = make("div", null, catalog);
+    bar.className = "filters";
+    const choice = (key, label, options) => {
+      const element = make("select", null, bar);
+      element.setAttribute("aria-label", label);
+      element.dataset.key = key;
+      for (const [value, text] of options) element.add(new Option(text, value));
+      element.addEventListener("change", () => { shown[key] = element.value; shown.page = 1; drawList(item); });
+      return element;
+    };
+    const all = L("الكل", "All");
+    if (item.view === "categories" || item.view === "attributes")
+      choice("state", words.status[lang2()], [["", `${words.status[lang2()]} · ${all}`], ...Object.entries(STATES).map(([key, label]) => [key, label[lang2()]])]);
+    if (item.view === "attributes")
+      choice("option", words.variant[lang2()], [["", `${words.variant[lang2()]} · ${all}`], ...OPTIONS.map((label, i) => [String(i), label[lang2()]])]);
+    const sorts = [["old", L("الأقدم أولًا", "Oldest first")], ["new", L("الأحدث أولًا", "Newest first")]];
+    if (item.view === "tags") {
+      choice("sort", L("التاريخ", "Date"), sorts);
+      choice("category", words.category[lang2()], [["", `${words.category[lang2()]} · ${all}`], ...[...new Set(items("tags").map((entry) => entry.ex[0][lang2()]))].map((name) => [name, name])]);
+    }
+    if (item.view === "categories" || item.view === "attributes") {
+      const more = make("button", L("تصفية متقدمة", "Advanced filters"), bar);
+      more.setAttribute("aria-expanded", "false");
+      more.id = "d-advanced";
+      const sort = choice("sort", L("الترتيب", "Order"), sorts);
+      const clear = make("button", L("مسح التصفية", "Clear filters"), bar);
+      sort.hidden = clear.hidden = true;
+      more.addEventListener("click", () => {
+        sort.hidden = clear.hidden = !sort.hidden;
+        more.setAttribute("aria-expanded", String(!sort.hidden));
+      });
+      clear.addEventListener("click", () => { buildList(item); $("#d-advanced").focus(); });
+    }
+    const search = make("div", null, bar);
+    search.className = "search";
+    make("span", "⌕", search).setAttribute("aria-hidden", "true");
+    const query = make("input", null, search, { border: "0", background: "transparent", font: "inherit", color: "inherit", width: "100%", minHeight: "32px" });
+    query.type = "search";
+    query.placeholder = L("بحث…", "Search…");
+    query.setAttribute("aria-label", L("بحث", "Search"));
+    query.addEventListener("input", () => { shown.q = query.value; shown.page = 1; drawList(item); });
+    make("div", null, catalog).id = "d-results";
+    const pager = make("div", null, catalog);
+    pager.className = "pages";
+    pager.id = "d-pages";
+    drawList(item);
+  };
+  const actOn = (item, button) => {
+    const day = Number(button.dataset.day);
+    if (button.dataset.act === "edit") { save({ edit: { view: item.view, entry: items(item.view).find((other) => other.day === day) } }); return; }
+    const entry = items(item.view).find((other) => other.day === day);
+    askDelete(`${L("حذف", "Delete this")} ${item.one[lang2()]}${L("؟", "?")} ${nameOf(entry, item)}`, () => {
+      setChanges(item.view, { deleted: [...changes(item.view).deleted, day] });
+      drawList(item);
+      say("حُذف من هذا العرض التجريبي.", "Deleted in this demo.");
+      setTimeout(() => $("button.add")?.focus(), 0);
+    }, button);
+  };
+
+  /* The create forms, also used to edit. */
+  const forms = {
+    V026: { select: null }, V027: { select: "#option-type" }, V028: { select: "#option-type" }, V029: { select: "#category" },
+  };
+  const formName = 'main input[name="name"]';
+  const chosen = (selector) => ($(selector)?.textContent || "").trim();
+  const initialChoice = {};
+  const editing = (item) => (read().edit?.view === item.view ? read().edit.entry : null);
+  const saveForm = (item, publish) => {
+    if (!need(formName, "اكتب الاسم أولًا.", "Enter a name first.")) return false;
+    const old = editing(item);
+    const fresh_ = () => (item.view === "brands" ? 100 : 16) + changes(item.view).added.length;
+    const typed = valueOf(formName).slice(0, 60);
+    const pair = (before) => (before && before[demo.lang === "en" ? 1 : 0] === typed ? before : [typed, typed]);
+    const fields = {};
+    for (const element of $$("main input[name], main textarea[name]")) fields[element.name] = element.value.slice(0, 200);
+    let next;
+    if (item.view === "brands") next = { ...(old ?? { day: fresh_(), count: 0 }), name: pair(old?.name), fields };
+    else {
+      const ex = [...(old?.ex ?? [["—", "—"], ["—", "—"], ["—", "—"], ["—", "—"], "draft"])];
+      ex[item.column] = pair(old?.ex[item.column]);
+      ex[4] = publish ? "published" : old ? ex[4] : "draft";
+      next = { ...(old ?? { day: fresh_() }), ex, fields, own: true };
+      const select = forms[item.form].select;
+      if (item.view === "attributes") {
+        const values = fields.values?.trim();
+        if (values) ex[2] = [values, values];
+        const type = chosen("#option-type");
+        if (type !== initialChoice["#option-type"]) next.option = /Radio|Button|أزرار|زر/.test(type) ? 1 : /swatch|Check|ألوان|عينات/i.test(type) ? 2 : 0;
+        const category = chosen("#category");
+        if (category && category !== initialChoice["#category"]) ex[0] = [category, category];
+      }
+      if (item.view === "tags" && select && chosen(select) !== initialChoice[select]) ex[0] = [chosen(select), chosen(select)];
+    }
+    if (old) setChanges(item.view, { edits: { ...changes(item.view).edits, [old.day]: next } });
+    else setChanges(item.view, { added: [...changes(item.view).added, next] });
+    /* The list then opens on the page that holds this entry. */
+    save({ edit: null, fresh: { view: item.view, day: next.day } });
+    flash(old ? "حُفظت التعديلات في هذا العرض التجريبي." : "أُضيف في هذا العرض التجريبي.", old ? "Changes saved in this demo." : "Added in this demo.");
+  };
+
   for (const item of lists) {
     const { list, form, view, add } = item;
-    rule(list, "button.add", { text: add, to: form });
+    rule(list, "button.add", { text: add, to: form, run: () => { save({ edit: null }); } });
+    /* Brand cards have no row actions. */
+    if (view !== "brands") {
+      rule(list, "#catalog button[data-act=edit]", { to: form, run: (button) => actOn(item, button) });
+      rule(list, "#catalog button[data-act=delete]", { see: "dialog.d-box[open]", run: (button) => actOn(item, button) });
+    }
+    rule(list, "#d-pages button[data-page]:not([aria-current]):not(:disabled)", { see: "#d-pages [aria-current]", run: (button) => {
+      shown.page = Number(button.dataset.page);
+      drawList(item);
+      $("#d-pages [aria-current]")?.focus();
+    } });
     onEnter(list, () => {
       note("#availability", "عرض ببيانات تجريبية.", "Sample data.");
-      addedRows(item);
+      save({ edit: null });
+      buildList(item);
+      const fresh = read().fresh;
+      if (fresh?.view === item.view) {
+        const at = matching(item).findIndex((entry) => entry.day === fresh.day);
+        if (at >= 0) { shown.page = Math.floor(at / shown.size) + 1; drawList(item); }
+        save({ fresh: null });
+      }
       /* The picker on the page changes the view; keep the demo frame in step with it. */
       $("#appearance")?.addEventListener("change", (event) => {
         const next = lists.find((entry) => entry.view === event.target.value);
         if (next && next.list !== list) demo.go(next.list);
       });
-      $("#appearance")?.addEventListener("change", () => addedRows(item));
+      $("#language")?.addEventListener("click", () => buildList(item));
     });
 
-    const name = 'main input[name="name"]';
-    const create = {
-      to: list,
-      setup: [fill(name, "Sample")],
-      run: () => {
-        if (!need(name, "اكتب الاسم أولًا.", "Enter a name first.")) return false;
-        const added = { ...demo.read().added };
-        added[list] = [value(name).slice(0, 60), ...(added[list] ?? [])].slice(0, 5);
-        demo.save({ added });
-        flash("أُضيف في هذا العرض التجريبي.", "Added in this demo.");
-      },
-    };
-    rule(form, "main button", { text: [/^(احفظ|Save)$/, /^(نشر|Publish)$/], ...create });
-    rule(form, "main button", { text: both("إلغاء", "Cancel"), to: list });
+    const fillName = [fill(formName, "Sample")];
+    rule(form, "main button", { text: /^(احفظ|Save)$/, to: list, setup: fillName, run: () => saveForm(item, false) });
+    rule(form, "main button", { text: /^(نشر|Publish)$/, to: list, setup: fillName, run: () => saveForm(item, true) });
+    rule(form, "main button", { text: both("إلغاء", "Cancel"), to: list, run: () => { save({ edit: null }); } });
+    rule(form, "main button", { text: [/^(Upload|تحميل|رفع)/, /^Brand (banner|logo)/, /^(لافتة|شعار) /], see: ".d-files li", run: (button) => {
+      uploads(button, false, "sample-picture.png", "24 KB");
+    } });
     onEnter(form, () => {
       editable();
       note("#unavailable, #review-note");
+      note("#upload-reason, #banner-reason, #logo-reason", "يُستخدم ملف تجريبي", "A sample file is used");
+      for (const selector of ["#option-type", "#category"]) initialChoice[selector] = chosen(selector);
+      const entry = editing(item);
+      if (!entry) return;
+      const title = `${t("تعديل", "Edit")} ${pick(item.one)}`;
+      const heading = $("main h1");
+      if (heading) heading.textContent = title;
+      for (const element of $$("main input[name], main textarea[name]")) element.value = entry.fields?.[element.name] ?? "";
+      const name = $(formName);
+      if (name) name.value = view === "brands" ? entry.name[demo.lang === "en" ? 1 : 0] : entry.ex[item.column][demo.lang === "en" ? 1 : 0];
+      const values = $('main input[name="values"]');
+      if (values && !values.value) values.value = entry.ex[2][demo.lang === "en" ? 1 : 0];
     });
   }
 
-  /* ---------- notification settings ---------- */
+  /* ================= notification settings ================= */
   rule("V035", "main [role=switch], main [role=checkbox]", { run: flip, see: "main [role=switch]" });
-  onEnter("V035", () => { editable(); note("#review-note"); });
+  onEnter("V035", () => { editable(); note("#review-note"); remember(); });
 
-  /* ---------- shipping companies ---------- */
-  const carriers = {
-    "north-trail": both("مسار الشمال التجريبي", "North Trail Demo"),
-    "north-trail-repeat": both("مسار الشمال التجريبي", "North Trail Demo"),
-    "amber-route": both("طريق العنبر التجريبي", "Amber Route Demo"),
-    "dune-link": both("رابط الكثبان التجريبي", "Dune Link Demo"),
-    "coast-parcel": both("طرود الساحل التجريبية", "Coast Parcel Demo"),
-  };
+  /* ================= shipping companies ================= */
   const connected = () => {
-    const carrier = demo.read().carrier;
+    const carrier = read().carrier;
     if (!carrier) return;
-    const shipped = demo.read().shipped ?? [];
-    if (!shipped.some((item) => item[1] === carrier[1])) demo.save({ shipped: [...shipped, carrier] });
+    const shipped = read().shipped ?? [];
+    if (!shipped.some((item) => item[1] === carrier[1])) save({ shipped: [...shipped, carrier] });
+  };
+  /* A carrier is kept as [Arabic name, English name], whatever order the tile draws them in. */
+  const arabic = /[\u0600-\u06FF]/;
+  const tile = () => {
+    const names = $$("bdi", $('input[name="v038-provider"]:checked').closest("label")).map((e) => e.textContent.trim());
+    return [names.find((name) => arabic.test(name)) ?? names[0], names.find((name) => !arabic.test(name)) ?? names[0]];
+  };
+  /* Carriers the pages are drawn with, in both scripts. */
+  const DRAWN = [["قافيلو", "Qafilo"], ["أرامكس", "Aramex"], ["مسار الشمال التجريبي", "North Trail Demo"], ["طريق العنبر التجريبي", "Amber Route Demo"], ["رابط الكثبان التجريبي", "Dune Link Demo"]];
+  const showCarrier = (drawn, carrier, root) => {
+    const pair = DRAWN.find((names) => names.includes(drawn));
+    for (const name of pair ?? [drawn]) swap(name, pick(carrier), root);
+  };
+
+  const companyState = () => ({ removed: [], off: {}, ...read().companies });
+  const companyOf = (element) => {
+    const label = element.getAttribute("aria-label") || "";
+    return companies.find((company) => company.name.some((name) => label.endsWith(name)));
+  };
+  const setCompany = (company, change) => {
+    const state = companyState();
+    const key = company.name[1];
+    if (change === "remove") state.removed = [...state.removed, key];
+    else state.off = { ...state.off, [key]: change === "off" };
+    save({ companies: state });
+    applyCompany(company, change);
+    renderList();
+  };
+  const applyCompany = (company, change) => {
+    if (change === "remove") { companies.splice(companies.indexOf(company), 1); return; }
+    company.on = change !== "off";
+    if (company.status !== "setup") company.status = company.on ? "active" : "inactive";
   };
 
   rule("V037", "button.add", { text: [/إضافة شركة شحن/, /Add shipping company/], to: "V038" });
-  rule("V037", "#rows [role=switch]", { run: flip, see: "#rows [role=switch]" });
+  rule("V037", "button.help", { see: "dialog.d-box[open]", run: (button) => {
+    const { body, add } = dialog(t("كيف أربط شركة شحن؟", "How do I connect a shipping company?"), button);
+    const steps = make("ol", null, body, { margin: "0", paddingInlineStart: "20px" });
+    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["أدخل بيانات تجريبية. لا تستخدم مفاتيح حقيقية.", "Enter made-up details. Do not use real keys."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
+    add(t("إغلاق", "Close"), null, true);
+  } });
+  rule("V037", "#rows [role=switch]", { see: "#rows [role=switch]", run: (button) => {
+    const company = companyOf(button);
+    const label = button.getAttribute("aria-label");
+    setCompany(company, company.on ? "off" : "on");
+    setTimeout(() => $$("#rows [role=switch]").find((other) => other.getAttribute("aria-label") === label)?.focus(), 0);
+  } });
+  rule("V037", "#rows button.more", { see: "#d-menu", run: (button) => {
+    const company = companyOf(button);
+    const name = company.name[demo.lang === "en" ? 1 : 0];
+    menu(button, [
+      [company.on ? t("إيقاف", "Turn off") : t("تفعيل", "Turn on"), () => setCompany(company, company.on ? "off" : "on")],
+      [t("بيانات الاتصال", "Connection details"), () => { save({ carrier: [...company.name] }); demo.go("V039"); }],
+      [t("إزالة", "Remove"), () => askDelete(`${t("إزالة", "Remove")} ${name}${t("؟", "?")}`, () => {
+        setCompany(company, "remove");
+        say("أُزيلت الشركة من هذا العرض التجريبي.", "Company removed in this demo.");
+      }, button)],
+    ]);
+  } });
   onEnter("V037", () => {
     note("#action-note, #preview-note", "بيانات تجريبية.", "Sample data.");
-    /* The page's own list, so search and filters include the new company. */
+    /* The page's own list, so search and filters include these changes. */
     if (typeof companies === "undefined") return;
-    for (const name of demo.read().shipped ?? []) {
+    for (const name of read().shipped ?? []) {
       companies.push({ mark: name[1].slice(0, 2).toUpperCase(), color: "#4b2a76", name, status: "active", on: true, has: [true, true, true], age: ["الآن", "Just now"], date: ["اليوم", "Today"], fresh: true });
     }
-    if (demo.read().shipped?.length) { renderChrome(); renderList(); }
+    const state = companyState();
+    for (const company of [...companies]) {
+      if (state.removed.includes(company.name[1])) applyCompany(company, "remove");
+      else if (company.name[1] in state.off) applyCompany(company, state.off[company.name[1]] ? "off" : "on");
+    }
+    renderChrome();
+    renderList();
   });
 
   rule("V038", 'body:has(input[value="custom"]:checked) main button', { text: both("التالي", "Next"), to: "V040",
-    setup: ['input[value="custom"]'], run: () => { demo.save({ carrier: null }); } });
-  rule("V038", "main button", { text: both("التالي", "Next"), to: "V039",
-    run: () => { demo.save({ carrier: carriers[$('input[name="v038-provider"]:checked')?.value] }); } });
+    setup: ['input[value="custom"]'], run: () => { save({ carrier: null }); } });
+  rule("V038", "main button", { text: both("التالي", "Next"), to: "V039", run: () => { save({ carrier: tile() }); } });
   rule("V038", "main button", { text: both("إلغاء", "Cancel"), to: "V037" });
   onEnter("V038", () => note("#v038-unavailable", "بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
 
   const secrets = 'input[type=text], input[type=password]';
   rule("V039", "button", { text: both("اختبار الاتصال", "Test connection"), to: "V041",
     setup: [() => {
-      for (const input of [...document.querySelectorAll(secrets)].slice(0, 3)) {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "sample");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+      for (const element of [...document.querySelectorAll(secrets)].slice(0, 3)) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(element, "sample");
+        element.dispatchEvent(new Event("input", { bubbles: true }));
       }
     }],
     run: () => {
-      const empty = $$(secrets).slice(0, 3).find((input) => !input.value.trim());
+      const empty = $$(secrets).slice(0, 3).find((element) => !element.value.trim());
       if (empty) {
         say("املأ الحقول الثلاثة بقيم تجريبية. لا تُدخل مفاتيح حقيقية.", "Fill the three fields with made-up values. Do not use real keys.");
         empty.focus();
@@ -249,11 +701,12 @@
   });
   rule("V039", "button.secondary", { text: both("إلغاء", "Cancel"), to: "V037" });
   onEnter("V039", () => {
-    const carrier = demo.read().carrier;
-    if (carrier) swap(t(...carriers["dune-link"]), t(...carrier));
+    const carrier = read().carrier;
+    /* Whatever carrier the page is drawn with, show the one that was chosen. */
+    const drawn = $('h2[id$="company"]')?.textContent.trim();
+    if (carrier) showCarrier(drawn, carrier);
   });
 
-  const company = "main input:not([type])";
   rule("V040", "button", { text: both("حفظ وإضافة الشركة", "Save and add company"), to: "V042",
     setup: [fill("main input[autocomplete=off]", "Sample carrier")],
     run: () => {
@@ -263,10 +716,10 @@
         first.focus();
         return false;
       }
-      const invalid = $$("main input").find((input) => !input.checkValidity());
+      const invalid = $$("main input").find((element) => !element.checkValidity());
       if (invalid) { invalid.reportValidity(); return false; }
       const name = first.value.trim().slice(0, 60);
-      demo.save({ carrier: [name, name] });
+      save({ carrier: [name, name] });
       connected();
     },
   });
@@ -278,35 +731,237 @@
     rule(frame, "main button", { text: both("العودة إلى إدارة شركات الشحن", "Back to shipping companies"), to: "V037" });
   }
   onEnter("V041", () => {
-    const carrier = demo.read().carrier;
-    if (carrier) swap("Qafilo", t(...carrier), $("main"));
+    const carrier = read().carrier;
+    const drawn = $("main dl dd")?.textContent.trim();
+    if (carrier) showCarrier(drawn, carrier, $("main"));
     note("#review-note", "بيانات تجريبية. لم يتم ربط أي شركة حقيقية.", "Sample data. No real company was connected.");
   });
   onEnter("V042", () => {
-    const carrier = demo.read().carrier;
+    const carrier = read().carrier;
     const name = $("main dl dd");
-    if (carrier && name) name.textContent = t(...carrier);
+    if (carrier && name) name.textContent = pick(carrier);
     note("#v042-unavailable", "بيانات تجريبية. لم يُرسل أي شيء.", "Sample data. Nothing was sent.");
   });
 
-  /* ---------- shipping and security settings ---------- */
+  /* ================= shipping settings ================= */
+  const CITIES = [["مدينة تجريبية و", "Sample city F"], ["مدينة تجريبية ز", "Sample city G"], ["مدينة تجريبية ح", "Sample city H"], ["مدينة تجريبية ط", "Sample city I"]];
+  /* Changes wait here until "Save shipping settings", and "Cancel" drops them. */
+  let zones = null;
+  let zoneRows = [];
+  let allZones = false;
+  const price = (amount) => (amount ? t(`${amount} ر.س`, `SAR ${amount}`) : t("••.•• ر.س", "SAR ••.••"));
+  const drawZones = () => {
+    const list = $("section.zones ul");
+    const model = [
+      ...zoneRows.map((row, id) => ({ id: String(id), row })),
+      ...zones.added.map((zone) => ({ ...zone, row: zoneRows[0] })),
+      ...(allZones ? CITIES.slice(2).map((city, i) => ({ id: `all${i}`, city: i + 2, row: zoneRows[0] })) : []),
+    ].filter((zone) => !zones.removed.includes(zone.id));
+    list.replaceChildren();
+    for (const zone of model) {
+      const item = zone.row.cloneNode(true);
+      item.dataset.zone = zone.id;
+      const button = item.querySelector("button");
+      if (zone.city !== undefined) {
+        const name = pick(CITIES[zone.city]);
+        item.querySelector("b").textContent = name;
+        item.querySelector("div span").textContent = t("دولة تجريبية", "Sample country");
+        item.querySelector("bdi").textContent = price(zone.price);
+        button.setAttribute("aria-label", `${t("خيارات", "Options for")} ${name}`);
+      }
+      const badge = item.querySelector(".badge");
+      const active = zones.active[zone.id] ?? !badge.classList.contains("stop");
+      badge.classList.toggle("stop", !active);
+      badge.textContent = active ? t("نشطة", "Active") : t("غير نشطة", "Inactive");
+      button.removeAttribute("aria-disabled");
+      button.removeAttribute("aria-describedby");
+      list.append(item);
+    }
+    const unit = $('button[data-en-label^="Weight unit"]');
+    const label = zones.unit === "lb" ? t("رطل", "lb") : t("كجم", "kg");
+    if (unit) {
+      unit.querySelector("span[data-en]").textContent = label;
+      unit.setAttribute("aria-label", `${t("وحدة الوزن:", "Weight unit:")} ${label}`);
+    }
+  };
   rule("V043", "button.wide", { text: [/إدارة شركات الشحن/, /Manage shipping companies/], to: "V037" });
+  rule("V043", "section.zones button.wide", { see: "section.zones ul", run: (button) => {
+    allZones = !allZones;
+    drawZones();
+    button.querySelector("span").textContent = allZones ? t("عرض مناطق أقل", "Show fewer zones") : t("عرض جميع المناطق", "View all zones");
+  } });
+  rule("V043", "section.zones .head button", { see: "dialog.d-box[open]", run: (button) => {
+    const { body, add } = dialog(t("منطقة شحن جديدة", "New shipping zone"), button);
+    const city = labelled(body, t("المدينة (تجريبية)", "City (sample)"), select(CITIES.map((c, i) => [i, pick(c)])));
+    const cost = labelled(body, t("سعر الشحن", "Shipping price"), select([["10.00", price("10.00")], ["15.00", price("15.00")], ["25.00", price("25.00")]]));
+    add(t("إلغاء", "Cancel"));
+    add(t("إضافة المنطقة", "Add zone"), () => {
+      zones.added.push({ id: `n${Date.now()}`, city: Number(city.value), price: cost.value });
+      drawZones();
+      say("أُضيفت المنطقة. احفظ الإعدادات لتبقى.", "Zone added. Save the settings to keep it.");
+    }, true);
+  } });
+  rule("V043", "section.zones li button", { see: "#d-menu", run: (button) => {
+    const item = button.closest("li");
+    const id = item.dataset.zone;
+    const active = !item.querySelector(".badge").classList.contains("stop");
+    menu(button, [
+      [active ? t("إيقاف المنطقة", "Deactivate zone") : t("تفعيل المنطقة", "Activate zone"), () => { zones.active[id] = !active; drawZones(); $(`section.zones li[data-zone="${id}"] button`)?.focus(); }],
+      [t("حذف المنطقة", "Delete zone"), () => askDelete(`${t("حذف", "Delete")} ${item.querySelector("b").textContent}${t("؟", "?")}`, () => {
+        zones.removed.push(id);
+        drawZones();
+        setTimeout(() => $("section.zones .head button")?.focus(), 0);
+      }, button)],
+    ]);
+  } });
+  rule("V043", 'button[data-en-label^="Weight unit"]', { see: "#d-menu", run: (button) => {
+    menu(button, [["kg", t("كجم", "kg")], ["lb", t("رطل", "lb")]].map(([unit, label]) => [label, () => { zones.unit = unit; drawZones(); }]));
+  } });
   rule("V043", "button.switch", { run: flip, see: "button.switch" });
-  rule("V043", "button.save", { run: () => say("حُفظت الإعدادات في هذا العرض التجريبي.", "Settings saved in this demo."), see: "#souqak-d-say" });
-  rule("V043", "button", { text: both("إلغاء", "Cancel"), to: "V043" });
+  rule("V043", "button.save", { see: "#souqak-d-say", run: () => {
+    save({ zones });
+    say("حُفظت الإعدادات في هذا العرض التجريبي.", "Settings saved in this demo.");
+  } });
+  rule("V043", "button", { text: both("إلغاء", "Cancel"), to: "V043", run: () => { save({ forms: { ...read().forms, V043: undefined, [`V043 ${demo.lang}`]: undefined } }); } });
   onEnter("V043", () => {
     note("#why-edit, #why-save", "عرض تجريبي: تبقى التغييرات في هذا المتصفح.", "Demo: changes stay in this browser.");
+    zones = { added: [], removed: [], active: {}, unit: "kg", ...JSON.parse(JSON.stringify(read().zones ?? {})) };
+    zoneRows = $$("section.zones li").map((item) => item.cloneNode(true));
+    allZones = false;
+    editable();
+    remember();
+    drawZones();
   });
 
+  /* ================= security ================= */
+  const security = () => ({ password: false, twoStep: true, ended: [], keys: 1, ...read().security });
+  const setSecurity = (change) => { save({ security: { ...security(), ...change } }); drawSecurity(); };
+  const SESSIONS = [["this", "هذا المتصفح (تجريبي)", "This browser (sample)"], ["phone", "هاتف تجريبي", "Sample phone"], ["tablet", "جهاز لوحي تجريبي", "Sample tablet"]];
+  const rowOf = (words_) => $$("main section, #app section").find((section) => words_.test($("h2", section)?.textContent || ""));
+  const drawSecurity = () => {
+    const state = security();
+    const password = $(".meta", rowOf(/كلمة المرور|^Password/) ?? document.createElement("div"));
+    if (password && state.password) password.textContent = t("آخر تغيير: اليوم (تجريبي)", "Last changed: today (sample)");
+    const twoStep = rowOf(/التحقق بخطوتين|Two-step/);
+    const badge = twoStep && $(".badge, .meta", twoStep);
+    if (badge) badge.textContent = state.twoStep ? t("مفعل (مثال)", "On (sample)") : t("متوقف (مثال)", "Off (sample)");
+    const sessions = $(".meta, .badge", rowOf(/الجلسات النشطة|Active sessions/) ?? document.createElement("div"));
+    if (sessions) sessions.textContent = `${SESSIONS.length - state.ended.length} ${t("جلسات نشطة (تجريبية)", "active sessions (sample)")}`;
+    const keys = $(".meta, .badge", rowOf(/API/) ?? document.createElement("div"));
+    if (keys) keys.textContent = `${state.keys} ${t("مفاتيح تجريبية", "sample keys")}`;
+  };
+  const passwordBox = (button) => {
+    const { body, add } = dialog(t("تغيير كلمة المرور", "Change password"), button);
+    make("p", t("تجريبي: لا تكتب كلمة مرورك الحقيقية. لا يُحفظ أي شيء تكتبه هنا.", "Sample only: do not type your real password. Nothing typed here is kept."), body, { margin: "0", fontWeight: "600" });
+    const text = { autocomplete: "off", spellcheck: false };
+    const current = labelled(body, t("كلمة المرور الحالية (تجريبية)", "Current password (sample)"), input("Sample-pass-1", { ...text, readOnly: true }));
+    const next = labelled(body, t("كلمة مرور تجريبية جديدة", "New sample password"), input("", text));
+    const again = labelled(body, t("أعد كتابتها", "Type it again"), input("", text));
+    const error = make("p", "", body, { margin: "0", color: "#a51f42" });
+    error.setAttribute("role", "alert");
+    const suggest = make("button", t("استخدم كلمة تجريبية", "Use a sample password"), body, plain);
+    suggest.addEventListener("click", () => { next.value = again.value = "Demo-pass-2026"; });
+    add(t("إلغاء", "Cancel"));
+    add(t("حفظ", "Save"), () => {
+      const problem = next.value.length < 8 ? [next, "ثمانية أحرف على الأقل.", "Use at least 8 characters."]
+        : !/\p{L}/u.test(next.value) || !/\d/.test(next.value) ? [next, "استخدم حروفًا وأرقامًا.", "Use letters and numbers."]
+        : next.value === current.value ? [next, "اختر كلمة تختلف عن الحالية.", "Choose one that differs from the current one."]
+        : again.value !== next.value ? [again, "الكلمتان غير متطابقتين.", "The two entries do not match."] : null;
+      if (problem) { error.textContent = t(problem[1], problem[2]); problem[0].focus(); return false; }
+      next.value = again.value = "";
+      setSecurity({ password: true });
+      say("تغيّرت كلمة المرور التجريبية.", "Sample password changed.");
+    }, true);
+    next.focus();
+  };
+  const twoStepBox = (button) => {
+    const { body, add } = dialog(t("التحقق بخطوتين", "Two-step verification"), button);
+    const row = make("div", null, body, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" });
+    make("span", t("طلب رمز عند تسجيل الدخول", "Ask for a code at sign-in"), row);
+    const toggle = make("button", "", row, plain);
+    toggle.setAttribute("role", "switch");
+    const draw = () => {
+      const on = security().twoStep;
+      toggle.setAttribute("aria-checked", String(on));
+      toggle.textContent = on ? t("مفعل", "On") : t("متوقف", "Off");
+    };
+    toggle.addEventListener("click", () => { setSecurity({ twoStep: !security().twoStep }); draw(); });
+    draw();
+    make("p", t("تجريبي: لا تُرسل أي رموز.", "Sample: no codes are sent."), body, { margin: "0" });
+    add(t("تم", "Done"), null, true);
+  };
+  const sessionsBox = (button) => {
+    const { body, add } = dialog(t("الجلسات النشطة", "Active sessions"), button);
+    const list = make("ul", null, body, { listStyle: "none", margin: "0", padding: "0", display: "grid", gap: "8px" });
+    const draw = () => {
+      list.replaceChildren();
+      for (const [id, ar, en] of SESSIONS.filter((s) => !security().ended.includes(s[0]))) {
+        const item = make("li", null, list, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", minHeight: "44px" });
+        make("span", t(ar, en), item);
+        if (id === "this") make("span", t("الحالية", "Current"), item);
+        else {
+          const end = make("button", t("إنهاء", "End"), item, plain);
+          end.setAttribute("aria-label", `${t("إنهاء", "End")} ${t(ar, en)}`);
+          end.addEventListener("click", () => { setSecurity({ ended: [...security().ended, id] }); draw(); $("button", body.parentElement)?.focus(); });
+        }
+      }
+    };
+    draw();
+    add(t("إغلاق", "Close"), null, true);
+  };
+  const keysBox = (button) => {
+    const { body, add } = dialog(t("مفاتيح API", "API keys"), button);
+    make("p", t("مفاتيح تجريبية لا تعمل في أي مكان.", "Sample keys. They work nowhere."), body, { margin: "0" });
+    const list = make("ul", null, body, { listStyle: "none", margin: "0", padding: "0", display: "grid", gap: "8px" });
+    const draw = () => {
+      list.replaceChildren();
+      for (let n = 1; n <= security().keys; n++) {
+        const item = make("li", null, list, { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" });
+        make("bdi", `demo-key-••••-000${n}`, item);
+        const revoke = make("button", t("إلغاء المفتاح", "Revoke"), item, plain);
+        revoke.addEventListener("click", () => { setSecurity({ keys: security().keys - 1 }); draw(); });
+      }
+    };
+    draw();
+    add(t("إنشاء مفتاح تجريبي", "Create a sample key"), () => {
+      if (security().keys < 5) { setSecurity({ keys: security().keys + 1 }); draw(); }
+      return false;
+    });
+    add(t("إغلاق", "Close"), null, true);
+  };
+  const reportBox = (button) => {
+    const { body, add } = dialog(t("تقرير الأمان (تجريبي)", "Security report (sample)"), button);
+    const state = security();
+    const list = make("ul", null, body, { margin: "0", paddingInlineStart: "20px" });
+    make("li", state.password ? t("كلمة المرور: تغيّرت اليوم", "Password: changed today") : t("كلمة المرور: لا مشاكل", "Password: no issues"), list);
+    make("li", state.twoStep ? t("التحقق بخطوتين: مفعل", "Two-step verification: on") : t("التحقق بخطوتين: متوقف، ننصح بتفعيله", "Two-step verification: off, turn it on"), list);
+    make("li", `${t("الجلسات النشطة:", "Active sessions:")} ${SESSIONS.length - state.ended.length}`, list);
+    add(t("إغلاق", "Close"), null, true);
+  };
+  for (const [text, box] of [
+    [/تغيير كلمة المرور|^Change password/, passwordBox],
+    [/إدارة التحقق|^Manage verification/, twoStepBox],
+    [/^(عرض الجلسات|عرض جميع الجلسات|View sessions|View all sessions)/, sessionsBox],
+    [/إدارة مفاتيح|^Manage API keys/, keysBox],
+    [/عرض تقرير الأمان|^View security report/, reportBox],
+  ]) rule("V044", "button", { text, see: "dialog.d-box[open]", run: box });
+  rule("V044", "button", { text: [/^إعدادات التنبيهات/, /^Alert settings/], to: "V035" });
   rule("V044", "button", { text: both("تسجيل خروج من كل الأجهزة", "Sign out of all devices"), to: "W011",
-    run: () => { demo.save({ signedIn: false }); } });
-  onEnter("V044");
+    run: () => { save({ signedIn: false }); } });
+  onEnter("V044", () => {
+    note(".notice", "بيانات تجريبية: لا يتغير أي حساب حقيقي.", "Sample data: no real account changes.");
+    for (const reason of $$(".reason")) reason.hidden = true;
+    drawSecurity();
+  });
 
-  /* ---------- appearance ---------- */
+  /* ================= appearance ================= */
   rule("V045", "#souqak-d-themes", { to: "V046" });
   onEnter("V045", () => {
     editable();
+    const font = $("main select");
+    if (font && font.options.length === 1) for (const name of ["Readex Pro", "Tajawal"]) font.add(new Option(name));
     note("#review-note", "جرّب اللون والخط. بيانات تجريبية.", "Try the colour and font size. Sample data.");
+    remember();
     addLink("souqak-d-themes", "اختيار الثيم", "Choose a theme");
   });
 
@@ -314,7 +969,7 @@
   rule("V046", "main button", { text: [/^Preview /, /^معاينة /], to: "V047" });
   rule("V046", "main button", { text: [/^Activate /, /^تفعيل /], see: "#souqak-d-say", run: (button) => {
     const theme = button.closest("li")?.querySelector("h3")?.textContent;
-    demo.save({ theme: [demo.lang, theme] });
+    save({ theme: [demo.lang, theme] });
     const current = $("#current-title")?.parentElement.querySelector("p");
     if (current) current.textContent = theme;
     say("فُعّل الثيم في هذا العرض التجريبي.", "Theme activated in this demo.");
@@ -322,7 +977,7 @@
   rule("V046", "#souqak-d-colors", { to: "V045" });
   onEnter("V046", () => {
     note("#review-note", "بيانات تجريبية.", "Sample data.");
-    const [language, theme] = demo.read().theme ?? [];
+    const [language, theme] = read().theme ?? [];
     const current = $("#current-title")?.parentElement.querySelector("p");
     if (current && theme && language === demo.lang) current.textContent = theme;
     addLink("souqak-d-colors", "الألوان والخطوط", "Colours and fonts");
@@ -333,24 +988,198 @@
   rule("V047", "button.save", { to: "V046", run: () => { flash("حُفظ الثيم في هذا العرض التجريبي.", "Theme saved in this demo."); } });
   onEnter("V047", () => { note("#r-save, #r-view, #r-back", "", ""); for (const item of $$("#r-save, #r-view, #r-back")) item.hidden = true; });
 
-  /* ---------- store settings, plans, verification, investment ---------- */
-  rule("V048", "main button", { text: both("نسخ رابط المتجر", "Copy store link"), see: "#souqak-d-say", run: () => {
-    say("رابط المتجر التجريبي: souqak.example/demo-store", "Sample store link: souqak.example/demo-store");
-    navigator.clipboard?.writeText($("#store-link").value).then(
-      () => say("نُسخ رابط المتجر.", "Store link copied."), () => {});
+  /* ================= store settings ================= */
+  const places = {
+    country: [["المملكة العربية السعودية", "Saudi Arabia"], ["الإمارات العربية المتحدة", "United Arab Emirates"], ["الكويت", "Kuwait"]],
+    city: [["الرياض", "Riyadh"], ["جدة", "Jeddah"], ["الدمام", "Dammam"]],
+  };
+  const showPlace = (id) => {
+    const index = read().places?.[id];
+    const label = $(`#${id} span`);
+    if (label && index !== undefined) label.textContent = pick(places[id][index]);
+  };
+  rule("V048", "#country, #city", { see: "#d-menu", run: (button) => {
+    menu(button, places[button.id].map((place, index) => [pick(place), () => {
+      save({ places: { ...read().places, [button.id]: index } });
+      showPlace(button.id);
+    }]));
   } });
+  rule("V048", "main button", { text: both("نسخ رابط المتجر", "Copy store link"), see: "#souqak-d-say", run: () => {
+    const link = $("#store-link").value;
+    say(`رابط المتجر التجريبي: ${link}`, `Sample store link: ${link}`);
+    navigator.clipboard?.writeText(link).then(() => say("نُسخ رابط المتجر.", "Store link copied."), () => {});
+  } });
+  rule("V048", "main button", { text: [/^تغيير الشعار/, /^Change logo/], see: ".d-files li", run: (button) => uploads(button, false, "sample-logo.png", "18 KB") });
+  rule("V048", "main button", { text: [/^تغيير صورة الغلاف/, /^Change cover image/], see: ".d-files li", run: (button) => uploads(button, false, "sample-cover.png", "96 KB") });
   rule("V048", "#souqak-d-verify", { to: "V050" });
   rule("V048", "#souqak-d-invest", { to: "V052" });
   onEnter("V048", () => {
-    note("#review-note", "بيانات تجريبية.", "Sample data.");
+    note("#review-note", "بيانات تجريبية: تبقى التغييرات في هذا المتصفح.", "Sample data: changes stay in this browser.");
+    editable();
+    remember();
+    showPlace("country");
+    showPlace("city");
     addLink("souqak-d-verify", "توثيق المتجر", "Verify your store");
     addLink("souqak-d-invest", "الملف الاستثماري", "Investment profile");
   });
 
+  /* ================= plans and payment ================= */
+  const PLANS = [
+    { name: ["الأساسية", "Basic"], month: 0, text: ["باقة مجانية للمشاريع الصغيرة.", "A free plan for small projects."] },
+    { name: ["الاحترافية", "Professional"], month: 299, text: ["حلول متكاملة للمتجر مع الشحن والتحليلات.", "A complete store solution with shipping and analytics tools."] },
+    { name: ["المؤسسية", "Enterprise"], month: 399, text: ["باقة مخصصة للشركات ذات المتطلبات المتقدمة.", "A dedicated plan for company needs and advanced requirements."] },
+  ];
+  const NUMBERS = {
+    bank: ["SA00 0000 0000 0000 0000 0000", ["حساب بنكي تجريبي", "Sample bank account"], ["حساب بنكي:", "Bank account:"], "**** **** 0000"],
+    card: ["0000 0000 0000 0000", ["بطاقة تجريبية", "Sample card"], ["بطاقة:", "Card:"], "**** **** 0000"],
+    wallet: ["000-000-0000", ["محفظة تجريبية", "Sample wallet"], ["محفظة إلكترونية:", "E-wallet:"], "**** **** 0000"],
+  };
+  const money = (amount) => new Intl.NumberFormat("en", { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(amount);
+  const amount = (plan, billing) => (billing === "year" ? Math.round(PLANS[plan].month * 12 * 80) / 100 : PLANS[plan].month);
+  const cost = (plan, billing) => t(`${money(amount(plan, billing))} ر.س`, `SAR ${money(amount(plan, billing))}`);
+  const per = (billing) => (billing === "year" ? t("سنويًا", "a year") : t("شهريًا", "a month"));
+  let templates = null;
+  const plans = () => ({ plan: 2, billing: "month", renew: true, ...read().plans });
+  const setPlans = (change) => { save({ plans: { ...plans(), ...change } }); drawPlans(); };
+  const accounts = () => read().accounts ?? { list: [{ id: 0, type: "bank" }, { id: 1, type: "card", expired: true }, { id: 2, type: "wallet" }], def: 0 };
+  const setAccounts = (change) => { save({ accounts: { ...accounts(), ...change } }); drawAccounts(); };
+  const accountName = (account) => (account.id < 3 ? templates.names[account.id] : `${pick(NUMBERS[account.type][1])} ${account.id - 2}`);
+  const plansSection = () => $('section[aria-labelledby="plans-title"]');
+  const drawPlans = () => {
+    const state = plans();
+    $$('[aria-pressed]', plansSection()).forEach((button, i) => button.setAttribute("aria-pressed", String((i === 1) === (state.billing === "year"))));
+    $$(":scope > ul > li", plansSection()).forEach((card, i) => {
+      const button = $("button", card);
+      const current = i === state.plan;
+      if (PLANS[i].month) {
+        const [value, renews] = $$(":scope > p", card).slice(1);
+        value.textContent = cost(i, state.billing);
+        renews.textContent = state.billing === "year" ? t("يتجدد تلقائيًا كل سنة", "Renews automatically each year") : t("يتجدد تلقائيًا كل شهر", "Renews automatically each month");
+      }
+      button.toggleAttribute("data-current", current);
+      button.classList.toggle("isCurrent", current);
+      if (current) button.setAttribute("aria-disabled", "true");
+      else button.removeAttribute("aria-disabled");
+      button.textContent = current ? t("الباقة الحالية", "Current plan") : t("اشترك الآن", "Subscribe now");
+      button.setAttribute("aria-label", current ? t("الباقة الحالية", "Current plan") : `${t("اشترك الآن - الباقة", "Subscribe now -")} ${pick(PLANS[i].name)}`);
+    });
+    const banner = $('section[aria-labelledby="current-title"]');
+    $("#current-title").textContent = t(`أنت مشترك في الباقة ${pick(PLANS[state.plan].name)}.`, `You are on the ${PLANS[state.plan].name[1]} plan.`);
+    const [text, value] = [$("#current-title").nextElementSibling, $$("p", banner).pop()];
+    text.textContent = pick(PLANS[state.plan].text);
+    value.textContent = PLANS[state.plan].month ? cost(state.plan, state.billing) : t("مجانية", "Free");
+    const date = $("p", banner);
+    date.firstChild.textContent = !PLANS[state.plan].month ? t("لا يوجد تجديد:", "No renewal:") : state.renew ? t("تاريخ التجديد القادم:", "Next renewal date:") : t("ينتهي الاشتراك في:", "Subscription ends on:");
+  };
+  const drawAccounts = () => {
+    const state = accounts();
+    const list = $('section[aria-labelledby="accounts-title"] ul');
+    list.replaceChildren();
+    for (const account of state.list) {
+      const item = templates.item.cloneNode(true);
+      item.dataset.account = account.id;
+      const name = accountName(account);
+      $("h3", item).textContent = name;
+      const line = $("h3", item).nextElementSibling;
+      line.textContent = account.expired ? t("انتهت البطاقة 01/26", "Card expired 01/26") : `${pick(NUMBERS[account.type][2])} ${NUMBERS[account.type][3]}`;
+      for (const old of $$(":scope > span:not(:first-child), :scope > button", item)) old.remove();
+      if (account.id === state.def) item.append(templates.chip.cloneNode(true));
+      else if (account.expired) item.append(templates.expired.cloneNode(true));
+      else item.append(templates.link.cloneNode(true));
+      const kebab = templates.kebab.cloneNode(true);
+      kebab.setAttribute("aria-label", `${t("خيارات", "Options for")} ${name}`);
+      item.append(kebab);
+      list.append(item);
+    }
+    const chosen_ = state.list.find((account) => account.id === state.def);
+    const box = $(".defaultAccount") ?? $('section[aria-labelledby="payout-title"] h3').parentElement;
+    $("h3", box).textContent = accountName(chosen_);
+    $("h3", box).nextElementSibling.textContent = `${pick(NUMBERS[chosen_.type][2])} ${NUMBERS[chosen_.type][3]}`;
+    const iban = $(".iban", box);
+    if (iban) iban.hidden = chosen_.type !== "bank";
+  };
+  rule("V049", 'section[aria-labelledby="plans-title"] [aria-pressed]', { see: "main [aria-pressed=true]", run: (button) => {
+    setPlans({ billing: $$('[aria-pressed]', plansSection()).indexOf(button) ? "year" : "month" });
+  } });
+  rule("V049", 'section[aria-labelledby="plans-title"] li button:not([data-current])', { see: "dialog.d-box[open]", run: (button) => {
+    const index = $$(":scope > ul > li", plansSection()).indexOf(button.closest("li"));
+    const { billing } = plans();
+    const { body, add } = dialog(`${t("الاشتراك في الباقة", "Subscribe to")} ${pick(PLANS[index].name)}${t("؟", "?")}`, button);
+    make("p", PLANS[index].month ? `${cost(index, billing)} ${per(billing)}` : t("مجانية", "Free"), body, { margin: "0" });
+    make("p", t("تجريبي: لا تُجرى أي دفعة.", "Sample: no payment is made."), body, { margin: "0" });
+    add(t("إلغاء", "Cancel"));
+    add(t("تأكيد الاشتراك", "Confirm subscription"), () => {
+      setPlans({ plan: index, renew: true });
+      say("تغيّرت الباقة في هذا العرض التجريبي.", "Plan changed in this demo.");
+    }, true);
+  } });
+  rule("V049", 'section[aria-labelledby="current-title"] button', { see: "#d-menu", run: (button) => {
+    const { renew } = plans();
+    menu(button, [[renew ? t("إيقاف التجديد التلقائي", "Turn off automatic renewal") : t("تشغيل التجديد التلقائي", "Turn on automatic renewal"), () => setPlans({ renew: !renew })]]);
+  } });
+  rule("V049", 'section[aria-labelledby="accounts-title"] button.add', { see: "dialog.d-box[open]", run: (button) => {
+    const { body, add } = dialog(t("إضافة حساب جديد", "Add new account"), button);
+    const type = labelled(body, t("نوع الحساب", "Account type"), select(Object.entries(NUMBERS).map(([key, item]) => [key, pick(item[1])])));
+    const number = labelled(body, t("رقم تجريبي (غير قابل للتعديل)", "Sample number (cannot be edited)"), input(NUMBERS.bank[0], { readOnly: true, dir: "ltr" }));
+    type.addEventListener("change", () => { number.value = NUMBERS[type.value][0]; });
+    make("p", t("لا تُدخل أي رقم حقيقي. هذا عرض تجريبي.", "Never enter a real number. This is a demo."), body, { margin: "0" });
+    add(t("إلغاء", "Cancel"));
+    add(t("إضافة", "Add"), () => {
+      const state = accounts();
+      setAccounts({ list: [...state.list, { id: Math.max(2, ...state.list.map((a) => a.id)) + 1, type: type.value }] });
+      say("أُضيف الحساب التجريبي.", "Sample account added.");
+    }, true);
+  } });
+  rule("V049", 'section[aria-labelledby="accounts-title"] li button.link', { see: 'section[aria-labelledby="accounts-title"]', run: (button) => {
+    const id = Number(button.closest("li").dataset.account);
+    setAccounts({ def: id });
+    $(`li[data-account="${id}"] button`)?.focus();
+    say("تغيّر الحساب الافتراضي.", "Default account changed.");
+  } });
+  rule("V049", 'section[aria-labelledby="accounts-title"] li button.kebab', { see: "#d-menu", run: (button) => {
+    const id = Number(button.closest("li").dataset.account);
+    const state = accounts();
+    const account = state.list.find((item) => item.id === id);
+    const actions = [];
+    if (id !== state.def && !account.expired) actions.push([t("تعيين كافتراضي", "Set as default"), () => setAccounts({ def: id })]);
+    if (id !== state.def) actions.push([t("إزالة", "Remove"), () => askDelete(`${t("إزالة", "Remove")} ${accountName(account)}${t("؟", "?")}`, () => {
+      setAccounts({ list: accounts().list.filter((item) => item.id !== id) });
+    }, button)]);
+    else actions.push([t("الحساب الافتراضي لا يُزال", "The default account cannot be removed"), () => {}]);
+    menu(button, actions);
+  } });
+  rule("V049", "button.change", { see: "dialog.d-box[open]", run: (button) => {
+    const state = accounts();
+    const { body, add } = dialog(t("تغيير الحساب الافتراضي", "Change default account"), button);
+    const choice = labelled(body, t("الحساب", "Account"), select(state.list.filter((a) => !a.expired).map((a) => [a.id, accountName(a)]), state.def));
+    add(t("إلغاء", "Cancel"));
+    add(t("حفظ", "Save"), () => { setAccounts({ def: Number(choice.value) }); say("تغيّر الحساب الافتراضي.", "Default account changed."); }, true);
+  } });
   rule("V049", "main [role=switch]", { run: flip, see: "main [role=switch]" });
   rule("V049", "main button", { text: [/^عرض جميع التحويلات/, /^View all transfers/], to: "V018" });
-  onEnter("V049", () => note("#review-note", "بيانات تجريبية. لا تُجرى أي دفعة.", "Sample data. No payment is made."));
+  onEnter("V049", () => {
+    note("#review-note", "بيانات تجريبية. لا تُجرى أي دفعة.", "Sample data. No payment is made.");
+    for (const why of $$("main .why")) why.hidden = true;
+    editable();
+    remember();
+    const items_ = $$('section[aria-labelledby="accounts-title"] li');
+    if (items_.length < 3) return;
+    templates = {
+      names: items_.map((item) => $("h3", item).textContent),
+      item: items_[0].cloneNode(true),
+      chip: $(".chip", items_[0]).cloneNode(true),
+      expired: $(".expired", items_[1]).cloneNode(true),
+      link: $(".link", items_[2]).cloneNode(true),
+      kebab: $(".kebab", items_[2]).cloneNode(true),
+    };
+    for (const element of [templates.link, templates.kebab]) for (const name of ["aria-disabled", "aria-describedby"]) element.removeAttribute(name);
+    drawPlans();
+    drawAccounts();
+  });
 
+  /* ================= verification and investment ================= */
+  rule("V050", "#logo-upload", { see: ".d-files li", run: (button) => uploads(button, false, "sample-logo.png", "18 KB") });
+  rule("V050", "#cover-upload", { see: ".d-files li", run: (button) => uploads(button, false, "sample-cover.png", "96 KB") });
   rule("V050", "main button", { text: [/^التالي/, /^Next/], to: "V051",
     setup: [fill("#store-name", "Sample store"), fill("#store-link", "sample-store")],
     run: () => need("#store-name", "اكتب اسم المتجر أولًا.", "Enter the store name first.")
@@ -359,139 +1188,492 @@
   onEnter("V050", () => {
     editable();
     note("#review-note", "استخدم بيانات تجريبية. لا يُرسل أي شيء.", "Use made-up details. Nothing is sent.");
+    remember();
   });
 
   rule("V051", "main button", { text: [/^رجوع/, /^العودة/, /^Back/], to: "V050" });
   rule("V051", "main button", { text: both("إرسال الطلب", "Send request"), to: "V048", run: () => {
-    demo.save({ verification: "sent" });
+    save({ verification: "sent" });
     flash("أُرسل طلب التوثيق في هذا العرض التجريبي. لم يُرفع أي ملف.", "Verification request sent in this demo. No file was uploaded.");
+  } });
+  rule("V051", "main button", { text: [/انقر للتصفح/, /click to browse/], see: "main ul li:nth-child(3)", run: (button) => {
+    const list = $("main ul");
+    if (list.children.length >= 8) { say("الحد الأقصى ٨ ملفات تجريبية.", "Eight sample files at most."); return; }
+    const row = $("li:last-child", list)?.cloneNode(true) ?? make("li");
+    const name = `sample-document-${list.children.length + 1}.pdf`;
+    if (!row.firstChild) make("strong", name, row);
+    else $("strong", row).textContent = name;
+    for (const old of $$("button", row)) {
+      old.setAttribute("aria-label", `${/^(تنزيل|Download)/.test(old.getAttribute("aria-label")) ? t("تنزيل", "Download") : t("حذف", "Delete")}: ${name}`);
+      old.removeAttribute("aria-disabled");
+      old.removeAttribute("aria-describedby");
+    }
+    const bar = make("progress", null, $("strong", row).closest("div") ?? row, { display: "block", width: "100%", accentColor: PURPLE });
+    bar.max = 100;
+    bar.value = 0;
+    bar.setAttribute("aria-label", `${t("تقدم رفع ملف تجريبي", "Sample upload progress")} ${name}`);
+    const timer = setInterval(() => { bar.value += 25; if (bar.value >= 100) clearInterval(timer); }, 120);
+    list.append(row);
+    say("أُضيف ملف تجريبي. لا تُفتح ملفاتك.", "A sample file was added. Your own files are not opened.");
+    button.focus();
+  } });
+  rule("V051", "main li button", { text: [/^تنزيل/, /^Download/], see: "#souqak-d-say", run: () => {
+    const link = make("a", "", document.body);
+    link.href = URL.createObjectURL(new Blob(["Souqak demo sample file. It holds no real data.\n"], { type: "text/plain" }));
+    link.download = "souqak-sample.txt";
+    link.dataset.own = "";
+    link.click();
+    link.remove();
+    say("نُزّل ملف نصي تجريبي.", "A sample text file was downloaded.");
   } });
   rule("V051", "main li button", { text: [/^حذف/, /^Delete/], run: (button) => { button.closest("li").remove(); }, see: "main" });
   onEnter("V051", () => note("#review-note", "ملفات تجريبية. لا يُرفع أي ملف.", "Sample files. Nothing is uploaded."));
 
+  /* Investment share: the page draws the slider with fixed CSS, so its position is set here. */
+  const showShare = (percent) => {
+    const slider = $(".slider");
+    const at = Math.round((percent / 49) * 100);
+    slider.setAttribute("aria-valuenow", percent);
+    slider.setAttribute("aria-valuetext", `${percent}%`);
+    $("span", slider).style.insetInlineStart = `calc(${at}% - 12px)`;
+    const sheet = document.styleSheets[0];
+    if (showShare.rule !== undefined) sheet.deleteRule(showShare.rule);
+    showShare.rule = sheet.insertRule(`.slider::after { width: ${100 - at}% !important; }`, sheet.cssRules.length);
+  };
+  const setShare = (percent) => {
+    const next = Math.max(0, Math.min(49, Math.round(percent)));
+    showShare(next);
+    const box = $("#d-share");
+    if (box) box.value = `${next}%`;
+    save({ share: next });
+  };
+  rule("V052", ".slider", { see: "#d-share", run: (slider, demo_, event) => {
+    const box = slider.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width;
+    setShare(49 * (document.documentElement.dir === "rtl" ? 1 - x : x));
+    slider.focus();
+  } });
+  const GOALS = [["التوسع في المنتجات", "Expand the product range"], ["تطوير التسويق", "Grow marketing"], ["زيادة المخزون", "Build up stock"]];
+  const showGoal = () => {
+    const index = read().goal;
+    if (index !== undefined) $("#goal span").textContent = pick(GOALS[index]);
+  };
+  rule("V052", "#goal", { see: "#d-menu", run: (button) => {
+    menu(button, GOALS.map((goal, index) => [pick(goal), () => { save({ goal: index }); showGoal(); }]));
+  } });
   rule("V052", "main [role=switch]", { run: flip, see: "main [role=switch]" });
-  onEnter("V052", () => note("#r-info", "جرّب المفتاح. القيم أمثلة.", "Try the switch. The values are examples."));
+  onEnter("V052", () => {
+    note("#r-info", "جرّب الحقول. القيم أمثلة.", "Try the fields. The values are examples.");
+    note("#r-share", "نسبة تجريبية، لا تُنشر.", "Sample share. Nothing is offered.");
+    const share = $('main input[value*="%"]');
+    if (share) { share.id = "d-share"; share.inputMode = "numeric"; }
+    editable();
+    const target = $("#amount");
+    if (target) { target.value = "50,000"; target.inputMode = "decimal"; }
+    remember();
+    showGoal();
+    const slider = $(".slider");
+    if (!slider) return;
+    slider.removeAttribute("aria-disabled");
+    slider.removeAttribute("aria-describedby");
+    setShare(read().share ?? 25);
+    share?.addEventListener("change", () => setShare(parseFloat(share.value) || 0));
+    slider.addEventListener("keydown", (event) => {
+      const rtl = document.documentElement.dir === "rtl";
+      const move = { ArrowUp: 1, ArrowDown: -1, ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1, PageUp: 5, PageDown: -5, Home: -49, End: 49 }[event.key];
+      if (move === undefined) return;
+      event.preventDefault();
+      setShare(Number(slider.getAttribute("aria-valuenow")) + move);
+    });
+  });
 
-  /* ---------- products ---------- */
-  const fresh = () => demo.read().product;
-  const newName = () => fresh()?.name || t("منتج جديد", "New product");
-  const draftName = () => demo.read().draft?.name || newName();
-  const keep = (status) => {
-    demo.save({ product: { name: draftName(), status }, draft: null });
-    if (status === "off") flash("حُفظت المسودة في هذا العرض التجريبي.", "Draft saved in this demo.");
+  /* ================= products ================= */
+  const CATS = [["أجهزة الكمبيوتر", "Computers"], ["الإلكترونيات", "Electronics"], ["أجهزة منزلية", "Home appliances"], ["ملابس رجالية", "Men's clothing"], ["ملابس حريمي", "Women's clothing"], ["ألعاب الفيديو", "Video games"], ["مستلزمات الحيوانات الأليفة", "Pet supplies"]];
+  const P_STATUS = { on: ["منشور", "Published"], off: ["غير منشور", "Not published"], out: ["نفد المخزون", "Out of stock"] };
+  const moreProducts = [
+    ["ساعة رياضية تجريبية", "Sample sports watch", 320, 2, "12", "on"], ["مصباح مكتب تجريبي", "Sample desk lamp", 85, 3, "40", "on"],
+    ["قميص قطني تجريبي", "Sample cotton shirt", 60, 4, "25", "off"], ["حقيبة يد تجريبية", "Sample handbag", 140, 5, "07", "on"],
+    ["ذراع تحكم تجريبية", "Sample controller", 180, 6, "00", "out"], ["طوق للقطط تجريبي", "Sample cat collar", 25, 7, "90", "on"],
+    ["لوحة رسم تجريبية", "Sample drawing tablet", 410, 1, "09", "on"],
+  ].map(([ar, en, price_, cat, stock, status], i) => ({ key: `x${i + 1}`, sku: `DEMO-${201 + i}`, name: [ar, en], price: price_, cat, stock, status, shown: status === "on" }));
+  const store = () => ({ added: [], edits: {}, deleted: [], ...read().products });
+  const setStore = (change) => save({ products: { ...store(), ...change } });
+  /* The seven rows the list page draws, read once from its own table. */
+  let rowTemplate = null;
+  let originals = [];
+  const readRows = () => {
+    const rows = $$("main [data-rows] > tr");
+    if (!rows.length) return;
+    rowTemplate = rows[0].cloneNode(true);
+    originals = rows.map((row) => {
+      const tags = JSON.parse(row.dataset.tags);
+      const name = $$(".c-name .cut", row).pop().textContent;
+      return { key: row.dataset.key, sku: $("small", row).textContent.replace("SKU: ", ""), name: [name, name], price: Number($(".c-price bdi", row).textContent), cat: tags.cat, stock: $(".c-stock bdi", row).textContent, status: tags.status, shown: $("[data-shown]", row).checked };
+    });
+    save({ originals: { ...read().originals, [demo.lang]: originals } });
+  };
+  /* Frames that do not draw the list use the rows read earlier, or these. */
+  const known = () => originals.length ? originals : read().originals?.[demo.lang]
+    ?? [{ key: "847392", sku: "sw-987654", name: ["لوحة مفاتيح ميكانيكية للألعاب HyperX", "HyperX mechanical gaming keyboard"], price: 220, cat: 1, stock: "15", status: "off", shown: true }];
+  const products = () => {
+    const state = store();
+    return [...state.added, ...known(), ...moreProducts]
+      .filter((product) => !state.deleted.includes(product.key))
+      .map((product) => ({ ...product, ...state.edits[product.key] }));
+  };
+  const productOf = (key) => products().find((product) => product.key === key);
+  const productName = (product) => pick(product.name);
+  const change = (key, patch) => setStore({ edits: { ...store().edits, [key]: { ...store().edits[key], ...patch } } });
+  const removeProducts = (keys) => setStore({ deleted: [...store().deleted, ...keys] });
+  const startEdit = (key) => {
+    const product = productOf(key);
+    save({ draft: { key, name: productName(product), price: product.price, stock: product.stock, cat: product.cat, status: product.status } });
   };
 
-  rule("V056", "button[data-view]", { text: /HyperX/, to: "V054", run: () => { demo.save({ view: null }); } });
-  rule("V056", 'tr[data-key="new"] button[data-view]', { when: (d) => !!d.read().product, to: "V054", run: () => { demo.save({ view: "new" }); } });
-  rule("V056", "a.btn.main", { to: "V057", native: true });
-  rule("V054", ".drawer-x", { to: "V056" });
-  rule("V054", ".drawer [data-del]", { to: "V055" });
-
-  const productRows = () => {
-    const state = demo.read();
-    if (state.deleted) $('tr[data-key="847392"]')?.remove();
-    const first = $("tr[data-key]");
-    if (!state.product || !first) return;
-    const row = first.cloneNode(true);
-    row.dataset.key = "new";
-    row.dataset.name = state.product.name;
-    row.dataset.tags = JSON.stringify({ cat: 1, status: state.product.status, stock: true });
-    const title = row.querySelector(".c-name .cut");
-    for (const extra of row.querySelectorAll(".c-name .cut")) if (extra !== title) extra.remove();
-    title.textContent = state.product.name;
-    title.title = state.product.name;
-    title.removeAttribute("aria-hidden");
-    title.className = "cut";
-    row.querySelector("small").textContent = "SKU: DEMO-NEW";
-    for (const input of row.querySelectorAll("input")) input.disabled = true;
-    const on = state.product.status === "on";
-    row.querySelector("[data-shown]").checked = on;
-    const pill = row.querySelector(".pill");
-    pill.className = `pill pill-${state.product.status}`;
-    pill.textContent = on ? t("منشور", "Published") : t("غير منشور", "Not published");
-    row.querySelector("[data-view]").setAttribute("aria-label", `${t("عرض التفاصيل", "View details")}: ${state.product.name}`);
-    first.before(row);
-  };
-  onEnter("V056", productRows);
-  onEnter("V054", () => {
-    const state = demo.read();
-    if (state.view === "new" && state.product) {
-      const heading = $(".drawer h3");
-      if (heading) heading.textContent = state.product.name;
-      const sku = $(".drawer .sku");
-      if (sku) sku.textContent = "SKU: DEMO-NEW";
+  const paging = { page: 1, size: 10 };
+  const paginate = () => {
+    const pager = $(".pager");
+    if (!pager) return;
+    const rows = $$("main [data-rows] > tr");
+    const matchingRows = rows.filter((row) => !row.hidden);
+    const pages = Math.max(1, Math.ceil(matchingRows.length / paging.size));
+    paging.page = Math.min(paging.page, pages);
+    const from = (paging.page - 1) * paging.size;
+    for (const row of rows) row.style.display = "";
+    matchingRows.forEach((row, index) => { if (index < from || index >= from + paging.size) row.style.display = "none"; });
+    const last = Math.min(from + paging.size, matchingRows.length);
+    $("p", pager).textContent = t(`عرض ${matchingRows.length ? from + 1 : 0} إلى ${last} من ${matchingRows.length} نتيجة`, `Showing ${matchingRows.length ? from + 1 : 0} to ${last} of ${matchingRows.length} results`);
+    const nav = $("nav", pager);
+    const steps = $$("button.step", nav);
+    $$("button.num, .dots", nav).forEach((element) => element.remove());
+    for (const [button, page, off] of [[steps[0], paging.page - 1, paging.page === 1], [steps[1], paging.page + 1, paging.page === pages]]) {
+      button.dataset.page = page;
+      button.disabled = off;
+      button.removeAttribute("aria-describedby");
     }
+    for (let page = 1; page <= pages; page++) {
+      const button = make("button", String(page));
+      button.className = "num";
+      button.dataset.page = page;
+      button.setAttribute("aria-label", `${t("صفحة", "Page")} ${page}`);
+      if (page === paging.page) button.setAttribute("aria-current", "page");
+      steps[1].before(button);
+    }
+    const picked = $$("main [data-rows] > tr:not([hidden]) [data-one]:checked").length;
+    const count = $("#picked");
+    if (count) count.textContent = t(`${picked} محدد`, `${picked} selected`);
+  };
+  const drawRows = () => {
+    const body = $("main [data-rows]");
+    if (!body || !rowTemplate) return;
+    body.replaceChildren();
+    for (const product of products()) {
+      const row = rowTemplate.cloneNode(true);
+      const name = productName(product);
+      row.dataset.key = product.key;
+      row.dataset.name = `${product.name.join(" ")} ${product.sku}`;
+      row.dataset.tags = JSON.stringify({ cat: product.cat, status: product.status, stock: product.status !== "out" });
+      const titles = $$(".c-name .cut", row);
+      const title = titles.pop();
+      titles.forEach((extra_) => extra_.remove());
+      title.className = "cut";
+      title.textContent = name;
+      title.title = name;
+      $("small bdi, small", row).textContent = `SKU: ${product.sku}`;
+      $(".c-price bdi", row).textContent = product.price;
+      $(".c-cat .cut", row).textContent = pick(CATS[product.cat - 1]);
+      $(".c-cat .cut", row).title = pick(CATS[product.cat - 1]);
+      $(".c-stock bdi", row).textContent = product.stock;
+      const pill = $(".c-status .pill", row);
+      pill.className = `pill pill-${product.status}`;
+      pill.textContent = pick(P_STATUS[product.status]);
+      $("[data-one]", row).setAttribute("aria-label", `${t("اختيار", "Select")}: ${name}`);
+      $("[data-shown]", row).checked = product.shown;
+      $("[data-shown]", row).setAttribute("aria-label", `${t("إظهار في المتجر", "Show in the store")}: ${name}`);
+      for (const [selector, act, label] of [[".act:not([data-view], .dots)", "edit", t("تعديل", "Edit")], ["[data-view]", "view", t("عرض التفاصيل", "View details")], [".act.dots", "more", t("المزيد", "More")]]) {
+        const button = $(selector, row);
+        button.dataset.act = act;
+        button.disabled = false;
+        button.removeAttribute("aria-describedby");
+        button.setAttribute("aria-label", `${label}: ${name}`);
+      }
+      body.append(row);
+    }
+    window.Lists.apply();
+    paginate();
+  };
+  const publish = (keys, on) => {
+    for (const key of keys) {
+      const product = productOf(key);
+      change(key, { shown: on, status: product.status === "out" ? "out" : on ? "on" : "off" });
+    }
+  };
+  const view = (key) => { save({ target: key }); };
+  const keyOf = (element) => element.closest("tr").dataset.key;
+
+  /* The list's own handlers know only its seven rows, so this file answers for the whole table. */
+  const takeOver = () => {
+    document.addEventListener("change", (event) => {
+      const element = event.target;
+      if (!(element instanceof Element) || !element.closest("main")) return;
+      if (element.matches("[data-shown]")) {
+        const key = keyOf(element);
+        event.stopImmediatePropagation();
+        publish([key], element.checked);
+        const shownNow = element.checked;
+        drawRows();
+        $(`tr[data-key="${key}"] [data-shown]`)?.focus();
+        say(shownNow ? "يظهر في المتجر." : "مخفي عن المتجر.", shownNow ? "Shown in the store." : "Hidden from the store.");
+      } else if (element.matches("#all")) {
+        event.stopImmediatePropagation();
+        for (const row of $$("main [data-rows] > tr")) $("[data-one]", row).checked = element.checked && !row.hidden && row.style.display !== "none";
+        paginate();
+      } else if (element.matches("[data-one]")) {
+        event.stopImmediatePropagation();
+        paginate();
+      }
+    }, true);
+    for (const type of ["input", "change"]) document.addEventListener(type, (event) => {
+      if (!(event.target instanceof Element) || !event.target.closest(".filters")) return;
+      paging.page = 1;
+      for (const box of $$("main [data-rows] [data-one]")) box.checked = false;
+      $("#all").checked = false;
+      setTimeout(paginate, 0);
+    });
+  };
+
+  rule("V056", "tr[data-key] button[data-view]", { to: "V054", run: (button) => view(keyOf(button)) });
+  rule("V056", "tr[data-key] button[data-act=edit]", { to: "V057", run: (button) => startEdit(keyOf(button)) });
+  rule("V056", "tr[data-key] button[data-act=more]", { see: "#d-menu", run: (button) => {
+    const key = keyOf(button);
+    const product = productOf(key);
+    menu(button, [
+      [t("عرض التفاصيل", "View details"), () => { view(key); demo.go("V054"); }],
+      [t("تعديل", "Edit"), () => { startEdit(key); demo.go("V057"); }],
+      [t("نسخ المنتج", "Duplicate"), () => {
+        const copy = { ...product, key: `n${Date.now()}`, sku: `${product.sku}-2`, name: [`${product.name[0]} (نسخة)`, `${product.name[1]} (copy)`], status: "off", shown: false };
+        setStore({ added: [copy, ...store().added] });
+        paging.page = 1;
+        drawRows();
+        say("أُنشئت نسخة غير منشورة.", "An unpublished copy was made.");
+      }],
+      [product.shown ? t("إخفاء", "Hide") : t("نشر", "Publish"), () => { publish([key], !product.shown); drawRows(); $(`tr[data-key="${key}"] [data-act=more]`)?.focus(); }],
+      [t("حذف", "Delete"), () => askDelete(t("حذف هذا المنتج؟", "Delete this product?"), () => {
+        removeProducts([key]);
+        drawRows();
+        say("حُذف المنتج من هذا العرض التجريبي.", "Product deleted in this demo.");
+        setTimeout(() => $("a.btn.main")?.focus(), 0);
+      }, button)],
+    ]);
+  } });
+  rule("V056", "[data-bulk]", { see: "#souqak-d-say, dialog.d-box[open]", run: (button) => {
+    const keys = $$("main [data-rows] [data-one]:checked").map(keyOf);
+    if (!keys.length) { say("اختر منتجًا واحدًا على الأقل أولًا.", "Select at least one product first."); return; }
+    if (button.dataset.bulk === "del") {
+      askDelete(t(`حذف ${keys.length} منتجات؟`, `Delete ${keys.length} products?`), () => {
+        removeProducts(keys);
+        $("#all").checked = false;
+        drawRows();
+        say(`حُذف من هذا العرض: ${keys.length}`, `Deleted in this demo: ${keys.length}`);
+      }, button);
+      return;
+    }
+    const on = button.dataset.bulk === "on";
+    publish(keys, on);
+    $("#all").checked = false;
+    drawRows();
+    say(on ? `نُشر: ${keys.length}` : `أُخفي: ${keys.length}`, on ? `Published: ${keys.length}` : `Hidden: ${keys.length}`);
+  } });
+  rule("V056", ".pager button[data-page]:not([aria-current]):not(:disabled)", { see: ".pager [aria-current]", run: (button) => {
+    paging.page = Number(button.dataset.page);
+    paginate();
+    $(".pager [aria-current]")?.focus();
+  } });
+  rule("V056", "a.btn.main", { to: "V057", run: () => { save({ draft: null }); } });
+  onEnter("V056", () => {
+    readRows();
+    for (const element of $$("#row-note, #pager-note")) element.hidden = true;
+    const size = $(".pager select");
+    if (size) {
+      size.disabled = false;
+      size.removeAttribute("aria-describedby");
+      size.replaceChildren(new Option("10", "10"), new Option("20", "20"));
+      size.addEventListener("change", () => { paging.size = Number(size.value); paging.page = 1; paginate(); });
+    }
+    takeOver();
+    drawRows();
+  });
+
+  /* Product drawer. It shows the product that was chosen. */
+  rule("V054", ".drawer-x", { to: "V056" });
+  rule("V054", ".drawer [data-del]", { to: "V055", run: () => { save({ target: read().target ?? "847392" }); } });
+  rule("V054", ".drawer footer button.main, .drawer button.pen", { to: "V057", run: () => startEdit(read().target ?? "847392") });
+  onEnter("V054", () => {
+    readRows();
+    const key = read().target ?? "847392";
+    const product = productOf(key);
+    for (const element of $$("#top-note, #foot-note, #row-note, #pager-note")) element.hidden = true;
+    drawRows();
+    /* The drawing shows its own values for the first product until it is changed. */
+    if (!product || (key === "847392" && !store().edits[key])) return;
+    const drawer = $(".drawer");
+    if (!drawer) return;
+    $("h3", drawer).textContent = productName(product);
+    $(".sku", drawer).textContent = `SKU: ${product.sku}`;
+    const badge = $(".p-top .badge", drawer);
+    badge.className = `badge badge-${product.status}`;
+    badge.textContent = pick(P_STATUS[product.status]);
+    const facts = $$(".facts-2 dd", drawer);
+    facts[0].textContent = t(`${product.price} ر.س`, `${product.price} SAR`);
+    facts[1].textContent = product.stock;
+    facts[2].textContent = pick(CATS[product.cat - 1]);
+    const code = $("header p bdi", drawer);
+    if (code) code.textContent = `#${key}`;
   });
 
   rule("V055", "button.keep", { to: "V056" });
   rule("V055", "button.remove", { to: "V056", run: () => {
-    demo.save(demo.read().view === "new" ? { product: null, view: null } : { deleted: true });
+    removeProducts([read().target ?? "847392"]);
+    save({ target: null });
     flash("حُذف المنتج من هذا العرض التجريبي.", "Product deleted in this demo.");
   } });
-  onEnter("V055", () => note("#review-note", "بيانات تجريبية.", "Sample data."));
+  onEnter("V055", () => {
+    note("#review-note", "بيانات تجريبية.", "Sample data.");
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") demo.go("V056"); }, true);
+  });
 
-  /* Add a product: V057 basics, V058 images, V061 price and options, V059 shipping, V060 published. */
+  /* Add or edit a product: V057 basics, V058 images, V061 price and options, V059 shipping, V060 published. */
   const nameField = "main .fields input[type=text]";
   const categoryField = "main .field-pair label:nth-child(2) select";
-  const steps = { V057: "#notice", V058: "#offline-reason", V061: "#options-notice, .offline-notice", V059: "#fixture-notice" };
-  const draftSteps = (frame) => {
-    note(steps[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
-    /* The preview card shows the name the person typed. */
-    const typed = demo.read().draft?.name;
-    if (typed && frame !== "V058") swap(t("ساعة بسوار جلدي", "Leather strap watch"), typed, $("main aside") ?? document.createElement("div"));
+  const draft = () => read().draft ?? {};
+  const setDraft = (patch) => save({ draft: { ...draft(), ...patch } });
+  const keep = (status) => {
+    const d = draft();
+    const name = d.name || t("منتج جديد", "New product");
+    const patch = { price: d.price || 135, stock: d.stock || "20", cat: d.cat || 2, status, shown: status === "on" };
+    const state = store();
+    let key = d.key;
+    if (key) {
+      const before = productOf(key);
+      change(key, { ...patch, name: before && pick(before.name) === name ? before.name : [name, name] });
+    } else {
+      key = `n${Date.now()}`;
+      setStore({ added: [{ key, sku: `DEMO-${301 + state.added.length}`, name: [name, name], ...patch }, ...state.added] });
+    }
+    save({ target: key, draft: null });
+    if (status === "off") flash("حُفظت المسودة في هذا العرض التجريبي.", "Draft saved in this demo.");
   };
+  /* Arabic pages write Arabic digits. */
+  const digits = (text) => String(text).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776).replace("٫", ".").replace(/[٬,]/g, "");
+  const number = (text) => parseFloat(digits(text));
+  const priceInputs = () => $$('main section input[type=text]');
+  const readPrice = () => {
+    const all = priceInputs();
+    if (all.length < 4) return;
+    setDraft({ price: number(all[0].value) || 135, stock: String(Math.trunc(number(all[3].value)) || 0).padStart(2, "0") });
+  };
+  const notices = { V057: "#notice", V058: "#offline-reason", V061: "#options-notice, .offline-notice", V059: "#fixture-notice" };
+  const draftSteps = (frame) => {
+    note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
+    const d = draft();
+    /* The preview card shows the name the person typed. */
+    if (d.name && frame !== "V058") swap(t("ساعة بسوار جلدي", "Leather strap watch"), d.name, $("main aside") ?? document.createElement("div"));
+    if (d.key) {
+      const heading = $("main h1");
+      if (heading) heading.textContent = t("تعديل المنتج", "Edit product");
+    }
+  };
+  for (const frame of ["V057", "V058", "V061", "V059"]) {
+    rule(frame, "main button", { text: [/^(أضف إلى السلة|Add to cart)/], see: ".d-cart", run: (button) => {
+      let line = $(".d-cart");
+      if (!line) {
+        line = make("p", null, null, { margin: "8px 0 0" });
+        line.className = "d-cart";
+        line.setAttribute("role", "status");
+        line.dataset.count = "0";
+        button.after(line);
+      }
+      line.dataset.count = Number(line.dataset.count) + 1;
+      line.textContent = t(`في سلة المعاينة: ${line.dataset.count} (لا يُطلب شيء)`, `In the preview basket: ${line.dataset.count} (nothing is ordered)`);
+    } });
+  }
   const saveDraft = both("حفظ كمسودة", "Save as draft");
-  for (const frame of ["V058", "V061", "V059"]) rule(frame, "main button", { text: saveDraft, to: "V056", run: () => { keep("off"); } });
+  for (const frame of ["V058", "V061", "V059"]) rule(frame, "main button", { text: saveDraft, to: "V056", run: () => {
+    if (frame === "V061") readPrice();
+    keep("off");
+  } });
 
+  const basics = () => {
+    if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
+    const category = valueOf(categoryField);
+    setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf("main .field-pair select"),
+      category, cat: category === "watches" ? 2 : Number(category.slice(1)) || draft().cat });
+    return true;
+  };
   rule("V057", "main button", { text: both("التالي", "Next"), to: "V058",
     setup: [fill(nameField, "Sample watch"), fill(categoryField, "watches")],
-    run: () => {
-      if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
-      if (!need(categoryField, "اختر التصنيف أولًا.", "Choose a category first.")) return false;
-      demo.save({ draft: { name: value(nameField).slice(0, 60), category: value(categoryField) } });
-    },
+    run: () => (need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.") && need(categoryField, "اختر التصنيف أولًا.", "Choose a category first.")) && basics(),
   });
-  rule("V057", "main button", { text: saveDraft, to: "V056",
-    setup: [fill(nameField, "Sample watch")],
-    run: () => {
-      if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
-      demo.save({ draft: { name: value(nameField).slice(0, 60) } });
-      keep("off");
-    },
-  });
+  rule("V057", "main button", { text: saveDraft, to: "V056", setup: [fill(nameField, "Sample watch")], run: () => {
+    if (!basics()) return false;
+    keep("off");
+  } });
   rule("V057", "main button", { text: both("إضافة مواصفة", "Add specification"), see: ".souqak-d-spec",
     setup: [fill("main select[data-label=color]", "black")],
     run: () => {
-      const select = $("main select[data-label=color]");
-      if (!select.value) { say("اختر اللون أولًا.", "Choose a colour first."); select.focus(); return; }
-      const line = document.createElement("p");
+      const color = $("main select[data-label=color]");
+      if (!color.value) { say("اختر اللون أولًا.", "Choose a colour first."); color.focus(); return; }
+      const line = make("p");
       line.className = "souqak-d-spec";
-      line.textContent = `${t("اللون", "Color")}: ${select.selectedOptions[0].textContent}`;
-      if (!$$(".souqak-d-spec").some((item) => item.textContent === line.textContent)) select.closest("section").append(line);
+      line.textContent = `${t("اللون", "Color")}: ${color.selectedOptions[0].textContent}`;
+      if (!$$(".souqak-d-spec").some((item) => item.textContent === line.textContent)) color.closest("section").append(line);
     },
   });
   onEnter("V057", () => {
+    const category = $(categoryField);
+    if (category) CATS.forEach((cat, i) => category.add(new Option(pick(cat), `c${i + 1}`)));
     draftSteps("V057");
-    const draft = demo.read().draft;
-    if (!draft) return;
-    if ($(nameField)) $(nameField).value = draft.name;
-    if (draft.category && $(categoryField)) $(categoryField).value = draft.category;
+    const d = draft();
+    if ($(nameField) && d.name) $(nameField).value = d.name;
+    if ($("main textarea") && d.title) $("main textarea").value = d.title;
+    if ($("main .field-pair select") && d.brand) $("main .field-pair select").value = d.brand;
+    if (category && (d.category || d.cat)) category.value = d.category || `c${d.cat}`;
+    /* The preview follows the name while it is typed. */
+    const title = $$("main aside *").find((element) => element.childElementCount === 0 && element.textContent === t("ساعة بسوار جلدي", "Leather strap watch"))
+      ?? $$("main aside *").find((element) => element.childElementCount === 0 && element.textContent === d.name);
+    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || t("ساعة بسوار جلدي", "Leather strap watch"); });
   });
 
   rule("V058", "main button", { text: both("التالي", "Next"), to: "V061" });
   rule("V058", "main button", { text: both("العودة", "Back"), to: "V057" });
   rule("V058", "button.remove", { see: "main", run: (button) => { button.closest("li").remove(); } });
+  rule("V058", "main button", { text: [/انقر للتصفح/, /click to browse/, /إضافة صورة/, /Add image/], see: ".d-files li", run: (button) => uploads(button, true, "sample-picture.png", "240 KB") });
   onEnter("V058", () => draftSteps("V058"));
 
-  rule("V061", "main button", { text: both("التالي", "Next"), to: "V059" });
-  rule("V061", "main button", { text: both("العودة", "Back"), to: "V058" });
-  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create an option"), to: "V062" });
+  rule("V061", "main button", { text: both("التالي", "Next"), to: "V059", run: () => {
+    const first = priceInputs()[0];
+    if (first && !(number(first.value) > 0)) { say("اكتب سعر البيع أولًا.", "Enter the sale price first."); first.focus(); return false; }
+    readPrice();
+  } });
+  rule("V061", "main button", { text: both("العودة", "Back"), to: "V058", run: () => { readPrice(); } });
+  rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create an option"), to: "V062", run: () => { readPrice(); } });
   rule("V061", "button.option-remove", { see: "main", run: (button) => { button.closest("tr").remove(); } });
   onEnter("V061", () => {
+    editable();
     draftSteps("V061");
+    const d = draft();
+    const all = priceInputs();
+    if (all.length > 3) {
+      if (d.price) all[0].value = t(`${d.price} ر.س`, `${d.price}.00 SAR`);
+      if (d.stock) all[3].value = String(Number(d.stock));
+    }
+    const toggle = $("main input[role=switch]");
+    toggle?.addEventListener("change", () => {
+      for (let part = toggle.parentElement.nextElementSibling; part; part = part.nextElementSibling) part.hidden = !toggle.checked;
+    });
     const first = $("main tbody tr");
     if (!first) return;
-    for (const [index, option] of (demo.read().options ?? []).entries()) {
+    for (const [index, option] of (read().options ?? []).entries()) {
       const row = first.cloneNode(true);
       const cells = row.querySelectorAll("th, td");
       cells[0].textContent = option;
@@ -509,14 +1691,10 @@
   rule("V062", "button.cancel", { to: "V061" });
   rule("V062", "button.add", { see: "ul.values li:nth-child(3)", setup: [fill("#value", "Silk")], run: () => {
     if (!need("#value", "اكتب قيمة أولًا.", "Enter a value first.")) return;
-    const item = document.createElement("li");
-    const text = document.createElement("span");
-    const remove = document.createElement("button");
-    text.textContent = value("#value").slice(0, 30);
-    remove.type = "button";
-    remove.textContent = "×";
+    const item = make("li");
+    const text = make("span", valueOf("#value").slice(0, 30), item);
+    const remove = make("button", "×", item);
     remove.setAttribute("aria-label", `${t("إزالة", "Remove")} ${text.textContent}`);
-    item.append(text, remove);
     $("ul.values").append(item);
     $("#value").value = "";
   } });
@@ -527,7 +1705,7 @@
       if (!need("#attribute", "اكتب اسم السمة أولًا.", "Enter the attribute name first.")) return false;
       const options = $$("ul.values li span").map((item) => item.textContent);
       if (!options.length) { say("أضف قيمة واحدة على الأقل.", "Add at least one value."); return false; }
-      demo.save({ options: options.slice(0, 6) });
+      save({ options: options.slice(0, 6) });
       flash("أُنشئت الخيارات في هذا العرض التجريبي.", "Options created in this demo.");
     },
   });
@@ -537,8 +1715,8 @@
   });
 
   rule("V060", ".publish-success-close button", { to: "V056" });
-  rule("V060", "main button", { text: both("عرض المنتج", "View product"), to: "V054", run: () => { demo.save({ view: "new" }); } });
-  rule("V060", "main button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { demo.save({ draft: null }); } });
+  rule("V060", "main button", { text: both("عرض المنتج", "View product"), to: "V054" });
+  rule("V060", "main button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { save({ draft: null }); } });
   onEnter("V060", () => note("#success-notice", "عرض تجريبي ببيانات نموذجية.", "Demo with sample data."));
 
   demo.routes({ rules, open, enter });

@@ -63,6 +63,10 @@ const policy = (text) =>
     const img = rules.findIndex((rule) => rule.startsWith("img-src "));
     if (img < 0) rules.push("img-src 'self'");
     else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
+    // A page may also name its own list for script and style tags; that list wins over the general one.
+    rules.forEach((rule, at) => {
+      if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
+    });
     return `${start}${rules.join("; ")}"`;
   });
 const tags = `<link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
