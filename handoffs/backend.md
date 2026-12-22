@@ -152,6 +152,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
+0. **In progress since 02:21:** `da2d7cb7` in the backend-base worktree joins piece 2 `f1da1a42` (F1 and F2; read, no objection; I corrected `confirm` in `tests/fixtures/test-people.mjs`). `check.sh` running, logs in `D:/Souqak-Setup/backend/join-logs`. Not pushed. When all eight parts pass and the scan is clean: push, tell piece 2 and Frontend, and send the Head the question on codes and passwords.
 1. Next join: the basket of piece 1, what 2 reports, and the wholesale solution of piece 4 together with the supplier pictures of piece 7. Start nobody else.
 2. The next place after the release follows the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
