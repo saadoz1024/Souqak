@@ -22,8 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- Joined, check state in "Next steps" 1: `63a598e9` = `98b141a2` + JIT off in `lib/server/db.ts` + piece 14's findings (`c4f5a623`, read, no objection).
-- **Pushed: `98b141a2`**, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
+- **Pushed: `63a598e9`**, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
+- Before it `98b141a2`, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
 - Before it `18619e7e`, all eight check parts passed on that exact version (802 passed, 1 skipped). New: group 2 of piece 1 (`fea320e4`). Piece 1 is told.
 - Before it `627e6cbc`, all eight check parts passed on that exact version (796 passed, 1 skipped). New: main with 174, and `tests/two-at-once-native.mjs`.
 - Before it `e63cc99f`, all eight check parts passed on that exact version (794 passed, 1 skipped), scan clean. New: pieces 4 and 7 complete (`03da7680`, `ea139ace`): supplier products, their pictures, Souqak's approval as a switch that is OFF, changed pictures wait again. Told: 1, 2, 4, 7, Frontend.
@@ -159,8 +159,8 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. **`63a598e9`:** log `join-logs/jit-and-14`. When all eight parts passed on exactly that commit and it is not pushed yet: push it to `backend/base`. Then tell 14 (joined; go on with step 2; its comment "Also the id of the store" now stands above `sent_steps`, move it) and Frontend: staff changes need `version`; the list of applications needs `after` and `afterAt`; new code `last` (409) and `unconfirmed`; staff who only read get a number of documents, not their names.
-2. **Draft pull request 176** (`backend/two-at-once` `5ed60f84`, same files as `63a598e9`, the temporary measurement is reverted): read `database-native`. The 25 rounds must now take about a second, not 28, and the case "keeps its limits" in `tests/app-database-native.mjs` must show JIT off. Proven before: both timing cases pass, 25 rounds gave 25 orders; JIT cost 380 ms for a review (4 without) and 273 ms for an order (8 without).
+1. **Tell 14 and Frontend about `63a598e9`** (pushed, nobody is told yet). 14: joined, go on with step 2; its comment "Also the id of the store" now stands above `sent_steps`, move it. Frontend: staff changes need `version`; the list of applications needs `after` and `afterAt`; new code `last` (409) and `unconfirmed`; staff who only read get a number of documents, not their names.
+2. **Draft pull request 176** (`backend/two-at-once` `5ed60f84`, same files as `63a598e9`): all four checks green. Stays open only for the native suite of piece 9, then close it.
 3. **Piece 9:** `e042c766` (findings and profile) is read, no objection, but NOT to be joined: it breaks `tests/orders.mjs` (an argument of `add_address` is gone). Its next commit follows and also corrects `tests/two-at-once-native.mjs`. F9 was already solved by `2026-12-24-sign-in-tidy.sql`: tell it. After the join run `tests/people-lists-native.mjs` through 176, then close 176.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
