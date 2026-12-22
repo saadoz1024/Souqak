@@ -6,7 +6,7 @@ import http from "node:http";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
-import { forReviewers, shownTexts } from "./notes.mjs";
+import { aboutDemo, forReviewers, shownTexts } from "./notes.mjs";
 
 const [folder, ...flags] = process.argv.slice(2);
 const flag = (name, fallback) => flags.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
@@ -42,8 +42,8 @@ const openFrame = async (page, frame, lang) => {
   await ready(page);
 };
 
-const noNotes = async (page) => {
-  const note = (await page.evaluate(shownTexts)).find(forReviewers);
+const noNotes = async (page, opening) => {
+  const note = (await page.evaluate(shownTexts)).find((text) => forReviewers(text) || (opening && aboutDemo(text)));
   if (note) throw Error(`a note for reviewers shows: ${note.replace(/\s+/g, " ").trim().slice(0, 120)}`);
 };
 
@@ -77,7 +77,7 @@ async function one({ width, lang, frame }) {
     const shown = await page.evaluate(() => ({ frame: window.SouqakDemo.frame, lang: window.SouqakDemo.lang }));
     if (shown.frame !== frame || shown.lang !== lang) results.push({ at, ok: false, why: `opened as ${shown.frame} ${shown.lang}` });
     if (errors.length) results.push({ at, ok: false, why: `error on opening: ${errors[0]}` });
-    await noNotes(page).catch((error) => results.push({ at, ok: false, why: error.message }));
+    await noNotes(page, true).catch((error) => results.push({ at, ok: false, why: error.message }));
     if (flag("inventory", "")) {
       inventory[`${frame} ${lang} ${width}`] = await page.evaluate(() =>
         [...document.querySelectorAll("a[href],button,summary,[role=button],[role=tab],[role=menuitem],input[type=submit]")]

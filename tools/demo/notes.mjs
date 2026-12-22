@@ -15,21 +15,50 @@ const FINE = [
   /^offline store$/i,
   /^A fictional watch with a simple dial/,
   /^in review$|\bin review( \d+)?$/i,
+  // V037: a carrier that is switched off.
+  /^غير مفعل$/,
 ];
+// The demo's own words about itself, which belong in the guide and on the start pages only.
+const OWN = /بيانات تجريبية|عرض تجريبي|لا يرسل أي شيء|\((مثال|تجريبية?|sample|example)\)|sample (data|details)\b|\b(this|the) demo\b|^demo[:.] |^demo with|nothing is sent/i;
 const plain = (text) => text.replace(/[\u064B-\u0652\u0640]/g, "").replace(/\s+/g, " ").trim();
 
 export const forReviewers = (text) => WORDS.test(plain(text)) && !FINE.some((item) => item.test(plain(text)));
 
+/** What the demo says about itself when a page opens. An answer to a click may say it. */
+export const aboutDemo = (text) => OWN.test(plain(text));
+
+// Words that only say "this is made up" inside a sentence that stays. build.mjs takes them out of pages, scripts and route
+// files alike, so that a rule still finds its label.
+export const TAGGED = [
+  ["عرض جميع النتائج التجريبية", "عرض جميع النتائج"], ["Showing all sample results", "Showing all results"],
+  ["شراكة تجريبية", "شراكة"], ["a sample partnership", "a partnership"],
+  ["مثال: التحويل خلال 2 - 4 أيام عمل", "سيتم تحويل المبلغ خلال 1 - 3 أيام عمل"],
+  ["Example: transfer within 2 - 4 business days", "The amount is transferred within 1 - 3 business days"],
+  // S006: the page's own sentence again.
+  ["حُفظ العرض في قائمة عروضك التجريبية. لم يُرسل أي شيء إلى تاجر حقيقي.", "تم إرسال العرض للتاجر وسيقوم بمراجعته والرد عليك قريباً"],
+  ["هذا تأكيد تجريبي. لم يُرسل أي شيء.", "تم إرسال العرض للتاجر وسيقوم بمراجعته والرد عليك قريباً"],
+  ["The quote is saved in your sample quotes list. Nothing was sent to a real trader.", "The quote was sent to the trader, who will review it and reply soon"],
+  ["This is a sample confirmation. Nothing was sent.", "The quote was sent to the trader, who will review it and reply soon"],
+];
+export const withoutTags = (text) =>
+  TAGGED.reduce((all, [before, after]) => all.replaceAll(before, after), text).replace(/ \((مثال|تجريبية?|sample|example)\)(?=["'`<])/g, "");
+
 /** Every text that shows on a page. Runs in the browser. */
 export const shownTexts = () => {
   const found = new Set();
+  const shown = (element) => {
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const box = element.getBoundingClientRect();
+    return box.width > 2 && box.height > 2 && box.right > 0 && box.bottom + scrollY > 0;
+  };
+  /* Without the parts that only a screen reader gets. */
+  const words = (element) => [...element.childNodes].map((node) =>
+    node.nodeType === Node.TEXT_NODE ? node.data : node.nodeType === Node.ELEMENT_NODE && shown(node) ? words(node) : "").join("");
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
     const element = texts.currentNode.parentElement;
     if (!texts.currentNode.data.trim() || element.matches("script,style,noscript,option")) continue;
-    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-    const box = element.getBoundingClientRect();
-    if (box.width > 2 && box.height > 2 && box.right > 0 && box.bottom + scrollY > 0) found.add(element.textContent.slice(0, 300));
+    if (shown(element)) found.add(words(element).slice(0, 300));
   }
   return [...found];
 };

@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chrome } from "./chrome.mjs";
+import { withoutTags } from "./notes.mjs";
 import { words } from "./words.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -128,7 +129,7 @@ for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true }
   const before = readFileSync(source, "utf8").replaceAll("\r\n", "\n");
   const place = name.replaceAll(sep, "/");
   const page = item.name.endsWith(".html") ? chrome(before, place, gallery) : before;
-  let text = item.name.endsWith(".css") ? page : words(page, place);
+  let text = item.name.endsWith(".css") ? page : withoutTags(words(page, place));
   text = text.replaceAll("/review-gallery/", base);
   if (item.name.endsWith(".html")) {
     for (const tag of ["script", "style"]) {
@@ -168,7 +169,7 @@ writeFileSync(
   [
     `window.SOUQAK_DEMO_FRAMES = ${JSON.stringify(frames)};`,
     readFileSync(join(here, "flow.js"), "utf8"),
-    ...routes.map((name) => words(readFileSync(join(here, "routes", name), "utf8"), `routes/${name}`)),
+    ...routes.map((name) => withoutTags(words(readFileSync(join(here, "routes", name), "utf8"), `routes/${name}`))),
     "window.SouqakDemo.start();",
     `window.SOUQAK_ART = ${JSON.stringify({ base, files: artFiles, frames: artFrames })};`,
     readFileSync(join(here, "art.js"), "utf8"),

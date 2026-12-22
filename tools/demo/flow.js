@@ -184,7 +184,7 @@
       const close = line("button", t("إغلاق", "Close"), head);
       close.type = "button";
       close.addEventListener("click", () => dialog.close());
-      line("p", t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."), dialog);
+      line("p", t("بيانات تجريبية فقط، ولا يُرسل أي شيء. لا تكتب كلمة مرور حقيقية ولا رقم بطاقة حقيقيًا.", "Sample data only. Nothing is sent. Do not type a real password or card number."), dialog);
       const again = line("button", t("ابدأ من جديد", "Start again"), dialog);
       again.type = "button";
       again.addEventListener("click", () => {
@@ -295,7 +295,16 @@
     /\S (unavailable|not available)$/i,
     /\b(is|are) off:/i,
     /\b(fictional|made-up) data\b|\bare fictional\b|^fictional company$/i,
+    /* The demo's own words about itself. They stand once, in the guide and on the start pages, not on every screen. */
+    /^(عرض|مثال|نص|نسبة) تجريبية?( ببيانات|[:،])/,
+    /^(عرض |استخدم )?ب?بيانات تجريبية([.:،]|$)|[.:] بيانات تجريبية\.?$/,
+    /^منحنى توضيحي|^عروض العينة |مثالان فقط|^لا تدخل أي أرقام بطاقات|^في هذا العرض لا |^إجراءات تجريبية\.$|^منتجات تجريبية من متجر /,
+    /^(demo|sample (only|text|share))[:.] |^demo with sample data|^this demo (sends|transfers) /i,
+    /\bsample (data|details)([.:]|$)/i,
+    /^illustrative trend|^sample quotes are |\bare only samples\b|^no card numbers are |^sample actions\.$|^sample products from /i,
   ];
+  /* The short message with which a route file answers a click. It is never hidden. */
+  const REPLY = '[role=status][style*="fixed"]';
   const isNote = (text) => {
     const plain = text.replace(/[\u064B-\u0652\u0640]/g, "").replace(/\s+/g, " ").trim();
     return NOTES.some((pattern) => pattern.test(plain));
@@ -310,13 +319,16 @@
     while (texts.nextNode()) if (texts.currentNode.data.trim()) holders.add(texts.currentNode.parentElement);
     /* From the inside out, so that a button keeps its own words when only the note inside it goes. */
     for (const element of [...holders].reverse()) {
-      if (element.matches(`script,style,noscript,option,${CONTROLS}`) || !isNote(words(element)) || element.querySelector(CONTROLS)) continue;
+      if (element.matches(`script,style,noscript,option,${CONTROLS}`) || !isNote(words(element)) || element.querySelector(CONTROLS) || element.closest(REPLY)) continue;
       notes.add(element);
       /* A box or footer with nothing else in it goes with its note. A table keeps its cells. */
       for (let box = element.parentElement; box !== document.body && !box.matches(`main,dialog,td,th,${CONTROLS}`); box = box.parentElement) {
         if (words(box).trim() || box.querySelector(`img,${CONTROLS}`)) break;
         notes.add(box);
       }
+      /* A table row that is left with its heading only goes too. */
+      const row = element.closest("td")?.parentElement;
+      if (row && !row.querySelector(CONTROLS) && [...row.cells].every((cell) => cell.matches("th") || !words(cell).trim())) notes.add(row);
     }
     for (const old of document.querySelectorAll("[data-demo-note]")) if (!notes.has(old)) old.removeAttribute("data-demo-note");
     for (const element of notes) if (!element.hasAttribute("data-demo-note")) element.setAttribute("data-demo-note", "");

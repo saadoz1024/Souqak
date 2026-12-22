@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { forReviewers } from "../tools/demo/notes.mjs";
+import { forReviewers, TAGGED } from "../tools/demo/notes.mjs";
 
 const gallery = join(import.meta.dirname, "../public/review-gallery");
 const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8"));
@@ -74,6 +74,26 @@ const isNote = (() => {
   return window.SouqakDemo.isNote;
 })();
 
+// Said once, in the guide and on both start pages.
+const SAFETY = [
+  "بيانات تجريبية فقط، ولا يُرسل أي شيء. لا تكتب كلمة مرور حقيقية ولا رقم بطاقة حقيقيًا.",
+  "Sample data only. Nothing is sent. Do not type a real password or card number.",
+];
+test("the safety line stands in the guide and on both start pages", () => {
+  for (const [at, line] of SAFETY.entries()) {
+    assert.ok(read("_flow/flow.js").includes(line), `guide: ${line}`);
+    assert.ok(read(["index.html", "en.html"][at]).includes(`<p>${line}</p>`), `start page: ${line}`);
+  }
+});
+
+test("no built page says inside a sentence that it is a sample", () => {
+  for (const name of files.filter((item) => /\.(html|js)$/.test(item))) {
+    const text = read(name);
+    assert.doesNotMatch(text, / \((مثال|تجريبية?|sample|example)\)["'`<]/, name);
+    for (const [before] of TAGGED) assert.ok(!text.includes(before), `${name}: ${before}`);
+  }
+});
+
 test("the demo hides the gallery's notes for reviewers and nothing else", () => {
   for (const note of [
     "معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.", "Preview: unavailable buttons and links do nothing.",
@@ -81,12 +101,17 @@ test("the demo hides the gallery's notes for reviewers and nothing else", () => 
     "التعديل معطّل: لا توجد خدمة شحن أو صلاحية موصولة.", "Saving is off: local review, no server or permission.",
     "خيارات التخصيص غير متاحة: لم يُعتمد تصميمها بعد.", "Customization options are off: not designed or approved yet.",
     "أزرار المتاجر والتنقل غير متاحة في المعاينة.", "Uploads are unavailable in this preview.", "Download is unavailable here.",
+    "بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent.", "عرض تجريبي ببيانات تجريبية. لا يُرسل أي شيء.", "Demo with sample data. Nothing is sent.",
+    "عرض تجريبي: تبقى التغييرات في هذا المتصفح.", "Demo: changes stay in this browser.", "اختر نوع الحساب. بيانات تجريبية.", "Choose an account type. Sample data.",
+    "عرض ببيانات تجريبية.", "نسبة تجريبية، لا تُنشر.", "Sample share. Nothing is offered.", "عروض العينة بالريال السعودي فقط.", "Sample quotes are in Saudi riyals only.",
+    "لا تُدخل أي أرقام بطاقات في هذا العرض.", "No card numbers are entered in this demo.", "منحنى توضيحي بلا قيم مالية فعلية.", "Illustrative trend with no actual financial values.",
+    "Use sample details. The address stays in this demo until you close the tab.", "نص تجريبي: لا توجد مواصفات مفصلة في هذا العرض.",
   ]) assert.ok(isNote(note), note);
   for (const own of [
     "معاينة", "معاينة المنتج", "معاينة الموقع", "Preview", "Product preview", "Site preview", "المراجعات", "Reviews", "قيد المراجعة", "In review",
     "FaceTime غير متاح في جميع البلدان أو المناطق :", "FaceTime is not available in all countries or regions:", "الدفع عند الاستلام: غير متاح",
-    "الرصيد المتاح", "Available balance", "Offline store", "عميل تجريبي 1", "Sample customer 1", "بيانات تجريبية. لا يُرسل أي شيء.",
-    "Sample data. Nothing is sent.", "Demo: changes stay in this browser.", "Review your transfer settings", "أضف المستندات المطلوبة لإتمام مراجعة طلبك",
+    "الرصيد المتاح", "Available balance", "Offline store", "عميل تجريبي 1", "Sample customer 1", "متجر تجريبي", "Sample store", "عرض السعر", "عروض الأسعار",
+    ...SAFETY, "Review your transfer settings", "أضف المستندات المطلوبة لإتمام مراجعة طلبك",
   ]) assert.ok(!isNote(own), own);
 });
 
