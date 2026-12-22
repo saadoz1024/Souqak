@@ -231,6 +231,22 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     assert.equal((await changeProduct(owner, sold.id, "delete", "3")).code, "bought");
     await assert.rejects(db.query("DELETE FROM souqak.products WHERE id=$1", [sold.id]), /ordered product/);
     assert.equal((await changeProduct(owner, sold.id, "archive", "3")).value.status, "archived");
+
+    const ordered = async id => (await db.query("SELECT souqak.product_is_ordered($1) AS yes", [id])).rows[0].yes;
+    assert.equal(await ordered(sold.id), true, "archiving keeps the order");
+    assert.equal(await ordered((await draft()).id), false, "another product's order does not count");
+    for (const name of ["owner", "other"])
+      await assert.rejects(as(name, "SELECT souqak.product_is_ordered($1)", [sold.id]), /permission denied for function/);
+  });
+
+  await t.test("an abandoned basket does not keep a draft for ever", async () => {
+    const product = await draft();
+    await changeProduct(owner, product.id, "publish", "1");
+    await db.query(`INSERT INTO inventory.basket_stock_holds VALUES
+      ('owner','00000000-0000-4000-8000-000000000002',$1,'shop-a',$2,0,1)`, [product.id, product.slug]);
+    await changeProduct(owner, product.id, "unpublish", "2");
+    const gone = await changeProduct(owner, product.id, "delete", "3");
+    assert.deepEqual([gone.ok, gone.value], [true, null]);
   });
 
   await t.test("wrong input names each field and saves nothing", async () => {
