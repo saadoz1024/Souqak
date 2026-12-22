@@ -6,7 +6,7 @@ import {
 
 const permission = "shopper.address.own";
 
-/** Most addresses one person can keep. A setting that Saad has not decided yet. */
+/** Most addresses one person can keep. The database holds the limit, in souqak.add_address. */
 export const addressLimit = 20;
 
 export const regions = [
@@ -86,8 +86,8 @@ export async function addAddress({ accountId, query }: Shopper, key: unknown, in
   const checked = validateAddress(input);
   if ("errors" in checked) return invalid(checked.errors);
   if (!shopperPermits(accountId, permission)) return refuse("denied");
-  return call(query, "SELECT souqak.add_address($1::uuid,$2::jsonb,$3::boolean,$4::integer) AS answer",
-    [key, JSON.stringify(checked.fields), checked.isDefault ?? false, addressLimit], book);
+  return call(query, "SELECT souqak.add_address($1::uuid,$2::jsonb,$3::boolean) AS answer",
+    [key, JSON.stringify(checked.fields), checked.isDefault ?? false], book);
 }
 
 /** Edit, make default or delete. `revision` is the version the person was looking at. The default moves

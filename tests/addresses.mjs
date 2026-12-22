@@ -44,27 +44,31 @@ test("address book", async t => {
     await clear();
   });
 
-  await t.test("there is one default, and moving it raises the version of both addresses", async () => {
+  await t.test("there is one default, and moving it changes no version", async () => {
     const first = await add();
     const second = await add({ ...office, isDefault: true });
-    assert.deepEqual((await book()).map(x => [x.id, x.revision, x.isDefault]), [[second.id, "1", true], [first.id, "2", false]]);
+    assert.deepEqual((await book()).map(x => [x.id, x.revision, x.isDefault]), [[second.id, "1", true], [first.id, "1", false]]);
     const [, old] = await book();
     const moved = await change(old, "default");
     assert.deepEqual(moved.value.addresses.map(x => [x.id, x.revision, x.isDefault]),
-      [[first.id, "3", true], [second.id, "2", false]]);
+      [[first.id, "1", true], [second.id, "1", false]]);
     const again = await change(moved.value.addresses[0], "default");
-    assert.equal(again.value.addresses[0].revision, "3", "already the default");
+    assert.equal(again.value.addresses[0].revision, "1", "already the default");
     // The switch cannot leave a book without a default. Leaving it out changes nothing.
     assert.deepEqual(await change(again.value.addresses[0], "edit", { ...home, isDefault: false }),
       { ok: false, code: "invalid", errors: { isDefault: "choose_another" } });
     const edited = await change(again.value.addresses[1], "edit", { ...office, isDefault: true });
     assert.deepEqual(edited.value.addresses.map(x => [x.id, x.revision, x.isDefault]),
-      [[second.id, "3", true], [first.id, "4", false]]);
+      [[second.id, "1", true], [first.id, "1", false]]);
+    // With a new word in it, the version of the edited address rises, and only that one.
+    const worded = await change(edited.value.addresses[1], "edit", { ...home, city: "Abha", isDefault: true });
+    assert.deepEqual(worded.value.addresses.map(x => [x.id, x.revision, x.isDefault]),
+      [[first.id, "2", true], [second.id, "1", false]]);
     await assert.rejects(admin("UPDATE souqak.shopper_addresses SET is_default=true"), { code: "23505" });
     await clear();
   });
 
-  await t.test("a double click adds one address, and a late repeat brings nothing back", async () => {
+  await t.test("the same key adds one address, and a late repeat brings nothing back", async () => {
     const key = randomUUID();
     const clicks = await Promise.all([addAddress(a, key, home), addAddress(a, key, home)]);
     assert.deepEqual(clicks[0], clicks[1]);
@@ -99,7 +103,7 @@ test("address book", async t => {
     const [first, second, third] = [await add(), await add(office), await add()];
     const left = await change(first, "delete");
     assert.deepEqual(left.value.addresses.map(x => [x.id, x.revision, x.isDefault]),
-      [[third.id, "2", true], [second.id, "1", false]]);
+      [[third.id, "1", true], [second.id, "1", false]]);
     assert.deepEqual((await change(second, "delete")).value.addresses.map(x => x.isDefault), [true]);
     assert.deepEqual((await change((await book())[0], "delete")).value.addresses, []);
   });
@@ -161,12 +165,18 @@ test("address book", async t => {
     await clear();
   });
 
-  await t.test("a full book refuses one more, also when two arrive together", async () => {
+  await t.test("a full book refuses one more, and the database holds the limit", async () => {
     for (let count = 1; count < addressLimit; count++) await add();
     const both = await Promise.all([addAddress(a, randomUUID(), home), addAddress(a, randomUUID(), home)]);
     assert.deepEqual(both.map(answer => answer.code ?? "added"), ["added", "full"]);
     assert.equal((await book()).length, addressLimit);
     assert.equal((await defaults()).length, 1);
+    // No caller can raise the limit or switch it off.
+    for (const most of [null, 1000]) {
+      const { rows } = await a.query("SELECT souqak.add_address($1,$2,false,$3) AS answer",
+        [randomUUID(), JSON.stringify(saved), most]);
+      assert.equal(rows[0].answer.outcome, "full", String(most));
+    }
     await clear();
   });
 
@@ -184,6 +194,10 @@ test("address book", async t => {
       await query("INSERT INTO souqak.fake_orders VALUES ($1::jsonb)", [JSON.stringify(delivery.value)]);
       return delivery;
     });
+    // A change of the default in another tab leaves the order of this one as it is.
+    assert.ok((await change(bill, "default")).ok);
+    assert.ok((await copyDelivery(a, choice)).ok);
+    assert.ok((await change((await book())[0], "default")).ok);
     const expected = { method: "shipping", speed: "same-day", address: saved,
       billing: { ...saved, buildingType: "office", building: null, district: null, city: "Jeddah", region: "makkah" } };
     assert.deepEqual((await order()).value, expected);
@@ -215,7 +229,7 @@ test("address book", async t => {
     // Past the server's checks the table still refuses, after the old default was already taken away.
     for (const wrong of [{ region: "atlantis" }, { phone: "0500000000" }, { postalCode: "123" }, { city: " " }, { country: "US" }]) {
       const fields = JSON.stringify({ ...saved, ...wrong });
-      await assert.rejects(a.query("SELECT souqak.add_address($1,$2,true,20)", [randomUUID(), fields]), { code: "23514" });
+      await assert.rejects(a.query("SELECT souqak.add_address($1,$2,true)", [randomUUID(), fields]), { code: "23514" });
       await assert.rejects(a.query("SELECT souqak.change_address($1,1,'edit',$2,null)", [mine.id, fields]), { code: "23514" });
     }
     await assert.rejects(a.transaction(async query => {
