@@ -1,0 +1,1141 @@
+<!doctype html>
+<!-- Artwork waiting for the owner, shown as flat grey boxes: header and footer logos, profile picture, product photos and
+     thumbnails, payment brand logos, shop cover and logo, buyer photos, similar-product photos, six network logos.
+     Frames: w022 About, w024 Reviews, w025 Warnings, w027 picture viewer, w029 saved message, w030 share box. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-30imM3DsvD+MAdNXwLOl0Sh1Rrxs+avz4ZPEhPgMIXE='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>سوقك | تفاصيل المنتج</title>
+<style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+/* shared:product start */
+:root {
+  --line: #e9ebf0; --soft: #f1f3f7; --muted: #686e7d; --ink: #0c0a20; --accent: #7444a4;
+  --raised: 0 1px 1px #2c363506; --float: 0 1px 2px #0000001a; --ph: #e4e6ec;
+  /* Button colours, as in the original. The actions stay disabled; the note at the end of the page says why. */
+  --button-buy: #7444a4;       /* #7444a4 */
+  --button-buy-text: #fff;         /* #ffffff */
+  --button-basket: #f1f3f7;    /* #f1f3f7 */
+  --button-basket-text: #1f242e;   /* #1f242e */
+  --button-subscribe: #7444a4; /* #7444a4 */
+  --button-subscribe-text: #fff;   /* #ffffff */
+  --button-browse: #f1f3f7;    /* #f1f3f7 */
+  --button-browse-text: #1a144f;   /* #1a144f */
+  --button-invest: #ffeabe;    /* #ffeabe */
+  --button-invest-text: #1f242e;   /* #1f242e */
+  --button-show: #f1f3f7;      /* #f1f3f7 */
+  --button-show-text: #1a144f;     /* #1a144f */
+}
+:where(.product, .similar, .site-footer) { font-size: 16px; line-height: 24px; overflow-wrap: anywhere; }
+:where(.product, .similar, .site-footer) :where(h1, h2, h3, p, ul, figure) { margin: 0; padding: 0; font: inherit; }
+:where(.product, .similar, .site-footer) :where(ul) { list-style: none; }
+:where(.product, .similar, .site-footer) :where(input) { margin: 0; color: inherit; }
+:where(.product, .similar, .site-footer) button { display: inline-flex; align-items: center; justify-content: center; margin: 0; letter-spacing: normal; }
+body > svg.sprite { position: absolute; }
+.i { inline-size: 20px; block-size: 20px; flex: none; }
+.ph { display: block; background: var(--ph); }
+.muted { color: var(--muted); }
+
+.product { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-areas: "media info" "panel info"; align-items: start; align-content: start; column-gap: 48px; row-gap: 32px; padding: 48px 48px 48px; box-shadow: 0 3px 4px #0000000d; }
+.media { grid-area: media; min-inline-size: 0; }
+.info { grid-area: info; min-inline-size: 0; }
+.panel { grid-area: panel; min-inline-size: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+
+.gallery { position: relative; block-size: 624px; border-radius: 16px; background: #f9fafc; overflow: hidden; }
+.main-photo { position: absolute; left: 15%; top: 157px; inline-size: 70%; block-size: 345px; }
+.discount { position: absolute; inset-inline-start: auto; right: calc(100% - 107px); top: 24px; inline-size: 83px; block-size: 28px; border-radius: 100px; overflow: hidden; background: linear-gradient(115deg, #cd3c30 34%, #d54033 34% 52%, #cd3c30 52% 62%, #d54033 62% 80%, #cd3c30 80%); color: #fff; font-size: 14px; font-weight: 500; line-height: 16px; padding-block: 6px; text-align: center; }
+.tools { position: absolute; top: 24px; right: 24px; display: grid; gap: 16px; }
+.round { inline-size: 48px; block-size: 48px; border-radius: 50%; background: #fff; box-shadow: var(--float); }
+.color-label { position: absolute; bottom: 24px; right: 22px; border-radius: 100px; background: #fff; box-shadow: var(--float); padding: 6px 12px; font-size: 14px; line-height: 20px; color: #141414; }
+
+.strip { position: relative; margin-block-start: 16px; }
+.thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14.4px; }
+.thumb { inline-size: 100%; block-size: 124px; border-radius: 16px; background: #f9fafc; border: 1px solid transparent; }
+.thumbs li:nth-child(2) .thumb { border-radius: 0; }
+.thumb.current { border-color: var(--accent); }
+.thumb .ph { inline-size: 66%; block-size: 52px; }
+.thumbs li:last-child { position: relative; }
+.thumbs li:last-child::after { content: ""; position: absolute; inset: 0; border-radius: 16px; background: linear-gradient(to right, #fff 18%, #fff0); pointer-events: none; }
+[dir="ltr"] .thumbs li:last-child::after { transform: scaleX(-1); }
+.strip-next { position: absolute; inset-inline-end: 0; top: 42px; inline-size: 40px; block-size: 40px; box-shadow: 0 1px 2px #0003; color: var(--ink); }
+
+.title { font-size: 20px; line-height: 30px; font-weight: 600; min-block-size: 90px; }
+/* The font is wider than the original one: this keeps the original's line breaks. */
+[dir="rtl"] .title { word-spacing: -3px; }
+.price { display: flex; align-items: center; gap: 12px; margin-block-start: 12px; block-size: 32px; }
+.price > * { position: relative; top: -3px; }
+.price strong { color: var(--accent); font-size: 28px; line-height: 32px; font-weight: 600; }
+.price s { color: #d54033; font-size: 18px; line-height: 28px; }
+.rating { display: flex; align-items: center; gap: 4px; margin-block-start: 20px; padding-block-start: 20px; block-size: 65px; padding-block-end: 20px; border-block: 1px dashed #d1d5de; }
+.rating .stars { display: flex; }
+[dir="ltr"] .rating .stars { flex-direction: row-reverse; }
+.rating .i { inline-size: 22px; block-size: 22px; color: #eebd1d; }
+.options { margin-block-start: 19px; }
+.options + .options { margin-block-start: 20px; }
+.label { font-weight: 500; line-height: 20px; margin-block-end: 12px; }
+.choices { display: flex; flex-wrap: wrap; gap: 12px; }
+.choice { gap: 12px; min-block-size: 48px; padding-inline: 24px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: var(--raised); font-size: 14px; line-height: 20px; color: #1f242e; }
+.choice[aria-pressed="true"] { border-color: var(--accent); }
+.dot { inline-size: 18px; block-size: 18px; margin-inline: -1px; border: 1px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px #0000001a; }
+.dot-sky { background: #b3c5d0; } .dot-silver { background: #b9b9b9; } .dot-midnight { background: #3b3b3b; } .dot-star { background: #ddd6c7; }
+.stock { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 20px; padding-block-start: 20px; border-block-start: 1px dashed #ceced2; font-weight: 500; line-height: 20px; color: var(--ink); }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper span { inline-size: 32px; text-align: center; }
+.step { inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--soft); color: var(--ink); }
+.step .i { inline-size: 16px; block-size: 16px; }
+.buy { display: grid; gap: 16px; margin-block-start: 27px; }
+.wide { gap: 8px; inline-size: 100%; min-block-size: 48px; border-radius: 12px; font-weight: 500; line-height: 20px; }
+.buy-now { background: var(--button-buy); color: var(--button-buy-text); }
+.add-basket { background: var(--button-basket); color: var(--button-basket-text); }
+
+.side-title { font-weight: 500; line-height: 20px; color: var(--ink); margin-block-end: 12px; }
+.insights { margin-block-start: 24px; }
+.box { border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--raised); overflow: hidden; background: #fff; }
+.insights .box { display: grid; align-content: start; gap: 24px; min-block-size: 334px; padding: 23px; }
+.fact { display: flex; gap: 16px; }
+.fact > div { flex: 1; min-inline-size: 0; }
+.fact > .i, .wide .i { transform: scale(1.18); }
+.fact > .i { margin-block-start: 1px; color: var(--ink); }
+.fact h3 { font-size: 14px; line-height: 20px; font-weight: 500; }
+.fact p, .terms { margin-block-start: 8px; max-inline-size: 360px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.terms { padding-inline-start: 18px; list-style: disc; }
+.payments { display: flex; gap: 12px; margin-block-start: 10px; }
+.pay { display: grid; place-items: center; flex: 0 1 69.6px; block-size: 52px; border-radius: 12px; background: #f9fafc; }
+.pay .ph { inline-size: 28px; block-size: 28px; max-inline-size: 70%; border-radius: 6px; }
+.shop { margin-block-start: 24px; }
+.cover { block-size: 119px; }
+.shop-body { position: relative; padding: 28px 19px 19px; background: #fff; }
+.shop-logo { position: absolute; top: -20px; inset-inline-start: 19px; inline-size: 40px; block-size: 40px; border: 3px solid #fff; border-radius: 50%; }
+.shop h3 { display: flex; align-items: center; gap: 6px; font-weight: 500; line-height: 20px; }
+.shop h3 .i { inline-size: 14px; block-size: 14px; color: #049228; }
+.shop-about { margin-block-start: 8px; font-size: 12px; line-height: 16px; color: #555463; }
+.stats { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 16px; font-size: 14px; line-height: 20px; color: #555463; }
+.stats > span:not(.sep) { display: inline-flex; align-items: center; gap: 4px; }
+.stats b { font-weight: 500; color: #1f242e; }
+.stats .i { color: #eebd1d; }
+.sep { inline-size: 1px; block-size: 14px; background: #d1d5de; }
+.shop-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 16px; }
+.shop-actions button { flex: 1 1 140px; min-block-size: 48px; border-radius: 8px; font-size: 14px; line-height: 16px; font-weight: 500; }
+.browse { background: var(--button-browse); color: var(--button-browse-text); }
+.invest { background: var(--button-invest); color: var(--button-invest-text); }
+
+.sections { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #f9fafc; }
+.sections li { display: grid; place-items: center; min-block-size: 47px; padding: 4px; border-block-end: 1px solid var(--line); text-align: center; font-weight: 500; line-height: 20px; color: var(--muted); }
+.sections [aria-current] { color: var(--accent); border-block-end-color: var(--accent); }
+
+.similar { padding: 88px 48px 88px 40px; }
+[dir="ltr"] .similar { padding-inline: 48px 40px; }
+.similar-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; block-size: 40px; }
+.similar h2 { font-size: 32px; line-height: 38px; font-weight: 600; color: var(--ink); }
+.arrows { display: flex; gap: 12px; }
+.arrows .round { inline-size: 40px; block-size: 40px; background: var(--soft); box-shadow: none; color: var(--ink); }
+.arrows button:first-child { color: #555463; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin-block-start: 40px; }
+.card { min-inline-size: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; }
+.shot { position: relative; block-size: 239px; border-radius: 8px; background: #e9ebf0; }
+.shot > .ph { position: absolute; background: #d1d5de; }
+.shot > .earphones { left: 27%; top: 52px; inline-size: 46.2%; block-size: 161px; }
+.shot > .perfume { left: 36.5%; top: 53px; inline-size: 26.7%; block-size: 167px; }
+.shot > .chair { left: 25.2%; top: 50px; inline-size: 49.4%; block-size: 177px; }
+.shot > .sweater { left: 21.1%; top: 27px; inline-size: 57.9%; block-size: 208px; }
+.fav { position: absolute; top: 11px; left: 11px; border: 1px solid var(--line); box-shadow: none; color: var(--line); }
+.fav .i { inline-size: 26.4px; block-size: 26.4px; }
+.sale { position: absolute; top: 15px; right: 11px; display: flex; align-items: center; gap: 4px; block-size: 40px; padding-inline: 8px; border-radius: 100px; background: #392265; color: #fff; font-size: 12px; line-height: 14px; font-weight: 500; }
+.sale .i { inline-size: 24px; block-size: 24px; }
+.card-body { padding: 16px 15px 15px; }
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; line-height: 20px; color: #686d73; }
+.meta > span { display: inline-flex; align-items: center; gap: 4px; }
+.score bdi:first-of-type { color: #0d0d12; }
+.score .i { color: #ffbe4c; }
+.card h3 { margin-block-start: 8px; min-block-size: 48px; font-weight: 500; line-height: 24px; }
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-start: 12px; }
+.prices { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.prices b { color: var(--accent); font-size: 18px; line-height: 24px; font-weight: 500; }
+/* The original's #e92215 is just under 4.5:1 on white; this is the nearest passing shade. */
+.prices s { color: #df2014; font-size: 14px; line-height: 20px; }
+.add { flex: none; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+
+.site-footer { margin: 16px 16px 16px; border-radius: 16px; background: var(--soft); }
+.footer-main { padding: 88px 88px 32px; border-block-end: 1px solid #e4e3e5; min-block-size: 471px; }
+.footer-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 24px; min-block-size: 149px; }
+.footer-logo { inline-size: 173px; block-size: 60px; margin-block-start: 14px; }
+.subscribe { inline-size: min(396px, 100%); }
+.subscribe label { display: block; font-weight: 600; line-height: 20px; color: #1b1b1b; margin-block-end: 16px; }
+.field { display: flex; align-items: center; block-size: 52px; border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 1px; }
+.field input { flex: 1; min-inline-size: 0; border: 0; background: none; padding-inline: 15px; font-size: 14px; line-height: 20px; text-align: start; }
+/* The original's #7e8492 is under 4.5:1 on white. */
+.field input::placeholder { color: #6e7482; }
+.subscribe-button { flex: none; gap: 8px; inline-size: 120px; block-size: 48px; border-radius: 12px; background: var(--button-subscribe); color: var(--button-subscribe-text); box-shadow: var(--float); font-weight: 500; line-height: 16px; }
+.footer-cols { display: flex; flex-wrap: wrap; gap: 32px min(148px, 10.3vw); margin-block-start: 0; }
+.footer-cols > div { flex: 0 0 144px; }
+.footer-cols > div:first-child { flex-basis: 154px; }
+.footer-cols h2 { font-size: 20px; line-height: 24px; font-weight: 500; color: var(--ink); margin-block-end: 16px; }
+.footer-cols li { line-height: 24px; color: #555463; margin-block-end: 8px; }
+[dir="rtl"] .footer-cols li { word-spacing: -2px; }
+.footer-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-block-size: 72px; padding: 12px 48px; color: var(--ink); }
+.contacts { display: flex; flex-wrap: wrap; gap: 12px 54px; padding-inline-end: 72px; }
+.contacts span { display: inline-flex; align-items: center; gap: 8px; }
+
+[dir="ltr"] .flip, [dir="ltr"] .flip-ltr { transform: scaleX(-1); }
+
+@media (max-width: 1100px) {
+  .product { padding-inline: 24px; column-gap: 24px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .footer-main { padding-inline: 32px; }
+}
+@media (max-width: 800px) {
+  .product { grid-template-columns: minmax(0, 1fr); grid-template-areas: "media" "info" "panel"; padding: 16px; }
+  .gallery { block-size: auto; aspect-ratio: 1; }
+  .main-photo { top: 27%; block-size: 46%; }
+  .discount { top: 16px; right: auto; left: 16px; }
+  .tools { top: 16px; right: 16px; gap: 8px; }
+  .color-label { bottom: 16px; right: 16px; }
+  .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .thumb { block-size: 88px; }
+  .strip-next, .thumbs li:last-child::after { display: none; }
+  .similar, [dir="ltr"] .similar { padding: 40px 16px; }
+  .similar h2 { font-size: 24px; }
+  .footer-main { padding: 32px 16px; }
+  .footer-top { margin-block-end: 32px; }
+  .footer-bottom { padding-inline: 16px; }
+  .contacts { padding-inline-end: 0; }
+}
+@media (max-width: 540px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  /* A long word widens its own column instead of breaking. */
+  .sections { grid-template-columns: repeat(3, minmax(min-content, 1fr)); }
+  .sections li { font-size: 14px; overflow-wrap: normal; }
+  .footer-cols > div, .footer-cols > div:first-child { flex: 1 1 130px; }
+  .payments { gap: 6px; }
+}
+/* Why the page's own buttons do nothing: one plain line in empty space beside each group. */
+.own-reason { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); text-align: center; }
+.product, .media, .insights, .shop, .similar-head, .subscribe { position: relative; }
+#gallery-reason { position: absolute; top: 582px; left: 24px; }
+#buy-reason { position: absolute; top: 3px; inset-inline-end: 0; }
+#shop-reason { position: absolute; top: calc(100% + 8px); inset-inline: 0; }
+.own-reason#show-reason { position: absolute; grid-area: panel; top: calc(100% + 8px); inset-inline: 0; }
+#similar-reason { position: absolute; inset-inline: 0; inline-size: fit-content; max-inline-size: calc(100% - 560px); margin-inline: auto; }
+#news-reason { position: absolute; top: calc(100% + 4px); inset-inline: 0; }
+/* In the empty space above the first table: it takes no height of its own. */
+#sections-reason { margin-block: 3px -21px; }
+@media (max-width: 1100px) {
+  #gallery-reason, #buy-reason, #shop-reason, #similar-reason, #news-reason { position: static; max-inline-size: none; inline-size: auto; margin-block-start: 8px; }
+  .own-reason#show-reason { position: static; grid-area: auto; grid-column: 1 / -1; }
+  #similar-reason { flex-basis: 100%; order: 1; }
+  /* The note belongs to the buttons above it. */
+  #buy-reason { margin-block: -16px 16px; }
+  /* The row grows with its note, so the note never runs under the cards. */
+  .similar-head { flex-wrap: wrap; block-size: auto; }
+  .cards { margin-block-start: 8px; }
+}
+@media (max-width: 800px) {
+  #sections-reason { margin-block: 8px 0; padding-inline: 12px; }
+  /* Touch areas of 44px. The buttons are drawn as before. */
+  .step, .arrows .round { position: relative; }
+  .step::after, .arrows .round::after { content: ""; position: absolute; inset: -6px; }
+  .arrows .round::after { inset: -2px; }
+}
+/* shared:product end */
+/* The tabs work here. */
+.sections li { padding: 0; }
+.sections button { position: relative; inline-size: 100%; min-block-size: 46px; padding: 4px; color: inherit; font-weight: 500; cursor: pointer; }
+.sections [aria-disabled] { cursor: default; }
+.sections li:has([aria-selected="true"]) { color: var(--accent); border-block-end-color: var(--accent); }
+.sections button:focus-visible { outline-offset: -3px; }
+[data-frame="w022"] .sections li:not(:has([aria-selected="true"])) { color: var(--ink); }
+[data-frame="w022"] .shop h3 .i { color: #1f242e; }
+.gallery button, .strip button { cursor: pointer; }
+.thumb.current { outline: 3px solid transparent; }
+#save[aria-pressed="true"] { color: #d92d20; }
+.view { padding: 23px; }
+.view h2 { color: #1f242e; font-weight: 500; line-height: 24px; }
+/* About. */
+.about { color: #4e5663; }
+.prose, .about .dots-list { margin-block-start: 12px; }
+.about .dots-list { padding-inline-start: 24px; list-style: disc; }
+.about .dots-list ::marker { font-size: 11px; }
+.about .dots-list + h2, .prose + h2 { margin-block-start: 32px; }
+/* The font is a little wider than the original one: this keeps the original's line breaks. */
+[dir="rtl"] .prose, [dir="rtl"] .about .dots-list { word-spacing: -1.4px; }
+.about .boxed { display: grid; gap: 8px; color: var(--ink); }
+.alert { display: flex; gap: 16px; min-block-size: 84px; margin-block-start: 32px; padding: 15px; border: 1px solid var(--line); border-radius: 8px; background: #f9fafc; }
+.alert > div { flex: 1; min-inline-size: 0; }
+.alert-title { color: #1f242e; font-weight: 500; line-height: 24px; }
+.alert-text { margin-block-start: 4px; color: #555463; font-size: 14px; line-height: 21px; }
+.mini-close { flex: none; inline-size: 44px; block-size: 44px; margin: -14px; color: #4e5663; cursor: pointer; }
+/* Reviews. */
+.reviews h2 { font-size: 18px; }
+.overview { display: grid; grid-template-columns: 273px minmax(0, 1fr); margin-block-start: 16px; border: 1px solid var(--line); border-radius: 16px; }
+.total { display: grid; justify-items: center; align-content: center; min-block-size: 182px; padding: 12px 8px; text-align: center; }
+.big-star { inline-size: 52px; block-size: 52px; color: #eebd1d; }
+.total-score { margin-block-start: 14px; color: var(--ink); font-size: 24px; font-weight: 600; line-height: 36px; }
+.total-count { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin-block-start: 2px; color: #555463; font-size: 14px; line-height: 21px; }
+.total-count i { inline-size: 4px; block-size: 4px; border-radius: 50%; background: currentColor; }
+.bars { display: grid; align-content: center; gap: 8px; padding: 15px 16px 15px; border-inline-start: 1px solid var(--line); }
+.bars li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; align-items: center; gap: 12px; line-height: 24px; }
+.bar-name { color: #1f242e; } .bar-count { color: var(--muted); text-align: end; }
+[dir="ltr"] .bar { transform: scaleX(-1); }
+.bar { inline-size: 100%; block-size: 4px; }
+.overview + h2 { margin-block-start: 24px; }
+.sorting { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 16px; }
+.pick { gap: 8px; min-block-size: 40px; padding-inline: 15px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 500; line-height: 20px; }
+.review { padding-block: 24px; border-block-end: 1px dashed #d1d5de; }
+.review:last-child { padding-block-end: 0; border: 0; }
+.review article { display: grid; grid-template-columns: 168px minmax(0, 1fr); }
+.avatar { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border: 1px solid #bba4ff; border-radius: 50%; background: #f6f4ff; color: var(--accent); font-size: 17px; font-weight: 500; }
+.avatar.ph { border-color: transparent; background: var(--ph); }
+.who h3 { margin-block-start: 10px; color: #1f242e; font-weight: 500; line-height: 24px; }
+.who-score { display: flex; align-items: center; gap: 4px; margin-block-start: 4px; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 20px; }
+.who-score.stars-first { flex-direction: row-reverse; justify-content: flex-end; }
+.stars { display: flex; color: #eebd1d; }
+[dir="ltr"] .stars { flex-direction: row-reverse; }
+.who .stars .i { inline-size: 16px; block-size: 16px; }
+.who-line { display: flex; align-items: center; gap: 8px; color: #1f242e; font-size: 12px; line-height: 18px; }
+.who-line .i { inline-size: 16px; block-size: 16px; }
+.who-score + .who-line { margin-block-start: 19px; }
+.who-line + .who-line { margin-block-start: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-block-size: 24px; padding-inline: 7px; border: 1px solid var(--line); border-radius: 12px; color: #1f242e; font-size: 12px; font-weight: 500; line-height: 18px; }
+.chip .dot { inline-size: 16px; block-size: 16px; margin: 0; border-width: 2px; }
+.dot-silver2 { background: #e9ebf0; }
+.words { margin-block-start: 12px; color: #1f242e; }
+[dir="rtl"] .words { word-spacing: -1.4px; }
+.review-pics { display: flex; gap: 8px; margin-block-start: 12px; }
+.review-pics .ph { inline-size: 64px; block-size: 64px; }
+.ask { margin-block-start: 20px; color: #1f242e; font-size: 14px; line-height: 20px; }
+.votes { display: flex; gap: 8px; margin-block-start: 8px; }
+.product .vote { gap: 8px; min-block-size: 28px; padding-inline: 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #1f242e; font-size: 12px; font-weight: 500; line-height: 18px; cursor: pointer; }
+.vote .i { inline-size: 16px; block-size: 16px; }
+.vote[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid transparent; color: var(--accent); }
+.vote:focus-visible { outline: 2px solid var(--purple); }
+.show-all { margin-block-start: 24px; background: var(--button-show); color: var(--button-show-text); }
+#all-reason { margin-block: 3px -21px; }
+#sort-reason { flex: 1; }
+/* Warnings. */
+.folds { border: 1px solid var(--line); border-radius: 16px; }
+.folds details + details { margin-block-start: 15px; border-block-start: 1px solid var(--line); }
+.folds summary { display: flex; align-items: center; gap: 12px; min-block-size: 56px; padding: 8px 15px; border-block-end: 1px solid var(--line); color: #1f242e; list-style: none; cursor: pointer; }
+.folds summary::-webkit-details-marker { display: none; }
+.folds summary:focus-visible { outline-offset: -3px; border-radius: 15px; }
+.folds details:last-child:not([open]) summary { border-block-end: 0; min-block-size: 55px; }
+.folds h2 { flex: 1; font-size: 18px; }
+.folds [open] .fold-mark { transform: rotate(180deg); }
+.fold-text { padding: 15px 15px; border-block-end: 1px solid var(--line); background: #f9fafc; color: #1f242e; font-size: 14px; line-height: 20px; }
+.folds details:last-child .fold-text { border: 0; border-radius: 0 0 15px 15px; }
+[dir="rtl"] .fold-text { word-spacing: -1px; }
+.fold-text.grey { color: var(--muted); }
+.fold-text.grey p + p { margin-block-start: 12px; }
+.fold-text u { text-underline-offset: 3px; }
+/* Picture viewer. */
+#viewer { position: relative; block-size: 860px; background: #fff; }
+.viewer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px; }
+.viewer-head h2 { color: #131826; font-weight: 500; line-height: 24px; }
+.viewer-close { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 50%; background: #f1f3f7; color: #1f242e; cursor: pointer; }
+.viewer-body { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 24px; block-size: 764px; margin-block-start: 8px; padding-inline: 16px; }
+.viewer-main { position: relative; background: #f9fafc; }
+.viewer-main .ph { position: absolute; left: 18.8%; top: 22.8%; inline-size: 62.3%; block-size: 60.500%; }
+.viewer-step { position: absolute; top: 354px; display: grid; place-items: center; inline-size: 56px; block-size: 56px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0003; color: var(--ink); cursor: pointer; }
+.viewer-step.before { left: 24px; } .viewer-step.after { right: 24px; }
+.viewer-list { position: relative; min-block-size: 0; }
+.viewer-list ul { display: grid; gap: 16px; block-size: 764px; margin: 0; overflow-y: auto; scrollbar-width: none; }
+.viewer-list button { display: grid; place-items: center; inline-size: 160px; block-size: 160px; border: 1px solid transparent; background: #f9fafc; cursor: pointer; }
+.viewer-list button:focus-visible { outline-offset: -3px; }
+.viewer-list .ph { inline-size: 112px; block-size: 68px; }
+.viewer-list [aria-current] { border-color: #4a32e3; outline: 3px solid transparent; outline-offset: -3px; }
+.viewer-list::after { content: ""; position: absolute; inset: auto 0 0; block-size: 40px; background: linear-gradient(#fff0, #fff); pointer-events: none; }
+.viewer-list[data-end]::after { display: none; }
+body[data-frame="w027"] .frame { min-block-size: 1024px; }
+/* Saved message. */
+#toast { position: fixed; z-index: 5; inset-inline-end: 24px; bottom: 24px; display: flex; gap: 16px; inline-size: min(434px, calc(100vw - 32px)); min-block-size: 136px; padding: 18px 16px 20px; outline: 1px solid transparent; border-radius: 16px; background: #131826; color: #fff; }
+.toast-mark { display: grid; flex: none; place-items: center; inline-size: 50px; block-size: 50px; margin-block-start: 2px; border-radius: 50%; background: #c2ffcf33; color: #1ec04a; }
+.toast-mark .i { inline-size: 18px; block-size: 18px; }
+.toast-text { flex: 1; min-inline-size: 0; }
+.toast-title { font-weight: 500; line-height: 24px; }
+.toast-sub { color: #9fa5b2; font-size: 14px; line-height: 21px; }
+.toast-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block-start: 17px; }
+.toast-go { min-block-size: 36px; padding-inline: 16px; border-radius: 8px; background: #ffffff14; color: #fff; font-size: 14px; font-weight: 500; line-height: 21px; }
+.toast-foot p { flex: 1 1 120px; color: #c8ccd6; font-size: 12px; line-height: 18px; }
+#toast-close { position: absolute; top: 6px; inset-inline-end: 2px; display: grid; place-items: center; inline-size: 44px; block-size: 44px; color: #c8ccd6; cursor: pointer; }
+#toast :focus-visible { outline-color: #fff; }
+/* Share box. */
+#share-box { inline-size: min(480px, calc(100vw - 32px)); max-block-size: none; margin: 306px auto auto; padding: 0; border: 0; overflow: visible; background: none; color: var(--ink); }
+#share-box::backdrop { background: #0c0a2033; }
+.share-sheet { padding: 24px; outline: 1px solid transparent; border-radius: 16px; background: #fff; }
+.share-head { display: flex; align-items: center; justify-content: space-between; }
+.share-head h2 { font-size: 18px; font-weight: 500; line-height: 27px; }
+#share-close { position: relative; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: var(--line); color: #1f242e; cursor: pointer; }
+#share-close::after { content: ""; position: absolute; inset: -6px; }
+.share-label { display: block; margin-block-start: 21px; font-size: 14px; font-weight: 500; line-height: 21px; }
+.share-link { display: flex; gap: 12px; margin-block-start: 6px; }
+.share-link input { flex: 1; min-inline-size: 0; block-size: 48px; padding-inline: 11px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; }
+[dir="rtl"] .share-link input { text-align: right; }
+#share-copy { flex: none; display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 12px; background: var(--soft); cursor: pointer; }
+.share-or { display: flex; align-items: center; gap: 12px; margin-block: 24px 22px; color: #555463; font-size: 14px; line-height: 22px; }
+.share-or::before, .share-or::after { content: ""; flex: 1; border-block-start: 1px dashed #d1d5de; }
+.share-nets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.share-nets button { display: flex; align-items: center; justify-content: center; gap: 9px; inline-size: 100%; min-block-size: 48px; border-radius: 12px; background: var(--soft); color: #1f242e; font-size: 16px; line-height: 24px; }
+.share-nets .ph { inline-size: 16px; block-size: 16px; background: #c4c9d4; }
+.share-note { inline-size: fit-content; margin: 12px auto 0; padding: 6px 12px; outline: 1px solid #ffffff33; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+@media (max-height: 860px) { #share-box { margin-block-start: auto; margin-block-end: auto; } }
+@media (max-width: 800px) {
+  .overview { grid-template-columns: minmax(0, 1fr); }
+  .bars { border-inline-start: 0; border-block-start: 1px solid var(--line); }
+  #sections-reason { margin-block-end: 0; }
+  #viewer { block-size: auto; }
+  .viewer-body { grid-template-columns: minmax(0, 1fr); block-size: auto; gap: 16px; padding-block-end: 24px; }
+  .viewer-main { aspect-ratio: 1; }
+  .viewer-step { top: calc(50% - 24px); inline-size: 48px; block-size: 48px; }
+  .viewer-step.before { left: 8px; } .viewer-step.after { right: 8px; }
+  .viewer-list ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; block-size: auto; }
+  .viewer-list button { inline-size: 100%; block-size: 72px; }
+  .viewer-list .ph { inline-size: 64%; block-size: 40%; }
+  .viewer-list::after { display: none; }
+  .viewer-close { inline-size: 44px; block-size: 44px; }
+  .product .vote, .pick, .toast-go { min-block-size: 44px; }
+  .product .vote { min-inline-size: 56px; }
+  /* Real 44px touch areas; the round buttons grow a little on phones. */
+  .step, .arrows .round { inline-size: 44px; block-size: 44px; }
+  .step::after, .arrows .round::after { content: none; }
+  .field input { block-size: 48px; }
+  #share-close { inline-size: 44px; block-size: 44px; }
+}
+@media (max-width: 540px) {
+  .view { padding: 20px 14px; }
+  .sorting { flex-wrap: wrap; }
+  #sort-reason { flex: 1 1 100%; order: 1; }
+  .review article { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  #toast { inset-inline-end: 16px; bottom: 16px; }
+  .share-sheet { padding: 20px 16px; }
+  .share-link input { font-size: 14px; }
+}
+/* The Arabic newsletter hint is 131px wide and must fit beside its button on the narrowest phones. */
+@media (max-width: 359px) {
+  .field input { padding-inline: 10px; }
+  .subscribe-button { inline-size: auto; padding-inline: 10px; }
+}
+/* High contrast drops backgrounds and shadows: a see-through edge becomes a real one there.
+   No weight, so the focus outline wins. The chosen items get a thicker edge. */
+:where(.product button, .similar button, .site-footer button, .gallery, .ph, .discount, .color-label, .box, .pay, .panel, .card, .shot, .sale, .field, .site-footer) { outline: 1px solid transparent; }
+:where(.choice[aria-pressed="true"], .thumb.current, .sections [aria-current]) { outline: 3px solid transparent; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><defs><symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 20C6 16 3 12.5 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-heart-fill" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20C6 16 3 12.5 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4M8.5 7 12 3.500 15.500 7M7 11H5v9h14v-9h-2"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l5 5M20 4l-5 5M20 20l-5-5M4 20l5-5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m14.500 6-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m9.500 6 6 6-6 6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-step-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></symbol><symbol id="i-step-minus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11M15 13.500h5"/></symbol><symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.500 11h10l2.500-8H6M9 20h.01M17 20h.01"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M9 6h11v10H9M9 10H5l-2 3v3h2M2 6h4M7 17.500a1.500 1.500 0 1 0 .01 0M17 17.500a1.500 1.500 0 1 0 .01 0"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M7 8V5h14v10h-3M3 9h15v10H3zM3 13h15M6 16h3"/></symbol><symbol id="i-returns" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15h6m-4-2-2 2 2 2"/></symbol><symbol id="i-verified" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 2.500 4 .5.5 4L22 12l-2.500 3-.5 4-4 .5-3 2.500-3-2.500-4-.5-.5-4L2 12l2.500-3L5 5l4-.5z"/><path fill="none" stroke="#fff" stroke-width="2" d="m8 12 3 3 5-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-percent" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 .01 0M9 15l6-6M9 9h.01M15 15h.01"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5h18v14H3zm2 2v1.500l7 4.500 7-4.500V7l-7 4.500z"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h4l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/></symbol><symbol id="i-star-half" viewBox="0 0 24 24"><path fill="#f8e5a5" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/><path fill="currentColor" d="M12 2.500v15.800l-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/></symbol><symbol id="i-check-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="currentColor"/><path d="m4 7 2 2 4-4" fill="none" stroke="#fff" stroke-width="1.5"/></symbol><symbol id="i-cross-dot" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="currentColor"/><path d="m5 5 4 4m0-4-4 4" fill="none" stroke="#fff" stroke-width="1.5"/></symbol></defs></svg>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<main>
+<section id="viewer" aria-labelledby="viewer-title" hidden>
+  <div class="viewer-head"><h2 id="viewer-title" data-en="Gallery (8 photos)">معرض (8 صور)</h2><button type="button" class="viewer-close" aria-label="إغلاق المعرض" data-en-label="Close the gallery"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="m3 3 10 10m0-10L3 13" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/></svg></button></div>
+  <div class="viewer-body">
+    <div class="viewer-main"><div class="ph" id="viewer-photo" role="img" aria-label="صورة المنتج 1 من 8"></div><p class="spoken" id="viewer-live" role="status"></p><button type="button" class="viewer-step before" aria-label="الصورة السابقة" data-en-label="Previous photo"><svg class="i" aria-hidden="true"><use href="#i-left"/></svg></button><button type="button" class="viewer-step after" aria-label="الصورة التالية" data-en-label="Next photo"><svg class="i" aria-hidden="true"><use href="#i-right"/></svg></button></div>
+    <div class="viewer-list"><ul></ul></div>
+  </div>
+</section>
+<div id="details">
+<!-- shared:product start -->
+<div class="product">
+<div class="media">
+  <div class="gallery">
+    <div class="ph main-photo" role="img" aria-label="صورة المنتج: ماك بوك إير" data-en-label="Product photo: MacBook Air"></div>
+    <p class="discount" data-en="5% off">خصم 5%</p>
+    <div class="tools">
+      <button type="button" class="round" id="save" aria-pressed="false" aria-label="أضف إلى المفضلة" data-en-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button>
+      <button type="button" class="round" id="share" aria-haspopup="dialog" aria-label="مشاركة" data-en-label="Share"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-share"/></svg></button>
+      <button type="button" class="round" id="expand" aria-label="تكبير الصورة" data-en-label="Enlarge image"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></button>
+    </div>
+    <p class="color-label" data-en="Silver color">لون فضي</p>
+  </div>
+  <div class="strip">
+    <ul class="thumbs" role="list"><li><button type="button" class="thumb current" aria-label="صورة المنتج 1" data-en-label="Product image 1" aria-pressed="true"><span class=ph></span></button></li><li><button type="button" class="thumb" aria-label="صورة المنتج 2" data-en-label="Product image 2" aria-pressed="false"><span class=ph></span></button></li><li><button type="button" class="thumb" aria-label="صورة المنتج 3" data-en-label="Product image 3" aria-pressed="false"><span class=ph></span></button></li><li><button type="button" class="thumb" aria-label="صورة المنتج 4" data-en-label="Product image 4" aria-pressed="false"><span class=ph></span></button></li><li><button type="button" class="thumb" aria-label="صورة المنتج 5" data-en-label="Product image 5" aria-pressed="false"><span class=ph></span></button></li><li><button type="button" class="thumb" aria-label="صورة المنتج 6" data-en-label="Product image 6" aria-pressed="false"><span class=ph></span></button></li></ul>
+    <button type="button" class="round strip-next" id="strip-next" aria-label="الصور التالية" data-en-label="Next images"><svg class="i flip" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
+  </div>
+</div>
+<div class="info">
+  <section class="summary">
+    <h1 class="title" data-en="Apple 13&quot; MacBook Air with M4 chip, 10-core CPU / 8-core GPU, 16GB memory and a 256GB SSD">ماك بوك إير 13&quot; من آبل بشريحة M4، مع معالج 10 نواة / معالج رسومي 8 نواة، ذاكرة 16 جيجابايت، وقرص SSD بسعة 256 جيجابايت</h1>
+    <p class="price"><strong><bdi dir="ltr">$849.99</bdi></strong> <s><bdi dir="ltr">$896.25</bdi></s></p>
+    <p class="rating"><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></span> <bdi>4.5</bdi> <span class="muted" data-en="(3,171 sold)">(3,171 مباعة)</span></p>
+    <div class="options" role="group" aria-labelledby="disk-label">
+      <p class="label" data-en="Hard drive" id="disk-label">قرص صلب</p>
+      <div class="choices"><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="false"><span data-en="512GB (189.00 SAR)">512 جيجا (189.00 ريال)</span></button><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="true"><span data-en="256GB (189.00 SAR)">256 جيجا (189.00 ريال)</span></button></div>
+    </div>
+    <div class="options" role="group" aria-labelledby="color-label">
+      <p class="label" data-en="Color options" id="color-label">خيارات الألوان</p>
+      <div class="choices"><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-sky" aria-hidden="true"></span><span data-en="Sky blue">أزرق سماوي</span></button><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="true"><span class="dot dot-silver" aria-hidden="true"></span><span data-en="Silver">فضة</span></button><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-midnight" aria-hidden="true"></span><span data-en="Midnight">منتصف الليل</span></button><button type="button" class="choice" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-star" aria-hidden="true"></span><span data-en="Starlight">ضوء النجوم</span></button></div>
+    </div>
+    <div class="stock">
+      <p data-en="120 items in stock">120 عنصر في المخزون</p>
+      <div class="stepper" dir="ltr"><button type="button" class="step" disabled aria-describedby="buy-reason" aria-label="إنقاص الكمية" data-en-label="Decrease quantity"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-step-minus"/></svg></button><span>1</span><button type="button" class="step" disabled aria-describedby="buy-reason" aria-label="زيادة الكمية" data-en-label="Increase quantity"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-step-plus"/></svg></button></div>
+    </div>
+    <div class="buy">
+      <button type="button" class="wide buy-now" disabled aria-describedby="buy-reason"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-wallet"/></svg><span data-en="Buy now">اشتري الآن</span></button>
+      <button type="button" class="wide add-basket" disabled aria-describedby="buy-reason"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cart"/></svg><span data-en="Add to basket">أضف إلى السلة</span></button>
+    </div>
+  </section>
+  <section class="insights">
+    <p class="own-reason" id="buy-reason" data-en="Options, quantity and buying are not available here.">الخيارات والكمية والشراء غير متاحة في المعاينة.</p>
+    <h2 class="side-title" data-en="Product insights">رؤى المنتج</h2>
+    <div class="box">
+      <div class="fact"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><div><h3 data-en="Shipping and delivery">الشحن والتوصيل</h3><p data-en="Free worldwide delivery · arrives 5 – 12 November. Ships within 24 hours of payment confirmation.">توصيل مجاني إلى جميع أنحاء العالم · يصل بين 5 نوفمبر – 12 نوفمبر. يتم الشحن خلال 24 ساعة بعد تأكيد الدفع.</p></div></div>
+      <div class="fact"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cards"/></svg><div><h3 data-en="Payment options">خيارات الدفع</h3><ul class="payments" role="list"><li class="pay" data-en-label="Visa" aria-label="Visa"><span class="ph"></span></li><li class="pay" data-en-label="Mastercard" aria-label="Mastercard"><span class="ph"></span></li><li class="pay" data-en-label="Google Pay" aria-label="Google Pay"><span class="ph"></span></li><li class="pay" data-en-label="Apple Pay" aria-label="Apple Pay"><span class="ph"></span></li><li class="pay" data-en-label="PayPal" aria-label="PayPal"><span class="ph"></span></li></ul></div></div>
+      <div class="fact"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-returns"/></svg><div><h3 data-en="Returns and warranty">المرتجعات والضمان</h3><ul class="terms"><li data-en="30-day return policy.">سياسة إرجاع لمدة 30 يومًا.</li><li data-en="Two-year official Apple warranty.">ضمان رسمي من آبل لمدة عامين.</li><li data-en="Get the return label from your account page.">يمكن الحصول على ملصق الإرجاع من خلال صفحة حسابك.</li></ul></div></div>
+    </div>
+  </section>
+  <section class="shop">
+    <h2 class="side-title" data-en="About the store">عن المتجر</h2>
+    <div class="box">
+      <div class="ph cover"></div>
+      <div class="shop-body">
+        <span class="ph shop-logo"></span>
+        <h3><span data-en="Official Apple store">المتجر الرسمي لأبل</span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-verified"/></svg></h3>
+        <p class="shop-about" data-en="The latest genuine Apple devices, quality guaranteed">أحدث أجهزة Apple الأصلية مع ضمان الجودة وتجربة استخدام استثنائية</p>
+        <p class="stats"><span><b>564</b> <span data-en="products">منتج</span></span> <span class="sep" aria-hidden="true"></span> <span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg> <b>4.8</b> <span data-en="rating">التقييم</span></span></p>
+        <div class="shop-actions"><button type="button" class="browse" disabled aria-describedby="shop-reason"><span data-en="Browse store">تصفح المتجر</span></button><button type="button" class="invest" disabled aria-describedby="shop-reason"><span data-en="Invest in store">استثمر في المتجر</span></button></div>
+      </div>
+    </div>
+    <p class="own-reason" id="shop-reason" data-en="Browsing and investing are not available in this preview.">تصفح المتجر والاستثمار فيه غير متاحين في هذه المعاينة.</p>
+  </section>
+</div>
+<section class="panel" id="product-panel" aria-label="معلومات المنتج" data-en-label="Product information">
+<ul class="sections" role="tablist" aria-label="معلومات المنتج" data-en-label="Product information"><li role="presentation"><button type="button" role="tab" id="tab-about" aria-controls="view-about" data-en="About">حول</button></li><li role="presentation"><button type="button" role="tab" id="tab-specs" aria-disabled="true" aria-describedby="sections-reason" data-en="Specifications">المواصفات</button></li><li role="presentation"><button type="button" role="tab" id="tab-reviews" aria-controls="view-reviews" data-en="Reviews">المراجعات</button></li><li role="presentation"><button type="button" role="tab" id="tab-warnings" aria-controls="view-warnings" data-en="Warnings">تحذيرات</button></li><li role="presentation"><button type="button" role="tab" id="tab-compare" aria-disabled="true" aria-describedby="sections-reason" data-en="Compare">قارن</button></li></ul>
+<p class="own-reason" id="sections-reason" data-en="Specifications and Compare are not available on this page.">المواصفات والمقارنة غير متاحتين في هذه الصفحة.</p>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><defs><symbol id="i-calendar" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="4" width="15" height="13.500" rx="2.500"/><path d="M6.500 2v3.500M13.500 2v3.500M2.500 8.500h15M7 12.500h.1M10 12.500h.1M13 12.500h.1"/></g></symbol><symbol id="i-trusted" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.800"/><path d="m6.800 10.200 2.200 2.200 4.300-4.500"/></g></symbol><symbol id="i-up" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h3v8H3zM6 9l3.500-6.500q2.300.3 1.800 2.800L10.900 8h4.600q1.800.2 1.500 2l-1.100 5.500q-.4 1.500-2 1.500H6"/></g></symbol><symbol id="i-down" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11h-3V3h3zM14 11l-3.500 6.500q-2.300-.3-1.800-2.800l.4-2.700H4.500q-1.800-.2-1.500-2l1.100-5.500Q4.500 3 6.100 3H14"/></g></symbol><symbol id="i-box" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><rect x="2.500" y="3" width="15" height="14.500" rx="3"/><path d="M2.500 8h15M7.500 3v5M12.500 3v5M6 11.500h4M6 14h4"/></g></symbol><symbol id="i-bolt" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M11.200 2.500 4 11.500h5l-.2 6L16 8.500h-5z"/></g></symbol><symbol id="i-compat" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.500H5.500q-2.500 0-2.500 2.500v8.500Q3 17 5.500 17H14q2.500 0 2.500-2.500V9.500"/><circle cx="15.500" cy="4.500" r="2"/></g></symbol><symbol id="i-history" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.500A7.500 7.500 0 1 1 2.500 10M4 2.500v3.500h3.500M10 6v4.500l3 1.500"/></g></symbol><symbol id="i-sun" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="4.200"/><path d="M10 1.800v1.200M10 17v1.200M1.800 10H3M17 10h1.200M4.200 4.200l.8.8M15 15l.8.8M15.800 4.200l-.8.8M5 15l-.8.800"/></g></symbol><symbol id="i-lock" viewBox="0 0 20 20"><g fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="8" width="13" height="9.500" rx="2.500"/><path d="M6.500 8V6a3.500 3.500 0 0 1 7 0v2M7.500 12.700h.1M10 12.700h.1M12.500 12.700h.1"/></g></symbol></defs></svg>
+<div class="view about" id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+<h2 data-en="About this product">حول هذا المنتج</h2><div class="prose"><p data-en="Elevate your computing experience with this Open Box Apple MacBook Air 15-inch, the powerful 2025 model (MW1L3LL/A) featuring the groundbreaking Apple M4 chip. This high-performance laptop is built for speed and efficiency, delivering exceptional power management and responsiveness.">ارتق بتجربتك الحاسوبية مع جهاز Apple MacBook Air 15 بوصة المفتوح، الطراز القوي لعام 2025 (MW1L3LL/A) الذي يتميز بشريحة Apple M4 الرائدة. تم تصميم هذا الكمبيوتر المحمول عالي الأداء للسرعة والكفاءة، حيث يقدم إدارة طاقة استثنائية واستجابة سريعة.</p><p data-en="It is equipped with the robust 10-core Apple M4 processor and integrated 10-core graphics, perfect for professionals and creatives using the new Apple Intelligence features in macOS Sequoia 15.1. Supercharged by M4: the Apple M4 chip brings even more speed and fluidity to everything you do, like working across multiple apps, editing videos, or playing graphically demanding games. Read more">مزود بمعالج Apple M4 القوي ذو 10 أنوية ورسومات مدمجة ذات 10 أنوية، مثالي للمحترفين والمبدعين الذين يستخدمون ميزات Apple Intelligence الجديدة في نظام macOS Sequoia 15.1. مُعزَّز بشريحة M4 - توفر شريحة Apple M4 المزيد من السرعة والسلاسة لكل ما تفعله، مثل العمل عبر تطبيقات متعددة، تحرير الفيديوهات، أو لعب الألعاب التي تتطلب رسومات عالية. اقرأ المزيد</p></div>
+<h2 data-en="Product overview:">نظرة عامة على المنتج :</h2><ul class="dots-list"><li data-en="Apple MacBook Air 15-inch (2025 model)">Apple MacBook Air 15 بوصة (طراز 2025)</li><li data-en="Powered by Apple M4 chip (10-core CPU/GPU)">مدعوم بشريحة Apple M4 (وحدة معالجة مركزية/وحدة معالجة رسومات 10 أنوية)</li><li data-en="16GB unified system memory (RAM)">ذاكرة نظام موحدة 16 جيجابايت (RAM)</li><li data-en="256GB solid state drive (SSD)">قرص صلب SSD بسعة 256 جيجابايت</li><li data-en="15.3-inch Liquid Retina display (2880 × 1864)">شاشة Liquid Retina بحجم 15.3 بوصة (2880 × 1864)</li><li data-en="Color: Midnight">اللون: منتصف الليل</li><li data-en="2 x Thunderbolt 4 ports and a backlit keyboard">مزود بـ 2 منفذ Thunderbolt 4 ولوحة مفاتيح مضاءة</li><li data-en="Item condition: Open box.">حالة العنصر: مفتوح.</li></ul>
+<h2 data-en="FaceTime is not available in all countries or regions:">FaceTime غير متاح في جميع البلدان أو المناطق :</h2><ul class="dots-list"><li data-en="Supercharged by M4: the Apple M4 chip brings even more speed and fluidity to everything you do, like working across multiple apps, editing videos, or playing graphically demanding games.">مُعزَّز بشريحة M4 : توفر شريحة Apple M4 المزيد من السرعة والسلاسة لكل ما تفعله مثل العمل عبر تطبيقات متعددة، تحرير الفيديوهات، أو لعب الألعاب التي تتطلب رسومات عالية.</li><li data-en="Up to 18 hours of battery life: MacBook Air delivers the same amazing performance whether it’s running on battery or plugged in.">حتى 18 ساعة من عمر البطارية : يقدم MacBook Air نفس الأداء الرائع سواء كان يعمل على البطارية أو موصولاً بالكهرباء.</li><li data-en="Portable design: superlight and less than half an inch thin, MacBook Air fits easily into your bag and your on-the-go lifestyle.">تصميم محمول : خفيف جداً وأقل من نصف بوصة سمك، يتناسب MacBook Air بسهولة في حقيبتك ونمط حياتك المتنقل.</li><li data-en="A brilliant display: the 13.6-inch Liquid Retina display supports one billion colors. Photos and videos pop with rich contrast and sharp detail, and text appears supercrisp.">شاشة رائعة : تدعم شاشة Liquid Retina بحجم 13.6 بوصة مليار لون. تبرز الصور والفيديوهات بتباين غني وتفاصيل حادة، ويظهر النص بشكل واضح جداً.</li><li data-en="Look and sound your best: everything looks and sounds amazing with a 12MP Center Stage camera, three mics and four speakers with Spatial Audio.">تبدو وتسمع بأفضل حال : كل شيء يبدو ويبدو رائعاً مع كاميرا Center Stage بدقة 12 ميجابكسل، وثلاثة ميكروفونات، وأربعة مكبرات صوت مع صوت مكاني.</li><li data-en="Connect it all: MacBook Air features two Thunderbolt 4 ports, a MagSafe charging port, a headphone jack, Wi-Fi 6E and Bluetooth 5.3, and supports up to two external displays.">اتصل بكل شيء : يتميز MacBook Air بمنفذين Thunderbolt 4، ومنفذ شحن MagSafe، ومنفذ سماعة رأس، وWi-Fi 6E وBluetooth 5.3، ويدعم حتى شاشتين خارجيتين.</li><li data-en="Apps fly in macOS: all your favorites run lightning fast in macOS, including Microsoft 365, Adobe Creative Cloud and Google Workspace.">تطبيقات سريعة في macOS : تعمل جميع تطبيقاتك المفضلة بسرعة البرق في macOS بما في ذلك Microsoft 365 وAdobe Creative Cloud وGoogle Workspace.</li></ul>
+<h2 data-en="In the box:">في العلبة :</h2><ul class="dots-list boxed"><li data-en="13-inch MacBook Air">MacBook Air بحجم 13 بوصة</li><li data-en="USB-C to MagSafe 3 cable (2 m)">كابل USB-C إلى MagSafe 3 (2 م)</li><li data-en="USB-C power adapter">محول طاقة USB-C</li></ul>
+<div class="alert" id="partner-note"><span class="alert-icon" aria-hidden="true"><svg viewBox="0 0 36 36" width="36" height="36"><circle cx="18" cy="18" r="18" fill="#131826"/><circle cx="18" cy="18" r="8" fill="#fff"/><path d="M18 17.200v4m0-6.600v.1" stroke="#131826" stroke-width="1.800" stroke-linecap="round"/></svg></span><div><p class="alert-title" data-en="Product information is provided by our partners">معلومات المنتج مقدمة من شركائنا</p><p class="alert-text" data-en="We aim for accuracy but cannot guarantee completeness. See the disclaimer.">نسعى لتحقيق الدقة ولكن لا يمكننا ضمان الشمولية. انظر إخلاء المسؤولية.</p></div><button type="button" class="mini-close" id="partner-close" aria-label="إغلاق الملاحظة" data-en-label="Close the note"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.200" stroke-linecap="round"/></svg></button></div>
+</div>
+<div class="view reviews" id="view-reviews" role="tabpanel" aria-labelledby="tab-reviews" hidden>
+<h2 data-en="Reviews overview">نظرة عامة على المراجعات</h2>
+<div class="overview"><div class="total"><svg class="big-star" aria-hidden="true"><use href="#i-star-half"/></svg><p class="total-score"><bdi dir="ltr" data-en="4.5">٤.٥</bdi> <span data-en="out of">من</span> <bdi dir="ltr" data-en="5.0">٥.٠</bdi></p><p class="total-count"><span data-en="2,404 reviews">٢,٤٠٤ مراجعات</span><i aria-hidden="true"></i><span data-en="1,405 ratings">١,٤٠٥ تقييمات</span></p></div><ul class="bars" aria-label="عدد التقييمات لكل درجة" data-en-label="Number of ratings for each score"><li><span class="bar-name">5.0</span><svg class="bar" viewBox="0 0 375 4" preserveAspectRatio="none" aria-hidden="true"><path fill="#f3f3f4" d="M0 0h375v4H0z"/><path fill="#7444a4" d="M65 0h310v4h-310z"/></svg><span class="bar-count">843</span></li><li><span class="bar-name">4.0</span><svg class="bar" viewBox="0 0 375 4" preserveAspectRatio="none" aria-hidden="true"><path fill="#f3f3f4" d="M0 0h375v4H0z"/><path fill="#7444a4" d="M120 0h255v4h-255z"/></svg><span class="bar-count">351</span></li><li><span class="bar-name">3.0</span><svg class="bar" viewBox="0 0 375 4" preserveAspectRatio="none" aria-hidden="true"><path fill="#f3f3f4" d="M0 0h375v4H0z"/><path fill="#7444a4" d="M267 0h108v4h-108z"/></svg><span class="bar-count">112</span></li><li><span class="bar-name">2.0</span><svg class="bar" viewBox="0 0 375 4" preserveAspectRatio="none" aria-hidden="true"><path fill="#f3f3f4" d="M0 0h375v4H0z"/><path fill="#7444a4" d="M332 0h43v4h-43z"/></svg><span class="bar-count">56</span></li><li><span class="bar-name">1.0</span><svg class="bar" viewBox="0 0 375 4" preserveAspectRatio="none" aria-hidden="true"><path fill="#f3f3f4" d="M0 0h375v4H0z"/><path fill="#7444a4" d="M347 0h28v4h-28z"/></svg><span class="bar-count">42</span></li></ul></div>
+<h2 data-en="All reviews">جميع المراجعات</h2>
+<div class="sorting"><button type="button" class="pick" disabled aria-describedby="sort-reason"><span data-en="Star rating">نجمة التقييم</span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 6.500 3.500 3.500 3.500-3.500"/></svg></button><p class="own-reason" id="sort-reason" data-en="Filtering and sorting are not available in this preview.">التصفية والترتيب غير متاحين في هذه المعاينة.</p><button type="button" class="pick" disabled aria-describedby="sort-reason"><span data-en="Sort by: Newest">ترتيب حسب: الأحدث</span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 6.500 3.500 3.500 3.500-3.500"/></svg></button></div>
+<ul class="review-list"><li class="review"><article aria-labelledby="who-1"><div class="who"><span class="avatar" aria-hidden="true">EJ</span><h3 id="who-1" data-en="Emily Johnson">إميلي جونسون</h3><p class="who-score stars-first"><bdi>4.9</bdi><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span data-en="15 September 2025">15 سبتمبر 2025</span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-trusted"/></svg><span data-en="Verified buyer">مشتري موثوق</span></p></div>
+<div class="said"><p class="chips"><span class="chip"><span class="dot dot-silver2" aria-hidden="true"></span><span data-en="Silver">Silver</span></span><span class="chip"><span data-en="256GB">256 جيجابايت</span></span></p><p class="words" data-en="“I absolutely love this MacBook Air! The M4 chip is super fast – apps open instantly and multitasking feels effortless. The battery lasts me all day even with video calls and light editing. Totally worth the upgrade.”">"أنا أحب هذا الماك بوك إير تمامًا! شريحة M4 سريعة جدًا - التطبيقات تفتح على الفور، والعمل المتعدد يبدو سهلاً. البطارية تدوم لي طوال اليوم حتى مع مكالمات الفيديو وتحرير خفيف. تستحق الترقية تمامًا."</p><ul class="review-pics"><li><span class="ph" role="img" aria-label="صورة من المشتري 1" data-en-label="Buyer photo 1"></span></li><li><span class="ph" role="img" aria-label="صورة من المشتري 2" data-en-label="Buyer photo 2"></span></li><li><span class="ph" role="img" aria-label="صورة من المشتري 3" data-en-label="Buyer photo 3"></span></li></ul><p class="ask" id="ask-1" data-en="Was this helpful?">هل هذا مفيد؟</p><div class="votes" role="group" aria-labelledby="ask-1"><button type="button" class="vote" aria-pressed="false" data-count="2" aria-label="غير مفيد، 2" data-en-label="Not helpful, 2"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg><span>2</span></button><button type="button" class="vote" aria-pressed="false" data-count="42" aria-label="مفيد، 42" data-en-label="Helpful, 42"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-up"/></svg><span>42</span></button></div></div></article></li><li class="review"><article aria-labelledby="who-2"><div class="who"><span class="avatar ph" aria-hidden="true"></span><h3 id="who-2" data-en="Smith Henderson">سميث هندرسون</h3><p class="who-score"><bdi>4.6</bdi><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span data-en="12 September 2025">12 سبتمبر 2025</span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-trusted"/></svg><span data-en="Verified buyer">مشتري موثوق</span></p></div>
+<div class="said"><p class="chips"><span class="chip"><span class="dot dot-midnight" aria-hidden="true"></span><span data-en="Midnight">منتصف الليل</span></span><span class="chip"><span data-en="256GB">256 جيجابايت</span></span></p><p class="words" data-en="“The performance jump from my old MacBook is amazing. The M4 chip is fast — no lag at all, even with many tabs, Zoom and Figma open. The Midnight color looks great in person too. Definitely worth every penny.”">“قفزة الأداء من ماك بوك القديم الخاص بي مذهلة. شريحة M4 تعمل بسرعة — لا يوجد تأخير على الإطلاق حتى مع فتح عدة علامات تبويب، وزوم، وفيغما. لون منتصف الليل يبدو رائعًا في الواقع أيضًا. بالتأكيد يستحق كل قرش.”</p><p class="ask" id="ask-2" data-en="Was this helpful?">هل هذا مفيد؟</p><div class="votes" role="group" aria-labelledby="ask-2"><button type="button" class="vote" aria-pressed="false" data-count="0" aria-label="غير مفيد، 0" data-en-label="Not helpful, 0"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg><span>0</span></button><button type="button" class="vote" aria-pressed="false" data-count="27" aria-label="مفيد، 27" data-en-label="Helpful, 27"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-up"/></svg><span>27</span></button></div></div></article></li><li class="review"><article aria-labelledby="who-3"><div class="who"><span class="avatar ph" aria-hidden="true"></span><h3 id="who-3" data-en="Joseph Harry">جوزيف هيري</h3><p class="who-score"><bdi>4.7</bdi><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span data-en="10 September 2025">10 سبتمبر 2025</span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-trusted"/></svg><span data-en="Verified buyer">مشتري موثوق</span></p></div>
+<div class="said"><p class="chips"><span class="chip"><span class="dot dot-sky" aria-hidden="true"></span><span data-en="Sky blue">أزرق سماوي</span></span><span class="chip"><span data-en="512GB">512 جيجابايت</span></span></p><p class="words" data-en="“This new MacBook Air feels lighter and faster than ever. I do a lot of design work, and it runs smoothly without heating up. The screen brightness and battery life are great — I charged it once and it lasted almost two days. I highly recommend the 512GB version!”">“هذا الماك بوك إير الجديد يبدو أخف وأسرع من أي وقت مضى. أقوم بالكثير من أعمال التصميم، ويعمل بسلاسة دون أن يسخن. سطوع الشاشة وعمر البطارية رائعان — شحنته مرة واحدة واستمر لمدة يومين تقريبًا. أوصي بشدة بالإصدار 512 جيجابايت!”</p><p class="ask" id="ask-3" data-en="Was this helpful?">هل هذا مفيد؟</p><div class="votes" role="group" aria-labelledby="ask-3"><button type="button" class="vote" aria-pressed="false" data-count="3" aria-label="غير مفيد، 3" data-en-label="Not helpful, 3"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg><span>3</span></button><button type="button" class="vote" aria-pressed="false" data-count="25" aria-label="مفيد، 25" data-en-label="Helpful, 25"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-up"/></svg><span>25</span></button></div></div></article></li><li class="review"><article aria-labelledby="who-4"><div class="who"><span class="avatar" aria-hidden="true">ST</span><h3 id="who-4" data-en="Sarah Twain">سارة توين</h3><p class="who-score"><bdi>4.6</bdi><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg></span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-calendar"/></svg><span data-en="8 September 2025">08 سبتمبر 2025</span></p><p class="who-line"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-trusted"/></svg><span data-en="Verified buyer">مشتري موثوق</span></p></div>
+<div class="said"><p class="chips"><span class="chip"><span class="dot dot-star" aria-hidden="true"></span><span data-en="Starlight">نجمي</span></span><span class="chip"><span data-en="512GB">512 جيجابايت</span></span></p><p class="words" data-en="“I couldn’t be happier with this upgrade! The M4 chip makes everything feel easy, from photo editing to streaming. It is very quiet and stays cool even during long work sessions. The Starlight finish looks elegant in person — I love it!”">“لا أستطيع أن أكون أكثر سعادة مع هذه الترقية! شريحة M4 تجعل كل شيء يبدو سهلاً، من تحرير الصور إلى البث. إنه هادئ جدًا ويظل بارداً حتى خلال جلسات العمل الطويلة. اللمسة النجمي تبدو أنيقة في الواقع — أحبها!”</p><p class="ask" id="ask-4" data-en="Was this helpful?">هل هذا مفيد؟</p><div class="votes" role="group" aria-labelledby="ask-4"><button type="button" class="vote" aria-pressed="false" data-count="6" aria-label="غير مفيد، 6" data-en-label="Not helpful, 6"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg><span>6</span></button><button type="button" class="vote" aria-pressed="false" data-count="51" aria-label="مفيد، 51" data-en-label="Helpful, 51"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-up"/></svg><span>51</span></button></div></div></article></li></ul>
+<button type="button" class="wide show-all" disabled aria-describedby="all-reason"><span data-en="Show all">عرض الكل</span><svg class="i flip-ltr" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button>
+<p class="own-reason" id="all-reason" data-en="Showing all reviews is not available in this preview.">عرض كل المراجعات غير متاح في هذه المعاينة.</p>
+</div>
+<div class="view warnings" id="view-warnings" role="tabpanel" aria-labelledby="tab-warnings" hidden>
+<div class="folds"><details open><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-box"/></svg><h2 data-en="Product authenticity">أصالة المنتج</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text grey"><p><span data-en="All Apple MacBook Air units sold on Souqak are 100% genuine and sourced directly from official Apple distributors or authorized partners. Every product has a serial number that can be verified through ">جميع وحدات Apple MacBook Air المباعة على سوقك أصلية 100% ومصدرها مباشرة من موزعي Apple الرسميين أو الشركاء المعتمدين. يتضمن كل منتج رقم تسلسلي يمكن التحقق منه من خلال </span><u data-en="Apple’s official website.">الموقع الرسمي لشركة Apple.</u></p><p data-en="We strongly advise buyers to avoid accessories or spare parts from unauthorized sources, as these may affect the device’s performance and void the Apple warranty.">نوصي بشدة المشترين بتجنب شراء الملحقات أو قطع الغيار من مصادر غير معتمدة، حيث قد تؤثر هذه على أداء الجهاز وتلغي ضمان Apple.</p></div></details>
+<details open><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg><h2 data-en="Battery and charging">البطارية والشحن</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="This device runs on a high-efficiency lithium polymer battery designed for long-term use. Even so, good charging habits are essential to keep its performance:">يعمل هذا الجهاز ببطارية ليثيوم بوليمر عالية الكفاءة مصممة للاستخدام طويل الأمد. ومع ذلك، فإن عادات الشحن الصحيحة ضرورية للحفاظ على الأداء:</p><p data-en="Avoid long exposure to heat sources or direct sunlight.">تجنب التعرض المطول لمصادر الحرارة أو أشعة الشمس المباشرة.</p><p data-en="Use only the original 35W USB-C power adapter and cable supplied in the box.">استخدم فقط محول الطاقة وكابل USB-C الأصلي بقدرة 35 واط المقدم في العبوة.</p><p data-en="Do not charge the device under a pillow or blanket or in a closed bag, to avoid overheating.">لا تشحن الجهاز تحت وسادة أو بطانية أو في حقيبة مغلقة لتجنب ارتفاع درجة الحرارة.</p><p data-en="Overcharging or using unapproved chargers may cause battery swelling or permanent loss of capacity.">قد يؤدي الشحن الزائد أو استخدام شواحن غير معتمدة إلى انتفاخ البطارية أو فقدان السعة بشكل دائم.</p><p data-en="If you notice unusual heat or irregular battery behavior, stop charging at once and contact Apple support.">إذا لاحظت حرارة غير طبيعية أو أداء غير منتظم للبطارية، توقف عن الشحن فورًا واتصل بدعم Apple.</p></div></details>
+<details><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-compat"/></svg><h2 data-en="Compatibility notice">إشعار التوافق</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="The details of this section are not available in this preview.">تفاصيل هذا القسم غير متاحة في هذه المعاينة.</p></div></details>
+<details><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-history"/></svg><h2 data-en="Software and updates">البرامج والتحديثات</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="The details of this section are not available in this preview.">تفاصيل هذا القسم غير متاحة في هذه المعاينة.</p></div></details>
+<details><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-returns"/></svg><h2 data-en="Warranty and returns">الضمان والإرجاع</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="The details of this section are not available in this preview.">تفاصيل هذا القسم غير متاحة في هذه المعاينة.</p></div></details>
+<details><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sun"/></svg><h2 data-en="Environment and disposal notice">إشعار البيئة والتخلص</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="The details of this section are not available in this preview.">تفاصيل هذا القسم غير متاحة في هذه المعاينة.</p></div></details>
+<details><summary><svg class="i" aria-hidden="true" focusable="false"><use href="#i-lock"/></svg><h2 data-en="Data privacy and security">خصوصية البيانات والأمان</h2><svg class="fold-mark" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.500 8 4.500 4.500L14.500 8"/></svg></summary><div class="fold-text ink"><p data-en="The details of this section are not available in this preview.">تفاصيل هذا القسم غير متاحة في هذه المعاينة.</p></div></details></div>
+</div>
+<!-- shared:product start -->
+</section>
+</div>
+<section class="similar" aria-labelledby="similar-title">
+  <div class="similar-head"><h2 data-en="Similar items" id="similar-title">عناصر مشابهة</h2><p class="own-reason" id="similar-reason" data-en="Moving, favourites and adding are not available in this preview.">التنقل والإضافة إلى المفضلة أو السلة غير متاحة في المعاينة.</p><div class="arrows" dir="ltr"><button type="button" class="round" disabled aria-describedby="similar-reason" aria-label="السابق" data-en-label="Previous"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button><button type="button" class="round" disabled aria-describedby="similar-reason" aria-label="التالي" data-en-label="Next"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button></div></div>
+  <ul class="cards" role="list"><li class="card">
+  <div class="shot"><div class="ph earphones"></div><button type="button" class="round fav" disabled aria-describedby="similar-reason" aria-label="أضف إلى المفضلة" data-en-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart-fill"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-percent"/></svg><span data-en="25% off">خصم 25%</span></p></div>
+  <div class="card-body">
+    <p class="meta"><span class="score"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><bdi>4.7</bdi> <bdi>(2100)</bdi></span><span class="sold"><bdi dir="ltr">3200+</bdi> <span data-en="ordered">تم طلبه</span></span></p>
+    <h3 data-en="Samsung Galaxy S23 smartphone, 256GB">هاتف ذكي سامسونج جالكسي S23، ذاكرة 256 جيجابايت</h3>
+    <div class="card-foot"><p class="prices"><b dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 2799.00</b> <s dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 2799.00</s></p><button type="button" class="add" disabled aria-describedby="similar-reason" aria-label="أضف إلى السلة" data-en-label="Add to basket"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div>
+  </div>
+</li><li class="card">
+  <div class="shot"><div class="ph perfume"></div><button type="button" class="round fav" disabled aria-describedby="similar-reason" aria-label="أضف إلى المفضلة" data-en-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart-fill"/></svg></button></div>
+  <div class="card-body">
+    <p class="meta"><span class="score"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><bdi>4.7</bdi> <bdi>(2100)</bdi></span><span class="sold"><bdi dir="ltr">3200+</bdi> <span data-en="ordered">تم طلبه</span></span></p>
+    <h3 data-en="Aldo premium leather handbag, black">حقيبة يد جلدية فاخرة من ألدو ، لون أسود</h3>
+    <div class="card-foot"><p class="prices"><b dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 349.00</b> <s dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 349.00</s></p><button type="button" class="add" disabled aria-describedby="similar-reason" aria-label="أضف إلى السلة" data-en-label="Add to basket"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div>
+  </div>
+</li><li class="card">
+  <div class="shot"><div class="ph chair"></div><button type="button" class="round fav" disabled aria-describedby="similar-reason" aria-label="أضف إلى المفضلة" data-en-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart-fill"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-percent"/></svg><span data-en="50% off">خصم 50%</span></p></div>
+  <div class="card-body">
+    <p class="meta"><span class="score"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><bdi>4.7</bdi> <bdi>(2100)</bdi></span><span class="sold"><bdi dir="ltr">3200+</bdi> <span data-en="ordered">تم طلبه</span></span></p>
+    <h3 data-en="Sony wireless noise-cancelling earphones">سماعات أذن لاسلكية من سوني ، عازلة للضوضاء</h3>
+    <div class="card-foot"><p class="prices"><b dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 599.00</b> <s dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 599.00</s></p><button type="button" class="add" disabled aria-describedby="similar-reason" aria-label="أضف إلى السلة" data-en-label="Add to basket"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div>
+  </div>
+</li><li class="card">
+  <div class="shot"><div class="ph sweater"></div><button type="button" class="round fav" disabled aria-describedby="similar-reason" aria-label="أضف إلى المفضلة" data-en-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart-fill"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-percent"/></svg><span data-en="40% off">خصم 40%</span></p></div>
+  <div class="card-body">
+    <p class="meta"><span class="score"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><bdi>4.7</bdi> <bdi>(2100)</bdi></span><span class="sold"><bdi dir="ltr">3200+</bdi> <span data-en="ordered">تم طلبه</span></span></p>
+    <h3 data-en="Elegant evening dress, sample design, size M">فستان سهرة أنيق من تصميم تجريبي ، مقاس M</h3>
+    <div class="card-foot"><p class="prices"><b dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 249.00</b> <s dir="ltr"><bdi dir="rtl" data-en="SAR">ر.س</bdi> 249.00</s></p><button type="button" class="add" disabled aria-describedby="similar-reason" aria-label="أضف إلى السلة" data-en-label="Add to basket"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div>
+  </div>
+</li></ul>
+</section>
+<footer class="site-footer">
+  <div class="footer-main">
+    <div class="footer-top">
+      <div class="ph footer-logo" role="img" aria-label="سوقك" data-en-label="Souqak"></div>
+      <div class="subscribe">
+        <label data-en="Stay up to date" for="newsletter">ابق على اطلاع</label>
+        <div class="field"><input id="newsletter" type="email" disabled aria-describedby="news-reason" placeholder="أدخــل بريدك الإلكترونــي" data-en-placeholder="Enter your email"><button type="button" class="subscribe-button" disabled aria-describedby="news-reason"><span data-en="Subscribe">اشترك</span><svg class="i flip-ltr" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button></div>
+        <p class="own-reason" id="news-reason" data-en="Subscribing is not available in this preview.">الاشتراك غير متاح في هذه المعاينة.</p>
+      </div>
+    </div>
+    <div class="footer-cols"><div><h2 data-en="Explore">استكشاف</h2><ul role="list"><li data-en="Help centre">مركز المساعدة</li><li data-en="Track your order">تتبع طلبك</li><li data-en="Returns and refunds">المرتجعات والاستردادات</li><li data-en="Shipping information">معلومات الشحن</li><li data-en="Contact support">اتصل بالدعم</li></ul></div><div><h2 data-en="Stores">متاجر</h2><ul role="list"><li data-en="All categories">جميع الفئات</li><li data-en="Flash deals">عروض فلاش</li><li data-en="New arrivals">الوصولات الجديدة</li><li data-en="Best sellers">الأكثر مبيعًا</li><li data-en="Gift cards">بطاقات الهدايا</li></ul></div><div><h2 data-en="About us">معلومات عنا</h2><ul role="list"><li data-en="Our story">قصتنا</li><li data-en="Careers">الوظائف</li><li data-en="Sustainability">الاستدامة</li><li data-en="Press and media">الصحافة والإعلام</li><li data-en="Investor relations">علاقات المستثمرين</li></ul></div><div><h2 data-en="Work with us">تعاون معنا</h2><ul role="list"><li data-en="Sell on Souqak">بيع على سوقك</li><li data-en="Partner programme">برنامج الشركاء</li><li data-en="Partner stores">المتاجر الشريكة</li><li data-en="Advertising">حلول الإعلانات</li><li data-en="Supplier portal">بوابة الموردين</li></ul></div></div>
+  </div>
+  <div class="footer-bottom">
+    <p data-en="© 2026 - All rights reserved">© 2026 - جميع الحقوق محفوظة</p>
+    <p class="contacts"><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg><bdi dir="ltr">mail@example.com</bdi></span></p>
+  </div>
+</footer>
+<!-- shared:product end -->
+</div>
+</main>
+</div>
+</div>
+<div id="toast" role="status" hidden>
+  <span class="toast-mark" aria-hidden="true"><svg class="i"><use href="#i-verified"/></svg></span>
+  <div class="toast-text"><p class="toast-title" data-en="Added to favourites">أضيف إلى المفضلة</p><p class="toast-sub" data-en="Look now and check your favourite products!">شاهد الآن وتحقق من منتجاتك المفضلة!</p>
+    <div class="toast-foot"><button type="button" class="toast-go" disabled aria-describedby="toast-reason" data-en="Go to favourites">اذهب إلى المفضلة</button><p id="toast-reason" data-en="Not available in this preview.">غير متاح في هذه المعاينة.</p></div></div>
+  <button type="button" id="toast-close" data-words="إغلاق الرسالة|Close the message"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3.500 3.500 9 9m0-9-9 9" stroke="currentColor" stroke-width="1.200" stroke-linecap="round"/></svg></button>
+</div>
+<dialog id="share-box" aria-labelledby="share-title">
+  <div class="share-sheet">
+    <div class="share-head"><h2 id="share-title" data-en="Share this product">مشاركة المنتجات</h2><button type="button" id="share-close" data-words="إغلاق|Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m3 3 10 10m0-10L3 13" stroke="currentColor" stroke-width="1.300" stroke-linecap="round"/></svg></button></div>
+    <label class="share-label" for="share-url" data-en="Product link">رابط المنتج</label>
+    <div class="share-link"><input id="share-url" type="text" dir="ltr" readonly value="https://souqak.example/macbook-2343"><button type="button" id="share-copy" data-words="نسخ الرابط|Copy the link"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.250" aria-hidden="true"><rect x="6" y="6" width="11.500" height="11.500" rx="2.500"/><path d="M4 13.500H3.800A2 2 0 0 1 2 11.500V4.300A2 2 0 0 1 4.200 2h7.300a2 2 0 0 1 2 2"/></svg></button></div>
+    <p class="share-or" id="share-or" role="status" data-en="or share to">أو شارك إلى</p>
+    <div class="share-nets"><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="Instagram">إنستغرام</span></button><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="WhatsApp">واتساب</span></button><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="X (Twitter)">X (تويتر)</span></button><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="Facebook">فيسبوك</span></button><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="LinkedIn">لينكد إن</span></button><button type="button" disabled aria-describedby="share-note"><span class="ph" aria-hidden="true"></span><span data-en="Messenger">ماسنجر</span></button></div>
+  </div>
+  <p class="share-note" id="share-note" data-en="Sharing to networks is not available in this preview.">المشاركة عبر الشبكات غير متاحة في هذه المعاينة.</p>
+</dialog>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<script>
+// shared:base start
+'use strict';
+
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+// shared:product start
+function local(arabic, englishText) {
+  return english ? englishText : arabic;
+}
+
+if (english) {
+  for (const node of document.querySelectorAll("[data-en]")) node.textContent = node.dataset.en;
+  for (const node of document.querySelectorAll("main [data-en-label]")) node.setAttribute("aria-label", node.dataset.enLabel);
+  for (const node of document.querySelectorAll("[data-en-placeholder]")) node.placeholder = node.dataset.enPlaceholder;
+}
+// shared:product end
+
+const frames = { w022: 'about', w024: 'reviews', w025: 'warnings', w027: 'about', w029: 'reviews', w030: 'about' };
+const asked = new URLSearchParams(location.search).get('frame');
+const frame = Object.hasOwn(frames, asked) ? asked : 'w022';
+document.body.dataset.frame = frame;
+document.title = {
+  w022: local('سوقك | تفاصيل المنتج', 'Souqak | Product details'), w024: local('سوقك | مراجعات المنتج', 'Souqak | Product reviews'),
+  w025: local('سوقك | تحذيرات المنتج', 'Souqak | Product warnings'), w027: local('سوقك | معرض صور المنتج', 'Souqak | Product gallery'),
+  w029: local('سوقك | أضيف إلى المفضلة', 'Souqak | Added to favourites'), w030: local('سوقك | مشاركة المنتج', 'Souqak | Share a product'),
+}[frame];
+document.querySelector('#language').href = `?frame=${frame}&lang=${english ? 'ar' : 'en'}`;
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
+document.querySelector('#header-note').textContent = local(
+  'روابط المتجر والفئات والبحث والسلة والإشعارات والحساب غير متاحة في المعاينة.',
+  'Store links, categories, search, cart, notifications and account are not available in this preview.');
+for (const node of document.querySelectorAll('[data-words]')) node.setAttribute('aria-label', local(...node.dataset.words.split('|')));
+
+/* Tabs: click, or the arrow keys. */
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const views = [...document.querySelectorAll('[role="tabpanel"]')];
+function openTab(tab) {
+  for (const item of tabs) {
+    item.setAttribute('aria-selected', String(item === tab));
+    item.tabIndex = item === tab ? 0 : -1;
+  }
+  for (const view of views) view.hidden = view.id !== tab.getAttribute('aria-controls');
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => { if (!tab.hasAttribute('aria-disabled')) openTab(tab); });
+  tab.addEventListener('keydown', (event) => {
+    const ahead = english ? 'ArrowRight' : 'ArrowLeft';
+    const back = english ? 'ArrowLeft' : 'ArrowRight';
+    const step = { [ahead]: 1, [back]: -1 }[event.key];
+    let next = tabs.indexOf(tab) + (step || 0);
+    if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = tabs.length - 1;
+    else if (!step) return;
+    event.preventDefault();
+    const target = tabs[(next + tabs.length) % tabs.length];
+    if (!target.hasAttribute('aria-disabled')) openTab(target);
+    target.focus();
+  });
+}
+openTab(document.querySelector(`#tab-${frames[frame]}`));
+
+document.querySelector('#partner-close').addEventListener('click', () => {
+  document.querySelector('#partner-note').hidden = true;
+  tabs.find((tab) => tab.getAttribute('aria-selected') === 'true').focus({ preventScroll: true });
+});
+
+/* Helpful or not: one answer for each review. */
+for (const group of document.querySelectorAll('.votes')) {
+  const buttons = [...group.querySelectorAll('.vote')];
+  for (const button of buttons) button.addEventListener('click', () => {
+    const chosen = button.getAttribute('aria-pressed') !== 'true';
+    for (const item of buttons) {
+      const on = item === button && chosen;
+      const count = Number(item.dataset.count) + (on ? 1 : 0);
+      item.setAttribute('aria-pressed', String(on));
+      item.querySelector('span').textContent = count;
+      item.setAttribute('aria-label', item.getAttribute('aria-label').replace(/\d+$/, count));
+    }
+  });
+}
+
+/* Pictures: the strip on the page and the viewer show the same choice. */
+const total = 8;
+const thumbs = [...document.querySelectorAll('.thumb')];
+const viewer = document.querySelector('#viewer');
+const viewerList = viewer.querySelector('.viewer-list');
+const viewerRow = viewerList.querySelector('ul');
+const name = (index) => local(`صورة المنتج ${index + 1} من ${total}`, `Product photo ${index + 1} of ${total}`);
+let photo = 0;
+for (let index = 0; index < total; index += 1) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  const box = document.createElement('span');
+  button.type = 'button';
+  button.setAttribute('aria-label', name(index));
+  box.className = 'ph';
+  button.append(box);
+  button.addEventListener('click', () => choose(index, true));
+  item.append(button);
+  viewerRow.append(item);
+}
+function choose(index, say) {
+  photo = (index + total) % total;
+  thumbs.forEach((thumb, place) => {
+    thumb.classList.toggle('current', place === photo);
+    thumb.setAttribute('aria-pressed', String(place === photo));
+  });
+  [...viewerRow.querySelectorAll('button')].forEach((button, place) => {
+    if (place !== photo) return button.removeAttribute('aria-current');
+    button.setAttribute('aria-current', 'true');
+    if (say) button.scrollIntoView({ block: 'nearest' });
+  });
+  document.querySelector('#viewer-photo').setAttribute('aria-label', name(photo));
+  document.querySelector('.main-photo').setAttribute('aria-label', name(photo));
+  if (say) document.querySelector('#viewer-live').textContent = name(photo);
+}
+thumbs.forEach((thumb, index) => thumb.addEventListener('click', () => choose(index)));
+document.querySelector('#strip-next').addEventListener('click', () => choose((photo + 1) % thumbs.length));
+viewer.querySelector('.before').addEventListener('click', () => choose(photo - 1, true));
+viewer.querySelector('.after').addEventListener('click', () => choose(photo + 1, true));
+const atEnd = () => viewerList.toggleAttribute('data-end', viewerRow.scrollTop + viewerRow.clientHeight >= viewerRow.scrollHeight - 4);
+viewerRow.addEventListener('scroll', atEnd);
+const expand = document.querySelector('#expand');
+function showViewer(open) {
+  viewer.hidden = !open;
+  document.querySelector('#details').hidden = open;
+}
+expand.addEventListener('click', () => {
+  showViewer(true);
+  atEnd();
+  scrollTo(0, 0);
+  viewer.querySelector('.viewer-close').focus({ preventScroll: true });
+});
+function closeViewer() {
+  showViewer(false);
+  expand.focus();
+}
+viewer.querySelector('.viewer-close').addEventListener('click', closeViewer);
+
+/* Save, with the message. */
+const save = document.querySelector('#save');
+const toast = document.querySelector('#toast');
+function setSaved(saved) {
+  save.setAttribute('aria-pressed', String(saved));
+  save.querySelector('use').setAttribute('href', saved ? '#i-heart-fill' : '#i-heart');
+  toast.hidden = !saved;
+}
+save.addEventListener('click', () => setSaved(save.getAttribute('aria-pressed') !== 'true'));
+document.querySelector('#toast-close').addEventListener('click', () => {
+  toast.hidden = true;
+  save.focus({ preventScroll: true });
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || shareBox.open) return;
+  if (!viewer.hidden) closeViewer();
+  else if (!toast.hidden) toast.hidden = true;
+});
+
+/* Share. */
+const share = document.querySelector('#share');
+const shareBox = document.querySelector('#share-box');
+const link = document.querySelector('#share-url');
+share.addEventListener('click', () => shareBox.showModal());
+document.querySelector('#share-close').addEventListener('click', () => shareBox.close());
+shareBox.addEventListener('click', (event) => { if (event.target === shareBox) shareBox.close(); });
+shareBox.addEventListener('close', () => {
+  document.querySelector('#share-or').textContent = local('أو شارك إلى', 'or share to');
+  share.focus({ preventScroll: true });
+});
+document.querySelector('#share-copy').addEventListener('click', async () => {
+  let done = true;
+  try {
+    await navigator.clipboard.writeText(link.value);
+  } catch {
+    link.select();
+    done = false;
+  }
+  document.querySelector('#share-or').textContent = done
+    ? local('تم نسخ الرابط', 'Link copied')
+    : local('حدّدنا الرابط، انسخه يدويًا', 'Link selected, copy it by hand');
+});
+
+choose(0);
+if (frame === 'w027') showViewer(true);
+if (frame === 'w029') setSaved(true);
+if (frame === 'w030') {
+  shareBox.showModal();
+  document.activeElement.blur();
+}
+</script>
+</body>
+</html>
