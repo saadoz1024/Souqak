@@ -169,7 +169,7 @@
       "area": "Investor",
       "title": "Investor chats",
       "titleAr": "محادثات المستثمر",
-      "pr": 0,
+      "pr": 172,
       "commit": "6f0b45c9fcc855c1e6fc2d98bf30fe51de12c7bb",
       "pages": [
         {
@@ -278,7 +278,7 @@
       "area": "Supplier",
       "title": "Create a quote",
       "titleAr": "إنشاء عرض سعر",
-      "pr": 0,
+      "pr": 172,
       "commit": "80ff3a598498de28c0dbdb933c5fcc6cb0fc92ba",
       "pages": [
         {
@@ -339,7 +339,7 @@
       "area": "Supplier",
       "title": "Quote confirmation",
       "titleAr": "تأكيد عرض السعر",
-      "pr": 0,
+      "pr": 172,
       "commit": "80ff3a598498de28c0dbdb933c5fcc6cb0fc92ba",
       "pages": [
         {
@@ -360,7 +360,7 @@
       "area": "Supplier",
       "title": "Supplier chats",
       "titleAr": "دردشات المورد",
-      "pr": 0,
+      "pr": 172,
       "commit": "aa5d9b386c315ef09af0254eac7ea99245d39500",
       "pages": [
         {
@@ -459,7 +459,7 @@
       "area": "Supplier",
       "title": "Manufacturing request",
       "titleAr": "طلب تصنيع",
-      "pr": 0,
+      "pr": 172,
       "commit": "f1c0b80b34b13c2ee82cf39f9bac8392500ab74e",
       "pages": [
         {
@@ -637,7 +637,7 @@
       "area": "Vendor",
       "title": "Store dashboard",
       "titleAr": "لوحة تحكم المتجر",
-      "pr": 0,
+      "pr": 172,
       "commit": "7263092dec2a98c284c474094efbf3976536e584",
       "pages": [
         {
@@ -1158,7 +1158,7 @@
       "area": "Vendor",
       "title": "Chats",
       "titleAr": "الدردشات",
-      "pr": 0,
+      "pr": 172,
       "commit": "aa5d9b386c315ef09af0254eac7ea99245d39500",
       "pages": [
         {
@@ -2568,7 +2568,7 @@
       "area": "Website",
       "title": "Payment processing and order summary",
       "titleAr": "معالجة الدفع وملخص الطلب",
-      "pr": 0,
+      "pr": 172,
       "commit": "e375121152d72e2be99baed05f13d889c29ce0da",
       "pages": [
         {
@@ -2605,7 +2605,7 @@
       "area": "Website",
       "title": "My account",
       "titleAr": "حسابي",
-      "pr": 0,
+      "pr": 172,
       "commit": "78b99173518978226025111e88b9fdde918ce9b0",
       "pages": [
         {
@@ -2631,7 +2631,7 @@
       "area": "Website",
       "title": "My orders",
       "titleAr": "طلباتي",
-      "pr": 0,
+      "pr": 172,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2738,7 +2738,7 @@
       "area": "Website",
       "title": "Customer addresses",
       "titleAr": "عناوين العميل",
-      "pr": 0,
+      "pr": 172,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2775,7 +2775,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "b8f0157a5cefbe18ad0f5db3c5d34e2d971fae707d20fd61b7f232b3f9e5c7c8",
+    "en.html": "2a9cc6a49f33e26fa53e6747522db24e255f5cf669b7ac978e5918b93e21b9f2",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2792,7 +2792,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "895a0f0b386c0f2a8d0726cdbc1317f9222f447a86a55874a773a0dc19377d24",
-    "index.html": "567ec56a4124ab114ffa54e6a9c393dbb048a511e08c99bafb7469b613fc17b9",
+    "index.html": "cc9b0d59f600d17bdd12659688cf862036768bc81703e4bb0687e6e7ff81bb2c",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
