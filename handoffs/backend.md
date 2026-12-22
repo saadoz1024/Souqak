@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:31 Asia/Amman
+- Updated: 2026-12-23 02:36 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,15 +14,17 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. All 15 builders stopped in the night. **By the Head's order 2, 4, 7 and, since 02:14, 1 are at work; 5 is finished. New builders run on Sonnet 5.6 Medium.** That fills the limit of 12. More places after the demo release.
+3. **At work now: 1, 9, 14.** 4, 5 and 7 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
-5. Nothing goes to main except 174, which the Head has ordered now. Next report to the Head: when 2 or 5 is joined, or the fix of 7 is proven.
+5. Nothing goes to main. 174 is merged (main `d5871e00`). Next report to the Head: the result of pull request 176, see "Next steps".
 
 ## backend/base
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `6301833f`**, all eight check parts passed on that exact version, scan clean. New: the basket (piece 1, `49063f00`) and F3 to F10 of sign-in (piece 2, `5f02f4fd`).
+- **Pushed: `e63cc99f`**, all eight check parts passed on that exact version (794 passed, 1 skipped), scan clean. New: pieces 4 and 7 complete (`03da7680`, `ea139ace`): supplier products, their pictures, Souqak's approval as a switch that is OFF, changed pictures wait again. Told: 1, 2, 4, 7, Frontend.
+- Being checked: `627e6cbc` = `e63cc99f` + main with 174 + `tests/two-at-once-native.mjs`.
+- Before it `6301833f`, all eight check parts passed on that exact version, scan clean. New: the basket (piece 1, `49063f00`) and F3 to F10 of sign-in (piece 2, `5f02f4fd`).
 - Before it `da2d7cb7`, all eight check parts passed on that exact version (750 passed, 1 skipped), scan clean. New: F1 and F2 of sign-in (`f1da1a42`, migration `2026-12-24-sign-in-codes.sql`). `confirm(code, password)` of stored accounts needs the password.
 - Before it `e8e8509b`, all eight check parts passed on that exact version (745 passed, 1 skipped), scan clean. New: F3 and F7 to F11 of files (`509e4538`).
 - Before it `ff63e4d7`, all eight check parts passed on that exact version (736 passed, 1 skipped), scan clean. New: server part and five routes of orders (`ff5912b0`). An order that ended unpaid no longer keeps a product.
@@ -48,7 +50,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Pull requests
 
-[174](https://github.com/saadoz1024/Souqak/pull/174), piece 3 at `8fdf0a19`: all four checks green, reviewed by Quality at 01:26, **no blocker**. It waits only for the Head's order to merge, asked at 01:30. Main requires only `verify`, so look at all four checks before merging.
+[174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
+[176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged: it runs the base on the real PostgreSQL. Branch `backend/two-at-once`, worktree `backend-pr174`. Close it when the result is written down.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
 ## What the readers found
@@ -71,19 +74,19 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 2, 4, 7 and 1 at work, 5 finished, all others stopped
+## The builders: 1, 9 and 14 at work, 4, 5 and 7 complete, 2 waits, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
 | Piece | Thread | Proven commit | Newest commit, not proven | Next step |
 |---|---|---|---|---|
-| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | Groups 2 and 3, when told |
+| 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | Groups 2 and 3, at work |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `5f02f4fd`, joined | waits for Saad's answer | All findings settled. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
-| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | complete: `03da7680`, to join with piece 7 | Nothing, after the join. Then its rows of Frontend's map |
+| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | `03da7680`, joined. Complete | Its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
-| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `9a7db44b`, proven, to join with piece 4 | All its findings are settled. Then `review_again` for new pictures, when piece 4 has pushed it. |
+| 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `1c073063`, joined | `people-lists` `1a8aa6a3`: profile written, unit tests pass, `tests/profile.mjs` never ran | Findings, server part and tests of the profile, saved lists |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
@@ -131,9 +134,7 @@ More from the reports of this night:
 
 ## Blockers before main
 
-1. **State 02:24:** both halves exist, nothing joined. Piece 7: `9a7db44b` (contains piece 4's `f7a6a4b7`), the picture rule read, no objection, file suites pass on it. Piece 4: one final commit comes with supplier products, listing review and the store lock on `publish_product`; its suites are in the queue. **Join that commit and `9a7db44b` together, never piece 4 alone:** otherwise a published supplier picture would be public. Read before the join: the new `2026-12-24-listing-review.sql`, and the changes of permissions, product management and applications.
-   **Do not switch the listing review on** before piece 7 calls `souqak.review_again` for a new picture on a published product.
-   **Wholesale products in the public shop.** No supplier publishing may be switched on before this is solved (Head, 23 December). **Decided by me: the store gets a kind, and one shared condition "sells to the public" is used by every public reader.** Piece 4 builds it, with its change in piece 14's `create_business`; piece 7 adds the condition to pictures. `public_catalog` alone is not enough: `hold_stock`, `checkout_quote`, `place_order` and the public pictures read the tables directly. Before joining, read each of these places and the database test for guest and shopper.
+1. Solved in `e63cc99f`: wholesale products and their pictures do not show in the public shop. **Souqak's approval stays OFF:** staff cannot open the pictures of a waiting product, so they would approve unseen pictures. Piece 7 proposes that `staff.listing.review` may read them. That is new access and needs Saad's own yes.
 2. Solved in `2bc8e5e1`: a file could change after its record was sent. Piece 7's tests fail when the correction is taken out. Two people at the same moment are still not tested on a real server.
 3. The findings on sign-in, address book and applications, see "What the readers found".
 4. Saad's own yes that every confirmed account may buy and manage its own records.
@@ -155,13 +156,10 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. **Pull request 174.** The Head ordered it at 02:31: main merged in, all four checks green on the exact commit, then merge the normal way. Pushed: `214f0e11` (worktree `backend-pr174`, mine); its change is identical to the one Quality reviewed, scan clean. Now: `pull_request_read` with the checks; watch it with `until: merged`. When `verify`, `database` and both `database-native` are green on `214f0e11`: merge with `pull_request_merge`, method `merge`, expectedHeadSha the full SHA. The owner's standing approval for reviewed merges is in `PROJECT.md`. If main moved again, merge it in again. Do NOT change the required checks: that needs Saad's own yes.
-2. **Join pieces 4 and 7:** `03da7680` and `9a7db44b` together, on `6301833f`. I read both, no objection. Souqak's approval stays OFF. Pin, scan, `check.sh`, push. In `tests/fixtures/test-people.mjs` keep `confirm(code, password)`. Then tell 4, 7 and Frontend: creating a product now REQUIRES `key` (UUID); new: status `waiting`, `refusal`, `counts.waiting`, `historyTotal`, codes `used` and `line_break`; the handoff of piece 4 has all.
-3. **Tell pieces 1 and 2 and Frontend about `6301833f`** (nobody is told yet). Piece 1: joined; its claim that the basket ignores held stock is wrong, corrected in the contract with a test; groups 2 and 3 may start (dashboards, stock, documents). Piece 2: joined, F1 to F10 settled; it stops until Saad answers on codes and passwords. Frontend: the basket works, contract at the top of `handoffs/backend-shared-connection.md`; an https origin now needs `SOUQAK_ADDRESS_HEADER`, and the proxy must overwrite that header.
-4. **Places (Head, 02:31):** up to five builders, Sonnet 5.6 Medium, two heavy jobs at once (`places` holds 2; back to 1 when free memory falls under 5 GB, look with each join). 4 is complete, 2 waits. Start **14**, then **9**, from the newest base, with `t3_thread_configure` (claude-sonnet-5-6, effort medium, ultracode false) and `freshContext`. Give each its findings file and what "Agreed between the pieces" says for it. Keep a place for 3, which has work after 174.
-5. **After 174 is on main:** take main into `backend/base`, then run the database tests on the real PostgreSQL on GitHub, first two cases: two buyers for the last item in stock, and a file changed after its record was sent. Checks run only in a pull request to main, so choose how: a draft pull request that is never merged is the simplest. No PostgreSQL server on this PC.
-6. **One message to the Head** when 174 is merged and the PostgreSQL result is there. Put in it: basket and sign-in joined, supplier products joined, and for Saad: when should Souqak's approval of products be on; category, brand, size, weight and SKU without options have no owner.
-7. The next join after that: the last job of piece 7 (pictures and the approval: `review_again`, publish right on a waiting product, revision raised). It started at 02:30 from `03da7680`.
+1. **Pull request 176:** read its four checks. `database-native` runs `tests/two-at-once-native.mjs`: last item in stock, file changed while its record is sent, pictures. A failure there is a finding: find out whether the test or the code is wrong, never weaken the test. Its dry run on the embedded database passed, except one case that only overlapping connections can show.
+2. **Base `627e6cbc`:** push it to `backend/base` when all eight parts pass (log `join-logs/main-174`).
+3. **One message to the Head** with the result of 176, 174 merged, what was joined, and for Saad: when Souqak's approval of products is switched on; may Souqak's staff see the pictures of a waiting product; category, brand, size, weight and SKU without options have no owner. Then close 176.
+4. Join what 14, 9 and 1 report. 14 and 9 report their findings first. Keep a place for 3, which has Quality's points.
 8. The next place after the release follows the order above.
 9. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 10. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
