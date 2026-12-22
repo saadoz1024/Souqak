@@ -31,20 +31,6 @@
       ["مصنع أبل للشاشات", "Apple Displays Factory"],
       ["مصنع أبل للإكسسوارات", "Apple Accessories Factory"],
       ["مصنع أبل للتغليف", "Apple Packaging Factory"]
-    ],
-    "iphones": [
-      ["آيفون 13، 128 جيجابايت، أحمر", "iPhone 13, 128 GB, red"],
-      ["آيفون 16e، 128 جيجابايت، أسود", "iPhone 16e, 128 GB, black"],
-      ["آيفون 15 برو، 256 جيجابايت، تيتانيوم أزرق", "iPhone 15 Pro, 256 GB, blue titanium"],
-      ["آيفون 13 برو، 256 جيجابايت، ذهبي", "iPhone 13 Pro, 256 GB, gold"],
-      ["آيفون 12، 64 جيجابايت، أخضر", "iPhone 12, 64 GB, green"],
-      ["آيفون 15 برو، 128 جيجابايت، تيتانيوم طبيعي", "iPhone 15 Pro, 128 GB, natural titanium"],
-      ["آيفون إير، 256 جيجابايت، أزرق سماوي", "iPhone Air, 256 GB, sky blue"],
-      ["آيفون 17، 256 جيجابايت، أسود", "iPhone 17, 256 GB, black"],
-      ["آيفون 17 برو، 256 جيجابايت، برتقالي", "iPhone 17 Pro, 256 GB, orange"],
-      ["آيفون 13، 256 جيجابايت، أحمر", "iPhone 13, 256 GB, red"],
-      ["آيفون 16e، 256 جيجابايت، أسود", "iPhone 16e, 256 GB, black"],
-      ["آيفون 15 برو، 512 جيجابايت، تيتانيوم أزرق", "iPhone 15 Pro, 512 GB, blue titanium"]
     ]
   },
   "all": {
@@ -657,7 +643,6 @@
     {
       "in": ["routes/website-1-shop.js"],
       "words": {
-        "name: [`${ar}، منتج تجريبي ${n}`, `${en}, sample item ${n}`]": "name: (en === \"iPhone\" && {{iphones}}[n - 1]) || [`${ar}، موديل ${100 + Number(n)}`, `${en}, model ${100 + Number(n)}`]",
         "setText(\"#col-title + p\", t(\"منتجات تجريبية من متجر تجريبي.\", \"Sample products from a sample store.\"));": "if (list.title[1] !== \"iPhone collection\") setText(\"#col-title + p\", t(\"تصفح المنتجات المتاحة من هذا المتجر.\", \"Browse the products this store offers.\"));",
         "وصف تجريبي للمتجر.": "منتجات أصلية، وتوصيل سريع، وخدمة عملاء كل يوم.",
         "Sample store description.": "Original products, fast delivery and customer care every day."
