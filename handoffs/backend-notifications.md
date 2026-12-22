@@ -1,6 +1,6 @@
 # Backend piece 13: notifications
 
-- Status: active. Part 1 (telling people) is built and pushed. Part 2 (reading and settings) is designed, nothing of it is written
+- Status: active, at rest until the builder is called back. Part 1 (telling people) is built and pushed. Part 2 (reading and settings) is designed, nothing of it is written
 - Owner session: backend builder for piece 13. Reports go to the Backend Vice Head
 - Branch: `backend/notifications`, part 1 at `dbfcf274`, with `backend/base` merged in up to `7557ae04`
 - Running version: none, not released
