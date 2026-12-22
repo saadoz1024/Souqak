@@ -331,9 +331,9 @@ BEGIN
         RETURN 'stale';
     END IF;
 
-    PERFORM 1 FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
+    PERFORM 1 FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
     WHERE p.id = product AND p.merchant_id = merchant AND p.slug = listing
-      AND p.published AND s.active FOR SHARE OF p, s;
+      AND p.published FOR SHARE OF p, s;
     IF NOT FOUND THEN
         RETURN 'unavailable';
     END IF;
@@ -638,7 +638,7 @@ BEGIN
                  WHEN st.on_hand - st.held < i.quantity THEN 'insufficient'
                  ELSE 'sufficient' END AS availability
         FROM souqak.shopper_items i
-        LEFT JOIN (souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id AND s.active)
+        LEFT JOIN (souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id)
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
         LEFT JOIN inventory.stock st ON st.product_id = p.id AND st.merchant_id = p.merchant_id
         WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
