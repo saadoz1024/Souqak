@@ -110,8 +110,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Every change answers with the whole book, because it can also change the default of another address.
--- A person keeps at most 20 addresses. A setting that Saad has not decided yet.
-CREATE FUNCTION souqak.add_address(new_id uuid, fields jsonb, make_default boolean) RETURNS jsonb
+-- A person keeps at most 20 addresses. A setting that Saad has not decided yet. A caller can lower
+-- "most", never raise it or switch it off.
+CREATE FUNCTION souqak.add_address(new_id uuid, fields jsonb, make_default boolean, most integer DEFAULT 20)
+RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.hold_shopper('shopper.address.own');
@@ -135,7 +137,7 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
     SELECT count(*) INTO held FROM souqak.shopper_addresses a WHERE a.account_id = person;
-    IF held >= 20 THEN
+    IF held >= least(most, 20) THEN
         RETURN jsonb_build_object('outcome', 'full');
     END IF;
     IF make_default THEN
@@ -493,7 +495,7 @@ DECLARE
     signature text;
 BEGIN
     FOREACH signature IN ARRAY ARRAY[
-        'read_addresses()', 'add_address(uuid, jsonb, boolean)',
+        'read_addresses()', 'add_address(uuid, jsonb, boolean, integer)',
         'change_address(uuid, bigint, text, jsonb, boolean)',
         'copy_delivery(text, uuid, bigint, uuid, bigint)',
         'read_profile()', 'change_profile(bigint, jsonb)', 'remember_email(text)',

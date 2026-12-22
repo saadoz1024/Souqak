@@ -171,9 +171,12 @@ test("address book", async t => {
     assert.deepEqual(both.map(answer => answer.code ?? "added"), ["added", "full"]);
     assert.equal((await book()).length, addressLimit);
     assert.equal((await defaults()).length, 1);
-    // No caller can pass a limit of its own.
-    const [{ args }] = await admin("SELECT pronargs AS args FROM pg_proc WHERE proname='add_address'");
-    assert.equal(args, 3);
+    // No caller can raise the limit or switch it off.
+    for (const most of [null, 1000]) {
+      const { rows } = await a.query("SELECT souqak.add_address($1,$2,false,$3) AS answer",
+        [randomUUID(), JSON.stringify(saved), most]);
+      assert.equal(rows[0].answer.outcome, "full", String(most));
+    }
     await clear();
   });
 
