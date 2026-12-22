@@ -184,7 +184,7 @@
   /* ---------- 3. chat ----------
      { crumbs?, title, sub, action?, people: [{ name, last, unread, fav, letter, tone }], thread: [{ mine, pic, items: [{ text, time }] , typing }], flip } */
   const face = (p, cls = "") => `<span class="face ${p.letter ? `letter tone-${p.letter.toLowerCase()}` : ""} ${cls}" aria-hidden="true">${p.letter || ""}</span>`;
-  const group = (m) => `<li class="msg ${m.mine ? "mine" : "theirs"}"><span class="face ${m.pic || ""}" aria-hidden="true"></span><div>${m.items.map((x) => (x.typing ? `<p class="bubble typing">${t(x.text)}</p>` : `<p class="bubble"><span class="sr">${t(m.mine ? ["أنت: ", "You: "] : ["الطرف الآخر: ", "Them: "])}</span>${t(x.text)}</p><time>${esc(x.time)}</time>`)).join("")}</div></li>`;
+  const group = (m) => `<li class="msg ${m.mine ? "mine" : "theirs"}"><span class="face ${m.pic || ""}" aria-hidden="true"></span><div>${m.items.map((x) => (x.typing ? `<p class="bubble typing">${t(x.text)}</p>` : `<p class="bubble"><span class="sr">${t(m.mine ? ["أنت: ", "You: "] : ["الطرف الآخر: ", "Them: "])}</span><bdi>${t(x.text)}</bdi></p><time>${esc(x.time)}</time>`)).join("")}</div></li>`;
   const chat = (o) => {
     const p = o.people[0];
     const tab = (key, text, n, i) => `<button type="button" class="tab" data-tab="${key}" aria-pressed="${i === 0}"><span>${t(text)}</span><span class="tab-n">(${n})</span></button>`;
@@ -195,7 +195,7 @@
   };
   const chatReady = (o) => {
     const list = $(".thread");
-    let tab = "all", first = list.innerHTML;
+    let tab = "all";
     const apply = () => {
       const q = $(".people [data-search]").value.trim().toLowerCase();
       let n = 0;
@@ -209,16 +209,23 @@
     $(".people [data-search]").addEventListener("input", apply);
     for (const b of $$(".tab")) b.addEventListener("click", () => { tab = b.dataset.tab; $$(".tab").forEach((x) => x.setAttribute("aria-pressed", x === b)); apply(); });
     let now = 0;
+    const threads = [], drafts = []; // one per person, kept until reload
     for (const b of $$(".person")) b.addEventListener("click", () => {
       const i = +b.dataset.person, p = o.people[i];
-      if (now === 0) first = list.innerHTML;
-      now = i;
       $$(".person").forEach((x) => x.setAttribute("aria-current", x === b));
       $(".unread", b)?.remove();
       b.parentElement.dataset.unread = "";
       $("#talk-name").textContent = raw(p.name);
       $(".talk header .face").outerHTML = face(p, "online");
-      list.innerHTML = i === 0 ? first : group({ items: [{ text: p.last, time: "10:30" }] });
+      if (i !== now) {
+        const f = $("#compose");
+        threads[now] = [...list.childNodes];
+        drafts[now] = f.value;
+        if (threads[i]) list.replaceChildren(...threads[i]);
+        else list.innerHTML = group({ items: [{ text: p.last, time: "10:30" }] });
+        f.value = drafts[i] || "";
+        now = i;
+      }
       if (innerWidth < 1100) $("#talk-name").focus();
     });
     $(".compose").addEventListener("submit", (e) => {
