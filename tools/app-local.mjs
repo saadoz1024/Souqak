@@ -1,0 +1,52 @@
+// The real app on a new embedded database with invented people and products. For screen checks on this PC.
+//
+//   node tools/app-local.mjs [port] [--dev] [check.mjs]
+//
+// Without --dev it needs a finished `npm run build`. The database lives in memory and ends with the
+// process. A check file runs in this process as `default({ origin, people })`, because the passwords
+// of the test people exist only here. It ends the app when it is done.
+import { createServer } from "node:http";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
+import { openTestPeople } from "../tests/fixtures/test-people.mjs";
+
+const { values: { dev = false }, positionals } =
+  parseArgs({ allowPositionals: true, options: { dev: { type: "boolean" } } });
+const check = positionals.find(name => name.endsWith(".mjs"));
+const port = Number(positionals.find(name => /^\d+$/.test(name)) ?? 3150);
+const hostname = "127.0.0.1";
+const origin = `http://${hostname}:${port}`;
+
+process.env.NODE_ENV = dev ? "development" : "production";
+process.env.NEXT_TELEMETRY_DISABLED = "1";
+process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
+const { people, as, close } = await openTestPeople({ origin });
+await addShopProducts(as);
+
+const { default: next } = await import("next");
+const app = next({ dev, hostname, port, webpack: true });
+await app.prepare();
+const handle = app.getRequestHandler();
+const server = createServer((request, response) => void handle(request, response));
+await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done));
+console.log("Ready: " + origin);
+
+async function stop() {
+  server.closeAllConnections();
+  await new Promise(done => server.close(done));
+  await app.close();
+  await close();
+}
+if (check) {
+  try {
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people });
+  } catch (error) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+  await stop();
+  process.exit();
+}
+for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => void stop().then(() => process.exit()));
