@@ -144,6 +144,17 @@ test("a step reaches the database checked, and the answers keep their codes", as
   }
 });
 
+test("a save that nobody can confirm says so, and is not called unsaved", async () => {
+  const { app } = open();
+  for (const [code, error] of [["COMMIT_UNKNOWN", "unconfirmed"], ["57014", "unavailable"]]) {
+    const person = (await app.who.person(new Headers()))!;
+    const lost: App = { ...app, who: { ...app.who,
+      person: async () => ({ ...person, query: async () => { throw Object.assign(Error(), { code }); } }) } };
+    const response = await applications(lost, send({ action: "send", revision: "2" }), "a-1");
+    assert.deepEqual([response.status, await response.json()], [503, { error }]);
+  }
+});
+
 test("staff routes ask the server's own check first", async () => {
   const none = open({ outcome: "ok" }, ["vendor.catalog.read"]);
   for (const response of [
@@ -156,15 +167,15 @@ test("staff routes ask the server's own check first", async () => {
   assert.equal(none.calls.length, 0);
 
   const { app, calls } = open({ outcome: "ok", applications: [] }, ["staff.application.read", "staff.application.review", "staff.rights.manage"]);
-  assert.equal((await staffApplications(app, send(undefined, {}, "/api/staff/applications?status=more&after=a-1"))).status, 200);
-  assert.deepEqual(calls[0].values, ["more", "a-1"]);
+  assert.equal((await staffApplications(app, send(undefined, {}, "/api/staff/applications?status=more&after=a-1&afterAt=2026-12-23T01:00:00.000Z"))).status, 200);
+  assert.deepEqual(calls[0].values, ["more", "2026-12-23T01:00:00.000Z", "a-1"]);
   assert.equal((await staffApplications(app, send(undefined, {}, "/api/staff/applications?status=more&status=refused"))).status, 400);
   for (const [input, fields] of [
     [{ action: "ask", revision: "2" }, { reason: "required" }], [{ action: "refuse", revision: "2", reason: " " }, { reason: "required" }],
     [{ action: "approve", revision: "2", reason: "fine" }, { reason: "not_supported" }],
     [{ action: "refuse", revision: "2", reason: "x".repeat(2001) }, { reason: "too_long" }],
   ] as const) assert.deepEqual((await (await staffApplications(app, send(input), "a-1")).json()).fields, fields);
-  const self = await staffPeople(app, send({ personId: "user-a", action: "end" }));
+  const self = await staffPeople(app, send({ personId: "user-a", action: "end", version: "0" }));
   assert.deepEqual([self.status, await self.json()], [403, { error: "own" }]);
   assert.equal(calls.length, 1);
 });

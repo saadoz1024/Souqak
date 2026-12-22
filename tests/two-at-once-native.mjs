@@ -77,7 +77,8 @@ async function startServer(t) {
   const { auth, a, b } = customers();
   await prepare({ exec: sql => admin.query(sql), query: (sql, values) => admin.query(sql, values),
     password: appPassword }, a.id, b.id);
-  pool = new pg.Pool({ ...connection, user: "souqak_app", password: appPassword, max: 4 });
+  pool = new pg.Pool({ ...connection, user: "souqak_app", password: appPassword, max: 4,
+    options: "-c jit=off" }); // As lib/server/db.ts does.
   return { auth, a, b, db: createDatabase(pool), admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }
 
