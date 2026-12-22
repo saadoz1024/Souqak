@@ -31,10 +31,12 @@ The first real page of the app waits for it.
 - When the names of the call and the fields are fixed, send them to the Frontend Vice Head, who connects the page. Do not wait for an answer.
 - To know: `souqak.products` has no time of the last change. `product_history` has one, but only for changes after this migration.
 - Write the new SQL function without a store argument from the start, see step 2.
+- A function that a list calls for every row must be `plpgsql` (new rule in the shared brief: PostgreSQL plans an SQL function again on every call). `product_view` is an SQL function today.
 
 ### Step 2: `product_is_ordered` and the rest of the SQL
 Piece 5 needs the first point.
 - `souqak.product_is_ordered(product_id text) RETURNS boolean`, used by `change_product` and `keep_ordered_products` instead of their two copies. No app role may run it. Piece 5 replaces only this function. Write `product_is_ordered.product_id` in its body and say why: a table column of the same name wins over the parameter, and the check would then always be true.
+- Make `souqak.shopper_allowed` and `souqak.staff_allowed` `plpgsql` as well. The row rules of the other pieces call them for every row. They are in `2026-12-23-permissions.sql`, which is already joined, so tell the Vice Head that its checksum changes.
 - The store comes from `current_setting('souqak.merchant_id', true)`. Drop the `owner_id` arguments and both `set_config` calls: `may_change_catalog(permission)`, `create_product(new_id, fields)`, `change_product(target_id, expected, step, fields)`, `read_product(target_id)`, the last one STABLE.
 - Drop the check for open stock holds when deleting. Holds never expire today, so one abandoned basket would block deletion for ever. Checked: stock rows are deleted with the product, holds do not point at the product row, `release_basket_stock` copes with a deleted product, and checkout locks the product row, so an order in progress cannot be missed. Do not update holds here: checkout locks them in the other order, which can deadlock.
 - History uses the names of the API. Compare `product_view` before and after with a FULL JOIN, without `id` and `revision`. Use typed `souqak.products%ROWTYPE` variables, because NEW and OLD cannot be passed directly. Creating goes from null, deleting goes to null. A change outside the view still leaves a line, with empty changes. `read_product` also returns `historyTotal`, because it sends only the newest 100 lines.
@@ -43,6 +45,7 @@ Piece 5 needs the first point.
 
 ### Step 3: the routes on `lib/server/request.ts`
 - Both route files use `const a = await app()`, 404 when it is null, otherwise `createVendorProducts(headers => a.who.member(headers, store), a.origin)`. Remove `configuredVendorProducts` and its global switch. Use the type `Member` from there instead of `Actor`.
+- Piece 2 is filling `app()` in now, so it may answer more than null by then. Merge the base first.
 - Order as in `docs/CODE-STYLE.md`: method, signed in, input, permission, work. Read the body first and ask who it is after that, so a session that ended meanwhile counts as ended. A store id with a wrong shape answers 404.
 - `isCommitUnknown(error)` from `lib/server/db.ts` gives the code `unknown`, any other error `unavailable`, both 503. With the version and the key, both can be sent again safely.
 - Answer `{ product }` and `{ product, history, historyTotal }` instead of `{ result }`. A line break gets its own code `line_break`. A missing `action`, `product` or `key` gets `required`. Write `\uFFFD` instead of the raw character. Stop exporting types nobody imports.
@@ -101,6 +104,8 @@ None. Nobody has approved a grant, a database change on test, or a release.
 - Two saves at the very same moment. The embedded database has one connection. This needs a case that runs on GitHub's PostgreSQL, and those checks run only for a pull request to main.
 - All native PostgreSQL suites, and everything in a browser.
 - The routes with a real session: `app()` still answers null.
+- The full unit suite and the production build since the merge with `7557ae04`. Both passed before it (459 of 460 unit tests, one old test skipped). On the merged tree the database tests (112 of 112) and the type check passed.
+- Half of the broken versions of the permission rules. The tests noticed all 18 of the first half. The second half was still waiting in the queue when this was written.
 - A new product on the storefront. It has no picture, and `uncategorized` is not in `lib/labels.ts`.
 
 ## To report
