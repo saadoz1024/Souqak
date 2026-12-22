@@ -187,3 +187,6 @@
 @media (max-width: 760px) {
   .sent-art { margin-bottom: 24px; }
 }
+
+/* The heading takes focus on a new step; it is not a control, so it draws no ring. */
+h1:focus { outline: none; }

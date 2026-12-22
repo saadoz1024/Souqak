@@ -46,6 +46,10 @@
     history.pushState(null, "", `?frame=${code}&lang=${lang}`);
     show(code);
     scrollTo(0, 0);
+    land();
+  };
+  /* A new step starts at its heading, so that Tab and screen readers begin at the top. */
+  const land = () => {
     const title = root.querySelector("h1");
     if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   };
@@ -56,7 +60,7 @@
     e.preventDefault();
     go(new URLSearchParams(link.getAttribute("href")).get("frame"));
   });
-  addEventListener("popstate", () => show(asked()));
+  addEventListener("popstate", () => { show(asked()); land(); });
   addEventListener("pagehide", () => [...kept.keys()].forEach((code) => { if (code !== current) kept.delete(code); }));
 
   document.documentElement.lang = lang;
