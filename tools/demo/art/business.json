@@ -1,5 +1,6 @@
 {
   "vectors": {
+    "s006-gem": {"frame": "V009", "rect": [650.49, 379.31, 144, 182]},
     "s008-own": {"frame": "S008", "rect": [65, 421, 43, 43]},
     "s011-card": {"frame": "S011", "rect": [358, 1252, 64, 64]},
     "s013-card": {"frame": "S013", "rect": [886, 466, 65, 65]},
@@ -17,6 +18,9 @@
     ],
     "S004": [
       {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "S006": [
+      {"on": ".d-dialog > .d-art", "art": "s006-gem"}
     ],
     "S007": [
       {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
@@ -39,7 +43,7 @@
       {"on": ".d-store > .k-avatar", "art": "p018@S011", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
       {"on": ".d-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
       {"on": ".d-card > .k-art", "art": "s011-card", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}},
-      {"on": ".d-store .flag", "art": "s014-flag"}
+      {"on": ".d-store .d-flag", "art": "s014-flag"}
     ],
     "S013": [
       {"on": ".w-top > .w-art", "art": "p073@S013"},

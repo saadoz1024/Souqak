@@ -3,7 +3,7 @@
 // The gallery stays untouched. Every page is copied, gets the flow script, and its links stay inside the demo.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -45,9 +45,6 @@ for (const screen of manifest.screens) {
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "_flow"), { recursive: true });
-for (const item of readdirSync(gallery, { withFileTypes: true })) {
-  if (item.isDirectory()) cpSync(join(gallery, item.name), join(out, item.name), { recursive: true });
-}
 
 const hash = (text) => `sha256-${createHash("sha256").update(text).digest("base64")}`;
 const inline = (html, tag) =>
@@ -71,11 +68,20 @@ const policy = (text) =>
   });
 const tags = `<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg"><link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
 
+// Every file is read once and written once: copying the folder first made the build ten times slower on Windows.
 let pages = 0;
-for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
-  if (!item.isFile() || !/\.(html|js|css)$/.test(item.name)) continue;
-  const file = join(item.parentPath, item.name);
-  const before = readFileSync(file, "utf8").replaceAll("\r\n", "\n");
+for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true })) {
+  const source = join(item.parentPath, item.name);
+  const name = relative(gallery, source);
+  // The gallery's own index pages and manifest stay behind.
+  if (!item.isFile() || !name.includes(sep)) continue;
+  const file = join(out, name);
+  mkdirSync(dirname(file), { recursive: true });
+  if (!/\.(html|js|css)$/.test(item.name)) {
+    writeFileSync(file, readFileSync(source));
+    continue;
+  }
+  const before = readFileSync(source, "utf8").replaceAll("\r\n", "\n");
   let text = before.replaceAll("/review-gallery/", base);
   if (item.name.endsWith(".html")) {
     for (const tag of ["script", "style"]) {
@@ -85,7 +91,7 @@ for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
     // v060 leaves out its head end tag, so the title is the second choice.
     text = policy(text);
     text = /<\/head>/i.test(text) ? text.replace(/<\/head>/i, () => `${tags}</head>`) : text.replace(/<\/title>/i, () => `</title>${tags}`);
-    if (!text.includes("_flow/flow.js")) throw Error(`No head in ${relative(out, file)}`);
+    if (!text.includes("_flow/flow.js")) throw Error(`No head in ${name}`);
     pages++;
   }
   writeFileSync(file, text);

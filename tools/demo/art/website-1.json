@@ -116,15 +116,15 @@
     ],
     "W034": [
       {"on": ".collection > .collection-art", "art": "p015@W034", "alt": {"ar": "صورة المجموعة", "en": "Collection picture"}},
-      {"on": ".card-art > .art.o-p1", "art": "p101", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p2", "art": "p129", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p3", "art": "p131", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p4", "art": "p086", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p5", "art": "p122", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p6", "art": "p113", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p7", "art": "p106", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p8", "art": "p120", "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
-      {"on": ".card-art > .art.o-p9", "art": "p058@W034", "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
+      {"on": "li.card:nth-child(1) > .card-art", "art": "p101", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(2) > .card-art", "art": "p129", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(3) > .card-art", "art": "p131", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(4) > .card-art", "art": "p086", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(5) > .card-art", "art": "p122", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(6) > .card-art", "art": "p113", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(7) > .card-art", "art": "p106", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(8) > .card-art", "art": "p120", "fit": "auto 62%", "keep": true},
+      {"on": "li.card:nth-child(9) > .card-art", "art": "p058@W034", "fit": "auto 62%", "keep": true}
     ],
     "W035": [
       {"on": ".banner > .banner-photo.ph", "art": "p058@W035", "color": "#0a101c", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
