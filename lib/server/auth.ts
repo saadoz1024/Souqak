@@ -73,11 +73,14 @@ const hashNow: Hash = (password, salt, cost) =>
 // One hash holds 32 MB while it runs. Counted for the whole process, not for each
 // createStoredAuth, so that a flood of sign-ins waits in line instead of filling the memory.
 const hashesAtOnce = 4;
+// A longer line would only make everybody wait. Whoever comes then is told at once to come back.
+const hashesWaiting = 40;
 const line: (() => void)[] = [];
 let hashing = 0;
 
 const hashInTurn: Hash = async (password, salt, cost) => {
   if (hashing < hashesAtOnce) hashing++;
+  else if (line.length >= hashesWaiting) throw Object.assign(Error("Too many passwords at once"), { code: "BUSY" });
   else await new Promise<void>(resolve => { line.push(resolve); });
   try {
     return await new Promise<Buffer>((resolve, reject) => {
@@ -191,7 +194,12 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     previous = seen;
     if (due) {
       pruned = seen;
-      yield* wait(store.prune(seen));
+      try {
+        yield* wait(store.prune(seen));
+      } catch {
+        // It only tidies up, so it must not cost the person their answer. The next window tries again.
+        console.error("Expired sign-in rows could not be removed");
+      }
     }
     return { at, seen };
   }
@@ -346,7 +354,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
 
     // Acknowledge only acceptance. Never disclose occupancy or inbox failure.
     const target = digest(recipient);
-    if (yield* wait(store.taken(target, seen))) return { ok: true };
+    if (yield* wait(store.byEmail(target, seen))) return { ok: true };
     const code = randomBytes(32).toString("hex");
     // A newer successful delivery supersedes this request even if its own
     // proof has since been revoked.

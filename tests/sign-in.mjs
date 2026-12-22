@@ -297,6 +297,28 @@ test("strangers cannot keep an owner out by using up the tries", async () => {
   assert.equal((await browser().send("signIn", known, from("192.0.2.4"))).status, 200);
 });
 
+test("trouble in the middle of a sign-in leaves the person with a session that works", async t => {
+  const own = await signedIn();
+  const log = t.mock.method(console, "error", () => {});
+  const send = async over => {
+    const troubled = createAccounts(database, { origin }, { auth: { ...auth, ...over } });
+    const response = await guarded(troubled, "POST", signIn)(new Request(origin, {
+      method: "POST", body: JSON.stringify({ email: own.email, password: own.password }),
+      headers: { host: "shop.example", origin, "content-type": "application/json", cookie: own.browser.cookie },
+    }));
+    return { status: response.status, session: response.headers.getSetCookie()[0]?.split(";")[0] };
+  };
+  const lost = async () => { throw Error("Database unavailable"); };
+  // Nothing was given to the browser, so what it has must still work.
+  assert.deepEqual(await send({ resolve: lost }), { status: 503, session: undefined });
+  assert.equal((await who.person(own.browser.headers)).accountId, own.id);
+  // The new session works, although the earlier one could not be ended.
+  const { status, session } = await send({ signOut: lost });
+  assert.equal(status, 200);
+  assert.equal((await who.person(withCookie(session))).accountId, own.id);
+  assert.equal(log.mock.callCount(), 2);
+});
+
 test("a request from another site, another host or by another method changes nothing", async () => {
   const own = await signedIn();
   for (const headers of [{ origin: "https://evil.example" }, { origin: "null" }, { origin: "https://shop.example.evil.example" },

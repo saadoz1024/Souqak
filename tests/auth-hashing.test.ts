@@ -47,6 +47,15 @@ test("a password hash leaves the server free for others", async () => {
   }
 });
 
+test("a flood is told at once to come back, and the line empties again", async () => {
+  const { auth, email, password } = await enrolled();
+  const flood = await Promise.allSettled(Array.from({ length: 60 }, () => hashPassword(password)));
+  const refused = flood.filter(hash => hash.status === "rejected");
+  assert.equal(refused.length, 60 - 4 - 40);
+  for (const { reason } of refused) assert.equal(reason.code, "BUSY");
+  assert.ok((await auth.signIn(email, password)).ok);
+});
+
 test("four hashes run at once for the whole process and the rest wait for a place", async () => {
   const one = await enrolled();
   const two = await enrolled();

@@ -26,8 +26,6 @@ export interface AccountStore {
   prune(time: number): Value<void>;
   /** The confirmed account at this address. */
   byEmail(emailKey: string, time: number): Value<AccountRecord | undefined>;
-  /** Whether an account or a waiting registration has this address. */
-  taken(emailKey: string, time: number): Value<boolean>;
   /** The registration that a confirmation code belongs to, with its own password. */
   unconfirmed(digest: string, time: number): Value<Registration | undefined>;
   /** The account that a recovery code belongs to. */
@@ -90,11 +88,6 @@ export function createMemoryAccountStore(): AccountStore {
     }
   }
 
-  function taken(emailKey: string, time: number) {
-    return accounts.has(emailKey)
-      || [...waiting.values()].some(entry => entry.emailKey === emailKey && alive(entry, time));
-  }
-
   function unconfirmed(digest: string, time: number) {
     const found = waiting.get(digest);
     return found && alive(found, time) ? found : undefined;
@@ -107,7 +100,7 @@ export function createMemoryAccountStore(): AccountStore {
     return undefined;
   }
 
-  // A proof must never revive if the address is claimed and later freed.
+  // A proof must never revive if the address is given away and later freed.
   function dropChangesTo(emailKey: string) {
     for (const existing of accounts.values()) {
       if (existing.change?.target === emailKey) delete existing.change;
@@ -148,18 +141,17 @@ export function createMemoryAccountStore(): AccountStore {
       const account = accounts.get(emailKey);
       return account && record(account);
     },
-    taken,
     unconfirmed,
     recovering(digest, time) { return recovered(digest, time)?.id; },
     claim(emailKey, id, credentials, { digest, expiresAt }) {
       if (accounts.has(emailKey)) return;
-      dropChangesTo(emailKey);
       waiting.set(digest, { id, credentials, emailKey, expiresAt });
     },
     confirm(digest, time) {
       const found = unconfirmed(digest, time);
       if (!found || accounts.has(found.emailKey)) return false;
       waiting.delete(digest);
+      dropChangesTo(found.emailKey);
       const account = { id: found.id, credentials: found.credentials, version: 0, changeVersion: 0, recoveries: [] };
       accounts.set(found.emailKey, account);
       byId.set(found.id, account);
@@ -196,7 +188,7 @@ export function createMemoryAccountStore(): AccountStore {
     setChange(accountId, changeVersion, change, time) {
       const account = live(change.sessionKey, time);
       if (account?.id !== accountId || account.changeVersion !== changeVersion
-        || taken(change.target, time)) return;
+        || accounts.has(change.target)) return;
       account.changeVersion++;
       account.change = change;
     },
@@ -204,7 +196,7 @@ export function createMemoryAccountStore(): AccountStore {
       const account = live(sessionKey, time);
       const change = account?.change;
       if (!account || !change || change.sessionKey !== sessionKey || change.digest !== digest
-        || !alive(change, time) || taken(change.target, time)) return false;
+        || !alive(change, time) || accounts.has(change.target)) return false;
       for (const [key, existing] of accounts) {
         if (existing !== account) continue;
         accounts.delete(key);
@@ -221,11 +213,13 @@ export function createMemoryAccountStore(): AccountStore {
 
 // Each call is a single statement, so no transaction or fixed connection is needed:
 // pass `(sql, values) => database.query(null, sql, values)`.
+// `read` is for the calls that change nothing, so that a lost connection there is an ordinary failure.
 // The login can run these functions only. It has no access to the tables.
-export function createPostgresAccountStore(query: Query): AccountStore {
+export function createPostgresAccountStore(query: Query, read = query): AccountStore {
+  const reading = new Set(["by_email", "unconfirmed", "recovering", "session", "owner"]);
   async function call(name: string, ...params: unknown[]) {
     const marks = params.map((_, i) => "$" + (i + 1)).join(",");
-    return (await query(`SELECT * FROM auth_private.${name}(${marks})`, params)).rows;
+    return (await (reading.has(name) ? read : query)(`SELECT * FROM auth_private.${name}(${marks})`, params)).rows;
   }
   async function value(name: string, ...params: unknown[]) {
     const [row] = await call(name, ...params);
@@ -252,7 +246,6 @@ export function createPostgresAccountStore(query: Query): AccountStore {
     },
     async prune(time) { await call("prune", time); },
     async byEmail(emailKey, time) { return account((await call("by_email", emailKey, time))[0]); },
-    async taken(emailKey, time) { return await value("taken", emailKey, time) === true; },
     async unconfirmed(digest, time) {
       const [row] = await call("unconfirmed", digest, time);
       return row && registration(row);
