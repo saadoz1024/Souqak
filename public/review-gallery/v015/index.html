@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-kOHKePUDmaaQ6su/n2snS0dRdKc+iqJUYEepgGs557s='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-hgAMpLQgeAwR8zeFyRRVNIXsLfTEAeOo394gRhB6f54='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
     <title>معاينة تأكيد الحظر (بيانات وهمية)</title>
@@ -1195,6 +1195,21 @@
 
         .col-status {
           inline-size: 122px;
+        }
+      }
+
+      /* The narrowest table: the name gets the spare room of three columns, or a long word runs into the price. */
+      @media (min-width: 1100px) and (max-width: 1199px) {
+        .col-price {
+          inline-size: 88px;
+        }
+
+        .col-category {
+          inline-size: 112px;
+        }
+
+        .col-actions {
+          inline-size: 184px;
         }
       }
 
