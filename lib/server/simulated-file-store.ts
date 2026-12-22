@@ -63,9 +63,7 @@ export const simulatedVirus = "SOUQAK-SIMULATED-VIRUS";
 export function createSimulatedVirusScanner(): VirusScanner {
   return Object.freeze({
     async scan(content: ReadableStream<Uint8Array>) {
-      const chunks: Uint8Array[] = [];
-      for await (const chunk of content) chunks.push(chunk);
-      return Buffer.concat(chunks).includes(simulatedVirus) ? "refused" : "clean";
+      return Buffer.from(await new Response(content).arrayBuffer()).includes(simulatedVirus) ? "refused" : "clean";
     },
   });
 }

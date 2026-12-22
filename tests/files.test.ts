@@ -74,6 +74,7 @@ function files(answers: Answers, { permissions = ["vendor.catalog.read", "vendor
     member: async (_: Headers, merchantId: string): Promise<Member | null> => signedIn ? { ...person, merchantId,
       memberships: merchantId === "shop-a" ? [{ userId: "user-a", merchantId, active: true, permissions }] : [] } : null,
     staff: async () => null,
+    businesses: async () => null,
   };
   return { ...createFiles({ who, guest: query, origin } as Parameters<typeof createFiles>[0], services), calls };
 }
@@ -181,7 +182,7 @@ test("a permission is checked before the database is asked for the work", async 
 test("another site, a wrong method and wrong fields get a clear answer", async () => {
   const { box, file, calls } = files({ ...accepts, open_file: { outcome: "missing" } }, memory());
   const place = ["shop-a", "product-picture"] as const;
-  for (const extra of [{ origin: "http://evil.invalid" }, { host: "evil.invalid" }])
+  for (const extra of [{ origin: "http://evil.invalid" }, { host: "evil.invalid" }] as Record<string, string>[])
     assert.equal((await box(upload(png(600, 600), extra), ...place, "cup")).status, 403);
   assert.equal((await box(json({ files: [] }), ...place, null)).status, 405, "drafts have no order");
   assert.equal((await box(request("GET"), "Shop A", "product-picture", "cup")).status, 404);
