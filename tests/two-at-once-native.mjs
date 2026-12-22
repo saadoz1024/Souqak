@@ -81,7 +81,7 @@ async function startServer(t) {
   return { auth, a, b, db: createDatabase(pool), admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }
 
-test("two people at the same moment", { timeout: 120_000 }, async t => {
+test("two people at the same moment", { timeout: 180_000 }, async t => {
   const { auth, a, b, db, admin } = await startServer(t);
   const one = async (sql, values) => (await admin(sql, values))[0];
   const answer = async (query, call, values) => (await query(`SELECT souqak.${call} AS answer`, values)).rows[0].answer;
@@ -188,6 +188,29 @@ test("two people at the same moment", { timeout: 120_000 }, async t => {
     }
     t.diagnostic("Won: " + wins.join(" and "));
     assert.deepEqual(await stock(), [[1, 0, 0], [1, 0, 0]]);
+  });
+
+  await t.test("TEMPORARY: where the time of a checkout goes", async () => {
+    t.diagnostic("jit " + (await one("SHOW jit")).jit);
+    const timed = async (label, setting, person, call, values) => {
+      const { ms, value } = await db.transaction(who(person), async query => {
+        if (setting) await query(setting);
+        const start = performance.now();
+        const value = await answer(query, call, values);
+        return { ms: performance.now() - start, value };
+      });
+      (times[label] ??= []).push(Math.round(ms));
+      return value;
+    };
+    const times = {};
+    for (const [name, setting] of [["default", null], ["jit off", "SET LOCAL jit = off"], ["default again", null]])
+      for (let i = 0; i < 6; i++) {
+        const seen = await timed(name + " review", setting, a, "review_checkout($1::jsonb)", [choices.get(a)]);
+        const placed = await timed(name + " place", setting, a, "place_order($1,$2,$3::jsonb)",
+          [randomUUID(), seen.review.review, choices.get(a)]);
+        await timed(name + " settle", setting, a, "settle_simulated_payment($1,$2)", [placed.order.id, "abandoned"]);
+      }
+    for (const [label, all] of Object.entries(times)) t.diagnostic(label + " ms: " + all.join(" "));
   });
 
   await t.test("paid once, the last piece is sold once", async () => {
