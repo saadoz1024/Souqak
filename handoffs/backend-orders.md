@@ -1,8 +1,41 @@
 # Backend piece 5: one order record, place an order, simulated payment
 
-- Status: handed off. Reading and design are finished. NO code, migration, route or test is written yet.
-- Branch: `backend/orders`, made from `backend/base` at ee2dca56. It holds only this file so far.
-- Reports go to the Backend Vice Head (thread named in the brief). Updated: 23 December 2026.
+- Status: active. Tables, checkout, simulated payment and reading are written in SQL. Server code and routes are written, their tests are not.
+- Branch: `backend/orders`, with `backend/base` 7557ae04 merged. Reports go to the Backend Vice Head (thread named in the brief). Updated: 23 December 2026.
+- Permission or product code from other pieces is not edited here, only `lib/membership.ts` (three names).
+
+## Where it stands
+| Part | State |
+|---|---|
+| `db/migrations/2026-12-24-orders.sql` | Written. The head of the file says how other pieces join |
+| `tests/orders.mjs`, `tests/fixtures/embedded-app.mjs` | Main path tested. The fixture runs the real `db.ts` on PGlite, and `app.loseNextCommit = true` loses one COMMIT answer |
+| `lib/server/orders.ts`, `checkout-submission.ts`, `simulated-payment.ts`, five routes in `app/api/shopper` | Written. NOT run by any test yet |
+| `souqak.read_order`, `read_attempt`, `list_orders`, `read_store_order`, `list_store_orders` | Written. NOT called by any test yet |
+| Coupon calls | Written against the agreed contract. NOT tested: needs a stand-in `souqak.use_coupon(order_id text, code text, lines jsonb)` and `souqak.release_coupon(order_id text)` in the test |
+
+## Checked
+| Check | Result |
+|---|---|
+| `tests/orders.mjs`, final table shape | 10 of 10, counting the parent |
+| `stock-reservation`, `app-database`, `permissions` | 26 of 26. Run before the lines were numbered per store and before the reading functions. The stock functions have not changed since |
+| `shopper-basket`, `product-management` | 24 of 24, at the same moment |
+| Type check with the server code and the routes | Pass |
+| Four rules broken on purpose in a copy | All four noticed, on the table shape before the last change |
+
+## Next step, in this order
+1. Extend `tests/orders.mjs`: the three reading functions for shoppers, the two for stores (own part only, no line number or total that shows another store, a member without `vendor.order.read` refused by server and database, unpaid part invisible), the lost COMMIT for placing and for paying, coupons with the stand-in (used once, given back on failure and expiry, a review uses nothing up), tax and a missing charge, same day after its hour, quantity raised during the payment, a saved item that stays saved.
+2. Write `tests/orders.test.ts` (unit): field errors, every refusal and its HTTP status, 404 without a database, 401, 403 for a wrong origin, 415, `uncertain` never looks like success.
+3. Run all older embedded suites in parts through the queue: `node tools/test-db.mjs embedded --shard=1/4` and so on. `node tools/test-db.mjs migrations` ends with an error about the pilot list until the Vice Head adds the file: expected.
+4. Break rules on purpose in a copy (put the copy in `test-results/`, which Git ignores, because Node refuses TypeScript below `node_modules`). Done so far for the owner check, the price check, the late yes and the restock: all four were noticed.
+5. Add the migration's SHA-256 with LF line ends to this file, push, last report.
+
+## Changed against the design below
+- No `stale` outcome and no basket version from the page. The fingerprint `review` covers lines, prices and charges, so an unrelated change of the basket does not disturb an order. Any relevant one answers `changed` with a fresh review.
+- Lines are numbered inside each store, key (order_id, merchant_id, line). One numbering would show a store that others are in the order. The `line` that `use_coupon` receives is the place in the list it is given.
+- Cancelling a paid part puts its pieces back in stock by a trigger. Whoever cancels only changes the status.
+- Small functions that another piece replaces: `order_address(choice)` (9), `delivery_quote(store, service, address)` (11), `order_store_name(store)` (19b), `order_part_may_move(was, becomes)` (11, 15).
+- `souqak.product_is_ordered(product_id)` is created here. It does not count open holds, because `tests/stock-reservation.mjs` deletes a product with a hold. Piece 4 must call it in `change_product` and `keep_ordered_products`: until then an ordered draft can still be deleted.
+- The server asks `expire_unpaid_orders(20)` before a review and before an order. A timer is not needed for correctness.
 
 ## The order, from the Souqak Head
 > You build piece 5 of the backend: ONE ORDER RECORD, PLACE AN ORDER, SIMULATED PAYMENT STEP (functions WEB-042, WEB-053, WEB-055, WEB-060, WEB-061, WEB-074; screens W022, W036, W039 to W044, W046 to W048).
@@ -136,15 +169,6 @@ It locks the coupon until commit, so the payment stays outside. `souqak.release_
 Guard both with `to_regprocedure` while they are absent. A full discount can make the total 0. The review can show the discount with their `check_coupon(code, picked slugs)`.
 **Reviews** read: who bought which product, in which order line, and `completed` as "received". Their function `souqak.received_purchase(person, product)` waits for these tables.
 
-## Next step, in this order
-1. Read the brief. `git fetch`, and merge `origin/backend/base` once the Vice Head says so. `npm ci` is done in this worktree, PGlite included.
-2. Write `db/migrations/2026-12-24-orders.sql`: only comments, `BEGIN;`, statements, `COMMIT;`, or the pilot tool refuses it.
-3. Write `tests/orders.mjs` beside it, the main path first.
-4. Scan for secrets, commit, push, and send the FIRST report at once: tables, states, and how pieces 11, 15, 16, 17 and the reviews use them.
-5. Write `checkout-submission.ts`, `orders.ts`, the routes and `tests/orders.test.ts`.
-6. Break one check on purpose, see the test fail, put it back. Run the older stock, basket and checkout suites and the type check through the queue.
-7. Update this file, add the migration's SHA-256 with LF line ends, push, send the last report.
-
 ## Tests to write
 - Use `customers` and `prepare` from `tests/fixtures/app-database.mjs` with the real `lib/server/db.ts`, as `tests/app-database.mjs` does.
 - Until the base has the permission table, wrap the `exec` given to `prepare` so that it creates a stand-in just before my migration. Test only. Other suites that apply every migration fail on this branch until then: expected.
@@ -159,7 +183,7 @@ Guard both with `to_regprocedure` while they are absent. A full discount can mak
 Stock is held 15 minutes. Tax is 0. Delivery costs 0, 5.99 and 12.99 riyals and is charged per store. Same day means before 12:00 Riyadh. Pickup is not offered until stores have locations. One unpaid order per shopper at a time.
 
 ## Not tested or not certain
-- Nothing was run except `npm ci`. Everything above comes from reading.
+- Two people buying the last piece at the same moment, and deadlocks: only real PostgreSQL can show that, on GitHub.
 - Names from pieces 9, 10 and 11 are proposals until their branches are pushed.
 
 ## Approvals given
