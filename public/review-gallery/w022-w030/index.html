@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-6ElYLtt70NGtkna5KeYnWBo5H9SaMh7C3zbn3JfQSsY='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-+Cg4+9X1bFOfW4vVVTm0LQY5wwSNxOCI1yLibXpTPAY='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>سوقك | تفاصيل المنتج</title>
 <style>
@@ -483,7 +483,8 @@ body > svg.sprite { position: absolute; }
 [data-frame="w022"] .shop h3 .i { color: #1f242e; }
 @media (min-width: 1101px) { [data-frame="w022"] .similar { padding-block: 81px 80px; } }
 .gallery button, .strip button { cursor: pointer; }
-.thumb.current { outline: 3px solid transparent; }
+/* The clear outlines only show in high contrast. They never apply to a focused button, or they would hide its focus ring. */
+.thumb.current:not(:focus-visible) { outline: 3px solid transparent; }
 #save[aria-pressed="true"] { color: #d92d20; }
 .view { padding: 23px; }
 .view h2 { color: #1f242e; font-weight: 500; line-height: 24px; }
@@ -542,7 +543,8 @@ body > svg.sprite { position: absolute; }
 .votes { display: flex; gap: 8px; margin-block-start: 8px; }
 .product .vote { gap: 8px; min-block-size: 28px; padding-inline: 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #1f242e; font-size: 12px; font-weight: 500; line-height: 18px; cursor: pointer; }
 .vote .i { inline-size: 16px; block-size: 16px; }
-.vote[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid transparent; color: var(--accent); }
+.vote[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.vote[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid transparent; }
 .vote:focus-visible { outline: 2px solid var(--purple); }
 .product .show-all .i { inline-size: 16px; block-size: 16px; transform: none; }
 [dir="ltr"] .product .show-all .i { transform: scaleX(-1); }
@@ -579,7 +581,8 @@ body > svg.sprite { position: absolute; }
 .viewer-list button { display: grid; place-items: center; inline-size: 160px; block-size: 160px; border: 1px solid transparent; background: #f9fafc; cursor: pointer; }
 .viewer-list button:focus-visible { outline-offset: -3px; }
 .viewer-list .ph { inline-size: 112px; block-size: 68px; }
-.viewer-list [aria-current] { border-color: #4a32e3; outline: 3px solid transparent; outline-offset: -3px; }
+.viewer-list [aria-current] { border-color: #4a32e3; }
+.viewer-list [aria-current]:not(:focus-visible) { outline: 3px solid transparent; outline-offset: -3px; }
 .viewer-list::after { content: ""; position: absolute; inset: auto 0 0; block-size: 40px; background: linear-gradient(#fff0, #fff); pointer-events: none; }
 .viewer-list[data-end]::after { display: none; }
 body[data-frame="w027"] .frame { min-block-size: 1024px; }
@@ -647,7 +650,12 @@ body[data-frame="w027"] .frame { min-block-size: 1024px; }
   .share-link input { padding-inline: 7px; font-size: 13px; }
 }
 @media (forced-colors: active) {
-  .sections [aria-selected="true"]:not(:focus-visible) { box-shadow: none; border-block-end: 5px solid Highlight; }
+  .sections [aria-selected="true"] { border-block-end: 5px solid Highlight; }
+  /* Focus is a dashed ring, so it never looks like the solid edge of a chosen button. */
+  .thumb:focus-visible, .choice:focus-visible, .product .vote:focus-visible { outline: 4px dashed Highlight; outline-offset: 3px; }
+  .viewer-list button:focus-visible, .sections button:focus-visible { outline: 4px dashed Highlight; outline-offset: -8px; }
+  /* Not chosen: an empty heart with a line around it. */
+  .fav .i { forced-color-adjust: none; color: Canvas; stroke: GrayText; stroke-width: 1.5; stroke-linejoin: round; }
   .viewer-close, .viewer-step, #share-close, #share-copy, .share-nets button, .toast-go { border: 1px solid; }
 }
 /* The Arabic newsletter hint is 131px wide and must fit beside its button on the narrowest phones. */
