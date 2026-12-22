@@ -14,5 +14,6 @@ GRANT sq_publish TO sq_pilot_owner WITH INHERIT FALSE, SET TRUE;
 -- The website's one login belongs to sq_app only. See 2026-12-22-app-connection.sql.
 GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
 REVOKE ALL ON DATABASE souqak_merchant_pilot FROM PUBLIC;
+GRANT CONNECT ON DATABASE souqak_merchant_pilot TO sq_app;
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 GRANT CREATE ON DATABASE souqak_merchant_pilot TO sq_pilot_owner;
