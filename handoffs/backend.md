@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 01:54 Asia/Amman
+- Updated: 2026-12-23 01:58 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -76,7 +76,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `d5759902`, joined | at work | `product_is_ordered`, then the listing review. Then its rows of Frontend's map |
-| 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | none to join | `orders` `2f72e004`: main path passed 10 of 10 earlier. `test-db.mjs` does not recognise `tests/orders.mjs`, the fix is in its handoff | That fix, then tests of the server part, five routes, reading functions and coupon calls |
+| 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `d98b9133`, tables and functions, joined locally in `e82499e6`, see backend/base | at work | Server part and routes on `route.ts`. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `01b83cf0`, joined as `6ea68777` | `files` `95fb15b4`: five findings corrected, server part, simulated storage and routes written, 40 of 40 unit tests. Database tests, type check and build not run | Run them, show that the new tests fail without the corrections, then F3 and F7 to F11 |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
@@ -124,10 +124,11 @@ More from the reports of this night:
 
 ## Blockers before main
 
-1. **Wholesale products in the public shop.** Nothing marks a supplier's products as for traders only. No supplier publishing may be switched on before this is solved (Head, 23 December). Piece 4 sends me a proposal. I decide on it, and it needs a database test that a guest and a shopper never see such a product.
+1. **Wholesale products in the public shop.** No supplier publishing may be switched on before this is solved (Head, 23 December). **Decided by me: the store gets a kind, and one shared condition "sells to the public" is used by every public reader.** Piece 4 builds it, with its change in piece 14's `create_business`; piece 7 adds the condition to pictures. `public_catalog` alone is not enough: `hold_stock`, `checkout_quote`, `place_order` and the public pictures read the tables directly. Before joining, read each of these places and the database test for guest and shopper.
 2. **A file can change after its record was sent.** Still in `backend/base`. Piece 7 proves its correction now.
 3. The findings on sign-in, address book and applications, see "What the readers found".
 4. Saad's own yes that every confirmed account may buy and manage its own records.
+5. **Simulated payment:** the shopper says whether the payment worked (`souqak.settle_simulated_payment`). It must be closed before real customers can order.
 
 ## Safe defaults until Saad decides (Head, 23 December). Not Saad's decision
 
@@ -144,10 +145,12 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
-1. Join what 2 and 5 report, then the next step of 4. Start nobody else.
-2. The next place after the release follows the order above.
-3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
-4. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
+1. **Orders:** `e82499e6` in the worktree `backend-base`, I read the whole migration, scan clean, check started at 01:58 (`join-logs/*.exit`). When all eight pass: push, tell piece 5, report to the Head with its settings for Saad (hold 15 minutes, tax 0, delivery 0 / 5.99 / 12.99 riyals, same day before 12:00 Riyadh, one unpaid order, no pickup).
+2. Then join `e74115b6` of piece 4 (`product_is_ordered`), pin the migrations, full check, push.
+3. Then what 2 and 7 report. Start nobody else.
+4. The next place after the release follows the order above.
+5. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
+6. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
 
 ## For Saad, through the Head
 
