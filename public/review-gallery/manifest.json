@@ -31,7 +31,7 @@
       "area": "Factory",
       "title": "Manufacturing requests and details",
       "titleAr": "طلبات التصنيع وتفاصيلها",
-      "pr": 0,
+      "pr": 164,
       "commit": "47b6507eba9706ad2cb728d5f95d84096332dde9",
       "pages": [
         {
@@ -190,7 +190,7 @@
       "area": "Supplier",
       "title": "Supplier dashboard",
       "titleAr": "لوحة المورد",
-      "pr": 0,
+      "pr": 164,
       "commit": "e01463a0c906b082e739be9639f41de98550b038",
       "pages": [
         {
@@ -214,7 +214,7 @@
       "area": "Supplier",
       "title": "Quotes, inventory and orders",
       "titleAr": "عروض الأسعار والمخزون والطلبات",
-      "pr": 0,
+      "pr": 164,
       "commit": "e01463a0c906b082e739be9639f41de98550b038",
       "pages": [
         {
@@ -297,7 +297,7 @@
       "area": "Supplier",
       "title": "Wallet and withdrawal",
       "titleAr": "المحفظة وسحب الرصيد",
-      "pr": 0,
+      "pr": 164,
       "commit": "e01463a0c906b082e739be9639f41de98550b038",
       "pages": [
         {
@@ -336,7 +336,7 @@
       "area": "Supplier",
       "title": "Manufacturing request",
       "titleAr": "طلب تصنيع",
-      "pr": 0,
+      "pr": 164,
       "commit": "e01463a0c906b082e739be9639f41de98550b038",
       "pages": [
         {
@@ -385,7 +385,7 @@
       "area": "Vendor",
       "title": "Store dashboard",
       "titleAr": "لوحة تحكم المتجر",
-      "pr": 0,
+      "pr": 164,
       "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
       "pages": [
         {
@@ -407,7 +407,7 @@
       "area": "Vendor",
       "title": "Orders and order details",
       "titleAr": "الطلبات وتفاصيل الطلب",
-      "pr": 0,
+      "pr": 164,
       "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
       "pages": [
         {
@@ -445,7 +445,7 @@
       "area": "Vendor",
       "title": "Customers and customer details",
       "titleAr": "العملاء وتفاصيل العميل",
-      "pr": 0,
+      "pr": 164,
       "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
       "pages": [
         {
@@ -503,7 +503,7 @@
       "area": "Vendor",
       "title": "Coupons",
       "titleAr": "الكوبونات",
-      "pr": 0,
+      "pr": 164,
       "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
       "pages": [
         {
@@ -524,7 +524,7 @@
       "area": "Vendor",
       "title": "Store management centre",
       "titleAr": "مركز إدارة المتجر",
-      "pr": 0,
+      "pr": 164,
       "commit": "e78e02e92a8edc1c4c0fc1db067677859ab9bc4a",
       "pages": [
         {
@@ -1345,7 +1345,7 @@
       "area": "Vendor",
       "title": "Products and product details",
       "titleAr": "المنتجات وتفاصيل المنتج",
-      "pr": 0,
+      "pr": 164,
       "commit": "47b6507eba9706ad2cb728d5f95d84096332dde9",
       "pages": [
         {
@@ -2490,7 +2490,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "060d039f0dbcc5b50152a6cb74e740a58709ed747bd0ec331ed3423ef4d678d0",
+    "en.html": "128539cec90ea6e67558bea0c9cd4d80eb81e23954c80bf8c833da177c23c4bc",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2507,7 +2507,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "64f62713bbdcdfd6a64cf4d8f1014884290086d79861f118da2db53a5fc8dba1",
+    "index.html": "a4d3f9fdc34433e218a1bd980400cfcc64d36578c8be5b44c16a50bcafb50478",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
