@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-9knFdxjsyuQE/P42rc5bwyDhLSJh70BfUd2MB66iGGE='; script-src 'sha256-BT4V/JBZ2OrVHnQ0eC6x/3Xr2L6Sw9NAy7gVjaFW/lE='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>معاينة: محفظة المستثمر</title>
+<style>
+/* vendor frame: start */
+/* Readex Pro comes from the repository's pinned package, so no font files live here.
+   size-adjust brings its widths to the original; both scripts reach the same height, which keeps the line. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut the text in a field to the font's own height, which would take the tops and tails of
+   Arabic letters. The same files with more room above and below; the text stays in place. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root {
+  --font: "Souqak Readex", system-ui, sans-serif;
+  --font-field: "Souqak Readex Field", var(--font);
+  /* Height of the sidebar menu in the original; it differs per page and places Log out. */
+  --menu-h: 1548px;
+  --vf-ink: #0c0a20;
+  --vf-text: #686e7d;
+  --vf-line: #e9ebf0;
+  --vf-box-line: #d1d5de;
+  --vf-soft: #f6f8fa;
+  --vf-page: #f9fafc;
+  --vf-purple: #7444a4;
+  --vf-tint: rgb(116 68 164 / 5%);
+  /* White on the original #ef4261 is 3.74:1; this shade is easier to read. */
+  --vf-badge: #d62a4a;
+  /* The original #e92215 is 4.47:1 on white; this is the nearest passing shade. */
+  --vf-danger: #e61f12;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--vf-page);
+  font-family: var(--font);
+}
+
+.vf-header p,
+.vf-header ul,
+.vf-side p,
+.vf-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-header {
+  position: relative;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+}
+
+.vf-top,
+.vf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 39px;
+  border: 1px solid var(--vf-line);
+}
+
+.vf-top {
+  block-size: 60px;
+  border-radius: 12px 12px 0 0;
+}
+
+/* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
+   a transparent edge would show in high contrast and make the line 2px. */
+.vf-bar {
+  block-size: 100px;
+  padding-block-start: 1px;
+  border-block-start: 0;
+}
+
+.vf-links {
+  display: flex;
+  gap: 20px;
+}
+
+.vf-reason {
+  font-size: 12px;
+  /* A word longer than the row breaks instead of making a phone page scroll sideways. */
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* A long top bar line wraps between them instead of squeezing the links or the language button. */
+@media (min-width: 1100px) {
+  .vf-links,
+  .vf-header .vf-lang {
+    flex: none;
+  }
+}
+
+/* Why something is unavailable, next to the controls it speaks for. */
+.vf-note {
+  margin: 0;
+  color: var(--vf-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The same under a centred dialog. Put it inside the positioned box around the dialog, after it.
+   The transparent outline shows in high contrast. */
+.vf-dialog-note {
+  position: absolute;
+  inset-block-start: calc(100% + 12px);
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 6px 12px;
+  outline: 1px solid transparent;
+  border-radius: 8px;
+  color: white;
+  background: var(--vf-ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-header .vf-lang {
+  gap: 4px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+
+.vf-flag {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--vf-box-line);
+}
+
+.vf-lang svg {
+  margin-inline-start: 2px;
+}
+
+.vf-logo {
+  inline-size: 172px;
+  block-size: 60px;
+  border-radius: 8px;
+  background: var(--vf-line);
+}
+
+.vf-search {
+  display: flex;
+  flex: 0 1 840px;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 48px;
+  overflow: hidden;
+  border: 1px solid var(--vf-line);
+  border-radius: 12px;
+}
+
+.vf-header .vf-category {
+  gap: 8px;
+  align-self: stretch;
+  flex: none;
+  min-inline-size: 125px;
+  padding-inline: 8px;
+  margin-inline-end: 13px;
+  color: #4e5663;
+  background: var(--vf-soft);
+  white-space: nowrap;
+}
+
+.vf-search > svg {
+  flex: none;
+}
+
+.vf-search input {
+  flex: 1;
+  min-inline-size: 0;
+  margin-inline: 10px 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 16px/24px var(--font-field);
+  text-overflow: ellipsis;
+}
+
+.vf-search input::placeholder {
+  color: #9fa5b2;
+}
+
+.vf-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.vf-header .vf-action {
+  position: relative;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 1px solid var(--vf-box-line);
+  border-radius: 12px;
+}
+
+.vf-badge {
+  position: absolute;
+  inset-block-start: 3px;
+  /* The top right corner of the icon in both languages. */
+  right: 3px;
+  inline-size: 20px;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-badge);
+}
+
+.vf-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: #d1d1d1;
+}
+
+.vf-body {
+  display: flex;
+}
+
+.vf-content {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 24px;
+  padding-inline-end: 40px;
+}
+
+.vf-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 270px;
+  padding: 40px 24px 24px;
+  padding-inline-start: 40px;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-side .vf-title {
+  margin-block-end: 24px;
+  color: var(--vf-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.vf-menu {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--menu-h);
+}
+
+.vf-side li,
+.vf-side .vf-logout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 12px;
+}
+
+.vf-side ul {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-side li[aria-current] {
+  border-radius: 12px;
+  color: var(--vf-purple);
+  background: var(--vf-tint);
+  font-weight: 500;
+}
+
+.vf-side svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Every menu icon has an outline, and most a filled shape for the current page. */
+.vf-side li:not([aria-current]) .vf-on,
+.vf-side li[aria-current] .vf-off {
+  display: none;
+}
+
+.vf-side .vf-sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.vf-count {
+  inline-size: 20px;
+  margin-inline-start: auto;
+  border: 1px solid white;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-purple);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-side .vf-logout {
+  gap: 12px;
+  margin-block-start: auto;
+  color: var(--vf-danger);
+  font-weight: 500;
+}
+
+[dir="ltr"] .vf-logout svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1099px) {
+  .vf-top,
+  .vf-bar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    block-size: auto;
+    padding: 12px 15px;
+  }
+
+  .vf-bar {
+    padding-block-start: 13px;
+  }
+
+  .vf-links {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .vf-logo {
+    inline-size: 115px;
+    block-size: 40px;
+  }
+
+  /* The header wraps in markup order, so Tab follows what is on screen. The search takes a row of
+     its own as soon as its whole hint no longer fits between the logo and the buttons. */
+  .vf-search {
+    flex: 1 1 480px;
+  }
+
+  /* 44px to touch. On desktop both keep the size of the original. */
+  .vf-search input {
+    align-self: stretch;
+  }
+
+  .vf-header .vf-lang {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .vf-side {
+    display: none;
+  }
+
+  .vf-content {
+    padding: 16px;
+  }
+}
+/* Phones: the category button has its own line, so the search line has the full width. */
+@media (max-width: 699px) {
+  .vf-search {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .vf-header .vf-category {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    block-size: 44px;
+    margin: 0;
+    padding-inline: 12px;
+  }
+
+  .vf-search > svg {
+    margin-inline-start: 12px;
+  }
+
+  .vf-search input {
+    block-size: 44px;
+    margin-inline: 8px;
+  }
+}
+/* High contrast drops shadows and backgrounds, so shapes drawn only with them get an outline. */
+@media (forced-colors: active) {
+  button:where(:not(.vf-lang)),
+  .vf-logo,
+  .vf-flag,
+  .vf-avatar,
+  .vf-badge {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .vf-side li[aria-current] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  /* Keyboard focus must beat the plain outlines, whatever selector draws them. */
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+/* vendor frame: end */
+/* shared by the investor pages: start */
+.sprite{position:absolute}
+.vf-header a.vf-lang{display:flex;align-items:center;justify-content:center;gap:4px;color:#1b1b1b;font-weight:500;text-decoration:none}
+.vf-side li.tinted{border-radius:12px;background:var(--vf-tint)}
+:root{--ink:#1f242e;--muted:#686e7d;--hair:#f1f3f7;--line:#e9ebf0;--purple:#7444a4;--link:#4a32e3;--gold:#a27607;--up:#0d7f4a;--ph:#d1d5de;--head:#6b707c}
+body{color:var(--ink);font-size:14px;line-height:20px}
+h1,h2,h3,p,ul,dl,dd,table{margin:0;padding:0}
+ul{list-style:none}
+.vf-content button,.vf-content select,.vf-content input,.vf-content a,dialog button{font:inherit}
+.vf-content button,dialog button{margin:0;padding:0;border:0;color:inherit;background:none;cursor:pointer}
+.vf-content a{color:inherit;text-decoration:none}
+.vf-content :is(button,select,input):disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.ic{display:block;flex:none}
+[dir=ltr] .flip{transform:scaleX(-1)}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gold{color:#eab308}
+.gold-ink{color:var(--gold)}
+/* A transparent outline shows up in high contrast, where backgrounds are dropped. */
+.ph,.avatar,.disc{outline:1px solid transparent;outline-offset:-1px}
+.ph{background:var(--ph)}
+.page-title{font-size:18px;font-weight:600;line-height:28px}
+.lead{margin-block-start:4px;color:var(--muted)}
+.card{position:relative;border-radius:16px;background:#fff}
+.card::after{position:absolute;inset:0;border:1px solid var(--hair);border-radius:inherit;content:"";pointer-events:none}
+.disc{display:grid;flex:none;place-items:center;inline-size:48px;block-size:48px;border-radius:50%;color:var(--purple);background:rgb(116 68 164/5%)}
+.disc.green{color:#2fce65;background:#d3fcdf}.disc.blue{color:#0ea5e9;background:#fdf8f9}.disc.red{color:#d8405f;background:#f0f9ff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{display:flex;gap:8px;min-block-size:82px;padding:17px 16px 15px;overflow:hidden}
+.kpi dl{position:relative;z-index:1;min-inline-size:0;margin-block-start:-1px}
+.kpi dt{color:var(--muted);font-size:12px;line-height:16px}
+.kpi dd{margin-block-start:1px;font-size:20px;font-weight:600;line-height:32px;white-space:nowrap}
+.mark{position:absolute;inset-block-start:-15px;inset-inline-end:0;inline-size:56px;block-size:56px;color:#f8f9fb}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-block-size:60px;padding-inline:16px}
+.bar h2{font-size:16px;font-weight:500;line-height:24px}
+.bar.big h2{font-size:18px}
+.more{flex:none;white-space:nowrap;display:flex;align-items:center;gap:4px;min-block-size:32px;padding-inline:16px;border-radius:8px;color:var(--link);font-size:12px;font-weight:500;line-height:20px}
+.vf-content .more{padding-inline:16px;color:var(--link);font-size:12px;font-weight:500}
+.more[aria-expanded=true] .ic{transform:rotate(-90deg)}
+table{inline-size:100%;border-spacing:0;table-layout:fixed}
+th,td{padding:0 16px;text-align:start;font-weight:400}
+thead th{color:var(--head);font-size:12px;line-height:20px}
+tbody :is(th,td){block-size:56px;border-block-end:1px solid var(--hair)}
+.up{position:relative;inset-block-start:1px;display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--up);font-size:12px;line-height:16px;white-space:nowrap}
+.up .ic{color:#2fce65}
+.who{display:flex;align-items:center;gap:8px;min-inline-size:0;font-size:12px;line-height:16px}
+.who small{display:block;margin-block-start:2px;color:var(--muted);font-size:12px}
+.who>span:last-child{min-inline-size:0;overflow-wrap:anywhere}
+.avatar{flex:none;inline-size:32px;block-size:32px;border-radius:50%;background:#9aa4f9}
+.fade{position:absolute;inset-inline:1px;inset-block-end:1px;block-size:59px;border-radius:0 0 15px 15px;background:linear-gradient(#fff0,#fff);pointer-events:none}
+.open .fade{display:none}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chart-head h2{font-size:16px;font-weight:500;line-height:20px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;line-height:16px}
+.legend li{display:flex;align-items:center;gap:8px}
+.s1{fill:#34d162;stroke:#34d162}.s2{fill:#ff8f85;stroke:#ff8f85}.s3{fill:#7444a4;stroke:#7444a4}
+.legend circle{stroke:none}
+.period{position:relative;display:block;flex:none;inline-size:141px;color:var(--muted)}
+.period select{display:block;inline-size:100%;block-size:42px;margin:0;padding-block:0;padding-inline:40px 32px;border:1px solid var(--line);border-radius:8px;color:inherit;background:#fff;appearance:none;cursor:pointer}
+.vf-content .period select{font:14px/20px var(--font-field)}
+[dir=ltr] .period{inline-size:154px}
+.period .ic{position:absolute;inset-block-start:13px;pointer-events:none}
+.period .ic:first-child{inset-inline-start:16px;color:var(--ink)}
+.period .ic:last-child{inset-inline-end:16px}
+.chart{direction:ltr}
+.chart svg{display:block;inline-size:100%;overflow:visible}
+.chart text{fill:#4e5663;font:500 12px/16px var(--font)}
+.chart .tip-text{fill:var(--ink);font-size:14px}
+.chart .grid{stroke:#eef0f4;stroke-dasharray:4 6}
+.chart .ln{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.chart .pt{fill:#fff;stroke-width:2}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-block-size:48px;padding-inline:20px;border-radius:12px;font-weight:500;line-height:20px}
+.vf-content .btn{font-weight:500}
+.vf-content .btn.main{color:#fff;background:var(--purple)}
+.vf-content .btn.soft{color:var(--purple);background:#f1f3f7}
+.pop{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:#fff;box-shadow:0 8px 24px rgb(12 10 32/12%);font-size:14px;line-height:20px}
+.pop a{display:flex;align-items:center;gap:8px;min-block-size:44px;padding-inline:12px;border-radius:8px}
+.pop a:hover{background:var(--vf-soft)}
+@media (hover:hover){.btn.main:not(:disabled):hover{background:#633890}.btn.soft:not(:disabled):hover{background:#e9ebf0}.more:hover{background:#f4f3fe}}
+@media (max-width:1099px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:759px){
+.kpis{gap:8px}.kpi{flex-direction:column;padding:12px}.kpi dl{margin:0}.kpi dd{white-space:normal}
+.more,.period select{min-block-size:44px}
+.bar{padding-inline:12px}.vf-content .more{padding-inline:12px}
+.chart-head{flex-wrap:wrap}.chart-head .legend{order:3;inline-size:100%}
+/* Tables become cards: every value keeps its heading. */
+table.rows,.rows tbody{display:block}
+.rows thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+.rows tbody{padding:12px}
+.rows tr{display:block;padding:8px 12px;border:1px solid var(--line);border-radius:12px}
+.rows tr+tr{margin-block-start:8px}
+.rows tbody :is(th,td){display:flex;align-items:center;justify-content:space-between;gap:12px;block-size:auto;min-block-size:36px;padding:4px 0;border:0;text-align:end}
+.rows tbody :is(th,td)[data-label]::before{color:var(--head);font-size:12px;content:attr(data-label)}
+.rows tbody th{text-align:start}
+}
+@media (forced-colors:active){
+.btn,.more,.disc{border:1px solid}
+.vf-content .btn:disabled,.vf-content :disabled{border-color:GrayText;color:GrayText}
+.fade{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.btn,.more{transition:background-color .15s}}
+/* shared by the investor pages: end */
+
+
+.page-title+.lead{margin-block-end:20px}
+.quick{margin-block:16px;padding:24px 20px}
+.quick h2{font-size:18px;font-weight:500;line-height:25px}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-block-start:12px}
+.act{position:relative;display:flex;align-items:center;gap:12px;min-block-size:88px;padding:20px;border-radius:12px;background:#f9fafc;outline:1px solid transparent}
+.act .disc{background:rgb(116 68 164/8%)}
+.act b{display:block;font-weight:500}.act small{display:block;margin-block-start:4px;color:var(--muted);font-size:12px;line-height:16px}
+.corner{position:absolute;inset-block-start:14px;inset-inline-end:14px;color:var(--purple)}
+.act:focus-visible{outline:2px solid var(--purple)}
+.saved{overflow:clip}
+.saved thead th{block-size:44px;background:#f7f9fa}
+.saved .bar{margin-block-end:8px}
+.saved::before{position:absolute;inset-block-start:60px;inset-inline:0;block-size:8px;background:var(--vf-page);content:""}
+.saved th:nth-child(1){inline-size:21.7%}.saved th:nth-child(7){inline-size:8.68%}
+.saved th:nth-child(7){padding-inline:0;text-align:center}
+.saved tbody tr:last-child>*{border:0}
+.rate{display:inline-flex;vertical-align:middle;align-items:center;gap:8px}
+.grow{padding-inline-start:0}
+.small{font-size:12px}
+.do{padding-inline:16px}
+.pair{display:flex;gap:8px}
+.sq{display:grid;place-items:center;inline-size:28px;block-size:28px}
+.vf-content .sq{border:1px solid var(--hair);border-radius:8px}
+.vf-content .eye{color:var(--purple)}
+.two{display:grid;grid-template-columns:361px minmax(0,1fr);gap:16px;margin-block-start:16px;align-items:start}
+.notes ul{display:grid;gap:8px;padding:16px}
+.notes li{display:flex;gap:8px;min-block-size:64px;padding:11px;border:1px solid var(--line);border-radius:12px}
+.notes li[hidden]{display:none}
+.dot{flex:none;inline-size:40px;block-size:40px;border-radius:50%;background:rgb(116 68 164/5%);outline:1px solid transparent}
+.txt{flex:1;min-inline-size:0}.txt b{display:block;font-weight:500}
+.line{display:flex;justify-content:space-between;gap:8px;margin-block-start:2px;color:#697586;font-size:12px;line-height:18px}
+.line small{flex:none;font-size:10px}
+.perf{padding:20px;min-block-size:372px}
+.perf .chart{margin-block-start:10px}
+@media (max-width:1240px){.acts{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:759px){
+.quick{padding:16px 12px}.acts{gap:8px}.act{flex-direction:column;align-items:flex-start;padding:12px}
+.saved th:nth-child(n){inline-size:auto}
+.vf-content .sq{inline-size:44px;block-size:44px}
+.do{padding-inline:0}.saved .fade{display:none}
+.saved .bar h2{min-inline-size:0;line-height:28px}
+#all-stores{display:none}
+.perf{padding:16px 12px}.notes ul{padding:12px}
+}
+
+[data-frame="i001"]{--menu-h:1181px}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" width="0" height="0"><symbol id="vf-home" viewBox="0 0 20 20"><path d="M1.6 8.5c0-1 .4-1.8 1.2-2.4L8.4 2c1-.7 2.2-.7 3.2 0l5.6 4.1c.8.6 1.2 1.4 1.2 2.4l-.9 6.6c-.3 2.3-1.7 3.4-3.7 3.4H6.2c-2 0-3.4-1.1-3.7-3.4Z" /><path d="M8.400 14.500h3.200" /></symbol><symbol id="vf-home-on" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M1 8.500c0-1.200.5-2.100 1.4-2.800L8 1.500c1.200-.9 2.800-.9 4 0l5.600 4.200c.9.7 1.400 1.600 1.4 2.800l-.9 6.700c-.4 2.500-2 3.800-4.3 3.800H6.200c-2.300 0-3.900-1.300-4.3-3.8ZM8.500 14h3a1 1 0 0 1 0 2h-3a1 1 0 0 1 0-2Z" /></symbol><symbol id="vf-box" viewBox="0 0 20 20"><path d="M10 1.5 17.5 4.8v10.4L10 18.7 2.5 15.2V4.8Z" /><path d="M2.5 6 10 9.5 17.5 5.8M10 9.5v9.2M13.7 3.1 6.2 6.9M5 10.7h1.7" /></symbol><symbol id="vf-bag" viewBox="0 0 20 20"><path d="M2.500 6.500h15l-1.100 10c-.2 1.300-.9 2-2.2 2H5.800c-1.3 0-2-.7-2.2-2Z" /><path d="M6 6.500c0-2.9 1.7-4.9 4-4.900s4 2 4 4.9" /></symbol><symbol id="vf-quote" viewBox="0 0 20 20"><path d="M10.500 18.300H6c-2.600 0-4-1.500-4-4V6c0-2.600 1.400-4 4-4h8c2.600 0 4 1.400 4 4v3M2 7h3.500C7 7 7.800 6.200 7.800 4.700V2M17.500 12.600c-.4-.7-1-1-1.900-1-1.100 0-1.900.6-1.900 1.500 0 2.100 4 1 4 3.100 0 1-.9 1.600-2.100 1.600-1 0-1.800-.4-2.100-1.200M15.600 10.600v8.500"/></symbol><symbol id="vf-msg" viewBox="0 0 20 20"><path d="M10 2c5 0 8.300 3.200 8.300 8s-3.300 8-8.300 8H2.800c-.6 0-.8-.6-.4-1l1.200-1.300C2.300 14.300 1.700 12.300 1.700 10c0-4.800 3.300-8 8.300-8ZM10 8h3.500M7 12h5"/></symbol><symbol id="vf-wallet" viewBox="0 0 20 20"><path d="M1.600 7.800C1.600 5 3.100 3.500 5.800 3.500H9M1.600 7.500V15c0 2.2 1.500 3.500 3.8 3.500h9.200c2.3 0 3.9-1.3 3.9-3.5V9.700c0-1.9-1.3-3.200-3.1-3.200H5.500M9 3.800c1.4-1.7 2.9-2.4 4.4-2 1.700.4 2.6 2 2.600 4.700M7.500 3.500v3" /><circle cx="14.5" cy="11.8" r="1.1" /></symbol><symbol id="vf-factory" viewBox="0 0 20 20"><path d="M1.8 17.5h15.7M4 17.5 5.2 6.5h4.9l1 11M10.6 10.5h2.6L15.8 17M9.6 3.6c.8-1.3 1.8-1.6 2.6-.9s1 1.3 1.8 1 1.4-1.2 2.5-1.3 1.9.4 2 1.1" /></symbol><symbol id="vf-store" viewBox="0 0 20 20"><path d="M2.6 9.5 2.3 5c0-1 .7-1.7 1.8-1.7h11.8c1.1 0 1.9.7 1.8 1.7l-.3 4.5M2.4 6.5c-.9 1.2-1 2.5-.4 3.3.4.5 1 .7 1.8.7h12.4c.8 0 1.4-.2 1.8-.7.6-.8.5-2.1-.4-3.3M6.3 10.5c.2-.9.7-1.6 1.4-1.9M12.3 8.6c.7.3 1.2 1 1.4 1.9M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0" /></symbol><symbol id="vf-users" viewBox="0 0 20 20"><circle cx="7.5" cy="6.2" r="3.4" /><ellipse cx="7.500" cy="15" rx="6.400" ry="2.900" /><path d="M13 3.400a3 3 0 0 1 0 5.700M15.800 12.300c1.4.5 2.300 1.3 2.3 2.400 0 .9-.7 1.600-1.9 2.100" /></symbol><symbol id="vf-gear" viewBox="0 0 20 20"><path d="M7.5 3.5C8.5 2.5 9 1.7 10 1.7s1.5.8 2.5 1.8h2.9c.7 0 1.1.4 1.1 1.1v2.9c1.2 1 2 1.7 2 2.5s-.8 1.5-2 2.5v2.9c0 .7-.4 1.1-1.1 1.1h-2.9c-1 1-1.5 1.8-2.5 1.8s-1.5-.8-2.5-1.8H4.6c-.7 0-1.1-.4-1.1-1.1v-2.9c-1.2-1-2-1.7-2-2.5s.8-1.5 2-2.5V4.6c0-.7.4-1.1 1.1-1.1Z" /><circle cx="10" cy="10" r="2.8" /></symbol></svg>
+<div id="app"></div>
+<noscript>هذه المعاينة تحتاج إلى JavaScript. This preview needs JavaScript.</noscript>
+<template data-for="i001-ar" data-title="معاينة: محفظة المستثمر">
+<header class="vf-header"><div class="vf-top"><ul class="vf-links" aria-label="روابط الموقع"><li>مول</li><li>عضويتنا</li><li>من نحن</li><li>اتصل بنا</li><li>اكواد خصم</li></ul><p class="vf-reason" id="vf-reason">معاينة للمراجعة ببيانات تجريبية: التنقل والبحث والسلة والإشعارات والحساب غير متاحة.</p><a class="vf-lang" href="?lang=en" lang="en" dir="ltr" aria-label="EN, English"><span class="vf-flag"></span><span>EN</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg></a></div><div class="vf-bar"><div class="vf-logo" role="img" aria-label="مكان شعار المتجر"></div><div class="vf-search"><button class="vf-category" type="button" disabled aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg ><span>جميع الفئات</span></button><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" ><circle cx="9.5" cy="9.5" r="8" /><path d="m15.500 15.500 3 3" /></svg><input type="search" disabled aria-label="البحث في المتجر" aria-describedby="vf-reason" placeholder="ابحث عن منتج أو علامة تجارية هنا" /></div><div class="vf-actions"><button class="vf-action" type="button" disabled aria-label="السلة، 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" overflow="visible" width="20" height="20" ><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900" /><path d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z" /><path d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z" /><circle cx="6.4" cy="18.600" r="1.600" /><circle cx="14.100" cy="18.600" r="1.600" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="الإشعارات، 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="20" height="20" ><path d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z" /><path d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="الحساب" aria-describedby="vf-reason" ><span class="vf-avatar"></span></button></div></div></header>
+<div class="vf-body"><nav class="vf-side" aria-labelledby="vf-side-title"><p class="vf-title" id="vf-side-title">لوحة التحكم</p><div class="vf-menu"><ul><li aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-home-on"/></svg><span>الرئيسية</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>الطلبات</span><span class="vf-count">8</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-bag"/></svg><span>المنتجات</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-quote"/></svg><span>عروض الاسعار</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-msg"/></svg><span>الرسائل</span><span class="vf-count">4</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-wallet"/></svg><span>المحفظة</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-factory"/></svg><span>المصانع</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-store"/></svg><span>استكشف المتاجر</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users"/></svg><span>العملاء</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-gear"/></svg><span>إعدادات المتجر</span></li></ul><p class="vf-logout"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3" /></svg ><span>تسجيل الخروج</span></p></div></nav>
+<main class="vf-content"><h1 class="page-title">أهلاً بالمستثمر</h1>
+<p class="lead">تابع أفضل المتاجر لنساعدك في اتخاذ قرارات استثمارية ذكية</p>
+<section class="kpis" aria-label="أرقام المحفظة">
+<div class="card kpi"><span class="disc green"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 10.500A9 9 0 1 1 13.500 3.500" opacity=".55"/><path d="M16.500 11.500a5 5 0 1 1-4-4"/><path d="m12 12 5-5"/><path d="m16 5.200 2.700-2.700.6 2.200 2.200.6-2.700 2.700-2.800-.1Z" fill="currentColor" stroke="none"/></svg></span><dl><dt>فرص جديدة</dt><dd class="gold-ink">124</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m18 26 8 9 13-15" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 8.500h7c3 2.200 5 5.800 5 8.600 0 2.700-1.700 4.200-4.500 4.200H8c-2.800 0-4.500-1.500-4.500-4.200 0-2.800 2-6.400 5-8.600Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.800 3.400 9.400 7h5.200l1.600-3.600-2.100.8L12 2.700l-2.100 1.500Z" fill="currentColor" stroke="none"/><path d="M13.900 13.500c-.3-.7-1-1-1.900-1-1.100 0-2 .5-2 1.400 0 2 4 .9 4 2.900 0 .9-.9 1.500-2 1.500-1 0-1.800-.4-2.100-1.200M12 11.500v7.800" stroke-width="1.300"/></svg></span><dl><dt>إجمالي الإيرادات</dt><dd>2567</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M4 0h46v28c0 6-3 10-10 10H12C7 38 4 34 4 29Z" fill="currentColor"/><path d="M2 42h46" stroke="currentColor" stroke-width="5"/><g fill="none" stroke="currentColor" stroke-width="5"><circle cx="17" cy="50" r="5"/><circle cx="39" cy="50" r="5"/></g></svg></div>
+<div class="card kpi"><span class="disc blue"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.200v7H4a7.500 7.500 0 0 1 7-7Z" fill="currentColor" stroke="none"/><path d="M13 12.800h7a7.500 7.500 0 0 1-7 7Z" fill="currentColor" stroke="none"/><path d="M13 4.200a7.500 7.500 0 0 1 7 7h-7ZM11 19.800a7.500 7.500 0 0 1-7-7h7Z" fill="currentColor" stroke="none" opacity="0.4"/></svg></span><dl><dt>متوسط النمو الشهري</dt><dd class="gold-ink"><bdi dir="ltr">+18%</bdi></dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m20 20 15 15m0-15L20 35" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc red"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14c1.100 0 2 .8 2.100 1.900l.4 5.600c0 1-1.700 1.400-2.600.4-1 1-2.500 1-3.500.2-1 .7-2.400.7-3.400 0-1 .7-2.400.7-3.400 0-1 .8-2.500.8-3.500-.2-.9 1-2.600.6-2.600-.4l.4-5.600C3 3.800 3.900 3 5 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M3.300 11.500v6.200c0 1.900 1.200 3.100 3.200 3.100h11c2 0 3.200-1.200 3.200-3.100v-6.200M9.300 16.300c1.600 1.100 3.800 1.100 5.400 0"/></svg></span><dl><dt>المتاجر في قائمتك</dt><dd class="gold-ink">23</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m21 25 6-4v20" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+</section>
+<section class="card quick" aria-labelledby="quick"><h2 id="quick">اجراءات سريعة</h2><div class="acts">
+<a class="act" href="../i003-i004/index.html?frame=i003&amp;lang=ar"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.500V7a4 4 0 0 1 4-4h1.500M12 3h1.500M17 3a4 4 0 0 1 4 4v.8M3 12v1.500M3 17a4 4 0 0 0 4 4h1" opacity=".5"/><circle cx="14.500" cy="14.500" r="5"/><path d="m18.200 18.200 2.800 2.800M14.500 12.500v4M12.500 14.500h4"/></svg></span><span><b>استكشف متجر جديد</b><small>ابحث عن فرص استثمارية</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="#saved"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14c1.100 0 2 .8 2.100 1.900l.4 5.600c0 1-1.700 1.400-2.600.4-1 1-2.500 1-3.500.2-1 .7-2.400.7-3.400 0-1 .7-2.400.7-3.400 0-1 .8-2.500.8-3.500-.2-.9 1-2.600.6-2.600-.4l.4-5.600C3 3.800 3.900 3 5 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M3.300 11.500v6.200c0 1.900 1.200 3.100 3.200 3.100h11c2 0 3.200-1.200 3.200-3.100v-6.200M9.300 16.300c1.600 1.100 3.800 1.100 5.400 0"/></svg></span><span><b>المتاجر المحفوظة</b><small>عرض ومتابعة المتاجر</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="../i002/index.html?lang=ar"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.500 8.500v7c0 1.600.8 2.500 2.500 2.500h2.500M17.500 15.500v-7C17.500 6.900 16.700 6 15 6h-2.500" opacity=".5"/><path d="m10.500 15.800 2.200 2.200-2.200 2.200" opacity=".5"/><circle cx="6.5" cy="5.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="11.7" cy="5.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="17.5" cy="18.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="12.5" cy="18.5" r="2.300" fill="currentColor" stroke="none"/></svg></span><span><b>مقارنة المتاجر</b><small>قارن بين حتى 4 متاجر</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="../i006/index.html?lang=ar"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5.300 0 9 3.600 9 8.800S17.300 20.600 12 20.600H3.900c-.7 0-1-.8-.5-1.300l1.200-1.300C3.600 16.400 3 14.300 3 11.800 3 6.600 6.700 3 12 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M12 9.800h3.500M9 13.800h5"/></svg></span><span><b>الرسائل</b><small>فتح المحادثات</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+</div></section>
+<section class="card saved" id="saved" tabindex="-1" aria-labelledby="saved-title">
+<div class="bar big"><h2 id="saved-title">المتاجر في قائمتك الاستثمارية</h2><button class="more" type="button" id="all-stores" aria-expanded="false" aria-controls="saved"><span>عرض الكل</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+<table class="rows" role="table" aria-labelledby="saved-title"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">التاجر</th><th role="columnheader" scope="col">الفئة</th><th role="columnheader" scope="col">التقييم</th><th role="columnheader" scope="col">نمو (30 يوم)</th><th role="columnheader" scope="col">الإيرادات الشهرية</th><th role="columnheader" scope="col">المتابعون</th><th role="columnheader" scope="col">الإجراءات</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>عطور الشرق<small>الرياض</small></span></span></th><td role="cell" data-label="الفئة">أجهزة تلفزيون</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">98,750 ر.س</td><td role="cell" data-label="المتابعون">11.8K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض عطور الشرق، الرياض"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-0" aria-label="خيارات عطور الشرق، الرياض"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-0" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Fit Store<small>الدمام</small></span></span></th><td role="cell" data-label="الفئة">إلكترونيات</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">92,300 ر.س</td><td role="cell" data-label="المتابعون">10.2K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض Fit Store، الدمام"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-1" aria-label="خيارات Fit Store، الدمام"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-1" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>قهوة مورنينج<small>تبوك</small></span></span></th><td role="cell" data-label="الفئة">ساعات ذكية</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">89,900 ر.س</td><td role="cell" data-label="المتابعون">9.7K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض قهوة مورنينج، تبوك"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-2" aria-label="خيارات قهوة مورنينج، تبوك"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-2" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>عطور الشرق<small>الجبيل</small></span></span></th><td role="cell" data-label="الفئة">أدوات الحدائق</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+25%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">85,400 ر.س</td><td role="cell" data-label="المتابعون">8.9K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض عطور الشرق، الجبيل"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-3" aria-label="خيارات عطور الشرق، الجبيل"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-3" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>نون كير<small>الخبر</small></span></span></th><td role="cell" data-label="الفئة">أزياء محجبات</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+29%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">79,850 ر.س</td><td role="cell" data-label="المتابعون">8.5K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض نون كير، الخبر"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-4" aria-label="خيارات نون كير، الخبر"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-4" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>عطور الشرق<small>الأحساء</small></span></span></th><td role="cell" data-label="الفئة">مستلزمات الحيوانات</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+26%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">72,500 ر.س</td><td role="cell" data-label="المتابعون">7.4K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض عطور الشرق، الأحساء"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-5" aria-label="خيارات عطور الشرق، الأحساء"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-5" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>عطور الشرق<small>القطيف</small></span></span></th><td role="cell" data-label="الفئة">أحذية رياضية</td><td role="cell" data-label="التقييم"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="نمو (30 يوم)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+27%</bdi></span></td><td role="cell" class="small" data-label="الإيرادات الشهرية">68,250 ر.س</td><td role="cell" data-label="المتابعون">7.9K</td><td role="cell" class="do" data-label="الإجراءات"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=ar" aria-label="عرض عطور الشرق، القطيف"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-6" aria-label="خيارات عطور الشرق، القطيف"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-6" popover><a href="../i002/index.html?lang=ar">إضافة إلى المقارنة</a><a href="../i006/index.html?lang=ar">مراسلة المتجر</a></div></td></tr>
+</tbody></table><div class="fade"></div></section>
+<div class="two"><section class="card notes" aria-labelledby="notes"><div class="bar"><h2 id="notes">الإشعارات</h2><button class="more" type="button" id="all-notes" aria-expanded="false" aria-controls="note-list"><span>عرض الكل</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div><ul id="note-list"><li><span class="dot"></span><span class="txt"><b>ارتفع نمو متجر عطور</b><span class="line"><span>ارتفع نمو متجر عطور الشرق بنسبة <bdi dir="ltr">12%</bdi></span><small>منذ 5 دقائق</small></span></span></li><li><span class="dot"></span><span class="txt"><b>متجر جديد</b><span class="line"><span>تمت إضافة متجر جديد للمراقبة</span><small>منذ 5 دقائق</small></span></span></li><li><span class="dot"></span><span class="txt"><b>تم استلام دفعة</b><span class="line"><span>تم استلام دفعة بقيمة <bdi dir="ltr">$120</bdi></span><small>منذ 5 دقائق</small></span></span></li><li><span class="dot"></span><span class="txt"><b>رسالة جديدة</b><span class="line"><span>رسالة جديدة من متجر قهوة مورنينج</span><small>منذ 5 دقائق</small></span></span></li><li data-extra hidden><span class="dot"></span><span class="txt"><b>تقرير جديد</b><span class="line"><span>تقرير الأداء الأسبوعي جاهز</span><small>منذ 5 دقائق</small></span></span></li></ul></section>
+<section class="card perf" aria-labelledby="perf"><div class="chart-head"><h2 id="perf" data-week="أداء المتاجر في آخر 7 أيام">أداء المتاجر في آخر 30 يوم</h2><ul class="legend"><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s1" cx="4" cy="4" r="4"/></svg><span>النمو (%)</span></li><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s2" cx="4" cy="4" r="4"/></svg><span>الطلبات</span></li><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s3" cx="4" cy="4" r="4"/></svg><span>الإيرادات (ر.س)</span></li></ul><span class="period"><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17.500" rx="4.500"/><path d="M3.500 9h17M8 2.300V5M16 2.300V5M9 13h1.500v4.500M14 13h2l-1.200 4.500"/></svg><select id="chart-period" aria-label="فترة الرسم البياني"><option value="30">أخر 30 يوم</option><option value="7">أخر 7 أيام</option></select><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div class="chart" id="chart"></div></section></div></main></div>
+</template>
+<template data-for="i001-en" data-title="Preview: investor portfolio">
+<header class="vf-header"><div class="vf-top"><ul class="vf-links" aria-label="Site links"><li>Mall</li><li>Our membership</li><li>About us</li><li>Contact us</li><li>Discount codes</li></ul><p class="vf-reason" id="vf-reason">Review preview with sample data: navigation, search, cart, notifications and account are unavailable.</p><a class="vf-lang" href="?lang=ar" lang="ar" dir="ltr"><span class="vf-flag"></span><span>العربية</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg></a></div><div class="vf-bar"><div class="vf-logo" role="img" aria-label="Store logo placeholder" ></div><div class="vf-search"><button class="vf-category" type="button" disabled aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg ><span>All categories</span></button><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" ><circle cx="9.5" cy="9.5" r="8" /><path d="m15.500 15.500 3 3" /></svg><input type="search" disabled aria-label="Search the store" aria-describedby="vf-reason" placeholder="Search for a product or brand" /></div><div class="vf-actions"><button class="vf-action" type="button" disabled aria-label="Cart, 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" overflow="visible" width="20" height="20" ><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900" /><path d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z" /><path d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z" /><circle cx="6.4" cy="18.600" r="1.600" /><circle cx="14.100" cy="18.600" r="1.600" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="Notifications, 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="20" height="20" ><path d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z" /><path d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="Account" aria-describedby="vf-reason" ><span class="vf-avatar"></span></button></div></div></header>
+<div class="vf-body"><nav class="vf-side" aria-labelledby="vf-side-title"><p class="vf-title" id="vf-side-title">Dashboard</p><div class="vf-menu"><ul><li aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-home-on"/></svg><span>Home</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>Orders</span><span class="vf-count">8</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-bag"/></svg><span>Products</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-quote"/></svg><span>Quotes</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-msg"/></svg><span>Messages</span><span class="vf-count">4</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-wallet"/></svg><span>Wallet</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-factory"/></svg><span>Factories</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-store"/></svg><span>Explore stores</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users"/></svg><span>Customers</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-gear"/></svg><span>Store settings</span></li></ul><p class="vf-logout"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3" /></svg ><span>Log out</span></p></div></nav>
+<main class="vf-content"><h1 class="page-title">Hello, investor</h1>
+<p class="lead">Follow the best stores and make smart investment decisions</p>
+<section class="kpis" aria-label="Portfolio figures">
+<div class="card kpi"><span class="disc green"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.500 10.500A9 9 0 1 1 13.500 3.500" opacity=".55"/><path d="M16.500 11.500a5 5 0 1 1-4-4"/><path d="m12 12 5-5"/><path d="m16 5.200 2.700-2.700.6 2.200 2.200.6-2.700 2.700-2.800-.1Z" fill="currentColor" stroke="none"/></svg></span><dl><dt>New opportunities</dt><dd class="gold-ink">124</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m18 26 8 9 13-15" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 8.500h7c3 2.200 5 5.800 5 8.600 0 2.700-1.700 4.200-4.500 4.200H8c-2.800 0-4.500-1.500-4.500-4.200 0-2.800 2-6.400 5-8.600Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.800 3.400 9.400 7h5.200l1.600-3.600-2.100.8L12 2.700l-2.100 1.500Z" fill="currentColor" stroke="none"/><path d="M13.900 13.500c-.3-.7-1-1-1.900-1-1.100 0-2 .5-2 1.400 0 2 4 .9 4 2.900 0 .9-.9 1.500-2 1.500-1 0-1.800-.4-2.100-1.200M12 11.500v7.800" stroke-width="1.300"/></svg></span><dl><dt>Total revenue</dt><dd>2567</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M4 0h46v28c0 6-3 10-10 10H12C7 38 4 34 4 29Z" fill="currentColor"/><path d="M2 42h46" stroke="currentColor" stroke-width="5"/><g fill="none" stroke="currentColor" stroke-width="5"><circle cx="17" cy="50" r="5"/><circle cx="39" cy="50" r="5"/></g></svg></div>
+<div class="card kpi"><span class="disc blue"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.200v7H4a7.500 7.500 0 0 1 7-7Z" fill="currentColor" stroke="none"/><path d="M13 12.800h7a7.500 7.500 0 0 1-7 7Z" fill="currentColor" stroke="none"/><path d="M13 4.200a7.500 7.500 0 0 1 7 7h-7ZM11 19.800a7.500 7.500 0 0 1-7-7h7Z" fill="currentColor" stroke="none" opacity="0.4"/></svg></span><dl><dt>Average monthly growth</dt><dd class="gold-ink"><bdi dir="ltr">+18%</bdi></dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m20 20 15 15m0-15L20 35" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc red"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14c1.100 0 2 .8 2.100 1.900l.4 5.600c0 1-1.700 1.400-2.600.4-1 1-2.500 1-3.500.2-1 .7-2.400.7-3.400 0-1 .7-2.400.7-3.400 0-1 .8-2.500.8-3.500-.2-.9 1-2.600.6-2.600-.4l.4-5.600C3 3.800 3.900 3 5 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M3.300 11.500v6.200c0 1.900 1.200 3.100 3.200 3.100h11c2 0 3.200-1.200 3.200-3.100v-6.200M9.300 16.300c1.600 1.100 3.800 1.100 5.400 0"/></svg></span><dl><dt>Stores on your list</dt><dd class="gold-ink">23</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m21 25 6-4v20" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+</section>
+<section class="card quick" aria-labelledby="quick"><h2 id="quick">Quick actions</h2><div class="acts">
+<a class="act" href="../i003-i004/index.html?frame=i003&amp;lang=en"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.500V7a4 4 0 0 1 4-4h1.500M12 3h1.500M17 3a4 4 0 0 1 4 4v.8M3 12v1.500M3 17a4 4 0 0 0 4 4h1" opacity=".5"/><circle cx="14.500" cy="14.500" r="5"/><path d="m18.200 18.200 2.800 2.800M14.500 12.500v4M12.500 14.500h4"/></svg></span><span><b>Explore a new store</b><small>Search for opportunities</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="#saved"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14c1.100 0 2 .8 2.100 1.900l.4 5.600c0 1-1.700 1.400-2.600.4-1 1-2.500 1-3.500.2-1 .7-2.400.7-3.400 0-1 .7-2.400.7-3.400 0-1 .8-2.500.8-3.500-.2-.9 1-2.600.6-2.600-.4l.4-5.600C3 3.800 3.900 3 5 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M3.300 11.500v6.200c0 1.900 1.200 3.100 3.200 3.100h11c2 0 3.200-1.200 3.200-3.100v-6.200M9.300 16.300c1.600 1.100 3.800 1.100 5.400 0"/></svg></span><span><b>Saved stores</b><small>View and follow stores</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="../i002/index.html?lang=en"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="29" height="29" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.500 8.500v7c0 1.600.8 2.500 2.500 2.500h2.500M17.500 15.500v-7C17.500 6.900 16.700 6 15 6h-2.500" opacity=".5"/><path d="m10.500 15.800 2.200 2.200-2.200 2.200" opacity=".5"/><circle cx="6.5" cy="5.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="11.7" cy="5.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="17.5" cy="18.5" r="2.300" fill="currentColor" stroke="none"/><circle cx="12.5" cy="18.5" r="2.300" fill="currentColor" stroke="none"/></svg></span><span><b>Compare stores</b><small>Compare up to 4 stores</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+<a class="act" href="../i006/index.html?lang=en"><span class="disc"><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5.300 0 9 3.600 9 8.800S17.300 20.600 12 20.600H3.900c-.7 0-1-.8-.5-1.300l1.200-1.300C3.600 16.400 3 14.300 3 11.800 3 6.600 6.700 3 12 3Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M12 9.800h3.500M9 13.800h5"/></svg></span><span><b>Messages</b><small>Open conversations</small></span><svg class="ic flip corner" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l14 14M5 13V5h8"/></svg></a>
+</div></section>
+<section class="card saved" id="saved" tabindex="-1" aria-labelledby="saved-title">
+<div class="bar big"><h2 id="saved-title">Stores on your investment list</h2><button class="more" type="button" id="all-stores" aria-expanded="false" aria-controls="saved"><span>View all</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+<table class="rows" role="table" aria-labelledby="saved-title"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Merchant</th><th role="columnheader" scope="col">Category</th><th role="columnheader" scope="col">Rating</th><th role="columnheader" scope="col">Growth (30 days)</th><th role="columnheader" scope="col">Monthly revenue</th><th role="columnheader" scope="col">Followers</th><th role="columnheader" scope="col">Actions</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Orient Perfumes<small>Riyadh</small></span></span></th><td role="cell" data-label="Category">Televisions</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">98,750 SAR</td><td role="cell" data-label="Followers">11.8K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Orient Perfumes, Riyadh"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-0" aria-label="Options for Orient Perfumes, Riyadh"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-0" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Fit Store<small>Dammam</small></span></span></th><td role="cell" data-label="Category">Electronics</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">92,300 SAR</td><td role="cell" data-label="Followers">10.2K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Fit Store, Dammam"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-1" aria-label="Options for Fit Store, Dammam"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-1" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Morning Coffee<small>Tabuk</small></span></span></th><td role="cell" data-label="Category">Smart watches</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">89,900 SAR</td><td role="cell" data-label="Followers">9.7K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Morning Coffee, Tabuk"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-2" aria-label="Options for Morning Coffee, Tabuk"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-2" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Orient Perfumes<small>Jubail</small></span></span></th><td role="cell" data-label="Category">Garden tools</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+25%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">85,400 SAR</td><td role="cell" data-label="Followers">8.9K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Orient Perfumes, Jubail"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-3" aria-label="Options for Orient Perfumes, Jubail"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-3" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Noon Care<small>Khobar</small></span></span></th><td role="cell" data-label="Category">Modest fashion</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+29%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">79,850 SAR</td><td role="cell" data-label="Followers">8.5K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Noon Care, Khobar"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-4" aria-label="Options for Noon Care, Khobar"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-4" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Orient Perfumes<small>Al Ahsa</small></span></span></th><td role="cell" data-label="Category">Pet supplies</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+26%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">72,500 SAR</td><td role="cell" data-label="Followers">7.4K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Orient Perfumes, Al Ahsa"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-5" aria-label="Options for Orient Perfumes, Al Ahsa"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-5" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="avatar"></span><span>Orient Perfumes<small>Qatif</small></span></span></th><td role="cell" data-label="Category">Sports shoes</td><td role="cell" data-label="Rating"><span class="rate"><svg class="ic gold" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.200c.6 0 1 .3 1.300.9l2.300 4.800 5.100.8c1.300.2 1.800 1.500.9 2.500l-3.700 3.800.9 5.300c.2 1.300-1 2.100-2.100 1.500L12 19.300l-4.700 2.500c-1.100.6-2.300-.2-2.100-1.500l.9-5.300-3.700-3.800c-.9-1-.4-2.300.9-2.500l5.100-.8 2.300-4.800c.3-.6.7-.9 1.300-.9Z" fill="currentColor" stroke="none"/></svg>4.8</span></td><td role="cell" class="grow" data-label="Growth (30 days)"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+27%</bdi></span></td><td role="cell" class="small" data-label="Monthly revenue">68,250 SAR</td><td role="cell" data-label="Followers">7.9K</td><td role="cell" class="do" data-label="Actions"><span class="pair"><a class="sq eye" href="../i005/index.html?lang=en" aria-label="View Orient Perfumes, Qatif"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg></a><button class="sq" type="button" popovertarget="menu-6" aria-label="Options for Orient Perfumes, Qatif"><svg class="ic " viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></button></span><div class="pop" id="menu-6" popover><a href="../i002/index.html?lang=en">Add to comparison</a><a href="../i006/index.html?lang=en">Message the store</a></div></td></tr>
+</tbody></table><div class="fade"></div></section>
+<div class="two"><section class="card notes" aria-labelledby="notes"><div class="bar"><h2 id="notes">Notifications</h2><button class="more" type="button" id="all-notes" aria-expanded="false" aria-controls="note-list"><span>View all</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div><ul id="note-list"><li><span class="dot"></span><span class="txt"><b>Perfume store growth is up</b><span class="line"><span>Orient Perfumes grew by <bdi dir="ltr">12%</bdi></span><small>5 min ago</small></span></span></li><li><span class="dot"></span><span class="txt"><b>New store</b><span class="line"><span>A store was added to your list</span><small>5 min ago</small></span></span></li><li><span class="dot"></span><span class="txt"><b>Payment received</b><span class="line"><span>A payment of <bdi dir="ltr">$120</bdi> arrived</span><small>5 min ago</small></span></span></li><li><span class="dot"></span><span class="txt"><b>New message</b><span class="line"><span>New message from Morning Coffee</span><small>5 min ago</small></span></span></li><li data-extra hidden><span class="dot"></span><span class="txt"><b>New report</b><span class="line"><span>The weekly report is ready</span><small>5 min ago</small></span></span></li></ul></section>
+<section class="card perf" aria-labelledby="perf"><div class="chart-head"><h2 id="perf" data-week="Store performance, last 7 days">Store performance, last 30 days</h2><ul class="legend"><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s1" cx="4" cy="4" r="4"/></svg><span>Growth (%)</span></li><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s2" cx="4" cy="4" r="4"/></svg><span>Orders</span></li><li><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><circle class="s3" cx="4" cy="4" r="4"/></svg><span>Revenue (SAR)</span></li></ul><span class="period"><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17.500" rx="4.500"/><path d="M3.500 9h17M8 2.300V5M16 2.300V5M9 13h1.500v4.500M14 13h2l-1.200 4.500"/></svg><select id="chart-period" aria-label="Period of the chart"><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div class="chart" id="chart"></div></section></div></main></div>
+</template>
+<script>
+const query = new URLSearchParams(location.search);
+const lang = query.get("lang") === "en" ? "en" : "ar";
+const all = [...document.querySelectorAll("template")];
+const wanted = (query.get("frame") || "").toLowerCase();
+const view = all.find((t) => t.dataset.for === wanted + "-" + lang) || all.find((t) => t.dataset.for.endsWith("-" + lang));
+const root = document.documentElement;
+root.lang = lang; root.dir = lang === "ar" ? "rtl" : "ltr"; root.dataset.frame = view.dataset.for.slice(0, -3);
+document.title = view.dataset.title;
+document.getElementById("app").append(view.content.cloneNode(true));
+const $ = (s, from = document) => from.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.append(e); return e };
+// Line charts, drawn from the numbers of the page.
+// o: series [{cls, name, tone, width, data: [[day, value]]}], ticks, y (top line), step (px per 100), base (end of the area), rows (axis text line), height, smooth, points, from, to, mark
+function drawChart(box, o) {
+  const W = box.clientWidth, x0 = 58, x1 = W - o.end; box.textContent = "";
+  const first = o.ticks[0], last = o.ticks.at(-1);
+  const X = (d) => x0 + (d - first) / (last - first) * (x1 - x0), Y = (v) => o.y + (1000 - v) / 100 * o.step;
+  const svg = el("svg", { height: o.height, viewBox: `0 0 ${W} ${o.height}`, role: "img", "aria-label": o.series.map((s) => s.name + ": " + s.data.map((p) => p[1]).join(", ")).join(". ") }, box);
+  const defs = el("defs", {}, svg);
+  for (let v = 1000; v >= 500; v -= 100) { const y = Y(v); if (v > 500) el("line", { class: "grid", x1: 41, x2: x1, y1: y, y2: y }, svg); el("text", { x: 0, y: (v > 500 ? y : o.zero) + 3 }, svg, v.toLocaleString("en")) }
+  const every = Math.ceil(30 / ((x1 - x0) / (o.ticks.length - 1)));
+  o.ticks.forEach((d, i) => { if (i % every === 0) el("text", { x: X(d), y: o.rows + 4, "text-anchor": "middle" }, svg, d) });
+  o.series.forEach((s, n) => {
+    const p = s.data.map(([d, v]) => [X(d), Y(v)]);
+    let line = "M" + p[0];
+    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]]; if (!o.smooth) { line += "L" + b; continue } const t = (b[0] - a[0]) * .42, t0 = i === 1 ? [t * .5, (b[1] - a[1]) * .42] : [t, 0], t1 = i === p.length - 1 ? [t * .3, (b[1] - a[1]) * .6] : [t, 0]; line += `C${a[0] + t0[0]} ${a[1] + t0[1]} ${b[0] - t1[0]} ${b[1] - t1[1]} ${b}` }
+    const g = el("linearGradient", { id: "area" + n, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el("stop", { offset: 0, "stop-color": s.tone[0], "stop-opacity": s.tone[1] }, g); el("stop", { offset: 1, "stop-color": s.tone[0], "stop-opacity": s.tone[2] }, g);
+    const area = line + `L${p.at(-1)[0]} ${o.base}L${p[0][0]} ${o.base}Z`;
+    el("path", { d: area, fill: "#fff" }, svg); el("path", { d: area, fill: `url(#area${n})` }, svg);
+    el("path", { class: "ln " + s.cls, d: line, "stroke-width": s.width }, svg);
+    if (o.points) p.forEach((c, i) => { const dot = el("circle", { class: "pt " + s.cls, cx: c[0], cy: c[1], r: 4 }, svg); el("title", {}, dot, s.name + ": " + s.data[i][1]) });
+  });
+  if (o.mark) { const x = X(o.mark[0]), y = Y(o.mark[1]);
+    el("line", { x1: x, x2: x, y1: y, y2: o.base, stroke: "#d1d5de", "stroke-dasharray": "4 4" }, svg);
+    el("circle", { cx: x, cy: y, r: 14, fill: "#fff" }, svg); el("circle", { cx: x, cy: y, r: 6, fill: "#7444a4" }, svg);
+    const tip = el("g", { class: "tip" }, svg); el("path", { d: `M${x - 34} ${y - 53}h68a8 8 0 0 1 8 8v19a8 8 0 0 1-8 8h-28l-6 5-6-5h-28a8 8 0 0 1-8-8v-19a8 8 0 0 1 8-8Z`, fill: "#fff", stroke: "#e9ebf0" }, tip);
+    el("text", { x, y: y - 30, "text-anchor": "middle", class: "tip-text" }, tip, o.mark[2]) }
+}
+function chart(id, forPeriod) {
+  const box = $("#" + id), pick = $("#" + id + "-period"); if (!box) return;
+  const draw = () => drawChart(box, forPeriod(pick ? pick.value : "30"));
+  let width = 0; new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw() } }).observe(box);
+  pick?.addEventListener("change", () => { draw(); const t = $("[data-week]"); if (t) { t.dataset.month ??= t.textContent; t.textContent = pick.value === "7" ? t.dataset.week : t.dataset.month } }); document.fonts.ready.then(draw);
+}
+// "View all": shows the whole list and says so.
+document.addEventListener("click", (e) => { const b = e.target.closest(".more"); if (!b) return; const open = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", open); const list = document.getElementById(b.getAttribute("aria-controls")); list.classList.toggle("open", open); list.querySelectorAll("[data-extra]").forEach((x) => { x.hidden = !open }) });
+// Row menus open beside their button.
+document.addEventListener("toggle", (e) => { const m = e.target; if (!m.matches?.(".pop") || e.newState !== "open") return; const b = document.querySelector(`[popovertarget="${m.id}"]`).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, root.dir === "rtl" ? b.left : b.right - w)) + "px"; m.style.top = (b.bottom + h + 12 > innerHeight ? b.top - h - 4 : b.bottom + 4) + "px"; m.querySelector("a,button").focus() }, true);
+
+
+const DAYS = { 30: [2, 4.62, 7.23, 9.85, 12.47, 15.08, 17.7, 20.32, 22.93, 25.55, 28.17, 30.78], 7: [1, 2, 3, 4, 5, 6, 7] };
+const SAMPLE = {
+  30: [[823, 771, 884, 938, 841, 867, 785, 779, 853, 836, 849, 880], [738, 690, 761, 791, 806, 762, 623, 674, 745, 735, 745, 731], [640, 588, 687, 626, 688, 692, 563, 590, 586, 610, 649, 601]],
+  7: [[779, 802, 853, 836, 861, 849, 880], [674, 702, 745, 735, 722, 745, 731], [590, 571, 586, 610, 633, 649, 601]],
+};
+const NAMES = { ar: ["النمو","الطلبات","الإيرادات"], en: ["Growth","Orders","Revenue"] }[lang];
+const LOOK = [["s1", "#34d162", .2, .04, 2], ["s2", "#ff8f85", .32, .1, 1.2], ["s3", "#7c6cff", .28, .05, 1.2]];
+chart("chart", (p) => ({ series: LOOK.map(([cls, tone, a, b, width], i) => ({ cls, width, tone: [tone, a, b], name: NAMES[i], data: DAYS[p].map((d, n) => [d, SAMPLE[p][i][n]]) })),
+  ticks: p === "7" ? [1, 2, 3, 4, 5, 6, 7] : Array.from({ length: 15 }, (_, i) => 2 + 2 * i), y: 20, step: 52, base: 258, zero: 279, rows: 279, height: 280, end: 28, points: true }));
+
+</script>
+</body>
+</html>
