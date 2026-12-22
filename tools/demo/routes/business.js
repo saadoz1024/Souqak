@@ -1211,8 +1211,26 @@
     });
   };
 
+  /* The quote's totals: Latin digits like the rest of the box, also after each change. The shipping cost is typed on S005,
+     so until then S004 says so instead of "free". */
+  const quoteTotals = (demo) => {
+    const list = document.querySelector(".q-summary dl");
+    if (!list) return;
+    const write = () => {
+      for (const element of list.querySelectorAll("#t-count, #t-sub, #t-save, #t-ship, #t-total")) {
+        const later = element.id === "t-ship" && ["S004", "S007"].includes(demo.frame) && stored(QUOTE).ship === undefined;
+        const text = later ? demo.t("تُحدد في الخطوة التالية", "Set in the next step") : digits(element.textContent).replace(/٬/g, ",").replace(/٫/g, ".");
+        if (element.textContent !== text) element.textContent = text;
+      }
+    };
+    write();
+    new MutationObserver(write).observe(list, { childList: true, characterData: true, subtree: true });
+  };
+
   const arrive = {
+    S004: quoteTotals,
     S005: (demo) => {
+      quoteTotals(demo);
       freshDate();
       note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing.");
     },
@@ -1232,6 +1250,7 @@
     },
     S018: (demo) => note(demo, "save-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
     S007: (demo) => {
+      quoteTotals(demo);
       /* The page marks two samples that "Add" then refuses. In the demo they are really chosen. */
       if (document.getElementById("pick-note")?.hidden === false) {
         for (const id of ["p2", "p4"]) document.querySelector(`#picker li[data-id="${id}"] .q-pick`)?.click();
