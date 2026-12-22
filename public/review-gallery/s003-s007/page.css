@@ -671,11 +671,16 @@
 .q-input input,
 .q-input select {
   align-self: stretch;
-  padding-inline: 39px;
+  padding-inline: 15px 39px;
   appearance: none;
 }
 
+#date {
+  padding-inline: 11px 39px;
+}
+
 [dir="rtl"] #date {
+  padding-inline: 39px 11px;
   text-align: right;
 }
 
@@ -686,19 +691,33 @@
 }
 
 .q-money {
-  padding-inline-start: 13px;
+  gap: 5px;
+  padding-inline-start: 9px;
   background: #f9fafc;
 }
 
+.q-money .k-icon {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: #7c8596;
+}
+
 .q-money input {
-  padding-inline: 8px;
+  padding-inline: 12px;
+  border-radius: 0;
+  background: linear-gradient(var(--edge), var(--edge)) left / 1px 24px no-repeat;
   font-size: 14px !important;
+}
+
+[dir="rtl"] .q-money input {
+  background-position: right;
 }
 
 .q-terms textarea {
   display: block;
   block-size: 115px;
-  padding: 13px 11px;
+  padding: 13px 15px;
   border: 1px solid var(--control);
   background: var(--edge);
   resize: vertical;
@@ -1036,7 +1055,6 @@
 .q-pick[aria-pressed="true"] {
   border-color: transparent;
   background: none;
-  flex-direction: row-reverse;
 }
 
 .q-dialog-foot {
@@ -1055,33 +1073,8 @@
   color: var(--muted);
 }
 
-/* Opened directly, the page behind the picker is as S007 draws it: no draft, and Cancel. */
-.f-s007 .q-foot .q-draft,
-.f-s007 .q-foot .vf-note {
-  visibility: hidden;
-}
-
-/* Opened by its own address, the picker has the original's size and place and scrolls with the page. */
-@media (min-width: 900px) {
-  .f-s007 {
-    position: relative;
-  }
-
-  .q-locked:has(.f-s007) {
-    overflow: auto;
-  }
-
-  .f-s007 .q-shade {
-    position: absolute;
-  }
-
-  .f-s007 .q-dialog {
-    max-block-size: none;
-  }
-}
-
 /* Narrower desktops: the trader and summary go under the panel. */
-@media (max-width: 1299px) {
+@media (max-width: 1399px) {
   .q-cols {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1301,6 +1294,7 @@
 
   .q-foot .q-send {
     min-inline-size: 187px;
+    font-size: 14px;
   }
 
   .q-foot .q-draft {
@@ -1311,5 +1305,26 @@
 @media (max-width: 899px) {
   .q-panel {
     margin-inline-start: 0;
+  }
+}
+
+@media (min-width: 600px) {
+  #apply {
+    min-inline-size: 206px;
+    font-size: 15px;
+  }
+
+  .q-dialog-foot .q-line-btn {
+    min-inline-size: 76px;
+  }
+}
+
+@media (min-width: 600px) {
+  .q-dialog-head h2 {
+    margin-block-start: -7px;
+  }
+
+  .q-dialog-head p {
+    margin-block-start: 9px;
   }
 }

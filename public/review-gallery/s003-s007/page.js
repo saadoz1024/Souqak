@@ -93,8 +93,8 @@
     <section class="k-card q-trader" aria-labelledby="trader-h"><h2 id="trader-h">${L("التاجر المختار", "Chosen trader")}</h2>
       <span class="q-ring">${ic("store")}</span>
       <p class="q-name"><span>${who.name}</span><span class="q-verified">${ic("check", "", 3)}<span class="vf-sr">${L("موثق", "Verified")}</span></span></p>
-      <p class="q-meta"><bdi dir="ltr">shopper@example.com</bdi>${ic("mail")}</p>
-      <p class="q-meta"><span>${L("منذ سبتمبر 2026", "Since September 2026")}</span>${ic("calendar")}</p>
+      <p class="q-meta">${ic("mail")}<bdi dir="ltr">shopper@example.com</bdi></p>
+      <p class="q-meta">${ic("calendar")}<span>${L("منذ سبتمبر 2026", "Since September 2026")}</span></p>
       <a class="q-btn q-line-btn q-change" href="${to("s003")}">${L("تغيير التاجر", "Change trader")}</a></section>
     <section class="k-card q-summary" aria-labelledby="sum-h"><h2 id="sum-h">${L("ملخص العرض", "Quote summary")}</h2>
       <dl aria-live="polite"><div><dt id="t-count"></dt><dd id="t-sub"></dd></div>
@@ -142,7 +142,7 @@
     <section class="k-card q-panel" aria-labelledby="terms-h"><div class="q-panel-head"><div><h2 id="terms-h">${L("تفاصيل العرض", "Quote details")}</h2><p class="q-sub">${L("حدد شروط العرض والمعلومات الأساسية", "Set the terms and basic information")}</p></div></div>
     <div class="q-terms">
       ${field("date", L("تاريخ صلاحية العرض", "Quote valid until"), `<span class="q-input"><input id="date" data-k="date" type="text" dir="ltr" placeholder="DD / MM / YYYY" value="${esc(state.date ?? "04 / 06 / 2024")}">${ic("calendar", "q-end")}</span>`)}
-      ${field("currency", L("العملة", "Currency"), `<span class="q-input"><select id="currency" data-k="currency">${options([["SAR", L("(SAR) سعودي (SAR)", "Saudi riyal (SAR)")], ["AED", L("درهم إماراتي (AED)", "UAE dirham (AED)")], ["USD", L("دولار أمريكي (USD)", "US dollar (USD)")]], state.currency ?? "SAR")}</select>${ic("down", "q-end")}</span>`)}
+      ${field("currency", L("العملة", "Currency"), `<span class="q-input"><select id="currency" data-k="currency">${options([["SAR", L("ريال سعودي (SAR)", "Saudi riyal (SAR)")], ["AED", L("درهم إماراتي (AED)", "UAE dirham (AED)")], ["USD", L("دولار أمريكي (USD)", "US dollar (USD)")]], state.currency ?? "SAR")}</select>${ic("down", "q-end")}</span>`)}
       ${field("delivery", L("صلاحية التسليم", "Delivery time"), `<span class="q-input"><select id="delivery" data-k="delivery">${options([["5", L("5 - 7 أيام", "5 to 7 days")], ["10", L("10 - 14 يوم", "10 to 14 days")], ["30", L("خلال 30 يوم", "Within 30 days")]], state.delivery ?? "5")}</select>${ic("down", "q-end")}</span>`)}
       ${field("ship", L("تكلفة الشحن", "Shipping cost"), `<span class="q-input q-money">${ic("riyal")}<input id="ship" data-k="ship" type="text" inputmode="decimal" value="${esc(state.ship ?? "15.00")}"></span>`)}
       ${field("notes", L("ملاحظات (اختياري)", "Notes (optional)"), `<textarea id="notes" data-k="notes" placeholder="${L("أضف أي ملاحظات أو معلومات إضافية يرغب المشتري بمعرفتها ...", "Add any notes or extra details the buyer should know ...")}">${esc(state.notes ?? "")}</textarea>`, "q-wide")}
@@ -170,7 +170,6 @@
     body: step === 0 ? chooseBody() : step === 1 ? linesBody() : termsBody(),
     after: step === 1 ? picker : "",
   });
-  document.body.classList.add(`f-${frame}`);
 
   // A phone gets a shorter search hint, so that none of it is cut off.
   const narrow = matchMedia("(max-width: 599px)").matches;
@@ -277,7 +276,6 @@
       behind.forEach((el) => (el.inert = false));
       document.documentElement.classList.remove("q-locked");
       if (frame === "s007") {
-        document.body.classList.remove("f-s007");
         history.replaceState(null, "", `?frame=s004&lang=${Frame.lang}`);
         $(".vf-lang").href = `?frame=s004&lang=${ar ? "en" : "ar"}`;
       }
