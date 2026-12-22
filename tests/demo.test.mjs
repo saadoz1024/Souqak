@@ -46,8 +46,7 @@ test("every frame of the manifest is in the demo in both languages", () => {
       }
     }
   }
-  // V053 had no English page when the demo was built (2026-12-22). Nothing else may miss a language.
-  assert.deepEqual(oneLanguage.filter((frame) => frame !== "V053"), []);
+  assert.deepEqual(oneLanguage, []);
 });
 
 test("both start pages list every screen and the way home", () => {
