@@ -1,0 +1,8 @@
+{
+  "frames": {
+    "F002": [
+      {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".who > .pic.small", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ]
+  }
+}
