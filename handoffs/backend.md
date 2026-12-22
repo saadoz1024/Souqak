@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:17 Asia/Amman
+- Updated: 2026-12-23 02:19 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -78,7 +78,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | at work since 02:14, by the Head's yes, on **Sonnet 5.6 Medium** | First the basket contract, straight to Frontend. Then the basket, then the other shopper files. Groups 2 and 3 only when I say so |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
-| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | at work | The listing review. Then its rows of Frontend's map |
+| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | at work: `f7a6a4b7`, not to join yet | Remaining suites, then the listing review. Then its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | waits for piece 4 | All its findings are settled. Then the condition "sells to the public" from piece 4 for product pictures |
@@ -109,6 +109,7 @@ The brief holds the rules on migration names, permissions, staff rights and who 
 - **Options (10 with 5, 6, 19a and the basket):** the column is `option_id` everywhere, text without a link. `souqak.sale_line(product_id, option_id)` gives price and state, `souqak.move_option_stock(option_id, units, step)` moves stock. Call both from plpgsql only, because piece 10's migration runs after coupons and orders. Planned names in `handoffs/backend-product-options.md` on its branch.
 - **Staff rights of the person who asks (2 and 14):** `souqak.my_staff_rights()` in piece 2's migration, used by `who.staff`.
 - **Rights that later pieces add:** approval gives a new owner every business name that exists on that day. Owners from before do not get names that come later. Harmless while there are no real stores; it needs an answer before the first one.
+- **Only vendors sell to the public (4):** every reader for guests and shoppers joins `souqak.open_shops`, never `souqak.stores`. Pieces 8, 10 and 19b must change to it; 10 also asks `souqak.catalog_allowed(store, step)` instead of `vendor.catalog.*`. **Tell each when it comes back.** Pictures and stock word of a supplier's product for traders (V031): piece 6.
 - **Listing review (4 and 14):** `souqak.waiting_listings`, `souqak.decide_listing`, `souqak.set_listing_review`, staff names `staff.listing.review` and `staff.listing.manage`. New words or pictures on a published product need approval again, price and stock do not.
 
 More from the reports of this night:
@@ -127,7 +128,8 @@ More from the reports of this night:
 
 ## Blockers before main
 
-1. **Join piece 4's supplier publishing only together with piece 7's next commit (supplier pictures).** Until then a published supplier picture would be public.
+1. **State 02:18:** piece 4 pushed `f7a6a4b7` (`stores.kind`, `open_shops`, `catalog_allowed`). I read every reader of products and stores in the merged result: no objection. Still to come before the join: its message that the remaining suites passed, piece 7's supplier pictures (`shared-files.sql` reads `souqak.stores` for the public in two places and asks `vendor.catalog.*` by name), and its answer on `publish_product`: a direct call takes no lock on the store and must not pass the listing review.
+   **Join piece 4's supplier publishing only together with piece 7's next commit (supplier pictures).** Until then a published supplier picture would be public.
    **Wholesale products in the public shop.** No supplier publishing may be switched on before this is solved (Head, 23 December). **Decided by me: the store gets a kind, and one shared condition "sells to the public" is used by every public reader.** Piece 4 builds it, with its change in piece 14's `create_business`; piece 7 adds the condition to pictures. `public_catalog` alone is not enough: `hold_stock`, `checkout_quote`, `place_order` and the public pictures read the tables directly. Before joining, read each of these places and the database test for guest and shopper.
 2. Solved in `2bc8e5e1`: a file could change after its record was sent. Piece 7's tests fail when the correction is taken out. Two people at the same moment are still not tested on a real server.
 3. The findings on sign-in, address book and applications, see "What the readers found".
