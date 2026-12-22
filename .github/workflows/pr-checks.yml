@@ -24,3 +24,5 @@ jobs:
       - run: node --test tests/*.test.ts tests/*.test.mjs
       - run: node --test .claude/skills/track-board/scripts/build.test.js
       - run: npm run build
+      # The server image leaves out tests/ and other files, so a full checkout can hide a broken build.
+      - run: docker build --file deploy/hostinger/Dockerfile .
