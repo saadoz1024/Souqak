@@ -133,10 +133,18 @@
       {"on": ".products .mark", "art": ["v021-top0", "v021-top1", "v021-top2", "v021-top3", "v021-top4"], "fit": "65%"}
     ],
     "V022": [
+      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
       {"on": "td > .mark", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
     ],
+    "V023": [
+      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
     "V024": [
+      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
       {"on": ".brand-grid .mark", "art": ["v024-b00", "v024-b01", "v024-b02", "v024-b03", "v024-b04", "v024-b05", "v024-b06", "v024-b07", "v024-b08", "v024-b09", "v024-b10", "v024-b11", "v024-b12", "v024-b13", "v024-b14", "v024-b15", "v024-b16", "v024-b17", "v024-b18", "v024-b19"], "fit": "65%"}
+    ],
+    "V025": [
+      {"on": "#masthead .store-tools > strong", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
     ],
     "V030": [
       {"on": ".card > .cover", "art": ["p003@V030", "p059@V030", "p051@V030", "p048@V030", "p003@V030", "p059@V030", "p003@V030", "p048@V030", "p051@V030"], "fit": "cover", "keep": true},
