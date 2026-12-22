@@ -1,0 +1,33 @@
+/* S008 keeps the shared chat body; only its own differences are here. */
+main .thread {
+  padding-block-start: 52px;
+}
+
+.msg.theirs:first-child .bubble {
+  min-inline-size: 396px;
+}
+
+@media (max-width: 899px) {
+  main .thread {
+    padding-block-start: 16px;
+  }
+
+  /* A phone shows the whole last message. */
+  .person-t > span {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .msg.theirs:first-child .bubble {
+    min-inline-size: 0;
+  }
+
+  .talk-a {
+    flex-wrap: wrap;
+  }
+
+  main .sq {
+    flex: none;
+  }
+}
