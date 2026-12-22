@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title data-text="title">نظرة عامة للبائع: معاينة الترتيب الموسّع</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="screen.css" />
+    <script src="screen.js" defer></script>
+  </head>
+  <body>
+    <svg
+      class="symbols"
+      width="0"
+      height="0"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <symbol id="glyph-new" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="4" />
+        <path d="M12 8v8M8 12h8" />
+      </symbol>
+      <symbol id="glyph-completed" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 12l3 3 5-6" />
+      </symbol>
+      <symbol id="glyph-progress" viewBox="0 0 24 24">
+        <path d="M6 7l5 5-5 5M13 7l5 5-5 5" />
+      </symbol>
+    </svg>
+
+    <main>
+      <header class="intro">
+        <h1 data-text="heading">نظرة عامة للبائع: الترتيب الموسّع</h1>
+        <button type="button" id="language" lang="en" dir="ltr" hidden>
+          English
+        </button>
+        <div class="note">
+          <p lang="ar" dir="rtl">
+            معاينة للمقارنة ببيانات تجريبية. هذا ليس التخطيط المختار.
+          </p>
+          <p lang="en" dir="ltr">
+            Comparison preview with sample data. This is not the selected
+            layout.
+          </p>
+        </div>
+      </header>
+
+      <section aria-labelledby="orders-heading">
+        <h2 id="orders-heading" class="visually-hidden" data-text="orders">
+          ملخص الطلبات
+        </h2>
+        <div class="metrics">
+          <div class="card" data-status="new">
+            <svg
+              class="watermark"
+              width="70"
+              height="70"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <use href="#glyph-new" />
+            </svg>
+            <dl class="details">
+              <dt>
+                <span class="badge" aria-hidden="true">
+                  <svg width="24" height="24" focusable="false">
+                    <use href="#glyph-new" />
+                  </svg>
+                </span>
+                <span data-text="newOrders">الطلبات الجديدة</span>
+              </dt>
+              <dd><bdi>128</bdi></dd>
+            </dl>
+          </div>
+          <div class="card" data-status="completed">
+            <svg
+              class="watermark"
+              width="70"
+              height="70"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <use href="#glyph-completed" />
+            </svg>
+            <dl class="details">
+              <dt>
+                <span class="badge" aria-hidden="true">
+                  <svg width="24" height="24" focusable="false">
+                    <use href="#glyph-completed" />
+                  </svg>
+                </span>
+                <span data-text="completed">الطلبات مكتملة</span>
+              </dt>
+              <dd><bdi>96</bdi></dd>
+            </dl>
+          </div>
+          <div class="card" data-status="progress">
+            <svg
+              class="watermark"
+              width="70"
+              height="70"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <use href="#glyph-progress" />
+            </svg>
+            <dl class="details">
+              <dt>
+                <span class="badge" aria-hidden="true">
+                  <svg width="24" height="24" focusable="false">
+                    <use href="#glyph-progress" />
+                  </svg>
+                </span>
+                <span data-text="inProgress">قيد التنفيذ</span>
+              </dt>
+              <dd><bdi>17</bdi></dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="payments" aria-labelledby="payments-heading">
+        <h2 id="payments-heading" data-text="payments">المدفوعات</h2>
+        <div class="balances">
+          <div class="tile pending">
+            <dl>
+              <dt data-text="pending">قيد التحويل</dt>
+              <dd>
+                <bdi>4,250.00</bdi>
+                <span class="currency" data-text="currency">ر.س.</span>
+              </dd>
+            </dl>
+            <svg
+              class="art"
+              viewBox="0 0 120 96"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="60" cy="48" r="30" />
+              <path d="M60 30v18l12 8" />
+            </svg>
+          </div>
+          <div class="tile available">
+            <dl>
+              <dt data-text="available">الرصيد المتاح</dt>
+              <dd>
+                <bdi>12,600.00</bdi>
+                <span class="currency" data-text="currency">ر.س.</span>
+              </dd>
+            </dl>
+            <svg
+              class="art"
+              viewBox="0 0 120 96"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="28" y="24" width="64" height="48" rx="10" />
+              <path d="M28 40h64" />
+              <circle cx="76" cy="56" r="5" />
+            </svg>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

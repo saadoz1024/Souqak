@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-86YT2kC+nwoU+R1gWMT61y5kC0mm1fNz1QLgpMyD/DM='; script-src 'sha256-IhSYNQKIuZjU8wAWuHRO3rCPzTXoHl55898gMLdrsXI='; base-uri 'none'; form-action 'none'"
+    />
+    <title>سوقك | معاينة تأكيد الخروج</title>
+    <style>
+      :root {
+        font-family: Tahoma, Arial, sans-serif;
+        color: #0c0a20;
+        background: #fff;
+        --gutter: clamp(16px, 3.33vw, 48px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      html:has(dialog[open]) {
+        overflow: hidden;
+      }
+      button,
+      a {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid #7444a4;
+        outline-offset: 2px;
+      }
+      .preview-bar,
+      .store-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-inline: var(--gutter);
+        border-block-end: 1px solid #e9ebf0;
+      }
+      .preview-bar {
+        min-height: 60px;
+      }
+      .preview-bar a,
+      .preview-bar button {
+        display: inline-grid;
+        place-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        color: #593481;
+      }
+      .preview-bar button {
+        padding: 4px 12px;
+        border: 1px solid #c4b1d5;
+        border-radius: 8px;
+        background: white;
+      }
+      .store-header {
+        min-height: 100px;
+      }
+      .wordmark {
+        font-size: 32px;
+      }
+      .search {
+        width: min(840px, 68%);
+        margin: 0;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: #f6f8fa;
+        color: #555c68;
+      }
+      .account-mark {
+        display: grid;
+        place-items: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: #e9ebf0;
+      }
+      .storefront {
+        padding: 32px var(--gutter);
+      }
+      .hero {
+        display: flex;
+        align-items: center;
+        min-height: 464px;
+        padding: clamp(24px, 5vw, 80px);
+        border-radius: 20px;
+        background: radial-gradient(ellipse at 24% 35%, #45296b, #0c0a20 65%);
+        color: #fff;
+      }
+      :root[dir="ltr"] .hero {
+        background: radial-gradient(ellipse at 76% 35%, #45296b, #0c0a20 65%);
+      }
+      .hero h1 {
+        max-width: 330px;
+        margin: 0;
+        font-size: clamp(30px, 4vw, 56px);
+      }
+      .categories {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 16px;
+      }
+      .categories span {
+        height: 160px;
+        border-radius: 16px;
+        background: #f1f3f7;
+      }
+      dialog {
+        width: min(400px, calc(100% - 32px));
+        max-width: none;
+        max-height: calc(100% - 24px);
+        padding: 40px 24px 0;
+        border: 0;
+        border-radius: 16px;
+        color: inherit;
+        background: #fff;
+        box-shadow: 0 3px 8px #0003;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+      dialog::backdrop {
+        background: #0c0a2033;
+        backdrop-filter: blur(8px);
+      }
+      .illustration {
+        position: relative;
+        width: min(180px, 100%);
+        height: 180px;
+        margin: 0 auto 24px;
+      }
+      .illustration::before {
+        content: "";
+        position: absolute;
+        inset: 18px 12px;
+        background: #f0e9fa;
+        border-radius: 48% 52% 43% 57%;
+      }
+      .door {
+        position: absolute;
+        inset: 34px 60px 34px 44px;
+        border: 7px solid #55357e;
+        border-radius: 14px 14px 5px 5px;
+        background: #cdb7e5;
+      }
+      .arrow {
+        position: absolute;
+        inset: 52px 33px auto auto;
+        color: #55357e;
+        text-shadow: 0 0 5px #fff;
+        font-size: 58px;
+        line-height: 1;
+      }
+      dialog h2 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 32px;
+      }
+      .description {
+        max-width: 310px;
+        min-height: 48px;
+        margin: 12px auto 0;
+        color: #626976;
+        line-height: 24px;
+      }
+      .actions {
+        display: grid;
+        gap: 8px;
+        margin-block-start: 32px;
+      }
+      .actions button {
+        min-height: 48px;
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 12px;
+        background: transparent;
+        color: inherit;
+        font-weight: 600;
+      }
+      .actions .confirm {
+        background: #fdf4f3;
+        color: #b8261b;
+      }
+      .preview-note {
+        display: grid;
+        place-items: center;
+        min-height: 24px;
+        margin: 0;
+        color: #626976;
+        font-size: 12px;
+        line-height: 16px;
+      }
+      @media (max-width: 600px) {
+        .store-header {
+          min-height: 76px;
+        }
+        .search {
+          display: none;
+        }
+        .hero {
+          min-height: 330px;
+        }
+        .categories {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        dialog {
+          padding-inline: 16px;
+        }
+        dialog h2 {
+          font-size: 25px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="preview-bar">
+        <button
+          id="reopen"
+          type="button"
+          data-en="Preview only · Open confirmation"
+        >
+          معاينة فقط · فتح التأكيد
+        </button>
+        <a id="language" href="?lang=en" lang="en">English preview</a>
+      </div>
+      <div class="store-header" aria-hidden="true">
+        <strong class="wordmark" data-en="Souqak">سوقك</strong>
+        <p class="search" data-en="Search for a product or brand">
+          ابحث عن منتج أو علامة تجارية
+        </p>
+        <span class="account-mark">●</span>
+      </div>
+    </header>
+    <main class="storefront">
+      <div class="hero">
+        <h1 data-en="Discover the latest technology">اكتشف أحدث التقنيات</h1>
+      </div>
+      <h2 data-en="Browse categories">تصفح الأقسام</h2>
+      <div class="categories" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span
+        ><span></span><span></span>
+      </div>
+    </main>
+    <dialog aria-labelledby="title" aria-describedby="description preview-note">
+      <div class="illustration" aria-hidden="true">
+        <span class="door"></span><span class="arrow">➜</span>
+      </div>
+      <h2 id="title" data-en="Leaving so soon?">هل تغادر بهذه السرعة؟</h2>
+      <p
+        class="description"
+        id="description"
+        data-en="You’re about to sign out. Your shopping cart items will still be there later."
+      >
+        أنت على وشك تسجيل الخروج. لا تقلق، ستبقى العناصر في سلة التسوق لاحقًا!
+      </p>
+      <div class="actions">
+        <button class="confirm" type="button" disabled data-en="Yes, sign out">
+          نعم، تسجيل الخروج
+        </button>
+        <button id="stay" type="button" autofocus data-en="No, stay here">
+          لا، ابق هنا
+        </button>
+      </div>
+      <p
+        class="preview-note"
+        id="preview-note"
+        data-en="Preview only · Stay or Esc closes this view"
+      >
+        معاينة فقط · البقاء أو Esc يغلق العرض
+      </p>
+    </dialog>
+    <script>
+      const dialog = document.querySelector("dialog");
+      const reopen = document.querySelector("#reopen");
+      const stay = document.querySelector("#stay");
+      const language = document.querySelector("#language");
+
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        document.title = "Souqak | Sign-out confirmation preview";
+        for (const element of document.querySelectorAll("[data-en]")) {
+          element.textContent = element.dataset.en;
+        }
+        language.href = "?lang=ar";
+        language.lang = "ar";
+        language.textContent = "المعاينة بالعربية";
+      }
+
+      reopen.addEventListener("click", () => dialog.showModal());
+      stay.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => reopen.focus());
+      dialog.showModal();
+    </script>
+  </body>
+</html>
