@@ -1,0 +1,704 @@
+{
+  "names": {
+    "people": [
+      ["ناصر الحمدان", "Nasser Alhamdan"],
+      ["طارق الزهراني", "Tariq Alzahrani"],
+      ["كريم المصري", "Karim Almasri"],
+      ["بدر القحطاني", "Badr Alqahtani"],
+      ["عمر إدريس", "Omar Idris"]
+    ],
+    "stores": [
+      ["متجر السنبلة", "Alsunbula Store"],
+      ["مقهى الضحى", "Alduha Café"],
+      ["متجر ركن البيت", "Home Corner Store"],
+      ["مكتبة المدار", "Almadar Bookshop"],
+      ["متجر درب القهوة", "Coffee Trail Store"],
+      ["بقالة الحي", "Neighbourhood Grocery"],
+      ["متجر نقش", "Naqsh Store"],
+      ["أناقة الشمال", "Northern Elegance"],
+      ["بيت العود", "Oud House"],
+      ["متجر خطوة", "Khatwa Shoes"],
+      ["متجر لمسة", "Lamsa Gifts"],
+      ["عالم الشاشات", "Screen World"]
+    ],
+    "factories": [
+      ["مصنع أبل للأجهزة", "Apple Devices Factory"],
+      ["مصنع أبل للحقائب", "Apple Bags Factory"],
+      ["مصنع أبل للأثاث", "Apple Furniture Factory"],
+      ["مصنع أبل للسماعات", "Apple Audio Factory"],
+      ["مصنع أبل للشواحن", "Apple Chargers Factory"],
+      ["مصنع أبل للساعات", "Apple Watches Factory"],
+      ["مصنع أبل للشاشات", "Apple Displays Factory"],
+      ["مصنع أبل للإكسسوارات", "Apple Accessories Factory"],
+      ["مصنع أبل للتغليف", "Apple Packaging Factory"]
+    ],
+    "iphones": [
+      ["آيفون 13، 128 جيجابايت، أحمر", "iPhone 13, 128 GB, red"],
+      ["آيفون 16e، 128 جيجابايت، أسود", "iPhone 16e, 128 GB, black"],
+      ["آيفون 15 برو، 256 جيجابايت، تيتانيوم أزرق", "iPhone 15 Pro, 256 GB, blue titanium"],
+      ["آيفون 13 برو، 256 جيجابايت، ذهبي", "iPhone 13 Pro, 256 GB, gold"],
+      ["آيفون 12، 64 جيجابايت، أخضر", "iPhone 12, 64 GB, green"],
+      ["آيفون 15 برو، 128 جيجابايت، تيتانيوم طبيعي", "iPhone 15 Pro, 128 GB, natural titanium"],
+      ["آيفون إير، 256 جيجابايت، أزرق سماوي", "iPhone Air, 256 GB, sky blue"],
+      ["آيفون 17، 256 جيجابايت، أسود", "iPhone 17, 256 GB, black"],
+      ["آيفون 17 برو، 256 جيجابايت، برتقالي", "iPhone 17 Pro, 256 GB, orange"],
+      ["آيفون 13، 256 جيجابايت، أحمر", "iPhone 13, 256 GB, red"],
+      ["آيفون 16e، 256 جيجابايت، أسود", "iPhone 16e, 256 GB, black"],
+      ["آيفون 15 برو، 512 جيجابايت، تيتانيوم أزرق", "iPhone 15 Pro, 512 GB, blue titanium"]
+    ]
+  },
+  "all": {
+    "متسوق سوقك": "سارة الأنصاري",
+    "Souqak shopper": "Sara Alansari",
+    "shopper@example.com": "sara.alansari@example.com",
+    "حامل البطاقة الثانية": "وائل حجازي",
+    "Second cardholder": "Wael Hijazi",
+    "(+00) 000 - 0000 - 0000": "+966 5•• ••• 482",
+    "0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000": "12 شارع التحلية، حي العليا، الرياض 12211",
+    "0000 Example Street, Sample District, Sample City 00000": "12 Tahlia Street, Al Olaya, Riyadh 12211",
+    "0001 شارع المثال، حي نموذجي، مدينة نموذجية 00000": "48 طريق الملك فهد، حي الصحافة، الرياض 13321",
+    "0001 Example Street, Sample District, Sample City 00000": "48 King Fahd Road, Al Sahafah, Riyadh 13321",
+    "من تصميم تجريبي": "من تصميم ريما",
+    "Elegant evening dress, sample design, size M": "Elegant evening dress by Rima, size M",
+    "علامة تجريبية": "ميقات",
+    "Sample brand": "Meeqat",
+    "DEMO-D01": "ORD-21122026SA",
+    "DEMO-D02": "ORD-15122026SA",
+    "مدينة تجريبية 1": "الرياض",
+    "مدينة تجريبية 2": "جدة",
+    "مدينة نموذجية 1": "الرياض",
+    "مدينة نموذجية 2": "جدة",
+    "Sample city 1": "Riyadh",
+    "Sample city 2": "Jeddah",
+    "مدينة تجريبية أ": "الرياض",
+    "مدينة تجريبية ب": "الدمام",
+    "مدينة تجريبية ج": "جدة",
+    "مدينة تجريبية د": "المدينة المنورة",
+    "مدينة تجريبية هـ": "القاهرة",
+    "مدينة تجريبية و": "أبها",
+    "مدينة تجريبية ز": "تبوك",
+    "مدينة تجريبية ح": "الطائف",
+    "مدينة تجريبية ط": "بريدة",
+    "Sample city A": "Riyadh",
+    "Sample city B": "Dammam",
+    "Sample city C": "Jeddah",
+    "Sample city D": "Madinah",
+    "Sample city E": "Cairo",
+    "Sample city F": "Abha",
+    "Sample city G": "Tabuk",
+    "Sample city H": "Taif",
+    "Sample city I": "Buraydah",
+    "دولة تجريبية 1": "السعودية",
+    "دولة تجريبية 2": "مصر",
+    "Sample country 1": "Saudi Arabia",
+    "Sample country 2": "Egypt"
+  },
+  "places": [
+    {
+      "in": ["s001/page.js", "s002-s011/page.js"],
+      "words": {
+        "`تاجر تجريبي ${n}`": "{{people.ar}}[[0, 1, 2, 3, 1, 4, 3][n - 1]]",
+        "`Sample trader ${n}`": "{{people.en}}[[0, 1, 2, 3, 1, 4, 3][n - 1]]"
+      }
+    },
+    {
+      "in": ["s002-s011/page.js"],
+      "words": {
+        "المتجر الرسمي التجريبي": "المتجر الرسمي لأرامكس",
+        "Sample official store": "Aramex official store",
+        "حي تجريبي. 0000 شارع المثال<br>الرياض 00000": "حي الملز. 27 شارع الستين<br>الرياض 12836",
+        "0000 Example Street, Sample District<br>Riyadh 00000": "27 Al Sitteen Street, Al Malaz<br>Riyadh 12836",
+        "حامل بطاقة تجريبي": "مازن العمري",
+        "Sample cardholder": "Mazen Alomari"
+      }
+    },
+    {
+      "in": ["s003-s007/page.js", "s006/page.js"],
+      "words": {
+        "`تاجر تجريبي ${i + 1}`": "{{stores.ar}}[i]",
+        "`Sample trader ${i + 1}`": "{{stores.en}}[i]",
+        "shopper@example.com": "sales@example.com",
+        "خصم تجريبي 5% على المجموع الفرعي.": "خصم 5% على المجموع الفرعي.",
+        "A sample 5% discount on the subtotal.": "A 5% discount on the subtotal."
+      }
+    },
+    {
+      "in": ["s012-s013/page.js"],
+      "words": {
+        "صاحب حساب تجريبي": "فيصل الراشد",
+        "Sample account holder": "Faisal Alrashed"
+      }
+    },
+    {
+      "in": ["s014-s015/page.js"],
+      "words": {
+        "`مصنع تجريبي ${n}`": "{{factories.ar}}[n - 1]",
+        "`Sample factory ${n}`": "{{factories.en}}[n - 1]"
+      }
+    },
+    {
+      "in": ["s016-s018/page.js"],
+      "words": {
+        "مصنع تجريبي": "مصنع أبل للأجهزة",
+        "Sample factory": "Apple Devices Factory",
+        "تقدم رفع الملف التجريبي": "تقدم رفع الملف",
+        "Sample upload progress": "Upload progress"
+      }
+    },
+    {
+      "in": ["s008/page.js"],
+      "words": {
+        "مندوب المشتريات": "آدم وونغ",
+        "Buying agent": "Adam Wong"
+      }
+    },
+    {
+      "in": ["v036/page.js"],
+      "words": {
+        "مندوب المورد": "آدم وونغ",
+        "Supplier agent": "Adam Wong"
+      }
+    },
+    {
+      "in": ["s008/page.js", "v036/page.js"],
+      "words": {
+        "مشترٍ جديد": "جمال حداد",
+        "Junior buyer": "Jamal Haddad",
+        "مسؤولة المشتريات": "صوفيا مارتن",
+        "Purchasing officer": "Sofia Martin",
+        "وكيل التصدير": "إياد نصار",
+        "Export agent": "Eyad Nassar",
+        "مدير المستودع": "صامويل أوكورو",
+        "Warehouse manager": "Samuel Okoro",
+        "عميلة المتجر": "ميلين تشن",
+        "Store customer": "Mei Lin Chen",
+        "عميل حديث": "نبيل صالح",
+        "New customer": "Nabil Saleh",
+        "منسقة الطلبات": "جيون بارك",
+        "Order coordinator": "Jiwon Park",
+        "عميل سابق": "ماركوس ريد",
+        "Past customer": "Marcus Reed"
+      }
+    },
+    {
+      "in": ["i006/index.html"],
+      "words": {
+        "مالك المتجر": "آدم وونغ",
+        "Store owner": "Adam Wong",
+        ">م</span><span class=\"says\"><b>مسؤول الشحن": ">J</span><span class=\"says\"><b>جمال حداد",
+        ">S</span><span class=\"says\"><b>Shipping agent": ">J</span><span class=\"says\"><b>Jamal Haddad",
+        "خدمة العملاء": "صوفيا مارتن",
+        "Customer care": "Sofia Martin",
+        ">م</span><span class=\"says\"><b>مدير المبيعات": ">E</span><span class=\"says\"><b>إياد نصار",
+        ">S</span><span class=\"says\"><b>Sales manager": ">E</span><span class=\"says\"><b>Eyad Nassar",
+        "منسق الطلبات": "صامويل أوكورو",
+        "Order coordinator": "Samuel Okoro",
+        "محاسب المتجر": "ميلين تشن",
+        "Store accountant": "Mei Lin Chen",
+        ">أ</span><span class=\"says\"><b>أمين المخزن": ">N</span><span class=\"says\"><b>نبيل صالح",
+        ">S</span><span class=\"says\"><b>Stock keeper": ">N</span><span class=\"says\"><b>Nabil Saleh",
+        "مندوب التوريد": "جيون بارك",
+        "Supply agent": "Jiwon Park",
+        "مشرف المتجر": "ماركوس ريد",
+        "Store supervisor": "Marcus Reed"
+      }
+    },
+    {
+      "in": ["f001/index.html"],
+      "words": {
+        "\"EX-\" + (101 + index)": "\"#\" + (847392 + index)"
+      }
+    },
+    {
+      "in": ["f002-f003/page.js"],
+      "words": {
+        "`عميل تجريبي ${n}`": "{{people.ar}}[n - 1]",
+        "`Sample customer ${n}`": "{{people.en}}[n - 1]",
+        "`تاجر تجريبي ${n}`": "{{people.ar}}[n - 1]",
+        "`Sample trader ${n}`": "{{people.en}}[n - 1]",
+        "(Sample Style)": "(Nasaq Style)"
+      }
+    },
+    {
+      "in": ["v001-v009/frames-v003.js"],
+      "words": {
+        "مثال: اسم تجريبي": "مثال: راشد منصور",
+        "Example: Sample name": "Example: Rashed Mansour"
+      }
+    },
+    {
+      "in": ["v001-v009/frames-v004.js"],
+      "words": {
+        "shopper@example.com": "rashed.mansour@example.com"
+      }
+    },
+    {
+      "in": ["v001-v009/frames-v008.js"],
+      "words": {
+        "Sample file.pdf": "File name.pdf",
+        "تقدم الرفع النموذجي": "تقدم الرفع",
+        "Sample upload progress": "Upload progress"
+      }
+    },
+    {
+      "in": ["v010/", "v011-v012/", "v013-v014/", "v016/", "v017/", "v053/"],
+      "words": {
+        "`عميل تجريبي ${n}`": "{{people.ar}}[n - 1]",
+        "`Sample customer ${n}`": "{{people.en}}[n - 1]"
+      }
+    },
+    {
+      "in": ["v010/", "v053/"],
+      "words": {
+        "متجـر تجريبي": "متجر واحة النخيل",
+        "Sample store": "Palm Oasis Store",
+        "shopper@example.com": "palm.oasis@example.com"
+      }
+    },
+    {
+      "in": ["v011-v012/", "v013-v014/"],
+      "words": {
+        "shopper@example.com": "customer@example.com"
+      }
+    },
+    {
+      "in": ["v011-v012/"],
+      "words": {
+        "بطاقة تجريبية": "ماستركارد",
+        "Sample card": "Mastercard"
+      }
+    },
+    {
+      "in": ["v018-v020/"],
+      "words": {
+        "ليان التجريبية": "ليان الحربي",
+        "Layan Sample": "Layan Alharbi",
+        "•••• 0000": "•••• 2718",
+        "رسم بياني تجريبي للأرباح": "رسم بياني للأرباح",
+        "Sample chart of earnings": "Chart of earnings"
+      }
+    },
+    {
+      "in": ["v021/screen.js"],
+      "words": {
+        "عميل تجريبي أ": "ريم الشمري",
+        "Sample buyer A": "Reem Alshammari",
+        "عميل تجريبي ب": "ماجد الدوسري",
+        "Sample buyer B": "Majed Aldosari",
+        "عميل تجريبي ج": "هدى الخطيب",
+        "Sample buyer C": "Huda Alkhatib",
+        "عميل تجريبي د": "سامي العنزي",
+        "Sample buyer D": "Sami Alanazi",
+        "اشتراك مدار": "اشتراك نتفليكس",
+        "Orbit subscription": "Netflix subscription",
+        "باقة سحاب 30 يومًا": "باقة أورنج 30 يومًا",
+        "Cloud 30-day bundle": "Orange 30-day bundle",
+        "شحن رصيد أفق": "رصيد أدوبي",
+        "Horizon top-up": "Adobe credit",
+        "بطاقة نجم للألعاب": "بطاقة جوجل بلاي",
+        "Nova Games card": "Google Play card",
+        "اشتراك مدار بلس": "اشتراك نتفليكس بريميوم",
+        "Orbit Plus subscription": "Netflix Premium",
+        "بيع أكواد متجر نجم للألعاب": "بيع أكواد مثل جوجل بلاي ونتفليكس",
+        "Sell codes for Nova Games.": "Sell codes such as Google Play and Netflix."
+      }
+    },
+    {
+      "in": ["v022-v025/fixture.js"],
+      "words": {
+        "#EX-${101 + index}": "#${847401 + index}",
+        "[\"مدار الورق\", \"Paper Orbit\"]": "[\"أمازون\", \"Amazon\"]",
+        "[\"صنوبر الصباح\", \"Morning Pine\"]": "[\"إيه إم دي\", \"AMD\"]",
+        "[\"خط الرمل\", \"Sandline\"]": "[\"أسانا\", \"Asana\"]",
+        "[\"نول الغيم\", \"Cloud Loom\"]": "[\"أتوم\", \"Atom\"]",
+        "[\"ظل النعناع\", \"Mint Shade\"]": "[\"دروب بوكس\", \"Dropbox\"]",
+        "[\"حجر الندى\", \"Dewstone\"]": "[\"بيسكامب\", \"Basecamp\"]",
+        "[\"مرفأ الخشب\", \"Timber Harbor\"]": "[\"فيسبوك\", \"Facebook\"]",
+        "[\"خيط الفجر\", \"Dawn Thread\"]": "[\"دريبل\", \"Dribbble\"]",
+        "[\"بتلة زرقاء\", \"Blue Petal\"]": "[\"فليكر\", \"Flickr\"]",
+        "[\"كوب البندق\", \"Hazel Cup\"]": "[\"فيجما\", \"Figma\"]",
+        "[\"نقطة ضوء\", \"Light Dot\"]": "[\"أنجولار\", \"Angular\"]",
+        "[\"مرسم الوادي\", \"Valley Studio\"]": "[\"بيتبكت\", \"Bitbucket\"]",
+        "[\"موجة الحبر\", \"Ink Wave\"]": "[\"أمريكان إكسبريس\", \"American Express\"]",
+        "[\"رف القمر\", \"Moon Shelf\"]": "[\"ألفا بنك\", \"Alfa-Bank\"]",
+        "[\"ورق الصفصاف\", \"Willow Leaf\"]": "[\"إيه إم دي رايزن\", \"AMD Ryzen\"]",
+        "[\"ركن الطين\", \"Clay Corner\"]": "[\"آسك إف إم\", \"ASKfm\"]",
+        "[\"جسر القصب\", \"Reed Bridge\"]": "[\"أوتوديسك\", \"Autodesk\"]",
+        "[\"حلقة النحاس\", \"Copper Loop\"]": "[\"بينترست\", \"Pinterest\"]",
+        "[\"بستان اللافندر\", \"Lavender Grove\"]": "[\"بلو بوينت\", \"Bluepoint\"]",
+        "[\"صندوق الليمون\", \"Lemon Box\"]": "[\"أسانا للأعمال\", \"Asana Business\"]"
+      }
+    },
+    {
+      "in": ["v029/"],
+      "words": {
+        "ملابس تجريبية": "ملابس",
+        "Sample clothing": "Clothing",
+        "أدوات مكتبية تجريبية": "أدوات مكتبية",
+        "Sample stationery": "Stationery",
+        "منزل تجريبي": "المنزل",
+        "Sample home": "Home"
+      }
+    },
+    {
+      "in": ["v033-v034/index.html"],
+      "words": {
+        "آفاق بنفسج التجريبية": "أرامكس",
+        "Violet Horizon Sample Ventures": "Aramex",
+        "مدار السدر التجريبية": "سمسا إكسبريس",
+        "Sidr Orbit Sample Capital": "SMSA Express",
+        "مرافئ الندى التجريبية": "دي إتش إل إكسبريس",
+        "Dew Harbor Sample Partners": "DHL Express",
+        "شركة خيالية": "شركة شحن",
+        "Fictional company": "Shipping company",
+        "عرض جميع النتائج التجريبية": "عرض جميع النتائج",
+        "Showing all sample results": "Showing all results",
+        "شراكة تجريبية تساعد": "شراكة تساعد",
+        "a sample partnership": "a partnership"
+      }
+    },
+    {
+      "in": ["v035/", "v041/", "v051/"],
+      "words": {
+        "متجر تجريبي": "سوقك",
+        "Demo store": "Souqak",
+        "Sample store": "Souqak",
+        "سوق تجريبي": "سوقك",
+        "Demo Market": "Souqak"
+      }
+    },
+    {
+      "in": ["v037/fixture.js"],
+      "words": {
+        "mark: \"MR\"": "mark: \"AR\"",
+        "[\"مدار السريع\", \"Orbit Express\"]": "[\"أرامكس\", \"Aramex\"]",
+        "mark: \"NS\"": "mark: \"SM\"",
+        "[\"نسيم للشحن\", \"Breeze Cargo\"]": "[\"سمسا إكسبريس\", \"SMSA Express\"]",
+        "mark: \"QF\"": "mark: \"DH\"",
+        "[\"قافلة النخيل\", \"Palm Caravan\"]": "[\"دي إتش إل إكسبريس\", \"DHL Express\"]",
+        "mark: \"SJ\"": "mark: \"FE\"",
+        "[\"سهم الجنوب\", \"Southern Arrow\"]": "[\"فيديكس\", \"FedEx\"]",
+        "شركات الشحن التجريبية": "شركات الشحن",
+        "Sample shipping companies": "Shipping companies"
+      }
+    },
+    {
+      "in": ["v040/"],
+      "words": {
+        "مثال: شركة الشحن التجريبية": "مثال: ريشة للتوصيل",
+        "Example: Sample Delivery Company": "Example: Reesha Delivery"
+      }
+    },
+    {
+      "in": ["v044/index.html"],
+      "words": {
+        "متصفح تجريبي على جهاز ••••": "متصفح كروم على جهاز ••••",
+        "Sample browser on device ••••": "Chrome browser on device ••••"
+      }
+    },
+    {
+      "in": ["v048/"],
+      "words": {
+        "متجر واحة المثال": "متجر واحة النخيل",
+        "Example Oasis Store": "Palm Oasis Store",
+        "واحة المثال": "واحة النخيل",
+        "Example Oasis": "Palm Oasis",
+        "souqak.example/demo-store": "souqak.example/palm-oasis",
+        "value=\"00000\"": "value=\"12211\"",
+        "value:\"00000\"": "value:\"12211\"",
+        "شارع المثال، حي التجربة، الرياض 00000": "شارع الملك فهد، حي العليا، الرياض 12211",
+        "Example Street, Test District, Riyadh 00000": "King Fahd Street, Al Olaya, Riyadh 12211",
+        "شعار تجريبي للمتجر": "شعار المتجر",
+        "Sample store logo": "Store logo",
+        "صورة غلاف تجريبية محايدة": "صورة غلاف المتجر",
+        "Neutral sample cover image": "Store cover image"
+      }
+    },
+    {
+      "in": ["v049/"],
+      "words": {
+        "<h3>مصرف المثال</h3><p>حساب بنكي:<!-- --> <bdi dir=\"ltr\">**** **** 0000": "<h3>بنك الرواسي</h3><p>حساب بنكي:<!-- --> <bdi dir=\"ltr\">**** **** 2718",
+        "<h3>Example Bank</h3><p>Bank account:<!-- --> <bdi dir=\"ltr\">**** **** 0000": "<h3>Al Rawasi Bank</h3><p>Bank account:<!-- --> <bdi dir=\"ltr\">**** **** 2718",
+        "name:\"مصرف المثال\",detail:\"حساب بنكي:\",number:\"**** **** 0000\"": "name:\"بنك الرواسي\",detail:\"حساب بنكي:\",number:\"**** **** 2718\"",
+        "name:\"Example Bank\",detail:\"Bank account:\",number:\"**** **** 0000\"": "name:\"Al Rawasi Bank\",detail:\"Bank account:\",number:\"**** **** 2718\"",
+        "مصرف المثال": "بنك الرواسي",
+        "Example Bank": "Al Rawasi Bank",
+        "بنك التجربة": "بنك الديرة",
+        "Trial Bank": "Al Deera Bank",
+        "بنك العينة": "بنك الميناء",
+        "Sample Bank": "Al Meena Bank",
+        "محفظة المثال": "فودافون كاش",
+        "Example Wallet": "Vodafone Cash",
+        "**** **** 0000": "**** **** 9035",
+        "بطاقة تجريبية تنتهي بالرقم 0000": "ماستركارد تنتهي بالرقم 4417",
+        "Sample card ending 0000": "Mastercard ending 4417",
+        "SA00 **** **** **** **** 0000": "SA42 **** **** **** **** 2718",
+        "DEMO-2026-000": "TRX-2026-381"
+      }
+    },
+    {
+      "in": ["v050/"],
+      "words": {
+        "شعار تجريبي": "سوقك",
+        "Placeholder logo": "Souqak"
+      }
+    },
+    {
+      "in": ["v052/index.html"],
+      "words": {
+        "هدف تجريبي محجوب": "التوسع في المخزون وزيادة المنتجات",
+        "Masked sample goal": "Grow stock and add products"
+      }
+    },
+    {
+      "in": ["v054-v056/page.js"],
+      "words": {
+        "نص تجريبي: يظهر هنا باقي وصف المنتج.": "تدوم البطارية حتى سبعة أيام، ويأتي السوار بمقاسين.",
+        "Sample text: the rest of the product description appears here.": "The battery lasts up to seven days, and the strap comes in two sizes."
+      }
+    },
+    {
+      "in": ["v055/", "routes/vendor-2-products-settings.js"],
+      "words": {
+        "حذاء رياضي تجريبي باسم طويل جدًا لاختبار التفاف السطر": "حذاء رياضي للجري بنعل مبطن للمسافات الطويلة",
+        "Sample running shoe with a very long name to test line wrapping": "Running shoe with a cushioned sole for long distances"
+      }
+    },
+    {
+      "in": ["v055/"],
+      "words": {
+        "SKU: DEMO-": "SKU: 847",
+        "لوحة مفاتيح تجريبية": "لوحة مفاتيح لاسلكية",
+        "Sample keyboard": "Wireless keyboard",
+        "وحدة تحكم تجريبية": "وحدة تحكم لاسلكية للألعاب",
+        "Sample game controller": "Wireless game controller",
+        "سماعة محيطية تجريبية": "سماعة محيطية",
+        "Sample surround speaker": "Surround speaker",
+        "حقيبة ظهر تجريبية": "حقيبة ظهر للأطفال",
+        "Sample backpack": "Children's backpack",
+        "عبوة قهوة تجريبية": "عبوة قهوة عربية",
+        "Sample coffee pack": "Arabic coffee pack",
+        "طعام قطط تجريبي": "طعام قطط جاف",
+        "Sample cat food": "Dry cat food"
+      }
+    },
+    {
+      "in": ["v062/index.html"],
+      "words": {
+        "DEMO-042": "847042",
+        "A fictional watch with a simple dial and a woven strap.": "A field watch with a simple dial and a woven strap.",
+        "ساعة افتراضية بميناء بسيط وسوار منسوج.": "ساعة ميدانية بميناء بسيط وسوار منسوج."
+      }
+    },
+    {
+      "in": ["w001/", "w022-w030/", "w023/", "w026/", "w033-w034/"],
+      "words": {
+        "(+00) 000 - 0000 - 0000": "+966 11 ••• ••18"
+      }
+    },
+    {
+      "in": ["w001/", "w022-w030/", "w023/", "w026/"],
+      "words": {
+        "mail@example.com": "info@example.com"
+      }
+    },
+    {
+      "in": ["w033-w034/"],
+      "words": {
+        "shopper@example.com": "info@example.com"
+      }
+    },
+    {
+      "in": ["w011-w021/frames-account.js"],
+      "words": {
+        "sample00023": "sara00023"
+      }
+    },
+    {
+      "in": ["w011-w021/frames-recovery.js"],
+      "words": {
+        "Sample-word": "Riyadh-gate",
+        "Sample-wd": "Riyadh-gt"
+      }
+    },
+    {
+      "in": ["w011-w021/frames-registration.js"],
+      "words": {
+        "مثال: عميل تجريبي": "مثال: سلمى ناصر",
+        "Example: Sample Shopper": "Example: Salma Nasser"
+      }
+    },
+    {
+      "in": ["w035/index.html"],
+      "words": {
+        "0000 شارع المثال شمال غرب، مدينة نموذجية، 00000": "شارع ويسكونسن شمال غرب، واشنطن 20007",
+        "0000 Sample Avenue NW, Example City, EX 00000": "Wisconsin Avenue NW, Washington, DC 20007",
+        "(000) 000-0000": "(202) •••-••64"
+      }
+    },
+    {
+      "in": ["w039-w040/index.html"],
+      "words": {
+        "data-value=\"firstValue\">متسوق<": "data-value=\"firstValue\">سارة<",
+        "data-value=\"lastValue\">سوقك<": "data-value=\"lastValue\">الأنصاري<",
+        "firstValue: 'Souqak', lastValue: 'Shopper'": "firstValue: 'Sara', lastValue: 'Alansari'",
+        "value=\"00000\"": "value=\"12211\""
+      }
+    },
+    {
+      "in": ["w047-w048/"],
+      "words": {
+        "متجر تجريبي للأدوات المنزلية": "السنديان للأدوات المنزلية",
+        "Sample Homewares": "Sindyan Homewares",
+        "بطاقة تجريبية": "ماستركارد",
+        "Sample card": "Mastercard",
+        "مستلم تجريبي": "سارة الأنصاري",
+        "Sample recipient": "Sara Alansari",
+        "سائق تجريبي": "دانيال تان",
+        "Sample driver": "Daniel Tan"
+      }
+    },
+    {
+      "in": ["w049/index.html"],
+      "words": {
+        "آيفون المتسوق": "آيفون سارة",
+        "Shopper's iPhone": "Sara's iPhone"
+      }
+    },
+    {
+      "in": ["routes/business.js"],
+      "words": {
+        "`تاجر تجريبي ${i + 1}`": "{{stores.ar}}[i]",
+        "`Sample trader ${i + 1}`": "{{stores.en}}[i]",
+        "`تاجر تجريبي ${n}`": "{{people.ar}}[n - 1]",
+        "`Sample trader ${n}`": "{{people.en}}[n - 1]",
+        "طلب عرض سعر جديد من تاجر تجريبي": "طلب عرض سعر جديد من ناصر الحمدان",
+        "A sample trader asked for a new quote": "Nasser Alhamdan asked for a new quote",
+        "مخزون منتج تجريبي منخفض": "مخزون أحد المنتجات منخفض",
+        "A sample product is running low": "One of your products is running low",
+        "رسالة تجريبية جديدة": "رسالة جديدة من آدم وونغ",
+        "A new sample message": "A new message from Adam Wong",
+        "طلب تصنيع تجريبي جديد": "طلب تصنيع جديد",
+        "A new sample manufacturing request": "A new manufacturing request",
+        "طلب تجريبي ينتظر التسعير": "طلب ينتظر التسعير",
+        "A sample request is waiting for a price": "A request is waiting for a price",
+        "متجر تجريبي جديد للمقارنة": "متجر جديد للمقارنة",
+        "A new sample store to compare": "A new store to compare",
+        "رسالة تجريبية من صاحب متجر": "رسالة من آدم وونغ",
+        "A sample message from a store owner": "A message from Adam Wong",
+        "حساب تجريبي ينتهي بالرقم": "حساب ينتهي بالرقم",
+        "Sample account ending in": "Account ending in"
+      }
+    },
+    {
+      "in": ["routes/vendor-1-daily.js"],
+      "words": {
+        "const sample = text.match(/^(?:Sample customer|عميل تجريبي) (\\d+)$/);": "const at = {{people}}.findIndex((pair) => pair.includes(text));\n    const sample = at < 0 ? null : [text, at + 1];"
+      }
+    },
+    {
+      "in": ["routes/vendor-1b-daily-more.js"],
+      "words": {
+        "إضافة عميل تجريبي": "إضافة عميل",
+        "Add a sample customer": "Add a customer",
+        "مصرف تجريبي": "بنك الرواسي",
+        "Sample Bank": "Al Rawasi Bank",
+        "•••• 0000": "•••• 2718"
+      }
+    },
+    {
+      "in": ["routes/vendor-2-products-settings.js"],
+      "words": {
+        "مسار الشمال التجريبي": "مسار الشمال",
+        "North Trail Demo": "North Trail",
+        "طريق العنبر التجريبي": "طريق العنبر",
+        "Amber Route Demo": "Amber Route",
+        "رابط الكثبان التجريبي": "رابط الكثبان",
+        "Dune Link Demo": "Dune Link",
+        "\"دولة تجريبية\", \"Sample country\"": "\"السعودية\", \"Saudi Arabia\"",
+        "هاتف تجريبي": "هاتف آيفون",
+        "Sample phone": "iPhone",
+        "جهاز لوحي تجريبي": "جهاز آيباد",
+        "Sample tablet": "iPad",
+        "\"مفاتيح تجريبية\", \"sample keys\"": "\"مفاتيح نشطة\", \"active keys\"",
+        "رابط المتجر التجريبي: ": "رابط المتجر: ",
+        "Sample store link: ": "Store link: ",
+        "حساب بنكي تجريبي": "حساب بنكي",
+        "Sample bank account": "Bank account",
+        "\"بطاقة تجريبية\", \"Sample card\"": "\"بطاقة ائتمان\", \"Credit card\"",
+        "محفظة تجريبية": "محفظة إلكترونية",
+        "Sample wallet": "E-wallet",
+        "\"Sample store\"": "\"Palm Oasis Store\"",
+        "\"sample-store\"": "\"palm-oasis\"",
+        "تقدم رفع ملف تجريبي": "تقدم رفع الملف",
+        "Sample upload progress": "Upload progress",
+        "\"Sample watch\"": "\"Field watch\"",
+        ">Sample carrier": ">Reesha Delivery",
+        "ساعة رياضية تجريبية": "ساعة رياضية",
+        "Sample sports watch": "Sports watch",
+        "مصباح مكتب تجريبي": "مصباح مكتب",
+        "Sample desk lamp": "Desk lamp",
+        "قميص قطني تجريبي": "قميص قطني",
+        "Sample cotton shirt": "Cotton shirt",
+        "حقيبة يد تجريبية": "حقيبة يد",
+        "Sample handbag": "Handbag",
+        "ذراع تحكم تجريبية": "ذراع تحكم",
+        "Sample controller": "Gamepad",
+        "طوق للقطط تجريبي": "طوق للقطط",
+        "Sample cat collar": "Cat collar",
+        "لوحة رسم تجريبية": "لوحة رسم رقمية",
+        "Sample drawing tablet": "Drawing tablet",
+        "حذاء رياضي تجريبي": "حذاء رياضي للجري",
+        "Sample running shoe": "Running shoe",
+        "`DEMO-${201 + i}`": "`${847201 + i}`",
+        "`DEMO-${301 + state.added.length}`": "`${847301 + state.added.length}`",
+        "`DEMO-N${index + 1}`": "`sw-${987661 + index}`"
+      }
+    },
+    {
+      "in": ["routes/website-1-shop.js"],
+      "words": {
+        "name: [`${ar}، منتج تجريبي ${n}`, `${en}, sample item ${n}`]": "name: (en === \"iPhone\" && {{iphones}}[n - 1]) || [`${ar}، موديل ${100 + Number(n)}`, `${en}, model ${100 + Number(n)}`]",
+        "setText(\"#col-title + p\", t(\"منتجات تجريبية من متجر تجريبي.\", \"Sample products from a sample store.\"));": "if (list.title[1] !== \"iPhone collection\") setText(\"#col-title + p\", t(\"تصفح المنتجات المتاحة من هذا المتجر.\", \"Browse the products this store offers.\"));",
+        "وصف تجريبي للمتجر.": "منتجات أصلية، وتوصيل سريع، وخدمة عملاء كل يوم.",
+        "Sample store description.": "Original products, fast delivery and customer care every day."
+      }
+    },
+    {
+      "in": ["routes/website-2-account.js"],
+      "words": {
+        "Sample-word1": "Riyadh-gate1",
+        "\"Sample Shopper\"": "\"Salma Nasser\"",
+        "\"Sample street\"": "\"12 Tahlia Street\"",
+        "first: \"Sample\", last: \"Shopper\"": "first: \"Sara\", last: \"Alansari\"",
+        "\"منتج تجريبي\", \"Sample product\"": "\"منتج\", \"Product\"",
+        "10 شارع المثال، حي النموذج، مدينة العرض": "12 شارع التحلية، حي العليا، الرياض",
+        "10 Example Street, Sample District, Demo City": "12 Tahlia Street, Al Olaya, Riyadh",
+        "202-555-0110": "+966 5•• ••• 482",
+        "20 شارع التجربة، حي النموذج، مدينة العرض": "48 طريق الملك فهد، حي الصحافة، الرياض",
+        "20 Sample Street, Sample District, Demo City": "48 King Fahd Road, Al Sahafah, Riyadh",
+        "202-555-0111": "+966 5•• ••• 307",
+        "30 شارع العرض، حي النموذج، مدينة العرض": "7 شارع الأمير سلطان، حي الروضة، جدة",
+        "30 Demo Street, Sample District, Demo City": "7 Prince Sultan Street, Al Rawdah, Jeddah",
+        "202-555-0112": "+966 5•• ••• 915",
+        "` ${order.id}`": "` ${order.id.replace(\"DEMO-\", \"ORD-22122026SA\")}`",
+        "\"Order ID: #\")}${order.id}`": "\"Order ID: #\")}${order.id.replace(\"DEMO-\", \"ORD-22122026SA\")}`",
+        "{ number: lastOrder().id, state": "{ number: lastOrder().id, code: lastOrder().id.replace(\"DEMO-\", \"ORD-22122026SA\"), state",
+        "طلب تجريبي جديد": "طلب جديد",
+        "New sample order": "New order",
+        "فرع سوقك التجريبي، حي المثال": "فرع سوقك، حي العليا",
+        "Souqak sample branch, Example District": "Souqak branch, Al Olaya",
+        "نقطة استلام تجريبية، حي العينة": "نقطة استلام سوقك، حي الصحافة",
+        "Sample pickup point, Sample District": "Souqak pickup point, Al Sahafah",
+        "تعديل بطاقة تجريبية": "تعديل البطاقة",
+        "Edit a sample card": "Edit card",
+        "إضافة بطاقة تجريبية": "إضافة بطاقة",
+        "Add a sample card": "Add a card",
+        "حامل تجريبي": "سارة الأنصاري",
+        "Sample cardholder": "Sara Alansari",
+        "`بطاقة تجريبية ${number}`": "`بطاقة ائتمان ${number}`",
+        "`Sample card ${number}`": "`Credit card ${number}`"
+      }
+    }
+  ]
+}
