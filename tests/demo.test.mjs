@@ -49,6 +49,21 @@ test("every frame of the manifest is in the demo in both languages", () => {
   assert.deepEqual(oneLanguage, []);
 });
 
+test("every frame has its own short name in both languages", () => {
+  for (const key of ["title", "titleAr"]) {
+    const seen = new Map();
+    for (const [frame, item] of Object.entries(frames)) {
+      const name = item[key];
+      const same = `${item.area} ${name}`;
+      assert.ok(name && name.length <= 45, `${frame} ${key}: ${name}`);
+      assert.doesNotMatch(name, /[A-Z]\d{3}|duplicate|\bstate\b|sample|مكررة|نسخة|حالة/i, `${frame} ${key}`);
+      assert.match(name, key === "title" ? /^[A-Z][\x20-\x7e]+$/ : /^[\u0600-\u06ff: ]+$/, `${frame} ${key}`);
+      assert.ok(!seen.has(same), `${seen.get(same)} and ${frame} are both called ${name}`);
+      seen.set(same, frame);
+    }
+  }
+});
+
 test("both start pages list every screen and the way home", () => {
   for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
     const html = read(name).replaceAll("&#38;", "&").replaceAll("&amp;", "&");
