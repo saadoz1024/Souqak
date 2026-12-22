@@ -17,13 +17,17 @@
       {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "S004": [
-      {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+      {"on": "#lines tbody tr:nth-child(1) .q-product > .k-art", "art": "w003-tile-6", "fit": "cover", "alt": {"ar": "لوحة مفاتيح", "en": "Keyboard"}},
+      {"on": "#lines tbody tr:nth-child(2) .q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": "#lines tbody tr:nth-child(n + 10) .q-product > .k-art", "art": "p044", "fit": "auto 70%", "color": "#f2f3f6", "alt": {"ar": "حقيبة يد", "en": "Handbag"}}
     ],
     "S006": [
       {"on": ".d-dialog > .d-art", "art": "s006-gem"}
     ],
     "S007": [
-      {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": "#lines tbody tr:nth-child(1) .q-product > .k-art", "art": "w003-tile-6", "fit": "cover", "alt": {"ar": "لوحة مفاتيح", "en": "Keyboard"}},
+      {"on": "#lines tbody tr:nth-child(2) .q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": "#lines tbody tr:nth-child(n + 10) .q-product > .k-art", "art": "p044", "fit": "auto 70%", "color": "#f2f3f6", "alt": {"ar": "حقيبة يد", "en": "Handbag"}},
       {"on": ".q-image > span:first-child", "art": ["p008", "p009", "p007", "p010", "p007", "p009"], "fit": "auto 62%"}
     ],
     "S008": [
