@@ -1,0 +1,171 @@
+/* Added to F002's frame.css for the pages that get its header and menu. chrome.mjs keeps every rule inside the box;
+   only selectors that begin with .demo- reach the page around it. */
+
+/* The page's own column for the menu takes the full menu's width. */
+.demo-layout:not(#a#b) {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 0;
+}
+
+/* An entry that is a button looks like the plain ones. */
+.vf-side li:has(> button),
+.vf-side .vf-logout:has(> button) {
+  padding: 0;
+}
+
+.vf-side li > button,
+.vf-side .vf-logout > button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  min-block-size: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+
+.vf-side .vf-logout > button {
+  gap: 12px;
+}
+
+.vf-side button:focus-visible,
+.vf-side li:focus-visible,
+.vf-side .vf-logout:focus-visible,
+.vf-header button:focus-visible,
+.vf-header input:focus-visible {
+  outline: 2px solid var(--vf-purple);
+  outline-offset: 2px;
+}
+
+/* The entry with lists of its own. */
+.vf-side .vf-group {
+  display: block;
+  padding: 0;
+}
+
+.vf-side .vf-group .vf-group-button {
+  inline-size: 100%;
+  color: var(--vf-purple);
+  background: var(--vf-tint);
+  font-weight: 500;
+}
+
+.vf-side li .vf-group-button .vf-off {
+  display: none;
+}
+
+.vf-side li .vf-group-button .vf-on {
+  display: inline;
+}
+
+.vf-side .vf-group-button .vf-chevron {
+  inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: auto;
+}
+
+/* Open, the arrow points down as in the design; closed, it points to where the reading goes on. */
+.vf-side .vf-group-button[aria-expanded="false"] .vf-chevron {
+  transform: rotate(90deg);
+}
+
+[dir="ltr"] .vf-side .vf-group-button[aria-expanded="false"] .vf-chevron {
+  transform: rotate(-90deg);
+}
+
+/* One line beside the lists, with a dot at each end. */
+.vf-side .vf-lists {
+  position: relative;
+  gap: 0;
+  margin-block: 6px 0;
+  margin-inline-start: 21px;
+}
+
+.vf-side .vf-lists::before {
+  content: "";
+  position: absolute;
+  inset-block: 18px;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  background: var(--vf-line);
+}
+
+.vf-side .vf-lists li {
+  position: relative;
+  min-block-size: 36px;
+  padding-inline: 15px 0;
+}
+
+.vf-side .vf-lists li:first-child::before,
+.vf-side .vf-lists li:last-child::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -2px;
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: var(--vf-line);
+}
+
+.vf-side .vf-lists li[aria-current] {
+  border-radius: 0;
+  background: none;
+}
+
+/* 44px to touch. */
+@media (max-width: 1099px) {
+  .vf-side .vf-lists li {
+    min-block-size: 44px;
+  }
+
+  .vf-side .vf-lists::before {
+    inset-block: 22px;
+  }
+}
+
+/* Between phone and desktop the vendor's menu stays, in a narrower column: only phones have a button that opens it. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .demo-layout:not(#a#b) {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .vf-side {
+    display: flex;
+    inline-size: 220px;
+    padding: 32px 12px 24px;
+  }
+}
+
+@media (max-width: 699px) {
+  .demo-layout:not(#a#b) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Links beside the language, then the logo beside the three buttons, then the search over the full width. */
+  .vf-top {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+  }
+
+  .vf-links {
+    flex: 1 1 0;
+    padding-block: 12px;
+  }
+
+  .vf-lang {
+    flex: none;
+  }
+
+  .vf-search {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}

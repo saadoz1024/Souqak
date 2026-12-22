@@ -1,0 +1,4 @@
+/* A box that has its picture loses the grey drawing that stood in for it. Nothing here changes a size. */
+[data-art="box"] { clip-path: none !important; mask: none !important; color: transparent !important; box-shadow: none !important; border-color: transparent !important; }
+[data-art]::before, [data-art]::after { content: none !important; }
+[data-art="box"] > * { visibility: hidden !important; }
