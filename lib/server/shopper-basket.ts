@@ -48,8 +48,8 @@ function valid(change: Change) {
   }
 }
 
-// Server-only. The adapter must bind a dedicated session_user for this account,
-// roll back on rejection and resolve only after COMMIT. Never accept a browser
+// Server-only. The adapter must name this account to the database, as forAccount in db.ts
+// does, roll back on rejection and resolve only after COMMIT. Never accept a browser
 // account, principal, permission or pool. Keep identity mappings immutable.
 export function createShopperBasket(auth: SessionResolver,
   permits: (account: string, permission: "shopper.basket.own") => boolean,
