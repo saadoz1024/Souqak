@@ -140,7 +140,10 @@
     wire();
     if (page.ready) page.ready();
   };
-  const say = (p) => { $("#live").textContent = raw(p); };
+  const say = (p) => {
+    if (!$("#live")) document.body.insertAdjacentHTML("beforeend", '<p class="sr" id="live" role="status"></p>');
+    $("#live").textContent = raw(p);
+  };
 
   /* ---------- small shared blocks ---------- */
   const crumbs = (list) => `<nav class="crumbs" aria-label="${t(["مسار الصفحة", "Breadcrumb"])}"><ol>${list.map((c, i) => `<li>${c.href ? `<a href="${c.href}">${t(c.text)}</a>` : `<span${i === list.length - 1 ? ' aria-current="page"' : ""}>${t(c.text || c)}</span>`}</li>`).join("")}</ol></nav>`;
@@ -240,8 +243,8 @@
     for (const b of $$("[data-cart]")) b.addEventListener("click", () => {
       b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
       const n = $$('[data-cart][aria-pressed="true"]').length;
-      $("#vf-cart .vf-badge").textContent = n;
-      $("#vf-cart").setAttribute("aria-label", `${raw(["السلة، ", "Cart, "])}${n}`);
+      if ($("#vf-cart")) $("#vf-cart .vf-badge").textContent = n;
+      $("#vf-cart")?.setAttribute("aria-label", `${raw(["السلة، ", "Cart, "])}${n}`);
       say([`في السلة ${n}`, `${n} in the cart`]);
     });
     const more = $(".more");
@@ -277,5 +280,5 @@
     for (const b of $$(".chip")) b.addEventListener("click", () => { chip = b.dataset.chip; $$(".chip").forEach((x) => x.setAttribute("aria-pressed", x === b)); apply(); });
   };
 
-  window.Kit = { lang, query, t, raw, esc, $, $$, url, icon, duo, star, riyal, verified, act, pick, heart, show, say, crumbs, heading, facts, place, kpis, filters, chips, toolbar, pager, empty, directory, hero, back, goods, profile, rowHead, strip, blanks, chat, chatReady, VENDOR_MENU, SORT };
+  window.Kit = { lang, query, t, raw, esc, $, $$, url, icon, duo, star, riyal, verified, act, pick, heart, show, wire, say, crumbs, heading, facts, place, kpis, filters, chips, toolbar, pager, empty, directory, hero, back, goods, profile, rowHead, strip, blanks, chat, chatReady, VENDOR_MENU, SORT };
 })();
