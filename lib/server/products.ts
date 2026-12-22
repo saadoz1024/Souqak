@@ -1,16 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { permits, type Membership } from "../membership.ts";
-
-/** Runs one statement as the signed-in person, committed when it resolves, so "ok" means saved.
- * Same shape as the query in lib/server/db.ts. Replace with its type import when that lands. */
-export type Query = (sql: string, values?: unknown[]) =>
-  Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>;
+import type { Query } from "./db.ts";
 
 /** Built by the server for each request. Never take any of it from the caller's input. */
 export type Actor = Readonly<{
   accountId: string;
   merchantId: string;
   memberships: readonly Membership[];
+  // db.query bound to this person and store: one statement, saved once it resolves.
   query: Query;
 }>;
 
