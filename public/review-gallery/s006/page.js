@@ -207,7 +207,18 @@
       set(`?${query}`);
     }
   };
+  // A quote whose shipping cost cannot be read is not confirmed: no dialog, and no "created" in the tab title.
+  const created = document.title;
+  const notCreated = () => { document.title = created.replace(/[^|]*$/, L(" إنشاء عرض سعر", " Create a quote")); };
+  const refuse = () => {
+    notCreated();
+    address(true);
+    // The field comes into view with its label and its message.
+    $("#ship").focus({ preventScroll: true });
+    $("#ship").closest(".q-field").scrollIntoView({ block: "nearest" });
+  };
   const open = () => {
+    document.title = created;
     shade.hidden = false;
     behind.forEach((el) => (el.inert = true));
     document.documentElement.classList.add("d-locked");
@@ -219,25 +230,31 @@
     behind.forEach((el) => (el.inert = false));
     document.documentElement.classList.remove("d-locked");
     address(true);
-    opener.focus({ preventScroll: true });
+    // Scrolls only when the button is out of view.
+    opener.focus();
   };
   opener.addEventListener("click", () => {
-    // A quote whose shipping cost cannot be read is not confirmed.
-    if (shipping() === null) { $("#ship").focus(); return; }
+    if (shipping() === null) { refuse(); return; }
     address(false);
     open();
   });
   $("[data-close]").addEventListener("click", close);
   // A new quote starts empty.
   $("#new").addEventListener("click", () => { try { sessionStorage.removeItem(KEY); } catch { /* storage is off */ } });
-  shade.addEventListener("keydown", (event) => {
+  // On the document, because a click beside the dialog takes the focus out of it.
+  document.addEventListener("keydown", (event) => {
+    if (shade.hidden) return;
     if (event.key === "Escape") { event.preventDefault(); close(); return; }
     if (event.key !== "Tab") return;
     const stops = all("button, a[href]", dialog);
     const first = stops[0];
     const last = stops[stops.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    const now = document.activeElement;
+    if (!dialog.contains(now)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
+    else if (event.shiftKey && (now === first || now === dialog)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && now === last) { event.preventDefault(); first.focus(); }
   });
-  if (Frame.params.get("dialog") !== "closed") open();
+  const closed = Frame.params.get("dialog") === "closed";
+  if (shipping() === null) (closed ? notCreated : refuse)();
+  else if (!closed) open();
 }

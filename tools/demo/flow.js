@@ -188,7 +188,10 @@
       const again = line("button", t("ابدأ من جديد", "Start again"), dialog);
       again.type = "button";
       again.addEventListener("click", () => {
-        try { sessionStorage.clear(); } catch { /* nothing kept */ }
+        try {
+          /* Only what the demo and its screens keep (souqak-s003-quote and the like), never the real app's own data. */
+          for (const key of Object.keys(sessionStorage)) if (key === KEY || /^souqak-[wvsfi]\d{3}-/.test(key)) sessionStorage.removeItem(key);
+        } catch { /* nothing kept */ }
         location.assign(`/demo-app/${lang === "en" ? "en" : "index"}.html`);
       });
       const seen = new Set(read().seen);
@@ -216,7 +219,7 @@
   };
 
   /* The guide button floats over the page, so it must never be the only thing between a person and a control. */
-  const CONTROLS = "a[href],button,input,select,textarea,summary,[role=button],[role=tab]";
+  const CONTROLS = "a[href],button,input,select,textarea,summary,label,[role=button],[role=tab],[role=link],[role=menuitem]";
   const ROOM = 72;
   let added = 0;
   const stuck = (element) => {
@@ -225,8 +228,13 @@
     }
     return false;
   };
-  const clear = (button) => {
+  const place = (button, corner) => {
     button.style.insetBlockEnd = "";
+    button.style.insetInlineStart = corner === "end" ? "auto" : "";
+    button.style.insetInlineEnd = corner === "end" ? "12px" : "";
+  };
+  const clear = (button) => {
+    place(button, "start");
     const controls = [...document.body.querySelectorAll(CONTROLS)];
     const home = button.getBoundingClientRect();
     const beside = (box) => box.width > 0 && box.height > 0 && box.right > home.left && box.left < home.right;
@@ -242,22 +250,31 @@
       added = need;
       document.body.style.marginBlockEnd = need ? `${need}px` : "";
     }
-    /* A bar, sheet or drawer that stays on screen cannot be scrolled clear: the button moves above its control. */
-    for (let tries = 0; tries < 5; tries++) {
+    /* On a phone, content scrolls out from under the button, so only a bar, sheet or drawer that stays on screen
+       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner. */
+    const wide = innerWidth >= 700;
+    const covered = () => {
       const own = button.getBoundingClientRect();
-      const under = controls.find((element) => {
+      return controls.find((element) => {
         const box = element.getBoundingClientRect();
         const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right);
         const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
-        if (right <= left || bottom <= top || !stuck(element)) return false;
+        if (right <= left || bottom <= top || !(wide || stuck(element))) return false;
         const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
         return !!hit && element.contains(hit);
       });
-      if (!under) return;
-      const lift = innerHeight - under.getBoundingClientRect().top + 8;
-      if (lift > innerHeight * 0.7) break;
-      button.style.insetBlockEnd = `${lift}px`;
+    };
+    for (const corner of ["start", "end"]) {
+      place(button, corner);
+      for (let tries = 0; tries < 8; tries++) {
+        const under = covered();
+        if (!under) return;
+        const lift = innerHeight - under.getBoundingClientRect().top + 8;
+        if (lift > innerHeight * 0.7) break;
+        button.style.insetBlockEnd = `${lift}px`;
+      }
     }
+    place(button, "start");
   };
   /* Built React pages must take over their own markup before it is changed. Never longer than five seconds. */
   const hydrated = async () => {
@@ -293,7 +310,7 @@
     for (const step of steps) {
       for (let wait = 0; wait < 40; wait++) {
         const element = typeof step === "function" ? null : document.querySelector(step);
-        if (typeof step === "function") { step(demo); break; }
+        if (typeof step === "function") { await attempt(() => step(demo)); break; }
         if (element) { element.click(); break; }
         await new Promise((done) => setTimeout(done, 50));
       }
@@ -376,9 +393,15 @@
         }
         document.addEventListener("click", click, true);
         document.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" || !(event.target instanceof Element) || event.target.matches("a[href],button,input,select,textarea,summary")) return;
+          /* Drawn controls that are not buttons or links get what those give for free: Enter and Space. */
+          if ((event.key !== "Enter" && event.key !== " ") || event.repeat) return;
+          if (!(event.target instanceof Element) || event.target.matches("a[href],button,input,select,textarea,summary,[contenteditable]")) return;
           const hit = find(event.target);
-          if (hit && hit.element === event.target) { event.preventDefault(); hit.element.click(); }
+          if (hit && hit.element === event.target) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            hit.element.click();
+          }
         }, true);
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";

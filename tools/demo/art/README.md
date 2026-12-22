@@ -33,6 +33,8 @@ One file per area or worker. `frames` names a frame, `*Website` (an area) or `*`
 { "on": ".shot > .ph.airpods", "art": "p008", "fit": "contain", "at": "center", "alt": { "ar": "سماعات", "en": "Earbuds" } }
 ```
 
+Next to `frames`, `"like": { "W002": "W001" }` gives a frame another frame's entries after its own.
+
 | Key | Meaning |
 |---|---|
 | `on` | CSS selector of the box. Prefer ids and stable classes. |

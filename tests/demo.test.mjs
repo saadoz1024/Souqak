@@ -46,8 +46,23 @@ test("every frame of the manifest is in the demo in both languages", () => {
       }
     }
   }
-  // V053 had no English page when the demo was built (2026-12-22). Nothing else may miss a language.
-  assert.deepEqual(oneLanguage.filter((frame) => frame !== "V053"), []);
+  assert.deepEqual(oneLanguage, []);
+});
+
+test("both start pages list every screen and the way home", () => {
+  for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
+    const html = read(name).replaceAll("&#38;", "&").replaceAll("&amp;", "&");
+    for (const frame of Object.keys(frames)) assert.ok(html.includes(`demo=${frame}">${frame} `), `${name} ${frame}`);
+    assert.ok(html.includes(`class="home" href="/demo-app/w001/index.html?lang=${lang}&demo=W001"`), name);
+  }
+});
+
+test("no policy blocks the demo's own tab icon", () => {
+  for (const name of pages) {
+    const html = read(name);
+    const value = html.match(/http-equiv="Content-Security-Policy"[^>]*?content="([^"]*)"/i)?.[1];
+    if (value && html.includes("_flow/icon.svg")) assert.match(value, /img-src [^;]*'self'/, name);
+  }
 });
 
 test("every page loads the flow script once", () => {
@@ -95,4 +110,10 @@ test("every policy still forbids outside sources and still allows its inline cod
 
 test("a build leaves the review gallery as it was", () => {
   assert.deepEqual(digests(gallery), before);
+});
+
+test("the short address opens the start page", async () => {
+  const { default: config } = await import("../next.config.ts");
+  assert.deepEqual(await config.redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
+  assert.ok(files.includes("index.html"));
 });

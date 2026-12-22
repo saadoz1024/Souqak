@@ -230,7 +230,9 @@ main .thread { padding: 16px 24px 6px; }
 .msg > div { display: grid; justify-items: start; gap: 12px; min-inline-size: 0; }
 .msg.theirs > div { justify-items: end; }
 main .bubble { max-inline-size: 396px; min-inline-size: 105px; padding: 12px 16px; border-radius: 12px; border-end-start-radius: 0; background: rgb(116 68 164 / 10%); overflow-wrap: anywhere; white-space: pre-line; }
-.msg.mine:first-child .bubble { min-inline-size: 396px; }
+/* The drawn 396px, but never wider than its own column: it stuck out of the card. */
+.msg.mine:first-child > div { flex: 0 1 396px; }
+.msg.mine:first-child .bubble { min-inline-size: min(396px, 100%); }
 .msg.theirs .bubble { border-end-start-radius: 12px; border-end-end-radius: 0; background: #f1f3f7; }
 main .bubble.typing { padding-block: 12.5px; color: var(--grey); }
 .msg time { color: var(--grey); }
@@ -240,6 +242,8 @@ main #attach-note { margin: 0 24px 4px; text-align: center; }
 main .at { display: grid; place-items: center; inline-size: 36px; block-size: 36px; }
 .at-plus .ic { box-sizing: content-box; padding: 4px; border-radius: 50%; color: #fff; background: linear-gradient(#b69bd0, #7444a4); }
 .compose input { flex: 1; min-inline-size: 0; align-self: stretch; margin-inline: 5px 12px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 16px/28px var(--font-field); }
+/* Typed text decides its own direction; the hint of the empty box keeps the page's. */
+.compose input:not(:placeholder-shown) { unicode-bidi: plaintext; }
 main .send { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: 50%; color: #fff; background: linear-gradient(#a684c5, #7444a4); }
 
 @media (max-width: 1240px) {
@@ -296,6 +300,7 @@ main .send { display: grid; place-items: center; flex: none; inline-size: 48px; 
   main #talk-note { position: static; }
   main .thread { padding-inline: 16px; }
   .talk-a { inline-size: 100%; }
+  .msg.mine:first-child > div { flex-basis: auto; }
   .msg.mine:first-child .bubble { min-inline-size: 0; }
   .compose { flex-wrap: wrap; padding: 8px; }
   .compose input { order: -1; flex: 1 0 100%; block-size: 44px; margin: 0 0 4px; }

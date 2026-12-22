@@ -25,8 +25,9 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 
 const ready = (page) => page.waitForFunction(() => window.SouqakDemo?.ready, null, { timeout: 8000 });
 /* A page on one frame. `rules` is extra route code for this check only; the built files are not changed. */
-async function open(frame, lang, { width = 390, rules } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 700 : 900 } });
+async function open(frame, lang, { width = 390, rules, setup, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 700 : 900 }, ...more });
+  if (setup) await context.addInitScript(setup);
   const page = await context.newPage();
   if (rules) {
     await page.route("**/_flow/flow.js", async (route) => {
@@ -172,8 +173,81 @@ checks["two files that set up one frame both run"] = async () => {
   await context.close();
 };
 
+checks["on desktop the guide button covers no control"] = async () => {
+  for (const frame of ["V018", "V020", "W022", "W031", "V044", "S007"]) {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { width: 1440 });
+      await page.waitForTimeout(300);
+      const first = await covered(page);
+      const last = await atEnd(page);
+      await page.waitForTimeout(200);
+      expect(!first.length && !last.length, `${frame} ${lang}: covers ${[...first, ...await covered(page)].join(", ")}`);
+      await context.close();
+    }
+  }
+};
+checks["Enter and Space work a control that is not a button or link"] = async () => {
+  for (const key of ["Enter", " "]) {
+    const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }] });' });
+    await page.locator("h1[tabindex], h2[tabindex]").first().focus();
+    await page.keyboard.press(key);
+    await page.waitForFunction(() => window.SouqakDemo?.ready && window.SouqakDemo.frame === "W002", null, { timeout: 4000 })
+      .catch(() => { throw Error(`${key === " " ? "Space" : key} did nothing`); });
+    await context.close();
+  }
+};
+checks["the guide works with the keyboard in both languages"] = async () => {
+  for (const [lang, close, side] of [["ar", "إغلاق", "rtl"], ["en", "Close", "ltr"]]) {
+    const { page, context } = await open("W001", lang, { width: 1440 });
+    const button = page.locator("#souqak-demo-guide > button");
+    const inside = () => page.evaluate(() => !!document.activeElement.closest("#souqak-demo-guide dialog"));
+    await button.focus();
+    await page.keyboard.press("Enter");
+    expect(await inside(), `${lang}: focus did not enter the guide`);
+    expect(await page.locator("#souqak-demo-guide").getAttribute("dir") === side, `${lang}: wrong direction`);
+    expect(await page.getByRole("dialog").getByRole("button", { name: close }).count(), `${lang}: no ${close}`);
+    await page.keyboard.press("Escape");
+    expect(await button.evaluate((element) => document.activeElement === element), `${lang}: focus did not return`);
+    await page.keyboard.press(" ");
+    expect(await page.locator("#souqak-demo-guide dialog[open]").count(), `${lang}: Space did not open it`);
+    await context.close();
+  }
+};
+checks["the demo opens and moves with browser storage blocked"] = async () => {
+  const setup = () => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
+  for (const frame of ["W001", "V001", "V010", "S001", "F001", "I001"]) {
+    const { page, context } = await open(frame, "en", { width: 1440, setup });
+    const now = await state(page);
+    expect(now.frame === frame && now.guide, `${frame} opened as ${now.frame}`);
+    await page.locator("#souqak-demo-guide > button").click();
+    await page.locator("#souqak-demo-guide dialog a[aria-current]").click();
+    await ready(page);
+    await context.close();
+  }
+};
+
+checks["a route that fails on its page leaves the demo working"] = async () => {
+  const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }], enter: { W001: () => document.querySelector("#gone").remove() } });' });
+  expect((await state(page)).guide, "no guide");
+  await page.locator("h1[tabindex], h2[tabindex]").first().click();
+  await page.waitForFunction(() => window.SouqakDemo?.ready && window.SouqakDemo.frame === "W002", null, { timeout: 4000 });
+  await context.close();
+};
+
 let failed = 0;
-for (const [name, check] of Object.entries(checks)) {
+checks["Start again clears the demo's data and leaves the real app's alone"] = async () => {
+  const { page, context } = await open("W001", "en");
+  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); });
+  await page.locator("#souqak-demo-guide > button").click();
+  await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
+  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), JSON.parse(sessionStorage.getItem("souqak-demo") || "{}").seen?.length ?? 0]);
+  if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
+  await context.close();
+};
+// --part=1/3 runs every third check, so that parts can run side by side.
+const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+for (const [name, check] of mine) {
   try {
     await check();
     console.log(`PASS ${name}`);
@@ -184,5 +258,5 @@ for (const [name, check] of Object.entries(checks)) {
 }
 await browser.close();
 server.close();
-console.log(`${Object.keys(checks).length - failed} passed, ${failed} failed`);
+console.log(`${mine.length - failed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;
