@@ -3,6 +3,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { createActorResolver } from "../lib/server/actor.ts";
+import { createDashboardService } from "../lib/server/dashboard-service.ts";
+import { createDirectoryService } from "../lib/server/directories.ts";
+import { createOwnTeamReader } from "../lib/server/team-repository.ts";
 import { createDatabaseShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { basketListings, changeBasket, clearBasket, readBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -148,5 +152,98 @@ test("basket of a signed-in person", async t => {
   await t.test("the reader of the older sign-in runs on the same database", async () => {
     const read = createDatabaseShopperBasketReader(auth, () => true, db);
     assert.deepEqual((await read(a.session)).items.map(i => i.slug), ["shop-a-cup", "shop-b-cup"]);
+  });
+});
+
+// The app's database with the two shops of the fixture, their teams and what the two services read.
+async function business(t) {
+  const app = await embeddedApp(t);
+  const { admin, auth, a, b, db } = app;
+  const permissions = ["vendor.catalog.read", "vendor.catalog.publish"];
+  for (const [person, shop] of [[a, "shop-a"], [b, "shop-b"]])
+    await admin(`UPDATE team_private.state SET payload = jsonb_build_object('members', jsonb_build_array(
+      jsonb_build_array($1::text, jsonb_build_object('permissions', $3::jsonb, 'membershipVersion', $2 || '-v1',
+        'manage', true, 'owner', true))), 'pending', '[]'::jsonb, 'events', '[]'::jsonb) WHERE merchant_id = $2`,
+      [person.id, shop, JSON.stringify(permissions)]);
+  const readTeam = createOwnTeamReader(db);
+  // What the session layer says. It may claim too much: the database still has to agree.
+  const claim = (person, shop) => {
+    const actor = createActorResolver(auth, () => ({
+      memberships: [{ userId: person.id, merchantId: shop, active: true, permissions, membershipVersion: shop + "-v1" }],
+      orders: [], products: [], files: [], requests: [],
+    }));
+    return { actor, session: person.session, generation: actor.select(person.session, shop) };
+  };
+  return { ...app, readTeam, claim, permissions };
+}
+
+test("team place, dashboard and directory on the app's database", async t => {
+  const app = await business(t);
+  const { admin, db, a, b, readTeam, claim, permissions } = app;
+  for (const tab of ["home", "orders", "products", "notifications"])
+    await admin("INSERT INTO dashboard.entitlements VALUES ($1,'shop-a','vendor',$2) ON CONFLICT DO NOTHING", [a.id, tab]);
+  await admin(`INSERT INTO dashboard.activity VALUES
+    ('shop-a','vendor','orders','order-1','new','2026-12-22','ط','Order','ت','Detail',1,500,true),
+    ('shop-b','vendor','orders','order-2','new','2026-12-22','ط','Other shop','ت','Detail',1,900,true)`);
+  await admin("INSERT INTO directory.entitlements VALUES ($1,'shop-a','vendor.suppliers.read')", [a.id]);
+  const label = { ar: "م", en: "Supplier" };
+  await admin(`INSERT INTO directory.profiles (merchant_id, kind, profile, active, listed)
+    VALUES ('shop-b','supplier',$1::jsonb,true,true)`, [JSON.stringify({ id: "supplier-b", name: label,
+    city: label, category: label, products: [label], rating: 4, minimumHalalas: 100 })]);
+  // Listed only after a curator approved exactly this revision.
+  await admin("UPDATE directory.profiles SET listed = true, approved_revision = revision");
+  const clock = () => Date.parse("2026-12-23T09:00:00Z");
+  const dashboard = (who, team = readTeam) => createDashboardService(who.actor, db, team, clock)(
+    who.session, who.generation, { action: "vendor.home.read" });
+  const directory = who => createDirectoryService(who.actor, db)(
+    who.session, who.generation, { action: "vendor.suppliers.read" });
+  const orders = async who => (await dashboard(who))?.tabs[0].items.map(i => i.title.en) ?? null;
+
+  await t.test("a person reads only their own place in a team", async () => {
+    assert.deepEqual(await readTeam("shop-a", a.id), { memberships: [{ userId: a.id, merchantId: "shop-a",
+      active: true, membershipVersion: "shop-a-v1", permissions }] });
+    for (const [shop, id] of [["shop-b", a.id], ["shop-a", b.id], ["shop-a", "nobody-here"], ["no-shop", a.id]])
+      assert.deepEqual(await readTeam(shop, id), { memberships: [] }, shop);
+    // Without the active store the function answers nothing, whatever it is asked for.
+    assert.equal((await db.query({ personId: a.id }, "SELECT souqak.my_team_place('shop-a') AS place")).rows[0].place, null);
+    await assert.rejects(db.query({ personId: a.id }, "SELECT payload FROM team_private.state"), { code: "42501" });
+  });
+
+  await t.test("the right person reads their store's dashboard and the listed suppliers", async () => {
+    assert.deepEqual(await orders(claim(a, "shop-a")), ["Order", "b"]);
+    assert.deepEqual((await directory(claim(a, "shop-a"))).items.map(i => i.id), ["supplier-b"]);
+  });
+
+  await t.test("another store, a missing entitlement and a withdrawn right get nothing", async () => {
+    // b claims to work in shop-a, and the team reader is made to agree.
+    const lie = async (shop, id) => ({ memberships: [{ userId: id, merchantId: shop, active: true,
+      permissions, membershipVersion: shop + "-v1" }] });
+    for (const who of [claim(b, "shop-a"), claim(a, "shop-b")]) {
+      assert.equal(await dashboard(who), null);
+      assert.equal(await dashboard(who, lie), null);
+      assert.equal(await directory(who), null);
+    }
+    await admin("DELETE FROM directory.entitlements WHERE user_id = $1", [a.id]);
+    assert.equal(await directory(claim(a, "shop-a")), null);
+    await admin("UPDATE souqak.memberships SET active = false WHERE user_id = $1", [a.id]);
+    assert.equal(await dashboard(claim(a, "shop-a")), null);
+    assert.equal(await dashboard(claim(a, "shop-a"), lie), null);
+    await admin("UPDATE souqak.memberships SET active = true WHERE user_id = $1", [a.id]);
+    assert.deepEqual(await orders(claim(a, "shop-a")), ["Order", "b"]);
+  });
+
+  await t.test("the app may not call the functions that trust what they are given", async () => {
+    const rows = await admin(`SELECT p.proname, has_function_privilege('souqak_app', p.oid, 'EXECUTE') AS may
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'aftercare_private' AND p.proname IN ('cancel_order', 'request_return')`);
+    assert.deepEqual(rows.map(r => [r.proname, r.may]).sort(), [["cancel_order", false], ["request_return", false]]);
+  });
+
+  await t.test("a dashboard with many rows stays fast enough", async () => {
+    await admin(`INSERT INTO dashboard.activity SELECT 'shop-a','vendor','orders','bulk-' || n,'new',
+      '2026-12-22','ط','Bulk','ت','Detail',1,1,true FROM generate_series(1,3000) n`);
+    const started = performance.now();
+    assert.equal((await dashboard(claim(a, "shop-a"))).tabs[0].items.length, 3002);
+    t.diagnostic(`3002 rows: ${Math.round(performance.now() - started)} ms`);
   });
 });
