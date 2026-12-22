@@ -53,6 +53,12 @@
   .button.end-button, [dir="ltr"] .button.end-button { width: 100%; }
 }
 
+/* Arabic: typed codes read left to right and stay at the right edge; an empty field keeps its Arabic hint. Digits of either script keep their order. */
+[dir="rtl"] .control input:is(.secret, [inputmode="email"], [inputmode="tel"], [inputmode="numeric"]):not(:placeholder-shown) { direction: ltr; text-align: right; }
+[dir="rtl"] .control input:is([inputmode="tel"], [inputmode="numeric"]):not(:placeholder-shown) { unicode-bidi: bidi-override; }
+/* A building number may hold a letter of either script: its first letter decides. */
+[dir="rtl"] .control input#number:not(:placeholder-shown) { unicode-bidi: plaintext; text-align: right; }
+
 /* V004 confirmation code */
 .under-card { position: relative; width: 100%; min-width: 0; max-width: 472px; }
 .under-card > .reason { position: absolute; inset: 100% 0 auto; padding-top: 12px; }
