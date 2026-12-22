@@ -346,7 +346,6 @@ $$;
 CREATE FUNCTION souqak.read_store_page(owner_id text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    PERFORM set_config('souqak.merchant_id', owner_id, true);
     IF NOT souqak.allowed(owner_id, 'vendor.store.read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
@@ -689,7 +688,6 @@ DECLARE
     lines jsonb;
 BEGIN
     SELECT * INTO rule FROM souqak.setting_rule(kind);
-    PERFORM set_config('souqak.merchant_id', owner_id, true);
     IF rule.reads IS NULL OR NOT souqak.allowed(owner_id, rule.reads) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
@@ -731,7 +729,6 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
 BEGIN
-    PERFORM set_config('souqak.merchant_id', owner_id, true);
     IF NOT souqak.allowed(owner_id, 'vendor.workspace.look') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
@@ -820,7 +817,8 @@ BEGIN
                     AND p.merchant_id = owner_id AND p.published)
                 WHEN 'branches' THEN EXISTS (SELECT FROM souqak.store_locations l
                     WHERE l.merchant_id = owner_id AND l.published)
-                WHEN 'policy' THEN page #> ARRAY['profile', 'policies', m.entry #>> '{to,id}'] IS NOT NULL
+                -- An empty policy is stored as a JSON null, which is not an SQL NULL.
+                WHEN 'policy' THEN jsonb_typeof(page #> ARRAY['profile', 'policies', m.entry #>> '{to,id}']) = 'object'
                 ELSE true END),
         'categories', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.category, 'productCount', c.held)
                 ORDER BY c.held DESC, c.category), '[]')

@@ -185,8 +185,13 @@ test("store page", async t => {
       WHERE p.pronamespace IN ('souqak'::regnamespace, 'appearance_private'::regnamespace)
         AND (p.proacl IS NULL OR EXISTS (SELECT FROM aclexplode(p.proacl) a WHERE a.grantee = 0))`);
     assert.deepEqual(rows, []);
-    assert.equal(await count(`SELECT count(*) FROM pg_class c WHERE c.relkind = 'r' AND NOT c.relrowsecurity
-      AND c.relnamespace IN ('souqak'::regnamespace, 'appearance_private'::regnamespace)`), 0);
+    const open = await db.query(`SELECT c.relname AS name FROM pg_class c WHERE c.relkind = 'r' AND NOT c.relrowsecurity
+      AND c.relnamespace IN ('souqak'::regnamespace, 'appearance_private'::regnamespace) ORDER BY 1`);
+    // Three older basket tables have no row rules. The app login must have no right to them at all.
+    assert.deepEqual(open.rows.map(one => one.name),
+      ["basket_merchant_identities", "basket_product_identities", "basket_slug_origins"]);
+    for (const { name } of open.rows)
+      await assert.rejects(as("owner", "shop-a", `SELECT * FROM souqak.${name}`), /permission denied/, name);
   });
 
   await t.test("a closed store disappears and cannot be changed", async () => {

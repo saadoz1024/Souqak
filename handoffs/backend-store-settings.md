@@ -1,7 +1,7 @@
 # Backend piece 19b: store settings and stored content
 
-- Status: active. The first half is built: store page, link, branches, shipping, carriers, tax, investment, workspace look, their addresses and the public store pages. Home content and help topics are NOT built.
-- Branch: `backend/store-settings`. `origin/backend/base` at `7557ae04` is merged in. Reports go to the Backend Vice Head.
+- Status: handed off, stopped on the Head's word (only 12 sessions may work). The first half is built: store page, link, branches, shipping, carriers, tax, investment, workspace look, their addresses and the public store pages. Two fixes in it are NOT tested yet. Home content and help topics are NOT built.
+- Branch: `backend/store-settings`. `origin/backend/base` at `88a5486c` (with the kind `staff`) is merged in. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 - Updated: 23 December 2026
 
@@ -23,24 +23,34 @@ Screens V006, V007, V037 to V048, V050 to V052, W001, W033 to W035, W051. The fu
 Still to write: `lib/server/content.ts`, its routes, `tests/content.mjs`, `tests/content.test.ts`.
 
 ## Next step
-1. Look at the database test results (see "Checked"). Fix what fails.
-2. Type check, build and the whole embedded suite, each through the queue. My migration runs in every embedded suite.
-3. Break one check on purpose, see its test fail, restore it.
-4. First report to the Vice Head: tables and main path work. It has NOT been sent.
-5. Home content and help topics, see "Still to build". They need the kind `staff`; until it is in `backend/base`, a stand-in lives in the TEST setup only.
-6. The file gate, once `backend/files` is in `backend/base`, see "Must be joined".
-7. Last report, under 200 words.
+Wait until you are called back. Then:
+1. Run `tests/store-settings.mjs` and `tests/store-shipping.mjs` again, through the queue, side by side in one place.
+2. Break one check on purpose, see its test fail, restore it. Plan: in `publish_store_page` ask for `vendor.store.read` instead of `vendor.store.publish`. The refusal test must fail.
+3. `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>` runs all other parts through the queue. Then the build.
+4. Replace `receive`, `readJson`, `reply` and `failure` in `settings-shared.ts` with `lib/server/route.ts` of piece 2, once it is in `backend/base` (now only on `backend/sign-in`). Today my 400, 401, 403, 404, 405 and 415 answers often have an empty body, and the brief wants `{ error: code }`.
+5. Full first report to the Vice Head. Only a short line was sent.
+6. Home content and help topics, see "Still to build". The kind `staff` is there now, so no stand-in is needed.
+7. The file gate, once `backend/files` is in `backend/base`, see "Must be joined".
+8. Last report, under 200 words.
 
 ## Checked
 | Check | Result |
 |---|---|
 | All migrations on PGlite, then save, publish, read as a guest, branch, zone, price | Works, by a throw-away script |
 | `tests/store-settings.test.ts` and `tests/membership.test.ts` | 26 of 26 |
-| `tests/store-shipping.mjs` | 11 of 11, counting the parent |
-| `tests/app-database.mjs` with the new migration | 8 of 8 |
-| `tests/store-settings.mjs` | Written. NO result seen yet: it was still waiting in the queue |
-| `tests/permissions.mjs`, `tests/product-management.mjs` with the new migration | No result seen yet |
-| Type check, build, other embedded suites | Not run |
+| `tests/store-shipping.mjs` | 11 of 11, counting the parent, but BEFORE the store setting was removed from three read functions. Run it again |
+| `tests/app-database.mjs` | 8 of 8, on the earlier version of the migration |
+| `tests/store-settings.mjs`, first run | 14 of 18. Three cases failed, and the parent with them. Corrected as below, NOT run again |
+| `tests/permissions.mjs`, `tests/product-management.mjs` with base `88a5486c` | 9 of 9 and 11 of 11, before the policy fix |
+| Type check | Clean |
+| Build, other embedded suites, the deliberate break | NOT run |
+
+What the first run of `tests/store-settings.mjs` found:
+- A real fault: an empty policy is stored as a JSON null and counted as present, so the public menu showed a dead link. `public_store` now asks for an object.
+- The arrivals count in the last case failed only because the case above stopped halfway. That is my reading, the next run must show it.
+- Three tables without row rules are older ones of `2026-12-14-shopper-basket.sql`, which withdraws all rights to them. The test now names exactly these three and checks that the app login cannot read them. Any other table still fails it.
+
+Also changed after the brief: `read_store_page`, `read_settings` and `workspace_look` no longer set `souqak.merchant_id`. The connection names the store. `may_change_catalog` of the products piece still sets it, and `may_change_store` calls that function.
 
 The queue has two places for all sessions, so waiting takes minutes while a test file takes seconds. Start it in the background, take one place and run several files side by side in it, and keep writing meanwhile.
 
@@ -68,7 +78,7 @@ Addresses: `/api/vendor/store/{store}` with `action` save, publish or restore; b
 ## Must be joined
 | With | What |
 |---|---|
-| Kind `staff` | Follows soon in `backend/base`, says the Vice Head. Shape: `souqak.staff(user_id, active, permissions)`, `souqak.staff_allowed(name)`, `staffActions`, `staffPermits(granted, name)` |
+| Kind `staff` | In `backend/base` and merged here. Shape: `souqak.staff(user_id, active, permissions)`, `souqak.staff_allowed(name)`, `staffActions`, `staffPermits(granted, name)` |
 | Files, `handoffs/backend-files.md` on `origin/backend/files` | Purpose `store-picture` is closed until I give it a gate `souqak.<name>(owner_id, parent, step)`. Plan: the parent is the file's own id, because the purpose allows one file per parent. `public` when the id is in the live page or on a published branch, `read` with `vendor.store.read`, `add` with `vendor.store.write`, `change` never. Save then calls `souqak.attach_files`. File ids look like `f-<uuid>` |
 | Applications, piece 14 | Call `souqak.begin_store_page(store, page)` in the approval. It reserves the link and answers `taken` |
 | Orders and fulfilment | `souqak.shipping_options(store, country, city, grams, subtotal)`. They also read `confirm_first` and `notify_customer` |
