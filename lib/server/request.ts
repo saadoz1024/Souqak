@@ -9,6 +9,7 @@ import { privateActions, type Membership } from "../membership.ts";
 import { createPostgresAccountStore } from "./account-store.ts";
 import { createStoredAuth, type StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
+import { rememberEmail } from "./profile.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
@@ -183,7 +184,7 @@ export async function accounts(): Promise<Accounts | null> {
     // No mail company is connected yet, so a code cannot leave the app.
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
-      { auth: createStoredAuth(Date.now, noMailbox, store, noMailbox) }) };
+      { auth: createStoredAuth(Date.now, noMailbox, store, noMailbox), rememberEmail }) };
   }
   return shared.souqakAccounts.accounts;
 }
