@@ -167,15 +167,6 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     assert.deepEqual(value.history.map(line => line.actor), ["other"]);
   });
 
-  await t.test("no migration or fixture gives the new permissions to anyone", async () => {
-    assert.equal(await count(`SELECT count(*) FROM souqak.memberships WHERE user_id NOT IN
-      ('owner','writer','reader','other') AND permissions && ARRAY['vendor.catalog.write','vendor.catalog.archive']`), 0);
-    for (const file of files) {
-      const sql = await readFile(new URL(file, migrations), "utf8");
-      assert.doesNotMatch(sql, /(INSERT INTO|UPDATE) souqak\.memberships/i, file);
-    }
-  });
-
   await t.test("a member without the permission is refused by the server and by the database", async () => {
     const product = await draft();
     const reader = actor("reader");

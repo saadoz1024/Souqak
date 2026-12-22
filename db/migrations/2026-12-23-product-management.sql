@@ -1,16 +1,10 @@
--- Apply after the app connection and synthetic checkout migrations, under the same migration owner.
+-- Apply after the permissions and synthetic checkout migrations, under the same migration owner.
 BEGIN;
 
--- New grants only. Nobody's current access changes.
-ALTER TABLE souqak.memberships
-    DROP CONSTRAINT memberships_permissions_check,
-    ADD CONSTRAINT memberships_permissions_check CHECK (
-        permissions <@ ARRAY[
-            'vendor.catalog.read','vendor.catalog.write','vendor.catalog.publish','vendor.catalog.archive',
-            'supplier.order.read','supplier.document.read','investor.metrics.read',
-            'factory.request.read','factory.attachment.read'
-        ] AND coalesce(array_ndims(permissions), 1) = 1
-    );
+-- New names only. Nobody receives them here. The same names are in lib/membership.ts.
+INSERT INTO souqak.permissions (name, kind) VALUES
+    ('vendor.catalog.write', 'business'),
+    ('vendor.catalog.archive', 'business');
 
 ALTER TABLE souqak.products
     ADD COLUMN currency text NOT NULL DEFAULT 'SAR' CHECK (currency = 'SAR'),
