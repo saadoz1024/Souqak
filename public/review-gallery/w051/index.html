@@ -8,7 +8,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-B1oPompceCRq986RkDQWu9d6xrZoCmjJJv1bmz4irxY='; script-src 'sha256-J27ruPgUOtpZjid/TVDRyOWZAysYFgLK3QNs55gE69M='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-5hhOmZB9zmEOR0oNduX8AInafJAXESAA1Z9W97NrHL4='; script-src 'sha256-J27ruPgUOtpZjid/TVDRyOWZAysYFgLK3QNs55gE69M='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>سوقك | المساعدة والدعم</title>
 <link rel="icon" href="data:,">
 <style>
@@ -369,6 +369,10 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .faq h3 { margin: 14px 0 0; color: #161924; font-size: 18px; font-weight: 500; line-height: 28px; }
 .faq p { margin-block-start: 8px; color: #3d3b4d; font-size: 14px; line-height: 20px; }
 .see { align-self: stretch; min-height: 40px; margin-block-start: auto; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; font-size: 14px; font-weight: 500; line-height: 21px; }
+/* Three 332px cards need a 1436px window; below that they share the panel. */
+@media (max-width: 1435px) { .faqs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Narrower cards drop the design's line breaks and keep the text clear of the button. */
+@media (min-width: 761px) and (max-width: 1435px) { .faq br { display: none; } .faq p { margin-block-end: 16px; } }
 @media (max-width: 1365px) {
   .contacts { grid-template-columns: minmax(0, 1fr); }
   .topics-head { flex-wrap: wrap; }
