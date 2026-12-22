@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   changeProduct, createVendorProducts, listProducts, validateList, validateProduct, type Actor,
 } from "../lib/server/products.ts";
-import { POST } from "../app/api/vendor/products/[store]/route.ts";
+import { GET, POST } from "../app/api/vendor/products/[store]/route.ts";
 
 const origin = "http://127.0.0.1:3000";
 const input = {
@@ -86,7 +86,9 @@ test("the list route passes the search on and refuses any other part of the addr
   const wrong = await get("?owner=shop-b&status=draft&status=archived");
   assert.equal(wrong.status, 400);
   assert.deepEqual(await wrong.json(), { error: "invalid", fields: { owner: "not_supported", status: "invalid" } });
-  assert.equal((await get("?search=cup", "p1")).status, 400, "one product has nothing to search for");
+  const one = await get("?search=cup", "p1");
+  assert.deepEqual([one.status, await one.json()], [400, { error: "invalid", fields: { search: "not_supported" } }],
+    "one product has nothing to search for");
   assert.equal(calls.length, 1);
 });
 
@@ -96,11 +98,21 @@ test("the handler refuses the wrong origin, person, store and body", async () =>
   assert.equal((await handle(request({}, { origin: "http://evil.invalid" }), "shop-a")).status, 403);
   assert.equal((await handle(request({}, { host: "evil.invalid" }), "shop-a")).status, 403);
   assert.equal((await handle(request(undefined, {}, "PUT"), "shop-a")).status, 405);
-  assert.equal((await createVendorProducts(() => null, origin)(request({}), "shop-a")).status, 401);
-  assert.equal((await handle(request({}), "shop-b")).status, 403);
+  // Signed out comes before what is wrong with the body.
+  const nobody = await createVendorProducts(() => null, origin)(request("{"), "shop-a");
+  assert.deepEqual([nobody.status, await nobody.json()], [401, { error: "signed_out" }]);
+  const asked: string[] = [];
+  const outsider = createVendorProducts((_, store) => {
+    asked.push(store);
+    return { ...value, merchantId: store, memberships: [] };
+  }, origin);
+  const refused = await outsider(request({ product: input }), "shop-b");
+  assert.deepEqual([refused.status, await refused.json()], [403, { error: "denied" }]);
+  assert.equal((await outsider(request({ product: input }), "Shop B")).status, 404);
+  assert.deepEqual(asked, ["shop-b"], "the store of the address is the one that is checked");
   assert.equal((await handle(request({}, { "content-type": "text/plain" }), "shop-a")).status, 415);
   assert.equal((await handle(request("{"), "shop-a")).status, 400);
-  assert.equal((await handle(request(JSON.stringify({ product: "x".repeat(70000) })), "shop-a")).status, 400);
+  assert.equal((await handle(request(JSON.stringify({ product: "x".repeat(70000) })), "shop-a")).status, 413);
   const extra = await handle(request({ product: input, merchantId: "shop-b" }), "shop-a");
   assert.deepEqual(await extra.json(), { error: "invalid", fields: { merchantId: "not_supported" } });
   const created = await handle(request({ product: input }), "shop-a");
@@ -119,9 +131,16 @@ test("conflicts and failures give a clear status and no database detail", async 
   const down = await broken(request({ product: input }), "shop-a");
   assert.equal(down.status, 503);
   assert.deepEqual(await down.json(), { error: "unavailable" });
+  const lost = createVendorProducts(() => ({
+    ...actor({}).value, query: async () => { throw Object.assign(Error(), { code: "COMMIT_UNKNOWN" }); },
+  }), origin);
+  const maybe = await lost(request({ product: input }), "shop-a");
+  assert.deepEqual([maybe.status, await maybe.json()], [503, { error: "unconfirmed" }]);
 });
 
-test("the route stays closed until a launcher supplies the database", async () => {
+test("the routes stay closed without a database", async () => {
   const response = await POST(request({ product: input }), { params: Promise.resolve({ store: "shop-a" }) });
   assert.equal(response.status, 404);
+  const listed = await GET(request(undefined, {}, "GET"), { params: Promise.resolve({ store: "shop-a" }) });
+  assert.equal(listed.status, 404);
 });

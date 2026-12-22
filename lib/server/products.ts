@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { permits, type Membership } from "../membership.ts";
-import type { Query } from "./db.ts";
+import { permits } from "../membership.ts";
+import { isCommitUnknown } from "./db.ts";
+import type { Member } from "./request.ts";
+import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
 
-/** Built by the server for each request. Never take any of it from the caller's input. */
-export type Actor = Readonly<{
-  accountId: string;
-  merchantId: string;
-  memberships: readonly Membership[];
-  // db.query bound to this person and store: one statement, saved once it resolves.
-  query: Query;
-}>;
+/** The member from lib/server/request.ts. Never take any of it from the caller's input. */
+export type Actor = Pick<Member, "accountId" | "merchantId" | "memberships" | "query">;
 
 export type Product = {
   id: string;
@@ -48,7 +44,9 @@ export type ProductList = {
 
 export type FieldError = "required" | "invalid" | "too_long" | "below_price" | "not_supported";
 
-type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "bought" | "unavailable";
+type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "bought" | "unavailable"
+  // Saved or not, nobody knows: look before trying again.
+  | "unconfirmed";
 
 export type Result<T> =
   | { ok: true; value: T }
@@ -169,8 +167,10 @@ async function call<T>(actor: Actor, sql: string, params: unknown[],
       ok: false, code: answer.outcome as Failure,
       ...(typeof answer.revision === "string" && { revision: answer.revision }),
     };
-  } catch {
-    // Database detail stays out of the answer. A lost commit reply is ambiguous: reload before retrying.
+  } catch (error) {
+    if (isCommitUnknown(error)) return refuse("unconfirmed");
+    // The text of a database error can quote what a person typed, so only its code is logged.
+    console.error("Products: database error", (error as { code?: unknown } | null)?.code ?? "without a code");
     return refuse("unavailable");
   }
 }
@@ -225,44 +225,8 @@ export async function changeProduct(actor: Actor, id: unknown, action: unknown, 
     answer => (answer.product ?? null) as Product | null);
 }
 
-const headers = { "Cache-Control": "no-store" };
-const statuses: Record<Failure, number> = {
-  denied: 403, missing: 404, stale: 409, archived: 409, published: 409, draft: 409, bought: 409, unavailable: 503,
-};
-const bodyLimit = 65536;
-
-function reply<T>(result: Result<T>, created = false) {
-  if (result.ok) return Response.json({ result: result.value }, { status: created ? 201 : 200, headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
-    { status: statuses[result.code], headers });
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
+const unsupported = (names: readonly string[]) =>
+  invalid(Object.fromEntries(names.map(name => [name, "not_supported" as const])));
 
 function searchPart(params: URLSearchParams) {
   return Object.fromEntries([...new Set(params.keys())].map(key => {
@@ -271,49 +235,34 @@ function searchPart(params: URLSearchParams) {
   }));
 }
 
-/** `resolve` turns the request's trusted session into the person, their store and their database query.
- * Configure origin from the launcher. Never derive it from a request header. */
-export function createVendorProducts(resolve: (headers: Headers) => Actor | null | Promise<Actor | null>,
-  origin: string) {
-  const { host } = new URL(origin);
+/** `resolve` is `who.member` and `origin` the app's own address, both from lib/server/request.ts. */
+export function createVendorProducts(
+  resolve: (headers: Headers, store: string) => Actor | null | Promise<Actor | null>, origin: string) {
   return async function vendorProducts(request: Request, store: string, id?: string): Promise<Response> {
-    const failure = (status: number, extra?: Record<string, string>) =>
-      new Response(null, { status, headers: { ...headers, ...extra } });
-    if (!["GET", "POST"].includes(request.method)) return failure(405, { Allow: "GET, POST" });
-    const write = request.method === "POST";
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403);
-
+    const stopped = stop(request, origin, ["GET", "POST"]);
+    if (stopped) return stopped;
     try {
-      const actor = await resolve(request.headers);
-      if (!actor) return failure(401);
-      if (actor.merchantId !== store) return failure(403);
-      const { search, searchParams } = new URL(request.url);
+      // The body can arrive slowly, so who is asking is looked up after it.
+      const input = request.method === "POST" ? await readJson(request) : null;
+      if (!isId(store)) return send(refuse("missing"));
+      const actor = await resolve(request.headers, store);
+      if (!actor) return refuseRequest(401, "signed_out");
+      if (input instanceof Response) return input;
+
+      const search = searchPart(new URL(request.url).searchParams);
+      if (!input && id === undefined) return send(await listProducts(actor, search));
       // Only the list has something to search for.
-      if (!write && id === undefined) return reply(await listProducts(actor, searchPart(searchParams)));
-      if (search) return failure(400);
-      if (!write) return reply(await readProduct(actor, id));
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415);
-      const input = await readJson(request);
-      if (!input) return failure(400);
+      if (Object.keys(search).length) return send(unsupported(Object.keys(search)));
+      if (!input) return send(await readProduct(actor, id));
 
       const expected = id === undefined ? ["product"] : ["action", "revision", "product"];
       const extra = Object.keys(input).filter(key => !expected.includes(key));
-      if (extra.length)
-        return reply({ ok: false, code: "invalid",
-          errors: Object.fromEntries(extra.map(key => [key, "not_supported" as const])) });
+      if (extra.length) return send(unsupported(extra));
       return id === undefined
-        ? reply(await createProduct(actor, input.product), true)
-        : reply(await changeProduct(actor, id, input.action, input.revision, input.product));
-    } catch {
-      return failure(503);
+        ? send(await createProduct(actor, input.product), 201)
+        : send(await changeProduct(actor, id, input.action, input.revision, input.product));
+    } catch (error) {
+      return failed(error);
     }
   };
-}
-
-export function configuredVendorProducts() {
-  return (globalThis as typeof globalThis & {
-    readonly souqakVendorProducts?: ReturnType<typeof createVendorProducts>;
-  }).souqakVendorProducts;
 }
