@@ -14,7 +14,8 @@ const [source, target, only] = process.argv.slice(2);
 if (!source || !target) throw Error("Give the render dir and the art dir");
 const render = resolve(source);
 const out = resolve(target);
-if (out.startsWith(resolve(here, "../.."))) throw Error("The art dir must be outside the repository");
+// Windows writes the drive letter in either case.
+if (`${out}/`.replaceAll("\\", "/").toLowerCase().startsWith(`${resolve(here, "../..")}/`.replaceAll("\\", "/").toLowerCase())) throw Error("The art dir must be outside the repository");
 mkdirSync(out, { recursive: true });
 const { chromium } = createRequire(join(resolve(process.env.PW_ROOT ?? "."), "x.js"))("playwright");
 
