@@ -1,110 +1,91 @@
 # Backend piece 14: store application, staff review, support and disputes
 
-- Status: active. Read and designed. Nothing is built and no test has run.
-- Branch: `backend/applications-staff`, from `backend/base` ee2dca56
+- Status: active. Applications, staff review, staff rights and setup progress are built and tested. Support, disputes and the listing review are not started.
+- Branch: `backend/applications-staff`, with `backend/base` 88a5486c merged in
 - Updated: 2026-12-23
-- Reports to the Backend Vice Head. The backend brief holds the rules: one builder, no subagents, no workflows.
+- Reports to the Backend Vice Head. The backend brief holds the rules: one builder, no subagents, no workflows, also when the session has them switched on.
+- Running version: none. Every route answers 404 until signing in with stored accounts is joined.
 
 ## Goal
-- A person applies as vendor, supplier, factory or investor, saves each step and comes back later.
-- Souqak staff see waiting applications, ask for more, approve or refuse with a reason.
-- Approving creates the business and the owner's membership exactly once.
-- Setup progress for the vendor home page.
-- A customer or a business opens a support case. Staff answer and close it.
-- A dispute about an order holds both sides' words and the staff decision. No money moves.
-- Staff rights are separate from business rights. This piece gives and withdraws them, with a history line.
-- Every staff look at private data leaves a history line.
+- A person applies as vendor, supplier, factory or investor, saves each step and comes back later. **Built.**
+- Souqak staff see waiting applications, ask for more, approve or refuse with a reason. **Built.**
+- Approving creates the business and the owner's membership exactly once. **Built.**
+- Setup progress for the vendor home page. **Built.**
+- Staff rights are given and withdrawn with a history line. **Built.**
+- A customer or a business opens a support case. Staff answer and close it. **Not started.**
+- A dispute about an order holds both sides' words and the staff decision. No money moves. **Not started.**
+- Staff approve a product before it is published, as a setting that starts off (OPS-002). **Not started, do it last.**
 
-Functions: VEN-001, VEN-006, OPS-001, OPS-003, OPS-004, OPS-009. If it is too big: applications and staff review first.
+Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 
 ## Next step
-1. Merge `origin/backend/base`. It should bring `2026-12-23-permissions.sql` with the staff table, and the shopper and staff checks in `lib/membership.ts`. Then `npm ci` through the queue.
-2. Write `db/migrations/2026-12-24-applications.sql`, first for applications, staff and setup.
-3. Write `lib/server/staff.ts` and `lib/server/applications.ts`, their routes and tests. Send the first report.
-4. Add cases to the same migration, then `lib/server/support.ts`, its routes and tests. Send the last report.
+1. When the Vice Head says that `lib/server/route.ts` is in `backend/base`: merge, then take `stop`, `readJson`, `send` and `failed` from it, and remove `readJson`, `reply` and the origin checks from `lib/server/service.ts`. `serve`, `ask` and the field checks stay on top. In `ask`, a lost COMMIT answer is `unconfirmed`, not `unavailable` (`isCommitUnknown` in `lib/server/db.ts`), and only the error's code is logged.
+2. Add support and disputes to the SAME migration, then `lib/server/support.ts`, its routes and tests.
+3. Files: when piece 7 is in the base as `2026-12-23-shared-files.sql`, join it as described below.
+4. Listing review: thin staff routes over piece 4's functions.
+5. Break one check on purpose and see its test fail (not done yet). Ideas: the `own` test in `decide_application`, the line in `open_application`, the right in `change_staff`.
+6. Last report, under 200 words.
 
-## What the screens hold
-| Screen | Step of 7 | Data |
-|---|---|---|
-| V002 | 1 | Kind. "Customer" is a plain account and "Verify" leads to V050, so neither is an application |
-| V003 | 2 | Full name, phone with country code, language `ar` or `en`. The password belongs to accounts |
-| V004 | 3 | Email code: accounts. A signed-in person is already confirmed |
-| V005 | 4 | Activities, several: electronics, fashion, home, sports, beauty, grocery, supplies, toys |
-| V006 | 5 | Store name, link, logo, cover, description. One language per field. Pictures JPG, JPEG, PNG, GIF up to 3.1 MB |
-| V007 | 6 | Country (`id`, `sa`, `ae`), postal code, city, building type (`house`, `flat`, `office`), building number if any, full address |
-| V008 | 7 | Documents: name and size, any number, 5 GB in total |
-| V009 | | Sent and under review |
-| V010, V053 | | "Finish setting up": add a product, store details, documents, shipping |
-| V017 | | Six links to other pieces. No own data |
-| W046, W051 | | Help from an order. Topics: shipping, orders, account, technical, returns, payment. Reply promised within 24 hours |
+## What is built
+| File | Holds |
+|---|---|
+| `db/migrations/2026-12-24-applications.sql` | Schema `service_private`: tables `applications` and `history`, and the functions |
+| `lib/server/service.ts` | Shared by this piece: `Result`, `ask` (one database function), field checks, `serve` (request checks) |
+| `lib/server/applications.ts` | The person's side, the field checks per step, and the setup list |
+| `lib/server/staff.ts` | Review of applications, and staff rights |
+| `app/api/applications`, `app/api/vendor/setup/[store]`, `app/api/staff/applications`, `app/api/staff/people` | Routes. They take the person from `app()` in `lib/server/request.ts` |
+| `tests/applications.mjs` (embedded database), `tests/applications.test.ts` (unit) | Tests |
+| `tests/fixtures/service-database.mjs` | Opens the embedded database with every migration. Use it for `tests/support.mjs` too |
 
-V016 shows coupons and orders only. There are no staff screens.
+How it works, where the code does not say it:
+- The answer of a database function is `{outcome, ...}`. A wrong field answers `{outcome: invalid, fields: {name: code}}`.
+- The link is also the id of the new store. It is reserved from sending until a refusal. "Used" means: a store, a basket identity, a directory identifier, a team record or another sent application.
+- A repeat by the same person from the same version gets the first answer and leaves one line. Anyone else gets `stale`.
+- Documents are optional when sending. Opening a document needs `staff.application.review`, opening the application only `staff.application.read`. Both leave the line `look`.
+- `change_staff` has `give`, `withdraw` and `end`. Whoever makes the change cannot change themselves, so one person who may give rights always remains.
 
-## Facts in the code
-- **Staff comes ready-made in `2026-12-23-permissions.sql`, by order of the Backend Vice Head on 23 December. Do not build another.** Not in `backend/base` when this was written; check the real shape first.
-  - Kind `staff` in `souqak.permissions`, for example `staff.application.review`.
-  - Table `souqak.staff(user_id, active, permissions)`, empty after the migration.
-  - In SQL `souqak.staff_allowed(name)`, with the person from `souqak.request_user()`.
-  - On the server, in `lib/membership.ts`: `staffActions` and `staffPermits(granted, name)`.
-  - Piece 19b uses staff names for the home page and help topics, piece 16 later for payouts.
-- `may_change_catalog` needs an active store. An approved store must be active or its owner cannot add a product.
-- A store id is never free again: check `souqak.basket_merchant_identities` and `team_private.state` as well as `souqak.stores`.
-- A new team is revision 0 with no events: `{"members":[[person,{permissions,manage:true,owner:true,membershipVersion}]],"pending":[],"events":[]}`.
-- Older rights are separate rows. With the membership version: `inventory.entitlements`, `appearance_private.entitlements`, `appearance_private.publish_entitlements`. Without it: `dashboard.entitlements` (area, tab), `directory.entitlements`.
-- `products.ts` does not export its request checks (host, origin, body limit). This piece needs one shared copy of its own.
-- No server code to reuse. PR #44 and its successor #63 are screens only. Reviewer candidates for OPS-001 and OPS-002 are recorded as Mac only.
+## Decisions of the Backend Vice Head, 23 December
+- The staff table comes from piece 4 (`a00ed522`, now in the base). A new owner gets every business right whose first word is the kind or `business`, plus the older rights. Confirmed.
+- Only the server names the active store: no `set_config` in functions. `who.staff(headers)` gives `granted`; no function of this piece reads it.
+- Files belong to a store OR a person. My purposes are `application-document` and `application-picture`, both personal. I set the gate in my own migration: the applicant, and staff with the review right, nobody else. On approval call `souqak.hand_over_files(ids, store_id, 'store-picture', parent)` in the same transaction, null means done. The documents stay with the application. Until piece 7 is in the base the check stays a parameter and files are refused as `not_supported`.
+- Support and disputes keep their own messages. Piece 8 has no subject for them.
+- Listing review (OPS-002): piece 4 owns `staff.listing.review`, `staff.listing.manage`, `souqak.waiting_listings(after_id, most)`, `souqak.decide_listing(product_id, revision, approve, reason)` and `souqak.set_listing_review(is_on)`. I own the staff routes. I asked piece 4 for the answer `own` for a member of the product's store, and for the same outcomes as mine.
 
-## Design (mine, not yet reviewed)
-**Tables**, in a private schema `service_private`, row rules on, no grants. Only functions reach them.
-- `applications`: person, kind, status, revision, one JSON object per step, the link as a real column, the store it became.
-- `application_documents`: file id, name, bytes.
+## Design of support and disputes (mine, not yet reviewed)
+Add to `service_private`, and allow `case` in the check on `history.about`:
 - `cases`: one table for support and disputes. Customer, store, order id, topic, status, outcome, assignee, revision.
 - `case_messages` (side, author, key, words, file ids) and `case_closings`, which only grows, so earlier decisions stay.
-- `history`: subject, actor, action, time. Also for staff rights: who gave or withdrew what. It names the changed step, never the private values.
 
-**Permissions**
-- Shopper: `shopper.application.own`, `shopper.support.own`, `shopper.dispute.own`.
-- Business: `business.setup.read`, `business.support.read`, `business.support.write`, `business.dispute.read`, `business.dispute.write`.
-- Staff: `staff.application.read` and `.review`, `staff.support.read`, `.answer` and `.assign`, `staff.dispute.read`, `.decide` and `.assign`, `staff.rights.manage`.
+Permissions, also in `lib/membership.ts`:
+- Shopper: `shopper.support.own`, `shopper.dispute.own`.
+- Business: `business.support.read`, `business.support.write`, `business.dispute.read`, `business.dispute.write`.
+- Staff: `staff.support.read`, `.answer` and `.assign`, `staff.dispute.read`, `.decide` and `.assign`.
 
-**Staff rights**: functions that give and withdraw them, for every staff name and not only those of this piece.
-- Ordered by the Backend Vice Head: nobody changes their own rights, and the last active person who may give rights cannot be removed. That covers withdrawing the right and switching the person off, also when two people do it at the same moment, so lock before counting.
-- From `docs/CODE-APPROVAL.md`: nobody gives a right they do not hold.
-- A business member never gets a staff right through a store.
-
-**Application rules**
-- Status: `draft`, `submitted`, `more`, `approved`, `refused`. The person edits only in `draft` and `more`.
-- One open application per person, by a partial unique index. Starting twice returns the same one. The kind can change until it is sent.
-- Every change carries the revision. An old one gets `stale`. The same person repeating the same step on the same revision gets the first answer again.
-- A link is reserved when the application is sent. A link already used gives `taken` on that field and creates nothing.
-- The staff list shows business name, kind, status and age, no personal data. Opening an application or a document writes a line before the data is returned.
-- Staff cannot decide on their own application, nor on a case where they are the customer or a member of the store.
-- The new owner gets every business permission whose first word is the kind or `business`, plus the older rights above.
-
-**Setup progress**: details, documents, products (one published), shipping. A step without data is `unknown` and never counts as done.
-
-**Case rules**
+Rules:
+- Topics of W046 and W051: shipping, orders, account, technical, returns, payment. Reply promised within 24 hours.
 - Opening and each message take a key. Support has one party, a dispute has the customer and the store.
 - Staff take an unassigned case. Only the assignee reads, answers and closes it. Reassigning needs a reason and ends the earlier person's access.
 - A dispute ends for the `customer`, the `business` or `shared`. Someone with `staff.dispute.assign` can reopen it with a reason.
+- Staff cannot decide a case where they are the customer or a member of the store.
+- The customer and store of an order come from piece 5 as a check function. Without it no dispute can be opened.
 
-## Taken as parameters until the other piece is ready
-| Needs | From | How |
-|---|---|---|
-| The file exists, belongs to the person, type and size | Piece 7 | A check function. Later a link to the file table and the same check in the database |
-| The customer and store of an order | Piece 5 | A check function. Without it no dispute can be opened |
-| Store details | Piece 19 | The approved application is the first content of the store profile |
-| Shipping is set up | Piece 11 | A check function for setup progress |
+## Checked
+Last run on 23 December, with `backend/base` 88a5486c merged in:
 
-## Tests to write
-Good path; another person, store and a member without the permission; a business permission gives no staff right; double click on start, send, approve and message; edit conflict; approval with a taken link leaves no store, membership, team or line; every staff look has its line; the former assignee is refused; nobody changes their own staff rights or gives one they lack; the last rights manager stays; wrong input per field; routes closed without a database. Break one check on purpose and see its test fail.
+| What | Result |
+|---|---|
+| Embedded database: `tests/applications.mjs`, `tests/permissions.mjs`, `tests/product-management.mjs` | 37 passed, 0 failed |
+| Unit tests: `tests/applications.test.ts`, `tests/membership.test.ts`, `tests/products.test.ts` | 28 passed, 0 failed |
+| Type check | Clean |
+
+## Not tested
+- Two people at the same moment. The embedded database has one connection, so locks were read, not run.
+- The routes with a real session, and any screen.
 
 ## To report
-- **Conflict:** `tests/product-management.mjs` fails when any migration contains `INSERT INTO souqak.memberships`. Approval must do exactly that, inside a function. The test belongs to piece 4 and must not be dodged by formatting. Suggestion: check that the table is empty after the migrations.
-- **OPS-002, listing review, is not planned here.** The task does not name it, and products publish at once today. Saad must decide whether a listing needs approval first.
-- The database owner adds the first staff person, because the table starts empty. There is no screen for staff rights.
-- Settings for Saad: one open application at a time, the same steps for all four kinds, the activity and country lists, 5 GB and 3.1 MB.
-
-## Not certain
-- Other pieces may name business permissions without the kind as first word. A new owner would then not get them.
-- Whether store details and a logo are required. No screen says so. Plan: name, link and description required, pictures optional.
+- `db/pilot/migrations.json` needs the line for this migration (`pin-migrations.mjs`).
+- The brief says staff belong to no store. The database does not enforce it. It only blocks deciding on one's own application.
+- The database owner enters the first staff person. A staff name that a later piece adds must be entered for one person in the same way, because nobody can give a right they do not hold.
+- Not seen anywhere: who copies an accepted team member from `team_private.state` to `souqak.memberships`. Approval writes both, the team code writes only the first.
+- Pieces that can join: 13 (tell the person about a decision), 19 (the approved application is the first content of the store profile, and `service_private.link_used` must know other links), 11 (shipping is set up).
+- Settings for Saad: one open application at a time, the same steps for all four kinds, documents optional when sending, at most 100 documents, the activity and country lists, 5 GB and 3.1 MB.
