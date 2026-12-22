@@ -276,8 +276,14 @@
     try { await work(); } catch (fault) { setTimeout(() => { throw fault; }, 0); }
   };
 
+  /* The gallery's own titles are for reviewers; the demo shows the screen's name in the browser tab. */
+  const name = () => {
+    const item = frames[current];
+    if (item) document.title = `${t(item.titleAr, item.title)} | ${t("سوقك", "Souqak")}`;
+  };
   const visit = (frame) => {
     current = frame;
+    name();
     document.documentElement.dataset.demoFrame = frame;
     const seen = new Set(read().seen);
     save({ seen: [...seen.add(frame)] });
@@ -352,6 +358,7 @@
             if (shown() === lang) return;
             lang = shown();
             words();
+            name();
             unlock();
             clear(button);
           }, 0)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
