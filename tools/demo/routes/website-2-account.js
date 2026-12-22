@@ -244,7 +244,12 @@
   /* ---------- Basket, money and orders, shared by every frame below ---------- */
   const SHIPPING = { sameday: 1299, express: 599, standard: 0, pickup: 0 };
   const usd = new Intl.NumberFormat(demo.lang, { style: "currency", currency: "USD", currencyDisplay: "code" });
-  const money = (cents) => usd.format((cents || 0) / 100);
+  /* In Arabic a minus turns the whole amount round, so the number and its minus are kept together. */
+  const money = (cents) => {
+    const text = usd.format(Math.abs(cents || 0) / 100);
+    if (!(cents < 0)) return text;
+    return demo.lang === "ar" ? text.replace(/[\d.,]+/, (number) => `\u2066-${number}\u2069`) : `-${text}`;
+  };
   const word = (value) => (typeof value === "string" ? value : Array.isArray(value) ? value[demo.lang === "ar" ? 0 : 1] ?? "" : value?.[demo.lang] ?? value?.en ?? value?.ar ?? "");
   const nameOf = (item) => word(item.name) || word({ ar: item.nameAr, en: item.nameEn });
   const cents = (price) => Math.round((typeof price === "number" ? price : Number(String(price?.amount ?? price ?? "").replace(/[^\d.]/g, ""))) * 100) || 0;
@@ -298,6 +303,17 @@
     $$(selector).forEach((note) => (note.style.display = "none"));
   }
 
+  /* What a drawn page needs on top of its own style to look as designed. */
+  const dress = (css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  };
+  /* The pages write a card number for right to left. In English the hidden digits come first. */
+  const cardNumber = (number) => {
+    if (demo.lang === "en" && number) number.append(number.firstElementChild);
+  };
+
   /* ---------- Product pictures, shared by the basket and the orders ---------- */
   /* The picture map goes by place on the page, which a changed basket or a new order does not fit. So the pictures
      asked for here come first in the map of this frame. */
@@ -321,12 +337,14 @@
   const KINDS = [
     [/macbook|laptop/i, LAPTOP],
     [/watch/i, WATCH],
-    [/earphones|airpods/i, ["p008", "auto 53%", "سماعات أذن", "Earphones"]],
     [/headphones/i, HEADPHONES],
+    [/headset/i, ["p112@W046", "auto 60%", "سماعة رأس بميكروفون", "Headset with microphone"]],
+    [/earphones|airpods/i, ["p008", "auto 53%", "سماعات أذن", "Earphones"]],
     [/controller/i, CONTROLLER],
     [/mouse/i, MOUSE],
     [/charger/i, ["p098", "cover", "شاحن", "Charger"]],
-    [/phone/i, ["p120", "auto 62%", "هاتف", "Phone"]],
+    [/iphone 16/i, ["p056", "auto 62%", "هاتف", "Phone"]],
+    [/phone/i,["p120", "auto 62%", "هاتف", "Phone"]],
     [/ipad|tablet/i, ["p072", "auto 62%", "جهاز لوحي", "Tablet"]],
     [/\btv\b/i, ["p085", "66% auto", "شاشة", "Screen"]],
     [/bag/i, ["p044@W011", "auto 58%", "حقيبة يد", "Handbag"]],
@@ -436,6 +454,8 @@
   const basketPage = () => {
     drawnRows().forEach((line, i) => picture(line.querySelector(".shot"), DRAWN_PICTURES[DRAWN[i].id], TILE));
     $$(".store-head .store-logo").forEach((mark, i) => picture(mark, DRAWN_MARKS[i]));
+    /* Minus, number, plus from left to right in both languages. */
+    dress('[dir="ltr"] .stepper { flex-direction: row-reverse; }');
     set($(".ship-text p"), word(shipTo()?.name));
     set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
     paintPrices();
@@ -869,6 +889,8 @@
     set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء ولا يُدفع أي مال.", "Sample data. Nothing is sent and no money is taken."));
     badge();
     arabicApplied();
+    cardNumber($(".number-input"));
+    dress('[dir="ltr"] .field .number-input { justify-content: flex-start; }');
     $("#code").addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       /* Else the same key press also lands on the "Code applied" button, which takes the focus and removes the code. */
@@ -1023,11 +1045,14 @@
     say($(".pf-actions"), missing ? t("الاسم الكامل مطلوب.", "The full name is needed.") : t("حُفظ التعديل في هذا العرض فقط.", "Saved in this demo only."), missing);
     return false;
   };
-  const AVATARS = [["SC", "#dfccec", "الأحرف الأولى", "Initials"], ["●", "#d5e3f7", "دائرة", "Circle"], ["■", "#d8ead9", "مربع", "Square"], ["▲", "#f3e2c7", "مثلث", "Triangle"]];
+  /* The first is the same photo as in the header. */
+  const AVATARS = [["", "", "الصورة", "Photo"], ["●", "#d5e3f7", "دائرة", "Circle"], ["■", "#d8ead9", "مربع", "Square"], ["▲", "#f3e2c7", "مثلث", "Triangle"]];
   const paintAvatar = () => {
     const [mark, colour] = AVATARS[demo.read().avatar || 0];
     const avatar = $(".avatar");
+    avatar.getAttributeNames().filter((name) => name === "style" || name.startsWith("data-")).forEach((name) => avatar.removeAttribute(name));
     avatar.textContent = mark;
+    if (!mark) return picture(avatar, ["p001", "cover", "صورة الحساب", "Profile photo"]);
     Object.assign(avatar.style, { background: colour, color: "#161524", display: "grid", placeItems: "center", fontSize: "32px" });
   };
   const changePhoto = (button) => {
@@ -1102,9 +1127,7 @@
       first.textContent = t("إلغاء الطلب", "Cancel order");
       list.prepend(row);
     }
-    /* W047 opened directly calls its pending sample DEMO-D01; here that is the first pending row. */
-    const gonenow = cancelled().map((key) => (key === "DEMO-D01" ? "order-0" : key));
-    $$(".orders article").filter((article) => gonenow.includes(article.getAttribute("aria-labelledby"))).forEach(markCancelled);
+    $$(".orders article").filter((article) => cancelled().includes(article.getAttribute("aria-labelledby"))).forEach(markCancelled);
     set($(".acc-count bdi"), String(list.children.length));
     $$(".orders button.review").filter((button) => (demo.read().reviews || {})[button.closest("article").getAttribute("aria-labelledby")]).forEach((button) => (button.textContent = t("عرض التقييم", "Your review")));
     const tab = $(".tabs a[aria-current=page]");
@@ -1113,8 +1136,7 @@
   const openOrder = (button) => {
     const article = button.closest("article");
     const chip = article.querySelector(".chip");
-    const after = (text) => text.slice(text.indexOf(":") + 1).trim();
-    demo.save({ openOrder: { number: article.getAttribute("aria-labelledby"), code: article.querySelector("h2").textContent.split("#").pop().trim(), state: STAGES.find((name) => chip.classList.contains(name)) || "cancelled", product: article.querySelector(".item-name").textContent.trim(), merchant: article.querySelector(".shop").textContent.trim(), total: after(article.querySelector(".item-total").textContent) } });
+    demo.save({ openOrder: { number: article.getAttribute("aria-labelledby"), state: STAGES.find((name) => chip.classList.contains(name)) || "cancelled" } });
   };
   const cancelInList = (button) => {
     const article = button.closest("article");
@@ -1129,32 +1151,95 @@
     set($(".cancel-note"), t("أُلغي هذا الطلب التجريبي.", "This sample order was cancelled."));
     $$(".stacked button").find((button) => /Cancel order|إلغاء الطلب/.test(button.textContent))?.remove();
   };
-  const orderPage = () => {
-    set($("#scope"), t("طلب تجريبي. لا يُرسل أي شيء.", "Sample order. Nothing is sent."));
+  /* The four orders that the list draws share one number, one total and one address. The picture of each row is among its
+     goods. Every set of goods costs 1,768.97, and 20% off that gives the 1,415.18 of the list. */
+  const goods = (ar, en, price, ...tags) => ({ name: [ar, en], price, qty: 1, tags });
+  const BLACK = ["أسود", "Black"];
+  const AIR = goods("ماك بوك إير 13 بوصة من آبل بشريحة M4، ذاكرة 16 جيجابايت", "Apple MacBook Air 13-inch with M4 chip, 16 GB memory", 849.99, ["فضي", "Silver"], ["256 جيجابايت", "256 GB"]);
+  const IPHONE = goods("هاتف آيفون 16 من آبل", "Apple iPhone 16", 799, ["أزرق", "Blue"], ["128 جيجابايت", "128 GB"]);
+  const LISTED = {
+    pending: [AIR, goods("ساعة آبل سيريس 10 مع حزام رياضي", "Apple Watch Series 10 with sport loop", 399.99, ["ذهبي وردي", "Rose gold"], ["46 مم", "46 mm"]), goods("سماعات رأس إيربودز ماكس من آبل", "Apple AirPods Max headphones", 518.99, BLACK)],
+    packing: [AIR, IPHONE, goods("سماعات أذن إيربودز من آبل", "Apple AirPods earphones", 119.98, ["أبيض", "White"])],
+    shipped: [AIR, goods("سماعة ألعاب لاسلكية بميكروفون", "Wireless gaming headset with microphone", 119.98, BLACK), IPHONE],
+    completed: [AIR, goods("فأرة لوجيتك MX Master 3 اللاسلكية", "Logitech MX Master 3 wireless mouse", 119.98, BLACK), IPHONE],
+  };
+  const LISTED_SUMS = { subtotal: 186424, saving: 9527, discount: 35379, total: 141518 };
+  /* W047 shows an order until it ships, W048 from then on. Opened without such an order, each shows its row of the list. */
+  const SHOWS = { W047: ["pending", "packing", "cancelled"], W048: ["shipped", "completed"] };
+  const opened = () => {
     const open = demo.read().openOrder;
-    if (!open) {
-      if (demo.frame === "W047" && cancelled().some((key) => key === "DEMO-D01" || key === "order-0")) showCancelled();
-      return;
-    }
+    if (open && SHOWS[demo.frame].includes(open.state)) return open;
+    return demo.frame === "W047" ? { number: "order-0", state: "pending" } : { number: "order-3", state: "shipped" };
+  };
+  /* The gallery draws the body of these two pages plainly. This gives it the design's tiles, tags and buttons. */
+  const ORDER_STYLE = `
+    .primary .item { min-height: 0; gap: 16px; padding-block: 8px; border: 0; }
+    .item > .parcel { flex: 0 0 124px; height: 124px; }
+    .item > div { display: grid; gap: 8px; min-width: 0; }
+    .item .price { color: var(--accent); font-weight: 700; }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; font-size: .8125rem; }
+    .tags span, .pill { padding: 2px 12px; border: 1px solid var(--line); border-radius: 999px; }
+    .merchant { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .merchant .mark { width: 24px; height: 24px; }
+    .merchant svg { color: #12813f; }
+    .identity .pill { flex: none; margin-inline-start: auto; border: 0; background: #ecebfd; color: #3f37a9; font-size: .8125rem; }
+    .good dd { color: #12813f; }
+    .rows .total dd { color: var(--accent); }
+    .stacked button, .shipment button, .driver button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-color: transparent; background: var(--subtle); color: #1f242e; font-weight: 700; cursor: pointer; }
+    .stacked .chat { background: var(--accent); color: #fff; }
+    .stacked .cancel { background: #fef1ef; color: #b3261e; }
+    .shipment { border-color: #8fe0ab; background: linear-gradient(#def7e6, #fff 70%); }
+    .shipment button { background: #0c0a20; color: #fff; }
+    .driver .parcel { border-radius: 50%; }
+    @media (max-width: 700px) { .item > .parcel { flex-basis: 88px; height: 88px; } }`;
+  const drawing = (paths, size, view = 20) => {
+    const holder = make("span");
+    holder.innerHTML = `<svg viewBox="0 0 ${view} ${view}" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+    return holder.firstElementChild;
+  };
+  const SEAL = '<path fill="currentColor" stroke="none" d="M10 1.2 12.4 2.8l2.8.1 1 2.7 2.2 1.7L17.6 10l.8 2.7-2.2 1.7-1 2.7-2.8.1L10 18.8l-2.4-1.6-2.8-.1-1-2.7-2.2-1.7.8-2.7-.8-2.7 2.2-1.7 1-2.7 2.8-.1z"/><path stroke="#fff" stroke-width="2" d="m6.8 10.2 2.3 2.3 4.2-4.6"/>';
+  const BUBBLE = '<path d="M10 2.5a7.5 7.5 0 0 0-6.5 11.2l-.9 3.7 3.7-.9A7.5 7.5 0 1 0 10 2.5Z"/><path stroke-width="2" d="M6.8 10h.01M10 10h.01M13.2 10h.01"/>';
+  const HANDSET = '<path d="M6.3 2.8H4A1.4 1.4 0 0 0 2.6 4.3c.5 6.9 6.2 12.6 13.1 13.1a1.4 1.4 0 0 0 1.5-1.4v-2.3l-3.6-1.4-1.6 1.6a11.6 11.6 0 0 1-5.7-5.7l1.6-1.6z"/>';
+  /* A title with quiet lines under it, beside a drawn mark. The last line, a phone number, reads left to right. */
+  const lines = (title, text, phone) => {
+    const box = make("div");
+    make("strong", title, box);
+    if (text) make("p", text, box, "muted");
+    if (phone) make("bdi", phone, make("p", "", box, "muted")).dir = "ltr";
+    return box;
+  };
+  const stageAt = (stage) => {
+    $$(".progress li").forEach((li, index) => (index === stage ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current")));
+    set($(".metadata dd"), $$(".progress li")[stage].textContent);
+  };
+  const orderPage = () => {
+    dress(ORDER_STYLE);
+    set($("#scope"), t("طلب تجريبي. لا يُرسل أي شيء.", "Sample order. Nothing is sent."));
+    const open = opened();
     const order = (demo.read().orders || []).find((entry) => entry.id === open.number);
-    const items = order
-      ? order.items.map((item) => ({ name: nameOf(item), qty: item.qty, amount: money(cents(item.price) * item.qty) }))
-      : [{ name: open.product, qty: 1, amount: open.total }];
+    const items = order?.items ?? LISTED[open.state] ?? LISTED.pending;
     const list = $(".items");
-    const template = list.firstElementChild.cloneNode(true);
-    list.replaceChildren();
-    for (const item of items) {
+    const template = list.firstElementChild;
+    list.replaceChildren(...items.map((item) => {
       const line = template.cloneNode(true);
-      set(line.querySelector("strong"), item.name);
-      line.querySelector("p.muted")?.remove();
-      const detail = line.querySelector("p");
-      detail.textContent = `${t("الكمية", "Quantity")} ${item.qty} · `;
-      make("bdi", item.amount, detail);
-      list.append(line);
-    }
-    const count = items.reduce((sum, item) => sum + item.qty, 0);
+      const [tags, price] = $$("p", line);
+      set(line.querySelector("strong"), nameOf(item));
+      price.className = "price";
+      price.replaceChildren(make("bdi", `${item.qty || 1} × ${money(cents(item.price))}`));
+      tags.className = "tags";
+      tags.replaceChildren(...(item.tags || []).map((tag) => make("span", word(tag))));
+      line.querySelector("div").prepend(tags);
+      if (!item.tags) tags.remove();
+      picture(line.querySelector(".parcel"), pictureOf(item), TILE);
+      return line;
+    }));
+    const count = items.reduce((sum, item) => sum + (item.qty || 1), 0);
     set($("#items-heading"), t(`عناصر الطلب (${count})`, `Order items (${count})`));
-    set($("#items-heading + .merchant"), order ? t("سوقك", "Souqak") : open.merchant);
+    const mark = make("span", "", null, "mark");
+    $("#items-heading + .merchant").replaceChildren(mark, make("span", order ? t("سوقك", "Souqak") : t("متجر أبل الرسمي", "Official Apple Store")), drawing(SEAL, 14));
+    if (order) picture(mark, SOUQAK, RIGHT);
+    else picture(mark, ["w046-apple", "contain", "شعار أبل", "Apple logo"]);
+
     const rows = $("#summary-heading + dl");
     rows.replaceChildren();
     const row = (label, value, className) => {
@@ -1162,35 +1247,55 @@
       make("dt", label, line);
       make("bdi", value, make("dd", "", line));
     };
-    row(t(`المجموع الفرعي (${count})`, `Subtotal (${count})`), order ? money(order.subtotal) : open.total);
-    if (order?.discount) row(t("الخصم", "Discount"), money(-order.discount));
-    row(t("الشحن", "Shipping"), freeOr(order?.fee || 0));
-    row(t("الإجمالي", "Total"), order ? money(order.total) : open.total, "total");
-    set($("#about-heading + .identity bdi"), `#${open.code || open.number}`);
-    if (order) {
-      set($("#address-heading + .identity strong"), order.shipping === "pickup" ? t("استلام من المتجر", "Store pickup") : word(order.address?.name));
-      set($("#address-heading + .identity p"), order.shipping === "pickup" ? order.pickup : word(order.address?.line));
+    const sums = order ?? LISTED_SUMS;
+    row(t(`المجموع الفرعي (${itemsWord(count)})`, `Subtotal (${itemsWord(count)})`), money(sums.subtotal));
+    if (sums.saving) row(t("التوفير", "Savings"), money(-sums.saving), "good");
+    row(t("الشحن", "Shipping"), freeOr(sums.fee), "good");
+    if (sums.discount) row(order ? t("الخصم", "Discount") : t("خصم 20%", "20% discount"), money(-sums.discount));
+    row(t("الإجمالي", "Total"), money(sums.total), "total");
+
+    set($("#about-heading + .identity bdi"), `#${order ? order.id : "ORD-27102025HS"}`);
+    if (!order) {
+      set($("#about-heading + .identity .muted"), t("موعد الوصول المتوقع يوم السبت، 30 أكتوبر 2025", "Expected arrival: Saturday, 30 October 2025"));
+      set($$(".metadata dd")[1], t("20 أكتوبر 2025، 8:10 صباحًا", "20 October 2025, 8:10 am"));
     }
-    const stage = Math.max(0, STAGES.indexOf(open.state));
-    $$(".progress li").forEach((li, index) => (index === stage ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current")));
-    set($(".metadata dd"), $$(".progress li")[stage]?.textContent ?? "");
-    if (demo.frame === "W047") {
-      if (open.state === "cancelled" || cancelled().includes(open.number)) showCancelled();
-      else if (open.state !== "pending") {
-        $$(".stacked button").find((button) => /Cancel order|إلغاء الطلب/.test(button.textContent))?.remove();
-        gone(".cancel-note");
-      }
+    const paid = $("#payment-heading + .identity");
+    paid.querySelector("p").replaceWith(lines(t("بطاقة ائتمان", "Credit card"), `${t("متسوق سوقك", "Souqak shopper")} •••• 9980`));
+    make("span", t("ماستركارد", "Mastercard"), paid, "pill");
+    $("#address-heading + .identity > div").replaceWith(
+      !order ? lines(t("متسوق سوقك", "Souqak shopper"), t("جنوب جاكرتا، كيبوياران بارو، إندونيسيا", "South Jakarta, Kebayoran Baru, Indonesia"), "(+62) 812-0000-0000")
+        : order.shipping === "pickup" ? lines(t("استلام من المتجر", "Store pickup"), order.pickup)
+          : lines(word(order.address?.name), word(order.address?.line), order.address?.phone));
+
+    const [chatButton, cancelButton] = $$(".stacked button");
+    chatButton.classList.add("chat");
+    chatButton.prepend(drawing(BUBBLE, 20));
+    cancelButton?.classList.add("cancel");
+    stageAt(Math.max(0, STAGES.indexOf(open.state)));
+    if (demo.frame === "W048") {
+      const driver = $(".driver .identity p");
+      driver.replaceWith(lines(driver.textContent, "", "(+62) 821-0000-0000"));
+      $$(".driver button").forEach((button, i) => button.prepend(drawing(i ? HANDSET : BUBBLE, 20)));
+      if (open.state === "completed") delivered(t("تم تسليم طلبك.", "Your order was delivered."), t("وصلت كل العناصر.", "All the items have arrived."));
+    } else if (open.state === "cancelled" || cancelled().includes(open.number)) showCancelled();
+    else if (open.state !== "pending") {
+      cancelButton?.remove();
+      gone(".cancel-note");
     }
   };
   const cancelOrder = () => {
-    demo.save({ cancelled: [...cancelled(), demo.read().openOrder?.number || "DEMO-D01"] });
+    demo.save({ cancelled: [...cancelled(), opened().number] });
     showCancelled();
     return false;
   };
-  const received = (button) => {
-    set($("#shipment-heading"), t("أكدت استلام الطلب.", "You confirmed receipt."));
-    set($("#shipment-heading + p"), t("طلب تجريبي: لم يُرسل شيء.", "Sample order: nothing was sent."));
-    button.closest(".actions").remove();
+  const delivered = (title, text) => {
+    set($("#shipment-heading"), title);
+    set($("#shipment-heading + p"), text);
+    $(".shipment .actions").remove();
+    stageAt(STAGES.length - 1);
+  };
+  const received = () => {
+    delivered(t("أكدت استلام الطلب.", "You confirmed receipt."), t("طلب تجريبي: لم يُرسل شيء.", "Sample order: nothing was sent."));
     return false;
   };
   const chat = (who, title) => (button) => {
@@ -1317,6 +1422,17 @@
     accountShell();
     gone("[id^=why-]");
     set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
+    /* The flowers and the shine of the design's cards. */
+    dress(`
+      .card-face { isolation: isolate; overflow: hidden; background-image: linear-gradient(115deg, #ffffff30, #ffffff08 45%, transparent 70%); }
+      .card-face > .flowers { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; color: #fff; opacity: .13; mask-image: linear-gradient(transparent 20%, #000 60%); }`);
+    for (const face of $$(".card-face")) {
+      const flowers = drawing('<defs><pattern id="flowers" width="36" height="36" patternUnits="userSpaceOnUse"><circle cx="18" cy="10" r="8"/><circle cx="18" cy="26" r="8"/><circle cx="10" cy="18" r="8"/><circle cx="26" cy="18" r="8"/></pattern></defs><rect width="100%" height="100%" fill="url(#flowers)" stroke="none"/>', 100);
+      flowers.removeAttribute("viewBox");
+      flowers.classList.add("flowers");
+      face.prepend(flowers);
+      cardNumber(face.querySelector(".number"));
+    }
     cardTemplate = $("li.pay-card").cloneNode(true);
     cardTemplate.querySelector(".why")?.remove();
     linkedTemplate = $("button.manage").parentElement.cloneNode(true);
