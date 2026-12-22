@@ -7,7 +7,7 @@ One demo made of all 140 review screens. Sample data only: no requests, no accou
 - `routes/<slice>.js` says what each control does. One owner per file.
 - `walk.mjs` clicks every rule in a real browser.
 
-`public/demo-app` is built, never committed. Start at `/demo-app/index.html` (Arabic) or `/demo-app/en.html`.
+`public/demo-app` is built, never committed; `npm run build` builds it before Next does. Start at `/demo-app/index.html` (Arabic) or `/demo-app/en.html`.
 
 ## Build and test
 
@@ -15,6 +15,8 @@ One demo made of all 140 review screens. Sample data only: no requests, no accou
 node tools/demo/build.mjs <your folder>/demo-app
 PW_ROOT=<folder with playwright> node tools/demo/walk.mjs <your folder> --area=Vendor --lang=ar,en --width=1440,390 --lanes=3
 ```
+
+`check.mjs` checks the base itself (the guide button, language, frame-less links and more): `PW_ROOT=<folder with playwright> node tools/demo/check.mjs <your folder>`.
 
 `--frame=W001,W002` tests only those frames: use it while you work. `--area` takes Website, Vendor, Supplier, Factory, Investor. `--inventory=file.json` also writes every visible control of every frame.
 
@@ -45,7 +47,10 @@ SouqakDemo.routes({
 | `see` | For `walk.mjs`: a selector that must become visible, for changes inside a page. |
 | `setup` | For `walk.mjs`: selectors or functions to run first, such as opening a menu. |
 | `widths` | For `walk.mjs`: `[min, max]` window width where the control exists. |
+| `lang` | For `walk.mjs`: `"other"` when the control changes the language. |
 | `when` | The rule only counts when `when(demo)` is true. |
 | `open` | Clicks that show a frame's own state when it is opened directly. |
+
+If two files set `enter` or `open` for the same frame, both run, in file name order.
 
 The first matching rule wins, in file name order and then line order. A control with a rule loses its "unavailable" state and its reason. A control without a rule stays honestly unavailable.

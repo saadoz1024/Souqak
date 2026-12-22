@@ -11,6 +11,8 @@ COPY app ./app
 COPY components ./components
 COPY lib ./lib
 COPY public ./public
+# Only this stage needs it: npm run build turns public/review-gallery into public/demo-app.
+COPY tools/demo ./tools/demo
 RUN npm run build && rm -rf .next/cache
 
 FROM base AS runtime

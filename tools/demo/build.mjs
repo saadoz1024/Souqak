@@ -17,6 +17,8 @@ const special = {
   V022: "view=categories", V023: "view=attributes", V024: "view=brands", V025: "view=tags",
   V033: "v033-v034/index.html?lang=", V034: "frame=detail",
   W043: "w043-w044/index.html?lang=", W044: "view=receipt",
+  // The gallery is giving these two their own address; until then they share one.
+  W040: "view=address", W042: "view=promo",
   W046: "-all.html", W047: "-detail.html", W048: "-completed.html",
 };
 const frames = {};
@@ -26,7 +28,10 @@ for (const screen of manifest.screens) {
     const entry = { area: screen.area, title: screen.title, titleAr: screen.titleAr };
     for (const lang of ["ar", "en"]) {
       const pages = screen.pages.filter((page) => page.lang === lang);
-      const page = pages.find((item) => item.href.includes(key)) ?? pages[0];
+      // A frame without its own address takes the shared one, never another frame's.
+      const others = screen.frames.filter((other) => other !== frame && special[other]).map((other) => special[other]);
+      const page = pages.find((item) => item.href.includes(key))
+        ?? pages.find((item) => !others.some((other) => item.href.includes(other))) ?? pages[0];
       if (page) entry[lang] = page.href.replace("/review-gallery/", base);
     }
     entry.ar ??= entry.en;
