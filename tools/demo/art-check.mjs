@@ -16,6 +16,9 @@ const maps = {};
 for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json"))) {
   for (const [frame, entries] of Object.entries(JSON.parse(readFileSync(join(here, "art", name), "utf8")).frames)) (maps[frame] ??= []).push(...entries);
 }
+for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json"))) {
+  for (const frame of Object.keys(JSON.parse(readFileSync(join(here, "art", name), "utf8")).like ?? {})) maps[frame] ??= [];
+}
 const only = flag("frame", "").split(",").filter(Boolean);
 const frames = only.length ? only : Object.keys(maps).filter((frame) => /^[A-Z]\d+$/.test(frame)).sort();
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png" };

@@ -93,10 +93,15 @@ for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
 
 // The picture maps, and the pictures that the art folder has for them.
 const artFrames = {};
+const artLike = {};
 for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json")).sort()) {
   const map = JSON.parse(readFileSync(join(here, "art", name), "utf8"));
   for (const [frame, entries] of Object.entries(map.frames)) (artFrames[frame] ??= []).push(...entries);
+  Object.assign(artLike, map.like);
 }
+/* "like" lets a frame, such as a panel over a page, reuse that page's entries after its own. */
+const own = { ...artFrames };
+for (const [frame, others] of Object.entries(artLike)) artFrames[frame] = [...(own[frame] ?? []), ...[].concat(others).flatMap((other) => own[other] ?? [])];
 const wanted = [...new Set(Object.values(artFrames).flat().flatMap((entry) => [].concat(entry.art)).filter(Boolean))];
 const artFiles = artFolder ? wanted.filter((key) => existsSync(join(artFolder, `${key}.webp`))) : [];
 if (artFiles.length) {
