@@ -988,7 +988,7 @@
       "area": "Vendor",
       "title": "Create a new brand",
       "titleAr": "إنشاء علامة تجارية جديدة",
-      "pr": 0,
+      "pr": 173,
       "commit": "38045b65e0166677541e9ba464f07d8f173d4228",
       "pages": [
         {
@@ -1224,7 +1224,7 @@
       "area": "Vendor",
       "title": "Add shipping company: connection details",
       "titleAr": "إضافة شركة شحن: بيانات الربط",
-      "pr": 0,
+      "pr": 173,
       "commit": "38045b65e0166677541e9ba464f07d8f173d4228",
       "pages": [
         {
@@ -1272,7 +1272,7 @@
       "area": "Vendor",
       "title": "Shipping company connected",
       "titleAr": "تم ربط شركة الشحن",
-      "pr": 0,
+      "pr": 173,
       "commit": "38045b65e0166677541e9ba464f07d8f173d4228",
       "pages": [
         {
@@ -1638,7 +1638,7 @@
       "area": "Vendor",
       "title": "Delete product confirmation",
       "titleAr": "تأكيد حذف المنتج",
-      "pr": 0,
+      "pr": 173,
       "commit": "38045b65e0166677541e9ba464f07d8f173d4228",
       "pages": [
         {
@@ -2775,7 +2775,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "d8746e64eb31fd55c71df8808641bdf91073cb75bf84b08d26e539dd6004e5b5",
+    "en.html": "83aee8e2cfd208b444d5dbdd8fde604e423fa5ad18bcc18cc87fa3a5d7f79e0d",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2792,7 +2792,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "895a0f0b386c0f2a8d0726cdbc1317f9222f447a86a55874a773a0dc19377d24",
-    "index.html": "b01e4d70345bcae20e768fd067fb9e7bbc980c1b381669fb564c3c34666c923e",
+    "index.html": "e2297c6a2781c0620884f0e5dea65dd8f98e774e84b7925783d181b6933f820c",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
