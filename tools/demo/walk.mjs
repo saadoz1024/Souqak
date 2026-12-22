@@ -89,22 +89,29 @@ async function one({ width, lang, frame }) {
       const rule = all.rules[index];
       errors.length = 0;
       await openFrame(page, frame, lang);
-      const goal = await page.evaluate(async (at) => {
+      const prepare = ([at, bare]) => page.evaluate(async ([at, bare]) => {
         const demo = window.SouqakDemo;
         const rule = demo.rules[at];
         if (rule.widths && !(innerWidth >= rule.widths[0] && innerWidth <= rule.widths[1])) return { skip: true };
-        for (const step of rule.setup ?? []) {
+        for (const step of bare ? [] : rule.setup ?? []) {
           if (typeof step === "function") step(demo);
           else document.querySelector(step)?.click();
           await new Promise((done) => setTimeout(done, 120));
         }
+        if (rule.back && !bare && !demo.applies(rule)) return { closed: true };
         const seen = (element) => { const box = element.getBoundingClientRect(); return box.width > 1 && box.height > 1 && getComputedStyle(element).visibility !== "hidden"; };
         const element = demo.elements(rule).find(seen);
         document.querySelectorAll("[data-demo-target]").forEach((old) => old.removeAttribute("data-demo-target"));
         if (!element) return { missing: true };
         element.setAttribute("data-demo-target", "1");
         return { to: typeof rule.to === "function" ? rule.to(element, demo) : rule.to, see: rule.see, lang: rule.lang };
-      }, index);
+      }, [at, bare]);
+      let goal = await prepare([index, false]);
+      /* The set-up closed the very window that this control leaves, so the control is pressed with the window open. */
+      if (goal.closed) {
+        await openFrame(page, frame, lang);
+        goal = await prepare([index, true]);
+      }
       const record = { at, rule: rule.name, from: frame, to: goal.to ?? "" };
       if (goal.skip) continue;
       if (goal.missing) { results.push({ ...record, ok: false, why: "control not visible" }); continue; }

@@ -34,6 +34,7 @@ SouqakDemo.routes({
   ],
   open: { W002: ["#profile-button"] },
   enter: { W036: (demo) => {} },
+  behind: { W002: ["#account-panel", "W001"] },
 });
 ```
 
@@ -52,6 +53,7 @@ SouqakDemo.routes({
 | `lang` | For `walk.mjs`: `"other"` when the control changes the language. |
 | `when` | The rule only counts when `when(demo)` is true. |
 | `open` | Clicks that show a frame's own state when it is opened directly. |
+| `behind` | For a frame that is a window: the window's selector, and the frame that shows when the page closes it by itself, with Escape or a click beside it. Give a function when that frame needs its own set-up: `(demo) => demo.go("V056")`. |
 
 If two files set `enter` or `open` for the same frame, both run, in file name order.
 
