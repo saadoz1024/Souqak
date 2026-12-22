@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-OUG0c2y7BjCWql0oUpYuRhcKw8QVaAHfcNywDWDpBwU='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-kOHKePUDmaaQ6su/n2snS0dRdKc+iqJUYEepgGs557s='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
     <title>معاينة تأكيد الحظر (بيانات وهمية)</title>
@@ -1162,6 +1162,22 @@
         inline-size: auto;
         text-align: center;
         white-space: normal;
+      }
+
+      /* Beside the count and the buttons there is no room for the note here: it stands on its own row under them. */
+      @media (min-width: 1100px) and (max-width: 1439px) {
+        .bulk {
+          row-gap: 8px;
+          padding-block: 12px;
+        }
+
+        .bulk > .vf-note {
+          position: static;
+          order: 1;
+          flex: 1 0 100%;
+          width: auto;
+          margin: 0;
+        }
       }
 
       @media (max-width: 1439px) {
