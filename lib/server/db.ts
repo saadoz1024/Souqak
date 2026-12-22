@@ -14,7 +14,10 @@ export type Query = (sql: string, values?: unknown[]) => Promise<Result>;
 export type Options = Readonly<{ readOnly?: boolean; signal?: AbortSignal }>;
 
 export type Database = {
-  /** Commits when work resolves and rolls back when it throws. A null identity sees only public data. */
+  /**
+   * Commits when work resolves and rolls back when it throws. A null identity sees only public data.
+   * If the connection breaks during COMMIT the outcome is unknown: reload before trying a write again.
+   */
   transaction<T>(identity: Identity | null, work: (query: Query) => Promise<T>, options?: Options): Promise<T>;
   /** One statement in its own transaction. Resolves only after COMMIT. */
   query(identity: Identity | null, sql: string, values?: unknown[], options?: Options): Promise<Result>;
@@ -186,16 +189,19 @@ export function appDatabase(): Promise<Database | null> {
 }
 
 async function connect(connectionString: string) {
-  // Loaded only when configured. The wider type keeps this checkable before pg is installed.
-  const { default: pg } = await import("pg" as string);
+  // Loaded only when a connection is configured.
+  const { default: pg } = await import("pg");
   return createDatabase(new pg.Pool({
     connectionString,
     max: 10,
     connectionTimeoutMillis: 3_000,
     idleTimeoutMillis: 10_000,
+    keepAlive: true,
     statement_timeout: 5_000,
+    // A little longer, so the server's own answer normally arrives first.
+    query_timeout: 8_000,
     lock_timeout: 3_000,
     idle_in_transaction_session_timeout: 10_000,
-    options: "-c search_path=pg_catalog",
+    options: "-c search_path=pg_catalog,pg_temp",
   }));
 }
