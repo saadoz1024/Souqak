@@ -13,16 +13,37 @@ export type Actor = Readonly<{
 
 export type Product = {
   id: string;
+  /** For people, "#100001" on the screen. */
+  number: number;
   slug: string;
   status: "draft" | "published" | "archived";
   nameAr: string;
   nameEn: string;
   descriptionAr: string;
   descriptionEn: string;
+  category: string;
   priceMinor: number;
   originalPriceMinor: number;
   currency: "SAR";
   revision: string;
+};
+
+/** One row of the vendor's list. `stock` is null when nobody entered a number yet, and in every row
+ * when the person may not see stock. */
+export type ListedProduct = Omit<Product, "descriptionAr" | "descriptionEn"> & { stock: number | null };
+
+export type ProductList = {
+  /** Newest first. An archived product appears only when `status` asks for it. */
+  items: ListedProduct[];
+  /** How many products match the search and the choices. */
+  total: number;
+  page: number;
+  size: number;
+  /** The whole store, whatever was searched for. `all` leaves out archived products, and
+   * `outOfStock` is null when the person may not see stock. */
+  counts: { all: number; published: number; draft: number; archived: number; outOfStock: number | null };
+  /** The categories in use, for the choice on the screen. */
+  categories: string[];
 };
 
 export type FieldError = "required" | "invalid" | "too_long" | "below_price" | "not_supported";
@@ -55,6 +76,40 @@ function isRevision(value: unknown): value is string {
   return typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
 }
 
+// The public catalogue hides text with control characters, line breaks included.
+const unprintable = /[\p{Cc}\p{Cs}\uFFFD]/u;
+
+const oneOf = (...names: string[]) => (value: string): FieldError | null => names.includes(value) ? null : "invalid";
+const listFields: Readonly<Record<string, (value: string) => FieldError | null>> = {
+  search: value => unprintable.test(value) ? "invalid" : value.length > 200 ? "too_long" : null,
+  category: value => isId(value) ? null : "invalid",
+  status: oneOf("published", "draft", "archived"),
+  stock: oneOf("in", "out"),
+  page: value => /^[1-9][0-9]{0,5}$/.test(value) ? null : "invalid",
+  size: value => /^([1-9][0-9]?|100)$/.test(value) ? null : "invalid",
+};
+
+/** Takes the search part of an address as a page or a route has it. A form sends an empty field for
+ * "not chosen", and a name that is given twice arrives as a list, which no field accepts. */
+export function validateList(input: unknown):
+  { filter: Record<string, string> } | { errors: Record<string, FieldError> } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: { search: "invalid" } };
+  const errors: [string, FieldError][] = [];
+  const filter: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(input)) {
+    const value = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : raw;
+    if (!Object.hasOwn(listFields, key)) errors.push([key, "not_supported"]);
+    else if (value === undefined || value === "") continue;
+    else if (typeof value !== "string") errors.push([key, "invalid"]);
+    else {
+      const error = listFields[key](value);
+      if (error) errors.push([key, error]);
+      else filter[key] = value;
+    }
+  }
+  return errors.length ? { errors: Object.fromEntries(errors) } : { filter };
+}
+
 function isMinor(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
@@ -72,8 +127,7 @@ export function validateProduct(input: unknown):
     const raw = given.get(key);
     const value = typeof raw === "string" ? raw.trim() : raw;
     if (value === undefined || value === "") errors.push([key, "required"]);
-    // The public catalogue hides text with control characters, line breaks included.
-    else if (typeof value !== "string" || /[\p{Cc}\p{Cs}�]/u.test(value)) errors.push([key, "invalid"]);
+    else if (typeof value !== "string" || unprintable.test(value)) errors.push([key, "invalid"]);
     else if (value.length > limit) errors.push([key, "too_long"]);
     else fields[key] = value;
   }
@@ -128,6 +182,20 @@ export async function createProduct(actor: Actor, input: unknown): Promise<Resul
   return call(actor, "SELECT souqak.create_product($1,$2,$3::jsonb) AS answer",
     [actor.merchantId, `p-${randomUUID()}`, JSON.stringify(checked.fields)],
     answer => answer.product as Product);
+}
+
+/** One page of the store's products, for the vendor's list. `input` is the search part of an address:
+ * search, category, status, stock ("in" or "out"), page (from 1) and size (up to 100, else 10). */
+export async function listProducts(actor: Actor, input: unknown = {}): Promise<Result<ProductList>> {
+  const checked = validateList(input);
+  if ("errors" in checked) return invalid(checked.errors);
+  if (!may(actor, "vendor.catalog.read")) return refuse("denied");
+  const { search = null, category = null, status = null, stock = null, page = "1", size = "10" } =
+    checked.filter as Partial<Record<string, string>>;
+  return call(actor, "SELECT souqak.list_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
+    [search, category, status, stock, page, size],
+    ({ items, total, counts, categories }) =>
+      ({ items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
 
 export async function readProduct(actor: Actor, id: unknown):
@@ -196,6 +264,13 @@ async function readJson(request: Request): Promise<Record<string, unknown> | nul
   }
 }
 
+function searchPart(params: URLSearchParams) {
+  return Object.fromEntries([...new Set(params.keys())].map(key => {
+    const values = params.getAll(key);
+    return [key, values.length === 1 ? values[0] : values];
+  }));
+}
+
 /** `resolve` turns the request's trusted session into the person, their store and their database query.
  * Configure origin from the launcher. Never derive it from a request header. */
 export function createVendorProducts(resolve: (headers: Headers) => Actor | null | Promise<Actor | null>,
@@ -204,8 +279,7 @@ export function createVendorProducts(resolve: (headers: Headers) => Actor | null
   return async function vendorProducts(request: Request, store: string, id?: string): Promise<Response> {
     const failure = (status: number, extra?: Record<string, string>) =>
       new Response(null, { status, headers: { ...headers, ...extra } });
-    const allowed = id === undefined ? ["POST"] : ["GET", "POST"];
-    if (!allowed.includes(request.method)) return failure(405, { Allow: allowed.join(", ") });
+    if (!["GET", "POST"].includes(request.method)) return failure(405, { Allow: "GET, POST" });
     const write = request.method === "POST";
     const sent = request.headers.get("origin");
     if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403);
@@ -214,7 +288,10 @@ export function createVendorProducts(resolve: (headers: Headers) => Actor | null
       const actor = await resolve(request.headers);
       if (!actor) return failure(401);
       if (actor.merchantId !== store) return failure(403);
-      if (new URL(request.url).search) return failure(400);
+      const { search, searchParams } = new URL(request.url);
+      // Only the list has something to search for.
+      if (!write && id === undefined) return reply(await listProducts(actor, searchPart(searchParams)));
+      if (search) return failure(400);
       if (!write) return reply(await readProduct(actor, id));
       if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
         return failure(415);
