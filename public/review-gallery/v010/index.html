@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-5Kn5mclGLnhNzglM0PMpySCy7NgPGvlgQkCWAhjodbY='; script-src 'sha256-FL1gLFAxScEuoSsNvY0AslTtEQMkLH5BQ5T1EfNhFlQ='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-awJ4zciOZSm1/DH9Qwwv2hWpoPSpMCbi0tzajj4twz8='; script-src 'sha256-nck42YCoNNlp2cknOr9xYBTKm/Mt42vukgtqG173Lro='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الرئيسية</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -485,11 +485,13 @@ bdi { unicode-bidi: isolate; }
 .primary { background: #7444a4 !important; color: #fff !important; font-weight: 500; }
 .circle { display: flex; flex: none; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; }
 .c-purple { background: #f8f6fa; color: #7444a4; }
-.c-green { background: #f3fef6; color: #12803f; }
-.c-yellow { background: #fefce8; color: #8a6405; }
-.c-blue { background: #f0f9ff; color: #0b72b5; }
+.c-green { background: #f3fef6; color: #22c55e; }
+.c-yellow { background: #fefce8; color: #e0a800; }
+.c-blue { background: #f0f9ff; color: #0ea5e9; }
+.c-mint { background: #d3fcdf; color: #22c55e; }
+.c-gold { background: #f8f5fa; color: #e0a800; }
 .chip { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding-inline: 15px; border: 1px solid; border-radius: 16px; font-size: 12px; line-height: 16px; white-space: nowrap; }
-.s-new { color: #7444a4; background: #f8f6fa; border-color: #7444a4; }
+.s-new { color: #7444a4; background: #f8f6fa; border-color: #eee7f3; }
 .s-done { color: #067647; background: #ecfdf3; border-color: #abf0c6; }
 .s-busy { color: #b4470f; background: #fef6ee; border-color: #f9dbaf; }
 .s-off { color: #636978; background: #f9fafc; border-color: #e9ebf0; }
@@ -606,6 +608,12 @@ body { display: flex; flex-direction: column; min-height: 100vh; }
 
 [hidden] { display: none !important; }
 
+.stat .mark [fill-opacity] { fill-opacity: 1; }
+dialog.drawer section > h3 { padding-inline: 8px; }
+.dr-side, dialog .x { flex: none; }
+/* Working controls need an edge that can be seen (3:1). Unavailable ones keep the pale colours. */
+.search, .pick, .vf-content .mini[data-open] { border-color: #8a90a0; }
+
 :root { --menu-h: 965px; }
 .top { display: grid; grid-template-columns: minmax(0, 716fr) minmax(0, 370fr); align-items: start; gap: 20px; }
 .main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -658,14 +666,15 @@ body { display: flex; flex-direction: column; min-height: 100vh; }
 .bottom header { display: flex; align-items: center; gap: 12px; height: 59px; padding: 0 15px; }
 .bottom header h2 { flex: none; font-size: 16px; font-weight: 500; }
 .bottom header .vf-note { flex: 1; min-width: 0; text-align: center; line-height: 16px; }
-.vf-content .all { flex: none; min-height: 28px; margin-inline-end: 22px; border-radius: 6px; color: #7444a4; font-size: 12px; font-weight: 500; gap: 12px; }
-.notices .all { margin-inline-end: 0; margin-inline-start: auto; margin-inline-end: 22px; }
+.vf-content .all { flex: none; min-height: 28px; margin-inline-end: 17px; border-radius: 6px; color: #7444a4; font-size: 12px; font-weight: 500; gap: 4px; }
+.notices .all { margin-inline: auto 17px; }
 .latest .grid { margin-top: 0; }
 .latest .grid th, .latest .grid td { height: 52px; }
 .latest col.c1, .latest col.c2, .latest col.c3, .latest col.c4 { width: 21.6%; }
 .latest col.c5 { width: 13.6%; }
-.latest .grid td.acts, .latest .grid th:last-child { padding-inline: 8px 0; }
-.latest .grid td:nth-child(4) { text-align: center; padding-inline: 0; }
+.latest .grid td.acts, .latest .grid th:last-child { padding-inline: 0; text-align: center; }
+.latest .row-actions { justify-content: center; }
+.latest .grid td:nth-child(2) { white-space: nowrap; padding-inline: 16px 2px; }
 .latest .grid th:nth-child(4) { text-align: start; }
 .notices ul { display: flex; flex-direction: column; gap: 8px; padding: 16px 15px 0; }
 .notices li { display: flex; align-items: center; gap: 8px; height: 64px; padding: 0 11px; border: 1px solid #e9ebf0; border-radius: 12px; }
@@ -685,7 +694,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; }
   .vf-content .view { margin-top: 20px; }
 }
 @media (max-width: 1199px) {
-  .latest .grid td:nth-child(4) { padding-inline: 12px; }
+  .latest .grid td:nth-child(2) { padding-inline: 12px; }
   .latest .grid td.acts { padding-inline: 12px; }
   .vf-content .all { min-height: 44px; min-width: 44px; margin-inline-end: 0; }
   .notices .all { margin-inline: auto 0; }
@@ -1834,6 +1843,28 @@ const ICONS = {
 };
 const icon = (name, size = 20, cls = '') =>
   `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
+/* Own two-tone drawings: a pale body with solid details. */
+const line = (d, w = 2) => `<path fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`;
+const soft = (d) => `<path fill-opacity=".4" d="${d}"/>`;
+const dot = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const BAG = 'M4.500 8h15l-.9 11.200a3 3 0 0 1-3 2.800H8.400a3 3 0 0 1-3-2.800Z';
+const DUO = {
+  bag: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4'),
+  bagArrow: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4') + line('M17 12.500v8m-3-3 3 3 3-3', 2.2),
+  bagCheck: soft(BAG) + line('M8.500 11V7a3.500 3.500 0 0 1 7 0v4') + line('m12.500 17.500 2.800 2.800 5.700-5.800', 2.4),
+  truck: soft('M7.500 4.500h7A1.500 1.500 0 0 1 16 6v2h2.600a1.500 1.500 0 0 1 1.200.6l1.900 2.600a2 2 0 0 1 .3 1.100V17H7.500Z') + line('M2 7h7M2 10.500h5M3.500 14h3') + dot(10, 18, 2.4) + dot(18, 18, 2.4),
+  plus: '<circle cx="12" cy="12" r="10" fill-opacity=".4"/>' + line('M7.500 12h9M12 7.500v9'),
+  store: soft('M6 3h12a3 3 0 0 1 3 3v4H3V6a3 3 0 0 1 3-3Z') + line('M4 10v7.500A3.500 3.500 0 0 0 7.500 21h9a3.500 3.500 0 0 0 3.500-3.500V10M9 15q3 2.500 6 0', 1.8),
+  fileUp: soft('M8 2h8a4 4 0 0 1 4 4v9l-7 7H8a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Z') + '<path d="M13 22v-4a3 3 0 0 1 3-3h4Z"/>' + line('M9 13V5.500M6 8l3-3 3 3'),
+  moneyBag: soft('M9.500 7.500C5 10.500 3 13.500 3 16.500 3 20.500 6.500 22 12 22s9-1.500 9-5.500c0-3-2-6-6.500-9Z') + '<path d="M9 2h6l-1.500 4h-3Z"/>' + line('M14 12.500c-1-1-4-1-4 .8s4 1.200 4 3-3 1.800-4 .8M12 11v1m0 6v1', 1.5),
+  users: soft('M2 20c0-4 3-6 7-6s7 2 7 6Z') + dot(9, 8, 4) + soft('M16.500 14c3.500.3 5.500 2.300 5.500 6h-4c0-2.500-.5-4.500-1.500-6Z') + '<path fill-opacity=".4" d="M15 4.200a4 4 0 0 1 0 7.600 6 6 0 0 0 0-7.600Z"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10" fill-opacity=".4"/>' + line('m7.500 12.500 3 3 6-6.500', 2.4),
+  user: dot(12, 7, 4.5) + '<path d="M4 18.500c0-4 3.500-5.500 8-5.500s8 1.500 8 5.500c0 2.500-2 3-8 3s-8-.5-8-3Z"/>',
+  eyeOff: soft('M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7Z') + line('m4 3 16 18', 2.5),
+  box: soft('M12 2 21 7v10l-9 5-9-5V7Z') + line('m4 7.500 8 4.500 8-4.500M12 12v9', 1.5),
+};
+const duo = (name, size = 24, cls = '') =>
+  `<svg class="ic ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">${DUO[name]}</svg>`;
 /* A control that cannot work here: really disabled, with exactly one visible reason. */
 const off = (cls, content, reason, attrs = '') =>
   `<button type="button" class="${cls}" disabled aria-describedby="${reason}" ${attrs}>${content}</button>`;
@@ -1890,10 +1921,10 @@ function wireDrawer(dialog, fallback) {
   });
 }
 const stat = (cls, label, value, ic, gold) =>
-  `<div class="stat short ${gold ? 'gold' : ''}">${icon(ic, 56, 'mark')}<span class="circle ${cls}">${icon(ic, 24)}</span><p><span class="label">${label}</span><span class="value">${value}</span></p></div>`;
-const tile = (ic, label) => off('tile', `<span class="circle c-purple">${icon(ic, 24)}</span><span>${label}</span>`, 'n-quick');
+  `<div class="stat short ${gold ? 'gold' : ''}">${duo(ic, 58, 'mark')}<span class="circle ${cls}">${duo(ic, 24)}</span><p><span class="label">${label}</span><span class="value">${value}</span></p></div>`;
+const tile = (ic, label) => off('tile', `<span class="circle c-purple">${duo(ic, 26)}</span><span>${label}</span>`, 'n-quick');
 const payment = (cls, label, value) =>
-  `<div class="pay ${cls}"><p><span class="label">${label}</span><span class="value">${riyal()} ${ltr(value)}</span></p><span class="ph art" aria-hidden="true"></span></div>`;
+  `<div class="pay ${cls}"><p><span class="label">${label}</span><span class="value">${EN ? `${riyal()} ${ltr(value)}` : `${ltr(value)} ${riyal()}`}</span></p><span class="ph art" aria-hidden="true"></span></div>`;
 const orders = [
   [1704, 1, '220', 's-new', T('جديد', 'New')],
   [1179, 2, '190', 's-done', T('مكتمل', 'Completed')],
@@ -1922,22 +1953,22 @@ mount(`
       ${note('n-setup', 'إعداد المتجر غير متاح هنا.', 'Store setup is unavailable here.')}</div>
     </section>
     <div class="stats">
-      ${stat('c-purple', T('الطلبات الجديدة', 'New orders'), '320', 'bag', false)}
-      ${stat('c-green', T('الطلبات مكتملة', 'Completed orders'), '240', 'bagCheck', true)}
-      ${stat('c-yellow', T('قيد التنفيذ', 'Processing'), '320', 'truck', true)}
+      ${stat('c-purple', T('الطلبات الجديدة', 'New orders'), '320', 'bagArrow', false)}
+      ${stat('c-mint', T('الطلبات مكتملة', 'Completed orders'), '240', 'bagCheck', true)}
+      ${stat('c-gold', T('قيد التنفيذ', 'Processing'), '320', 'truck', true)}
     </div>
     <section class="card payments"><h2>${T('المدفوعات', 'Payments')}</h2>
       <div class="pays">${payment('wait', T('قيد التحويل', 'Being transferred'), '3200')}${payment('free', T('الرصيد المتاح', 'Available balance'), '1200,00')}</div>
     </section>
   </div>
   <section class="card profile">
-    <span class="logo c-purple">${icon('store', 40)}</span>
+    <span class="logo c-purple">${duo('store', 40)}</span>
     <h2>${T('متجـر تجريبي', 'Sample store')} <span class="verified" role="img" aria-label="${T('متجر موثّق', 'Verified store')}">${icon('check', 12)}</span></h2>
     <p class="meta">${icon('mail', 16)}${ltr('shopper@example.com')}</p>
     <p class="meta">${icon('calendar', 16)}${T('منذ سبتمبر 2026', 'Since September 2026')}</p>
     <div class="facts">
-      <div><span class="circle">${icon('bag', 18)}</span><p><span>${T('عدد المنتجات', 'Products')}</span><b>${T('65 منتجاً', '65 products')}</b></p></div>
-      <div><span class="circle">${icon('moneyBag', 18)}</span><p><span>${T('إجمالي المبيعات', 'Total sales')}</span><b>${ltr('$ 5,230')}</b></p></div>
+      <div><span class="circle">${duo('bag', 18)}</span><p><span>${T('عدد المنتجات', 'Products')}</span><b>${T('65 منتجاً', '65 products')}</b></p></div>
+      <div><span class="circle">${duo('moneyBag', 18)}</span><p><span>${T('إجمالي المبيعات', 'Total sales')}</span><b>${ltr('$ 5,230')}</b></p></div>
     </div>
     ${off('primary view', `${icon('external', 18)}<span>${T('عرض المتجر', 'View store')}</span>`, 'n-store')}
     ${note('n-store', 'المتجر غير متاح في هذه المعاينة.', 'The store is unavailable in this preview.')}
@@ -1946,7 +1977,7 @@ mount(`
 <section class="card quick">
   <header><h2>${T('اجراءات سريعة', 'Quick actions')}</h2>${note('n-quick', 'هذه الإجراءات غير متاحة في هذه المعاينة.', 'These actions are unavailable in this preview.')}</header>
   <div class="tiles">
-    ${tile('plusCircle', T('إضافة منتج', 'Add a product'))}
+    ${tile('plus', T('إضافة منتج', 'Add a product'))}
     ${tile('store', T('تعديل بيانات المتجر', 'Edit store details'))}
     ${tile('fileUp', T('رفع المستندات', 'Upload documents'))}
     ${tile('truck', T('إعداد الشحن', 'Set up shipping'))}
@@ -1969,7 +2000,7 @@ mount(`
   </section>
   <section class="card notices">
     <header><h2>${T('الإشعارات', 'Notifications')}</h2>${note('n-notices', 'القائمة الكاملة غير متاحة هنا.', 'The full list is unavailable here.')}${viewAll('n-notices')}</header>
-    <ul>${notices.map(([ic, cls, title, text]) => `<li><span class="circle ${cls}">${icon(ic, 20)}</span>
+    <ul>${notices.map(([ic, cls, title, text]) => `<li><span class="circle ${cls}">${duo(ic, 20)}</span>
       <div><b>${title}</b><span>${text}</span></div><time>${T('منذ 5 دقائق', '5 minutes ago')}</time></li>`).join('')}</ul>
   </section>
 </div>
