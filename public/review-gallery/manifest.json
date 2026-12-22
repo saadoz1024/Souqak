@@ -1710,8 +1710,8 @@
       "area": "Vendor",
       "title": "Product shipping",
       "titleAr": "شحن المنتج",
-      "pr": 131,
-      "commit": "5393f388336bc288cba949c32b93012f2e4409a2",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2032,8 +2032,8 @@
       "area": "Website",
       "title": "Sign in, password recovery and registration",
       "titleAr": "تسجيل الدخول واستعادة كلمة المرور والتسجيل",
-      "pr": 161,
-      "commit": "7054b0d0006df5fe82277589b933bd83226df87b",
+      "pr": 168,
+      "commit": "fe4d55c893dd55e2e56526d2017ed41d31a56103",
       "pages": [
         {
           "label": "W011 Sign in",
@@ -2267,8 +2267,8 @@
       "area": "Website",
       "title": "Product specifications",
       "titleAr": "مواصفات المنتج",
-      "pr": 127,
-      "commit": "d953717ceb6175af71c534b7bd95c29385c8a2da",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2431,8 +2431,8 @@
       "area": "Website",
       "title": "Populated basket",
       "titleAr": "السلة وفيها منتجات",
-      "pr": 119,
-      "commit": "7a5d84c215762cf01600b6c0d5479470177c1bf6",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2452,8 +2452,8 @@
       "area": "Website",
       "title": "Empty basket",
       "titleAr": "السلة الفارغة",
-      "pr": 118,
-      "commit": "0b06bb5cd0c3395018a36fba12c2cc2933295653",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2495,8 +2495,8 @@
       "area": "Website",
       "title": "Checkout shipping and add address",
       "titleAr": "الشحن وإضافة عنوان",
-      "pr": 138,
-      "commit": "1db9dbd8dc08d14fe21b7a50373e582964ebea27",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2517,16 +2517,32 @@
       "area": "Website",
       "title": "Checkout payment and promo applied",
       "titleAr": "الدفع ورمز الخصم",
-      "pr": 129,
-      "commit": "ca42e944acbf0ecae80f1458d0569bd9de82c9a3",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
+          "label": "W041 Checkout payment",
+          "labelAr": "W041 الدفع",
           "lang": "ar",
           "href": "/review-gallery/w041-w042/index.html?lang=ar"
         },
         {
+          "label": "W041 Checkout payment",
+          "labelAr": "W041 الدفع",
           "lang": "en",
           "href": "/review-gallery/w041-w042/index.html?lang=en"
+        },
+        {
+          "label": "W042 Promo code applied",
+          "labelAr": "W042 تطبيق رمز الخصم",
+          "lang": "ar",
+          "href": "/review-gallery/w041-w042/index.html?lang=ar&view=promo"
+        },
+        {
+          "label": "W042 Promo code applied",
+          "labelAr": "W042 تطبيق رمز الخصم",
+          "lang": "en",
+          "href": "/review-gallery/w041-w042/index.html?lang=en&view=promo"
         }
       ]
     },
@@ -2688,8 +2704,8 @@
       "area": "Website",
       "title": "Customer payment methods",
       "titleAr": "طرق الدفع للعميل",
-      "pr": 130,
-      "commit": "e30691d934e68c79efffb14aa49bdcbe9246f4bc",
+      "pr": 168,
+      "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
           "lang": "ar",
@@ -2746,7 +2762,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "1733a13af5a9d481ed2269d380abae6f118a775f7b11c7d5211fb5cd1b619117",
+    "en.html": "dd76f980c84fc2fd72b6da101d0eed3741e9e4bca509eb798ab10e8046a926a8",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2763,7 +2779,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "5b771955da3877b9d98f8947ca6694a7aecb26b81d619113800da0571fb057ae",
+    "index.html": "5c1951fd0062a6231c3126f8d598b6ec6f3b2e542426db31812be1d8e4dd993c",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -3283,9 +3299,9 @@
     "v058/fonts/alexandria-latin-wght-normal.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
     "v058/fonts/inter-latin-wght-normal.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
     "v058/styles.css": "33ae443ea563476f3f219d0a3f055143982b2132fe558941fdb80cf50b8b5306",
-    "v059/en.html": "62781f111d39cfc0795e05701c64444c803068c70230583bb23c5fc4b9cc05c4",
-    "v059/index.html": "1725696878b0581f4b720f6e388e2e55b3ef231b12d292496db461839a31663f",
-    "v059/shipping.css": "12db6873347b1cfb850a9a52174270316cf98641a30d68b5d4000b6368675fd8",
+    "v059/en.html": "2968663f1ec5f231a5aef0c6ec35d2f3847b4d80b3e8a0072a6079deab48988a",
+    "v059/index.html": "c6e0485354bd4117328004dff074d9e193a1df4cf29bd0a4885e567bec6e705d",
+    "v059/shipping.css": "68ece32ee6d8a05eb088ba91935b8e6ae07ae8c1198c1dbd38004be0361368a8",
     "v060/ar.html": "2f0aeddd9cffd1ef1365d489ee4a9f7c8d28a9a0b4a4c973c38470aebf9f7004",
     "v060/en.html": "0fe5dd1cb544064afaecbabd9ac25fc340c1b684c79e5fc5fea66beefaae035e",
     "v061/ar.html": "423c3dee4cd476da5a9c9c9f75370322bf11271606ae01632c3b4ec110324d72",
@@ -3302,7 +3318,7 @@
     "w008/index.html": "cdbabe472e693e128dfc17baeba616df9e0a92576a8bd566c399ee818a53a5a8",
     "w009/index.html": "c4efbddd4eccd9bb63938e9d3bdfc24b2a9fb64d6be89821eab81cad5fe5200a",
     "w010/index.html": "0a0d1f6b50bccd6fe1b2d73e6451a5e7445dd7bd1e0b5aa6e8f71e996547c36b",
-    "w011-w021/auth.css": "c082ff008199c786a195ad3aa8a7f582566e6c58ce1e0c9631c610c292467ee9",
+    "w011-w021/auth.css": "c8f04d1e4c339c5184d0f275b1fdd5adaa9488cbf460ff54f9ad5983d23b4265",
     "w011-w021/auth.js": "58d645e6052166fa64e6f2dec4ca55dc2b4f6e47ca5a97807a27a54b378dd6f5",
     "w011-w021/frames-account.js": "f52a5c98f6bec833ac755c2440c7b4d5f29b40effbd364d6f7ef564420c9a4f2",
     "w011-w021/frames-recovery.js": "7162a8ebb6b68132a0d7baf4b9d0866ac03d233c1ccb2fb98c3019fdd148bbd4",
@@ -3313,19 +3329,19 @@
     "w011-w021/registration-2.css": "1ece46b755c9a67dc3bedf217b2f3accefcc6ca7eb2c883d40a800e6fcd2186d",
     "w011-w021/start.js": "4e35b64c2fc87250a0ac33500f5426dc002e73b8901fd30ef57ec406c8b9c4e5",
     "w022-w030/index.html": "6045014e186745fa60d76d71384d1499c879cf815ccf8257ae6f103a6dc12c29",
-    "w023/index.html": "a8c015d334cdd62a5f47e5378bc07540fde1e4ef975be8c888bfd7300069699e",
-    "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
+    "w023/index.html": "286314cea9fcc8a1c4a548ea81bc6744480819712637becba0bc769379b63f6d",
+    "w023/specifications.js": "3577e276710ad59018f4a6813d398518631f4fe4f3f0651215a43a4260e94ef4",
     "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
     "w028/index.html": "7a09348043f22501c9cbb0bfbe82e2c366d0689df312587d68e5d82d513eed33",
     "w031/index.html": "687efbe9c09ad87039e6750097aa41fb5e2c7649147eba2d195225a67b6395f3",
     "w032/index.html": "8a4a52d2561fbf0870c4f718200e36399431221a860d2d91c343d9e1ba8ca3df",
     "w033-w034/index.html": "c507fcc71333a8a18b087f0bb5f21bbf6b9b9128847a6b917799039f2e18068c",
     "w035/index.html": "b2a0e4ac69c935477721aefb7a340aebf80df7b31667edacf182a898b2d8166c",
-    "w036/index.html": "873dbfab41034f2078ca1bef3572c545d57d6dfab7cafa33a76d448a5451410c",
-    "w037/index.html": "b4b8ca6283cb15a1e135fb5a682d7c25e6a6e6b55bf2bcf9b9c37e41629ea9db",
+    "w036/index.html": "25c71bb6f248e0a575800906faf34884ee1481fe9e60266b33c31600deef675d",
+    "w037/index.html": "707cbae65e378a932a5ca71cc8f3ec8b87d09277fdf58b77abcb44aaad0fa27e",
     "w038/index.html": "f9c3469fc8d5feb51473b13f4cdfa9fe4528181aa9936b6fb1e0c245245d3a48",
-    "w039-w040/index.html": "cc6000b8517783068d266c38400e0492a154a4b4269e3e4b56f133f55af38b2c",
-    "w041-w042/index.html": "5c3955baca07805a5bc3e85dccb8bc62d23e124395a98bf9d44404f2a68f7dd0",
+    "w039-w040/index.html": "4fc09fc276e37f3590d23f1504c5187f8b2a817f4cbb767c54b28d42e60df87f",
+    "w041-w042/index.html": "46189c2db865eefac3a7e854f9d9ed562006030f48f3b1601da5fafa88bd5581",
     "w043-w044/index.html": "6f26070fe0d2f9d28c6e13a5d130ecabb08d7ec93e6193c4ac8bc9eaf85f4dbc",
     "w045/ar.html": "48099310506123b9039ca539b4e9f93c21a191cc8df270b1872c317d48f1639e",
     "w045/en.html": "dfa52ca7037538be2f9023f5eb4bd49028a2e8b876918bcddc389a764e81ed78",
@@ -3357,7 +3373,7 @@
     "w047-w048/ar-detail.html": "9c24c55d2d9e84db3afbb5ca7900dfedd6526583b2c1a05410cf0d0da23a2997",
     "w047-w048/en-completed.html": "03ea043906c1def0093802e5c9c081b76e8e499c5cead03a4afb90ca205e6f22",
     "w047-w048/en-detail.html": "ee6f6dc78f1605688bc80be63e803ae8289a48990f97f0343c9b0ea1e76eab15",
-    "w049/index.html": "672870a3275629492f73e42f64bc119f26def3abcdd5fd0be0e7266c2669b475",
+    "w049/index.html": "089bd2a247c27f82fd683962b7ffb677c98678196b9ede122f241e7b06c56669",
     "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464",
     "w051/index.html": "d7e1a84736b36379a2da1bff71bf4808c73c792a49b001538afd593dddb53dee"
   }
