@@ -63,7 +63,8 @@
         taken.add(element);
         const keys = [].concat(entry.art);
         const key = keys[index % keys.length];
-        if (key && have.has(key) && element.dataset.artWanted !== key) fill(element, entry, key);
+        /* A page may copy a box while its picture still loads: the copy is marked as wanted but has no picture yet. */
+        if (key && have.has(key) && (element.dataset.artWanted !== key || !element.dataset.art)) fill(element, entry, key);
       });
     }
   };
