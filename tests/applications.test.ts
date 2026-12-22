@@ -70,6 +70,7 @@ function open(answer: unknown = { outcome: "ok" }, granted: string[] = [], signe
       person: async () => signedIn ? person : null,
       member: async (_headers, store) => signedIn ? member(store) : null,
       staff: async () => signedIn ? { ...person, granted } satisfies Staff : null,
+      businesses: async () => signedIn ? [] : null,
     },
   };
   return { app, calls };
