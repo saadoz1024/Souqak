@@ -1031,10 +1031,6 @@ body {
   color: var(--purple);
 }
 
-.pi-tips li:nth-child(2) svg {
-  color: var(--vf-ink);
-}
-
 @media (max-width: 600px) {
   .pi-body {
     padding-inline: 16px;
@@ -1072,8 +1068,7 @@ body {
   /* Their own dark colour would vanish on a black page. */
   .pp-preview dt svg,
   .dropzone svg,
-  .pi-tips li svg,
-  .pi-tips li:nth-child(2) svg {
+  .pi-tips li svg {
     color: CanvasText;
   }
 

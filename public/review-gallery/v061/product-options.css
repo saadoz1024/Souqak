@@ -1267,6 +1267,18 @@ body {
     min-block-size: 44px;
   }
 
+  /* The price takes the whole height to touch. Its line is drawn, so it stays as short as on desktop;
+     the clear edge under it shows in high contrast. */
+  .op-body .op-money input {
+    block-size: 44px;
+    border-inline-start-color: transparent;
+    background: linear-gradient(#e9ebf0, #e9ebf0) right / 1px 24px no-repeat border-box;
+  }
+
+  [dir="ltr"] .op-body .op-money input {
+    background-position: left;
+  }
+
   .op-body > .vf-note,
   .op-choices > .vf-note {
     position: static;

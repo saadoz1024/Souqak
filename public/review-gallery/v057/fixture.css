@@ -906,6 +906,12 @@ body {
   color: var(--muted);
 }
 
+/* What is typed is read in its own direction, so a phone number or "Hello!" keeps its order on the
+   Arabic page. The hint keeps the direction of the page. */
+.pb-body :is(input, textarea):not(:placeholder-shown) {
+  unicode-bidi: plaintext;
+}
+
 .pb-body textarea {
   display: block;
   block-size: 113px;
