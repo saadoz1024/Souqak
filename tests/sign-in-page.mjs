@@ -12,20 +12,24 @@ import { openTestPeople } from "./fixtures/test-people.mjs";
 const origin = "http://127.0.0.1:3998";
 const routes = { "/api/account/sign-in": signInRoute, "/api/account/sign-out": signOutRoute };
 
-/** What a browser adds to the page's call: our origin, and the cookie it was given. */
+/** What a browser adds to the page's call: our origin, and the cookies it was given. */
 function browser() {
-  let cookie = "";
+  const jar = new Map();
+  const cookies = () => [...jar].map(pair => pair.join("=")).join("; ");
   return {
-    set cookie(value) { cookie = value; },
-    get cookie() { return cookie; },
+    /** The cookie of the session alone. `souqak-device` stays after signing out. */
+    get session() { return [...jar].find(([name]) => name.startsWith("souqak-session"))?.join("=") ?? ""; },
     async send(path, init) {
       const response = await routes[path](new Request(origin + path, { ...init,
-        headers: { ...init.headers, host: "127.0.0.1:3998", origin, ...(cookie && { cookie }) } }));
-      const set = response.headers.get("set-cookie");
-      if (set) cookie = set.includes("Max-Age=0") ? "" : set.split(";")[0];
+        headers: { ...init.headers, host: "127.0.0.1:3998", origin, ...(jar.size && { cookie: cookies() }) } }));
+      for (const set of response.headers.getSetCookie()) {
+        const [, name, value] = /^([^=]+)=([^;]*)/.exec(set);
+        if (/Max-Age=0(?:;|$)/.test(set)) jar.delete(name);
+        else jar.set(name, value);
+      }
       return response;
     },
-    visitor: () => visitor(new Headers(cookie ? { cookie } : {})),
+    visitor: (cookie = cookies()) => visitor(new Headers(cookie ? { cookie } : {})),
   };
 }
 
@@ -41,11 +45,11 @@ test("signing in and out as the page does it", async t => {
     assert.equal(await tab.visitor(), "out");
     assert.deepEqual(await signIn(shopper.email, shopper.password, tab.send), { kind: "done" });
     assert.equal(await tab.visitor(), "in");
-    const old = tab.cookie;
+    const old = tab.session;
+    assert.ok(old);
     assert.equal(await signOut(tab.send), true);
-    assert.deepEqual([tab.cookie, await tab.visitor()], ["", "out"]);
-    tab.cookie = old;
-    assert.equal(await tab.visitor(), "out", "a kept copy of the cookie opens nothing");
+    assert.deepEqual([tab.session, await tab.visitor()], ["", "out"]);
+    assert.equal(await tab.visitor(old), "out", "a kept copy of the cookie opens nothing");
   });
 
   await t.test("wrong password and unknown address get the same answer", async () => {
@@ -54,7 +58,7 @@ test("signing in and out as the page does it", async t => {
     const unknown = await signIn("nobody@example.test", vendor.password, tab.send);
     assert.deepEqual(wrong, { kind: "refused" });
     assert.deepEqual(unknown, wrong);
-    assert.deepEqual([tab.cookie, await tab.visitor()], ["", "out"]);
+    assert.deepEqual([tab.session, await tab.visitor()], ["", "out"]);
     assert.deepEqual(await signIn(vendor.email, "x".repeat(5000), tab.send), wrong, "far too long");
   });
 

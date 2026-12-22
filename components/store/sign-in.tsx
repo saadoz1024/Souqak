@@ -4,6 +4,13 @@ import type { Locale } from "../../lib/catalog";
 import { signIn, signInWords, type SignInAnswer } from "../../lib/sign-in";
 import css from "./sign-in.module.css";
 
+// The approved wall: a product with its place in the tile, or a photo that fills it. No picture with the
+// name of another company, until the owner decides.
+const tiles: [string, string?][] = [
+  ["produce", "o1"], ["market"], ["living"], ["chair", "o2"], ["dairy", "o3"],
+  ["bags"], ["cup"], ["hoodie", "o4"], ["chair", "o5"], ["cases"],
+];
+
 /** W011, and W012 after a refusal. `open` is false when this app runs without accounts. */
 export function SignIn({ lang, next, open, answer: first = null }: {
   lang: Locale;
@@ -110,7 +117,15 @@ export function SignIn({ lang, next, open, answer: first = null }: {
             "Creating an account and recovering a password are not available yet.")}</p>
         </form>
       </main>
-      <div className={css.wall} aria-hidden="true" />
+      <div className={css.wall} aria-hidden="true">
+        <div className={css.grid}>
+          {tiles.map(([picture, place], i) => (
+            <div key={i} className={place ? css.product : css.photo}>
+              <img className={place && css[place]} src={`/design/${picture}.webp`} alt="" loading="lazy" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
