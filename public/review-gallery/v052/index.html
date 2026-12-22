@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>معاينة اصطناعية: الملف الاستثماري</title>
+    <style>
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("fonts/arabic.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+      }
+      @font-face {
+        font-family: "Alexandria Fixture";
+        src: url("fonts/latin.woff2") format("woff2");
+        font-weight: 100 900;
+        unicode-range: U+0000-00FF, U+2000-206F;
+      }
+      :root {
+        --ink: #1f242e;
+        --muted: #646a78;
+        --purple: #7444a4;
+        --off: #9b85b5;
+        --line: #f1f3f7;
+        --field: #f9fafc;
+        --tint: #f8f6fa;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font-family: "Alexandria Fixture", "Segoe UI", Tahoma, sans-serif;
+        font-size: 14px;
+        line-height: 20px;
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      button,
+      input,
+      a {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        min-width: 44px;
+        min-height: 44px;
+        border: 0;
+        background: none;
+        padding: 0;
+      }
+      [aria-disabled="true"] {
+        cursor: not-allowed;
+      }
+      :focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      bdi {
+        unicode-bidi: isolate;
+      }
+      .reason {
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--muted);
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 60px;
+        padding: 0 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .top nav {
+        display: flex;
+        column-gap: 20px;
+        color: var(--muted);
+      }
+      .lang {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        height: 100px;
+        padding: 0 40px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        width: 173px;
+        flex: none;
+        color: #392265;
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 30px;
+      }
+      .brand small {
+        display: block;
+        font-size: 16px;
+        line-height: 20px;
+      }
+      .search {
+        display: flex;
+        width: 840px;
+        min-width: 0;
+        height: 48px;
+        border: 1px solid #e9ebf0;
+        border-radius: 12px;
+      }
+      .search button {
+        flex: none;
+        padding: 0 16px;
+        background: #f6f8fa;
+        border-start-start-radius: 11px;
+        border-end-start-radius: 11px;
+        color: #4e5663;
+      }
+      .search input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        border-radius: 11px;
+        padding: 0 16px;
+        background: transparent;
+      }
+      .search input::placeholder {
+        color: var(--muted);
+      }
+      .icons {
+        display: flex;
+        gap: 12px;
+        flex: none;
+      }
+      .icons button {
+        position: relative;
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        border: 1px solid #d1d5de;
+        border-radius: 12px;
+        color: var(--muted);
+      }
+      .avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #d1d1d1;
+      }
+      .count {
+        position: absolute;
+        top: 2px;
+        inset-inline-start: 24px;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #c41e43;
+        color: #fff;
+        font-size: 12px;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 270px minmax(0, 1fr);
+        grid-template-areas: "side main";
+        min-height: max(0px, calc(100vh - 160px));
+      }
+      main {
+        grid-area: main;
+        padding: 24px 24px 24px 40px;
+        background: var(--field);
+      }
+      [dir="ltr"] main {
+        padding: 24px 40px 24px 24px;
+      }
+      h1 {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 24px;
+      }
+      .head p {
+        margin-top: 0;
+        color: var(--muted);
+      }
+      .preview {
+        font-size: 12px;
+        color: var(--purple);
+      }
+      .head .preview {
+        margin-top: 0;
+      }
+      .head {
+        min-height: 72px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      /* RTL reading order puts the share card first, on the right, as in the frame. */
+      .card {
+        display: flex;
+        flex-direction: column;
+        min-height: 448px;
+        padding: 23px 19px 11px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+      }
+      .title {
+        display: flex;
+        gap: 12px;
+        min-height: 44px;
+        margin-bottom: 24px;
+      }
+      .title i {
+        width: 44px;
+        height: 44px;
+        flex: none;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: var(--tint);
+        color: var(--purple);
+      }
+      h2 {
+        font-size: 16px;
+        font-weight: 500;
+      }
+      .title p {
+        margin-top: 4px;
+        color: var(--muted);
+      }
+      .body {
+        padding: 24px 24px 0;
+        flex: 1;
+      }
+      .label {
+        display: block;
+        font-size: 12px;
+        line-height: 16px;
+        margin-bottom: 8px;
+      }
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 48px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--field);
+        color: var(--muted);
+        font-size: 12px;
+        text-align: start;
+      }
+      .field span:not(.unit),
+      .field input {
+        flex: 1;
+      }
+      .field input {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14px;
+        text-align: start;
+      }
+      [dir="rtl"] .field input {
+        text-align: right;
+      }
+      .unit {
+        padding-inline-start: 12px;
+        border-inline-start: 1px solid #e9ebf0;
+        font-size: 14px;
+      }
+      .unit.lead {
+        padding-inline: 0 12px;
+        border-inline-start: 0;
+        border-inline-end: 1px solid #e9ebf0;
+      }
+      .group {
+        margin-bottom: 24px;
+      }
+      .hint {
+        display: flex;
+        gap: 4px;
+        margin-top: 16px;
+      }
+      .hint svg {
+        width: 16px;
+        height: 16px;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 68px;
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .toggle strong {
+        display: block;
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 16px;
+      }
+      .toggle p {
+        margin-top: 4px;
+      }
+      .switch {
+        flex: none;
+        display: grid;
+        place-items: center;
+      }
+      .switch span {
+        display: flex;
+        justify-content: flex-start;
+        width: 38px;
+        height: 20px;
+        padding: 2px;
+        border-radius: 20px;
+        background: var(--off);
+      }
+      [dir="ltr"] .switch span {
+        justify-content: flex-end;
+      }
+      .switch span::after {
+        content: "";
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .slider {
+        position: relative;
+        height: 44px;
+        margin-top: 6px;
+      }
+      .slider::before,
+      .slider::after {
+        content: "";
+        position: absolute;
+        top: 18px;
+        height: 8px;
+        border-radius: 8px;
+        inset-inline-start: 0;
+        width: 100%;
+        background: var(--line);
+      }
+      .slider::after {
+        width: 50%;
+        background: var(--off);
+      }
+      .slider span {
+        position: absolute;
+        z-index: 1;
+        top: 10px;
+        inset-inline-start: calc(50% - 12px);
+        width: 24px;
+        height: 24px;
+        border: 2px solid var(--off);
+        border-radius: 50%;
+        background: #fff;
+      }
+      .range {
+        display: flex;
+        justify-content: space-between;
+        font-size: 16px;
+        font-weight: 500;
+        color: var(--muted);
+      }
+      .info {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        margin-top: 62px;
+        padding: 12px;
+        border: 1px solid #efeaf4;
+        border-radius: 12px;
+        background: var(--tint);
+        font-size: 12px;
+        line-height: 16px;
+      }
+      .info svg {
+        width: 18px;
+        height: 18px;
+        color: var(--purple);
+      }
+
+      .body + .reason {
+        margin-top: 8px;
+      }
+
+      aside {
+        grid-area: side;
+        display: flex;
+        flex-direction: column;
+        padding: 30px 40px 24px 24px;
+      }
+      [dir="ltr"] aside {
+        padding: 30px 24px 24px 40px;
+      }
+      aside button {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 48px;
+        padding: 0 12px;
+        border-radius: 12px;
+        color: var(--muted);
+        text-align: start;
+      }
+      aside nav {
+        display: grid;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      aside [aria-current="page"] {
+        background: var(--tint);
+        color: var(--purple);
+        font-weight: 500;
+      }
+      aside .reason {
+        padding: 12px;
+      }
+      aside .logout {
+        margin-top: auto;
+        color: #c41c11;
+        font-weight: 500;
+      }
+      [dir="rtl"] .back svg {
+        transform: scaleX(-1);
+      }
+
+      @media (max-width: 900px) {
+        .top {
+          height: auto;
+          padding: 4px 16px;
+          flex-wrap: wrap;
+        }
+        .top nav {
+          flex-wrap: wrap;
+          column-gap: 12px;
+        }
+        .bar {
+          flex-wrap: wrap;
+          height: auto;
+          gap: 12px;
+          padding: 12px 16px;
+        }
+        .brand {
+          width: auto;
+        }
+        .search {
+          order: 3;
+          width: 100%;
+        }
+        .search button {
+          padding: 0 8px;
+        }
+        .search input {
+          padding: 0 8px;
+          font-size: 12px;
+        }
+        .top .reason {
+          order: 3;
+          width: 100%;
+        }
+        .shell {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "main" "side";
+          min-height: 0;
+        }
+        main,
+        [dir="ltr"] main {
+          padding: 16px 12px;
+        }
+        .head {
+          margin-bottom: 16px;
+        }
+        .cards {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .card {
+          min-height: 0;
+          padding: 15px 11px;
+        }
+        .body {
+          padding: 0 4px;
+        }
+        .body + .reason {
+          margin-top: 16px;
+        }
+        .info {
+          margin-top: 24px;
+        }
+        aside,
+        [dir="ltr"] aside {
+          padding: 12px;
+        }
+        aside nav {
+          grid-template-columns: 1fr 1fr;
+        }
+        aside .logout {
+          margin-top: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <nav aria-label="روابط السوق" data-label="marketNav">
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="mall"
+          >
+            مول
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="plans"
+          >
+            عضويتنا
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="about"
+          >
+            من نحن
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="call"
+          >
+            اتصل بنا
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="codes"
+          >
+            اكواد خصم
+          </button>
+        </nav>
+        <p class="reason" id="r-header" data-t="rHeader">
+          معاينة اصطناعية: روابط الرأس والبحث والحساب غير متاحة.
+        </p>
+        <a class="lang" href="?lang=en" lang="en" dir="ltr">EN</a>
+      </div>
+      <div class="bar">
+        <div class="brand" role="img" aria-label="سوقك" data-label="brand">
+          سوقك<small lang="en">souqak</small>
+        </div>
+        <div class="search">
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            data-t="categories"
+          >
+            جميع الفئات
+          </button>
+          <input
+            type="search"
+            readonly
+            aria-disabled="true"
+            aria-describedby="r-header"
+            aria-label="البحث"
+            data-label="search"
+            placeholder="ابحث عن منتج أو علامة تجارية هنا"
+          />
+        </div>
+        <div class="icons">
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            aria-label="السلة، 0"
+            data-label="basket"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4h2l2 11h11l2-8H6M9 20h.1M17 20h.1" />
+            </svg>
+            <span class="count" aria-hidden="true">0</span>
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            aria-label="الإشعارات، 0"
+            data-label="alerts"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 17V11a6 6 0 0 1 12 0v6H4h16M10 21h4" />
+            </svg>
+            <span class="count" aria-hidden="true">0</span>
+          </button>
+          <button
+            aria-disabled="true"
+            aria-describedby="r-header"
+            aria-label="الحساب"
+            data-label="account"
+          >
+            <span class="avatar"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell">
+      <main>
+        <div class="head">
+          <h1 data-t="h1">الملف الاستثماري</h1>
+          <p data-t="sub">حسّن ملفك الاستثماري لزيادة فرص ظهور متجرك.</p>
+          <p class="preview" data-t="preview">
+            معاينة اصطناعية: القيم محجوبة ووهمية ولا يُحفظ أي شيء.
+          </p>
+        </div>
+        <div class="cards">
+          <section class="card" aria-labelledby="share-title">
+            <div class="title">
+              <i
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 3h11v8M5 3v17h6M8 8h5M8 12h3" />
+                  <circle cx="16" cy="16" r="3" />
+                  <path d="m18.5 18.5 2 2" /></svg
+              ></i>
+              <div>
+                <h2 id="share-title" data-t="shareTitle">
+                  نسبة الاستثمار المتاحة
+                </h2>
+                <p data-t="shareSub">
+                  حدد النسبة القصوي من ملكية متجرك التي ترغب في إتاحتها
+                  للمستثمرين.
+                </p>
+              </div>
+            </div>
+            <div class="body">
+              <label class="label" for="share" data-t="shareTitle"
+                >نسبة الاستثمار المتاحة</label
+              >
+              <div class="field">
+                <span
+                  ><input
+                    id="share"
+                    dir="ltr"
+                    readonly
+                    aria-disabled="true"
+                    aria-describedby="r-share"
+                    value="••%"
+                /></span>
+                <span class="unit" aria-hidden="true">%</span>
+              </div>
+              <div
+                class="slider"
+                role="slider"
+                tabindex="0"
+                aria-label="شريط نسبة الاستثمار"
+                data-label="slider"
+                aria-disabled="true"
+                aria-describedby="r-share"
+                aria-valuemin="0"
+                aria-valuemax="49"
+                aria-valuenow="25"
+                aria-valuetext="قيمة محجوبة"
+              >
+                <span></span>
+              </div>
+              <div class="range">
+                <bdi dir="ltr">0%</bdi>
+                <bdi dir="ltr">49%</bdi>
+              </div>
+              <p class="info">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v6M12 7h.1" />
+                </svg>
+                <span data-t="info"
+                  >يمكنك تحديد نسبة من 1% إلى 49% من ملكية المتجر لإتاحتها
+                  للمستثمرين.</span
+                >
+              </p>
+            </div>
+            <p class="reason" id="r-share" data-t="rShare">
+              تغيير النسبة غير متاح: لا توجد صلاحية استثمار ولا خدمة حفظ في هذه
+              المعاينة.
+            </p>
+          </section>
+
+          <section class="card" aria-labelledby="info-title">
+            <div class="title">
+              <i
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4" y="4" width="16" height="16" rx="4" />
+                  <path d="M4 10h16M9 14h6" /></svg
+              ></i>
+              <div>
+                <h2 id="info-title" data-t="infoTitle">
+                  معلومات المتجر الأساسية
+                </h2>
+                <p data-t="infoSub">أدخل المعلومات الأساسية لمتجرك</p>
+              </div>
+            </div>
+            <div class="body">
+              <div class="group">
+                <span class="label" id="goal-label" data-t="goal"
+                  >الهدف من الاستثمار</span
+                >
+                <button
+                  class="field"
+                  id="goal"
+                  aria-labelledby="goal-label goal"
+                  aria-disabled="true"
+                  aria-describedby="r-info"
+                >
+                  <span data-t="goalValue">هدف تجريبي محجوب</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+              <div class="group">
+                <label class="label" for="amount" data-t="amount"
+                  >المبلغ المستهدف (اختياري)</label
+                >
+                <div class="field">
+                  <span class="unit lead" data-t="currency">ر.س</span>
+                  <span
+                    ><input
+                      id="amount"
+                      dir="ltr"
+                      readonly
+                      aria-disabled="true"
+                      aria-describedby="h-amount r-info"
+                      value="•••.••"
+                  /></span>
+                </div>
+                <p class="reason hint" id="h-amount">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7v6M12 17h.1" />
+                  </svg>
+                  <span data-t="hint"
+                    >المبلغ الذي تسعى للحصول عليه من المستثمرين.</span
+                  >
+                </p>
+              </div>
+              <div class="toggle">
+                <div>
+                  <strong id="offers-label" data-t="offers"
+                    >استقبال عروض الاستثمار</strong
+                  >
+                  <p class="reason" id="h-offers" data-t="offersHint">
+                    عند إيقاف الخيار، لن يتمكن المستثمرون من إرسال عروض.
+                  </p>
+                </div>
+                <button
+                  class="switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-labelledby="offers-label"
+                  aria-disabled="true"
+                  aria-describedby="h-offers r-info"
+                >
+                  <span></span>
+                </button>
+              </div>
+            </div>
+            <p class="reason" id="r-info" data-t="rInfo">
+              التعديل غير متاح: حالة المفتاح والقيم أمثلة وهمية، ولا يُنفّذ أي
+              إجراء استثماري.
+            </p>
+          </section>
+        </div>
+      </main>
+
+      <aside>
+        <button class="back" aria-disabled="true" aria-describedby="r-side">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19 12H5M11 6l-6 6 6 6" />
+          </svg>
+          <span data-t="back">العودة للوحة التحكم</span>
+        </button>
+        <nav aria-label="إعدادات المتجر" data-label="settingsNav">
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10v10h16V10M3 9l2-5h14l2 5zM9 20v-6h6v6" />
+            </svg>
+            <span data-t="store">بيانات المتجر</span>
+          </button>
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="3" />
+              <path d="M3 10h18M7 15h3" />
+            </svg>
+            <span data-t="billing">الباقات والدفع</span>
+          </button>
+          <button
+            aria-current="page"
+            aria-disabled="true"
+            aria-describedby="r-side"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 4a8 8 0 1 0 9 9h-9zM15 3a7 7 0 0 1 6 6h-6z" />
+            </svg>
+            <span data-t="h1">الملف الاستثماري</span>
+          </button>
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h11v10H3zM14 10h4l3 3v3h-7M7 19h.1M17 19h.1" />
+            </svg>
+            <span data-t="shipping">الشحن</span>
+          </button>
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 17V11a6 6 0 0 1 12 0v6H4h16M10 21h4" />
+            </svg>
+            <span data-t="notifications">الإشعارات</span>
+          </button>
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM9 12l2 2 4-4" />
+            </svg>
+            <span data-t="security">الأمان</span>
+          </button>
+          <button aria-disabled="true" aria-describedby="r-side">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 3a9 9 0 1 0 0 18c3 0 0-4 3-5s6 1 6-4c0-5-4-9-9-9M7 11h.1M10 7h.1M15 7h.1"
+              />
+            </svg>
+            <span data-t="appearance">تخصيص المظهر</span>
+          </button>
+        </nav>
+        <p class="reason" id="r-side" data-t="rSide">
+          التنقل وتسجيل الخروج غير متاحين: هذه صفحة واحدة خارج التطبيق.
+        </p>
+        <button class="logout" aria-disabled="true" aria-describedby="r-side">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10 4H4v16h6M14 8l4 4-4 4M18 12H9" />
+          </svg>
+          <span data-t="logout">تسجيل الخروج</span>
+        </button>
+      </aside>
+    </div>
+
+    <script>
+      // Arabic is the markup above. English is a translation for review; the
+      // source has no English frame for this screen.
+      const en = {
+        mall: "Mall",
+        plans: "Memberships",
+        about: "About us",
+        call: "Contact us",
+        codes: "Discount codes",
+        rHeader:
+          "Synthetic preview: header links, search and account are unavailable.",
+        categories: "All categories",
+        h1: "Investment profile",
+        sub: "Improve your investment profile to raise your store's visibility.",
+        preview:
+          "Synthetic preview: values are masked and fictional. Nothing is saved.",
+        shareTitle: "Available investment share",
+        shareSub:
+          "Set the largest share of your store's ownership to offer investors.",
+        info: "You can offer investors from 1% to 49% of the store's ownership.",
+        rShare:
+          "Changing the share is unavailable: this preview has no investment permission or save service.",
+        infoTitle: "Basic store information",
+        infoSub: "Enter your store's basic information",
+        goal: "Investment goal",
+        goalValue: "Masked sample goal",
+        amount: "Target amount (optional)",
+        currency: "SAR",
+        hint: "The amount you want to raise from investors.",
+        offers: "Receive investment offers",
+        offersHint: "When this is off, investors cannot send offers.",
+        rInfo:
+          "Editing is unavailable: the switch state and values are fictional, and no investment action runs.",
+        back: "Back to dashboard",
+        store: "Store details",
+        billing: "Plans and payment",
+        shipping: "Shipping",
+        notifications: "Notifications",
+        security: "Security",
+        appearance: "Appearance",
+        rSide:
+          "Navigation and sign out are unavailable: this is one page outside the app.",
+        logout: "Sign out",
+      };
+      const labels = {
+        marketNav: "Marketplace links",
+        brand: "Souqak",
+        search: "Search",
+        account: "Account",
+        alerts: "Notifications, 0",
+        basket: "Basket, 0",
+        slider: "Investment share slider",
+        settingsNav: "Store settings",
+      };
+      if (new URLSearchParams(location.search).get("lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        document.title = "Synthetic preview: Investment profile";
+        for (const el of document.querySelectorAll("[data-t]"))
+          el.textContent = en[el.dataset.t];
+        for (const el of document.querySelectorAll("[data-label]"))
+          el.setAttribute("aria-label", labels[el.dataset.label]);
+        document.querySelector("input[type=search]").placeholder =
+          "Search products or brands";
+        document
+          .querySelector("[role=slider]")
+          .setAttribute("aria-valuetext", "Masked value");
+        const lang = document.querySelector(".lang");
+        lang.href = "?lang=ar";
+        lang.lang = "ar";
+        lang.dir = "rtl";
+        lang.textContent = "ع";
+        lang.setAttribute("aria-label", "ع، العربية");
+      }
+    </script>
+  </body>
+</html>
