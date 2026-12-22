@@ -59,3 +59,12 @@ Thumbs.db
 /planning/
 /.planning/
 *.local.md
+
+# Built from public/review-gallery by tools/demo/build.mjs
+/public/demo-app/
+
+# The design's pictures are private and live outside Git (see tools/demo/art/README.md)
+**/_art/
+/tools/demo/art/*
+!/tools/demo/art/*.json
+!/tools/demo/art/README.md
