@@ -14,7 +14,7 @@
       box.id = "demo-note";
       box.setAttribute("role", "status");
       Object.assign(box.style, {
-        position: "fixed", insetInline: "16px", bottom: "72px", margin: "0 auto", maxWidth: "420px", zIndex: "50",
+        position: "fixed", insetInline: "16px", bottom: "72px", margin: "0 auto", maxWidth: "420px", zIndex: "1100", pointerEvents: "none",
         padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center", font: "14px/1.5 system-ui",
       });
     }
@@ -93,8 +93,10 @@
   /* ---------- V001-V009 new store ---------- */
 
   const steps = ["V001", "V002", "V003", "V004", "V005", "V006", "V007", "V008", "V009"];
+  /* The account type chosen on V002 decides where the person goes. */
+  const kinds = { merchant: "V003", customer: "W016", investor: "I001", supplier: "S001", factory: "F001", verify: "V050" };
   for (let i = 0; i < 8; i++) {
-    add(steps[i], "form button[type=submit]", steps[i + 1],
+    add(steps[i], "form button[type=submit]", i === 1 ? () => kinds[document.querySelector("input[name=account]:checked")?.value] || "V003" : steps[i + 1],
       i === 7 ? { run: (el, demo) => demo.save({ store: true }) } : {});
     /* Only the later steps have a Back link. */
     if (i >= 5) add(steps[i], `a[href*='frame=v00${i}&']`, steps[i - 1]);
@@ -116,7 +118,7 @@
   add("V010", "button.tile", "V048", { text: words("Edit store details", "تعديل بيانات المتجر") });
   add("V010", "button.tile", "V051", { text: words("Upload documents", "رفع المستندات") });
   add("V010", "button.tile", "V037", { text: words("Set up shipping", "إعداد الشحن") });
-  add("V010", "section:has(table) button.all, div:has(> header):has(table) button.all", "V053",
+  add("V010", "section.latest button.all", "V053",
     { run: (el, demo) => visit(demo, "V053") });
   add("V010", "button.mini:not(.kebab)", "V012", {
     run: (el, demo) => {
@@ -144,7 +146,9 @@
       else if (demo.frame === drawer) demo.go(list);
     });
     addEventListener("popstate", () => {
-      if (history.state?.souqakDrawer) return location.reload();
+      if (history.state?.souqakDrawer) return dialog.open ? undefined : location.reload();
+      /* A demo panel closed over this same screen. */
+      if (history.state?.demoBase === demo.frame) return;
       if (demo.frame === drawer && list) {
         demo.frame = list;
         dialog.close();
@@ -169,13 +173,8 @@
   };
   add("V012", "dialog.drawer .act.primary", undefined, { run: (el, demo) => setStatus(demo, "s-busy", "قيد التنفيذ", "Processing"), see: ".dr-tag.s-busy" });
   add("V012", "dialog.drawer .act.reject", undefined, { run: (el, demo) => setStatus(demo, "s-off", "ملغى", "Cancelled"), see: ".dr-tag.s-off" });
-  const orderNote = (demo) => {
-    const note = document.getElementById(document.querySelector("dialog.drawer .act.change")?.getAttribute("aria-describedby"));
-    if (note) note.textContent = demo.t("تغيير الحالة من القائمة غير متاح في هذه المعاينة.", "Choosing another status is unavailable in this preview.");
-  };
-  enter.V011 = (demo) => { orderNote(demo); closing(demo, "V011", "V012"); };
+  enter.V011 = (demo) => closing(demo, "V011", "V012");
   enter.V012 = (demo) => {
-    orderNote(demo);
     closing(demo, "V011", "V012");
     const chosen = demo.read().vendorOrder;
     if (!chosen?.no) return;
@@ -214,24 +213,20 @@
     run: () => { document.querySelector("main form input")?.focus(); return false; },
     see: "main form input:focus",
   });
-  add("V016", "main form button.save", undefined, {
-    see: "#demo-note",
-    run: (el, demo) => {
-      const [name, code] = document.querySelectorAll("main form input:not([type=radio])");
-      if (!name?.value.trim() || !code?.value.trim()) {
-        say(demo, "اكتب اسم الكوبون وكوده أولاً.", "Enter the coupon name and code first.");
-        (name?.value.trim() ? code : name)?.focus();
-      } else say(demo, "حُفظ الكوبون في العرض التجريبي فقط.", "Coupon saved in the demo only.");
-      return false;
-    },
-  });
+  add("V016", "main form button.save", undefined, { see: "#demo-note:not([hidden])", run: () => { window.SouqakVendorSaveCoupon(); return false; } });
+
   /* ---------- V018-V020 wallet ---------- */
 
   add(["V018", "V020"], "button.white-button", "V019");
   add(["V018", "V020"], "button", "V019", { text: [/^Request withdrawal/, /^طلب سحب/] });
   add("V019", "dialog button.close", "V018", { native: true });
   add("V019", "dialog button", "V018", { text: words("Cancel", "إلغاء") });
-  add("V019", "dialog button.confirm", "V020", { run: (el, demo) => demo.save({ withdrawn: true }) });
+  add("V019", "dialog button.confirm", "V020", {
+    run: (el, demo) => {
+      if (!window.SouqakVendorWithdraw()) return false;
+      demo.save({ withdrawn: true });
+    },
+  });
   enter.V019 = (demo) => {
     document.querySelector("dialog[aria-labelledby='panel-title']")?.addEventListener("close", () => {
       if (demo.frame === "V019") demo.go("V018");
