@@ -182,11 +182,14 @@
     const heart = button.querySelector("svg");
     if (heart) { heart.style.fill = on ? "#5b2fd0" : ""; heart.style.stroke = on ? "#5b2fd0" : ""; }
   };
-  const favourite = (button, id = identify(button.closest(".card"))) => {
+  const keep = (id, on = true) => {
     const wish = new Set(demo.read().wish || []);
-    const on = button.getAttribute("aria-pressed") !== "true";
     if (on) wish.add(id); else wish.delete(id);
     demo.save({ wish: [...wish] });
+  };
+  const favourite = (button, id = identify(button.closest(".card"))) => {
+    const on = button.getAttribute("aria-pressed") !== "true";
+    keep(id, on);
     showHeart(button, on);
   };
   const quantity = () => Number($(".stepper span")?.textContent) || 1;
@@ -282,8 +285,8 @@
   });
   const wishlist = () => box(t("المفضلة", "Favourites"), (dialog) => {
     const ids = demo.read().wish || [];
-    const list = ids.length ? ids : [demo.read().product || "macbook"];
-    for (const id of list) {
+    if (!ids.length) node("p", t("لا توجد منتجات في المفضلة بعد.", "You have no favourites yet."), dialog);
+    for (const id of ids) {
       const product = make(id);
       const line = button(dialog, `${pick(product.name)} · ${sar(product.price)}`, () => { demo.save({ product: id }); demo.go("W022"); }, true);
       Object.assign(line.style, { display: "flex", alignItems: "center", gap: "12px", width: "100%", padding: "8px 12px", textAlign: "start" });
@@ -708,6 +711,13 @@
       button(empty, t("مسح الفلاتر", "Clear the filters"), () => { state = {}; change({}); }, true);
       cards.after(empty);
     }
+    /* Arabic has its own word for one, for two, for 3 to 10, and for more. One and two need no number. */
+    const amountOf = (n) => {
+      if (demo.lang === "en") return [String(n), n === 1 ? "product for" : "products for"];
+      if (n === 1) return ["منتج واحد", "لنتائج"];
+      if (n === 2) return ["منتجان", "لنتائج"];
+      return [String(n), n >= 3 && n <= 10 ? "منتجات لنتائج" : n ? "منتجًا لنتائج" : "منتج لنتائج"];
+    };
     const pages = $(".pages");
     const [previous, next] = all(".step", pages);
     let total = 1;
@@ -723,7 +733,9 @@
       empty.hidden = ids.length > 0;
       pages.hidden = ids.length === 0;
       pages.style.display = ids.length ? "" : "none";
-      setText(".count strong", String(ids.length));
+      const [amount, noun] = amountOf(ids.length);
+      setText(".count strong", amount);
+      setText(".count strong + span > span", noun);
       setText(".count b", `"${pick(list.title)}"`);
       const numbers = pages.querySelector("ul");
       numbers.replaceChildren();
@@ -985,7 +997,8 @@
       tab(PRODUCT, "W026", "compare", "قارن", "Compare"),
       { from: except(PRODUCT, "W023", "W026", "W027", "W030"), on: "#expand", to: "W027" },
       { from: "W027", on: ".viewer-close", back: true, to: "W022" },
-      { from: ["W022", "W024", "W025"], on: "#save", to: "W029" },
+      { from: ["W022", "W024", "W025"], on: "#save", run: () => { keep(current().id); }, to: "W029" },
+      { from: "W029", on: "#save", after: true, run: (control) => { keep(current().id, control.getAttribute("aria-pressed") === "true"); return false; } },
       { from: ["W022", "W024", "W025", "W029"], on: "#share", to: "W030" },
       { from: "W030", on: "#share-close", back: true, to: "W022" },
       { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step", run: (button) => { step(button); return false; } },
@@ -1009,7 +1022,7 @@
       { from: [...except(PRODUCT, "W027", "W030"), "W028"], setup: [uncover], on: ".strip .thumb, .strip .strip-next, .strip .next", after: true, run: (control) => { choosePicture(control); } },
 
       /* Specifications and comparison */
-      { from: ["W023", "W026"], on: ".media .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), run: (control) => { favourite(control); return false; } },
+      { from: ["W023", "W026"], on: ".media .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), run: (control) => { favourite(control, current().id); return false; } },
       { from: ["W023", "W026"], on: ".media .tools .round", text: word("مشاركة", "Share"), run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; } },
       { from: ["W023", "W026"], on: ".media .tools .round", text: word("تكبير الصورة", "Enlarge image"), to: "W027" },
       { from: "W023", on: ".contents .show-all", run: (control) => { control.hidden = true; say(t("هذه كل البيانات التجريبية.", "This is all the sample data.")); return false; } },
@@ -1083,6 +1096,8 @@
           if (row) row.href = demo.address(back, lang);
         }
       },
+      /* This screen says that the product was added, so it is. */
+      W029: () => keep(current().id),
       W032: () => {
         const query = demo.read().query;
         if (query) setText("main.empty h1", t(`لا توجد نتائج لـ "${query}"`, `No results for "${query}"`));
