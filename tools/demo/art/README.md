@@ -53,7 +53,7 @@ there. A name under `vectors` is a drawing (logo, icon) cut from a frame: `{ "fr
 
 - Take the picture the design data puts in that box, even when the page's text says something else. List it.
 - Never use a picture that shows a real private person's data: documents, ID cards, phone numbers, bank details.
-  List it and leave the box. `p011` is left out because it looks like a snapshot of a real person at home.
+  List it and leave the box. `p011` is left out.
 
 ## Check
 

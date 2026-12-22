@@ -24,6 +24,30 @@
     parent?.append(element);
     return element;
   };
+  /* The gallery draws its controls switched off. Where they work in the demo they get the design's own colours.
+     The pages allow no inline style, so the rules go in a sheet of their own. */
+  const style = (css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets.push(sheet);
+  };
+  /* The line icons of the design. */
+  const ICONS = {
+    trash: "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6",
+    edit: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.4 2.6a1 1 0 0 1 3 3l-9 9a2 2 0 0 1-.9.5l-2.9.9a.5.5 0 0 1-.6-.6l.9-2.9a2 2 0 0 1 .5-.9z",
+    plus: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 12h8M12 8v8",
+    sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4",
+    search: "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0M21 21l-4.3-4.3",
+    down: "m6 9 6 6 6-6",
+  };
+  const icon = (name, size = 18) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(key, value);
+    svg.style.flex = "none";
+    svg.append(document.createElementNS(svg.namespaceURI, "path"));
+    svg.firstChild.setAttribute("d", ICONS[name]);
+    return svg;
+  };
   const PURPLE = "#6b3fa0";
   const plain = { minHeight: "44px", padding: "0 16px", border: `1px solid ${PURPLE}`, borderRadius: "10px", background: "#fff", color: "#4b2a76", font: "inherit", cursor: "pointer" };
   const solid = { ...plain, background: PURPLE, color: "#fff" };
@@ -285,22 +309,35 @@
   const enter = {};
   /* Rules never reach into this file's own dialogs and menus, or the Demo guide. */
   const rule = (from, on, more) => rules.push({ from, on: `:is(${on}):not([data-own] *, #souqak-demo-guide *)`, ...more });
-  /* Built React pages must take over their own markup before it is changed. */
-  const hydrated = async () => {
-    if (!$('script[src*="/_next/"]')) return;
-    const taken = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
-    for (let wait = 0; wait < 200; wait++) {
-      const parts = $$("main, main *");
-      if (parts.length && parts.every((part) => part.closest("svg") || taken(part))) break;
-      await new Promise((done) => setTimeout(done, 25));
-    }
-    await new Promise((done) => setTimeout(done, 50));
+  /* The phone menu button floats over the fields. Until it is opened it takes a line of its own above the page title. */
+  const settleMenu = () => {
+    const button = $("#demo-menu");
+    if (!button) return;
+    /* Some pages lay the menu and the page out side by side, so it goes above the block that holds both. */
+    let block = $("main");
+    while (block.parentElement !== document.body && !block.previousElementSibling?.matches("header")) block = block.parentElement;
+    block.before(button);
+    style("#demo-menu[aria-expanded=false] { position: static !important; display: block; margin: 12px 16px; }");
+  };
+  /* Pages that show their whole side menu on a phone fold it behind a button, as V041 does. */
+  const foldMenu = (nav) => {
+    if (!nav || !matchMedia("(max-width: 760px)").matches) return;
+    const parts = [...nav.children];
+    const button = make("button", null, null, { ...field, display: "flex", alignItems: "center", justifyContent: "space-between", fontWeight: "600", cursor: "pointer" });
+    button.append(t("قائمة الإعدادات", "Settings menu"), icon("down"));
+    const show = (on) => {
+      button.setAttribute("aria-expanded", String(on));
+      for (const part of parts) part.style.display = on ? "" : "none";
+    };
+    button.addEventListener("click", () => show(button.getAttribute("aria-expanded") !== "true"));
+    nav.prepend(button);
+    show(false);
   };
   const onEnter = (frame, run) => {
-    enter[frame] = async () => {
-      await hydrated();
+    enter[frame] = () => {
       /* On a phone the Demo guide button would cover the last button of the page. */
       if (matchMedia("(max-width: 699px)").matches) document.body.style.paddingBottom = "72px";
+      settleMenu();
       run?.();
       showFlash();
     };
@@ -681,6 +718,8 @@
     }
     renderChrome();
     renderList();
+    style(".add { border-color: #7444a4; background: #7444a4; color: #fff; font-weight: 600; cursor: pointer; } .add svg { width: 20px; height: 20px; }");
+    $("button.add > span").replaceWith(icon("plus", 20));
   });
 
   rule("V038", 'body:has(input[value="custom"]:checked) main button', { text: both("التالي", "Next"), to: "V040",
@@ -733,7 +772,11 @@
     },
   });
   rule("V040", "button", { text: both("إلغاء", "Cancel"), to: "V037" });
-  onEnter("V040", () => note("main footer p", "بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
+  onEnter("V040", () => style(`
+    .screen .actions { justify-content: flex-end; }
+    .screen .actions button { border-color: #7444a4; background: #fff; color: #7444a4; }
+    .screen .actions .primary { background: #7444a4; color: #fff; }
+  `));
 
   for (const frame of ["V041", "V042"]) {
     rule(frame, "main button", { text: both("إضافة شركة شحن جديدة", "Add another shipping company"), to: "V038" });
@@ -758,13 +801,15 @@
   let zones = null;
   let zoneRows = [];
   let allZones = false;
-  const price = (amount) => (amount ? t(`${amount} ر.س`, `SAR ${amount}`) : t("••.•• ر.س", "SAR ••.••"));
+  /* The page hides its amounts behind dots. These are the design's own. */
+  const ZONE_PRICES = ["15.00", "20.00", "25.00", "30.00", "35.00"];
+  const price = (amount) => t(`${amount} ر.س`, `SAR ${amount}`);
   const drawZones = () => {
     const list = $("section.zones ul");
     const model = [
-      ...zoneRows.map((row, id) => ({ id: String(id), row })),
+      ...zoneRows.map((row, id) => ({ id: String(id), row, price: ZONE_PRICES[id] })),
       ...zones.added.map((zone) => ({ ...zone, row: zoneRows[0] })),
-      ...(allZones ? CITIES.slice(2).map((city, i) => ({ id: `all${i}`, city: i + 2, row: zoneRows[0] })) : []),
+      ...(allZones ? CITIES.slice(2).map((city, i) => ({ id: `all${i}`, city: i + 2, row: zoneRows[0], price: ["40.00", "45.00"][i] })) : []),
     ].filter((zone) => !zones.removed.includes(zone.id));
     list.replaceChildren();
     for (const zone of model) {
@@ -775,9 +820,9 @@
         const name = pick(CITIES[zone.city]);
         item.querySelector("b").textContent = name;
         item.querySelector("div span").textContent = t("دولة تجريبية", "Sample country");
-        item.querySelector("bdi").textContent = price(zone.price);
         button.setAttribute("aria-label", `${t("خيارات", "Options for")} ${name}`);
       }
+      item.querySelector("bdi").textContent = price(zone.price);
       const badge = item.querySelector(".badge");
       const active = zones.active[zone.id] ?? !badge.classList.contains("stop");
       badge.classList.toggle("stop", !active);
@@ -837,27 +882,47 @@
     zones = { added: [], removed: [], active: {}, unit: "kg", ...JSON.parse(JSON.stringify(read().zones ?? {})) };
     zoneRows = $$("section.zones li").map((item) => item.cloneNode(true));
     allZones = false;
+    for (const [selector, value] of [["#free-min", "200.00"], ["#weight", "20"], [".choice .field input", "15.00"]]) $(selector).value = value;
+    $(".time strong").textContent = t("1 - 3 أيام عمل", "1 – 3 business days");
+    /* The line under each switch explains it, so it is not a reason to hide. */
+    for (const element of $$("main [role=switch]")) {
+      element.removeAttribute("aria-disabled");
+      element.setAttribute("aria-describedby", element.getAttribute("aria-describedby").split(" ")[0]);
+    }
+    foldMenu($("nav"));
+    style(`
+      button, input[type=radio] { cursor: pointer; }
+      input[type=text] { cursor: text; }
+      main .switch::before { background: radial-gradient(circle at var(--knob, 12px) 50%, #fff 0 9px, transparent 10px) #c4c8d2; }
+      main .switch[aria-checked=true]::before { background-color: #7444a4; }
+      .outline, .actions button { border-color: #7444a4; color: #7444a4; }
+      .wide { background: #f9fafc; color: #7444a4; }
+      footer { justify-content: flex-end; }
+      .actions .save { background: #7444a4; color: #fff; }
+      .enable .art { display: block; width: 172px; height: 86px; margin-inline-end: -8px; mix-blend-mode: multiply; }
+      @media (max-width: 800px) { .enable .art { width: 110px; height: 56px; } }
+    `);
     editable();
     remember();
     drawZones();
   });
 
   /* ================= security ================= */
-  const security = () => ({ password: false, twoStep: true, ended: [], keys: 1, ...read().security });
+  const security = () => ({ password: false, twoStep: true, ended: [], keys: 2, ...read().security });
   const setSecurity = (change) => { save({ security: { ...security(), ...change } }); drawSecurity(); };
   const SESSIONS = [["this", "هذا المتصفح (تجريبي)", "This browser (sample)"], ["phone", "هاتف تجريبي", "Sample phone"], ["tablet", "جهاز لوحي تجريبي", "Sample tablet"]];
   const rowOf = (words_) => $$("main section, #app section").find((section) => words_.test($("h2", section)?.textContent || ""));
   const drawSecurity = () => {
     const state = security();
     const password = $(".meta", rowOf(/كلمة المرور|^Password/) ?? document.createElement("div"));
-    if (password && state.password) password.textContent = t("آخر تغيير: اليوم (تجريبي)", "Last changed: today (sample)");
+    if (password) password.textContent = state.password ? t("آخر تغيير: اليوم", "Last changed: today") : t("آخر تغيير: 15 مايو 2024", "Last changed: 15 May 2024");
     const twoStep = rowOf(/التحقق بخطوتين|Two-step/);
     const badge = twoStep && $(".badge, .meta", twoStep);
-    if (badge) badge.textContent = state.twoStep ? t("مفعل (مثال)", "On (sample)") : t("متوقف (مثال)", "Off (sample)");
+    if (badge) badge.textContent = state.twoStep ? t("مفعل", "On") : t("متوقف", "Off");
     const sessions = $(".meta, .badge", rowOf(/الجلسات النشطة|Active sessions/) ?? document.createElement("div"));
-    if (sessions) sessions.textContent = `${SESSIONS.length - state.ended.length} ${t("جلسات نشطة (تجريبية)", "active sessions (sample)")}`;
+    if (sessions) sessions.textContent = `${SESSIONS.length - state.ended.length} ${t("جلسات نشطة", "active sessions")}`;
     const keys = $(".meta, .badge", rowOf(/API/) ?? document.createElement("div"));
-    if (keys) keys.textContent = `${state.keys} ${t("مفاتيح تجريبية", "sample keys")}`;
+    if (keys) keys.textContent = `${state.keys} ${t("مفاتيح نشطة", "active keys")}`;
   };
   const passwordBox = (button) => {
     const { body, add } = dialog(t("تغيير كلمة المرور", "Change password"), button);
@@ -960,6 +1025,12 @@
   onEnter("V044", () => {
     note(".notice", "بيانات تجريبية: لا يتغير أي حساب حقيقي.", "Sample data: no real account changes.");
     for (const reason of $$(".reason")) reason.hidden = true;
+    const [device, place] = $$(".login-line p");
+    device.textContent = t("Chrome على Windows", "Chrome on Windows");
+    place.textContent = t("الرياض، المملكة العربية السعودية", "Riyadh, Saudi Arabia");
+    $(".status .meta").textContent = t("لا توجد مشكلات أمان خطيرة", "No serious security issues");
+    rowOf(/التنبيهات|alerts/).querySelector(".badge").textContent = t("الإشعارات مفعلة", "Notifications on");
+    foldMenu($("nav.side"));
     drawSecurity();
   });
 
@@ -1001,7 +1072,19 @@
     save({ theme: read().preview ?? 0 });
     flash("حُفظ القالب في هذا العرض التجريبي.", "Theme saved in this demo.");
   } });
-  onEnter("V047", () => { note("#r-save, #r-view, #r-back", "", ""); for (const item of $$("#r-save, #r-view, #r-back")) item.hidden = true; });
+  onEnter("V047", () => {
+    for (const item of $$(".reasons li")) item.hidden = true;
+    /* The frame ends with its picture, 1878 by 1432. */
+    style(`
+      .action { border-color: #7444a4; color: #7444a4; }
+      .action.save { background: #7444a4; color: #fff; }
+      .back { color: #1f242e; }
+      main { height: auto; }
+      .preview { padding-bottom: 0; }
+      .frame { flex: none; aspect-ratio: 1878 / 1432; }
+      .frame > .store { height: 100%; }
+    `);
+  });
 
   /* ================= store settings ================= */
   const places = {

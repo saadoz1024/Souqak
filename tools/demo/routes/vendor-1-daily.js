@@ -6,7 +6,9 @@
   const enter = {};
   const add = (from, on, to, more = {}) => rules.push({ from, on, to, ...more });
 
-  /* A short plain message for something the person just did. */
+  /* A short plain message for something the person just did, in the page's own font. It leaves by itself.
+     The second file of this slice shows its messages with it too. */
+  let leaving = 0;
   const say = (demo, ar, en) => {
     let box = document.getElementById("demo-note");
     if (!box) {
@@ -15,12 +17,18 @@
       box.setAttribute("role", "status");
       Object.assign(box.style, {
         position: "fixed", insetInline: "16px", bottom: "72px", margin: "0 auto", maxWidth: "420px", zIndex: "1100", pointerEvents: "none",
-        padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center", font: "14px/1.5 system-ui",
+        padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center",
+        font: "inherit", fontSize: "14px", fontWeight: "400", lineHeight: "1.5",
       });
     }
     box.textContent = demo.t(ar, en);
-    (document.querySelector("dialog:modal") || document.body).append(box);
+    box.hidden = false;
+    const modals = document.querySelectorAll("dialog:modal");
+    (modals[modals.length - 1] || document.body).append(box);
+    clearTimeout(leaving);
+    leaving = setTimeout(() => { box.hidden = true; }, 5000);
   };
+  window.SouqakVendorSay = say;
 
   /* V053 is one page for both languages, so its language goes in the address. */
   const address = (demo, frame, lang = demo.lang) => demo.address(frame, lang) + (frame === "V053" ? `&lang=${lang}` : "");
@@ -80,7 +88,7 @@
   side(words("Enquiries", "الاستعلام"), "V036");
   side(words("Buy from other stores", "From other stores", "Other stores", "شراء من متاجر اخرى", "شراء من متاجر أخرى", "مولد من متاجر أخرى"), "W001");
   side(words("Store settings", "Store details", "إعدادات المتجر", "بيانات المتجر"), "V048");
-  side(words("Plans and payment", "Plans and billing", "Payment", "الباقات والدفع", "الدفع"), "V049");
+  side(words("Plans and payment", "Plans and billing", "Packages and payment", "Payment", "الباقات والدفع", "الدفع"), "V049");
   side(words("Investment profile", "الملف الاستثماري"), "V052");
   side(words("Store verification", "توثيق المتجر"), "V050");
   side(words("Shipping", "Shipping companies", "Manage shipping companies", "الشحن", "إدارة شركات الشحن"), "V037");
@@ -111,9 +119,19 @@
     if (i >= 5) add(steps[i], `a[href*='frame=v00${i}&']`, steps[i - 1]);
   }
   add("V001", "a[href*='frame=v002']", "V002");
+  /* For walk.mjs: the round mark moves to the chosen card. */
+  add("V002", ".kind:nth-child(3)", undefined, { native: true, see: ".kind:nth-child(3) .dot:checked" });
   /* "Back to home" of a new store is the store's own home: the management centre. */
   add("V009", "a.button.primary", "V017", { run: (el, demo) => demo.save({ store: true, signedIn: true }) });
   enter.V009 = (demo) => demo.save({ store: true });
+  /* The design types 9, 4, 0 from the right. English reads the other way, so there the same digits start in the first box. */
+  enter.V004 = (demo) => {
+    if (demo.lang !== "en") return;
+    document.querySelectorAll(".code .digit").forEach((box, i) => {
+      box.querySelector("input").value = "940"[i] ?? "";
+      box.classList.toggle("waiting", i === 3);
+    });
+  };
 
   /* ---------- V017 workspace chooser ---------- */
 
@@ -316,6 +334,18 @@
     },
   });
   enter.V015 = (demo) => {
+    const dialog = document.getElementById("confirm");
+    const block = dialog.querySelector(".choices button:not(#cancel)");
+    /* The page paints this button red only while it is disabled. */
+    Object.assign(block.style, { background: "var(--danger-bg)", color: "var(--danger-ink)", cursor: "pointer" });
+    /* The page knows one working button: it keeps Tab on Cancel. Here Tab goes round both, and Escape means Cancel. */
+    addEventListener("keydown", (event) => {
+      if (!dialog.open || event.key !== "Tab") return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      (document.activeElement === block ? document.getElementById("cancel") : block).focus();
+    }, true);
+    dialog.addEventListener("cancel", () => demo.go("V014"));
     const reason = document.getElementById("unavailable");
     if (reason) reason.textContent = demo.t("بيانات تجريبية. لن يُحظر أحد فعلياً.", "Sample data. Nobody is really blocked.");
   };
@@ -474,7 +504,7 @@
     button.textContent = demo.t("القائمة", "Menu");
     Object.assign(button.style, {
       position: "fixed", insetInlineEnd: "16px", bottom: "16px", zIndex: "1001", minHeight: "44px", padding: "0 20px",
-      border: "0", borderRadius: "22px", background: "#4b2a76", color: "#fff", font: "600 14px system-ui", cursor: "pointer",
+      border: "0", borderRadius: "22px", background: "#4b2a76", color: "#fff", font: "inherit", fontSize: "14px", fontWeight: "600", cursor: "pointer",
     });
     button.addEventListener("click", () => {
       const openNow = button.getAttribute("aria-expanded") !== "true";

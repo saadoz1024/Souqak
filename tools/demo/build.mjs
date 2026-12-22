@@ -17,6 +17,9 @@ const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8")
 const base = "/demo-app/";
 const artFolder = process.argv[3] ?? process.env.DEMO_ART;
 if (artFolder && !existsSync(artFolder)) throw Error(`The art folder is missing: ${artFolder}`);
+// Windows writes the drive letter in either case.
+const plain = (folder) => `${resolve(folder)}/`.replaceAll("\\", "/").toLowerCase();
+if (artFolder && plain(artFolder).startsWith(plain(join(here, "../..")))) throw Error("The art folder must be outside the repository");
 
 // Frames whose gallery address does not name them.
 const special = {
