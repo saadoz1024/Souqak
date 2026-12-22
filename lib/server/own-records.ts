@@ -12,7 +12,7 @@ export type Errors = Record<string, FieldError>;
 const statuses = {
   denied: 403, missing: 404, stale: 409, used: 409, full: 409,
   // Maybe saved, maybe not: the person must look again before trying again.
-  unknown: 503,
+  unconfirmed: 503,
   unavailable: 503,
 } as const;
 export type Failure = keyof typeof statuses;
@@ -35,7 +35,7 @@ export async function call<T>(query: Query, sql: string, values: unknown[],
     const { rows } = await query(sql, values);
     if (rows.length === 1) answer = rows[0].answer as Answer | undefined;
   } catch (error) {
-    if (isCommitUnknown(error)) return refuse("unknown");
+    if (isCommitUnknown(error)) return refuse("unconfirmed");
     // Only the code: the text of a database error can quote what the person typed.
     console.error("Own records: database error", (error as { code?: unknown } | null)?.code ?? "without a code");
   }
@@ -101,7 +101,7 @@ const headers = { "Cache-Control": "no-store" };
 const bodyLimit = 65536;
 
 function reply(result: Result<object>) {
-  if (result.ok) return Response.json(result.value, { headers });
+  if (result.ok) return Response.json({ result: result.value }, { headers });
   if (result.code === "invalid")
     return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
   const { code, revision, field } = result;

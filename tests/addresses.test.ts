@@ -116,7 +116,7 @@ test("the handler refuses the wrong origin, person and body", async () => {
   assert.equal(calls.length, 0);
 
   const added = await handle(request({ key, address: input }));
-  assert.deepEqual([added.status, added.headers.get("cache-control"), await added.json()], [200, "no-store", { addresses: [] }]);
+  assert.deepEqual([added.status, added.headers.get("cache-control"), await added.json()], [200, "no-store", { result: { addresses: [] } }]);
   assert.deepEqual(calls, [[key, JSON.stringify({ firstName: "Shopper", lastName: "Souqak", city: "Riyadh", district: null,
     building: null, fullAddress: fields.fullAddress, country: "SA", region: "riyadh", buildingType: "villa",
     postalCode: "00000", phone: "+966500000000" }), false, 20]]);
@@ -148,7 +148,7 @@ test("conflicts and failures give a clear status and no database detail", async 
   assert.deepEqual(await failing(Object.assign(Error("Shopper Souqak, Sample street"), { code: "23514" })),
     [503, { error: "unavailable" }]);
   assert.deepEqual(log.mock.calls.map(call => call.arguments), [["Own records: database error", "23514"]]);
-  assert.deepEqual(await failing(Object.assign(Error("lost"), { code: "COMMIT_UNKNOWN" })), [503, { error: "unknown" }]);
+  assert.deepEqual(await failing(Object.assign(Error("lost"), { code: "COMMIT_UNKNOWN" })), [503, { error: "unconfirmed" }]);
 });
 
 test("the routes stay closed without a database", async () => {
