@@ -1,11 +1,10 @@
 {
   "vectors": {
-    "s006-gem": {"frame": "S006", "rect": [668, 396, 144, 182]},
     "s008-own": {"frame": "S008", "rect": [65, 421, 43, 43]},
     "s011-card": {"frame": "S011", "rect": [358, 1252, 64, 64]},
     "s013-card": {"frame": "S013", "rect": [886, 466, 65, 65]},
     "s014-apple": {"frame": "S014", "rect": [1086, 528, 40, 40]},
-    "s014-flag": {"frame": "S014", "rect": [1108, 606, 18, 14]},
+    "s014-flag": {"frame": "S014", "rect": [1108.2, 607.2, 19.4, 14]},
     "i006-own": {"frame": "I006", "rect": [701, 420, 43, 43]}
   },
   "frames": {
@@ -18,9 +17,6 @@
     ],
     "S004": [
       {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
-    ],
-    "S006": [
-      {"on": ".d-dialog > .d-art", "art": "s006-gem"}
     ],
     "S007": [
       {"on": ".q-product > .k-art", "art": "p002", "fit": "auto 55%", "color": "#f2f3f6", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
