@@ -174,18 +174,19 @@ REVOKE ALL ON souqak.file_purposes, souqak.files, souqak.file_leftovers, souqak.
 
 -- ---------------------------------------------------------------- Who may
 
--- Pictures of a product: hidden with a draft, public with a published product of an active store.
+-- Pictures of a product: hidden with a draft, public with a published product of a store that sells
+-- to the public. A supplier's products are for traders, so guests and shoppers never see theirs.
 CREATE FUNCTION souqak.product_files(store_id text, parent text, step text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     product souqak.products%ROWTYPE;
 BEGIN
     IF step = 'public' THEN
-        RETURN EXISTS (SELECT FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
-            WHERE p.id = parent AND p.merchant_id = store_id AND p.published AND s.active);
+        RETURN EXISTS (SELECT FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+            WHERE p.id = parent AND p.merchant_id = store_id AND p.published);
     ELSIF step = 'read' THEN
-        RETURN souqak.allowed(store_id, 'vendor.catalog.read');
-    ELSIF NOT souqak.allowed(store_id, 'vendor.catalog.write')
+        RETURN souqak.catalog_allowed(store_id, 'read');
+    ELSIF NOT souqak.catalog_allowed(store_id, 'write')
         -- As for the products themselves: a closed store changes nothing.
         OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store_id AND s.active) THEN
         RETURN false;
@@ -197,7 +198,7 @@ BEGIN
     WHERE p.id = parent AND p.merchant_id = store_id FOR SHARE;
     -- Changing what shoppers already see is publishing too.
     RETURN FOUND AND product.archived_at IS NULL
-        AND (NOT product.published OR souqak.allowed(store_id, 'vendor.catalog.publish'));
+        AND (NOT product.published OR souqak.catalog_allowed(store_id, 'publish'));
 END
 $$;
 
@@ -471,7 +472,8 @@ INSERT INTO souqak.file_purposes
     (name, owner_kind, media_types, max_bytes, max_files, max_total_bytes, max_owner_bytes, min_side,
      read_permissions, write_permissions, gate, public) VALUES
     ('product-picture', 'store', '{image/jpeg,image/png}', 10485760, 8, NULL, NULL, 600,
-        '{vendor.catalog.read}', '{vendor.catalog.write}', 'souqak.product_files', true),
+        '{vendor.catalog.read,supplier.catalog.read}', '{vendor.catalog.write,supplier.catalog.write}',
+        'souqak.product_files', true),
     -- What an approved application hands over, and what the store adds later.
     ('store-document', 'store', '{application/pdf,image/jpeg,image/png}', 33554432, NULL, 5368709120, 5368709120, NULL,
         '{business.document.read}', '{business.document.write}', NULL, false),
@@ -784,9 +786,9 @@ CREATE FUNCTION souqak.product_pictures(product_slug text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'width', f.width, 'height', f.height)
         ORDER BY f.position, f.id), '[]')
-    FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
+    FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
     CROSS JOIN LATERAL souqak.files_at(p.merchant_id, 'product-picture', p.id) f
-    WHERE p.slug = product_slug AND p.published AND s.active AND f.scan = 'clean'
+    WHERE p.slug = product_slug AND p.published AND f.scan = 'clean'
 $$;
 
 -- What the storage must delete now. Asked again later for anything it does not confirm.

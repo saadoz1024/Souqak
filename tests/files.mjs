@@ -178,6 +178,34 @@ test("files in the database", async t => {
     assert.equal(await open(null, main.id), "missing");
   });
 
+  await t.test("pictures of a supplier's published product are not public", async () => {
+    await db.exec(`INSERT INTO souqak.stores (id, active, kind) VALUES ('shop-s',true,'supplier');
+      INSERT INTO souqak.identities (user_id) VALUES ('maker'),('misfit');
+      INSERT INTO souqak.memberships VALUES
+        ('maker','shop-s',true,'{supplier.catalog.read,supplier.catalog.write,supplier.catalog.publish}'),
+        ('misfit','shop-s',true,'{vendor.catalog.read,vendor.catalog.write,vendor.catalog.publish}');
+      INSERT INTO souqak.products VALUES
+        ('bolt','shop-s','bolt',true,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
+    for (const parent of ["bolt", null]) {
+      const { outcome } = await as("misfit", "begin_upload($1,$2,'shop-s','product-picture',$3,1000)",
+        [randomUUID(), randomUUID(), parent], "shop-s");
+      assert.equal(outcome, "denied", "a vendor's rights open no supplier's store");
+    }
+    const [key, click] = [randomUUID(), randomUUID()];
+    await as("maker", "begin_upload($1,$2,'shop-s','product-picture','bolt',1000)", [key, click], "shop-s");
+    const { file } = await as("maker", "finish_upload($1,$2,'shop-s','product-picture','bolt',$3,$4)",
+      [key, click, `f-${randomUUID()}`, picture()], "shop-s");
+    await scan(file.id);
+    const seen = async (name, business) => (await as(name, "open_file($1)", [file.id], business)).outcome;
+    assert.equal(await seen("maker", "shop-s"), "ok");
+    assert.equal(await seen("misfit", "shop-s"), "missing");
+    for (const name of [null, "applicant", "owner"]) {
+      assert.equal(await open(name, file.id), "missing", String(name));
+      assert.deepEqual(await as(name, "product_pictures('bolt')"), [], String(name));
+    }
+    await db.exec("DELETE FROM souqak.products WHERE id='bolt'; DELETE FROM souqak.file_leftovers");
+  });
+
   await t.test("arrange, replace and delete keep versions and history", async () => {
     const draft = (await upload("writer")).file;
     assert.equal(await open("owner", draft.id), "missing", "a draft belongs to its uploader");
