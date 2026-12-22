@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { createNotifications } from "../lib/server/notifications.ts";
 
 const members = {
   owner: ["shop-a", true, ["vendor.catalog.read", "supplier.order.read"]],
@@ -201,4 +202,194 @@ test("notifications", async t => {
     assert.ok(later.send_after - later.at > 3600_000);
     assert.equal(now.send_after - now.at, 0);
   });
+
+  // Part 2: reading and settings. A member acts for one business, as lib/server/db.ts names it.
+  const ask = async (person, sql, values, business = "") => {
+    await db.exec("SET SESSION AUTHORIZATION app_login");
+    try {
+      return await db.transaction(async tx => {
+        await tx.query("SELECT set_config('souqak.person_id',$1,true), set_config('souqak.merchant_id',$2,true)",
+          [person, business]);
+        return (await tx.query(`SELECT souqak.${sql} AS answer`, values)).rows[0].answer;
+      });
+    } finally {
+      await db.exec("SET SESSION AUTHORIZATION postgres");
+    }
+  };
+  const list = (person, business = "", more = {}) => ask(person, "list_notifications($1,$2,$3,$4,$5,$6)",
+    [business || null, more.topic ?? null, more.state ?? null, more.since ?? null, more.before ?? null,
+      more.size ?? null], business);
+  const unread = async (person, business = "") =>
+    (await ask(person, "count_notifications($1)", [business || null], business)).unread;
+  const mark = (person, business, ids, through = null, topic = null) =>
+    ask(person, "mark_notifications($1,$2,$3,$4)", [business || null, ids, through, topic], business);
+  const open = (person, id, business = "") => ask(person, "open_notification($1,$2)",
+    [id, business || null], business);
+  const fresh = async name => {
+    await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
+    return name;
+  };
+  const shipped = (person, subject) =>
+    tell({ person, kind: "shop.order.shipped", subject, vals: { number: "5" } });
+
+  await t.test("a person reads their own bell and nobody else's", async () => {
+    const reader = await fresh("reader");
+    const stranger = await fresh("stranger");
+    await shipped(reader, "mine-1");
+    await tell({ person: reader, kind: "account.password.changed", subject: reader });
+    const found = await list(reader);
+    assert.equal(found.outcome, "ok");
+    assert.equal(found.unread, 2);
+    assert.equal(found.next, null);
+    assert.deepEqual(found.items.map(item => [item.kind, item.read]),
+      [["account.password.changed", false], ["shop.order.shipped", false]]);
+    assert.equal(found.items[1].textEn, "Your order 5 was shipped.");
+    assert.ok(!JSON.stringify(found).includes("mine-1"), "the list never names the subject");
+    const id = found.items[1].id;
+    assert.deepEqual((await open(reader, id)).subject, { type: "order", id: "mine-1" });
+    assert.equal(await unread(reader), 2, "opening does not mark it");
+    assert.deepEqual((await list(stranger)).items, []);
+    assert.equal((await open(stranger, id)).outcome, "missing");
+    assert.equal((await mark(stranger, "", [id])).outcome, "missing");
+    assert.equal((await list(stranger, "", { before: id })).outcome, "missing");
+    assert.equal((await mark(stranger, "", null, id)).outcome, "missing");
+    assert.equal(await unread(reader), 2);
+    assert.equal((await list("nobody-at-all")).outcome, "denied");
+  });
+
+  await t.test("a business bell needs a right there, and a withdrawn one hides what it showed", async () => {
+    for (const name of ["boss", "helper"]) await fresh(name);
+    await db.query("INSERT INTO souqak.memberships VALUES ($1,'shop-b',true,$2)",
+      ["boss", ["supplier.order.read", "vendor.catalog.read"]]);
+    await db.query("INSERT INTO souqak.memberships VALUES ('helper','shop-a',true,'{}')");
+    await tell({ business: "shop-b", permission: "supplier.order.read", person: "boss",
+      kind: "supplier.order.new", subject: "b-order", vals: { number: "2" } });
+    await tell({ person: "boss", kind: "account.password.changed", subject: "boss" });
+    await shipped("boss", "boss-shopping");
+    const bell = await list("boss", "shop-b");
+    assert.deepEqual(bell.items.map(item => item.kind), ["account.password.changed", "supplier.order.new"]);
+    assert.deepEqual((await list("boss")).items.map(item => item.kind),
+      ["shop.order.shipped", "account.password.changed"]);
+    const id = bell.items[1].id;
+    assert.equal((await open("boss", id)).outcome, "missing", "not in the bell of the shop");
+    for (const [person, business] of [["boss", "shop-a"], ["helper", "shop-a"], ["reader", "shop-b"]]) {
+      assert.equal((await list(person, business)).outcome, "denied", person);
+      assert.equal((await mark(person, business, [id])).outcome, "denied", person);
+      assert.equal((await open(person, id, business)).outcome, "denied", person);
+    }
+    // Naming a business does not help when the request acts for another one.
+    assert.equal((await ask("boss", "count_notifications($1)", ["shop-b"], "shop-a")).outcome, "denied");
+    await db.exec("UPDATE souqak.memberships SET permissions='{vendor.catalog.read}' WHERE user_id='boss'");
+    assert.deepEqual((await list("boss", "shop-b")).items.map(item => item.kind), ["account.password.changed"]);
+    assert.equal(await unread("boss", "shop-b"), 1);
+    assert.equal((await open("boss", id, "shop-b")).outcome, "missing");
+    assert.equal((await mark("boss", "shop-b", [id])).outcome, "missing");
+    await db.exec("UPDATE souqak.memberships SET active=false WHERE user_id='boss'");
+    assert.equal((await list("boss", "shop-b")).outcome, "denied");
+  });
+
+  await t.test("pages, filters and marking, with equal times", async () => {
+    const pager = await fresh("pager");
+    for (let n = 1; n <= 5; n++) await shipped(pager, `page-${n}`);
+    await db.query("UPDATE souqak.notifications SET at='2026-12-01T00:00:00Z' WHERE person_id=$1", [pager]);
+    const seenIds = [];
+    let before;
+    for (let n = 0; n < 3; n++) {
+      const page = await list(pager, "", { size: 2, before });
+      seenIds.push(...page.items.map(item => item.id));
+      before = page.next;
+    }
+    assert.equal(before, null);
+    assert.equal(new Set(seenIds).size, 5);
+    const newest = seenIds[0];
+    await tell({ person: pager, kind: "account.password.changed", subject: pager });
+    assert.equal((await list(pager, "", { topic: "security" })).items.length, 1);
+    assert.equal((await list(pager, "", { since: "2026-12-02T00:00:00Z" })).items.length, 1);
+    assert.deepEqual(await mark(pager, "", [seenIds[4]]), { outcome: "ok", marked: 1, unread: 5 });
+    assert.deepEqual(await mark(pager, "", [seenIds[4]]), { outcome: "ok", marked: 0, unread: 5 });
+    assert.equal((await list(pager, "", { state: "read" })).items.length, 1);
+    assert.equal((await mark(pager, "", null, newest, "payments")).marked, 0);
+    assert.deepEqual(await mark(pager, "", null, newest), { outcome: "ok", marked: 4, unread: 1 });
+    assert.equal((await list(pager, "", { state: "unread" })).items[0].kind, "account.password.changed",
+      "what arrived after the screen stays unread");
+  });
+
+  const settings = async person => (await ask(person, "read_notification_settings()", [])).settings;
+  const change = (person, revision, entered) =>
+    ask(person, "change_notification_settings($1,$2::jsonb)", [revision, JSON.stringify(entered)]);
+  const history = person => all("SELECT changes FROM souqak.notification_history WHERE person_id=$1", [person]);
+
+  await t.test("settings: fixed kinds, a second change and what is left behind", async () => {
+    const chooser = await fresh("chooser");
+    const start = await settings(chooser);
+    assert.deepEqual([start.revision, start.quiet, start.quietFrom, start.quietTo], ["0", false, "22:00", "07:00"]);
+    assert.equal(start.kinds.length, 84);
+    const password = start.kinds.find(kind => kind.kind === "account.password.changed");
+    assert.deepEqual([password.fixed, password.on, password.email], [["on", "email"], true, true]);
+    const refused = await change(chooser, 0, { quiet: true, choices: {
+      "account.password.changed": { on: false, email: false, sms: false }, "shop.payment.failed": { on: false },
+      "shop.order.lost": { on: false }, "shop.order.shipped": { on: "no" } } });
+    assert.deepEqual(refused, { outcome: "invalid", errors: {
+      "choices.account.password.changed.on": "locked", "choices.account.password.changed.email": "locked",
+      "choices.shop.payment.failed.on": "locked", "choices.shop.order.lost": "unknown",
+      "choices.shop.order.shipped.on": "invalid" } });
+    assert.equal((await change(chooser, 0, { quietFrom: "07:00" })).outcome, "invalid");
+    assert.deepEqual([(await settings(chooser)).revision, await history(chooser)], ["0", []]);
+
+    const entered = { quiet: true, choices: { "shop.order.shipped": { on: false } } };
+    const saved = await change(chooser, 0, entered);
+    assert.deepEqual([saved.outcome, saved.settings.revision, saved.settings.quiet], ["ok", "1", true]);
+    assert.deepEqual(await change(chooser, 0, { quiet: false }), { outcome: "stale", revision: "1" });
+    const again = await change(chooser, 1, { choices: { "shop.order.shipped": { sms: true } } });
+    const kind = again.settings.kinds.find(k => k.kind === "shop.order.shipped");
+    assert.deepEqual([kind.on, kind.sms, again.settings.quiet], [false, true, true], "what was not sent stays");
+    assert.deepEqual((await history(chooser)).length, 2);
+    assert.equal(await shipped(chooser, "switched-off"), 0);
+    assert.equal((await settings("reader")).revision, "0", "another person's settings did not change");
+  });
+
+
+  await t.test("the routes work against the real database functions", async () => {
+    const caller = await fresh("caller");
+    await shipped(caller, "ord-261223-abcdefgh");
+    await tell({ person: caller, kind: "account.password.changed", subject: caller });
+    const person = { accountId: caller, query: async (sql, values) => {
+      await db.exec("SET SESSION AUTHORIZATION app_login");
+      try {
+        return await db.transaction(async tx => {
+          await tx.query("SELECT set_config('souqak.person_id',$1,true)", [caller]);
+          return tx.query(sql, values);
+        });
+      } finally {
+        await db.exec("SET SESSION AUTHORIZATION postgres");
+      }
+    } };
+    const origin = "http://127.0.0.1:3000";
+    const handle = createNotifications({ person: async () => person, member: async () => null }, origin);
+    const send = async (route, path, body, noticeId) => {
+      const response = await handle(new Request(origin + "/api/notifications" + path, {
+        method: body ? "POST" : "GET",
+        headers: { host: "127.0.0.1:3000", ...(body && { origin, "content-type": "application/json" }) },
+        ...(body && { body: JSON.stringify(body) }),
+      }), route, noticeId);
+      return { status: response.status, ...await response.json() };
+    };
+    const first = (await send("list", "?size=1&since=2026-01-01&topic=security")).result;
+    assert.equal(first.items.length, 1);
+    const [notice, order] = (await send("list", "")).result.items;
+    assert.deepEqual((await send("list", `?before=${notice.id}&state=unread`)).result.items.map(item => item.id),
+      [order.id]);
+    assert.deepEqual((await send("open", `/${notice.id}`, null, notice.id)).result, { type: "account", id: caller });
+    // The order behind this notice does not exist.
+    assert.equal((await send("open", `/${order.id}`, null, order.id)).status, 404);
+    assert.deepEqual((await send("read", "/read", { ids: [notice.id] })).result, { marked: 1, unread: 1 });
+    assert.deepEqual((await send("read", "/read", { through: notice.id, topic: "orders" })).result,
+      { marked: 1, unread: 0 });
+    assert.deepEqual((await send("unread", "/unread")).result, { unread: 0 });
+    const changes = { revision: "0", quiet: true, quietFrom: "23:00", choices: { "shop.order.shipped": { push: false } } };
+    assert.equal((await send("settings", "/settings", changes)).result.quietFrom, "23:00");
+    assert.deepEqual(await send("settings", "/settings", changes), { status: 409, error: "stale", revision: "1" });
+    assert.equal((await send("settings", "/settings")).result.revision, "1");
+  });
+
 });
