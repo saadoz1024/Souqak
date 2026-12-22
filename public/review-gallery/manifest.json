@@ -393,7 +393,7 @@
       "area": "Vendor",
       "title": "Store registration",
       "titleAr": "تسجيل المتجر",
-      "pr": 0,
+      "pr": 165,
       "commit": "5765d426a846736c47a7a8017c0b19989d0aa5be",
       "pages": [
         {
@@ -2619,7 +2619,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "766f729145e9d048e7219093b0eb60e7b0fe2acb6167acece48eef96c901db95",
+    "en.html": "5db8e762dfe17f43d6f016e167d35e8134f57568bc7f24f59d9502a82b066260",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2636,7 +2636,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "6cbe853ffd094818d6c45f571864ec79c05476a9ecfaa54d51bd353252f526f0",
+    "index.html": "7eb6632386856c60a9d640a3406d53b018a12e212cb70a5052da9e9d3f7e0167",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
