@@ -85,7 +85,7 @@ Put the new functions into the same migration file. No database has run it, so i
 | `tests/notifications.mjs`, embedded database, one shared app login | 10 of 10, counting the parent |
 | The same with the grant put back on purpose | the new case fails, the others pass |
 | The eight other embedded suites that apply every migration | 92 of 92 |
-| `tests/permissions.mjs`, all migrations in order as the pilot owner, type check | passed at `277b7be7` (8 of 8, 25 files, clean). WAITING in the queue for `dbfcf274` |
+| `tests/permissions.mjs`, all migrations in order as the pilot owner, type check | 8 of 8, 25 files applied, clean |
 | Pilot list in `tools/test-db.mjs migrations` | fails until the Vice Head adds the file |
 
 Not checked: a real PostgreSQL server, two transactions at the same moment, and how the texts read to an Arabic speaker.
