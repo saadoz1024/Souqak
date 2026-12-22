@@ -71,14 +71,24 @@ REVOKE ALL ON FUNCTION souqak.record_product_history() FROM PUBLIC;
 CREATE TRIGGER record_product_history AFTER INSERT OR UPDATE OR DELETE ON souqak.products
     FOR EACH ROW EXECUTE FUNCTION souqak.record_product_history();
 
+-- True when somebody ordered the product. The orders piece replaces only this function.
+-- No app role may run it: it answers for every store. The body says $1, because a table column
+-- called product_id could be taken for the parameter, and the answer would then always be true.
+CREATE FUNCTION souqak.product_is_ordered(product_id text) RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT FROM inventory.checkout_orders o
+        WHERE o.lines @> jsonb_build_array(jsonb_build_object('productId', $1)));
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.product_is_ordered(text) FROM PUBLIC;
+
 -- Even the schema owner cannot delete a product that somebody ordered.
 CREATE FUNCTION souqak.keep_ordered_products() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    IF EXISTS (
-        SELECT FROM inventory.checkout_orders o
-        WHERE o.lines @> jsonb_build_array(jsonb_build_object('productId', OLD.id))
-    ) THEN
+    IF souqak.product_is_ordered(OLD.id) THEN
         RAISE EXCEPTION 'An ordered product cannot be deleted' USING ERRCODE = '23503';
     END IF;
     RETURN OLD;
@@ -270,12 +280,8 @@ BEGIN
         IF saved.published THEN
             RETURN jsonb_build_object('outcome', 'published');
         END IF;
-        IF EXISTS (
-            SELECT FROM inventory.checkout_orders o
-            WHERE o.lines @> jsonb_build_array(jsonb_build_object('productId', target_id))
-        ) OR EXISTS (
-            SELECT FROM inventory.basket_stock_holds h WHERE h.product_id = target_id AND NOT h.released
-        ) THEN
+        -- A stock hold does not count: holds never expire, so one abandoned basket would block this for ever.
+        IF souqak.product_is_ordered(target_id) THEN
             RETURN jsonb_build_object('outcome', 'bought');
         END IF;
         DELETE FROM souqak.products p WHERE p.id = target_id;
