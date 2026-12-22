@@ -83,8 +83,10 @@ test("store applications and their review", async t => {
     const product = good(await createProduct(owner, {
       nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup",
       priceMinor: 1200, currency: "SAR",
-    }));
+    }, crypto.randomUUID()));
     assert.equal(good(await changeProduct(owner, product.id, "publish", "1")).status, "published");
+    assert.deepEqual(await app.one("SELECT store_label FROM souqak.public_catalog WHERE slug=$1", [product.slug]),
+      { store_label: answers.store.name }, "shoppers read the store's name, not its id");
 
     // The team record is one the team code accepts, and its owner may invite somebody.
     const { payload } = await app.one("SELECT payload FROM team_private.state WHERE merchant_id='test-shop'");
@@ -116,7 +118,8 @@ test("store applications and their review", async t => {
       assert.deepEqual([member[0], member[1].owner, member[1].manage], [person.accountId, true, true]);
       assert.deepEqual(member[1].permissions, [...names, "vendor.team.invite"].sort());
       assert.equal(await count("dashboard.entitlements", `merchant_id='${link}' AND area='${kind}' AND tab='home'`), 1);
-      assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), kind === "vendor" ? 2 : 0);
+      assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), ["vendor", "supplier"].includes(kind) ? 2 : 0);
+      assert.equal((await app.one("SELECT kind FROM souqak.stores WHERE id=$1", [link])).kind, kind);
     }
   });
 

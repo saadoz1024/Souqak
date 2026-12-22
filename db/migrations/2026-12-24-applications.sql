@@ -319,7 +319,7 @@ DECLARE
         WHERE p.kind = 'business' AND split_part(p.name, '.', 1) IN (a.kind, 'business') ORDER BY p.name);
 BEGIN
     -- Active at once: an owner cannot add a product to an inactive store.
-    INSERT INTO souqak.stores (id, active) VALUES (a.link, true);
+    INSERT INTO souqak.stores (id, active, kind, label) VALUES (a.link, true, a.kind, a.steps->'store'->>'name');
     INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
     VALUES (a.person, a.link, true, rights);
     -- The shape lib/server/team.ts reads. The right to invite exists only there.
@@ -339,9 +339,11 @@ BEGIN
     SELECT a.person, a.link, action
     FROM (VALUES ('vendor', 'vendor.suppliers.read'), ('supplier', 'supplier.factories.read')) AS d(kind, action)
     WHERE d.kind = a.kind;
-    IF a.kind = 'vendor' THEN
+    IF a.kind IN ('vendor', 'supplier') THEN
         INSERT INTO inventory.entitlements (user_id, merchant_id, membership_version, capability)
         VALUES (a.person, a.link, version_id, 'inventory.read'), (a.person, a.link, version_id, 'inventory.adjust');
+    END IF;
+    IF a.kind = 'vendor' THEN
         INSERT INTO appearance_private.entitlements (user_id, merchant_id, membership_version, capability)
         VALUES (a.person, a.link, version_id, 'appearance.read'), (a.person, a.link, version_id, 'appearance.save');
         INSERT INTO appearance_private.publish_entitlements (user_id, merchant_id, membership_version)
