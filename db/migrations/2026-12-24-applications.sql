@@ -5,6 +5,7 @@
 --   the person       souqak.request_user(), for their own records
 --   a store member   souqak.allowed(store, name)
 --   Souqak's staff   souqak.staff_allowed(name). A store can never give one of these names
+-- A wrong field answers {outcome: invalid, fields: {name: code}}, with the codes of the server.
 BEGIN;
 
 INSERT INTO souqak.permissions (name, kind) VALUES
@@ -192,7 +193,7 @@ BEGIN
         RETURN '{"outcome":"closed"}';
     END IF;
     IF step = 'store' AND service_private.link_used(entered->>'link', saved.id) THEN
-        RETURN '{"outcome":"taken"}';
+        RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END IF;
     BEGIN
         UPDATE service_private.applications a SET revision = a.revision + 1,
@@ -201,7 +202,7 @@ BEGIN
         WHERE a.id = saved.id RETURNING * INTO saved;
     EXCEPTION WHEN unique_violation THEN
         -- Another application reserved the link a moment ago.
-        RETURN '{"outcome":"taken"}';
+        RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END;
     PERFORM service_private.add_line('application', saved.id, 'save', saved.revision, step);
     RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
@@ -212,7 +213,7 @@ CREATE FUNCTION service_private.send_application(target_id text, expected bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved service_private.applications%ROWTYPE;
-    absent text[];
+    absent jsonb;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.application.own') THEN
         RETURN '{"outcome":"denied"}';
@@ -233,20 +234,20 @@ BEGIN
         RETURN '{"outcome":"closed"}';
     END IF;
     -- Documents may follow later: staff can ask for them, and the setup list shows them.
-    absent := ARRAY(SELECT s FROM unnest(ARRAY['person', 'activities', 'store', 'address']) AS s
-                    WHERE NOT saved.steps ? s);
-    IF cardinality(absent) > 0 THEN
-        RETURN jsonb_build_object('outcome', 'incomplete', 'steps', absent);
+    SELECT jsonb_object_agg(s, 'required') INTO absent
+    FROM unnest(ARRAY['person', 'activities', 'store', 'address']) AS s WHERE NOT saved.steps ? s;
+    IF absent IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'fields', absent);
     END IF;
     IF service_private.link_used(saved.link, saved.id) THEN
-        RETURN '{"outcome":"taken"}';
+        RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END IF;
     BEGIN
         UPDATE service_private.applications a
         SET status = 'submitted', sent_at = clock_timestamp(), revision = a.revision + 1
         WHERE a.id = saved.id RETURNING * INTO saved;
     EXCEPTION WHEN unique_violation THEN
-        RETURN '{"outcome":"taken"}';
+        RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END;
     PERFORM service_private.add_line('application', saved.id, 'send', saved.revision, NULL);
     RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
