@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-oS61dBDPPtejBcoO3eU0886apGB/4/cUHr7vKw/nM6A='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-w0LZy1I1mb4kaT17aLHivVFH+s2U+4/glGrzNw3I+3I='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <title>سوقك | الرئيسية</title>
 <style>
@@ -834,6 +834,8 @@ body > svg.sprite { position: absolute; }
 @media (forced-colors: active) {
   .pager .track i { background: CanvasText; forced-color-adjust: none; }
   .rest .shop-actions button, .rest .arrows .round, .rest .cta, .sale, .tag { border: 1px solid; }
+  /* Not chosen: an empty heart with a line around it. */
+  .fav .i { forced-color-adjust: none; color: Canvas; stroke: GrayText; stroke-width: 1.5; stroke-linejoin: round; }
 }
 @media (min-width: 1101px) { .more .row { padding-inline-start: 20px; } }
 @media (max-width: 1100px) {
