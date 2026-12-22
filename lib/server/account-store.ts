@@ -1,5 +1,6 @@
 // Where accounts, sessions and one-time codes live. auth.ts holds the rules.
 // Every value here that stands for a secret or an address is already hashed.
+import type { Query } from "./db.ts";
 
 export type Credentials = { salt: Buffer; hash: Buffer; n: number; r: number; p: number };
 export type Purpose = "confirmation" | "recovery";
@@ -211,11 +212,9 @@ export function createMemoryAccountStore(): AccountStore {
   };
 }
 
-// The same shape as Query in ./db.ts; import it from there once that file is here.
-export type Query = (sql: string, values?: unknown[]) =>
-  Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>;
 
-// Each call is a single statement, so no transaction or fixed connection is needed.
+// Each call is a single statement, so no transaction or fixed connection is needed:
+// pass `(sql, values) => database.query(null, sql, values)`.
 // The login can run these functions only. It has no access to the tables.
 export function createPostgresAccountStore(query: Query): AccountStore {
   async function call(name: string, ...params: unknown[]) {

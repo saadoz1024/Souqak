@@ -2,32 +2,39 @@
 // Needs @electric-sql/pglite 0.3.14, like the other embedded database suites.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createPostgresAccountStore } from "../lib/server/account-store.ts";
 import { createStoredAuth, limits } from "../lib/server/auth.ts";
+import { createDatabase } from "../lib/server/db.ts";
 
-const sql = name => readFile(new URL("../db/migrations/" + name + ".sql", import.meta.url), "utf8");
-const boundaries = await sql("2026-12-12-merchant-boundaries");
-const migration = await sql("2026-12-23-accounts");
 const tables = "auth_private.accounts, auth_private.sessions, auth_private.budgets";
 const fresh = () => randomBytes(24).toString("hex");
 const address = () => fresh() + "@example.invalid";
 
-// The app's login reaches the database only as a member of sq_accounts.
-async function open(dir) {
-  const db = new PGlite(dir);
-  if (!(await db.query("SELECT FROM pg_roles WHERE rolname = 'app'")).rows.length) {
-    await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish;
-      CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE app IN ROLE sq_accounts; CREATE ROLE outsider`);
-    await db.exec(boundaries);
-    // Stands in for 2026-12-22-app-connection.sql until that migration is in this branch.
-    await db.exec("ALTER TABLE souqak.identities ALTER COLUMN principal DROP NOT NULL");
-    await db.exec(migration);
-  }
+// Every migration, then the roles as the app-connection migration describes them. The
+// app's login is only a member of sq_app, which holds sq_accounts.
+async function migrated() {
+  const db = new PGlite();
+  await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish;
+    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE outsider`);
+  const migrations = new URL("../db/migrations/", import.meta.url);
+  for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
+    await db.exec(await readFile(new URL(file, migrations), "utf8"));
+  await db.exec(`CREATE ROLE sq_app NOLOGIN;
+    GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
+    CREATE ROLE app IN ROLE sq_app`);
+  const copy = await db.dumpDataDir("none");
+  await db.close();
+  return copy;
+}
+const template = await migrated();
+
+async function open(dir, loadDataDir = template) {
+  const db = new PGlite({ dataDir: dir, loadDataDir: loadDataDir ?? undefined });
   await db.exec("SET SESSION AUTHORIZATION app");
   const query = async (text, values) => {
     const result = await db.query(text, values);
@@ -91,7 +98,8 @@ test("a restart keeps people signed in and keeps their password", async t => {
   const before = await auth.resolve(session);
   await opened.db.close();
 
-  opened = await open(dir);
+  // Reopened from disk, not from the template.
+  opened = await open(dir, null);
   const restarted = createStoredAuth(() => 2_000, () => {}, createPostgresAccountStore(opened.query));
   assert.deepEqual(await restarted.resolve(session), before);
   assert.ok((await restarted.signIn(email, password)).ok);
@@ -267,4 +275,44 @@ test("a clock that steps back does not stop sign-in or lengthen anything", async
   assert.ok(session);
   assert.equal((await auth.resolve(session)).expiresAt, time + limits.sessionMs);
   assert.ok(await auth.resolve(old));
+});
+
+test("the whole path through the app's connection, as an sq_app login", async t => {
+  const { db } = await own(t);
+  // The one PGlite connection stands in for a pool. DISCARD ALL drops the login, so restore it.
+  const database = createDatabase({
+    on() {},
+    async end() {},
+    async connect() {
+      return {
+        async query({ text, values }) {
+          const result = await db.query(text, values);
+          if (text === "DISCARD ALL") await db.exec("SET SESSION AUTHORIZATION app");
+          return { rows: result.rows, rowCount: result.affectedRows ?? null, command: text.split(" ")[0] };
+        },
+        release() {},
+        on() {},
+        removeListener() {},
+      };
+    },
+  });
+  const codes = [];
+  const auth = createStoredAuth(Date.now, (_to, _purpose, code) => { codes.push(code); },
+    createPostgresAccountStore((text, values) => database.query(null, text, values)));
+  const email = address();
+  const password = fresh();
+  assert.ok((await auth.register(email, password)).ok);
+  assert.ok((await auth.confirm(codes[0])).ok);
+  const { session } = await auth.signIn(email, password);
+  const { accountId } = await auth.resolve(session);
+
+  // souqak.shopper_id() is request_user() behind a grant the app login holds.
+  const who = async person =>
+    (await database.query(person, "SELECT souqak.shopper_id() AS id")).rows[0].id;
+  assert.equal(await who({ personId: accountId }), accountId);
+  assert.equal(await who({ personId: "someone-else" }), null);
+  assert.equal(await who(null), null);
+  for (const table of tables.split(", ")) {
+    await assert.rejects(database.query({ personId: accountId }, "SELECT * FROM " + table), { code: "42501" });
+  }
 });
