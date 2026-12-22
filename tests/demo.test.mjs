@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, test } from "node:test";
+import { Script } from "node:vm";
 
 const gallery = join(import.meta.dirname, "../public/review-gallery");
 const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8"));
@@ -28,6 +29,11 @@ const pages = files.filter((name) => name.endsWith(".html"));
 const first = read("_flow/flow.js").split("\n")[0];
 const frames = JSON.parse(first.slice(first.indexOf("=") + 2, -1));
 const target = (href) => new URL(href, "http://demo").pathname.slice("/demo-app/".length);
+
+test("the demo's script has no typing mistake", () => {
+  // All route files are joined into this one script, so a mistake in one of them would stop the whole demo.
+  assert.ok(new Script(read("_flow/flow.js"), { filename: "flow.js" }));
+});
 
 test("every frame of the manifest is in the demo in both languages", () => {
   const wanted = manifest.screens.flatMap((screen) => screen.frames);
@@ -112,6 +118,10 @@ test("every policy still forbids outside sources and still allows its inline cod
     assert.ok(["'none'", "'self'"].includes(rules["default-src"]?.join(" ")), name);
     for (const [key, sources] of Object.entries(rules)) {
       for (const item of sources) assert.match(item, allowed, `${name} ${key}`);
+    }
+    // The browser blocks the demo's own files on a page whose policy does not name them.
+    for (const tag of ["script", "style"]) {
+      assert.ok((rules[`${tag}-src-elem`] ?? rules[`${tag}-src`])?.includes("'self'"), `${name} ${tag} of the demo`);
     }
     for (const tag of ["script", "style"]) {
       const sources = rules[`${tag}-src`] ?? [];
