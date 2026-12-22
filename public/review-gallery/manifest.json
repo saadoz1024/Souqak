@@ -268,6 +268,70 @@
       ]
     },
     {
+      "id": "s003-s007",
+      "frames": [
+        "S003",
+        "S004",
+        "S005",
+        "S007"
+      ],
+      "area": "Supplier",
+      "title": "Create a quote",
+      "titleAr": "إنشاء عرض سعر",
+      "pr": 166,
+      "commit": "4c7775b44d1bbbd2756e616c65deabcc67349636",
+      "pages": [
+        {
+          "label": "S003 Quote: choose a trader",
+          "labelAr": "S003 عرض سعر: اختيار التاجر",
+          "lang": "ar",
+          "href": "/review-gallery/s003-s007/index.html?frame=s003&lang=ar"
+        },
+        {
+          "label": "S003 Quote: choose a trader",
+          "labelAr": "S003 عرض سعر: اختيار التاجر",
+          "lang": "en",
+          "href": "/review-gallery/s003-s007/index.html?frame=s003&lang=en"
+        },
+        {
+          "label": "S004 Quote: add products",
+          "labelAr": "S004 عرض سعر: إضافة المنتجات",
+          "lang": "ar",
+          "href": "/review-gallery/s003-s007/index.html?frame=s004&lang=ar"
+        },
+        {
+          "label": "S004 Quote: add products",
+          "labelAr": "S004 عرض سعر: إضافة المنتجات",
+          "lang": "en",
+          "href": "/review-gallery/s003-s007/index.html?frame=s004&lang=en"
+        },
+        {
+          "label": "S005 Quote: details",
+          "labelAr": "S005 عرض سعر: التفاصيل",
+          "lang": "ar",
+          "href": "/review-gallery/s003-s007/index.html?frame=s005&lang=ar"
+        },
+        {
+          "label": "S005 Quote: details",
+          "labelAr": "S005 عرض سعر: التفاصيل",
+          "lang": "en",
+          "href": "/review-gallery/s003-s007/index.html?frame=s005&lang=en"
+        },
+        {
+          "label": "S007 Quote: product picker",
+          "labelAr": "S007 عرض سعر: اختيار المنتجات",
+          "lang": "ar",
+          "href": "/review-gallery/s003-s007/index.html?frame=s007&lang=ar"
+        },
+        {
+          "label": "S007 Quote: product picker",
+          "labelAr": "S007 عرض سعر: اختيار المنتجات",
+          "lang": "en",
+          "href": "/review-gallery/s003-s007/index.html?frame=s007&lang=en"
+        }
+      ]
+    },
+    {
       "id": "s006",
       "frames": [
         "S006"
@@ -285,6 +349,27 @@
         {
           "lang": "en",
           "href": "/review-gallery/s006/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "s008",
+      "frames": [
+        "S008"
+      ],
+      "area": "Supplier",
+      "title": "Supplier chats",
+      "titleAr": "دردشات المورد",
+      "pr": 166,
+      "commit": "824f5f375da92aa7d1770dc7d749dc36596e5b02",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/s008/index.html?frame=s008&lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/s008/index.html?frame=s008&lang=en"
         }
       ]
     },
@@ -323,6 +408,44 @@
           "labelAr": "S013 سحب الرصيد",
           "lang": "en",
           "href": "/review-gallery/s012-s013/index.html?frame=s013&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "s014-s015",
+      "frames": [
+        "S014",
+        "S015"
+      ],
+      "area": "Supplier",
+      "title": "Factories and factory details",
+      "titleAr": "المصانع وتفاصيل المصنع",
+      "pr": 166,
+      "commit": "4c7775b44d1bbbd2756e616c65deabcc67349636",
+      "pages": [
+        {
+          "label": "S014 Factories",
+          "labelAr": "S014 المصانع",
+          "lang": "ar",
+          "href": "/review-gallery/s014-s015/index.html?frame=s014&lang=ar"
+        },
+        {
+          "label": "S014 Factories",
+          "labelAr": "S014 المصانع",
+          "lang": "en",
+          "href": "/review-gallery/s014-s015/index.html?frame=s014&lang=en"
+        },
+        {
+          "label": "S015 Factory details",
+          "labelAr": "S015 تفاصيل المصنع",
+          "lang": "ar",
+          "href": "/review-gallery/s014-s015/index.html?frame=s015&lang=ar"
+        },
+        {
+          "label": "S015 Factory details",
+          "labelAr": "S015 تفاصيل المصنع",
+          "lang": "en",
+          "href": "/review-gallery/s014-s015/index.html?frame=s015&lang=en"
         }
       ]
     },
@@ -2619,7 +2742,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "5db8e762dfe17f43d6f016e167d35e8134f57568bc7f24f59d9502a82b066260",
+    "en.html": "2559a0e53e21b38a19811dd7abad0f754ed9086bef40af3fc2099068514e6bf2",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2636,7 +2759,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "7eb6632386856c60a9d640a3406d53b018a12e212cb70a5052da9e9d3f7e0167",
+    "index.html": "6831bec33b38044fccc5667edd79fff55a67f95a086396011f822b4f25caf2b9",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -2654,7 +2777,21 @@
     "s002-s011/overlay.js": "0fe3dd69a73e6b7f6ef97016445ee5fc955ad675fc703bf2cb1f9c9a2af7a90e",
     "s002-s011/page.css": "b80a02bee9705768fd75597ab859f5ec56dad45cfdf071083ad1a9c00ce12fd7",
     "s002-s011/page.js": "72aa217f93f0256e2d85cc7a751e33fd41ccc38bbd81ce4d6f5cf16acf4b461d",
+    "s003-s007/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s003-s007/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s003-s007/index.html": "447f69a284f5fc8e2462bf9fda8bcc4b8c5dd5ad93d6b27a23d78231984d5156",
+    "s003-s007/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
+    "s003-s007/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
+    "s003-s007/page.css": "248b95762337813797c6a4e870f8d7f967f286dad9f4f7f9a423a89da917d089",
+    "s003-s007/page.js": "ae25b78ed3f5ec1edae200fde8f11a5fd7dfe2e6d9b470b0b872fc94993a777e",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
+    "s008/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
+    "s008/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s008/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s008/index.html": "8408a1dd3aee5dbfde3432ee6206cbbd51a664a9a10758aa0dcf03303a6657c7",
+    "s008/kit.js": "13d6422f0c18f53ed5ddc195e9d6553be576e72dcc7443af16fc49f39ffb2e09",
+    "s008/page.css": "4ff0ba2ef652f006d2b5f2007e46a15f6a9cc52e7d5ead6c43a08b80237614f0",
+    "s008/page.js": "518b37fc9784ff6d59e9a7596bc16123c76cc566dd1fe920fe39983742cb07ad",
     "s012-s013/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s012-s013/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s012-s013/index.html": "edb7ad5020da211756fdaa68c4cc3e13faa94b1259ea43d12ffaddd5fe3ef314",
@@ -2665,6 +2802,13 @@
     "s012-s013/overlay.js": "0fe3dd69a73e6b7f6ef97016445ee5fc955ad675fc703bf2cb1f9c9a2af7a90e",
     "s012-s013/page.css": "5cfd04fb281bf126ee0a8caa5a84d879bed531c9ef2c82db8e43ad3f3b612f22",
     "s012-s013/page.js": "494656ee5157ceed78299f466206a86bda46b6c78e8149b1cf346f7b9f926881",
+    "s014-s015/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
+    "s014-s015/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s014-s015/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s014-s015/index.html": "048cf00f95104f6c94514a94e1d8a572354ce8b32b2895f82869e5d8fa467d97",
+    "s014-s015/kit.js": "01271a0792e490a36950e90523bd86373505a7b467ad0b3b6773d58008b6f6fc",
+    "s014-s015/page.css": "be4100d72d0ffa79af9bcc31a8a1b95adb0bd9cf98cbea0c4aae29fb2daeef3b",
+    "s014-s015/page.js": "8ab9dc555346db718701e4dfc618d55c1ff6fea808d152968b7acbeb71d60448",
     "s016-s018/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s016-s018/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s016-s018/index.html": "a09fefb59dd8fd4ac8a58ec120e97e400502ceae0f89e17395d751bf4c090ea4",

@@ -1,0 +1,76 @@
+/* S008 keeps the shared chat body; only its own differences are here. */
+main .thread {
+  padding-block-start: 52px;
+}
+
+/* The drawn 396px, but never wider than its own column: it covered the sender's picture. */
+.msg.theirs:first-child > div {
+  flex: 0 1 396px;
+}
+
+.msg.theirs:first-child .bubble {
+  min-inline-size: min(396px, 100%);
+}
+
+/* The message line is 205px wide beside an unread mark, as drawn. */
+@media (min-width: 900px) {
+  .person .unread {
+    margin-inline-start: -10px;
+  }
+}
+
+@media (max-width: 899px) {
+  main .thread {
+    padding-block-start: 16px;
+  }
+
+  /* A phone shows the whole last message. */
+  .person-t > span {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .msg.theirs:first-child > div {
+    flex-basis: auto;
+  }
+
+  .msg.theirs:first-child .bubble {
+    min-inline-size: 0;
+  }
+
+  .talk-a {
+    flex-wrap: wrap;
+  }
+
+  main .sq {
+    flex: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .tabs {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  main .tab {
+    gap: 3px;
+  }
+
+  main .talk-a .btn.main {
+    padding-inline: 11px;
+  }
+}
+
+/* Only the chosen tab has an edge in high contrast. */
+@media (forced-colors: active) {
+  main .tab {
+    padding-block-end: 8px;
+    outline: 0;
+  }
+
+  main .tab[aria-pressed="true"] {
+    border: 2px solid Highlight;
+    border-block-end-width: 6px;
+  }
+}
