@@ -244,7 +244,7 @@
   /* ---------- Basket, money and orders, shared by every frame below ---------- */
   const SHIPPING = { "same-day": 1299, express: 599, standard: 0, pickup: 0 };
   const usd = new Intl.NumberFormat(demo.lang, { style: "currency", currency: "USD", currencyDisplay: "code" });
-  const money = (cents) => usd.format(cents / 100);
+  const money = (cents) => usd.format((cents || 0) / 100);
   const word = (value) => (typeof value === "string" ? value : Array.isArray(value) ? value[demo.lang === "ar" ? 0 : 1] ?? "" : value?.[demo.lang] ?? value?.en ?? value?.ar ?? "");
   const nameOf = (item) => word(item.name) || word({ ar: item.nameAr, en: item.nameEn });
   const cents = (price) => Math.round((typeof price === "number" ? price : Number(String(price?.amount ?? price ?? "").replace(/[^\d.]/g, ""))) * 100) || 0;
@@ -852,14 +852,14 @@
     { from: "W050", on: ".side-item.logout", to: "W004" },
     { from: "W051", on: ".acc-logout", to: "W004" },
     /* These account pages carry their own plain header, not the shop's. */
-    { from: account45, on: ".storefront .search button", to: "W003" },
+    { from: account45, on: ".storefront .search button", to: "W003", widths: [700, 9999] },
     { from: account45, on: ".storefront input[type=search]", to: "W005" },
     { from: account45, on: ".storefront .wordmark", to: "W001" },
     { from: account45, on: ".breadcrumbs span:first-child", to: "W001" },
     { from: "W049", on: ".breadcrumb span:first-child", to: "W001" },
     { from: "W050", on: "#brand, #home", to: "W001" },
-    { from: "W050", on: "#categories", to: "W003" },
-    { from: "W050", on: "#search", to: "W005" },
+    { from: "W050", on: "#categories", to: "W003", widths: [700, 9999] },
+    { from: "W050", on: "#search", to: "W005", widths: [700, 9999] },
     { from: "W050", on: ".store-icons span:nth-child(1)", to: "W002" },
     { from: "W050", on: ".store-icons span:nth-child(2)", to: "W009" },
     { from: "W050", on: ".store-icons span:nth-child(3)", to: cartFrame },
