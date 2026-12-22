@@ -1,0 +1,39 @@
+/* S015: the unavailable "view all" buttons keep the colours of the original. */
+.rowhead .vf-note {
+  flex: 1;
+  margin-inline: 16px;
+  text-align: end;
+}
+
+main .rowhead .all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 16px;
+  color: #4a32e3;
+  font-weight: 500;
+}
+
+.hero-a {
+  min-inline-size: 166px;
+}
+
+@media (max-width: 1099px) {
+  main .rowhead .all {
+    min-block-size: 44px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .rowhead:has(.vf-note) {
+    flex-wrap: wrap;
+  }
+
+  .rowhead .vf-note {
+    flex: 1 0 100%;
+    order: 1;
+    margin-inline: 0;
+    text-align: start;
+  }
+}
