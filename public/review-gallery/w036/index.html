@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>السلة</title>
+  <style>
+    :root {
+      --ink: #0c0a20;
+      --muted: #555463;
+      --line: #e0e2e8;
+      --surface: #f1f3f7;
+      --accent: #7444a4;
+      font: 16px/1.55 system-ui, sans-serif;
+      color: var(--ink);
+      color-scheme: light;
+    }
+    * { box-sizing: border-box; }
+    body { overflow-wrap: anywhere; }
+    body, h1, h2, h3, p, dl, dd { margin: 0; }
+    h1 { font-size: 1.5rem; }
+    h2 { font-size: 1.2rem; }
+    h3 { font-size: 1rem; font-weight: 650; }
+    button {
+      font: inherit;
+      font-weight: 650;
+      min-height: 48px;
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+    button:disabled { opacity: 1; color: var(--muted); background: #e6e7ec; border: 1px solid #c6c8d0; cursor: not-allowed; }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .toolbar, .items > header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      min-height: 72px;
+      padding: 12px clamp(16px, 3.35vw, 48px);
+      border-block-end: 1px solid var(--line);
+    }
+    .toolbar { color: var(--muted); }
+    #language { color: var(--accent); background: white; border: 1px solid var(--line); cursor: pointer; }
+    .basket { display: grid; grid-template-columns: 816fr 624fr; max-width: 1440px; margin-inline: auto; }
+    .items { min-width: 0; border-inline-end: 1px solid var(--line); }
+    .items > header { padding-block: 5px; }
+    .clear { min-height: 44px; }
+    .unavailable { flex: none; text-align: center; }
+    .reason { color: var(--muted); font-size: .875rem; line-height: 1.2; }
+    .checkout + .reason { text-align: center; margin-block-start: 4px; }
+    .sellers, .summary { padding: clamp(16px, 3.35vw, 48px); }
+    .seller + .seller { margin-block-start: 32px; padding-block-start: 24px; border-block-start: 1px solid var(--line); }
+    .seller > h2, .shipping, .gift { display: flex; align-items: center; gap: 12px; }
+    .selection, .mark { display: grid; place-items: center; flex: none; }
+    .selection { width: 22px; height: 22px; border: 1px solid #797786; border-radius: 5px; font-size: 14px; }
+    .selection.checked { background: var(--accent); border-color: var(--accent); color: white; }
+    .mark { width: 38px; height: 38px; border-radius: 10px; background: var(--surface); }
+    ul { list-style: none; padding: 0; margin: 0; }
+    .product {
+      display: grid;
+      grid-template-columns: auto minmax(80px, 28%) minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(8px, 1.5vw, 24px);
+      padding-block: 20px;
+    }
+    .product + .product { border-block-start: 1px solid var(--line); }
+    .photo { display: grid; place-items: center; aspect-ratio: 1; border-radius: 14px; background: var(--surface); }
+    .photo::before {
+      content: "";
+      width: 62%;
+      aspect-ratio: 1.55;
+      border-radius: 6px;
+      background: linear-gradient(145deg, #576886, #bac5de);
+      border: 4px solid #28314a;
+      box-shadow: 0 5px 0 -1px #788198;
+    }
+    .photo.watch::before { width: 32%; aspect-ratio: 1; border-radius: 25%; background: #e1bcbc; box-shadow: 0 13px #bda0a5, 0 -13px #bda0a5; }
+    .photo.controller::before { aspect-ratio: 1.8; border-radius: 35%; background: radial-gradient(circle at 24% 50%, #b4b7d8 10%, transparent 11%), radial-gradient(circle at 74% 55%, #c9b5e9 10%, transparent 11%), #4d5270; }
+    .details { display: grid; gap: 14px; }
+    .options, .product-meta, .prices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .options span, .quantity { color: var(--muted); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+    .product-meta { justify-content: space-between; }
+    .prices strong, .total dd { color: var(--accent); }
+    .prices s, dt, .shipping p, .gift p, .promo { color: var(--muted); }
+    .quantity, .promo { font-size: .875rem; }
+    .summary { min-width: 0; }
+    .summary-panel { background: var(--surface); border-radius: 16px; padding: 8px; }
+    .shipping { padding: 12px; }
+    .shipping .mark { background: white; }
+    .totals { background: white; border-radius: 12px; padding: clamp(14px, 2vw, 24px); }
+    dl { margin-block: 22px; }
+    dl > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 6px; }
+    dd { text-align: end; }
+    .savings dd, .shipping-cost dd { color: #23723b; }
+    .shipping-cost, .total { border-block-start: 1px solid var(--line); margin-block-start: 8px; padding-block-start: 12px; }
+    .total { font-size: 1.15rem; font-weight: 700; }
+    .checkout { width: 100%; }
+    .promo { text-align: center; margin-block-start: 12px; }
+    .gift { border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-block-start: 16px; }
+    .gift .mark { margin-inline-start: auto; }
+    @media (max-width: 760px) {
+      .basket { grid-template-columns: minmax(0, 1fr); }
+      .items { border-inline-end: 0; }
+      .summary { border-block-start: 1px solid var(--line); }
+      .product { align-items: start; }
+      .product > .selection { margin-block-start: 8px; }
+      .details { gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <p id="preview"></p>
+    <button type="button" id="language"></button>
+  </header>
+  <main class="basket" id="basket"></main>
+  <script>
+    const sellers = [
+      {
+        name: ['متجر أفق', 'Horizon Shop'], selected: true,
+        products: [
+          { kind: 'laptop', current: 2900, previous: 3100, name: ['حاسوب أفق المحمول بشاشة 13 بوصة وذاكرة 16 غيغابايت', 'Horizon 13-inch laptop with 16 GB memory'], options: [['أزرق سماوي', 'Sky blue'], ['256 GB', '256 GB']] },
+          { kind: 'watch', current: 540, previous: 600, name: ['ساعة مدار الرياضية بهيكل ألمنيوم خفيف وسوار قابل للتبديل', 'Orbit sport watch with a lightweight aluminium case and interchangeable band'], options: [['وردي', 'Rose'], ['46 mm', '46 mm']] },
+          { kind: 'laptop', current: 2560, previous: 2750, name: ['حاسوب أفق المحمول بشاشة 14 بوصة للتنقل والعمل اليومي', 'Horizon 14-inch laptop for travel and everyday work'], options: [['فضي', 'Silver'], ['256 GB', '256 GB']] },
+        ],
+      },
+      {
+        name: ['متجر نبض', 'Pulse Shop'], selected: false,
+        products: [{ kind: 'controller', current: 225, previous: 265, name: ['وحدة تحكم نبض اللاسلكية للألعاب', 'Pulse wireless game controller'], options: [['أزرق داكن', 'Navy']] }],
+      },
+      {
+        name: ['متجر مدى', 'Range Shop'], selected: false,
+        products: [{ kind: 'laptop', current: 2200, previous: 2450, name: ['حاسوب مدى المحمول بشاشة 12 بوصة', 'Range 12-inch laptop'], options: [] }],
+      },
+    ];
+    const language = document.querySelector('#language');
+    const basket = document.querySelector('#basket');
+    let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ar';
+
+    function render() {
+      const local = (ar, en) => lang === 'ar' ? ar : en;
+      const locale = local('ar-SA', 'en-SA');
+      const number = new Intl.NumberFormat(locale);
+      const currency = new Intl.NumberFormat(locale, { style: 'currency', currency: 'SAR', currencyDisplay: 'code' });
+      const money = value => '<bdi>' + currency.format(value) + '</bdi>';
+      const selection = selected => '<span class="selection' + (selected ? ' checked' : '') + '" role="img" aria-label="' +
+        (selected ? local('محدد', 'Selected') : local('غير محدد', 'Not selected')) + '">' + (selected ? '✓' : '') + '</span>';
+      const selectedItems = sellers.filter(seller => seller.selected).flatMap(seller => seller.products);
+      const subtotal = selectedItems.reduce((sum, product) => sum + product.previous, 0);
+      const total = selectedItems.reduce((sum, product) => sum + product.current, 0);
+      const count = number.format(selectedItems.length);
+
+      document.documentElement.lang = lang;
+      document.documentElement.dir = local('rtl', 'ltr');
+      document.title = local('السلة', 'Basket');
+      document.querySelector('#preview').textContent = local('معاينة السلة ببيانات خيالية', 'Basket preview with fictional data');
+      language.lang = local('en', 'ar');
+      language.textContent = local('English', 'العربية');
+
+      basket.innerHTML = `
+        <section class="items" aria-labelledby="basket-title">
+          <header>
+            <h1 id="basket-title">${local('السلة (' + count + ' عناصر محددة)', 'Basket (' + count + ' items selected)')}</h1>
+            <div class="unavailable">
+              <button class="clear" type="button" aria-describedby="clear-reason" disabled>${local('مسح الكل', 'Clear all')}</button>
+              <p class="reason" id="clear-reason">${local('للمعاينة فقط', 'Preview only')}</p>
+            </div>
+          </header>
+          <div class="sellers">
+            ${sellers.map(seller => `
+              <section class="seller">
+                <h2>${selection(seller.selected)}<span class="mark" aria-hidden="true">◈</span>${local(...seller.name)}</h2>
+                <ul role="list">
+                  ${seller.products.map(product => `
+                    <li class="product">
+                      ${selection(seller.selected)}
+                      <div class="photo ${product.kind}" aria-hidden="true"></div>
+                      <div class="details">
+                        <h3>${local(...product.name)}</h3>
+                        ${product.options.length ? `<p class="options">${product.options.map(option => `<span><bdi>${local(...option)}</bdi></span>`).join('')}</p>` : ''}
+                        <div class="product-meta">
+                          <p class="prices"><strong>${money(product.current)}</strong><s>${money(product.previous)}</s></p>
+                          <p class="quantity">${local('الكمية', 'Quantity')} <bdi>${number.format(1)}</bdi></p>
+                        </div>
+                      </div>
+                    </li>`).join('')}
+                </ul>
+              </section>`).join('')}
+          </div>
+        </section>
+        <aside class="summary" aria-labelledby="summary-title">
+          <div class="summary-panel">
+            <div class="shipping">
+              <span class="mark" aria-hidden="true">⌖</span>
+              <div>
+                <strong>${local('الشحن إلى', 'Ship to')}</strong>
+                <p>${local('حي المثال', 'Example District')}</p>
+              </div>
+            </div>
+            <div class="totals">
+              <h2 id="summary-title">${local('ملخص الطلب', 'Order summary')}</h2>
+              <dl>
+                <div><dt>${local('المجموع الفرعي (' + count + ' عناصر)', 'Subtotal (' + count + ' items)')}</dt><dd>${money(subtotal)}</dd></div>
+                <div class="savings"><dt>${local('التوفير', 'Savings')}</dt><dd>${money(total - subtotal)}</dd></div>
+                <div class="shipping-cost"><dt>${local('الشحن', 'Shipping')}</dt><dd>${local('مجاني', 'Free')}</dd></div>
+                <div><dt>${local('الضرائب', 'Taxes')}</dt><dd>${local('تُعرض عند الدفع', 'Shown at checkout')}</dd></div>
+                <div class="total"><dt>${local('الإجمالي المقدر', 'Estimated total')}</dt><dd>${money(total)}</dd></div>
+              </dl>
+              <button class="checkout" type="button" aria-describedby="checkout-reason" disabled>${local('المتابعة إلى الدفع', 'Continue to checkout')}</button>
+              <p class="reason" id="checkout-reason">${local('الدفع غير متاح في المعاينة', 'Checkout is unavailable in this preview')}</p>
+              <p class="promo">${local('يمكنك تطبيق رمز العرض في الخطوة التالية', 'Apply a promo code in the next step')}</p>
+            </div>
+          </div>
+          <div class="gift">
+            ${selection(false)}
+            <div><h2>${local('اطلب كهدية', 'Order as a gift')}</h2><p>${local('أضف تغليف هدية لطلبك', 'Add gift wrapping to your order')}</p></div>
+            <span class="mark" aria-hidden="true">◇</span>
+          </div>
+        </aside>`;
+    }
+
+    language.addEventListener('click', () => {
+      lang = lang === 'ar' ? 'en' : 'ar';
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>

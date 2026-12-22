@@ -12,6 +12,7 @@ import pg from "pg";
 import { createAuth } from "../lib/server/auth.ts";
 import { createLocalSavedItemsMount } from "../lib/server/local-saved-items-mount.ts";
 import { createShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
+import { createShopperBasketSelection } from "../lib/server/shopper-basket-selection.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 
 test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 }, async t => {
@@ -217,6 +218,32 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   assert.deepEqual(await read(freshB), expectedB);
   assert.deepEqual((await pools.get(bid).query("SELECT DISTINCT account_id FROM souqak.shopper_items")).rows,
     [{ account_id: bid }]);
+
+  await t.test("WEB-049 runs selection through dedicated PostgreSQL logins", async () => {
+    const gate = "SOUQAK_LOCAL_BASKET_SELECTION";
+    const originalGate = process.env[gate];
+    process.env[gate] = "1";
+    try {
+      const open = createShopperBasketSelection(auth, permits, id => pools.get(id));
+      const owner = open(freshB);
+      const shopperA = open(freshA);
+      assert.deepEqual(await shopperA.read(), { revision: "1", sellers: [] });
+      assert.deepEqual(await owner.toggle("2", { seller: second.merchantId }), {
+        revision: "2",
+        sellers: [{
+          merchantId: second.merchantId, selection: "all",
+          lines: [{ ...expectedB.items[0], selected: true }],
+        }],
+      });
+      assert.equal((await open(freshB).read()).sellers[0].selection, "none");
+      const openWrongLogin = createShopperBasketSelection(auth, permits, () => pools.get(aid));
+      await assert.rejects(openWrongLogin(freshB).toggle("2", { seller: second.merchantId }), denied);
+      assert.deepEqual(await snapshot(), beforeReads);
+    } finally {
+      if (originalGate === undefined) delete process.env[gate];
+      else process.env[gate] = originalGate;
+    }
+  });
 
   await t.test("loads persisted Saved Items through the supervised app reader", async () => {
     const lookupsBefore = poolLookups;

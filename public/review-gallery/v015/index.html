@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <title>معاينة تأكيد الحظر (بيانات وهمية)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #faf8fc;
+        color: #1f242e;
+        font-family: system-ui, sans-serif;
+      }
+
+      main {
+        padding: clamp(16px, 5vw, 64px);
+      }
+
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-block-end: 24px;
+      }
+
+      header p {
+        margin-block-start: 4px;
+        color: #686e7d;
+      }
+
+      table {
+        inline-size: 100%;
+        border: 1px solid #e3e0e9;
+        border-radius: 12px;
+        border-spacing: 0;
+        overflow: hidden;
+        background: #fff;
+      }
+
+      th,
+      td {
+        padding: 16px 20px;
+        text-align: start;
+      }
+
+      thead {
+        background: #f1edf8;
+      }
+
+      tbody tr + tr > * {
+        border-block-start: 1px solid #e3e0e9;
+      }
+
+      .status {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 20px;
+        background: #e8f6ec;
+        color: #25563a;
+        font-size: 0.8125rem;
+      }
+
+      button {
+        min-block-size: 48px;
+        padding: 8px 24px;
+        border: 0;
+        border-radius: 12px;
+        background: #f1f3f7;
+        color: #1a144f;
+        font: inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      #open {
+        background: #fff;
+        border: 1px solid #e3e0e9;
+      }
+
+      button:focus-visible {
+        outline: 2px solid #5b3996;
+        outline-offset: 3px;
+      }
+
+      button:disabled {
+        background: #f6e6e4;
+        color: #854943;
+        cursor: not-allowed;
+      }
+
+      dialog {
+        inline-size: min(400px, calc(100% - 32px));
+        max-block-size: calc(100dvh - 32px);
+        padding: 32px;
+        border: 0;
+        border-radius: 16px;
+        background: #fff;
+        color: inherit;
+        text-align: center;
+      }
+
+      dialog::backdrop {
+        background: rgb(12 10 32 / 20%);
+      }
+
+      .icon {
+        display: grid;
+        place-items: center;
+        inline-size: 112px;
+        block-size: 112px;
+        margin: 0 auto 24px;
+        border-radius: 50%;
+        background: rgb(255 56 56 / 8%);
+        color: #e92215;
+      }
+
+      h2 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 28px;
+      }
+
+      dialog p {
+        color: #686e7d;
+        font-size: 0.875rem;
+        line-height: 20px;
+      }
+
+      #impact {
+        margin-block-start: 8px;
+      }
+
+      .actions {
+        display: grid;
+        gap: 12px;
+        margin-block-start: 32px;
+      }
+
+      @media (max-width: 599px) {
+        table,
+        tbody,
+        tbody th,
+        tbody td {
+          display: block;
+        }
+
+        thead {
+          position: absolute;
+          inline-size: 1px;
+          block-size: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+
+        tbody tr {
+          display: grid;
+          grid-template-columns: 1fr auto auto;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 16px;
+        }
+
+        tbody th,
+        tbody td {
+          padding: 0;
+        }
+
+        tbody tr + tr {
+          border-block-start: 1px solid #e3e0e9;
+        }
+
+        tbody tr + tr > * {
+          border-block-start: 0;
+        }
+
+        tbody td[data-orders]::before {
+          content: attr(data-label) ": ";
+          color: #686e7d;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1 data-text="title">العملاء</h1>
+          <p data-text="subtitle">سجلات وهمية للمراجعة الخاصة</p>
+        </div>
+        <button
+          type="button"
+          id="open"
+          aria-haspopup="dialog"
+          aria-controls="confirm"
+          data-text="open"
+        >
+          معاينة تأكيد الحظر
+        </button>
+      </header>
+      <table role="table" aria-labelledby="caption">
+        <caption id="caption" hidden data-text="title">
+          العملاء
+        </caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col" data-text="customer">العميل</th>
+            <th role="columnheader" scope="col" data-text="orders">الطلبات</th>
+            <th role="columnheader" scope="col" data-text="status">الحالة</th>
+          </tr>
+        </thead>
+        <tbody role="rowgroup"></tbody>
+      </table>
+    </main>
+
+    <dialog
+      id="confirm"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="question"
+      aria-describedby="impact unavailable"
+    >
+      <div class="icon" aria-hidden="true">
+        <!-- Generic glyph drawn for this fixture; not taken from any design file or icon set. -->
+        <svg
+          width="64"
+          height="64"
+          viewBox="0 0 64 64"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4"
+          stroke-linecap="round"
+        >
+          <circle cx="28" cy="20" r="11" />
+          <path d="M8 54c2-12 10-18 20-18s18 6 20 18" />
+          <path d="M43 30h15" />
+        </svg>
+      </div>
+      <h2 id="question" data-text="question">متأكد من حظر هذا العميل؟</h2>
+      <p id="impact" data-text="impact">
+        لن يتمكن هذا العميل من إجراء طلبات جديدة بعد الحظر
+      </p>
+      <div class="actions">
+        <button
+          type="button"
+          disabled
+          aria-describedby="unavailable"
+          data-text="block"
+        >
+          حظر العميل
+        </button>
+        <p id="unavailable" data-text="unavailable">
+          حظر العملاء غير متاح في هذه المعاينة.
+        </p>
+        <button type="button" id="cancel" autofocus data-text="cancel">
+          إلغاء
+        </button>
+      </div>
+    </dialog>
+
+    <script>
+      "use strict";
+
+      // Every value here is fictional. Nothing is loaded, stored or sent.
+      const english = {
+        documentTitle: "Block confirmation preview (fictional data)",
+        title: "Customers",
+        subtitle: "Fictional records for private review",
+        open: "Preview block confirmation",
+        customer: "Customer",
+        orders: "Orders",
+        status: "Status",
+        question: "Block this customer?",
+        impact:
+          "This customer will no longer be able to place new orders after being blocked.",
+        block: "Block customer",
+        unavailable: "Customer blocking is unavailable in this preview.",
+        cancel: "Cancel",
+      };
+      const isEnglish =
+        new URLSearchParams(location.search).get("lang") === "en";
+
+      if (isEnglish) {
+        document.documentElement.lang = "en";
+        document.documentElement.dir = "ltr";
+        document.title = english.documentTitle;
+        for (const node of document.querySelectorAll("[data-text]"))
+          node.textContent = english[node.dataset.text];
+      }
+
+      const body = document.querySelector("tbody");
+      for (let number = 1; number <= 5; number += 1) {
+        const row = body.insertRow();
+        row.setAttribute("role", "row");
+
+        const name = document.createElement("th");
+        name.scope = "row";
+        name.setAttribute("role", "rowheader");
+        name.textContent = isEnglish
+          ? `Demo customer ${number}`
+          : `عميل تجريبي ${number}`;
+        row.append(name);
+
+        const orders = row.insertCell();
+        orders.setAttribute("role", "cell");
+        orders.dataset.orders = "";
+        orders.dataset.label = isEnglish ? english.orders : "الطلبات";
+        orders.textContent = String(number + 2);
+
+        const state = row.insertCell();
+        state.setAttribute("role", "cell");
+        const badge = document.createElement("span");
+        badge.className = "status";
+        badge.textContent = isEnglish ? "Active" : "نشط";
+        state.append(badge);
+      }
+
+      const dialog = document.querySelector("#confirm");
+      const opener = document.querySelector("#open");
+      const cancel = document.querySelector("#cancel");
+
+      opener.addEventListener("click", () => {
+        dialog.showModal();
+        cancel.focus({ preventScroll: true });
+      });
+      cancel.addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () =>
+        opener.focus({ preventScroll: true }),
+      );
+      // Cancel is the only enabled control, so Tab stays on it instead of
+      // leaving the page for the browser toolbar.
+      document.addEventListener("keydown", (event) => {
+        if (!dialog.open || event.key !== "Tab") return;
+        event.preventDefault();
+        cancel.focus();
+      });
+    </script>
+  </body>
+</html>
