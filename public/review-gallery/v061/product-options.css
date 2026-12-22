@@ -1,380 +1,1356 @@
+/* vendor frame: start */
+/* Readex Pro comes from the repository's pinned package, so no font files live here.
+   size-adjust brings its widths to the original; both scripts reach the same height, which keeps the line. */
+@font-face {
+  font-family: "Fixture Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Fixture Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut the text in a field to the font's own height, which would take the tops and tails of
+   Arabic letters. The same files with more room above and below; the text stays in place. */
+@font-face {
+  font-family: "Fixture Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Fixture Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+
 :root {
-  --ink: #161524;
-  --purple: #674096;
-  --line: #e5e7ee;
-  --soft: #f3f5f8;
-  --muted: #555866;
-  --field-line: #797184;
-  color: var(--ink);
-  background: #f9fafc;
-  font-family: "Segoe UI", Arial, sans-serif;
+  --font: "Fixture Readex", system-ui, sans-serif;
+  --font-field: "Fixture Readex Field", var(--font);
+  /* Height of the sidebar menu in the original; it differs per page and places Log out. */
+  --menu-h: 1217px;
+  --vf-ink: #0c0a20;
+  --vf-text: #686e7d;
+  --vf-line: #e9ebf0;
+  --vf-box-line: #d1d5de;
+  --vf-soft: #f6f8fa;
+  --vf-page: #f9fafc;
+  --vf-purple: #7444a4;
+  --vf-tint: rgb(116 68 164 / 5%);
+  /* White on the original #ef4261 is 3.74:1; this shade is easier to read. */
+  --vf-badge: #d62a4a;
+  /* The original #e92215 is 4.47:1 on white; this is the nearest passing shade. */
+  --vf-danger: #e61f12;
 }
 
-:root:lang(ar) {
-  font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-}
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  background: var(--vf-page);
+  font-family: var(--font);
 }
 
-main {
+.vf-header p,
+.vf-header ul,
+.vf-side p,
+.vf-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-header {
+  position: relative;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+}
+
+.vf-top,
+.vf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 39px;
+  border: 1px solid var(--vf-line);
+}
+
+.vf-top {
+  block-size: 60px;
+  border-radius: 12px 12px 0 0;
+}
+
+/* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
+   a transparent edge would show in high contrast and make the line 2px. */
+.vf-bar {
+  block-size: 100px;
+  padding-block-start: 1px;
+  border-block-start: 0;
+}
+
+.vf-links {
+  display: flex;
+  gap: 20px;
+}
+
+.vf-reason {
+  font-size: 12px;
+  /* A word longer than the row breaks instead of making a phone page scroll sideways. */
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* A long top bar line wraps between them instead of squeezing the links or the language button. */
+@media (min-width: 1100px) {
+  .vf-links,
+  .vf-header .vf-lang {
+    flex: none;
+  }
+}
+
+/* Why something is unavailable, next to the controls it speaks for. */
+.vf-note {
+  margin: 0;
+  color: var(--vf-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The same under a centred dialog. Put it inside the positioned box around the dialog, after it.
+   The transparent outline shows in high contrast. */
+.vf-dialog-note {
+  position: absolute;
+  inset-block-start: calc(100% + 12px);
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 6px 12px;
+  outline: 1px solid transparent;
+  border-radius: 8px;
+  color: white;
+  background: var(--vf-ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-header .vf-lang {
+  gap: 4px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+
+.vf-flag {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--vf-box-line);
+}
+
+.vf-header a.vf-lang {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.vf-header a.vf-lang:focus-visible {
+  outline: 2px solid var(--vf-purple);
+  outline-offset: 2px;
+}
+
+.vf-lang svg {
+  margin-inline-start: 2px;
+}
+
+.vf-logo {
+  inline-size: 172px;
+  block-size: 60px;
+  border-radius: 8px;
+  background: var(--vf-line);
+}
+
+.vf-search {
+  display: flex;
+  flex: 0 1 840px;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 48px;
+  overflow: hidden;
+  border: 1px solid var(--vf-line);
+  border-radius: 12px;
+}
+
+.vf-header .vf-category {
+  gap: 8px;
+  align-self: stretch;
+  flex: none;
+  min-inline-size: 125px;
+  padding-inline: 8px;
+  margin-inline-end: 13px;
+  color: #4e5663;
+  background: var(--vf-soft);
+  white-space: nowrap;
+}
+
+.vf-search > svg {
+  flex: none;
+}
+
+.vf-search input {
+  flex: 1;
+  min-inline-size: 0;
+  margin-inline: 10px 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 16px/24px var(--font-field);
+  text-overflow: ellipsis;
+}
+
+.vf-search input::placeholder {
+  color: #9fa5b2;
+}
+
+.vf-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.vf-header .vf-action {
+  position: relative;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 1px solid var(--vf-box-line);
+  border-radius: 12px;
+}
+
+.vf-badge {
+  position: absolute;
+  inset-block-start: 3px;
+  /* The top right corner of the icon in both languages. */
+  right: 3px;
+  inline-size: 20px;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-badge);
+}
+
+.vf-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: #d1d1d1;
+}
+
+.vf-body {
+  display: flex;
+}
+
+.vf-content {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 24px;
+  padding-inline-end: 40px;
+}
+
+.vf-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 270px;
+  padding: 40px 24px 24px;
+  padding-inline-start: 40px;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-side .vf-title {
+  margin-block-end: 24px;
+  color: var(--vf-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.vf-menu {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--menu-h);
+}
+
+.vf-side li,
+.vf-side .vf-logout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 12px;
+}
+
+.vf-side ul {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-side li[aria-current] {
+  border-radius: 12px;
+  color: var(--vf-purple);
+  background: var(--vf-tint);
+  font-weight: 500;
+}
+
+.vf-side svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Every menu icon has an outline, and most a filled shape for the current page. */
+.vf-side li:not([aria-current]) .vf-on,
+.vf-side li[aria-current] .vf-off {
+  display: none;
+}
+
+.vf-side .vf-sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.vf-count {
+  inline-size: 20px;
+  margin-inline-start: auto;
+  border: 1px solid white;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-purple);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-side .vf-logout {
+  gap: 12px;
+  margin-block-start: auto;
+  color: var(--vf-danger);
+  font-weight: 500;
+}
+
+[dir="ltr"] .vf-logout svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1099px) {
+  .vf-top,
+  .vf-bar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    block-size: auto;
+    padding: 12px 15px;
+  }
+
+  .vf-bar {
+    padding-block-start: 13px;
+  }
+
+  .vf-links {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .vf-logo {
+    inline-size: 115px;
+    block-size: 40px;
+  }
+
+  /* The header wraps in markup order, so Tab follows what is on screen. The search takes a row of
+     its own as soon as its whole hint no longer fits between the logo and the buttons. */
+  .vf-search {
+    flex: 1 1 480px;
+  }
+
+  /* 44px to touch. On desktop both keep the size of the original. */
+  .vf-search input {
+    align-self: stretch;
+  }
+
+  .vf-header .vf-lang {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .vf-side {
+    display: none;
+  }
+
+  .vf-content {
+    padding: 16px;
+  }
+}
+/* Phones: the category button has its own line, so the search line has the full width. */
+@media (max-width: 699px) {
+  .vf-search {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .vf-header .vf-category {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    block-size: 44px;
+    margin: 0;
+    padding-inline: 12px;
+  }
+
+  .vf-search > svg {
+    margin-inline-start: 12px;
+  }
+
+  .vf-search input {
+    block-size: 44px;
+    margin-inline: 8px;
+  }
+}
+/* High contrast drops shadows and backgrounds, so shapes drawn only with them get an outline. */
+@media (forced-colors: active) {
+  button:where(:not(.vf-lang)),
+  .vf-logo,
+  .vf-flag,
+  .vf-avatar,
+  .vf-badge {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .vf-side li[aria-current] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  /* Keyboard focus must beat the plain outlines, whatever selector draws them. */
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+/* vendor frame: end */
+
+/* product page: start */
+:root {
+  --ink: #1f242e;
+  --muted: #686e7d;
+  --card-line: #f1f3f7;
+  --field: #f9fafc;
+  --purple: #7444a4;
+  --step-halo: #f4f0f8;
+  --tint: rgb(116 68 164 / 5%);
+  /* The buttons keep the colours of the original while they are unavailable. */
+  --primary-bg: #7444a4;
+  --primary-ink: white;
+  --outline-ink: #7444a4;
+  --outline-line: #7444a4;
+  --soft-bg: rgb(116 68 164 / 5%);
+  --soft-ink: #7444a4;
+  --soft-line: rgb(116 68 164 / 5%);
+  --danger-ink: #e92215;
+}
+
+.pp-page {
   display: grid;
   grid-template-columns: minmax(0, 716px) minmax(0, 370px);
   align-items: start;
   justify-content: center;
   gap: 20px;
-  max-width: 1170px;
-  margin-inline: auto;
-  padding: 32px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
 }
 
-h1,
-h2,
-h3,
-p,
-dl,
-dd {
+.pp-page :is(h1, h2, h3, p, ol, ul, dl, dd) {
   margin: 0;
-}
-
-h1 {
-  font-size: 1.875rem;
-}
-
-h2 {
-  font-size: 1.125rem;
-}
-
-.editor {
-  display: grid;
-  min-width: 0;
-  gap: 16px;
-}
-
-.breadcrumb,
-.subtitle {
-  color: var(--muted);
-  font-size: 0.875rem;
-}
-
-.steps,
-.card {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: white;
-}
-
-.card {
-  padding: clamp(16px, 4vw, 24px);
-}
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 18px 12px;
+  padding: 0;
   list-style: none;
 }
 
-.steps li {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 8px;
-  text-align: center;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.steps li:not(:last-child)::after {
-  position: absolute;
-  inset-block-start: 16px;
-  inset-inline-start: calc(50% + 22px);
-  width: max(0px, calc(100% - 36px));
-  height: 1px;
-  background: #cfc7d8;
-  content: "";
-}
-
-.steps li span {
-  display: grid;
-  place-items: center;
-  inline-size: 33px;
-  block-size: 33px;
-  border-radius: 50%;
-  background: var(--soft);
-  font-weight: 700;
-}
-
-.steps li[aria-current] {
-  color: var(--purple);
-  font-weight: 700;
-}
-
-.steps li[aria-current] span {
-  color: white;
-  background: var(--purple);
-}
-
-.fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-block-start: 16px;
-}
-
-label {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  font-weight: 600;
-}
-
-input[type="text"] {
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
-  border: 1px solid var(--field-line);
-  border-radius: 9px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--soft);
-}
-
-input[type="text"]:focus-visible {
-  outline: 2px solid var(--purple);
-  outline-offset: 2px;
-}
-
-.range {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-block-start: 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-}
-
-.setting {
+.pp-page button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+}
+
+.pp-page svg {
+  flex: none;
+}
+
+.pp-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.pp-head {
+  margin-block-end: 15px;
+}
+
+.pp-head h1 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.pp-head ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 12px;
+}
+
+.pp-head li:not([aria-current]) {
+  /* The original #9fa5b2 is below 4.5:1; this is the nearest passing shade. */
+  color: #6b707c;
+}
+
+.pp-steps,
+.pp-card,
+.pp-footer {
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--card-line);
+}
+
+.pp-steps,
+.pp-card {
+  background: white;
+}
+
+.pp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  min-block-size: 120px;
+  padding-block: 36px 24px !important;
+  text-align: center;
+}
+
+.pp-steps li {
+  --gap: 20px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 12px;
 }
 
-input[role="switch"] {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  appearance: none;
-  border-radius: 22px;
-  background:
-    radial-gradient(circle at 70% 50%, #fff 0 6px, transparent 7px),
-    radial-gradient(circle at 11px 50%, var(--purple) 10px, transparent 11px),
-    radial-gradient(circle at 33px 50%, var(--purple) 10px, transparent 11px),
-    linear-gradient(var(--purple), var(--purple)) center / 22px 22px no-repeat;
+.pp-steps li:first-child,
+.pp-steps li:last-child {
+  --gap: 24px;
 }
 
-[dir="rtl"] input[role="switch"] {
+.pp-steps li::before,
+.pp-steps li::after {
+  position: absolute;
+  inset-block-start: 14.5px;
+  inline-size: calc(50% - var(--gap));
+  block-size: 3px;
+  background: var(--purple);
+  content: "";
+}
+
+.pp-steps li::before {
+  inset-inline-start: 0;
+}
+
+.pp-steps li::after {
+  inset-inline-end: 0;
+}
+
+.pp-steps li:first-child::before,
+.pp-steps li:last-child::after {
+  content: none;
+}
+
+.pp-steps .pp-todo::before,
+.pp-steps .pp-todo::after {
+  background: #e9ebf0;
+}
+
+.pp-num {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  color: white;
+  background: var(--purple);
+  box-shadow: 0 0 0 4px var(--step-halo);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pp-current .pp-num {
+  inline-size: 36px;
+  block-size: 36px;
+  margin: -2px;
+  border: 2px solid var(--step-halo);
+  color: var(--purple);
+  background: white;
+  box-shadow:
+    0 0 0 2px var(--step-halo),
+    inset 0 0 0 2px var(--purple);
+}
+
+.pp-todo .pp-num {
+  color: var(--muted);
+  background: var(--card-line);
+  box-shadow: 0 0 0 1px #e9ebf0;
+}
+
+.pp-done,
+.pp-current {
+  color: var(--purple);
+  font-weight: 500;
+}
+
+.pp-card > header {
+  min-block-size: 106px;
+  padding: 20px 24px 0;
+}
+
+.pp-card h2 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.pp-card > header p {
+  margin-block-start: 2px;
+  color: var(--muted);
+}
+
+.pp-preview {
+  position: relative;
+  padding: 20px;
+  border-radius: 16px;
+  background: linear-gradient(#e8e8fa, #f9fafc 396px);
+  box-shadow: inset 0 0 0 1px var(--card-line);
+}
+
+.pp-preview h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.pp-photo {
+  position: relative;
+  block-size: 200px;
+  margin-block-start: 12px;
+  border-radius: 12px;
+  background: #d9dbe1;
+}
+
+.pp-counter {
+  position: absolute;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  min-inline-size: 41px;
+  padding-inline: 8px;
+  border-radius: 8px;
+  background: white;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.pp-dots {
+  position: absolute;
+  inset-block-end: 16px;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.pp-dots i {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 25%);
+}
+
+.pp-dots i:nth-child(2) {
+  inline-size: 12px;
+  block-size: 12px;
+  background: white;
+}
+
+.pp-page .pp-price {
+  margin-block-start: 16px;
+  color: var(--purple);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.pp-page .pp-preview h3 {
+  margin-block-start: 16px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.pp-page .pp-desc {
+  margin-block-start: 4px;
+  color: var(--muted);
+  margin-inline: -2px;
+  line-height: 20px;
+  min-block-size: 40px;
+}
+
+.pp-page .pp-preview dl {
+  display: grid;
+  gap: 2px;
+  margin-block: 16px;
+}
+
+.pp-preview dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 40px;
+}
+
+.pp-preview dl div:not(:last-child) {
+  box-shadow: inset 0 -1px #e9ebf0;
+}
+
+.pp-preview dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.pp-preview dt svg {
+  color: var(--ink);
+}
+
+/* Under the panel, so the panel keeps its size. */
+.pp-preview .vf-note {
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 20px;
+  text-align: center;
+}
+
+.pp-page .pp-cart {
+  inline-size: 100%;
+  padding-block-start: 2px;
+  min-block-size: 44px;
+  background: var(--card-line);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pp-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  margin-block-start: 4px;
+  padding: 20px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pp-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.pp-page .pp-footer button {
+  min-block-size: 48px;
+  padding-inline: 16px;
+  font-weight: 500;
+}
+
+.pp-page .pp-save {
+  min-inline-size: 158px;
+  background: var(--card-line);
+}
+
+.pp-page .pp-back {
+  min-inline-size: 114px;
+  gap: 11px;
+  color: var(--outline-ink);
+  box-shadow: inset 0 0 0 1px var(--outline-line);
+}
+
+.pp-page .pp-primary {
+  min-inline-size: 107px;
+  gap: 12px;
+  color: var(--primary-ink);
+  background: var(--primary-bg);
+}
+
+[dir="ltr"] .pp-arrow {
   transform: scaleX(-1);
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.choices {
-  margin-block: 12px 16px;
-}
-
-.option-chip {
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--soft);
-}
-
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 13px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  font: inherit;
-  font-weight: 600;
-  color: var(--muted);
-  background: var(--soft);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-caption {
-  text-align: start;
-  font-weight: 700;
-  padding-block-end: 8px;
-}
-
-th,
-td {
-  text-align: start;
-  border-block-end: 1px solid var(--line);
-  padding: 6px;
-}
-
-thead {
-  background: var(--soft);
-}
-
-.option-remove {
-  width: 44px;
-  padding: 0;
-  font-size: 1.25rem;
-}
-
-.option-remove::before {
-  content: "\00d7";
-}
-
-.preview {
-  min-width: 0;
-  padding: 0;
-  overflow: hidden;
-}
-
-.preview h2 {
-  padding: 16px;
-}
-
-.art {
-  position: relative;
-  display: grid;
-  min-height: 225px;
-  place-items: center;
-  background: radial-gradient(ellipse, #f7f2fa, #e4d8ec);
-}
-
-.count {
-  position: absolute;
-  inset-inline-end: 12px;
-  inset-block-end: 12px;
-  padding: 2px 10px;
-  border-radius: 12px;
-  background: white;
-  font-size: 0.875rem;
-}
-
-.watch {
-  display: grid;
-  place-items: center;
-  width: 43px;
-  height: 175px;
-  border-radius: 9px;
-  background: #5c433a;
-  transform: rotate(22deg);
-}
-
-.watch span {
-  position: relative;
-  width: 79px;
-  height: 79px;
-  border: 5px solid #929092;
-  border-radius: 50%;
-  background: #24232b;
-}
-
-.watch span::before,
-.watch span::after {
-  position: absolute;
-  inset-block-end: 50%;
-  left: calc(50% - 1px);
-  width: 2px;
-  height: 23px;
-  background: #e4d8c7;
-  content: "";
-  transform: rotate(45deg);
-  transform-origin: bottom;
-}
-
-.watch span::after {
-  height: 17px;
-  transform: rotate(-60deg);
-}
-
-.details {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-}
-
-.price {
-  color: var(--purple);
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding-block: 6px;
-  border-block-end: 1px solid var(--line);
-}
-
-dt {
-  color: var(--muted);
-}
-
-dd {
-  text-align: end;
-  font-weight: 600;
-}
-
-@media (max-width: 800px) {
-  main {
+@media (max-width: 900px) {
+  .pp-page {
     grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
   }
 }
 
 @media (max-width: 520px) {
-  .fields {
+  .pp-steps {
+    font-size: 11px;
+  }
+
+  .pp-card > header {
+    padding-inline: 16px;
+  }
+}
+/* product page: end */
+
+.op-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 0 24px 24px;
+}
+
+/* In free space under each group, so nothing moves. */
+.op-body > .vf-note {
+  position: absolute;
+  inset-block-end: 3px;
+  inset-inline: 24px;
+}
+
+.op-choices > .vf-note {
+  position: absolute;
+  inset-block-start: calc(100% + 1px);
+  inset-inline: 0;
+}
+
+/* Between the buttons, in the width that is free there. */
+.pp-footer .vf-note {
+  flex: 1 1 0;
+  align-self: center;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.op-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.op-body label {
+  display: block;
+  margin-block-end: 8px;
+}
+
+.op-field {
+  display: flex;
+  align-items: center;
+  min-block-size: 48px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  color: var(--muted);
+  background: var(--field);
+}
+
+.op-body input:not([role="switch"]) {
+  inline-size: 0;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  background: none;
+  font-family: var(--font-field);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: right;
+}
+
+[dir="ltr"] .op-body input:not([role="switch"]) {
+  text-align: left;
+}
+
+.op-body .op-field input {
+  flex: 1;
+  align-self: stretch;
+  padding-inline: 11px;
+  border-radius: 12px;
+}
+
+.op-body .op-field input.op-code {
+  color: #0c0a20;
+  font-size: 12px;
+}
+
+.op-money svg {
+  margin-inline-start: 11px;
+  color: #9fa5b2;
+}
+
+.op-body .op-money input {
+  align-self: center;
+  block-size: 24px;
+  margin-inline-start: 6px;
+  border-inline-start: 1px solid #e9ebf0;
+  border-radius: 0;
+}
+
+.pp-page button.op-spin {
+  margin-inline-end: 12px;
+  color: var(--ink);
+}
+
+.pp-page .op-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  min-block-size: 42px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--tint);
+  font-weight: 500;
+}
+
+.op-suggest svg {
+  margin-inline-end: 4px;
+}
+
+.op-suggest b {
+  color: var(--purple);
+  font-weight: 500;
+}
+
+.op-options > header {
+  margin-block-end: 24px;
+  border-block-end: 1px solid var(--card-line);
+  min-block-size: 92px;
+}
+
+.op-options > header div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pp-card.op-options > header p {
+  margin-block-start: 12px;
+}
+
+.op-options input[role="switch"] {
+  position: relative;
+  flex: none;
+  appearance: none;
+  inline-size: 38px;
+  block-size: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--purple);
+}
+
+.op-options input[role="switch"]::after {
+  position: absolute;
+  inset-block-start: 2px;
+  /* The knob is on the right in both directions, as the original draws "on". */
+  right: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: white;
+  content: "";
+}
+
+.op-choices {
+  position: relative;
+}
+
+.op-choices,
+.pp-page .op-choices ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.op-choices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 150px;
+  min-block-size: 42px;
+  padding-inline: 16px 12px;
+  border-radius: 12px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--card-line);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.pp-page .op-create {
+  min-inline-size: 163px;
+  min-block-size: 42px;
+  padding-inline: 16px 8px;
+  color: var(--soft-ink);
+  background: var(--soft-bg);
+  box-shadow: inset 0 0 0 1px var(--soft-line);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pp-page .op-body h3 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.op-table {
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--card-line);
+}
+
+.op-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.op-table th,
+.op-table td {
+  padding: 0;
+  font-weight: 400;
+}
+
+.op-table thead th {
+  block-size: 44px;
+  color: #4e5663;
+  background: var(--field);
+}
+
+.op-table th:nth-child(1) {
+  inline-size: 25.75%;
+}
+
+.op-table th:nth-child(2) {
+  inline-size: 21.4%;
+}
+
+.op-table th:nth-child(3) {
+  inline-size: 19.46%;
+}
+
+.op-table th:nth-child(4) {
+  inline-size: 16.62%;
+}
+
+.op-table tbody tr {
+  block-size: 56px;
+}
+
+.op-table tbody tr + tr {
+  border-block-start: 1px solid var(--card-line);
+}
+
+.pp-page .op-cell,
+.op-body .op-table input.op-cell {
+  display: inline-block;
+  block-size: 30px;
+  border: 1px solid var(--card-line);
+  border-radius: 8px;
+  color: #0c0a20;
+  font-size: 12px;
+  text-align: center;
+}
+
+.op-body .op-table td:nth-child(2) input {
+  inline-size: min(113px, 100% - 8px);
+}
+
+.op-body .op-table td:nth-child(3) input {
+  inline-size: min(100px, 100% - 8px);
+}
+
+.op-body .op-table td:nth-child(4) input {
+  inline-size: min(81px, 100% - 8px);
+}
+
+.pp-page .op-colour {
+  display: inline-flex;
+  justify-content: flex-start;
+  inline-size: min(140px, 100% - 8px);
+  padding-inline: 12px 11px;
+}
+
+.op-colour i {
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+}
+
+.op-colour svg {
+  margin-inline-start: auto;
+}
+
+.op-dot-0 {
+  background: #b0c4d0;
+}
+
+.op-dot-1 {
+  background: #0c0a20;
+}
+
+.op-dot-2 {
+  background: #b14d05;
+}
+
+.pp-page .op-delete {
+  display: inline-flex;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 8px;
+  color: var(--danger-ink);
+  box-shadow: inset 0 0 0 1px var(--card-line);
+}
+
+.op-delete svg {
+  inline-size: 23px;
+  block-size: 23px;
+}
+
+.op-body :is(input, .op-table):focus-visible {
+  outline: 2px solid var(--purple);
+}
+
+.op-table:focus-within {
+  box-shadow: 0 0 0 1px var(--purple);
+}
+
+@container (max-width: 560px) {
+  .op-table :is(table, tbody, th) {
+    display: block;
+    inline-size: auto;
+  }
+
+  .op-table thead {
+    display: none;
+  }
+
+  .op-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    block-size: auto;
+    padding: 12px;
+  }
+
+  .op-table th:nth-child(1) {
+    grid-column: 1 / -1;
+    inline-size: auto;
+  }
+
+  .op-table td::before {
+    display: block;
+    margin-block-end: 4px;
+    color: #4e5663;
+    content: attr(data-label);
+  }
+
+  .pp-page .op-colour {
+    inline-size: 100%;
+  }
+
+  .op-body .op-table td input {
+    inline-size: 100% !important;
+  }
+}
+
+/* Below this width the fields no longer fit beside the preview, so it moves under them. */
+@media (max-width: 1199px) {
+  .pp-page {
+    grid-template-columns: minmax(0, 716px);
+  }
+}
+
+@media (max-width: 700px) {
+  .op-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .steps {
-    padding-inline: 8px;
+  .op-body {
+    padding-inline: 16px;
+  }
+}
+
+/* Phones: a note may need two lines, so it takes its own space; every button and cell is 44px. */
+@media (max-width: 699px) {
+  .pp-page :is(.op-spin, .op-delete, .op-choices li button) {
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 
-  .steps li {
-    font-size: 0.75rem;
+  .pp-page .op-create,
+  .pp-page .op-cell,
+  .op-body .op-table input.op-cell {
+    min-block-size: 44px;
   }
 
-  table {
-    font-size: 0.75rem;
+  .op-body > .vf-note,
+  .op-choices > .vf-note {
+    position: static;
   }
 
-  th,
-  td {
-    padding-inline: 3px;
+  .op-body > .vf-note {
+    margin-block-start: -12px;
+  }
+
+  .op-choices > .vf-note,
+  .pp-footer .vf-note {
+    flex-basis: 100%;
+  }
+
+  .pp-footer .vf-note {
+    text-align: start;
+  }
+}
+
+@media (max-width: 699px) {
+  /* Without this a field scrolled into view can lose the bottom of its focus ring. */
+  .pp-page :is(input, textarea, select) {
+    scroll-margin-block: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  /* Their own dark colour would vanish on a black page. */
+  .pp-preview dt svg {
+    color: CanvasText;
+  }
+
+  .pp-steps,
+  .pp-card,
+  .pp-footer,
+  .pp-preview,
+  .pp-num,
+  .pp-photo,
+  .pp-counter,
+  .pp-dots i,
+  .op-suggest,
+  .op-choices li,
+  .op-table,
+  [role="switch"],
+  .op-table i {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .pp-steps li::before,
+  .pp-steps li::after {
+    background: CanvasText;
+  }
+
+  .pp-current .pp-num {
+    border-width: 4px;
+  }
+
+  .pp-done .pp-num {
+    color: Canvas;
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  /* On is a filled track with an empty knob. */
+  .op-options input[role="switch"] {
+    background: GrayText;
+  }
+
+  .op-options input[role="switch"]::after {
+    background: Canvas;
+  }
+
+  /* The dots show the real colour of each option. */
+  .op-table i {
+    forced-color-adjust: none;
+  }
+}
+
+/* The two columns leave the footer too little room here: the note stands on its own row under the buttons. */
+@media (min-width: 1191px) and (max-width: 1299px) {
+  .pp-footer .vf-note {
+    flex-basis: 100%;
+    order: 1;
+    text-align: start;
   }
 }

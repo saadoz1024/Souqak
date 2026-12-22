@@ -1,472 +1,604 @@
 <!doctype html>
+<!-- Artwork waiting for the owner, shown as flat grey boxes: header logo and profile picture, product photo,
+     6 thumbnails, 5 payment brand logos, the hand-with-bags illustration and the laptop picture in the box.
+     The page behind is the original's older English, left-to-right product page. -->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'sha256-VO2rhirB1PfH6oCkaVtGF0LpZlCAv6qsCs8frXE3IJ4='; script-src 'sha256-NaX357ge+72MAOmcfz1JAgrJL1SN3M+V7xcbTEEoRyQ='; form-action 'none'; base-uri 'none'"
-    />
-    <title>معاينة تأكيد الإضافة إلى السلة</title>
-    <style>
-      :root {
-        color: #0c0a20;
-        background: #fff;
-        font:
-          16px/1.5 system-ui,
-          sans-serif;
-        --purple: #7444a4;
-        --line: #e4e7ec;
-        --soft: #f1f3f7;
-        --edge: #7c8494;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body,
-      p,
-      h1 {
-        margin: 0;
-      }
-      html:has(dialog[open]) {
-        overflow: hidden;
-      }
-      button {
-        min-block-size: 44px;
-        padding: 8px 14px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        background: #fff;
-        color: inherit;
-        font: inherit;
-      }
-      button:disabled {
-        opacity: 1;
-        cursor: default;
-      }
-      button:focus-visible {
-        outline: 3px solid var(--purple);
-        outline-offset: 3px;
-      }
-      .utility,
-      .storefront {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        padding-inline: clamp(16px, 2.78vw, 40px);
-        border-block-end: 1px solid var(--line);
-      }
-      .utility {
-        min-block-size: 60px;
-        color: #475467;
-        font-size: 0.875rem;
-      }
-      .utility .language {
-        border-color: var(--edge);
-      }
-      .storefront {
-        min-block-size: 100px;
-      }
-      .wordmark {
-        color: #392265;
-        font-size: 1.6rem;
-        font-weight: 800;
-      }
-      .search {
-        flex: 1;
-        max-inline-size: 840px;
-        background: var(--soft);
-        text-align: start;
-      }
-      main {
-        display: grid;
-        grid-template-columns: minmax(0, 17fr) minmax(0, 10fr);
-        grid-template-areas: "gallery details";
-        gap: clamp(16px, 3.34vw, 48px);
-        max-inline-size: 1440px;
-        margin-inline: auto;
-        padding: clamp(16px, 3.34vw, 48px);
-      }
-      body:has(dialog[open]) main {
-        grid-template-columns: minmax(0, 10fr) minmax(0, 17fr);
-        grid-template-areas: "details gallery";
-      }
-      .gallery {
-        grid-area: gallery;
-      }
-      .details {
-        grid-area: details;
-      }
-      .hero {
-        display: grid;
-        place-items: center;
-        aspect-ratio: 816 / 624;
-        background: #f9fafc;
-        border-radius: 16px;
-      }
-      .laptop {
-        display: grid;
-        justify-items: center;
-        inline-size: 68%;
-      }
-      .screen {
-        inline-size: 85%;
-        aspect-ratio: 16 / 10;
-        border: 6px solid #242832;
-        border-radius: 9px 9px 3px 3px;
-        background:
-          radial-gradient(ellipse at 22% 90%, #cff4ee, transparent 60%),
-          linear-gradient(140deg, #254b68, #849dd3);
-      }
-      .base {
-        inline-size: 100%;
-        block-size: 9px;
-        border-radius: 0 0 45% 45%;
-        background: linear-gradient(#c8d0d9, #6c7584);
-      }
-      .details h1 {
-        font-size: clamp(1.25rem, 2.2vw, 2rem);
-        line-height: 1.3;
-      }
-      .details {
-        display: grid;
-        align-content: start;
-        gap: 16px;
-      }
-      .details .price {
-        color: var(--purple);
-        font-size: 1.5rem;
-        font-weight: 750;
-      }
-      .detail-line {
-        padding-block: 14px;
-        border-block: 1px solid var(--line);
-      }
-      .actions {
-        display: grid;
-        gap: 16px;
-      }
-      .actions button {
-        min-block-size: 48px;
-        font-weight: 650;
-      }
-      .muted {
-        background: var(--soft);
-        color: #475467;
-      }
-      .primary {
-        background: var(--purple);
-        border-color: var(--purple);
-        color: #fff;
-      }
-      dialog {
-        inline-size: min(400px, calc(100% - 32px));
-        max-inline-size: none;
-        max-block-size: calc(100% - 32px);
-        padding: 24px;
-        border: 0;
-        border-radius: 16px;
-        color: inherit;
-        background: #fff;
-      }
-      dialog::backdrop {
-        background: rgb(12 10 32 / 20%);
-      }
-      .dialog-tools {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-block-end: 12px;
-        gap: 8px;
-      }
-      .dismiss {
-        font-size: 1.5rem;
-        line-height: 1;
-        inline-size: 44px;
-        padding: 0;
-        border: 1px solid var(--edge);
-        border-radius: 50%;
-        background: var(--soft);
-      }
-      .dialog-tools .language {
-        border-color: transparent;
-        font-size: 0.875rem;
-      }
-      .confirmation {
-        display: grid;
-        justify-items: center;
-        gap: 12px;
-        text-align: center;
-      }
-      .confirmation h1 {
-        font-size: 1.75rem;
-        line-height: 1.15;
-        overflow-wrap: anywhere;
-      }
-      .confirmation p {
-        color: #475467;
-      }
-      .illustration {
-        display: grid;
-        place-items: center;
-        inline-size: 180px;
-        block-size: 180px;
-        margin-block-end: 12px;
-        border-radius: 50%;
-        background: radial-gradient(circle, #f3ebfa 0 61%, transparent 62%);
-      }
-      .bag {
-        position: relative;
-        display: grid;
-        place-items: center;
-        inline-size: 86px;
-        block-size: 79px;
-        margin-block-start: 18px;
-        border-radius: 10px 10px 16px 16px;
-        background: var(--purple);
-        color: #fff;
-        font-size: 2rem;
-      }
-      .bag::before {
-        content: "";
-        position: absolute;
-        inset-block-start: -23px;
-        inline-size: 34px;
-        block-size: 26px;
-        border: 4px solid var(--purple);
-        border-block-end: 0;
-        border-radius: 20px 20px 0 0;
-      }
-      .summary {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 11px;
-        min-block-size: 96px;
-        margin-block: 32px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-      }
-      .summary .hero {
-        flex: 0 0 72px;
-        aspect-ratio: 1;
-      }
-      .summary .screen {
-        border-width: 2px;
-        border-radius: 3px;
-      }
-      .summary .base {
-        block-size: 3px;
-      }
-      .summary div:last-child {
-        min-inline-size: 0;
-        overflow-wrap: anywhere;
-      }
-      .summary .price {
-        font-size: 0.875rem;
-        color: #475467;
-      }
-      @media (min-width: 721px) {
-        .confirmation {
-          min-block-size: 296px;
-          align-content: start;
-        }
-      }
-      @media (max-width: 720px) {
-        .storefront {
-          min-block-size: 72px;
-        }
-        .search {
-          display: none;
-        }
-        main,
-        body:has(dialog[open]) main {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-areas: "gallery" "details";
-        }
-        dialog {
-          padding: 16px;
-        }
-        .dialog-tools {
-          margin-block-end: 12px;
-        }
-        .illustration {
-          inline-size: 132px;
-          block-size: 132px;
-          margin-block-end: 4px;
-        }
-        .confirmation h1 {
-          font-size: 1.5rem;
-        }
-        .summary {
-          margin-block: 20px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <div class="utility">
-        <span data-en="Product preview">معاينة المنتج</span>
-        <button type="button" class="language" lang="en" data-en="العربية">
-          English
-        </button>
-      </div>
-      <div class="storefront">
-        <span class="wordmark" data-en="Souqak">سوقك</span>
-        <button type="button" class="search" disabled data-en="Search products">
-          ابحث عن المنتجات
-        </button>
-        <button type="button" disabled data-en="Cart">السلة</button>
-      </div>
-    </header>
-    <main>
-      <div class="gallery hero" aria-hidden="true">
-        <div class="laptop">
-          <span class="screen"></span><span class="base"></span>
-        </div>
-      </div>
-      <section class="details" aria-labelledby="product">
-        <h1 id="product" data-en="Nada Air 14-inch laptop, mist blue">
-          حاسوب ندى إير المحمول، ١٤ بوصة، أزرق ضبابي
-        </h1>
-        <p class="price"><bdi data-en="SAR 1,899.00">١٬٨٩٩٫٠٠ ر.س.</bdi></p>
-        <p class="detail-line" data-en="256 GB · In stock">
-          ٢٥٦ جيجابايت · متوفر
-        </p>
-        <div class="actions">
-          <button
-            type="button"
-            id="preview"
-            class="primary"
-            data-en="Preview basket confirmation"
-          >
-            معاينة تأكيد الإضافة إلى السلة
-          </button>
-          <button type="button" class="muted" disabled data-en="Add to Cart">
-            أضف إلى السلة
-          </button>
-          <button type="button" class="muted" disabled data-en="Buy now">
-            اشتر الآن
-          </button>
-        </div>
-        <p data-en="Shopping actions are unavailable in this preview.">
-          إجراءات الشراء غير متاحة في هذه المعاينة.
-        </p>
-      </section>
-    </main>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-FQWjg6v0G6RS/irecr8jYeS5TLJZhGB4fP//Mu1oB60='; script-src 'sha256-OtgHOmA2dGwbQ4C2sDsnpuW89N1rtKQS3AAf+nlELIs='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>معاينة تأكيد الإضافة إلى السلة</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+/* This screen only. */
+/* Button colours. The original's colour is noted beside each one. */
+:root {
+  --button-buy: #4a32e3;      /* original #4a32e3: buy it now, unavailable */
+  --button-buy-text: #fff;    /* original #ffffff */
+  --button-add: #f3f3f4;      /* original #f3f3f4 */
+  --button-add-text: #1a144f; /* original #1a144f */
+  --button-go: #7444a4;       /* original #7444a4: go to basket, unavailable */
+  --button-go-text: #fff;     /* original #ffffff */
+  --button-stay: #f1f3f7;     /* original #f1f3f7 */
+  --button-stay-text: #1a144f;/* original #1a144f */
+}
+@media (min-width: 1101px) {
+  /* The page is always as wide as the window: the scrollbar lies over the empty side margin, so nothing moves
+     sideways when the box hides or shows it. */
+  html { overflow: auto; }
+  body { overflow-x: clip; }
+  .frame, .preview-note { margin-right: calc(100% - 100vw); }
+  /* The original's picture ends at 864px behind the box. Once the box is closed the page keeps its full height. */
+  .product-en.first-view:has(+ dialog[open]) { block-size: 864px; overflow: hidden; }
+}
+html:has(dialog[open]) { overflow: hidden; }
+.ph { display: block; background: #e4e6ec; }
+.sprite { position: absolute; }
+.i { inline-size: 20px; block-size: 20px; }
+.product-en { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); column-gap: 48px; align-items: start; padding: 48px 48px 0; font-size: 16px; line-height: 24px; color: #0c0a20; }
+.product-en button { display: inline-flex; align-items: center; justify-content: center; margin: 0; cursor: default; }
+.product-en button:not(:disabled) { cursor: pointer; }
+.media, .details { min-width: 0; }
+.gallery { position: relative; block-size: 624px; background: #f9f9f9; overflow: hidden; }
+.photo { position: absolute; left: 15%; top: 157px; inline-size: 70%; block-size: 345px; }
+.discount { position: absolute; left: 24px; top: 24px; inline-size: 72px; padding-block: 6px; border-radius: 100px; background: #d54033; color: #fff; text-align: center; font-size: 14px; line-height: 16px; font-weight: 500; }
+.tools { position: absolute; top: 24px; right: 24px; display: grid; gap: 16px; }
+.product-en .round { inline-size: 48px; block-size: 48px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0000001a; color: #1f242e; }
+.colour-label { position: absolute; left: 24px; bottom: 24px; padding: 6px 12px; border-radius: 100px; background: #fff; box-shadow: 0 1px 2px #0000001a; font-size: 14px; line-height: 20px; font-weight: 500; color: #141414; }
+.strip { position: relative; margin-block-start: 16px; }
+.thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14.4px; }
+.product-en .thumb { inline-size: 100%; block-size: 124px; background: #f9f9f9; border: 1px solid transparent; }
+.product-en .thumb.current { border-color: #4a32e3; }
+.thumb .ph { inline-size: 60%; block-size: 52px; background: #d5d8e0; }
+.thumbs li:last-child { position: relative; }
+.thumbs li:last-child::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to left, #fff 18%, #fff0); }
+.product-en .next { position: absolute; z-index: 1; right: 0; top: 42px; inline-size: 40px; block-size: 40px; }
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-block-start: 32px; border: 1px solid #e4e3e5; }
+.tabs li { min-width: 0; padding: 13px 15px 14px; border-block-end: 1px solid #ceced2; line-height: 19px; font-weight: 500; }
+.tabs [aria-current] { color: #4a32e3; border-color: #4a32e3; }
+.labels { display: flex; flex-wrap: wrap; align-items: center; font-size: 12px; line-height: 18px; font-weight: 500; }
+.brand { min-block-size: 28px; padding: 5px 16px 5px 24px; border-radius: 100px; background: linear-gradient(#555463, #18162b); color: #fff; }
+.rank { display: flex; align-items: center; gap: 4px; min-block-size: 28px; margin-inline-start: -16px; padding: 0 8px 0 26px; border-radius: 0 100px 100px 0; background: #f3f3f4; color: #5f5e6b; z-index: -1; }
+.rank .i { inline-size: 16px; block-size: 16px; }
+.details .name { margin: 16px 0 0; font-size: 20px; line-height: 32px; font-weight: 600; }
+.price { display: flex; align-items: center; gap: 12px; margin-block-start: 12px; block-size: 29px; }
+.price strong { font-size: 24px; line-height: 29px; font-weight: 600; color: #4a32e3; }
+.price s { font-size: 18px; line-height: 22px; font-weight: 500; color: #d54033; }
+.rating { display: flex; align-items: center; gap: 4px; margin-block-start: 20px; block-size: 63px; border-block: 1px solid #e4e3e5; font-weight: 500; }
+.stars { display: flex; margin-inline-end: 4px; }
+.stars .i { inline-size: 22px; block-size: 22px; color: #eebd1d; }
+.soft { color: #555463; font-weight: 400; }
+.label { margin-block-start: 20px; font-weight: 600; }
+.options { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; }
+.product-en .option { gap: 12px; justify-content: flex-start; min-block-size: 48px; padding-inline: 23px; border: 1px solid #e4e3e5; background: #fff; box-shadow: 0 1px 1px #2c363506; font-weight: 500; color: #0c0a20; }
+.product-en .option[aria-pressed="true"] { border-color: #4a32e3; }
+.product-en .drive .option { min-inline-size: 179px; }
+.product-en .w138 { min-inline-size: 138px; } .product-en .w115 { min-inline-size: 115px; }
+.product-en .w137 { min-inline-size: 137px; } .product-en .w135 { min-inline-size: 135px; }
+.dot { inline-size: 16px; block-size: 16px; border-radius: 50%; box-shadow: 0 0 0 1px #fff, 0 1px 4px #0000001a; }
+.dot-midnight { background: #3b3b3b; } .dot-silver { background: #b9b9b9; } .dot-sky { background: #b3c5d0; } .dot-star { background: #ddd6c7; }
+.stock { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 20px; padding-block-start: 19px; border-block-start: 1px solid #e4e3e5; font-weight: 600; }
+.stepper { display: flex; gap: 4px; align-items: center; }
+.stepper span { inline-size: 32px; text-align: center; font-weight: 500; }
+.product-en .step { inline-size: 32px; block-size: 32px; border-radius: 50%; background: #f3f3f4; color: #0c0a20; }
+.step .i { inline-size: 16px; block-size: 16px; }
+.buy { display: grid; gap: 16px; margin-block-start: 28px; }
+.product-en .wide { inline-size: 100%; min-block-size: 48px; border: 0; font-weight: 500; }
+.product-en .buy-now { background: var(--button-buy); color: var(--button-buy-text); }
+.product-en .add-cart { background: var(--button-add); color: var(--button-add-text); }
+.label.insights { margin-block-start: 35px; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 12px; }
+.cards > div { min-block-size: 150px; padding: 23px; border: 1px solid #e4e3e5; }
+.card-title { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.figure { margin-block-start: 24px; font-size: 24px; line-height: 29px; font-weight: 600; }
+.cards .soft { margin-block-start: 4px; font-size: 14px; line-height: 21px; }
+.pays { display: flex; gap: 12px; margin: 16px 24px; }
+.pays li { display: grid; place-items: center; flex: 0 1 70px; block-size: 52px; background: #f9f9f9; }
+.pays .ph { inline-size: 28px; block-size: 28px; max-inline-size: 70%; }
 
-    <dialog aria-labelledby="confirmation" aria-describedby="preview-note">
-      <div class="dialog-tools">
-        <button
-          type="button"
-          class="dismiss"
-          autofocus
-          aria-label="إغلاق المعاينة"
-          data-en-label="Close preview"
-        >
-          ×
-        </button>
-        <button type="button" class="language" lang="en" data-en="العربية">
-          English
-        </button>
-      </div>
-      <div class="confirmation">
-        <div class="illustration" aria-hidden="true">
-          <span class="bag">✓</span>
-        </div>
-        <h1 id="confirmation" data-en="Added to your cart">
-          تمت الإضافة إلى السلة بنجاح
-        </h1>
-        <p
-          id="preview-note"
-          data-en="Preview only. Shopping actions are unavailable."
-        >
-          هذه معاينة فقط. إجراءات الشراء غير متاحة.
-        </p>
-      </div>
-      <div class="summary" role="group" aria-labelledby="summary-product">
-        <div class="hero" aria-hidden="true">
-          <div class="laptop">
-            <span class="screen"></span><span class="base"></span>
-          </div>
-        </div>
-        <div>
-          <p id="summary-product" data-en="Nada Air 14-inch laptop, mist blue">
-            حاسوب ندى إير المحمول، ١٤ بوصة، أزرق ضبابي
-          </p>
-          <p class="price">
-            <bdi data-en="SAR 1,899.00">١٬٨٩٩٫٠٠ ر.س.</bdi>
-            <span data-en="· Quantity 1">· الكمية ١</span>
-          </p>
-        </div>
-      </div>
-      <div class="actions">
-        <button type="button" class="primary" disabled data-en="Go to Cart">
-          اذهب إلى السلة
-        </button>
-        <button
-          type="button"
-          class="muted"
-          disabled
-          data-en="Continue exploring"
-        >
-          تابع الاستكشاف
-        </button>
-      </div>
-    </dialog>
+/* Why the buttons of the page behind do nothing: one plain line in empty space beside each group. */
+.own-reason { margin: 0; font-size: 12px; line-height: 18px; color: #555463; text-align: center; }
+.media, .buy { position: relative; }
+#gallery-reason { position: absolute; top: 582px; right: 24px; }
+#buy-reason { position: absolute; top: calc(100% + 8px); inset-inline: 0; }
+@media (max-width: 1100px) { #gallery-reason, #buy-reason { position: static; margin-block-start: 8px; } }
+/* The dialog fills the screen so the reason line can sit on the dark page, outside the box. */
+dialog { inline-size: 100%; max-inline-size: none; block-size: 100%; max-block-size: none; margin: 0; padding: 0 0 56px; border: 0; background: transparent; color: #0c0a20; overflow: auto; }
+dialog[open] { display: flex; }
+dialog:focus { outline: none; }
+dialog::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+/* The padding above is for the reason line; this margin keeps the box centred on the whole screen. */
+.box-wrap { position: relative; inline-size: min(400px, calc(100% - 32px)); margin: auto; inset-block-start: 28px; }
+.box { position: relative; display: flex; flex-direction: column; align-items: center; padding: 80px 24px 24px; border-radius: 16px; background: #fff; box-shadow: 0 3px 4px #0000000d; text-align: center; overflow-wrap: anywhere; }
+#added-reason { position: absolute; inset-inline: 0; top: calc(100% + 12px); width: fit-content; max-width: 100%; margin: 0 auto; padding: 6px 12px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.dismiss { position: absolute; top: 24px; right: 24px; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: 50%; background: #f1f3f7; color: #1f242e; cursor: pointer; }
+.dismiss::after { content: ""; position: absolute; inset: -6px; }
+.art { position: relative; inline-size: 180px; block-size: 180px; flex: none; }
+.art .ph { position: absolute; left: 35px; top: 4px; inline-size: 110px; block-size: 172px; }
+.box h2 { margin: 24px 0 0; font-size: 28px; line-height: 32px; font-weight: 600; }
+/* The original's #9fa5b2 is under 4.5:1 on white; this is a passing grey. */
+.sub { max-inline-size: 310px; margin-block-start: 12px; font-size: 16px; line-height: 24px; color: #6b7280; }
+.item { display: flex; align-items: center; gap: 16px; align-self: stretch; min-block-size: 96px; margin-block-start: 32px; padding: 7px; border: 1px solid #e9ebf0; border-radius: 12px; box-shadow: 0 1px 1px #2c363506; text-align: start; }
+.shot { display: grid; place-items: center; flex: none; inline-size: 80px; block-size: 80px; border-radius: 8px; background: #f1f3f7; }
+.shot .ph { inline-size: 52px; block-size: 34px; background: #d1d5de; }
+.item-text { flex: 1; min-width: 0; }
+.item-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 20px; }
+[dir="rtl"] .item-name { max-inline-size: 226px; }
+[dir="rtl"] .item-price { text-align: right; }
+.item-price { margin-block-start: 6px; font-weight: 600; line-height: 24px; color: #1f242e; }
+.choices { display: grid; gap: 16px; align-self: stretch; margin-block-start: 32px; }
+.choices button { min-block-size: 48px; border-radius: 12px; font-size: 16px; line-height: 20px; font-weight: 500; }
+.go { background: var(--button-go); color: var(--button-go-text); }
+.stay { background: var(--button-stay); color: var(--button-stay-text); cursor: pointer; }
 
-    <script>
-      const dialog = document.querySelector("dialog");
-      const openPreview = document.querySelector("#preview");
-      const languageButtons = document.querySelectorAll(".language");
-      const translations = [
-        ...document.querySelectorAll("[data-en], [data-en-label]"),
-      ].map((element) => {
-        const isLabel = element.hasAttribute("data-en-label");
-        return {
-          element,
-          isLabel,
-          arabic: isLabel
-            ? element.getAttribute("aria-label")
-            : element.textContent,
-          english: isLabel ? element.dataset.enLabel : element.dataset.en,
-        };
-      });
+@media (max-width: 1100px) { .product-en { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: 24px; padding-inline: 24px; } .pays { margin-inline: 0; } }
+@media (max-width: 760px) {
+  .product-en { display: flex; flex-direction: column; align-items: stretch; padding: 16px; }
+  .media { display: contents; }
+  .product-en > .media > * { order: 0; }
+  .details { order: 1; }
+  .product-en > .media > .tabs { order: 2; }
+  .gallery { block-size: auto; aspect-ratio: 1; }
+  .photo { top: 27%; block-size: 46%; }
+  .thumbs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .product-en .thumb { block-size: 88px; }
+  .product-en .next, .thumbs li:last-child::after { display: none; }
+  .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs li { padding-inline: 8px; font-size: 14px; }
+  .details { margin-block-start: 24px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .box h2 { font-size: 22px; line-height: 28px; }
+  /* Touch areas of 44px. The buttons are drawn as before. */
+  .step { position: relative; }
+  .step::after { content: ""; position: absolute; inset: -6px; }
+}
+/* High contrast drops backgrounds and shadows: a see-through edge becomes a real one there.
+   No weight, so the focus outline wins. The chosen items get a thicker edge. */
+:where(.product-en button, .choices button, .dismiss, .box, #added-reason, .ph, .gallery, .discount, .colour-label, .brand, .rank, .tabs, .cards > div, .pays li, .item, .shot) { outline: 1px solid transparent; }
+:where(.product-en .thumb.current, .product-en .option[aria-pressed="true"], .tabs [aria-current]) { outline: 3px solid transparent; }
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false"><defs><symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 20C6 16 3 12.5 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-heart-fill" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20C6 16 3 12.5 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4M8.5 7 12 3.500 15.500 7M7 11H5v9h14v-9h-2"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l5 5M20 4l-5 5M20 20l-5-5M4 20l5-5"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m14.500 6-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m9.500 6 6 6-6 6"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-step-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></symbol><symbol id="i-step-minus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></symbol><symbol id="i-wallet" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11M15 13.500h5"/></symbol><symbol id="i-cart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.500 11h10l2.500-8H6M9 20h.01M17 20h.01"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M9 6h11v10H9M9 10H5l-2 3v3h2M2 6h4M7 17.500a1.500 1.500 0 1 0 .01 0M17 17.500a1.500 1.500 0 1 0 .01 0"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M7 8V5h14v10h-3M3 9h15v10H3zM3 13h15M6 16h3"/></symbol><symbol id="i-returns" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15h6m-4-2-2 2 2 2"/></symbol><symbol id="i-verified" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 2.500 4 .5.5 4L22 12l-2.500 3-.5 4-4 .5-3 2.500-3-2.500-4-.5-.5-4L2 12l2.500-3L5 5l4-.5z"/><path fill="none" stroke="#fff" stroke-width="2" d="m8 12 3 3 5-6"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-percent" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 .01 0M9 15l6-6M9 9h.01M15 15h.01"/></symbol><symbol id="i-mail" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5h18v14H3zm2 2v1.500l7 4.500 7-4.500V7l-7 4.500z"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3h4l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/></symbol><symbol id="i-star-half" viewBox="0 0 24 24"><path fill="#f8e5a5" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/><path fill="currentColor" d="M12 2.500v15.800l-5.900 3.200 1.200-6.500-4.8-4.600 6.600-.9z"/></symbol><symbol id="i-cross" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol></defs></svg>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات وقائمة الحساب غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<main class="product-en first-view" lang="en" dir="ltr">
+  <div class="media">
+    <div class="gallery">
+      <div class="ph photo" role="img" aria-label="Product photo: MacBook Air"></div>
+      <p class="discount">5% OFF</p>
+      <div class="tools"><button type="button" class="round" disabled aria-describedby="gallery-reason" aria-label="Add to favourites"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button><button type="button" class="round" disabled aria-describedby="gallery-reason" aria-label="Share"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-share"/></svg></button><button type="button" class="round" disabled aria-describedby="gallery-reason" aria-label="Enlarge image"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></button></div>
+      <p class="colour-label">Silver color</p>
+    </div>
+    <p class="own-reason" id="gallery-reason" lang="ar" dir="rtl" data-copy="galleryReason">أزرار الصور غير متاحة في هذه المعاينة.</p>
+    <div class="strip"><ul class="thumbs"><li><button type="button" class="thumb current" disabled aria-describedby="gallery-reason" aria-label="Product image 1"><span class=ph></span></button></li><li><button type="button" class="thumb" disabled aria-describedby="gallery-reason" aria-label="Product image 2"><span class=ph></span></button></li><li><button type="button" class="thumb" disabled aria-describedby="gallery-reason" aria-label="Product image 3"><span class=ph></span></button></li><li><button type="button" class="thumb" disabled aria-describedby="gallery-reason" aria-label="Product image 4"><span class=ph></span></button></li><li><button type="button" class="thumb" disabled aria-describedby="gallery-reason" aria-label="Product image 5"><span class=ph></span></button></li><li><button type="button" class="thumb" disabled aria-describedby="gallery-reason" aria-label="Product image 6"><span class=ph></span></button></li></ul><button type="button" class="round next" disabled aria-describedby="gallery-reason" aria-label="Next images"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button></div>
+    <ul class="tabs"><li aria-current="true">About</li><li>Specs</li><li>Reviews</li><li>Warnings</li><li>Compare</li></ul>
+  </div>
+  <div class="details">
+    <p class="labels"><span class="brand">On brand</span><span class="rank">No.2 on electronics <svg class="i" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></span></p>
+    <h1 class="name">Apple 13&quot; MacBook Air with M4 chip, 10-core CPU / 8-core GPU, 16GB Memory, 256GB SSD</h1>
+    <p class="price"><strong>$849.99</strong> <s>$896.25</s></p>
+    <p class="rating"><span class="stars" aria-hidden="true"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg></span> <span>4.5</span> <span class="soft">(3,171 sold)</span></p>
+    <p class="label">Hard Drive</p>
+    <div class="options drive"><button type="button" class="option " disabled aria-describedby="buy-reason" aria-pressed="true"><span>256 GB&nbsp; ($899.00)</span></button><button type="button" class="option " disabled aria-describedby="buy-reason" aria-pressed="false"><span>512 GB&nbsp; ($1,068.00)</span></button></div>
+    <p class="label">Color options</p>
+    <div class="options colours"><button type="button" class="option w138" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-midnight" aria-hidden="true"></span><span>Midnight</span></button><button type="button" class="option w115" disabled aria-describedby="buy-reason" aria-pressed="true"><span class="dot dot-silver" aria-hidden="true"></span><span>Silver</span></button><button type="button" class="option w137" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-sky" aria-hidden="true"></span><span>Sky Blue</span></button><button type="button" class="option w135" disabled aria-describedby="buy-reason" aria-pressed="false"><span class="dot dot-star" aria-hidden="true"></span><span>Starlight</span></button></div>
+    <div class="stock"><p>120 items in stock</p><div class="stepper"><button type="button" class="step" disabled aria-describedby="buy-reason" aria-label="Decrease quantity"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-step-minus"/></svg></button><span>1</span><button type="button" class="step" disabled aria-describedby="buy-reason" aria-label="Increase quantity"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-step-plus"/></svg></button></div></div>
+    <div class="buy">
+      <button type="button" class="wide buy-now" disabled aria-describedby="buy-reason">Buy it now</button>
+      <button type="button" class="wide add-cart" id="preview">Add to cart</button>
+      <p class="own-reason" id="buy-reason" lang="ar" dir="rtl" data-copy="buyReason">الخيارات والكمية و«اشترِ الآن» غير متاحة في المعاينة.</p>
+    </div>
+    <p class="label insights">Product insights</p>
+    <div class="cards">
+      <div><p class="card-title"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-verified"/></svg>Popular choice</p><p class="figure">120+</p><p class="soft">Shoppers love this product</p></div>
+      <div><p class="card-title"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cart"/></svg>Trending item</p><p class="figure">25</p><p class="soft">Units sold this week.</p></div>
+    </div>
+    <ul class="pays"><li aria-label="PayPal"><span class="ph"></span></li><li aria-label="Apple Pay"><span class="ph"></span></li><li aria-label="Google Pay"><span class="ph"></span></li><li aria-label="Mastercard"><span class="ph"></span></li><li aria-label="Visa"><span class="ph"></span></li></ul>
+  </div>
+</main>
+<dialog id="added" tabindex="-1" autofocus aria-labelledby="added-title" aria-describedby="added-text">
+  <div class="box-wrap">
+  <div class="box">
+    <button type="button" class="dismiss" id="dismiss" aria-label="إغلاق" data-label="close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cross"/></svg></button>
+    <div class="art" aria-hidden="true"><span class="ph"></span></div>
+    <h2 id="added-title" data-copy="addedTitle">تمت الإضافة إلى السلة بنجاح</h2>
+    <p class="sub" id="added-text" data-copy="addedText">تحقق الآن واشتري على الفور، احذر أن المخزون سينفد قريبًا!</p>
+    <div class="item">
+      <div class="shot" aria-hidden="true"><span class="ph"></span></div>
+      <div class="item-text">
+        <p class="item-name" data-copy="itemName">ماك بوك إير 13&quot; من أبل بشريحة M4، معالج 10 أنوية / معالج رسومي 8 أنوية، ذاكرة 16 جيجابايت، SSD بسعة 256 جيجابايت - فضي</p>
+        <p class="item-price" dir="ltr"><bdi data-copy="currency">دولار</bdi> 910.00</p>
+      </div>
+    </div>
+    <div class="choices">
+      <button type="button" class="go" disabled aria-describedby="added-reason" data-copy="go">اذهب إلى السلة</button>
+      <button type="button" class="stay" id="stay" data-copy="stay">تابع الاستكشاف</button>
+    </div>
+  </div>
+  <p id="added-reason" data-copy="reason">الانتقال إلى السلة غير متاح في هذه المعاينة.</p>
+  </div>
+</dialog>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<script>// shared:base start
+'use strict';
 
-      function showLanguage(language) {
-        const isEnglish = language === "en";
-        document.documentElement.lang = language;
-        document.documentElement.dir = isEnglish ? "ltr" : "rtl";
-        document.title = isEnglish
-          ? "Basket confirmation preview"
-          : "معاينة تأكيد الإضافة إلى السلة";
-        for (const button of languageButtons)
-          button.lang = isEnglish ? "ar" : "en";
-        for (const { element, isLabel, arabic, english } of translations) {
-          const text = isEnglish ? english : arabic;
-          if (isLabel) element.setAttribute("aria-label", text);
-          else element.textContent = text;
-        }
-      }
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
 
-      for (const button of languageButtons) {
-        button.addEventListener("click", () =>
-          showLanguage(document.documentElement.lang === "ar" ? "en" : "ar"),
-        );
-      }
-      openPreview.addEventListener("click", () => dialog.showModal());
-      dialog
-        .querySelector(".dismiss")
-        .addEventListener("click", () => dialog.close());
-      dialog.addEventListener("close", () => {
-        if (!dialog.open) openPreview.focus();
-      });
-      showLanguage(
-        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
-      );
-      dialog.showModal();
-    </script>
-  </body>
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart, notifications and the account menu are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+const added = document.querySelector('#added');
+const opener = document.querySelector('#preview');
+if (english) document.title = 'Basket confirmation preview';
+translate({
+  close: 'Close', addedTitle: 'Added to your basket',
+  addedText: 'Check out now while you can: stock is running low!',
+  itemName: 'Apple 13" MacBook Air with M4 chip, 10-core CPU / 8-core GPU, 16GB memory, 256GB SSD, silver',
+  currency: 'USD', go: 'Go to basket', stay: 'Continue exploring',
+  reason: 'Going to the basket is unavailable in this preview.',
+}, added);
+translate({
+  galleryReason: 'Picture buttons are not available in this preview.',
+  buyReason: 'Options, quantity and Buy it now are not available here.',
+});
+if (english) for (const note of document.querySelectorAll('.own-reason')) { note.lang = 'en'; note.dir = 'ltr'; }
+// Focus the box itself, so no control is ringed before the reader moves to one.
+function openBox() {
+  added.showModal();
+  added.focus();
+}
+opener.addEventListener('click', openBox);
+for (const button of document.querySelectorAll('#dismiss, #stay')) button.addEventListener('click', () => added.close());
+added.addEventListener('click', (event) => {
+  if (!event.target.closest('.box, #added-reason')) added.close();
+});
+added.addEventListener('close', () => {
+  document.querySelector('.product-en').classList.remove('first-view');
+  // On wide screens the page stays where the reader left it.
+  opener.focus({ preventScroll: !narrowHeader.matches });
+});
+openBox();
+
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
+</script>
+</body>
 </html>

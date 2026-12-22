@@ -205,6 +205,13 @@ bdi { unicode-bidi: isolate; }
 .control:has(.eye:focus-visible) { box-shadow: inset 0 0 0 1px var(--edge); }
 .control input[dir="ltr"] { text-align: left; }
 [dir="rtl"] .control input[dir="ltr"] { text-align: right; }
+/* Arabic: typed codes read left to right and stay at the right edge; an empty field keeps its Arabic hint. Digits of either script keep their order. */
+[dir="rtl"] :is(.control, .date) input:is(.secret, [inputmode="email"], [inputmode="tel"], [inputmode="numeric"]):not(:placeholder-shown) { direction: ltr; text-align: right; }
+[dir="rtl"] :is(.control, .date) input:is([inputmode="tel"], [inputmode="numeric"]):not(:placeholder-shown) { unicode-bidi: bidi-override; }
+/* A field that started with a sample value keeps dir="ltr" after it is emptied; its hint is Arabic again. */
+[dir="rtl"] .control input[dir="ltr"]:placeholder-shown { direction: rtl; }
+/* A building number may hold a letter of either script: its first letter decides. */
+[dir="rtl"] .control input#number:not(:placeholder-shown) { unicode-bidi: plaintext; text-align: right; }
 .secret { -webkit-text-security: disc; }
 .secret.shown, .secret:placeholder-shown { -webkit-text-security: none; }
 .secret:not(.shown, :placeholder-shown) { font-size: 22px; } /* dots as large as in the design */
