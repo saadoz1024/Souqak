@@ -1,7 +1,7 @@
 # Backend piece 12: manufacturing
 
-- Status: BUILT, first report sent. Left: the check against the real permissions table, a break on purpose, the last report.
-- Branch: `backend/manufacturing`, on `backend/base` at ee2dca56. Reports go to the Backend Vice Head.
+- Status: PAUSED by the Head on 23 December 2026, to free a place. Built and joined with the base, but NOT finished: the brief changed and five edits are open (Next steps).
+- Branch: `backend/manufacturing`, `backend/base` joined at 88a5486c. Reports go to the Backend Vice Head.
 - Updated: 23 December 2026. The Vice Head accepted the design on 23 December.
 
 ## What it does
@@ -37,35 +37,57 @@ confirms accepted and damaged units. Both sides read a timeline. Functions SUP-0
 - The key is written last, so a refusal does not use it up.
 
 ## Next steps
-1. Test against the real table. Put `2026-12-23-permissions.sql`, the changed product migration and `lib/membership.ts` of
-   `origin/backend/permission-list` together with this branch in a folder outside the repository. Run `tests/permissions.mjs`
-   and `tests/manufacturing.mjs` there. When it is in `backend/base`, merge the base instead. The stand-in in the test then switches itself off.
-2. Break one check on purpose (for example the version check in `change_request`), see the test fail, restore it.
-3. Run all unit tests (`node --test tests/*.test.ts`) and the type check once more on the final version.
-4. Last report to the Vice Head.
+None of these edits is in the code yet. Line numbers are those of this commit.
+
+1. Migration, `may_read` (line 211): it calls `set_config('souqak.merchant_id', ...)`, which the brief now forbids. Delete the
+   function and call `souqak.allowed` in its five callers. The connection already names the business. The four reading functions can then
+   be `STABLE`. Add a test: a person with two stores, connected for one, is refused for the other.
+2. Migration, functions called for every row: make `utc` and the file gate plpgsql, put the CASE of `status_group` into `list_offers`, and
+   read `today()` once in `line_free_on`.
+3. Migration, files: piece 7 asks a gate `(store_id text, parent text, step text)`, so `file_allowed(file_id, file_owner)` does not fit.
+   Replace it with `manufacturing.request_files`; parent is the request id as text, and a text that is no uuid answers false.
+   - Supplier: `read` with `supplier.manufacturing.read`; `add` and `change` with `.write`, only in a draft, with the request locked FOR SHARE.
+     Without a parent: `add` with `.write`.
+   - Factory: only `read`, by the rule that `file_allowed` has now, and only when `store_id` owns the request.
+4. `lib/server/manufacturing.ts` and the four route files:
+   - Remove `globalThis.souqakManufacturing`. Each route file calls `app()` and gives `running.who.member(headers, store)` to
+     `createManufacturing`, as `app/api/vendor/quotes` does on `origin/backend/quotes`.
+   - A write that fails with `isCommitUnknown(error)` answers 503 `unconfirmed`, not `unavailable`.
+   - Every refusal has a body `{ error: code }`; 401, 403, 405, 413, 415 and some 400 are empty or different today. Use
+     `lib/server/route.ts` once it is in the base (now only on `origin/backend/sign-in`). Its `send` drops `status`, `step`, `line` and
+     `freeOn`, so use its `refuse` for those.
+5. `tests/manufacturing.mjs`: remove the stand-in permissions table (line 61). It is unused now.
+6. Run `tests/manufacturing.mjs`, all unit tests and the type check. Break one check on purpose (for example the version check in
+   `change_request`), see the test fail, restore it. Correct the SHA-256 below. Then the last report.
 
 ## Checked (23 December 2026)
-| Check | Result |
-|---|---|
-| `tests/manufacturing.mjs` on PGlite 0.3.14, with the stand-in permissions table | 18 of 18, counting the parent. 18 seconds |
-| `tests/manufacturing.test.ts`, `membership.test.ts`, `products.test.ts` | 30 of 30, 9 of them new |
-| Type check | Passed BEFORE `tests/manufacturing.test.ts` was written. Repeat it |
-| Secrets scan of the change | Clean |
+| Check | On which version | Result |
+|---|---|---|
+| Type check, with `tests/manufacturing.test.ts` | joined with the base | Passed |
+| All unit tests, in two halves | joined with the base | No failure, 1 skipped |
+| `tests/permissions.mjs`, the real permissions table with this migration | joined with the base | 9 of 9 |
+| `tests/manufacturing.mjs` | 67632001, BEFORE the join, with the stand-in table | 18 of 18, counting the parent |
+
+Migration read again with fresh eyes, by reading only: a factory finds nothing about the others, no refusal comes after a write, and both
+sides lock in one order (membership and store, key, request, offer, then other stores or the factory's lines). Piece 7 asks its gate before it
+locks files, so attaching after the request lock keeps one order.
 
 The database test found one real mistake, now fixed: a parameter of `line_free_on` had the name of a column, so no step with a line
 could be planned. Heavy commands wait in the queue for minutes: start them in the background.
 
 ## Not tested
+- `tests/manufacturing.mjs` on the joined version: it was still waiting in the queue when the work was paused.
+- The break on purpose.
 - Real parallel requests: PGlite has one connection. The locks are read, not proven. A native test needs PostgreSQL 17, which is not
   allowed on this PC.
-- The other embedded suites on this branch: they apply every migration and stop at this one until `souqak.permissions` is in the base.
+- The other embedded suites on this branch, and `tools/test-db.mjs migrations`.
 - The routes in a running app, and any screen.
 
 ## To join
 | Piece | What |
 |---|---|
-| 4 | `souqak.permissions` must be in `backend/base` before this branch. Names are in both lists already |
-| 7 | `attachable(actor, fileIds)` returns the ids this business may attach. Without it, files are refused. To open a file use `manufacturing.file_allowed(file_id, file_owner)`. ALWAYS pass the owner: then attaching somebody else's file opens it for nobody. It is false after a factory rejected or was not chosen |
+| 4 | done: `souqak.permissions` is joined |
+| 7 | after step 3 above: set the gate and the permission names of `manufacturing-attachment` in `souqak.file_purposes`, and call `souqak.attach_files` in `change_request` before its first write. `attachable` then goes. Until then files are refused. Limits differ: 10 files here, 20 there |
 | 13 | notifications from `manufacturing.events`, written only by `manufacturing.note`. A line of side `factory` goes to `requests.merchant_id`, a line of side `supplier` with an offer to `offers.factory_id` |
 | 14, 19 | F003 shows a trader's name only when its public directory profile is approved |
 | 21 | F001 and F002 read `list_offers`, not `dashboard.activity`. S016 has no SKU field, F002 shows one: `sku` is optional |
