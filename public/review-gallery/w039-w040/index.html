@@ -1,0 +1,879 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-1ghD4puERBo7AwaPVcffGriiluKmCxT2mZaPTdCoPmM='; script-src 'sha256-Hxx+Cb8oDKooVg/jrKUpTSKo11oGonjMdrUZRwLj2jc='; form-action 'none'; base-uri 'none'"
+    />
+    <title>Souqak Checkout</title>
+    <style>
+      :root {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        color: #131826;
+        background: white;
+        --accent: #7444a4;
+        --muted: #51596a;
+        --line: #d9dce3;
+        --surface: #f1f3f7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      a {
+        touch-action: manipulation;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      p,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-size: 1.375rem;
+      }
+      #addresses-title {
+        font-size: 1.125rem;
+      }
+      small,
+      .muted {
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+      .shell {
+        max-width: 1440px;
+        margin-inline: auto;
+      }
+      header.shell {
+        min-height: 152px;
+        padding: 16px 3.33%;
+        border-bottom: 1px solid var(--line);
+      }
+      .topline,
+      .brand,
+      .section-heading,
+      dl div,
+      .dialog-title,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .topline a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      .brand {
+        margin-top: 16px;
+      }
+      .wordmark {
+        color: var(--accent);
+        font-size: 1.75rem;
+        font-weight: 800;
+      }
+      .progress {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin: 0;
+        padding: 16px 3.33%;
+        list-style: none;
+      }
+      .progress li {
+        display: grid;
+        gap: 7px;
+        font-weight: 650;
+      }
+      .progress li::before {
+        color: var(--muted);
+        content: "○";
+        line-height: 20px;
+      }
+      .progress li::after {
+        content: "";
+        height: 4px;
+        border-radius: 3px;
+        background: var(--surface);
+        grid-row: 2;
+      }
+      .progress li.done::before {
+        content: "✓";
+        color: var(--accent);
+      }
+      .progress li[aria-current]::before {
+        content: "●";
+        color: var(--accent);
+      }
+      .progress li.done::after,
+      .progress li[aria-current]::after {
+        background: #131826;
+      }
+      .checkout {
+        display: grid;
+        grid-template-columns: minmax(0, 816fr) minmax(0, 624fr);
+      }
+      .shipping,
+      .summary-shell {
+        padding: 48px clamp(24px, 3.33vw, 48px);
+      }
+      .shipping {
+        display: grid;
+        gap: 32px;
+        align-content: start;
+      }
+      .summary-shell {
+        background: #f9fafc;
+      }
+      .summary,
+      .card,
+      .address-row {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .summary {
+        background: white;
+        padding: 27px;
+        display: grid;
+        gap: 24px;
+      }
+      dl {
+        display: grid;
+        gap: 12px;
+      }
+      dd {
+        text-align: end;
+      }
+      .total {
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+        font-weight: 700;
+      }
+      .segments {
+        background: var(--surface);
+        padding: 2px;
+        border-radius: 10px;
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .segments > * {
+        min-height: 44px;
+        padding: 9px;
+        text-align: center;
+        border-radius: 8px;
+      }
+      .segments strong {
+        background: white;
+      }
+      .segments button {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-inline-size: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 16px;
+        font-size: 1.125rem;
+        font-weight: 700;
+      }
+      .options {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .card,
+      .address {
+        display: flex;
+        gap: 12px;
+        padding: 16px;
+        cursor: pointer;
+        align-items: start;
+      }
+      .card {
+        min-height: 108px;
+      }
+      .card:has(:checked) {
+        background: #f9fafc;
+        border-color: var(--accent);
+      }
+      .card span,
+      .address span {
+        display: grid;
+        gap: 3px;
+        min-width: 0;
+      }
+      .address span {
+        overflow-wrap: anywhere;
+      }
+      .address-row {
+        display: flex;
+        align-items: start;
+        gap: 12px;
+        min-height: 140px;
+      }
+      .address {
+        flex: 1;
+        border: 0;
+      }
+      .address-row:has(:checked) {
+        background: #f9fafc;
+        border-color: var(--accent);
+      }
+      .address-row .secondary {
+        margin: 12px;
+        margin-inline-start: 0;
+        color: var(--muted);
+      }
+      .address .tag {
+        display: inline-block;
+        color: #57307f;
+        background: #f3ebfa;
+        padding: 1px 8px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+      .addresses {
+        display: grid;
+        gap: 16px;
+      }
+      input[type="radio"],
+      input[type="checkbox"] {
+        accent-color: var(--accent);
+        margin: 4px 0 0;
+        inline-size: 20px;
+        block-size: 20px;
+        flex: none;
+      }
+      .secondary,
+      .primary,
+      .close {
+        min-height: 44px;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-weight: 650;
+      }
+      .secondary {
+        border: 1px solid var(--line);
+        background: white;
+        color: var(--accent);
+      }
+      .primary {
+        border: 1px solid var(--accent);
+        color: white;
+        background: var(--accent);
+        min-height: 48px;
+      }
+      .primary:disabled {
+        color: #563575;
+        background: #ede4f5;
+        border-color: #e1d3ee;
+      }
+      dialog {
+        width: min(800px, calc(100% - 32px));
+        max-height: calc(100dvh - 32px);
+        padding: 24px;
+        border: 0;
+        border-radius: 16px;
+        color: inherit;
+        box-shadow: 0 20px 55px #0c0a2040;
+      }
+      dialog::backdrop {
+        background: #0c0a2066;
+      }
+      .close {
+        border: 0;
+        background: var(--surface);
+        min-width: 44px;
+        font-size: 1.25rem;
+      }
+      .dialog-title {
+        margin-bottom: 16px;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-block: 16px 24px;
+      }
+      .fields label {
+        display: grid;
+        align-content: start;
+        gap: 6px;
+        font-size: 0.9375rem;
+        font-weight: 650;
+        min-width: 0;
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+      .fields input,
+      select,
+      textarea {
+        width: 100%;
+        border: 1px solid #697183;
+        border-radius: 8px;
+        background: white;
+        padding: 10px 12px;
+        min-height: 48px;
+        font-weight: 400;
+      }
+      textarea {
+        min-height: 120px;
+        resize: vertical;
+      }
+      .toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+      }
+      .toggle input {
+        appearance: none;
+        width: 44px;
+        height: 24px;
+        margin: 0;
+        border: 1px solid #697183;
+        border-radius: 16px;
+        padding: 2px;
+        cursor: pointer;
+      }
+      .toggle input::before {
+        content: "";
+        display: block;
+        background: #697183;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+      }
+      .toggle input:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .toggle input:checked::before {
+        margin-inline-start: auto;
+        background: white;
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      @media (max-width: 760px) {
+        header.shell {
+          min-height: 0;
+        }
+        .brand {
+          margin-top: 4px;
+        }
+        .progress {
+          padding-inline: 16px;
+          gap: 10px;
+        }
+        .checkout,
+        .options,
+        .fields {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .shipping,
+        .summary-shell {
+          padding: 24px 16px;
+        }
+        .shipping {
+          gap: 24px;
+        }
+        .card {
+          min-height: 0;
+        }
+        .address-row {
+          min-height: 0;
+          gap: 4px;
+        }
+        dialog {
+          padding: 16px;
+        }
+        .actions {
+          flex-wrap: wrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="shell">
+      <div class="topline">
+        <small data-copy="fixture"></small
+        ><a id="language" href="?lang=en" hreflang="en" lang="en">English</a>
+      </div>
+      <div class="brand">
+        <span class="wordmark" data-copy="brand"></span>
+        <h1 data-copy="checkout"></h1>
+      </div>
+    </header>
+    <main class="shell">
+      <ol class="progress" aria-label="" data-aria="progress">
+        <li class="done" data-copy="cart"></li>
+        <li aria-current="step" data-copy="shipping"></li>
+        <li data-copy="payment"></li>
+      </ol>
+      <div class="checkout">
+        <section class="shipping" aria-label="" data-aria="shipping">
+          <div class="segments">
+            <strong data-copy="shipping"></strong
+            ><button type="button" disabled data-copy="pickup"></button>
+          </div>
+          <fieldset>
+            <legend data-copy="method"></legend>
+            <div class="options">
+              <label class="card"
+                ><input type="radio" name="method" value="same-day" /><span
+                  ><strong data-copy="sameDay"></strong
+                  ><small data-copy="cutoff"></small
+                  ><bdi data-money="12.99"></bdi></span
+              ></label>
+              <label class="card"
+                ><input type="radio" name="method" value="express" /><span
+                  ><strong data-copy="express"></strong
+                  ><small data-copy="expressTime"></small
+                  ><bdi data-money="5.99"></bdi></span
+              ></label>
+              <label class="card"
+                ><input
+                  type="radio"
+                  name="method"
+                  value="standard"
+                  checked /><span
+                  ><strong data-copy="standard"></strong
+                  ><small data-copy="standardTime"></small
+                  ><bdi data-money="0"></bdi></span
+              ></label>
+            </div>
+          </fieldset>
+          <section class="addresses" aria-labelledby="addresses-title">
+            <div class="section-heading">
+              <h2 id="addresses-title" data-copy="chooseAddress"></h2>
+              <button
+                type="button"
+                class="secondary"
+                id="add"
+                aria-haspopup="dialog"
+                data-copy="add"
+              ></button>
+            </div>
+            <p class="muted" id="adapted" data-copy="adapted"></p>
+            <fieldset>
+              <legend data-copy="sampleAddresses"></legend>
+              <div class="addresses">
+                <div class="address-row">
+                  <label class="address"
+                    ><input
+                      type="radio"
+                      name="address"
+                      value="one"
+                      checked /><span
+                      ><strong
+                        ><span class="tag" data-copy="default"></span>
+                        <span data-copy="personOne"></span></strong
+                      ><span data-copy="addressOne"></span
+                      ><small data-copy="samplePhone"></small></span></label
+                  ><button
+                    class="secondary"
+                    type="button"
+                    disabled
+                    data-copy="edit"
+                  ></button>
+                </div>
+                <div class="address-row">
+                  <label class="address"
+                    ><input type="radio" name="address" value="two" /><span
+                      ><strong data-copy="personTwo"></strong
+                      ><span data-copy="addressTwo"></span
+                      ><small data-copy="samplePhone"></small></span></label
+                  ><button
+                    class="secondary"
+                    type="button"
+                    disabled
+                    data-copy="edit"
+                  ></button>
+                </div>
+              </div>
+            </fieldset>
+          </section>
+        </section>
+        <aside class="summary-shell" aria-labelledby="summary-title">
+          <div class="summary">
+            <h2 id="summary-title" data-copy="summary"></h2>
+            <dl>
+              <div>
+                <dt data-copy="subtotal"></dt>
+                <dd><bdi data-money="1844.25"></bdi></dd>
+              </div>
+              <div>
+                <dt data-copy="savings"></dt>
+                <dd><bdi data-money="-95.27"></bdi></dd>
+              </div>
+              <div>
+                <dt data-copy="shipping"></dt>
+                <dd><bdi id="fee"></bdi></dd>
+              </div>
+              <div>
+                <dt data-copy="taxes"></dt>
+                <dd data-copy="taxNote"></dd>
+              </div>
+              <div class="total">
+                <dt data-copy="total"></dt>
+                <dd><bdi id="total"></bdi></dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              class="primary"
+              disabled
+              data-copy="pay"
+            ></button>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <dialog
+      id="address-dialog"
+      aria-labelledby="address-title"
+      aria-describedby="draft-note"
+    >
+      <div class="dialog-title">
+        <h2 id="address-title" tabindex="-1" data-copy="title"></h2>
+        <button
+          class="close"
+          type="button"
+          aria-label=""
+          data-aria="close"
+          data-dismiss
+        >
+          ×
+        </button>
+      </div>
+      <p class="muted" id="draft-note" data-copy="draft"></p>
+      <div class="fields">
+        <label class="wide"
+          ><span data-copy="country"></span
+          ><select id="country"></select
+        ></label>
+        <label
+          ><span data-copy="first"></span
+          ><input id="first" autocomplete="off" maxlength="80" dir="auto"
+        /></label>
+        <label
+          ><span data-copy="last"></span
+          ><input id="last" autocomplete="off" maxlength="80" dir="auto"
+        /></label>
+        <label
+          ><span data-copy="city"></span
+          ><select id="city"></select
+        ></label>
+        <label
+          ><span data-copy="region"></span
+          ><select id="region"></select
+        ></label>
+        <label
+          ><span data-copy="buildingNumber"></span
+          ><input
+            id="building-number"
+            autocomplete="off"
+            maxlength="40"
+            dir="auto"
+        /></label>
+        <label
+          ><span data-copy="buildingType"></span
+          ><select id="building-type"></select
+        ></label>
+        <label
+          ><span data-copy="postal"></span
+          ><input
+            id="postal"
+            autocomplete="off"
+            inputmode="numeric"
+            maxlength="12"
+            dir="ltr"
+        /></label>
+        <label
+          ><span data-copy="phone"></span
+          ><input
+            id="phone"
+            autocomplete="off"
+            inputmode="tel"
+            maxlength="22"
+            dir="ltr"
+        /></label>
+        <label class="wide"
+          ><span data-copy="full"></span
+          ><textarea
+            id="full"
+            autocomplete="off"
+            maxlength="240"
+            dir="auto"
+          ></textarea>
+        </label>
+      </div>
+      <div class="actions">
+        <label class="toggle"
+          ><input type="checkbox" role="switch" /><span
+            data-copy="setDefault"
+          ></span
+        ></label>
+        <div class="buttons">
+          <button
+            class="secondary"
+            type="button"
+            data-copy="cancel"
+            data-dismiss
+          ></button>
+          <button
+            class="primary"
+            type="button"
+            disabled
+            data-copy="save"
+          ></button>
+        </div>
+      </div>
+    </dialog>
+    <script>
+      const translations = {
+        en: {
+          fixture: "Private fixture · Fictional data",
+          brand: "Souqak",
+          checkout: "Checkout",
+          progress: "Checkout progress",
+          cart: "Cart",
+          shipping: "Shipping",
+          payment: "Payment",
+          pickup: "Pickup unavailable",
+          method: "Shipping type",
+          sameDay: "Same-day delivery",
+          cutoff: "Orders before 12:00",
+          express: "Express shipping",
+          expressTime: "1–3 business days",
+          standard: "Standard shipping",
+          standardTime: "5–7 business days",
+          chooseAddress: "Choose a shipping address",
+          add: "+ New address",
+          sampleAddresses: "Sample addresses",
+          adapted:
+            "Opening and returning from the address form are adapted for this fixture. Editing saved addresses is unavailable.",
+          edit: "Edit",
+          default: "Default",
+          personOne: "Sample recipient A",
+          personTwo: "Sample recipient B",
+          addressOne: "12 Example Lane, Demo District",
+          addressTwo: "24 Fictional Avenue, Sample District",
+          samplePhone: "Sample phone · 000 000 0000",
+          summary: "Order summary",
+          subtotal: "Subtotal (3 items)",
+          savings: "Savings",
+          taxes: "Taxes",
+          taxNote: "Shown at payment",
+          total: "Estimated total",
+          pay: "Payment unavailable",
+          title: "Add a new shipping address",
+          close: "Close address form",
+          draft:
+            "Use fictional details. The draft stays in this tab’s memory until you reload the page. Saving is unavailable.",
+          country: "Country / region",
+          first: "First name",
+          last: "Last name",
+          city: "City",
+          region: "State / region",
+          buildingNumber: "Building number",
+          buildingType: "Building type",
+          postal: "Postal code",
+          phone: "Phone number",
+          full: "Full address",
+          setDefault: "Set as default address",
+          cancel: "Cancel",
+          save: "Confirm and save",
+          pickers: [
+            ["Demo country", "Sample country"],
+            ["Demo City", "Sample City"],
+            ["Demo Region", "Sample Region"],
+            ["Office", "Apartment"],
+          ],
+        },
+        ar: {
+          fixture: "معاينة خاصة · بيانات افتراضية",
+          brand: "سوقك",
+          checkout: "إتمام الطلب",
+          progress: "خطوات إتمام الطلب",
+          cart: "السلة",
+          shipping: "الشحن",
+          payment: "الدفع",
+          pickup: "الاستلام غير متاح",
+          method: "نوع الشحن",
+          sameDay: "توصيل في نفس اليوم",
+          cutoff: "للطلبات قبل ١٢:٠٠",
+          express: "شحن سريع",
+          expressTime: "١–٣ أيام عمل",
+          standard: "شحن قياسي",
+          standardTime: "٥–٧ أيام عمل",
+          chooseAddress: "اختر عنوان الشحن",
+          add: "+ عنوان جديد",
+          sampleAddresses: "عناوين افتراضية",
+          adapted:
+            "فتح نموذج العنوان والعودة منه تفاعلان مكيّفان لهذه المعاينة. تعديل العناوين المحفوظة غير متاح.",
+          edit: "تعديل",
+          default: "افتراضي",
+          personOne: "المستلم الافتراضي أ",
+          personTwo: "المستلم الافتراضي ب",
+          addressOne: "١٢ شارع المثال، الحي التجريبي",
+          addressTwo: "٢٤ شارع افتراضي، حي العينة",
+          samplePhone: "هاتف افتراضي · ٠٠٠ ٠٠٠ ٠٠٠٠",
+          summary: "ملخص الطلب",
+          subtotal: "المجموع الفرعي (٣ عناصر)",
+          savings: "التوفير",
+          taxes: "الضرائب",
+          taxNote: "تُعرض عند الدفع",
+          total: "الإجمالي المقدر",
+          pay: "الدفع غير متاح",
+          title: "إضافة عنوان شحن جديد",
+          close: "إغلاق نموذج العنوان",
+          draft:
+            "استخدم بيانات افتراضية. تبقى المسودة في ذاكرة علامة التبويب حتى تحديث الصفحة. الحفظ غير متاح.",
+          country: "الدولة / المنطقة",
+          first: "الاسم الأول",
+          last: "اسم العائلة",
+          city: "المدينة",
+          region: "الولاية / المنطقة",
+          buildingNumber: "رقم المبنى",
+          buildingType: "نوع المبنى",
+          postal: "الرمز البريدي",
+          phone: "رقم الهاتف",
+          full: "العنوان الكامل",
+          setDefault: "تعيين كعنوان افتراضي",
+          cancel: "إلغاء",
+          save: "تأكيد وحفظ",
+          pickers: [
+            ["دولة تجريبية", "دولة افتراضية"],
+            ["مدينة تجريبية", "مدينة افتراضية"],
+            ["منطقة تجريبية", "منطقة افتراضية"],
+            ["مكتب", "شقة"],
+          ],
+        },
+      };
+      const english = new URLSearchParams(location.search).get("lang") === "en";
+      const lang = english ? "en" : "ar";
+      const copy = translations[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = english ? "ltr" : "rtl";
+      document.title = copy.checkout + " · " + copy.brand;
+      const language = document.querySelector("#language");
+      if (english) {
+        language.href = "?lang=ar";
+        language.hreflang = language.lang = "ar";
+        language.textContent = "العربية";
+      }
+      for (const node of document.querySelectorAll("[data-copy]"))
+        node.textContent = copy[node.dataset.copy];
+      for (const node of document.querySelectorAll("[data-aria]"))
+        node.setAttribute("aria-label", copy[node.dataset.aria]);
+
+      const money = new Intl.NumberFormat(lang, {
+        style: "currency",
+        currency: "USD",
+        currencyDisplay: "code",
+      });
+      for (const node of document.querySelectorAll("[data-money]"))
+        node.textContent = money.format(Number(node.dataset.money));
+      const fees = { "same-day": 1299, express: 599, standard: 0 };
+      function updateSummary() {
+        const cents =
+          fees[document.querySelector("input[name=method]:checked").value];
+        document.querySelector("#fee").textContent = money.format(cents / 100);
+        document.querySelector("#total").textContent = money.format(
+          (184425 - 9527 + cents) / 100,
+        );
+      }
+      for (const radio of document.querySelectorAll("input[name=method]"))
+        radio.addEventListener("change", updateSummary);
+      updateSummary();
+      for (const [index, id] of [
+        "country",
+        "city",
+        "region",
+        "building-type",
+      ].entries()) {
+        const select = document.getElementById(id);
+        for (const [position, label] of copy.pickers[index].entries())
+          select.add(new Option(label, String(position)));
+      }
+
+      const dialog = document.querySelector("#address-dialog");
+      const opener = document.querySelector("#add");
+      const title = document.querySelector("#address-title");
+      let returning = false;
+      function showAddress() {
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        title.focus({ preventScroll: true });
+      }
+      function syncAddress() {
+        returning = false;
+        if (history.state?.addressOpen) {
+          if (!dialog.open) showAddress();
+        } else if (dialog.open) {
+          dialog.close();
+          opener.focus({ preventScroll: true });
+        }
+      }
+      function returnToShipping() {
+        if (returning) return;
+        returning = true;
+        history.back();
+      }
+      history.replaceState(null, "");
+      opener.setAttribute("aria-describedby", "adapted");
+      opener.addEventListener("click", () => {
+        history.pushState({ addressOpen: true }, "");
+        syncAddress();
+      });
+      window.addEventListener("popstate", syncAddress);
+      for (const button of dialog.querySelectorAll("[data-dismiss]"))
+        button.addEventListener("click", returnToShipping);
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        returnToShipping();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Zi1KwF9OGdUhnlW2v14dtmc0oILD9KgnYMMn/IW1gRc='; script-src 'sha256-ItqXczWwodwTTVeOYVITqZ+q0gEHaiaWmkEO/L699aU='; form-action 'none'; base-uri 'none'">
+<title>سوقك | معاينة إتمام الشراء</title>
+<style>
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #0c0a20;
+  --accent: #7444a4;
+  --muted: #555463;
+  --line: #d9dce3;
+  --surface: #f1f3f7;
+  --pad: clamp(16px, 3.33vw, 48px);
+}
+* { box-sizing: border-box; }
+body, h1, h2, p, dl, dd { margin: 0; }
+h1, h2 { font-size: 1.25rem; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.shell { display: grid; grid-template-rows: auto 1fr; min-block-size: 100svh; max-inline-size: 1440px; margin-inline: auto; }
+main { display: grid; }
+.controls, .navigation, .footer {
+  padding: 12px var(--pad);
+  border-block-end: 1px solid var(--line);
+}
+.controls, .switch, .navigation, .footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.controls { background: #f9fafc; }
+.switch { gap: 4px; }
+.navigation, .footer { justify-content: space-between; }
+.navigation { min-block-size: 160px; }
+.wordmark { font-size: 1.75rem; color: var(--accent); font-weight: 800; }
+.navigation-decoration, .placeholder {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  min-block-size: 44px;
+}
+.navigation-decoration { inline-size: min(60%, 840px); background: #f9fafc; }
+button, .language {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+}
+button:enabled { cursor: pointer; }
+button[aria-pressed="true"] { background: #0c0a20; color: white; }
+button:disabled { background: var(--surface); color: var(--muted); }
+.stage { position: relative; overflow: clip; }
+.backdrop { position: absolute; inset: 0; overflow: hidden; }
+.progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 24px var(--pad);
+}
+.progress span { border-block-start: 4px solid var(--surface); padding-block-start: 12px; }
+.checkout {
+  display: grid;
+  direction: ltr;
+  grid-template-columns: minmax(0, 816fr) minmax(0, 624fr);
+}
+.checkout > div { padding: var(--pad); }
+html[dir="rtl"] .checkout > div { direction: rtl; }
+.payment, .summary { display: grid; align-content: start; gap: 24px; }
+.summary { background: #f9fafc; }
+.methods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.methods span, .summary section {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+}
+.methods span { text-align: center; padding-inline: 4px; }
+.payment .placeholder { min-block-size: 64px; }
+.summary dl { margin-block-start: 12px; }
+.row { display: flex; justify-content: space-between; gap: 8px 16px; padding-block: 8px; }
+.row + .row { border-block-start: 1px solid var(--line); }
+.overlay { position: relative; block-size: 100%; min-block-size: 360px; display: grid; place-items: center; padding: 16px; background: rgb(12 10 32 / 60%); }
+.processing {
+  inline-size: min(100%, 400px);
+  min-block-size: 276px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 24px;
+  border-radius: 16px;
+  background: white;
+  text-align: center;
+}
+.processing p { max-inline-size: 290px; }
+.processing p, .receipt p, dt, .footer p { color: var(--muted); }
+.indicator { position: relative; inline-size: 80px; block-size: 80px; margin-block-end: 24px; }
+.indicator i {
+  position: absolute;
+  inset: 34px;
+  border-radius: 3px;
+  background: var(--accent);
+  transform: rotate(var(--angle)) translateY(-27px);
+}
+.indicator i:nth-child(1) { --angle: 0deg; opacity: 1; }
+.indicator i:nth-child(2) { --angle: 45deg; opacity: .2; }
+.indicator i:nth-child(3) { --angle: 90deg; opacity: .3; }
+.indicator i:nth-child(4) { --angle: 135deg; opacity: .4; }
+.indicator i:nth-child(5) { --angle: 180deg; opacity: .5; }
+.indicator i:nth-child(6) { --angle: 225deg; opacity: .65; }
+.indicator i:nth-child(7) { --angle: 270deg; opacity: .8; }
+.indicator i:nth-child(8) { --angle: 315deg; opacity: .9; }
+#receipt { display: grid; grid-template-rows: auto 1fr auto; }
+.confirmation { display: grid; min-block-size: 570px; place-items: center; padding: 24px 16px; }
+.receipt { inline-size: min(100%, 520px); padding: 32px 16px 16px; text-align: center; }
+.check {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(116px, 14vw, 188px);
+  aspect-ratio: 1;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #dcf3e4, white 72%);
+  color: #146b35;
+  font-size: clamp(3rem, 6vw, 6rem);
+}
+.receipt > p { margin-block-start: 8px; }
+.item { margin-block-start: 40px; border-radius: 12px; background: #f9fafc; padding: 16px; text-align: start; }
+.product { padding-block-end: 16px; }
+.product p + p { color: var(--accent); font-weight: 700; }
+.item dl { border-block-start: 1px solid var(--line); }
+.item dd { text-align: end; }
+.footer { border-block-start: 1px solid var(--line); }
+.footer p { flex: 1 1 180px; text-align: center; }
+@media (max-width: 720px) {
+  .navigation { min-block-size: 76px; }
+  .checkout { grid-template-columns: 1fr; }
+  .confirmation { min-block-size: auto; }
+  .receipt { padding: 12px 0 0; }
+  .item { margin-block-start: 24px; }
+  .footer p { order: 1; flex-basis: 100%; text-align: start; }
+}
+@media (max-width: 365px) {
+  .row { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="controls">
+    <strong id="fixture-label" data-en="Offline fixture controls">أدوات المعاينة المحلية</strong>
+    <div class="switch" role="group" aria-labelledby="fixture-label">
+      <button type="button" id="show-processing" aria-pressed="true" data-en="Processing overlay">شاشة المعالجة</button>
+      <button type="button" id="show-receipt" aria-pressed="false" data-en="Order summary">ملخص الطلب</button>
+    </div>
+    <a class="language" href="?lang=en" lang="en" hreflang="en">English</a>
+  </aside>
+  <main>
+    <section id="processing" class="stage" aria-labelledby="processing-title">
+      <div class="backdrop" aria-hidden="true" inert>
+        <div class="navigation"><span class="wordmark" data-en="Souqak">سوقك</span><span class="navigation-decoration"></span></div>
+        <div class="progress"><span data-en="Cart">السلة</span><span data-en="Shipping">الشحن</span><span data-en="Payment">الدفع</span></div>
+        <div class="checkout">
+          <div class="payment">
+            <h2 data-en="Payment method">طريقة الدفع</h2>
+            <div class="methods"><span data-en="Card">بطاقة</span><span data-en="Wallet">محفظة</span><span data-en="Bank">بنك</span><span data-en="Cash">نقدًا</span></div>
+            <h2 data-en="Saved cards">البطاقات المحفوظة</h2>
+            <div class="placeholder"></div><div class="placeholder"></div>
+            <h2 data-en="New card">بطاقة جديدة</h2>
+            <div class="placeholder"></div>
+            <h2 data-en="Billing address">عنوان الفوترة</h2>
+            <div class="placeholder"></div>
+          </div>
+          <div class="summary">
+            <section>
+              <h2 data-en="Order summary">ملخص الطلب</h2>
+              <dl>
+                <div class="row"><dt data-en="Subtotal">المجموع الفرعي</dt><dd><bdi data-en="120 SAR">120 ر.س</bdi></dd></div>
+                <div class="row"><dt data-en="Delivery">الشحن</dt><dd><bdi data-en="15 SAR">15 ر.س</bdi></dd></div>
+                <div class="row"><dt data-en="Total">الإجمالي</dt><dd><bdi data-en="135 SAR">135 ر.س</bdi></dd></div>
+              </dl>
+            </section>
+            <section><h2 data-en="Promo code">رمز الخصم</h2><div class="placeholder"></div></section>
+          </div>
+        </div>
+      </div>
+      <div class="overlay">
+        <div class="processing">
+          <div class="indicator" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <h1 id="processing-title" data-en="One moment">لحظة واحدة</h1>
+          <p data-en="Fictional payment processing preview.">معاينة لحالة معالجة دفع افتراضية.</p>
+        </div>
+      </div>
+    </section>
+    <section id="receipt" aria-labelledby="receipt-title" hidden>
+      <div class="navigation"><span class="wordmark" data-en="Souqak">سوقك</span><span class="navigation-decoration" aria-hidden="true"></span></div>
+      <div class="confirmation">
+        <article class="receipt">
+          <div class="check" aria-hidden="true">✓</div>
+          <h1 id="receipt-title" data-en="Payment successful">تم الدفع بنجاح</h1>
+          <p data-en="Fictional order confirmation preview.">معاينة لتأكيد طلب افتراضي.</p>
+          <div class="item">
+            <div class="product">
+              <div>
+                <p><span data-en="Sample order">طلب تجريبي</span> <bdi>DEMO-043</bdi></p>
+                <h2 data-en="Canvas tote bag">حقيبة قماشية</h2>
+                <p><bdi data-en="135 SAR">135 ر.س</bdi></p>
+              </div>
+            </div>
+            <dl>
+              <div class="row"><dt data-en="Payment method">طريقة الدفع</dt><dd data-en="Demo card">بطاقة تجريبية</dd></div>
+              <div class="row"><dt data-en="Delivery">الشحن</dt><dd data-en="Sample delivery address">عنوان تسليم تجريبي</dd></div>
+            </dl>
+          </div>
+        </article>
+      </div>
+      <footer class="footer">
+        <button type="button" disabled data-en="Back to home">العودة إلى الصفحة الرئيسية</button>
+        <p data-en="Destinations are unavailable in this fixture.">الوجهات غير متاحة في هذه المعاينة.</p>
+        <button type="button" disabled data-en="Track order">تتبع الطلب</button>
+      </footer>
+    </section>
+  </main>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const english = params.get('lang') === 'en';
+const language = document.querySelector('.language');
+const processing = document.querySelector('#processing');
+const receipt = document.querySelector('#receipt');
+const processingButton = document.querySelector('#show-processing');
+const receiptButton = document.querySelector('#show-receipt');
+
+function showReceipt(visible) {
+  receipt.hidden = !visible;
+  processing.hidden = visible;
+  receiptButton.setAttribute('aria-pressed', String(visible));
+  processingButton.setAttribute('aria-pressed', String(!visible));
+  const nextLanguage = english ? 'ar' : 'en';
+  language.href = '?lang=' + nextLanguage + (visible ? '&view=receipt' : '');
+}
+
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+  document.title = 'Souqak | Checkout completion preview';
+  language.textContent = 'العربية';
+  language.lang = 'ar';
+  language.hreflang = 'ar';
+  for (const element of document.querySelectorAll('[data-en]')) {
+    element.textContent = element.dataset.en;
+  }
+}
+processingButton.addEventListener('click', () => showReceipt(false));
+receiptButton.addEventListener('click', () => showReceipt(true));
+showReceipt(params.get('view') === 'receipt');
+</script>
+</body>
+</html>

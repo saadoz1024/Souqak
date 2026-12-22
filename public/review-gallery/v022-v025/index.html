@@ -1,0 +1,386 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'sha256-pgkUAYxidfQ+c6xvr2LoEUXnkyHhsZOdyS7vCeK7+aU='; base-uri 'none'; form-action 'none'"
+    />
+    <title>مقارنة الفئات والسمات</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #211a2b;
+        --muted: #62596d;
+        --purple: #7444a4;
+        --soft: #f5effa;
+        --line: #ded8e6;
+        --surface: #faf8fc;
+        font:
+          15px/1.45 Arial,
+          sans-serif;
+        color: var(--ink);
+      }
+
+      :root[lang="ar"] {
+        font-family: Tahoma, Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: white;
+      }
+      button,
+      select {
+        font: inherit;
+      }
+      button,
+      select,
+      .search {
+        min-block-size: 44px;
+        min-inline-size: 44px;
+        max-inline-size: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--ink);
+        background: white;
+      }
+      button:disabled {
+        opacity: 1;
+        color: var(--muted);
+        background: var(--surface);
+      }
+      :focus-visible {
+        outline: 3px solid var(--purple);
+        outline-offset: 3px;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+      }
+      ul {
+        padding: 0;
+        list-style: none;
+      }
+      .preview,
+      .store-bar,
+      .store-tools,
+      .heading,
+      .filters,
+      .pages {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+      .preview {
+        justify-content: space-between;
+        background: var(--soft);
+        padding: 10px 24px;
+        border-block-end: 1px solid var(--line);
+      }
+      .preview label {
+        margin-inline-end: 8px;
+        font-weight: 700;
+      }
+      .store-bar {
+        justify-content: space-between;
+        min-height: 52px;
+        padding: 8px 40px;
+        background: #3e2855;
+        color: white;
+      }
+      .store-bar ul,
+      .store-tools ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+      .store-tools {
+        min-height: 82px;
+        padding: 12px 40px;
+        border-block-end: 1px solid var(--line);
+      }
+      .store-tools strong {
+        color: var(--purple);
+        font-size: 24px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        color: var(--muted);
+        background: var(--surface);
+      }
+      .store-tools .search {
+        flex: 1;
+      }
+      .dashboard {
+        display: grid;
+        grid-template-columns: 230px minmax(0, 1fr);
+      }
+      aside {
+        padding: 28px 16px;
+        border-inline-end: 1px solid var(--line);
+      }
+      aside h2 {
+        font-size: 20px;
+        margin-block-end: 16px;
+      }
+      aside li {
+        padding: 10px;
+        color: var(--muted);
+      }
+      aside .group {
+        background: var(--surface);
+        border-radius: 8px;
+        color: var(--ink);
+        font-weight: bold;
+      }
+      aside .group li {
+        font-weight: normal;
+        padding-inline-start: 16px;
+      }
+      aside .group [aria-current] {
+        color: var(--purple);
+        background: var(--soft);
+        border-radius: 7px;
+        font-weight: bold;
+      }
+      main {
+        min-width: 0;
+        padding: 24px clamp(16px, 2.8vw, 40px);
+        overflow-wrap: anywhere;
+      }
+      .heading {
+        justify-content: space-between;
+        align-items: start;
+      }
+      h1 {
+        font-size: 24px;
+        margin-block-end: 3px;
+      }
+      .subtitle,
+      .availability {
+        color: var(--muted);
+      }
+      .availability {
+        font-size: 13px;
+        margin-block: 8px 14px;
+      }
+      .heading .add {
+        border-color: #d4c6e2;
+        background: var(--soft);
+        color: #52316e;
+      }
+      .filters {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 15px 20px;
+        margin-block-end: 12px;
+      }
+      .filters .search {
+        flex: 1 1 160px;
+        margin-inline-start: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      th,
+      td {
+        padding: 7px 9px;
+        text-align: start;
+        border-block-end: 1px solid var(--line);
+      }
+      th {
+        background: var(--surface);
+      }
+      th:first-child {
+        border-start-start-radius: 8px;
+      }
+      th:last-child {
+        border-start-end-radius: 8px;
+      }
+      tr:nth-child(even) {
+        background: var(--surface);
+      }
+      .row-label {
+        display: none;
+      }
+      .mark {
+        display: inline-grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        background: var(--soft);
+        color: var(--purple);
+        font-weight: bold;
+      }
+      .status {
+        display: inline-block;
+        padding: 3px 7px;
+        border-radius: 20px;
+        background: #ede9f0;
+        color: #51495a;
+      }
+      .status.published {
+        background: #e4f4ea;
+        color: #255b3a;
+      }
+      .status.out {
+        background: #f9e8e9;
+        color: #842d38;
+      }
+      .row-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .row-actions button {
+        padding: 4px;
+      }
+      .brand-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .brand-grid li {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 5px;
+        min-height: 134px;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        text-align: center;
+      }
+      .brand-grid .mark {
+        width: 42px;
+        height: 42px;
+      }
+      .brand-grid p {
+        color: var(--muted);
+      }
+      .pages {
+        justify-content: space-between;
+        margin-block-start: 14px;
+        color: var(--muted);
+      }
+      .pages div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+      }
+      .pages [aria-current] {
+        background: var(--soft);
+        color: var(--purple);
+        font-weight: bold;
+      }
+
+      @media (max-width: 800px) {
+        .preview,
+        .store-bar,
+        .store-tools {
+          padding-inline: 14px;
+        }
+        .preview > div {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+        }
+        .store-bar,
+        aside {
+          display: none;
+        }
+        .store-tools {
+          min-height: 60px;
+        }
+        .dashboard {
+          display: block;
+        }
+        .filters {
+          padding: 10px;
+          gap: 6px;
+        }
+        table,
+        tbody,
+        tr {
+          display: block;
+        }
+        thead {
+          position: absolute;
+          clip-path: inset(50%);
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+        }
+        tbody {
+          display: grid;
+          gap: 10px;
+        }
+        tbody tr {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          border: 1px solid var(--line);
+          border-radius: 10px;
+          padding: 7px;
+        }
+        td {
+          display: block;
+          border: 0;
+        }
+        .row-label {
+          display: block;
+          font-size: 12px;
+          font-weight: bold;
+          color: var(--muted);
+          margin-block-end: 2px;
+        }
+        .brand-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .pages {
+          justify-content: flex-start;
+        }
+      }
+    </style>
+    <script src="fixture.js" defer></script>
+  </head>
+  <body>
+    <header class="preview">
+      <div>
+        <label for="appearance" id="appearance-label">عرض المقارنة</label>
+        <select id="appearance">
+          <option value="categories">V022 · الفئات</option>
+          <option value="attributes">V023 · السمات</option>
+          <option value="brands">V024 · العلامات التجارية</option>
+          <option value="tags">V025 · العلامات</option>
+        </select>
+      </div>
+      <button id="language" type="button" lang="en">English</button>
+    </header>
+    <section id="masthead" aria-label="رأس المتجر"></section>
+    <div class="dashboard">
+      <aside id="sidebar"></aside>
+      <main aria-labelledby="screen-title">
+        <div id="heading" class="heading"></div>
+        <p id="availability" class="availability"></p>
+        <div id="catalog"></div>
+      </main>
+    </div>
+  </body>
+</html>
