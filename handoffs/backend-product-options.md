@@ -1,6 +1,6 @@
 # Backend piece 10: product options, specifications, categories, brands
 
-- Status: paused on the Head's order of 23 December, until a place is free. The database part for categories, attributes, brands, tags, options, combinations and stock is built. No server file, route, public read or filter exists yet
+- Status: running again (Vice Head, 23 December). Database part checked on the newest base and ready to be joined. Next: server files and routes
 - Owner session: backend builder for piece 10. Reports go to the Backend Vice Head, address in the backend brief
 - Branch: `backend/product-options`, with `backend/base` merged in up to `88a5486c`
 - Running version: none, not released
@@ -25,13 +25,14 @@ Functions WEB-031, 038, 043, 045, 078, VEN-021, 022, 071. Screens V022 to V029, 
 Files: `db/migrations/2026-12-24-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
 
 ## Checks
-| Check | Last result |
+| Check | Last result, 23 December, on base `63a598e9` |
 |---|---|
-| `tests/taxonomy.mjs` | 9 of 11, one cause: a second click on the same form answered `used` instead of the saved term. Corrected in `change_term`, and the test made stricter. NOT run again: stopped on the Head's order while it waited in the queue |
-| `tests/product-options.mjs` | 14 of 14. It may have started just before that last correction, so run it again too |
-| `tests/permissions.mjs` | 9 of 9, before that correction |
+| All embedded suites, in two halves | 322 of 322 |
 | Type check | Passed |
 | `tests/membership.test.ts` | 18 of 18 |
+| `review_again` removed on purpose | The new test failed, then put back |
+
+Since the pause: `plain_text`, `catalog_allowed` and `may_change_products` come from the products piece; `sale_line` joins `open_shops`; `souqak.product_stock` counts combinations; changed options, option prices, combination pictures and option names call `review_again` (the Vice Head's order; "Agreed between the pieces" still says price does not need approval).
 
 ## The interface for other pieces (built)
 The column is `option_id` everywhere: text, no link, NULL for a product without options. It holds `souqak.product_combinations.id`, for example `v-<uuid>`. Orders and quotes already use this name.
