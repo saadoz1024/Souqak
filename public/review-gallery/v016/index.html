@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-0IX1nYO6w5UhxwXwEkXFAUL3LvYo1A44uNXksTvWi10='; script-src 'sha256-W0VMvpUG5jpGxfhTNXpR5TqvtxFQd6DcZHyGzCcM96E='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-0IX1nYO6w5UhxwXwEkXFAUL3LvYo1A44uNXksTvWi10='; script-src 'sha256-z+dj8c6i4ztKY8BpwA7Z5vY1ssD+ezQFAL2FBaGodbE='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الكوبونات</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -2015,16 +2015,16 @@ const main = mount(`
 </div>
 <div class="layout">
   <aside class="card form-card" aria-labelledby="form-title">
-    <h2 id="form-title">${T('آضافه كوبون جديد', 'Add a new coupon')}</h2>
-    <p class="hint">${T('حدد شروط آضافه كوبون والمعلومات الأساسية', 'Set the coupon terms and basic details')}</p>
+    <h2 id="form-title">${T('إضافة كوبون جديد', 'Add a new coupon')}</h2>
+    <p class="hint">${T('حدد شروط إضافة كوبون والمعلومات الأساسية', 'Set the coupon terms and basic details')}</p>
     <form class="card form" novalidate>
       ${field('c-name', T('اسم الكوبون', 'Coupon name'), T('اسم الكوبون', 'Coupon name'))}
       ${field('c-code', T('كود الكوبون', 'Coupon code'), T('كود الكوبون', 'Coupon code'))}
       <fieldset class="kinds"><legend class="sr">${T('نوع الخصم', 'Discount type')}</legend>
         ${choice('amount', T('مبلغ', 'Amount'), false)}${choice('percent', T('نسبة', 'Percent'), true)}
       </fieldset>
-      ${field('c-max', T('الاستخدام القصى', 'Maximum uses'), T('مثال ١٤', 'Example: 14'), 'inputmode="numeric"')}
-      ${field('c-from', T('تاريخ البدايه', 'Start date'), T('مثال ٢٢-١-٢٧', 'Example: 22-1-27'))}
+      ${field('c-max', T('الاستخدام الأقصى', 'Maximum uses'), T('مثال ١٤', 'Example: 14'), 'inputmode="numeric"')}
+      ${field('c-from', T('تاريخ البداية', 'Start date'), T('مثال ٢٢-١-٢٧', 'Example: 22-1-27'))}
       ${field('c-to', T('تاريخ النهاية', 'End date'), T('مثال ٢٢-١-٢٨', 'Example: 22-1-28'))}
       ${off('primary save', T('حفظ الكوبون', 'Save coupon'), 'n-save')}
     </form>
