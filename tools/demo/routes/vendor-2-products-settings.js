@@ -285,20 +285,8 @@
   const enter = {};
   /* Rules never reach into this file's own dialogs and menus, or the Demo guide. */
   const rule = (from, on, more) => rules.push({ from, on: `:is(${on}):not([data-own] *, #souqak-demo-guide *)`, ...more });
-  /* Built React pages must take over their own markup before it is changed. */
-  const hydrated = async () => {
-    if (!$('script[src*="/_next/"]')) return;
-    const taken = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
-    for (let wait = 0; wait < 200; wait++) {
-      const parts = $$("main, main *");
-      if (parts.length && parts.every((part) => part.closest("svg") || taken(part))) break;
-      await new Promise((done) => setTimeout(done, 25));
-    }
-    await new Promise((done) => setTimeout(done, 50));
-  };
   const onEnter = (frame, run) => {
-    enter[frame] = async () => {
-      await hydrated();
+    enter[frame] = () => {
       /* On a phone the Demo guide button would cover the last button of the page. */
       if (matchMedia("(max-width: 699px)").matches) document.body.style.paddingBottom = "72px";
       run?.();
