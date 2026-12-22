@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-L/pKA4uZjwSm4qxmy6lo7hSszDRIPL8a7yybmAr8f+k='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-L/pKA4uZjwSm4qxmy6lo7hSszDRIPL8a7yybmAr8f+k='; script-src 'sha256-ImPjLiyCEXZik0EAy04mskdpgifCE5inDCBnowSA6c8='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <title>سوقك | الرئيسية</title>
 <style>
@@ -1236,6 +1236,13 @@ function placeSearch() {
 narrowHeader.addEventListener('change', placeSearch);
 placeSearch();
 // shared:header end
+/* The account menu does not open on this page either: the button says so, and the header note gives the reason. */
+const profileButton = document.querySelector('#profile-button');
+profileButton.setAttribute('aria-disabled', 'true');
+profileButton.setAttribute('aria-describedby', 'header-note');
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, search, cart, notifications and account are not available in this preview.'
+  : 'روابط المتجر والفئات والبحث والسلة والإشعارات والحساب غير متاحة في المعاينة.';
 // shared:home start
 translate({
   hero: 'The future just got faster',
