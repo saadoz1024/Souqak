@@ -104,7 +104,7 @@
     if (!cart) return;
     const badge = cart.querySelector(".badge");
     if (badge) badge.textContent = String(count());
-    cart.setAttribute("aria-label", t("السلة، ", "Cart, ") + count());
+    cart.setAttribute("aria-label", t("السلة، ", "Basket, ") + count());
   };
   let timer;
   const say = (text) => {
@@ -143,8 +143,7 @@
     const heart = button.querySelector("svg");
     if (heart) { heart.style.fill = on ? "#5b2fd0" : ""; heart.style.stroke = on ? "#5b2fd0" : ""; }
   };
-  const favourite = (button) => {
-    const id = identify(button.closest(".card"));
+  const favourite = (button, id = identify(button.closest(".card"))) => {
     const wish = new Set(demo.read().wish || []);
     const on = button.getAttribute("aria-pressed") !== "true";
     if (on) wish.add(id); else wish.delete(id);
@@ -152,6 +151,11 @@
     showHeart(button, on);
   };
   const quantity = () => Number($(".stepper span")?.textContent) || 1;
+  const step = (button) => {
+    const value = button.closest(".stepper").querySelector("span");
+    const more = button === button.parentElement.lastElementChild;
+    value.textContent = String(Math.min(120, Math.max(1, Number(value.textContent) + (more ? 1 : -1))));
+  };
 
   /* ---------- Cards ---------- */
   /* Drawn cards word the same product differently. They say what the product page and basket say. */
@@ -194,7 +198,7 @@
       link.append(...heading.childNodes);
       Object.assign(link.style, { color: "inherit", textDecoration: "none", display: "block" });
       heading.append(link);
-      const picture = card.querySelector(".card-art .art, .shot .ph");
+      const picture = card.querySelector(".card-art, .shot");
       if (picture) picture.style.cursor = "pointer";
     }
   };
@@ -292,6 +296,24 @@
       field.focus();
       say(t("اكتب بريدًا إلكترونيًا صحيحًا.", "Enter a valid email address."));
     }
+  };
+  /* The strip under the product picture: the chosen small picture goes large. */
+  const choosePicture = (control) => {
+    const strip = control.closest(".strip");
+    const thumbs = all(".thumb", strip);
+    const now = Number(strip.dataset.photo || 0);
+    const next = control.matches(".thumb") ? thumbs.indexOf(control) : (now + 1) % thumbs.length;
+    strip.dataset.photo = String(next);
+    thumbs.forEach((thumb, place) => {
+      thumb.classList.toggle("current", place === next);
+      thumb.setAttribute("aria-pressed", String(place === next));
+    });
+    const main = $(".gallery .main-photo, .gallery .photo");
+    if (!main) return;
+    main.setAttribute("aria-label", thumbs[next].getAttribute("aria-label"));
+    /* Without the design's pictures there is only the highlight. */
+    const picture = thumbs[next].querySelector(".ph")?.style.backgroundImage;
+    if (picture) main.style.setProperty("background-image", picture, "important");
   };
   /* Arrows move the cards along by one, so they work at every width. */
   const turn = (arrow) => {
@@ -506,6 +528,8 @@
     free("main .add-cart, main .buy-now, #added .go");
     const product = current();
     for (const around of all("main, #added .item")) around.dataset.product = product.id;
+    /* The drawn box says USD 910.00 for a product whose page says 849.99. One product, one price. */
+    setText("#added .item-price", priceText(product));
     if (product.id === "macbook") return;
     const name = pick(product.name);
     setText("main .details .name", name);
@@ -514,7 +538,6 @@
     hide("main .details .options, main .details .options + .label, main .media .discount");
     all("main .details .label").slice(0, 2).forEach((label) => { label.hidden = true; });
     setText("#added .item-name", name);
-    setText("#added .item-price", priceText(product));
   };
   const branches = () => {
     free(".map-tools button, .finder input, .directions");
@@ -812,6 +835,8 @@
     linkCards();
   };
 
+  /* Every frame that shows product cards, also the home page behind an open panel. */
+  const CARDS = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W031", "W033", "W034", ...except(PRODUCT, "W027")];
   const word = (...patterns) => patterns;
   const tab = (from, to, name, ar, en) => ({ from: except(from, "W023", "W026", "W027"), setup: [uncover], on: `#tab-${name}`, to, name: `tab ${name} ${ar} ${en}` });
 
@@ -871,12 +896,12 @@
       { from: "W001", on: ".stores .round:not(.fav), .deals .round:not(.fav), .month .round:not(.fav), .more .round:not(.fav)", run: (arrow) => { turn(arrow); return false; } },
       { from: "W001", on: ".card .add", run: (control) => { addCard(control); return false; } },
       { from: "W001", on: ".card .fav", run: (control) => { favourite(control); return false; } },
-      { from: ["W001", "W031", "W033", "W034", ...PRODUCT.filter((frame) => frame !== "W027")], setup: [uncover], on: ".card a.demo-product, .card .card-art .art, .card .shot .ph", run: (element) => openProduct(element.closest(".card")), to: "W022" },
+      { from: CARDS, setup: [uncover], on: ".card a.demo-product", run: (element) => openProduct(element.closest(".card")), to: "W022" },
 
       /* Links of the header and footer that have no page in the demo */
       { from: HEADER, setup: [uncover], on: ".store-header .top-links [data-copy]", run: (link) => { info(demo.label(link)); return false; } },
       { from: ["W001", ...PRODUCT.filter((frame) => frame !== "W027")], setup: [uncover], on: ".footer-cols li", run: (link) => { info(demo.label(link)); return false; } },
-      { from: ["W033", "W034"], on: '.foot-links [role="link"], .foot-links [data-copy]', run: (link) => { info(demo.label(link)); return false; } },
+      { from: ["W033", "W034"], on: '.foot-links [role="link"]', run: (link) => { info(demo.label(link)); return false; } },
       { from: ["W001", ...PRODUCT.filter((frame) => frame !== "W027")], setup: [uncover], on: ".subscribe-button", run: (control) => { subscribe(control); return false; } },
       { from: ["W033", "W034"], on: ".news button", run: (control) => { subscribe(control); return false; } },
 
@@ -896,12 +921,7 @@
       { from: ["W022", "W024", "W025"], on: "#save", to: "W029" },
       { from: ["W022", "W024", "W025", "W029"], on: "#share", to: "W030" },
       { from: "W030", on: "#share-close", back: true, to: "W022" },
-      { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step", run: (button) => {
-        const value = button.closest(".stepper").querySelector("span");
-        const more = button === button.parentElement.lastElementChild;
-        value.textContent = String(Math.min(120, Math.max(1, Number(value.textContent) + (more ? 1 : -1))));
-        return false;
-      } },
+      { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step", run: (button) => { step(button); return false; } },
       { from: except(PRODUCT, "W027", "W030"), on: ".summary .choice", run: (button) => {
         for (const other of button.parentElement.children) other.setAttribute("aria-pressed", String(other === button));
         return false;
@@ -918,6 +938,9 @@
       { from: except(PRODUCT, "W027", "W030"), on: ".similar .add", run: (button) => { addCard(button); return false; } },
       { from: except(PRODUCT, "W027", "W030"), on: ".similar .fav", run: (button) => { favourite(button); return false; } },
 
+      /* The pictures under the product photo, on every product page. The page's own script runs first where it has one. */
+      { from: [...except(PRODUCT, "W027", "W030"), "W028"], setup: [uncover], on: ".strip .thumb, .strip .strip-next, .strip .next", after: true, run: (control) => { choosePicture(control); } },
+
       /* Specifications and comparison */
       { from: ["W023", "W026"], on: ".media .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), run: (control) => { favourite(control); return false; } },
       { from: ["W023", "W026"], on: ".media .tools .round", text: word("مشاركة", "Share"), run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; } },
@@ -932,6 +955,14 @@
       /* Basket feedback */
       { from: "W028", on: "#added .go", to: cartFrame },
       { from: "W028", on: "#stay, #dismiss", back: true, to: "W022" },
+      { from: "W028", on: "main .options .option", setup: [uncover], run: (button) => {
+        for (const other of button.parentElement.children) other.setAttribute("aria-pressed", String(other === button));
+        return false;
+      }, see: 'main .options .option[aria-pressed="true"]' },
+      { from: "W028", on: "main .stepper .step", setup: [uncover], run: (button) => { step(button); return false; }, see: "main .stepper span" },
+      { from: "W028", on: "main .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), setup: [uncover], run: (control) => { favourite(control, current().id); say(control.getAttribute("aria-pressed") === "true" ? t("أُضيف إلى المفضلة", "Added to favourites") : t("أُزيل من المفضلة", "Removed from favourites")); return false; } },
+      { from: "W028", on: "main .tools .round", text: word("مشاركة", "Share"), setup: [uncover], run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; }, see: "#demo-box" },
+      { from: "W028", on: "main .tools .round", text: word("تكبير الصورة", "Enlarge image"), setup: [uncover], to: "W027" },
       { from: "W028", on: "main .buy-now", setup: [uncover], to: "W039" },
       { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
       ...[["حول", "About", "W022"], ["المواصفات", "Specs", "W023"], ["المراجعات", "Reviews", "W024"], ["تحذيرات", "Warnings", "W025"], ["قارن", "Compare", "W026"]]
@@ -942,6 +973,11 @@
       { from: ["W031", "W033", "W034"], on: ".card .like", run: (control) => { favourite(control); return false; } },
       { from: "W032", on: ".home-button", to: "W001" },
       { from: "W032", on: "main .all", to: "W003" },
+
+      /* The picture of a card opens it too; the heart and + above win because their rules come first. */
+      { from: CARDS, setup: [uncover], on: ".card .card-art, .card .shot", run: (element) => openProduct(element.closest(".card")), to: "W022" },
+      /* The store-location page draws pictures without names: say so. */
+      { from: "W035", on: ".products .product .ph", setup: [uncover], run: () => { info(t("هذا المنتج", "This product")); return false; }, see: "#demo-box" },
 
       /* Store */
       { from: "W033", on: '.explore[aria-labelledby$="cat-c1"]', run: () => demo.save({ product: "macbook" }), to: "W022" },
