@@ -7,7 +7,7 @@
   const setText = (selector, text) => { const element = $(selector); if (element) element.textContent = text; };
 
   /* Frames that carry the website header. */
-  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W028", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W036", "W037", "W038", "W039", "W040", "W041", "W042", "W043", "W044", "W051"];
+  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W028", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W036", "W037", "W038", "W039", "W040", "W041", "W042", "W044", "W051"];
   /* Some frames open with a box or panel over the header; it works once the person has closed it. */
   const uncover = () => {
     for (const box of document.querySelectorAll("dialog[open]")) box.close();
