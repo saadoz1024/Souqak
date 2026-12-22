@@ -1,33 +1,52 @@
 import { randomUUID } from "node:crypto";
-import { permits, type Membership } from "../membership.ts";
-import type { Query } from "./db.ts";
+import { permits } from "../membership.ts";
+import { isCommitUnknown } from "./db.ts";
+import type { Member } from "./request.ts";
+import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
 
-/** Built by the server for each request. Never take any of it from the caller's input. */
-export type Actor = Readonly<{
-  accountId: string;
-  merchantId: string;
-  memberships: readonly Membership[];
-  // db.query bound to this person and store: one statement, saved once it resolves.
-  query: Query;
-}>;
+/** The member from lib/server/request.ts. Never take any of it from the caller's input. */
+export type Actor = Pick<Member, "accountId" | "merchantId" | "memberships" | "query">;
 
 export type Product = {
   id: string;
+  /** For people, "#100001" on the screen. */
+  number: number;
   slug: string;
   status: "draft" | "published" | "archived";
   nameAr: string;
   nameEn: string;
   descriptionAr: string;
   descriptionEn: string;
+  category: string;
   priceMinor: number;
   originalPriceMinor: number;
   currency: "SAR";
   revision: string;
 };
 
+/** One row of the vendor's list. `stock` is null when nobody entered a number yet, and in every row
+ * when the person may not see stock. */
+export type ListedProduct = Omit<Product, "descriptionAr" | "descriptionEn"> & { stock: number | null };
+
+export type ProductList = {
+  /** Newest first. An archived product appears only when `status` asks for it. */
+  items: ListedProduct[];
+  /** How many products match the search and the choices. */
+  total: number;
+  page: number;
+  size: number;
+  /** The whole store, whatever was searched for. `all` leaves out archived products, and
+   * `outOfStock` is null when the person may not see stock. */
+  counts: { all: number; published: number; draft: number; archived: number; outOfStock: number | null };
+  /** The categories in use, for the choice on the screen. */
+  categories: string[];
+};
+
 export type FieldError = "required" | "invalid" | "too_long" | "below_price" | "not_supported";
 
-type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "bought" | "unavailable";
+type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "bought" | "unavailable"
+  // Saved or not, nobody knows: look before trying again.
+  | "unconfirmed";
 
 export type Result<T> =
   | { ok: true; value: T }
@@ -55,6 +74,40 @@ function isRevision(value: unknown): value is string {
   return typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
 }
 
+// The public catalogue hides text with control characters, line breaks included.
+const unprintable = /[\p{Cc}\p{Cs}\uFFFD]/u;
+
+const oneOf = (...names: string[]) => (value: string): FieldError | null => names.includes(value) ? null : "invalid";
+const listFields: Readonly<Record<string, (value: string) => FieldError | null>> = {
+  search: value => unprintable.test(value) ? "invalid" : value.length > 200 ? "too_long" : null,
+  category: value => isId(value) ? null : "invalid",
+  status: oneOf("published", "draft", "archived"),
+  stock: oneOf("in", "out"),
+  page: value => /^[1-9][0-9]{0,5}$/.test(value) ? null : "invalid",
+  size: value => /^([1-9][0-9]?|100)$/.test(value) ? null : "invalid",
+};
+
+/** Takes the search part of an address as a page or a route has it. A form sends an empty field for
+ * "not chosen", and a name that is given twice arrives as a list, which no field accepts. */
+export function validateList(input: unknown):
+  { filter: Record<string, string> } | { errors: Record<string, FieldError> } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: { search: "invalid" } };
+  const errors: [string, FieldError][] = [];
+  const filter: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(input)) {
+    const value = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : raw;
+    if (!Object.hasOwn(listFields, key)) errors.push([key, "not_supported"]);
+    else if (value === undefined || value === "") continue;
+    else if (typeof value !== "string") errors.push([key, "invalid"]);
+    else {
+      const error = listFields[key](value);
+      if (error) errors.push([key, error]);
+      else filter[key] = value;
+    }
+  }
+  return errors.length ? { errors: Object.fromEntries(errors) } : { filter };
+}
+
 function isMinor(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
@@ -72,8 +125,7 @@ export function validateProduct(input: unknown):
     const raw = given.get(key);
     const value = typeof raw === "string" ? raw.trim() : raw;
     if (value === undefined || value === "") errors.push([key, "required"]);
-    // The public catalogue hides text with control characters, line breaks included.
-    else if (typeof value !== "string" || /[\p{Cc}\p{Cs}�]/u.test(value)) errors.push([key, "invalid"]);
+    else if (typeof value !== "string" || unprintable.test(value)) errors.push([key, "invalid"]);
     else if (value.length > limit) errors.push([key, "too_long"]);
     else fields[key] = value;
   }
@@ -115,8 +167,10 @@ async function call<T>(actor: Actor, sql: string, params: unknown[],
       ok: false, code: answer.outcome as Failure,
       ...(typeof answer.revision === "string" && { revision: answer.revision }),
     };
-  } catch {
-    // Database detail stays out of the answer. A lost commit reply is ambiguous: reload before retrying.
+  } catch (error) {
+    if (isCommitUnknown(error)) return refuse("unconfirmed");
+    // The text of a database error can quote what a person typed, so only its code is logged.
+    console.error("Products: database error", (error as { code?: unknown } | null)?.code ?? "without a code");
     return refuse("unavailable");
   }
 }
@@ -128,6 +182,20 @@ export async function createProduct(actor: Actor, input: unknown): Promise<Resul
   return call(actor, "SELECT souqak.create_product($1,$2,$3::jsonb) AS answer",
     [actor.merchantId, `p-${randomUUID()}`, JSON.stringify(checked.fields)],
     answer => answer.product as Product);
+}
+
+/** One page of the store's products, for the vendor's list. `input` is the search part of an address:
+ * search, category, status, stock ("in" or "out"), page (from 1) and size (up to 100, else 10). */
+export async function listProducts(actor: Actor, input: unknown = {}): Promise<Result<ProductList>> {
+  const checked = validateList(input);
+  if ("errors" in checked) return invalid(checked.errors);
+  if (!may(actor, "vendor.catalog.read")) return refuse("denied");
+  const { search = null, category = null, status = null, stock = null, page = "1", size = "10" } =
+    checked.filter as Partial<Record<string, string>>;
+  return call(actor, "SELECT souqak.list_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
+    [search, category, status, stock, page, size],
+    ({ items, total, counts, categories }) =>
+      ({ items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
 
 export async function readProduct(actor: Actor, id: unknown):
@@ -157,86 +225,44 @@ export async function changeProduct(actor: Actor, id: unknown, action: unknown, 
     answer => (answer.product ?? null) as Product | null);
 }
 
-const headers = { "Cache-Control": "no-store" };
-const statuses: Record<Failure, number> = {
-  denied: 403, missing: 404, stale: 409, archived: 409, published: 409, draft: 409, bought: 409, unavailable: 503,
-};
-const bodyLimit = 65536;
+const unsupported = (names: readonly string[]) =>
+  invalid(Object.fromEntries(names.map(name => [name, "not_supported" as const])));
 
-function reply<T>(result: Result<T>, created = false) {
-  if (result.ok) return Response.json({ result: result.value }, { status: created ? 201 : 200, headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
-    { status: statuses[result.code], headers });
+function searchPart(params: URLSearchParams) {
+  return Object.fromEntries([...new Set(params.keys())].map(key => {
+    const values = params.getAll(key);
+    return [key, values.length === 1 ? values[0] : values];
+  }));
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-/** `resolve` turns the request's trusted session into the person, their store and their database query.
- * Configure origin from the launcher. Never derive it from a request header. */
-export function createVendorProducts(resolve: (headers: Headers) => Actor | null | Promise<Actor | null>,
-  origin: string) {
-  const { host } = new URL(origin);
+/** `resolve` is `who.member` and `origin` the app's own address, both from lib/server/request.ts. */
+export function createVendorProducts(
+  resolve: (headers: Headers, store: string) => Actor | null | Promise<Actor | null>, origin: string) {
   return async function vendorProducts(request: Request, store: string, id?: string): Promise<Response> {
-    const failure = (status: number, extra?: Record<string, string>) =>
-      new Response(null, { status, headers: { ...headers, ...extra } });
-    const allowed = id === undefined ? ["POST"] : ["GET", "POST"];
-    if (!allowed.includes(request.method)) return failure(405, { Allow: allowed.join(", ") });
-    const write = request.method === "POST";
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403);
-
+    const stopped = stop(request, origin, ["GET", "POST"]);
+    if (stopped) return stopped;
     try {
-      const actor = await resolve(request.headers);
-      if (!actor) return failure(401);
-      if (actor.merchantId !== store) return failure(403);
-      if (new URL(request.url).search) return failure(400);
-      if (!write) return reply(await readProduct(actor, id));
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415);
-      const input = await readJson(request);
-      if (!input) return failure(400);
+      // The body can arrive slowly, so who is asking is looked up after it.
+      const input = request.method === "POST" ? await readJson(request) : null;
+      if (!isId(store)) return send(refuse("missing"));
+      const actor = await resolve(request.headers, store);
+      if (!actor) return refuseRequest(401, "signed_out");
+      if (input instanceof Response) return input;
+
+      const search = searchPart(new URL(request.url).searchParams);
+      if (!input && id === undefined) return send(await listProducts(actor, search));
+      // Only the list has something to search for.
+      if (Object.keys(search).length) return send(unsupported(Object.keys(search)));
+      if (!input) return send(await readProduct(actor, id));
 
       const expected = id === undefined ? ["product"] : ["action", "revision", "product"];
       const extra = Object.keys(input).filter(key => !expected.includes(key));
-      if (extra.length)
-        return reply({ ok: false, code: "invalid",
-          errors: Object.fromEntries(extra.map(key => [key, "not_supported" as const])) });
+      if (extra.length) return send(unsupported(extra));
       return id === undefined
-        ? reply(await createProduct(actor, input.product), true)
-        : reply(await changeProduct(actor, id, input.action, input.revision, input.product));
-    } catch {
-      return failure(503);
+        ? send(await createProduct(actor, input.product), 201)
+        : send(await changeProduct(actor, id, input.action, input.revision, input.product));
+    } catch (error) {
+      return failed(error);
     }
   };
-}
-
-export function configuredVendorProducts() {
-  return (globalThis as typeof globalThis & {
-    readonly souqakVendorProducts?: ReturnType<typeof createVendorProducts>;
-  }).souqakVendorProducts;
 }
