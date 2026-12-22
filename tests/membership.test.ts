@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { permits, type Membership, type Session } from "../lib/membership.ts";
+import { permits, shopperPermits, type Membership, type Session } from "../lib/membership.ts";
 
 const session: Session = { userId: "user-a", merchantId: "merchant-a" };
 const read = "vendor.catalog.read";
@@ -101,4 +101,14 @@ test("membership fields require a boolean and a list of known strings", () => {
   ]) {
     assert.equal(permits(session, [invalid as Membership], read, "merchant-a"), false);
   }
+});
+
+test("a shopper name needs only a valid account, and never counts as a store grant", () => {
+  const own = "shopper.basket.own";
+  assert.equal(shopperPermits("user-a", own), true);
+  for (const action of [read, "vendor.team.invite", "shopper.basket", "shopper.*", "Shopper.basket.own", "toString", "", null])
+    assert.equal(shopperPermits("user-a", action as string), false, String(action));
+  for (const account of ["", "A", "a b", "a\n", 1, null, undefined, {}])
+    assert.equal(shopperPermits(account as string, own), false, String(account));
+  assert.equal(permits(session, [{ ...member, permissions: [own] }], own, "merchant-a"), false);
 });
