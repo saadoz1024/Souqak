@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { readApplication, readSetup, saveApplication, sendApplication, startApplication } from "../lib/server/applications.ts";
+import { decideListing, listWaiting, setListingReview } from "../lib/server/listings.ts";
 import { changeProduct, createProduct } from "../lib/server/products.ts";
 import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
@@ -509,6 +510,28 @@ test("store applications and their review", async t => {
       storage_key, uploaded_by, upload_key) VALUES ('f-'||gen_random_uuid(),$1,'store-document','documents',1,'licence.pdf',
       'application/pdf',10,repeat('a',64),gen_random_uuid(),$2,gen_random_uuid())`, [link, person.accountId]);
     assert.equal(await step(), "done");
+  });
+
+  await t.test("staff approve or refuse a product through the server, while the approval is on", async () => {
+    await app.addPerson("judge");
+    await db.query("INSERT INTO souqak.staff VALUES ('judge',true,$1)", [["staff.listing.review", "staff.listing.manage"]]);
+    const [judge, owner] = [await app.staff("judge"), await app.member("sara", "test-shop")];
+    assert.deepEqual(good(await listWaiting(judge)), { isOn: false, products: [] });
+    assert.deepEqual(good(await setListingReview(judge, true)), { isOn: true });
+    const made = good(await createProduct(owner, {
+      nameAr: "طبق", nameEn: "Plate", descriptionAr: "وصف", descriptionEn: "Fictional plate",
+      priceMinor: 900, currency: "SAR",
+    }, randomUUID()));
+    const sentIn = good(await changeProduct(owner, made.id, "publish", made.revision));
+    const { products: [row] } = good(await listWaiting(judge));
+    assert.deepEqual([row.id, row.storeId, row.own], [made.id, "test-shop", false]);
+    assert.equal(why(await listWaiting(await app.staff("reader", ["staff.listing.review"]))), "denied", "in the database too");
+    for (let click = 0; click < 2; click++) {
+      const refused = good(await decideListing(judge, made.id, sentIn.revision, "refuse", "Blurred picture"));
+      assert.deepEqual([refused.status, refused.refusal], ["draft", "Blurred picture"]);
+    }
+    assert.equal(why(await decideListing(judge, made.id, sentIn.revision, "approve")), "stale");
+    assert.deepEqual(good(await setListingReview(judge, false)), { isOn: false });
   });
 
   await t.test("no app role reaches the tables, and each function has its role", async () => {

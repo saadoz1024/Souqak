@@ -1,13 +1,14 @@
-// What applications, staff review and support share: answers, text checks, and the checks a
-// route makes before any work. Server only.
+// What applications, staff review and support share: one database function per step, field
+// checks, and the order of a route. The answers have the form of route.ts. Server only.
 import type { App } from "./request.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
+import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
 
-const statuses = {
-  denied: 403, own: 403, beyond: 403, missing: 404, stale: 409, closed: 409, taken: 409, last: 409,
-  unavailable: 503, unconfirmed: 503,
-} as const;
-export type Failure = keyof typeof statuses;
+// Every outcome a function may name. route.ts gives each its status.
+const outcomes = new Set([
+  "denied", "own", "beyond", "missing", "stale", "closed", "taken", "last", "unavailable", "unconfirmed",
+] as const);
+export type Failure = typeof outcomes extends Set<infer Code> ? Code : never;
 
 export type FieldError = "required" | "invalid" | "too_long" | "too_large" | "taken" | "not_supported";
 export type Errors = Record<string, FieldError>;
@@ -27,17 +28,20 @@ type Answer = Record<string, unknown>;
 export async function ask<T>(query: Query, call: string, values: unknown[], pick: (answer: Answer) => T):
   Promise<Result<T>> {
   try {
-    const { rows } = await query(`SELECT service_private.${call} AS answer`, values);
+    const { rows } = await query(`SELECT ${call} AS answer`, values);
     const answer = rows[0]?.answer as Answer | undefined;
     if (answer?.outcome === "ok") return { ok: true, value: pick(answer) };
     if (answer?.outcome === "invalid") return invalid(answer.fields as Errors);
-    if (typeof answer?.outcome !== "string" || !Object.hasOwn(statuses, answer.outcome)) return refuse("unavailable");
+    if (!outcomes.has(answer?.outcome as Failure)) return refuse("unavailable");
     return {
-      ok: false, code: answer.outcome as Failure,
-      ...(typeof answer.revision === "string" && { revision: answer.revision }),
+      ok: false, code: answer!.outcome as Failure,
+      ...(typeof answer!.revision === "string" && { revision: answer!.revision }),
     };
   } catch (error) {
-    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
+    if (isCommitUnknown(error)) return refuse("unconfirmed");
+    // The text of a database error can quote what a person typed, so only its code is logged.
+    console.error("A database call failed:", (error as { code?: unknown } | null)?.code);
+    return refuse("unavailable");
   }
 }
 
@@ -94,78 +98,36 @@ export function fields(input: unknown, checks: Readonly<Record<string, Check>>):
   return errors.length ? { errors: Object.fromEntries(errors) } : { value };
 }
 
-const headers = { "Cache-Control": "no-store" };
-const empty = (status: number, extra?: Record<string, string>) =>
-  new Response(null, { status, headers: { ...headers, ...extra } });
-
-function reply(result: Result<unknown>) {
-  if (result.ok) return Response.json({ result: result.value }, { headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
-    { status: statuses[result.code], headers });
-}
-
-const bodyLimit = 65536;
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 /** `takes` names what the request may carry: the search part of a GET, the body of a POST. */
 export type Task<A> = Readonly<{
   takes?: readonly string[];
   run(who: A, input: Record<string, unknown>): Promise<Result<unknown>>;
 }>;
 
+const unknown = (keys: readonly string[]) => invalid(Object.fromEntries(keys.map(key => [key, "not_supported" as const])));
+
 /** `who` picks the person, member or staff from the checked session. Without a database: 404. */
 export async function serve<A>(app: App | null, request: Request, who: (app: App) => Promise<A | null>,
   tasks: Readonly<{ GET?: Task<A>; POST?: Task<A> }>): Promise<Response> {
-  if (!app) return empty(404);
-  const task = request.method === "GET" || request.method === "POST" ? tasks[request.method] : undefined;
-  if (!task) return empty(405, { Allow: Object.keys(tasks).join(", ") });
-  const write = request.method === "POST";
-  const sent = request.headers.get("origin");
-  if (request.headers.get("host") !== new URL(app.origin).host || ((write || sent !== null) && sent !== app.origin))
-    return empty(403);
+  if (!app) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  const stopped = stop(request, app.origin, Object.keys(tasks));
+  if (stopped) return stopped;
 
   try {
     const actor = await who(app);
-    if (!actor) return empty(401);
+    if (!actor) return refuseRequest(401, "signed_out");
+    const task = tasks[request.method as "GET" | "POST"]!;
     const search = [...new URL(request.url).searchParams];
-    let input: Record<string, unknown> | null = Object.fromEntries(search);
-    if (write) {
-      if (search.length) return empty(400);
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return empty(415);
-      input = await readJson(request);
-    } else if (Object.keys(input).length !== search.length) return empty(400);
-    if (!input) return empty(400);
+    let input: Record<string, unknown> = Object.fromEntries(search);
+    if (request.method === "POST") {
+      if (search.length) return send(unknown(search.map(([key]) => key)));
+      const body = await readJson(request);
+      if (body instanceof Response) return body;
+      input = body;
+    } else if (Object.keys(input).length !== search.length) return refuseRequest(400, "invalid");
     const extra = Object.keys(input).filter(key => !task.takes?.includes(key));
-    if (extra.length) return reply(invalid(Object.fromEntries(extra.map(key => [key, "not_supported" as const]))));
-    return reply(await task.run(actor, input));
-  } catch {
-    return empty(503);
+    return send(extra.length ? unknown(extra) : await task.run(actor, input));
+  } catch (error) {
+    return failed(error);
   }
 }

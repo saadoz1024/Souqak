@@ -41,9 +41,9 @@ CREATE TABLE service_private.applications (
     -- What the person entered, by step. lib/server/applications.ts checks the fields.
     steps jsonb NOT NULL DEFAULT '{}'
         CHECK (steps - ARRAY['person', 'activities', 'store', 'address', 'documents'] = '{}'),
-    -- Also the id of the store that approval creates.
     -- The steps as they were when last sent: staff see these, never what is not sent yet.
     sent_steps jsonb,
+    -- Also the id of the store that approval creates.
     link text GENERATED ALWAYS AS (steps->'store'->>'link') STORED
         CHECK (link COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     sent_at timestamptz,
