@@ -16,7 +16,7 @@ export type Options = Readonly<{ readOnly?: boolean; signal?: AbortSignal }>;
 export type Database = {
   /**
    * Commits when work resolves and rolls back when it throws. A null identity sees only public data.
-   * If the connection breaks during COMMIT the outcome is unknown: reload before trying a write again.
+   * A write whose COMMIT gets no answer may be saved or not: check the error with isCommitUnknown.
    */
   transaction<T>(identity: Identity | null, work: (query: Query) => Promise<T>, options?: Options): Promise<T>;
   /** One statement in its own transaction. Resolves only after COMMIT. */
@@ -40,8 +40,20 @@ export type Pool = {
   end(): Promise<void>;
 };
 
-// The whole transaction, including the caller's own work, must finish in this time.
+/**
+ * True when COMMIT was sent and no clear answer came back, so the change may be saved or not.
+ * Ask the person to check before trying again. Never say "not saved" and never repeat the write.
+ * It compares a code because Next can load this file twice, and instanceof would then miss it.
+ */
+export const isCommitUnknown = (error: unknown) =>
+  (error as { code?: unknown } | null | undefined)?.code === "COMMIT_UNKNOWN";
+
+// Everything up to COMMIT, including the caller's own work, must finish in this time.
 const transactionMs = 15_000;
+// Then COMMIT, ROLLBACK and the clean-up may each take this long: a little more than the server's
+// 5 seconds for a statement. The server stops that clock before it commits, so for COMMIT this is
+// the only limit.
+const endingMs = 6_000;
 
 const id = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -67,7 +79,7 @@ function checked(value: string | null | undefined) {
   return value;
 }
 
-export function createDatabase(pool: Pool, limitMs: number = transactionMs): Database {
+export function createDatabase(pool: Pool, limitMs: number = transactionMs, endMs: number = endingMs): Database {
   // An idle connection that drops is replaced by the pool. Never log the raw error.
   pool.on("error", () => console.warn("Database connection lost"));
   let closing: Promise<void> | undefined;
@@ -92,6 +104,7 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs): Dat
     let open = true;
     // A connection goes back to the pool only after a confirmed, clean end.
     let destroy = true;
+    let unanswered = false;
     const ignore = () => {};
     try {
       const connecting = pool.connect();
@@ -110,6 +123,7 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs): Dat
       const run = (text: string, values: unknown[] = []) =>
         // The extended protocol runs one statement only, so values cannot smuggle in a second.
         connection.query({ text, values, queryMode: "extended" });
+      const finish = (text: string) => within(endMs, run(text));
       try {
         await unlessCancelled(run("BEGIN ISOLATION LEVEL READ COMMITTED"
           + (options.readOnly ? " READ ONLY" : "")));
@@ -125,18 +139,28 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs): Dat
         const result = await unlessCancelled((async () => work(query))());
         open = false;
         // An abort cannot interrupt COMMIT: the caller must learn what happened.
-        const end = await run("COMMIT");
+        const end = await finish("COMMIT").catch(error => {
+          // Only the server's own ERROR proves that nothing was saved. Codes in class 08 are about
+          // the connection: a pooler uses them when it lost the server.
+          if (error?.severity === "ERROR" && !String(error.code).startsWith("08")) throw error;
+          unanswered = true;
+          // A read-only transaction has nothing to save, so it is an ordinary failure.
+          throw options.readOnly ? Error("Database unavailable")
+            : Object.assign(Error("The change may or may not be saved"),
+              { name: "CommitUnknownError", code: "COMMIT_UNKNOWN" });
+        });
         // PostgreSQL answers ROLLBACK when work swallowed a failed statement.
         if (end.command !== "COMMIT") throw Error("Transaction failed");
-        destroy = !await reset(run);
+        destroy = !await reset(finish);
         return result;
       } catch (error) {
         open = false;
-        // A cancelled statement may still be running. Drop the connection instead of waiting.
-        if (!signal.aborted) {
+        // A cancelled statement or an unanswered COMMIT may still be running. Send nothing after
+        // it and drop the connection.
+        if (!signal.aborted && !unanswered) {
           try {
-            await run("ROLLBACK");
-            destroy = !await reset(run);
+            await finish("ROLLBACK");
+            destroy = !await reset(finish);
           } catch {
             // Unconfirmed state. The connection is destroyed below.
           }
@@ -164,6 +188,19 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs): Dat
         query => work(async (sql, values) => (await query(sql, values)).rows), options),
     close: () => closing ??= pool.end(),
   });
+}
+
+// Stops waiting after ms. The statement itself may still be running on the server.
+async function within<T>(ms: number, answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Error("Database did not answer in time")), ms);
+  });
+  try {
+    return await Promise.race([answer, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Clears anything a repository set for the session, not only for the transaction.
@@ -197,9 +234,9 @@ async function connect(connectionString: string) {
     connectionTimeoutMillis: 3_000,
     idleTimeoutMillis: 10_000,
     keepAlive: true,
+    // Left out, the system waits about two hours before it first checks a silent connection.
+    keepAliveInitialDelayMillis: 5_000,
     statement_timeout: 5_000,
-    // A little longer, so the server's own answer normally arrives first.
-    query_timeout: 8_000,
     lock_timeout: 3_000,
     idle_in_transaction_session_timeout: 10_000,
     options: "-c search_path=pg_catalog,pg_temp",
