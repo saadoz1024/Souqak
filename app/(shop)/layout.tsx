@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import "@fontsource-variable/alexandria";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/inter-tight";
 import "./style.css";
 import "./controls.css";
 import "./search.css";
