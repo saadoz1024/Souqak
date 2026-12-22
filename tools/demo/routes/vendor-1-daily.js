@@ -33,7 +33,7 @@
   /* ---------- Header and side menu, matched by what they say ---------- */
 
   const chrome =
-    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, aside.sidebar span.logout, .vf-logout";
+    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, aside.sidebar span.logout, .vf-logout, .vf-side .vf-back, .vf-side .vf-row";
   /* The words alone; icons, spaces and the menu's own "unavailable" line may surround them. */
   const words = (...names) =>
     new RegExp(`^[^\\p{L}\\p{N}]*(?:${names.join("|")})[^\\p{L}\\p{N}]*(?:(?:Unavailable in this preview|غير متاحة في هذه المعاينة)\\.?)?$`, "u");
@@ -91,9 +91,9 @@
   side(words("Sign out", "Log out", "تسجيل الخروج"), "W004", { run: (el, demo) => demo.save({ signedIn: true }) });
 
   /* V021 draws its header search, categories and tools as plain text. */
-  add("V021", "header .store .category", "W003");
+  add("V021", "header .store .category", "W003", { widths: [700, 9999] });
   add("V021", "header .store .search", "W031");
-  add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"));
+  add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"), { widths: [700, 9999] });
 
   /* The logo goes to the home page. */
   add("*Vendor", ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong",
@@ -378,6 +378,29 @@
   /* ---------- every Vendor screen: its own language button, honest notes ---------- */
 
   const languageWords = /^(?:AR|EN)\b|^(?:Language:|اللغة:)|^(?:عربي|العربية|English)$|^(?:ع|EN)،/;
+  /* A header without a language button gets one. V033 only names the language; the wallet hides its own on a phone. */
+  const languageButton = (demo) => {
+    const shown = (element) => element.getClientRects().length > 0;
+    for (const name of document.querySelectorAll("header .utility > span")) if (languageWords.test(demo.label(name))) name.hidden = true;
+    const own = [...document.querySelectorAll("a[hreflang], a.language, #language, header button")].some((element) =>
+      shown(element) && (element.matches("a, #language") || languageWords.test(demo.label(element))));
+    const wide = document.querySelector("header .utility");
+    const place = wide && shown(wide) ? wide : document.querySelector("header .masthead .tools, header .masthead");
+    if (own || !place) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = demo.t("EN", "العربية");
+    button.lang = demo.t("en", "ar");
+    button.setAttribute("aria-label", demo.t("EN، English", "العربية"));
+    button.dataset.demoLanguage = "1";
+    Object.assign(button.style, {
+      flex: "none", minWidth: "44px", minHeight: "44px", padding: "0 8px", border: "0", background: "none", color: "inherit", font: "inherit", fontWeight: "500", cursor: "pointer",
+    });
+    place.append(button);
+  };
+  /* The click listener below does the work; this lets walk.mjs test every button of this kind. */
+  add("*Vendor", "header [data-demo-language]", (el, demo) => demo.frame, { native: true, lang: "other", when: visibleInPlace });
+
   /* Some phone pages hide their side menu and give nothing to open it with. This button shows that same menu. */
   const phoneMenu = (demo) => {
     if (!matchMedia("(max-width: 699px)").matches) return;
@@ -443,6 +466,7 @@
       demo.save({ from: demo.frame });
       location.assign(address(demo, demo.frame, demo.lang === "en" ? "ar" : "en"));
     }, true);
+    languageButton(demo);
     phoneMenu(demo);
     for (const note of document.querySelectorAll("header p")) {
       if (/navigation|التنقل/.test(note.textContent)) note.hidden = true;
