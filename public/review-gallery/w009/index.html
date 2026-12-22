@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-NxUjQipVbE2nQm8jbqFxe3bSn1uBJuF05yEMzd9ZvIo='; script-src 'sha256-oaduvCzI4oh40L7EtY8CxGyrIDiLCFo6hQVpbSYmsFM='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-yq/pKAkoPx0NNYW//XAhvvFrmAAby7dFx8xE6mL+G+U='; script-src 'sha256-Jhai9O3fddD7CMchoMgZkejtzbUwNnxIPS5Gpa9LK9I='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>سوقك | الإشعارات</title>
 <style>
 /* shared:base start */
@@ -398,6 +398,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   --button-close: #1d242d;     /* original #1d242d */
 }
 .actions { position: relative; }
+/* The panel takes the keyboard focus when the page opens; as a container it needs no ring. */
+#notice-panel:focus { outline: 0; }
 #notice-panel { position: absolute; z-index: 2; inset-inline-end: 0; top: 62px; width: min(462px, calc(100vw - 32px)); }
 .pointer { position: absolute; bottom: 100%; inset-inline-end: 75px; fill: var(--line); }
 .sheet {
@@ -533,7 +535,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 <footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
 <!-- shared:base end -->
 <template id="panel-template">
-  <div id="notice-panel" role="dialog" aria-labelledby="notice-title" aria-describedby="notice-empty" hidden>
+  <div id="notice-panel" tabindex="-1" role="dialog" aria-labelledby="notice-title" aria-describedby="notice-empty" hidden>
     <svg class="pointer" viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z"/></svg>
     <div class="sheet">
       <div class="notice-head">
@@ -688,6 +690,10 @@ document.querySelector('.actions').addEventListener('focusout', (event) => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !panel.hidden) closePanel();
 });
+
+/* The address of this screen shows the panel open, with the keyboard at its start. */
+showPanel(true);
+panel.focus({ preventScroll: true });
 </script>
 </body>
 </html>
