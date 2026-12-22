@@ -28,6 +28,32 @@
   const closeTo = (frame, lists = [frame]) => ({ run: stepBack(lists), to: frame });
   const leave = (demo, frame, lists = [frame]) => { if (stepBack(lists)()) demo.go(frame); };
 
+  /* A drawer opened from a list stays over that list. The page itself closes it; Back closes it too. */
+  let over = null;
+  const overList = (demo, list, frame, shade, close, back = 1) => {
+    if (over || !document.querySelector(shade)) return;
+    over = { popped: false };
+    demo.frame = frame;
+    history.pushState({ souqakDrawer: true }, "");
+    const popped = () => {
+      /* A step back from the demo's own panel lands on the drawer again. */
+      if (!over || over.popped || history.state?.souqakDrawer || history.state?.souqakPanel) return;
+      over.popped = true;
+      document.querySelector(close)?.click();
+    };
+    addEventListener("popstate", popped);
+    const watch = new MutationObserver(() => {
+      if (document.querySelector(shade)) return;
+      watch.disconnect();
+      removeEventListener("popstate", popped);
+      const { popped: gone } = over;
+      over = null;
+      demo.frame = list;
+      if (!gone) history.go(-back);
+    });
+    watch.observe(document.body, { childList: true });
+  };
+
   /* ---------- header and side menus ---------- */
   const header = [
     { from: BUSINESS, not: [...COVERED, "F001"], on: ".vf-actions .vf-action:last-child", to: "V017" },
@@ -83,31 +109,34 @@
       ok: () => document.getElementById("picker").hidden,
       run: (element, demo) => { demo.frame = "S004"; },
     },
-    /* A shipping cost the page refuses also stops the sending. */
+    /* A shipping cost the page refuses also stops the sending. The confirmation says it was kept. */
     {
-      from: "S005", on: ".q-send", to: "S006",
+      from: "S005", on: ".q-send", to: "S006", see: "#done-text[data-souqak-kept]",
       run: (element, demo) => {
         if (document.querySelector("#ship[aria-invalid='true']")) return false;
-        const biz = demo.read().biz || {};
-        const quotes = biz.quotes || [];
-        const quote = { id: String(960001 + quotes.length), trader: document.querySelector(".q-name span").textContent, total: document.getElementById("t-total").textContent };
-        demo.save({ biz: { ...biz, quotes: [...quotes, quote] } });
+        keepQuote(demo);
+        demo.go("S006");
+        return false;
       },
     },
-    { from: "S006", on: "#done [data-close]", to: "S002" },
-    { from: "S006", on: "#done .d-actions .q-main", to: "S002" },
-    {
-      from: "S006", on: "#done #new", to: "S003",
-      run: () => { try { sessionStorage.removeItem("souqak-s003-quote"); } catch { /* nothing kept */ } },
-    },
+    { from: "S006", on: "#done [data-close]", to: "S002", run: () => { dropQuote(); } },
+    { from: "S006", on: "#done .d-actions .q-main", to: "S002", run: () => { dropQuote(); } },
+    { from: "S006", on: "#done #new", to: "S003", run: () => { dropQuote(); } },
 
     { from: "S008", on: "a.btn.main", to: "S003", native: true },
 
     {
-      from: "S010", on: "[data-open]", to: "S011",
-      run: (element, demo) => { demo.save({ order: { at: element.dataset.open, value: element.closest("tr").querySelector("td.k-small").innerText.trim() } }); },
+      from: "S010", on: "[data-open]", to: "S011", after: true,
+      run: (element, demo) => {
+        overList(demo, "S010", "S011", ".k-overlay", ".d-close");
+        const id = plain(document.querySelector("#d-title bdi"));
+        const change = kept(demo).orders?.[id];
+        if (change) showOrder(demo, id, change);
+        clearGuide(".d-foot");
+        return false;
+      },
     },
-    { from: "S011", on: ".d-close", ...closeTo("S010") },
+    { from: "S011", on: ".d-close", when: () => !over, ...closeTo("S010") },
 
     { from: "S012", on: "#withdraw", to: "S013" },
     { from: "S013", on: ".w-close, .w-cancel", ...closeTo("S012") },
@@ -152,15 +181,21 @@
   const factory = [
     { from: "F001", on: "#manufacturing-requests", to: "F002" },
     { from: "F001", on: "[aria-labelledby='requests-title'] .panel-heading button", to: "F002" },
+    /* From the overview the request opens over the factory's list of requests. */
     {
       from: "F001", on: "#request-rows button", to: "F003",
-      run: (element, demo) => { demo.save({ request: element.closest("tr, li").querySelector("bdi").textContent }); },
+      run: (element, demo) => {
+        const id = element.closest("tr, li").querySelector("bdi").textContent;
+        demo.save({ request: id, openRequest: id });
+        demo.go("F002");
+        return false;
+      },
     },
     {
-      from: "F002", on: "[data-view]", to: "F003",
-      run: (element, demo) => { demo.save({ request: element.closest("tr").dataset.key }); },
+      from: "F002", on: "[data-view]", to: "F003", after: true,
+      run: (element, demo) => { openDrawer(demo, element.closest("tr").dataset.key); return false; },
     },
-    { from: "F003", on: ".drawer-x", ...closeTo("F002", ["F001", "F002"]) },
+    { from: "F003", on: ".drawer-x", when: () => !over, ...closeTo("F002", ["F001", "F002"]) },
   ];
 
   /* ---------- investor ---------- */
@@ -391,7 +426,7 @@
     });
 
   /* ---------- supplier products ---------- */
-  const stockState = (demo, count) => (count === 0 ? [demo.t("نفذ من المخزون", "Out of stock"), "red", "out"] : count < 150 ? [demo.t("منخفض", "Low"), "k-orange", "low"] : [demo.t("متوفر", "In stock"), "", "ok"]);
+  const stockState = (demo, count) => (count === 0 ? [demo.t("نفد من المخزون", "Out of stock"), "red", "out"] : count < 150 ? [demo.t("منخفض", "Low"), "k-orange", "low"] : [demo.t("متوفر", "In stock"), "", "ok"]);
   const pieces = (demo, count) => demo.t(`${count} قطعة`, `${count} pieces`);
   const setStock = (demo, row, count) => {
     const [text, tone, kind] = stockState(demo, count);
@@ -426,7 +461,7 @@
   const newProduct = (demo) => form(demo, demo.t("إضافة منتج", "Add a product"), [
     { name: "name", label: demo.t("اسم المنتج", "Product name") },
     { name: "sku", label: "SKU" },
-    { name: "category", label: demo.t("الفئة", "Category"), type: "select", options: [demo.t("أجهزة الكمبيوتر", "Computers"), demo.t("الالكترونيات", "Electronics"), demo.t("أجهزة منزلية", "Home appliances")] },
+    { name: "category", label: demo.t("الفئة", "Category"), type: "select", options: [demo.t("أجهزة الكمبيوتر", "Computers"), demo.t("الإلكترونيات", "Electronics"), demo.t("أجهزة منزلية", "Home appliances")] },
     { name: "price", label: demo.t("سعر الجملة (ر.س)", "Wholesale price (SAR)"), type: "number" },
     { name: "stock", label: demo.t("الكمية في المخزون", "Pieces in stock"), type: "number", min: 0 },
     { name: "minimum", label: demo.t("الحد الأدنى للطلب", "Minimum order"), type: "number" },
@@ -439,6 +474,29 @@
   });
 
   /* ---------- quotes sent in the demo ---------- */
+  const QUOTE = "souqak-s003-quote";
+  const quoteState = () => {
+    try { return JSON.parse(sessionStorage.getItem(QUOTE)) || {}; } catch { return {}; }
+  };
+  /* A sent quote is finished, so the next one starts empty. */
+  const dropQuote = () => { try { sessionStorage.removeItem(QUOTE); } catch { /* nothing kept */ } };
+  /* Numbers only are kept, so that the list can write them in its own language. */
+  const keepQuote = (demo) => {
+    const state = quoteState();
+    const quotes = kept(demo).quotes || [];
+    const total = Number(digits(plain(document.getElementById("t-total"))).replace(/٫/g, ".").replace(/[^\d.]/g, ""));
+    add(demo, "quotes", {
+      id: String(960001 + quotes.length), trader: state.trader ?? 2, total, ends: state.date ?? "04 / 06 / 2024",
+      ship: state.ship ?? "15.00", delivery: state.delivery ?? "5", notes: state.notes ?? "", count: 9 + (state.added || []).length,
+    });
+  };
+  const traderName = (demo, i) => demo.t(`تاجر تجريبي ${i + 1}`, `Sample trader ${i + 1}`);
+  const quoteFacts = (demo, quote) => [
+    [demo.t("عدد الأصناف", "Product lines"), String(quote.count)],
+    [demo.t("تكلفة الشحن", "Shipping cost"), money(demo, quote.ship)],
+    [demo.t("مدة التسليم", "Delivery time"), { 5: demo.t("5 - 7 أيام", "5 to 7 days"), 10: demo.t("10 - 14 يوم", "10 to 14 days"), 30: demo.t("خلال 30 يوم", "Within 30 days") }[quote.delivery] || "-"],
+    [demo.t("ملاحظات", "Notes"), quote.notes || "-"],
+  ];
   const quoteRow = (demo, quote) => {
     const first = bodyRows().find((row) => !row.dataset.souqakNew);
     if (!first) return;
@@ -446,15 +504,16 @@
     const today = new Date().toLocaleDateString(demo.t("ar-EG-u-nu-latn", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
     row.dataset.souqakNew = "1";
     row.dataset.souqakStatus = "waiting";
+    row.dataset.souqakQuote = quote.id;
     row.hidden = false;
     row.style.display = "";
     row.cells[0].querySelector("bdi").textContent = `#${quote.id}`;
     const person = row.cells[1].querySelector(".k-person > span:last-child");
-    person.replaceChildren(quote.trader);
-    row.cells[2].textContent = quote.total;
+    person.replaceChildren(traderName(demo, quote.trader));
+    row.cells[2].textContent = money(demo, quote.total.toLocaleString("en-US"));
     setBadge(demo, row, demo.t("بانتظار الرد", "Awaiting reply"), "k-orange");
     row.cells[4].textContent = today;
-    row.cells[5].textContent = "-";
+    row.cells[5].textContent = quote.ends;
     relabel(row, `#${quote.id}`);
     first.parentElement.prepend(row);
   };
@@ -484,7 +543,7 @@
     for (const item of row.querySelectorAll("button[aria-label]")) item.setAttribute("aria-label", item.getAttribute("aria-label").replace(/#\S+/, "").trim() + ` #${request.id}`);
     first.parentElement.prepend(row);
   };
-  const sentLine = (demo, price) => h("small", { "data-souqak-sent": "1", text: demo.t(`أُرسل عرض: ${price} ر.س للقطعة`, `Quote sent: SAR ${price} a piece`), style: { display: "block", color: "#21764b", fontWeight: "600" } });
+  const sentLine = (demo, price) => h("small", { "data-souqak-sent": "1", text: demo.t(`أُرسل عرض: ${price} ر.س للقطعة`, `Quote sent: SAR ${price} per piece`), style: { display: "block", color: "#21764b", fontWeight: "600" } });
   const showSent = (demo) => {
     for (const [id, price] of Object.entries(kept(demo).sent || {})) {
       const places = [...document.querySelectorAll(`main tr[data-key="${CSS.escape(id)}"] .c-no`)];
@@ -510,8 +569,8 @@
       sent.length ? listOf(sent) : null));
   };
   const quoteFor = (demo, ids, fixed) => form(demo, demo.t("إنشاء عرض سعر", "Create a quote"), [
-    { name: "request", label: demo.t("رقم الطلب", "Request"), type: "select", options: fixed ? [fixed] : ids },
-    { name: "price", label: demo.t("سعر القطعة (ر.س)", "Price a piece (SAR)"), type: "number" },
+    { name: "request", label: demo.t("رقم الطلب", "Request number"), type: "select", options: fixed ? [fixed] : ids },
+    { name: "price", label: demo.t("سعر القطعة (ر.س)", "Price per piece (SAR)"), type: "number" },
     { name: "days", label: demo.t("مدة التسليم بالأيام", "Delivery in days"), type: "number" },
     { name: "until", label: demo.t("العرض صالح حتى", "Quote valid until"), type: "date" },
   ], demo.t("إرسال العرض", "Send quote"), (values) => {
@@ -542,6 +601,17 @@
     say(demo, "أُضيف الطلب إلى القائمة التجريبية.", "The request was added to the sample list.");
   });
 
+  /* The page's own drawer, filled in with the request that was chosen. */
+  const openDrawer = (demo, id, back = 1) => {
+    overList(demo, back === 1 ? "F002" : "F001", "F003", ".shade", ".drawer-x", back);
+    const number = document.querySelector(".drawer header p bdi");
+    if (!number) return;
+    demo.save({ request: id });
+    number.textContent = `#${id}`;
+    showDrawer(demo);
+    clearGuide(".drawer footer");
+  };
+
   /* ---------- investor quote requests ---------- */
   const showAsks = (demo) => {
     const asks = kept(demo).asks || [];
@@ -556,7 +626,7 @@
   /* ---------- menu entries that have no screen ---------- */
   const section = (element, demo) => {
     const title = plain(element).replace(/\s*\d+$/, "");
-    panel(demo, title, line(demo.t("هذا القسم ليس من الشاشات الـ140 في العرض التجريبي.", "This section is not one of the 140 screens in this demo.")));
+    panel(demo, title, line(demo.t("هذا القسم غير مشمول في العرض التجريبي.", "This section is not part of the demo.")));
     return false;
   };
   const opens = (from, on, run, more = {}) => ({ from, on, see: PANEL, run: (element, demo) => { run(element, demo); return false; }, ...more });
@@ -599,11 +669,14 @@
       flag(item, "search", !hit);
       found += hit ? 1 : 0;
     }
-    if (wanted) say(demo, `نتائج البحث في هذه الصفحة: ${found}`, `${found} results on this page`);
+    if (wanted) say(demo, `نتائج البحث في هذه الصفحة: ${found}`, `${found} ${found === 1 ? "result" : "results"} on this page`);
   };
 
   /* ---------- row controls ---------- */
-  const details = (demo, row, ...extra) => panel(demo, demo.t("التفاصيل", "Details"), pairs(rowFacts(row)), extra.length ? actions(...extra) : null);
+  const details = (demo, row, ...extra) => {
+    const quote = (kept(demo).quotes || []).find((item) => item.id === row.dataset.souqakQuote);
+    panel(demo, demo.t("التفاصيل", "Details"), pairs([...rowFacts(row), ...(quote ? quoteFacts(demo, quote) : [])]), extra.length ? actions(...extra) : null);
+  };
   const toQuote = (demo) => button(demo.t("إنشاء عرض سعر", "Create a quote"), () => shut(() => demo.go("S003")), MAIN);
   const toChat = (demo) => button(demo.t("مراسلة التاجر", "Message the trader"), () => shut(() => demo.go("S008")));
   const rowMenu = {
@@ -648,7 +721,7 @@
       shown += inside ? 1 : 0;
     }
     shut();
-    say(demo, `الصفوف المطابقة: ${shown}. اترك الحقلين فارغين لإظهار الكل.`, `${shown} rows match. Leave both fields empty to show all.`);
+    say(demo, `الصفوف المطابقة: ${shown}. اترك الحقلين فارغين لإظهار الكل.`, `${shown} ${shown === 1 ? "row matches" : "rows match"}. Leave both fields empty to show all.`);
   }, demo.t("اترك الحقلين فارغين لإظهار كل الصفوف.", "Leave both fields empty to show every row."));
 
   const paging = (element, demo) => {
@@ -665,7 +738,7 @@
     numbers.forEach((item) => item.removeAttribute("aria-current"));
     numbers[at].setAttribute("aria-current", "page");
     const page = numbers[at].textContent.trim();
-    say(demo, `الصفحة ${page}. العينة فيها صفحة واحدة من الصفوف، فتبقى كما هي.`, `Page ${page}. The sample has one page of rows, so they stay as they are.`);
+    say(demo, `الصفحة ${page}. هذه كل البيانات التجريبية.`, `Page ${page}. All sample rows are shown.`);
   };
 
   /* ---------- chats ---------- */
@@ -683,7 +756,7 @@
       results.replaceChildren(...(found.length ? found : [demo.t("لا توجد رسائل مطابقة.", "No matching message.")]).map((text) => h("li", { text })));
     };
     input.addEventListener("input", update);
-    panel(demo, demo.t("البحث في المحادثة", "Search in this chat"), h("label", { for: "souqak-chat-find", text: demo.t("كلمة البحث", "Words to find") }), input, results);
+    panel(demo, demo.t("البحث في المحادثة", "Search in this conversation"), h("label", { for: "souqak-chat-find", text: demo.t("كلمة البحث", "Words to find") }), input, results);
     update();
     input.focus();
   };
@@ -706,40 +779,44 @@
   };
 
   /* ---------- the manufacturing request ---------- */
-  const draftFields = () => [...document.querySelectorAll("main input, main select, main textarea")];
-  const fieldKey = (field) => field.id || (field.type === "radio" ? `${field.name}:${draftFields().filter((other) => other.name === field.name).indexOf(field)}` : "");
-  const saveDraft = (element, demo) => {
-    const draft = { ...kept(demo).draft };
-    for (const field of draftFields()) if (fieldKey(field)) draft[fieldKey(field)] = field.type === "radio" ? field.checked : field.value;
-    keep(demo, "draft", draft);
-    say(demo, "حُفظت المسودة في هذه النافذة فقط. لم يُرسل أي شيء.", "The draft is saved in this browser tab only. Nothing was sent.");
-  };
-  const restoreDraft = (demo) => {
-    const draft = kept(demo).draft;
-    if (!draft) return;
-    for (const field of draftFields()) {
-      const value = draft[fieldKey(field)];
-      if (value === undefined) continue;
-      if (field.type === "radio") field.checked = value;
-      else field.value = value;
-    }
+  /* The page keeps its own entries. The demo keeps what only the demo added: a sample picture and sample files. */
+  const chosenPicture = (demo) => {
+    document.getElementById("souqak-picture")?.remove();
+    const name = kept(demo).picture;
+    if (name) document.querySelector("fieldset.photos")?.append(h("p", { id: "souqak-picture", role: "status", text: demo.t(`صورة تجريبية مختارة: ${name}`, `Sample picture chosen: ${name}`) }));
   };
   const picture = (element, demo) => attach(demo, ["sample-product-a.png", "sample-product-b.png", "sample-product-c.png"], (name) => {
-    document.getElementById("souqak-picture")?.remove();
-    element.closest("fieldset").append(h("p", { id: "souqak-picture", role: "status", text: demo.t(`صورة تجريبية مختارة: ${name}`, `Sample picture chosen: ${name}`) }));
+    keep(demo, "picture", name);
+    chosenPicture(demo);
     shut();
   });
-  let fileTemplate = null;
-  const upload = (element, demo) => attach(demo, ["sample-design.pdf", "sample-logo.png", "sample-packaging.ai"], (name) => {
+  const fileRow = (demo, name) => {
     const list = document.querySelector("ul.files");
-    const row = fileTemplate.cloneNode(true);
-    row.querySelector(".file-name bdi").textContent = name;
-    row.querySelector(".file-size").textContent = demo.t("ملف تجريبي", "Sample file");
-    const [download, remove] = row.querySelectorAll("button");
-    download.setAttribute("aria-label", demo.t(`تنزيل ${name}`, `Download ${name}`));
-    remove.setAttribute("aria-label", demo.t(`حذف ${name}`, `Remove ${name}`));
+    if (!list) return;
+    const download = h("button", { type: "button", class: "tool", text: "⭳", "aria-label": demo.t(`تنزيل ${name}`, `Download ${name}`) });
+    const remove = h("button", { type: "button", class: "tool remove souqak-remove", text: "✕", "aria-label": demo.t(`حذف ${name}`, `Remove ${name}`) });
+    const row = h("li", { "data-souqak-file": name },
+      h("span", { class: "file-art", "aria-hidden": "true" }),
+      h("div", { class: "file-text" }, h("p", { class: "file-name" }, h("bdi", { text: name })), h("p", { class: "file-size", text: demo.t("ملف تجريبي", "Sample file") })),
+      download, remove);
+    const art = document.querySelector("ul.files .file-art");
+    if (art) row.firstChild.replaceWith(art.cloneNode(true));
+    /* The page's own remove works on its two sample rows only. */
+    remove.addEventListener("click", (event) => {
+      event.stopPropagation();
+      keep(demo, "files", (kept(demo).files || []).filter((item) => item !== name));
+      row.remove();
+      document.getElementById("files-empty").hidden = list.children.length > 0;
+      document.getElementById("files-status").textContent = demo.t(`حُذف ${name}`, `${name} removed`);
+    });
     list.append(row);
     document.getElementById("files-empty").hidden = true;
+  };
+  const upload = (element, demo) => attach(demo, ["sample-design.pdf", "sample-logo.png", "sample-packaging.ai"], (name) => {
+    if (!(kept(demo).files || []).includes(name)) {
+      add(demo, "files", name);
+      fileRow(demo, name);
+    }
     shut();
     say(demo, "أُضيف ملف تجريبي.", "A sample file was added.");
   });
@@ -749,7 +826,7 @@
     const title = plain(head.querySelector("h2"));
     const list = head.nextElementSibling;
     const items = [...(list?.querySelectorAll("li") || [])].map((item, i) => plain(item.querySelector("h2, h3") || item) || demo.t(`عينة ${i + 1}`, `Sample ${i + 1}`));
-    if (!items.length) return panel(demo, title, line(demo.t("التصميم يعرض هنا بطاقات فارغة، ولا توجد في العينة عناصر لعرضها.", "The design shows empty cards here, and the sample holds nothing to list.")));
+    if (!items.length) return panel(demo, title, line(demo.t("لا توجد عناصر في هذا العرض.", "Nothing to show in this demo.")));
     panel(demo, title, line(demo.t("كل ما في هذه العينة.", "Everything in this sample.")), listOf(items));
   };
 
@@ -772,16 +849,16 @@
     { from: ["S002", "S009", "S010", "S012"], on: ".l-pages button", see: "#souqak-say", run: (element, demo) => { paging(element, demo); return false; } },
     { from: ["S014", "F002"], on: ".pager nav button", see: "#souqak-say", run: (element, demo) => { paging(element, demo); return false; } },
     { from: ["S004", "S005"], on: ".q-draft", see: "#souqak-say", run: (element, demo) => { say(demo, "المسودة محفوظة في هذه النافذة. تعود إليها من «إنشاء عرض سعر».", "The draft is saved in this browser tab. Open “Create a quote” to return to it."); return false; } },
-    { from: ["S016", "S017", "S018"], on: ".actions button.btn.soft", see: "#souqak-say", run: (element, demo) => { saveDraft(element, demo); return false; } },
+    { from: ["S016", "S017", "S018"], on: ".actions button.btn.soft", see: "#souqak-say", run: (element, demo) => { say(demo, "المسودة محفوظة في هذه النافذة فقط. لم يُرسل أي شيء.", "The draft is saved in this browser tab only. Nothing was sent."); return false; } },
     opens("S013", ".w-change", (element, demo) => choose(demo, demo.t("الحساب البنكي", "Bank account"), demo.t("حسابان تجريبيان.", "Two sample accounts."),
       ["9980", "4421"].map((last) => [demo.t(`حساب تجريبي ينتهي بالرقم ${last}`, `Sample account ending in ${last}`), () => { document.querySelector(".w-card bdi").textContent = last; shut(); }]))),
     opens("S008", "button.sq:first-of-type", (element, demo) => chatSearch(demo)),
-    opens("S008", "button.sq:last-of-type", (element, demo) => choose(demo, demo.t("خيارات المحادثة", "Chat options"), demo.t("محادثة تجريبية.", "A sample chat."), [
-      [demo.t("إنشاء عرض سعر", "Create a quote"), () => shut(() => demo.go("S003"))], [demo.t("عروض الأسعار", "Quotes"), () => shut(() => demo.go("S002"))], [demo.t("البحث في المحادثة", "Search in this chat"), () => chatSearch(demo)]])),
+    opens("S008", "button.sq:last-of-type", (element, demo) => choose(demo, demo.t("خيارات المحادثة", "Conversation options"), demo.t("محادثة تجريبية.", "A sample conversation."), [
+      [demo.t("إنشاء عرض سعر", "Create a quote"), () => shut(() => demo.go("S003"))], [demo.t("عروض الأسعار", "Quotes"), () => shut(() => demo.go("S002"))], [demo.t("البحث في المحادثة", "Search in this conversation"), () => chatSearch(demo)]])),
     opens("S008", "button.at", chatFiles),
     opens("I006", "button.tool:first-of-type", (element, demo) => chatSearch(demo)),
-    opens("I006", "button.tool:last-of-type", (element, demo) => choose(demo, demo.t("خيارات المحادثة", "Chat options"), demo.t("محادثة تجريبية.", "A sample chat."), [
-      [demo.t("عرض المتجر", "View the store"), () => shut(() => demo.go("I005"))], [demo.t("البحث في المحادثة", "Search in this chat"), () => chatSearch(demo)]])),
+    opens("I006", "button.tool:last-of-type", (element, demo) => choose(demo, demo.t("خيارات المحادثة", "Conversation options"), demo.t("محادثة تجريبية.", "A sample conversation."), [
+      [demo.t("عرض المتجر", "View the store"), () => shut(() => demo.go("I005"))], [demo.t("البحث في المحادثة", "Search in this conversation"), () => chatSearch(demo)]])),
     opens("I006", "#form button.add", chatFiles),
     opens("S015", ".rowhead button.all", viewAll),
     opens("S016", ".tiles button.add", picture),
@@ -804,7 +881,7 @@
     opens("F002", "button.act.dots", (element, demo) => {
       const id = element.closest("tr").dataset.key;
       choose(demo, demo.t(`الطلب #${id}`, `Request #${id}`), demo.t("خيارات الطلب", "Request options"), [
-        [demo.t("عرض الطلب", "View request"), () => shut(() => { demo.save({ request: id }); demo.go("F003"); })],
+        [demo.t("عرض الطلب", "View request"), () => shut(() => element.closest("tr").querySelector("[data-view]").click())],
         [demo.t("إنشاء عرض سعر", "Create a quote"), () => quoteFor(demo, [], id)],
         [demo.t("مراسلة التاجر", "Message the trader"), () => messageFor(demo, id)],
       ]);
@@ -854,19 +931,23 @@
     if (["F001", "F002"].includes(frame)) showSent(demo);
     if (frame === "F003") showDrawer(demo);
     if (frame === "I003") showAsks(demo);
-    if (["S016", "S017", "S018"].includes(frame)) restoreDraft(demo);
-    if (frame === "S017") fileTemplate = document.querySelector("ul.files li:not(.sending)")?.cloneNode(true);
+    if (frame === "S016") chosenPicture(demo);
+    if (frame === "S017") for (const name of biz.files || []) fileRow(demo, name);
 
     /* The pages filter their rows by the old state, so changed and new rows are checked again. */
     const again = () => {
+      const tab = document.querySelector("[role=tab][aria-selected=true]")?.dataset.tab;
       const words = document.getElementById("q")?.value.trim().toLowerCase() || "";
       const status = document.getElementById("status")?.value || "";
       for (const row of document.querySelectorAll("#rows tbody tr[data-souqak-status]")) {
-        row.hidden = !row.textContent.toLowerCase().includes(words) || Boolean(status && status !== row.dataset.souqakStatus);
+        row.hidden = !row.textContent.toLowerCase().includes(words) || Boolean(status && status !== row.dataset.souqakStatus)
+          /* A new quote waits for a reply, which the page counts under "In progress". */
+          || Boolean(row.dataset.souqakQuote && tab && !["new", "working"].includes(tab));
       }
     };
     document.getElementById("q")?.addEventListener("input", again);
     document.getElementById("status")?.addEventListener("change", again);
+    for (const item of document.querySelectorAll("[role=tab]")) for (const type of ["click", "keydown"]) item.addEventListener(type, () => setTimeout(again, 0));
 
     if (frame === "F001") {
       const spot = document.querySelector(".masthead small");
@@ -884,7 +965,7 @@
       select.disabled = false;
       select.removeAttribute("aria-describedby");
       if (select.options.length < 2 && select.id !== "currency") for (const size of [25, 50]) select.append(h("option", { text: String(size) }));
-      select.addEventListener("change", () => say(demo, "كل صفوف العينة معروضة.", "Every sample row is already shown."));
+      select.addEventListener("change", () => say(demo, "هذه كل البيانات التجريبية.", "All sample rows are shown."));
     }
     note(demo, "currency-note", "عروض العينة بالريال السعودي فقط.", "Sample quotes are in Saudi riyals only.");
     /* The galleries' own lines about what did not work are no longer true. */
@@ -951,9 +1032,36 @@
   };
 
   const arrive = {
+    F002: (demo) => {
+      const { openRequest } = demo.read();
+      if (!openRequest) return;
+      demo.save({ openRequest: null });
+      /* The overview's sample numbers are not in this list, so any row opens the drawer and takes the number. */
+      const row = document.querySelector(`tr[data-key="${CSS.escape(openRequest)}"] [data-view]`) || document.querySelector("main tbody [data-view]");
+      row?.click();
+      openDrawer(demo, openRequest, 2);
+    },
     S005: (demo) => note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
+    /* One message only: the page's own lines say both "sent" and "not sent". */
+    S006: (demo) => {
+      const quote = (kept(demo).quotes || []).at(-1);
+      const own = document.getElementById("done-note");
+      if (own) own.hidden = true;
+      note(demo, "done-text",
+        quote ? "حُفظ العرض في قائمة عروضك التجريبية. لم يُرسل أي شيء إلى تاجر حقيقي." : "هذا تأكيد تجريبي. لم يُرسل أي شيء.",
+        quote ? "The quote is saved in your sample quotes list. Nothing was sent to a real trader." : "This is a sample confirmation. Nothing was sent.");
+      if (!quote) return;
+      document.getElementById("done-text")?.setAttribute("data-souqak-kept", "");
+      const number = document.querySelector("#done-number bdi");
+      if (number) number.textContent = `#${quote.id}`;
+    },
     S018: (demo) => note(demo, "save-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
     S007: (demo) => {
+      /* The page marks two samples that "Add" then refuses. In the demo they are really chosen. */
+      if (document.getElementById("pick-note")?.hidden === false) {
+        for (const id of ["p2", "p4"]) document.querySelector(`#picker li[data-id="${id}"] .q-pick`)?.click();
+        document.getElementById("pick-note").hidden = true;
+      }
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && demo.frame === "S007") setTimeout(() => { demo.frame = "S004"; }, 0);
       }, true);
