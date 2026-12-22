@@ -3,6 +3,7 @@
 One demo made of all 140 review screens. Sample data only: no requests, no accounts, nothing leaves the browser.
 
 - `build.mjs` copies `public/review-gallery` to `public/demo-app`, keeps every link inside the demo and adds one script. The gallery is never edited. A screen fixed in the gallery is in the demo after the next build.
+- Every frame has its own name in the browser tab, the guide and the start pages. It is the manifest's page label; the few corrections are the list `names` in `build.mjs`.
 - `flow.js` finds which frame is open, follows the rules, keeps shared state in `sessionStorage` and draws the Demo guide.
 - `routes/<slice>.js` says what each control does. One owner per file.
 - `walk.mjs` clicks every rule in a real browser.

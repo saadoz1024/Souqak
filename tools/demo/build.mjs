@@ -24,11 +24,52 @@ const special = {
   W040: "view=address", W042: "view=promo",
   W046: "-all.html", W047: "-detail.html", W048: "-completed.html",
 };
+// The name of each frame in the browser tab, the guide and the start pages: [English, Arabic]. The manifest's own page
+// labels are used as they are ("W011 Sign in" gives "Sign in"). These are the ones it lacks, repeats, or writes for reviewers.
+const names = {
+  S003: ["Quote: choose a vendor", "عرض سعر: اختيار البائع"],
+  V001: ["Start registration", "بدء التسجيل"],
+  V003: ["Vendor account details", "بيانات حساب البائع"],
+  V007: ["Delivery address", "عنوان التسليم"],
+  V015: ["Block customer", "حظر العميل"],
+  V019: ["Withdraw balance", "سحب الرصيد"],
+  V020: ["Wallet after a withdrawal", "المحفظة بعد السحب"],
+  V025: ["Tags", "الوسوم"],
+  V029: ["Create a new tag", "إنشاء وسم جديد"],
+  V030: ["Suppliers", "الموردون"],
+  V033: ["Investment requests", "طلبات الاستثمار"],
+  V034: ["Investment request details", "تفاصيل طلب الاستثمار"],
+  V045: ["Appearance", "المظهر"],
+  V047: ["Appearance preview", "معاينة المظهر الجديد"],
+  V052: ["Investment profile", "الملف الاستثماري"],
+  V053: ["Store dashboard: orders", "لوحة تحكم المتجر: الطلبات"],
+  W005: ["Search", "البحث"],
+  W006: ["Search suggestions", "اقتراحات البحث"],
+  W008: ["Empty basket menu", "قائمة السلة الفارغة"],
+  W019: ["Registration: delivery address", "التسجيل: عنوان التسليم"],
+  W028: ["Added to basket", "أضيف إلى السلة"],
+  W031: ["Search results", "نتائج البحث"],
+  W032: ["No search results", "لا توجد نتائج بحث"],
+  W034: ["Store products", "منتجات المتجر"],
+  W035: ["Store locations", "فروع المتجر"],
+  W036: ["Basket", "السلة"],
+  W038: ["Remove an item from the basket", "إزالة منتج من السلة"],
+  W039: ["Checkout: shipping", "إتمام الطلب: الشحن"],
+  W041: ["Checkout: payment", "إتمام الطلب: الدفع"],
+  W043: ["Payment processing", "معالجة الدفع"],
+  W044: ["Order summary", "ملخص الطلب"],
+  W049: ["Payment methods", "طرق الدفع"],
+  W050: ["My addresses", "عناويني"],
+  W051: ["Help and support", "المساعدة والدعم"],
+};
+const label = (screen, frame, key) =>
+  screen.pages.find((page) => page[key]?.startsWith(`${frame} `))?.[key].slice(frame.length + 1);
 const frames = {};
 for (const screen of manifest.screens) {
   for (const frame of screen.frames) {
     const key = special[frame] ?? `=${frame.toLowerCase()}`;
-    const entry = { area: screen.area, title: screen.title, titleAr: screen.titleAr };
+    const [title, titleAr] = names[frame] ?? [label(screen, frame, "label") ?? screen.title, label(screen, frame, "labelAr") ?? screen.titleAr];
+    const entry = { area: screen.area, title, titleAr };
     for (const lang of ["ar", "en"]) {
       const pages = screen.pages.filter((page) => page.lang === lang);
       // A frame without its own address takes the shared one, never another frame's.
@@ -42,6 +83,7 @@ for (const screen of manifest.screens) {
     frames[frame] = entry;
   }
 }
+for (const frame of Object.keys(names)) if (!frames[frame]) throw Error(`A name for an unknown frame: ${frame}`);
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "_flow"), { recursive: true });
