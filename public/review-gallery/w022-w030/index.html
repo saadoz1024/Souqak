@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-fDYgLVHHD/M0Gxj+Qbgf6LD+IiFqAZ6QtWhM1bm8F/4='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-6ElYLtt70NGtkna5KeYnWBo5H9SaMh7C3zbn3JfQSsY='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>سوقك | تفاصيل المنتج</title>
 <style>
@@ -645,6 +645,10 @@ body[data-frame="w027"] .frame { min-block-size: 1024px; }
   #toast { inset-inline-end: 16px; bottom: 16px; }
   .share-sheet { padding: 20px 16px; }
   .share-link input { padding-inline: 7px; font-size: 13px; }
+}
+@media (forced-colors: active) {
+  .sections [aria-selected="true"]:not(:focus-visible) { box-shadow: none; border-block-end: 5px solid Highlight; }
+  .viewer-close, .viewer-step, #share-close, #share-copy, .share-nets button, .toast-go { border: 1px solid; }
 }
 /* The Arabic newsletter hint is 131px wide and must fit beside its button on the narrowest phones. */
 @media (max-width: 359px) {
