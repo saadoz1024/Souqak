@@ -1,8 +1,34 @@
 # Backend piece 9: address book, profile, saved products, favourites, watchlist
 
-- Status: handed off. Reading is finished. NO code, migration, route or test is written yet.
-- Branch and worktree: `backend/people-lists`, made from `backend/base` at ee2dca56.
+- Status: active. Step 1 is built and tested: the address book and the delivery copy for orders. Profile and lists are next.
+- Branch and worktree: `backend/people-lists`, with `backend/base` merged in up to 7557ae04.
 - Reports go to the Backend Vice Head. Updated: 23 December 2026.
+
+## Built: address book and delivery choice
+Files: `db/migrations/2026-12-24-people-lists.sql`, `lib/server/addresses.ts`, `lib/server/own-records.ts` (answers, HTTP and
+input checks shared by the three parts), `app/api/account/addresses/`, `tests/addresses.test.ts`, `tests/addresses.mjs`,
+`tests/fixtures/people-lists.mjs`, and `shopper.address.own` in `lib/membership.ts`. The migration grows with the next two steps
+until it is merged.
+
+**For piece 5 (orders).** Call it first, inside the order's own transaction, and save the value in the order:
+```ts
+const delivery = await copyDelivery({ accountId, query }, input.delivery); // query of the open transaction
+if (!delivery.ok) return delivery;                                         // nothing was saved
+// delivery.value = { method, speed, address: {...} | null, billing: {...} }
+```
+- Input: `{ method: "pickup", billing: { id, revision } }`, or
+  `{ method: "shipping", speed: "standard" | "express" | "same-day", address: { id, revision }, billing: { id, revision } }`.
+- Refusals: `invalid` with fields, `missing` or `stale` with `field` (`address` or `billing`), `denied`.
+- From SQL: `souqak.copy_delivery(method, address_id, address_revision, billing_id, billing_revision)` answers the same as jsonb.
+- The price of each speed comes from piece 11. The copy carries `region` as a code and `city` as text.
+
+**Routes:** `GET` and `POST /api/account/addresses` (`{ key, address }`), `POST /api/account/addresses/<id>`
+(`{ action: "edit" | "default" | "delete", revision, address? }`). Every answer is the whole book, `{ addresses: [...] }`, because a
+change can also move the default of another address and raise its version.
+
+**Rules:** the first address is the default. The default moves only when another address takes it, or to the newest one left when it is
+deleted. The `key` of "add" becomes the id: the same key adds once, with other words it answers `used`, and after a deletion `missing`.
+City is text, because no list of Saudi cities is decided. The building types besides "office" are the builder's choice.
 
 ## The order
 Functions WEB-021, WEB-040, WEB-052, WEB-059, WEB-062, WEB-079, WEB-085, VEN-029 and the investor's watchlist.
