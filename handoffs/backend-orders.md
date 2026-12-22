@@ -1,7 +1,7 @@
 # Backend piece 5: one order record, place an order, simulated payment
 
-- Status: active. Tables, checkout, simulated payment and reading are written in SQL. Server code and routes are written, their tests are not.
-- Branch: `backend/orders`, with `backend/base` 7557ae04 merged. Reports go to the Backend Vice Head (thread named in the brief). Updated: 23 December 2026.
+- Status: paused on 23 December 2026, 01:29 Amman, on the Head's order. Not complete. Tables, checkout, simulated payment and reading are written in SQL. Server code and routes are written, their tests are not.
+- Branch: `backend/orders`, with `backend/base` 88a5486c merged. Reports go to the Backend Vice Head (thread named in the brief). Updated: 23 December 2026.
 - Permission or product code from other pieces is not edited here, only `lib/membership.ts` (three names).
 
 ## Where it stands
@@ -21,6 +21,15 @@
 | `shopper-basket`, `product-management` | 24 of 24, at the same moment |
 | Type check with the server code and the routes | Pass |
 | Four rules broken on purpose in a copy | All four noticed, on the table shape before the last change |
+
+## Found in the last session, nothing of it changed yet
+No test has run since `backend/base` 88a5486c (staff permissions) was merged. The merge had no conflicts. Do these before the list below:
+1. **`node tools/test-db.mjs` stops on this branch, before any suite.** It looks for the text `@electric-sql/pglite` in each `tests/*.mjs`, and `tests/orders.mjs` reaches PGlite only through the fixture. Let the test create the `PGlite` and pass it to `embeddedApp`. Check with `node tools/test-db.mjs embedded --list`.
+2. Rename the answer `uncertain` to `unconfirmed`, the word in the brief.
+3. Refusals in `createOrderDoor` have an empty body. The shared form is `{ error }`: 401 `signed_out`, 403 `denied`, 404 `missing`, 413 `too_large`, 415 and unreadable JSON `not_json`. `lib/server/route.ts` (piece 2) is on `origin/backend/sign-in`, not in the base. Once it is there, use it instead of the door. Its `send` does not carry `order` and `review`; its `refuse(status, code, more)` can.
+4. The lists call `order_time`, `order_status`, `order_steps`, `order_lines_view`, `order_view` and `store_order_view` for every row. They are SQL functions, and the brief asks for plpgsql there. Not measured: `test-results/measure-lists.mjs` (local, not in Git) was stopped in the queue.
+
+Joins, looked up on 23 December: no pushed branch of piece 4 calls `product_is_ordered`. Piece 19a has pushed `use_coupon` and `release_coupon` (`origin/backend/coupons-reviews`, 2763d77b). By reading, they match the calls here; they have not run together.
 
 ## Next step, in this order
 1. Extend `tests/orders.mjs`: the three reading functions for shoppers, the two for stores (own part only, no line number or total that shows another store, a member without `vendor.order.read` refused by server and database, unpaid part invisible), the lost COMMIT for placing and for paying, coupons with the stand-in (used once, given back on failure and expiry, a review uses nothing up), tax and a missing charge, same day after its hour, quantity raised during the payment, a saved item that stays saved.
