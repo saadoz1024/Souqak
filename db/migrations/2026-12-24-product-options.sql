@@ -1,0 +1,1081 @@
+-- Categories, attributes, brands, tags, and the options a product is sold in.
+-- Apply after the app connection, accounts, permissions and products, under the same owner.
+--
+-- FOR OTHER PIECES. A line of a basket, order, quote or coupon names a product and, when that product
+-- is sold in options, one combination of them. The column is option_id: text, no foreign key, NULL for
+-- a product without options.
+--   SELECT * FROM souqak.sale_line(product_id, option_id);         always exactly one row
+--     state: ok | sold_out | choose (it has options and none is named) | gone
+--   outcome := souqak.move_option_stock(option_id, units, step);
+--     step: hold | release | sell | return      outcome: ok | short | gone
+-- No app role may call these two, and they check no permission: the calling function has done that.
+-- Call them from plpgsql, because some migrations run before this one. Go through the lines by
+-- product id, then option id, so that two buyers cannot block each other.
+BEGIN;
+
+-- New names only. Nobody receives them here. The same names are in lib/membership.ts.
+INSERT INTO souqak.permissions (name, kind) VALUES
+    ('vendor.taxonomy.read', 'business'),
+    ('vendor.taxonomy.write', 'business'),
+    ('vendor.taxonomy.publish', 'business'),
+    ('vendor.taxonomy.delete', 'business'),
+    ('vendor.stock.write', 'business');
+
+-- What two names have in common when a person would call them the same: no letter case, accents,
+-- Arabic marks or stretching, one kind of digits, single spaces. lib/catalog.ts searches the same way.
+CREATE FUNCTION souqak.plain_text(value text) RETURNS text
+LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT btrim(regexp_replace(translate(
+        regexp_replace(lower(normalize(value, NFKD)), '[\u0300-\u036F\u0610-\u061A\u0640\u064B-\u065F\u0670\u200B-\u200F\u061C]', '', 'g'),
+        'ٱىة٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', 'ايه01234567890123456789'), '\s+', ' ', 'g'))
+$$;
+
+-- ---------------------------------------------------------------- Tables
+
+-- One table for the four kinds, because the screens give them almost the same fields.
+CREATE TABLE souqak.catalog_terms (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^t-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'),
+    merchant_id text NOT NULL REFERENCES souqak.stores,
+    kind text NOT NULL CHECK (kind IN ('category', 'attribute', 'brand', 'tag')),
+    -- Always a category: the one above it, or the one an attribute or a tag is listed under.
+    parent_id text CHECK (parent_id <> id),
+    slug text NOT NULL CHECK (length(slug) <= 80 AND slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    name_ar text NOT NULL CHECK (length(name_ar) <= 200),
+    name_en text NOT NULL CHECK (length(name_en) <= 200),
+    plain_ar text NOT NULL GENERATED ALWAYS AS (souqak.plain_text(name_ar)) STORED CHECK (plain_ar <> ''),
+    plain_en text NOT NULL GENERATED ALWAYS AS (souqak.plain_text(name_en)) STORED CHECK (plain_en <> ''),
+    description_ar text NOT NULL CHECK (length(description_ar) <= 5000),
+    description_en text NOT NULL CHECK (length(description_en) <= 5000),
+    -- How shoppers pick it. The screens ask this for every kind except categories.
+    display text CHECK (display IN ('dropdown', 'buttons', 'swatches', 'checkbox')),
+    -- Products can be sold in it, such as a size. Other attributes only describe.
+    for_options boolean NOT NULL,
+    picture_id text,
+    banner_id text,
+    website text CHECK (length(website) <= 2000),
+    published boolean NOT NULL,
+    revision bigint NOT NULL CHECK (revision > 0),
+    created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (id, merchant_id),
+    FOREIGN KEY (parent_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id),
+    CHECK ((kind = 'category') = (display IS NULL)),
+    CHECK (kind = 'attribute' OR NOT for_options),
+    CHECK (kind = 'brand' OR num_nonnulls(banner_id, website) = 0),
+    CHECK (kind <> 'brand' OR parent_id IS NULL)
+);
+-- One name once: among the categories under the same parent, or in the store for the other kinds.
+CREATE UNIQUE INDEX catalog_terms_name_ar ON souqak.catalog_terms
+    (merchant_id, kind, (CASE kind WHEN 'category' THEN coalesce(parent_id, '') ELSE '' END), plain_ar);
+CREATE UNIQUE INDEX catalog_terms_name_en ON souqak.catalog_terms
+    (merchant_id, kind, (CASE kind WHEN 'category' THEN coalesce(parent_id, '') ELSE '' END), plain_en);
+CREATE UNIQUE INDEX catalog_terms_slug ON souqak.catalog_terms (merchant_id, kind, slug);
+CREATE INDEX catalog_terms_by_parent ON souqak.catalog_terms (parent_id);
+
+CREATE TABLE souqak.attribute_values (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^a-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'),
+    attribute_id text NOT NULL,
+    merchant_id text NOT NULL,
+    slug text NOT NULL CHECK (length(slug) <= 80 AND slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+    name_ar text NOT NULL CHECK (length(name_ar) <= 200),
+    name_en text NOT NULL CHECK (length(name_en) <= 200),
+    plain_ar text NOT NULL GENERATED ALWAYS AS (souqak.plain_text(name_ar)) STORED CHECK (plain_ar <> ''),
+    plain_en text NOT NULL GENERATED ALWAYS AS (souqak.plain_text(name_en)) STORED CHECK (plain_en <> ''),
+    colour text CHECK (colour COLLATE "C" ~ '^#[0-9a-f]{6}$'),
+    position integer NOT NULL CHECK (position > 0),
+    UNIQUE (id, attribute_id, merchant_id),
+    -- Checked at the end of a statement, so that two values can swap their names.
+    UNIQUE (attribute_id, plain_ar) DEFERRABLE,
+    UNIQUE (attribute_id, plain_en) DEFERRABLE,
+    UNIQUE (attribute_id, slug) DEFERRABLE,
+    FOREIGN KEY (attribute_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id) ON DELETE CASCADE
+);
+
+-- What this piece knows about a product. No row: nobody filled anything in, version 0.
+CREATE TABLE souqak.product_details (
+    product_id text PRIMARY KEY,
+    merchant_id text NOT NULL,
+    category_id text,
+    brand_id text,
+    -- For a product without options. Each combination has its own.
+    sku text CHECK (length(sku) <= 64 AND souqak.plain_text(sku) <> ''),
+    -- The store confirmed that there are none. False without a warning: the store said nothing.
+    no_warnings boolean NOT NULL DEFAULT false,
+    -- Its own version, because souqak.products belongs to another piece.
+    revision bigint NOT NULL CHECK (revision > 0),
+    FOREIGN KEY (product_id, merchant_id) REFERENCES souqak.products (id, merchant_id) ON DELETE CASCADE,
+    FOREIGN KEY (category_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id),
+    FOREIGN KEY (brand_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id)
+);
+CREATE INDEX product_details_by_category ON souqak.product_details (category_id);
+CREATE INDEX product_details_by_brand ON souqak.product_details (brand_id);
+CREATE UNIQUE INDEX product_details_sku ON souqak.product_details (merchant_id, souqak.plain_text(sku));
+
+CREATE TABLE souqak.product_tags (
+    product_id text NOT NULL,
+    merchant_id text NOT NULL,
+    tag_id text NOT NULL,
+    PRIMARY KEY (product_id, tag_id),
+    FOREIGN KEY (product_id, merchant_id) REFERENCES souqak.products (id, merchant_id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id)
+);
+CREATE INDEX product_tags_by_tag ON souqak.product_tags (tag_id);
+
+-- The attributes a product is sold in, in the order the shopper picks them.
+CREATE TABLE souqak.product_options (
+    product_id text NOT NULL,
+    merchant_id text NOT NULL,
+    attribute_id text NOT NULL,
+    position integer NOT NULL CHECK (position BETWEEN 1 AND 3),
+    PRIMARY KEY (product_id, attribute_id),
+    UNIQUE (product_id, position),
+    FOREIGN KEY (product_id, merchant_id) REFERENCES souqak.products (id, merchant_id) ON DELETE CASCADE,
+    FOREIGN KEY (attribute_id, merchant_id) REFERENCES souqak.catalog_terms (id, merchant_id)
+);
+CREATE INDEX product_options_by_attribute ON souqak.product_options (attribute_id);
+
+-- One value of each option. A combination that is no longer offered is retired, so an old basket line
+-- can still say what it was. It goes for good only with its values, and never while goods are held.
+CREATE TABLE souqak.product_combinations (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^v-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'),
+    product_id text NOT NULL,
+    merchant_id text NOT NULL,
+    -- Its value ids, sorted. The same choice therefore always finds the same row again.
+    value_key text NOT NULL,
+    sku text CHECK (length(sku) <= 64 AND souqak.plain_text(sku) <> ''),
+    price_halalas bigint NOT NULL CHECK (price_halalas BETWEEN 0 AND 9007199254740991),
+    original_halalas bigint NOT NULL CHECK (original_halalas BETWEEN price_halalas AND 9007199254740991),
+    currency text NOT NULL CHECK (currency = 'SAR'),
+    -- One of the product's own pictures.
+    picture_id text,
+    on_hand bigint NOT NULL CHECK (on_hand BETWEEN 0 AND 9007199254740991),
+    held bigint NOT NULL DEFAULT 0 CHECK (held BETWEEN 0 AND on_hand),
+    stock_revision bigint NOT NULL DEFAULT 1 CHECK (stock_revision > 0),
+    position integer NOT NULL CHECK (position > 0),
+    retired_at timestamptz,
+    UNIQUE (id, merchant_id),
+    UNIQUE (product_id, value_key),
+    FOREIGN KEY (product_id, merchant_id) REFERENCES souqak.products (id, merchant_id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX product_combinations_sku ON souqak.product_combinations
+    (merchant_id, souqak.plain_text(sku)) WHERE retired_at IS NULL;
+
+CREATE TABLE souqak.combination_values (
+    combination_id text NOT NULL,
+    merchant_id text NOT NULL,
+    attribute_id text NOT NULL,
+    value_id text NOT NULL,
+    PRIMARY KEY (combination_id, attribute_id),
+    FOREIGN KEY (combination_id, merchant_id)
+        REFERENCES souqak.product_combinations (id, merchant_id) ON DELETE CASCADE,
+    FOREIGN KEY (value_id, attribute_id, merchant_id)
+        REFERENCES souqak.attribute_values (id, attribute_id, merchant_id)
+);
+CREATE INDEX combination_values_by_value ON souqak.combination_values (value_id);
+
+-- No foreign key to the record: the history outlives it.
+CREATE TABLE souqak.catalog_history (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    merchant_id text NOT NULL,
+    subject text NOT NULL CHECK (subject IN ('term', 'product')),
+    record_id text NOT NULL,
+    actor text NOT NULL,
+    action text NOT NULL
+        CHECK (action IN ('create', 'edit', 'publish', 'unpublish', 'delete', 'options', 'details', 'stock')),
+    revision bigint NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    changes jsonb NOT NULL
+);
+CREATE INDEX catalog_history_by_record ON souqak.catalog_history (merchant_id, subject, record_id, id);
+
+-- Not decided by Saad yet. True: each combination has its own stock number. False: all combinations of
+-- a product share inventory.stock of that product.
+CREATE TABLE souqak.option_settings (
+    only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    stock_per_option boolean NOT NULL
+);
+INSERT INTO souqak.option_settings (stock_per_option) VALUES (true);
+
+DO $$
+DECLARE
+    name text;
+BEGIN
+    FOREACH name IN ARRAY ARRAY['catalog_terms', 'attribute_values', 'product_details', 'product_tags',
+        'product_options', 'product_combinations', 'combination_values', 'catalog_history', 'option_settings'] LOOP
+        EXECUTE format('ALTER TABLE souqak.%I ENABLE ROW LEVEL SECURITY', name);
+        EXECUTE format('REVOKE ALL ON souqak.%I FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper', name);
+    END LOOP;
+END
+$$;
+
+-- ---------------------------------------------------------------- Shared parts, for no app role
+
+-- Writes lock the membership, so that a withdrawn permission and the write have a definite order.
+CREATE FUNCTION souqak.may_change_options(permission text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+BEGIN
+    PERFORM 1 FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
+    WHERE m.user_id = souqak.request_user() AND m.merchant_id = store AND s.active
+    FOR SHARE OF m, s;
+    RETURN FOUND AND souqak.allowed(store, permission);
+END
+$$;
+
+-- One change of a store's terms at a time, and none while a product takes them over. Taken before
+-- any row, so that the two can never wait for each other.
+CREATE FUNCTION souqak.lock_terms(store text, change boolean) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    key bigint := hashtextextended('souqak.catalog_terms/' || store, 0);
+BEGIN
+    IF change THEN
+        PERFORM pg_advisory_xact_lock(key);
+    ELSE
+        PERFORM pg_advisory_xact_lock_shared(key);
+    END IF;
+END
+$$;
+
+-- Stops a change half-way: everything it wrote is undone, and the function that started it gives
+-- this answer. Its handler for SQ001 does both.
+CREATE FUNCTION souqak.refuse_change(answer jsonb) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RAISE EXCEPTION USING ERRCODE = 'SQ001', MESSAGE = 'Change refused', DETAIL = answer::text;
+END
+$$;
+
+-- Fields in lists are named as in the form that was sent: values.0.nameEn is the first line.
+CREATE FUNCTION souqak.refuse_field(field text, code text) RETURNS void
+LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
+    SELECT souqak.refuse_change(jsonb_build_object('outcome', 'invalid', 'errors', jsonb_build_object(field, code)))
+$$;
+
+-- The first line that repeats what an earlier line says in this field, counted from 0.
+CREATE FUNCTION souqak.repeated_line(lines jsonb, field text) RETURNS bigint
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT min(n) FROM (
+        SELECT n - 1 AS n, row_number() OVER (PARTITION BY souqak.plain_text(line->>field) ORDER BY n) AS time
+        FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(line, n)
+        WHERE line->>field IS NOT NULL) told
+    WHERE time > 1
+$$;
+
+-- Letters and digits for an address. A number is added when the name is taken there.
+CREATE FUNCTION souqak.slug_of(name text, otherwise text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT coalesce(nullif(btrim(left(btrim(regexp_replace(souqak.plain_text(name) COLLATE "C",
+        '[^a-z0-9]+', '-', 'g'), '-'), 60), '-'), ''), otherwise)
+$$;
+
+-- What differs between two views of a record. Of a list only the lines that are not in the other one.
+CREATE FUNCTION souqak.view_changes(before jsonb, after jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT coalesce(jsonb_object_agg(key, CASE
+        WHEN jsonb_typeof(o.value) = 'array' AND jsonb_typeof(n.value) = 'array' THEN jsonb_build_object(
+            'from', (SELECT coalesce(jsonb_agg(x ORDER BY i), '[]') FROM jsonb_array_elements(o.value)
+                     WITH ORDINALITY AS a(x, i) WHERE x NOT IN (SELECT jsonb_array_elements(n.value))),
+            'to', (SELECT coalesce(jsonb_agg(x ORDER BY i), '[]') FROM jsonb_array_elements(n.value)
+                   WITH ORDINALITY AS a(x, i) WHERE x NOT IN (SELECT jsonb_array_elements(o.value))))
+        ELSE jsonb_build_object('from', o.value, 'to', n.value) END), '{}')
+    FROM jsonb_each(before - 'revision') AS o FULL JOIN jsonb_each(after - 'revision') AS n USING (key)
+    WHERE o.value IS DISTINCT FROM n.value
+$$;
+
+CREATE FUNCTION souqak.add_catalog_line(
+    about text, record text, step text, version bigint, before jsonb, after jsonb
+) RETURNS void
+LANGUAGE sql SET search_path = pg_catalog, pg_temp AS $$
+    INSERT INTO souqak.catalog_history (merchant_id, subject, record_id, actor, action, revision, changes)
+    VALUES (current_setting('souqak.merchant_id', true), about, record,
+        coalesce(souqak.request_user(), session_user::text), step, version, souqak.view_changes(before, after))
+$$;
+
+CREATE FUNCTION souqak.catalog_lines(about text, record text) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'actor', h.actor, 'action', h.action, 'revision', h.revision::text,
+        'at', to_char(h.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'changes', h.changes) ORDER BY h.id DESC), '[]')
+    FROM (SELECT * FROM souqak.catalog_history x
+          WHERE x.merchant_id = current_setting('souqak.merchant_id', true)
+            AND x.subject = about AND x.record_id = record
+          ORDER BY x.id DESC LIMIT 100) h
+$$;
+
+-- ---------------------------------------------------------------- Terms
+
+-- From the top category (level 1) down to this one. Nothing for a term without a category.
+CREATE FUNCTION souqak.category_path(target text)
+RETURNS TABLE(level integer, id text, slug text, name_ar text, name_en text, published boolean)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    WITH RECURSIVE up AS (
+        SELECT t.id, t.parent_id, t.slug, t.name_ar, t.name_en, t.published, 1 AS steps
+        FROM souqak.catalog_terms t WHERE t.id = target
+        UNION ALL
+        SELECT t.id, t.parent_id, t.slug, t.name_ar, t.name_en, t.published, up.steps + 1
+        FROM up JOIN souqak.catalog_terms t ON t.id = up.parent_id WHERE up.steps < 10
+    )
+    SELECT max(up.steps) OVER () - up.steps + 1, up.id, up.slug, up.name_ar, up.name_en, up.published FROM up
+$$;
+
+-- This category (level 1) and everything below it.
+CREATE FUNCTION souqak.category_branch(target text) RETURNS TABLE(level integer, id text)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    WITH RECURSIVE down AS (
+        SELECT 1 AS level, target AS id
+        UNION ALL
+        SELECT down.level + 1, t.id FROM down
+        JOIN souqak.catalog_terms t ON t.parent_id = down.id AND t.kind = 'category' WHERE down.level < 10
+    )
+    SELECT down.level, down.id FROM down
+$$;
+
+CREATE FUNCTION souqak.term_view(t souqak.catalog_terms) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object(
+        'id', t.id, 'kind', t.kind, 'slug', t.slug,
+        'status', CASE WHEN t.published THEN 'published' ELSE 'draft' END,
+        'nameAr', t.name_ar, 'nameEn', t.name_en,
+        'descriptionAr', t.description_ar, 'descriptionEn', t.description_en,
+        'parentId', t.parent_id,
+        'path', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nameAr', p.name_ar, 'nameEn', p.name_en)
+                    ORDER BY p.level), '[]') FROM souqak.category_path(t.parent_id) p),
+        'display', t.display, 'forOptions', t.for_options,
+        'pictureId', t.picture_id, 'bannerId', t.banner_id, 'website', t.website,
+        'values', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', v.id, 'slug', v.slug,
+                    'nameAr', v.name_ar, 'nameEn', v.name_en, 'colour', v.colour) ORDER BY v.position, v.id), '[]')
+                   FROM souqak.attribute_values v WHERE v.attribute_id = t.id),
+        'createdAt', to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'revision', t.revision::text)
+$$;
+
+-- How many products use it, plus the terms that hang under it.
+CREATE FUNCTION souqak.term_uses(target text) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT (SELECT count(*) FROM souqak.catalog_terms t WHERE t.parent_id = target) + (
+        SELECT count(DISTINCT used.product_id) FROM (
+            SELECT d.product_id FROM souqak.product_details d WHERE target IN (d.category_id, d.brand_id)
+            UNION ALL SELECT g.product_id FROM souqak.product_tags g WHERE g.tag_id = target
+            UNION ALL SELECT o.product_id FROM souqak.product_options o WHERE o.attribute_id = target
+        ) used)
+$$;
+
+-- Goods on hold count even when the combination was retired: somebody is paying for them.
+CREATE FUNCTION souqak.value_uses(target text) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT count(DISTINCT used.product_id) FROM (
+        SELECT c.product_id FROM souqak.combination_values l
+        JOIN souqak.product_combinations c ON c.id = l.combination_id
+        WHERE l.value_id = target AND (c.retired_at IS NULL OR c.held > 0)
+    ) used
+$$;
+
+-- Removes values that nobody uses, and the retired combinations that only remembered them.
+CREATE FUNCTION souqak.delete_values(targets text[]) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    used record;
+BEGIN
+    SELECT v.id, souqak.value_uses(v.id) AS uses INTO used FROM souqak.attribute_values v
+    WHERE v.id = ANY(targets) AND souqak.value_uses(v.id) > 0 ORDER BY v.position, v.id LIMIT 1;
+    IF FOUND THEN
+        PERFORM souqak.refuse_change(jsonb_build_object('outcome', 'in_use', 'id', used.id, 'uses', used.uses));
+    END IF;
+    DELETE FROM souqak.product_combinations c USING souqak.combination_values l
+    WHERE l.combination_id = c.id AND l.value_id = ANY(targets);
+    DELETE FROM souqak.attribute_values v WHERE v.id = ANY(targets);
+END
+$$;
+
+-- The complete list, in order. A line with an id keeps that value, a line without one is new.
+CREATE FUNCTION souqak.save_values(attribute text, store text, lines jsonb) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    wrong bigint;
+    line jsonb;
+    n integer;
+    base text;
+    free text;
+    more integer;
+BEGIN
+    -- Without this, a call that forgets the list would delete every value.
+    IF jsonb_typeof(lines) IS DISTINCT FROM 'array' THEN PERFORM souqak.refuse_field('values', 'required'); END IF;
+    IF jsonb_array_length(lines) > 100 THEN PERFORM souqak.refuse_field('values', 'too_many'); END IF;
+    SELECT min(i) - 1 INTO wrong FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(x, i)
+    WHERE x->>'id' IS NOT NULL AND NOT EXISTS (
+        SELECT FROM souqak.attribute_values v WHERE v.id = x->>'id' AND v.attribute_id = attribute);
+    IF wrong IS NOT NULL THEN PERFORM souqak.refuse_field(format('values.%s.id', wrong), 'missing'); END IF;
+    wrong := souqak.repeated_line(lines, 'id');
+    IF wrong IS NOT NULL THEN PERFORM souqak.refuse_field(format('values.%s.id', wrong), 'taken'); END IF;
+    wrong := souqak.repeated_line(lines, 'nameAr');
+    IF wrong IS NOT NULL THEN PERFORM souqak.refuse_field(format('values.%s.nameAr', wrong), 'taken'); END IF;
+    wrong := souqak.repeated_line(lines, 'nameEn');
+    IF wrong IS NOT NULL THEN PERFORM souqak.refuse_field(format('values.%s.nameEn', wrong), 'taken'); END IF;
+
+    PERFORM souqak.delete_values(ARRAY(
+        SELECT v.id FROM souqak.attribute_values v WHERE v.attribute_id = attribute
+          AND v.id NOT IN (SELECT x->>'id' FROM jsonb_array_elements(lines) x WHERE x->>'id' IS NOT NULL)));
+    -- Its own id is a free address for a value whose name changed, until the loop below finds a good one.
+    UPDATE souqak.attribute_values v SET name_ar = x->>'nameAr', name_en = x->>'nameEn', colour = x->>'colour',
+        position = i, slug = CASE WHEN v.name_en = x->>'nameEn' THEN v.slug ELSE v.id END
+    FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(x, i)
+    WHERE v.id = x->>'id';
+
+    FOR line, n IN SELECT x, i FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(x, i) ORDER BY i LOOP
+        CONTINUE WHEN EXISTS (SELECT FROM souqak.attribute_values v WHERE v.id = line->>'id' AND v.slug <> v.id);
+        base := souqak.slug_of(line->>'nameEn', 'value');
+        free := base;
+        more := 1;
+        WHILE EXISTS (SELECT FROM souqak.attribute_values v WHERE v.attribute_id = attribute AND v.slug = free) LOOP
+            more := more + 1;
+            free := base || '-' || more;
+        END LOOP;
+        IF line->>'id' IS NULL THEN
+            INSERT INTO souqak.attribute_values (id, attribute_id, merchant_id, slug, name_ar, name_en, colour, position)
+            VALUES ('a-' || gen_random_uuid(), attribute, store, free, line->>'nameAr', line->>'nameEn', line->>'colour', n);
+        ELSE
+            UPDATE souqak.attribute_values v SET slug = free WHERE v.id = line->>'id';
+        END IF;
+    END LOOP;
+END
+$$;
+
+-- The tree has no circle and at most five levels. The caller holds the lock of the store's terms.
+CREATE FUNCTION souqak.check_parent(target text, target_kind text, parent text, store text) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    above text[];
+BEGIN
+    IF parent IS NULL THEN RETURN; END IF;
+    PERFORM 1 FROM souqak.catalog_terms t WHERE t.id = parent AND t.merchant_id = store AND t.kind = 'category';
+    IF NOT FOUND THEN PERFORM souqak.refuse_field('parentId', 'missing'); END IF;
+    IF target_kind <> 'category' THEN RETURN; END IF;
+    above := ARRAY(SELECT p.id FROM souqak.category_path(parent) p);
+    IF target = ANY(above) THEN PERFORM souqak.refuse_field('parentId', 'circle'); END IF;
+    IF cardinality(above) + (SELECT max(b.level) FROM souqak.category_branch(target) b) > 5 THEN
+        PERFORM souqak.refuse_field('parentId', 'too_deep');
+    END IF;
+END
+$$;
+
+-- One function for the whole life of a term. step: create, edit, publish, unpublish or delete.
+-- fields is the complete form: required to create and edit, allowed to publish, so that the button
+-- "Publish" also saves what is on the screen. The id is made from the key of the form, so a second
+-- click finds the term that the first one made.
+CREATE FUNCTION souqak.change_term(target_id text, expected bigint, step text, fields jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    needed text;
+    old souqak.catalog_terms%ROWTYPE;
+    saved souqak.catalog_terms%ROWTYPE;
+    before jsonb := '{}';
+    after jsonb;
+    base text;
+    more integer := 1;
+    answer text;
+BEGIN
+    needed := CASE step WHEN 'create' THEN 'vendor.taxonomy.write' WHEN 'edit' THEN 'vendor.taxonomy.write'
+        WHEN 'publish' THEN 'vendor.taxonomy.publish' WHEN 'unpublish' THEN 'vendor.taxonomy.publish'
+        WHEN 'delete' THEN 'vendor.taxonomy.delete' END;
+    IF needed IS NULL OR NOT souqak.may_change_options(needed)
+       OR (fields IS NOT NULL AND NOT souqak.allowed(store, 'vendor.taxonomy.write')) THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    PERFORM souqak.lock_terms(store, true);
+
+    SELECT * INTO old FROM souqak.catalog_terms t WHERE t.id = target_id FOR NO KEY UPDATE;
+    IF step = 'create' THEN
+        IF FOUND THEN
+            after := souqak.term_view(old);
+            RETURN CASE WHEN old.merchant_id = store AND after @> fields
+                THEN jsonb_build_object('outcome', 'ok', 'term', after)
+                ELSE jsonb_build_object('outcome', 'used') END;
+        END IF;
+        saved.id := target_id;
+        saved.merchant_id := store;
+        saved.kind := fields->>'kind';
+        saved.published := fields->>'status' = 'published';
+        saved.revision := 1;
+    ELSE
+        IF NOT FOUND OR old.merchant_id <> store THEN
+            RETURN jsonb_build_object('outcome', 'missing');
+        ELSIF old.revision IS DISTINCT FROM expected THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', old.revision::text);
+        END IF;
+        saved := old;
+        before := souqak.term_view(old);
+        saved.published := CASE step WHEN 'publish' THEN true WHEN 'unpublish' THEN false ELSE old.published END;
+    END IF;
+    -- Changing what shoppers already see is publishing too.
+    IF (saved.published OR old.published) AND NOT souqak.allowed(store, 'vendor.taxonomy.publish') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+
+    IF step = 'delete' THEN
+        IF souqak.term_uses(target_id) > 0 THEN
+            RETURN jsonb_build_object('outcome', 'in_use', 'id', target_id, 'uses', souqak.term_uses(target_id));
+        END IF;
+        PERFORM souqak.delete_values(ARRAY(
+            SELECT v.id FROM souqak.attribute_values v WHERE v.attribute_id = target_id));
+        DELETE FROM souqak.catalog_terms t WHERE t.id = target_id;
+        PERFORM souqak.add_catalog_line('term', target_id, step, old.revision, before, '{}');
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+
+    IF fields IS NOT NULL THEN
+        IF fields->>'kind' <> saved.kind THEN PERFORM souqak.refuse_field('kind', 'invalid'); END IF;
+        PERFORM souqak.check_parent(target_id, saved.kind, fields->>'parentId', store);
+        IF old.for_options AND NOT (fields->>'forOptions')::boolean
+           AND EXISTS (SELECT FROM souqak.product_options o WHERE o.attribute_id = target_id) THEN
+            PERFORM souqak.refuse_field('forOptions', 'in_use');
+        END IF;
+        saved.parent_id := fields->>'parentId';
+        saved.name_ar := fields->>'nameAr';
+        saved.name_en := fields->>'nameEn';
+        saved.description_ar := fields->>'descriptionAr';
+        saved.description_en := fields->>'descriptionEn';
+        saved.display := fields->>'display';
+        saved.for_options := (fields->>'forOptions')::boolean;
+        saved.picture_id := fields->>'pictureId';
+        saved.banner_id := fields->>'bannerId';
+        saved.website := fields->>'website';
+        -- An address that nobody typed follows the English name, because the filters of the shop
+        -- put equal addresses of different stores together.
+        IF fields->>'slug' IS NOT NULL THEN
+            saved.slug := fields->>'slug';
+        ELSIF saved.name_en IS DISTINCT FROM old.name_en THEN
+            base := souqak.slug_of(saved.name_en, saved.kind);
+            saved.slug := base;
+            WHILE EXISTS (SELECT FROM souqak.catalog_terms t WHERE t.merchant_id = store
+                          AND t.kind = saved.kind AND t.slug = saved.slug AND t.id <> target_id) LOOP
+                more := more + 1;
+                saved.slug := base || '-' || more;
+            END LOOP;
+        END IF;
+    END IF;
+
+    IF step = 'create' THEN
+        INSERT INTO souqak.catalog_terms (id, merchant_id, kind, parent_id, slug, name_ar, name_en, description_ar,
+            description_en, display, for_options, picture_id, banner_id, website, published, revision)
+        VALUES (saved.id, store, saved.kind, saved.parent_id, saved.slug, saved.name_ar, saved.name_en,
+            saved.description_ar, saved.description_en, saved.display, saved.for_options, saved.picture_id,
+            saved.banner_id, saved.website, saved.published, 1);
+    ELSE
+        UPDATE souqak.catalog_terms t SET parent_id = saved.parent_id, slug = saved.slug,
+            name_ar = saved.name_ar, name_en = saved.name_en,
+            description_ar = saved.description_ar, description_en = saved.description_en,
+            display = saved.display, for_options = saved.for_options, picture_id = saved.picture_id,
+            banner_id = saved.banner_id, website = saved.website, published = saved.published
+        WHERE t.id = target_id;
+    END IF;
+    IF saved.kind = 'attribute' AND fields IS NOT NULL THEN
+        PERFORM souqak.save_values(target_id, store, fields->'values');
+    END IF;
+
+    SELECT * INTO saved FROM souqak.catalog_terms t WHERE t.id = target_id;
+    after := souqak.term_view(saved);
+    -- The version rises only when something changed, as it does for a product.
+    IF after <> before THEN
+        IF step <> 'create' THEN
+            UPDATE souqak.catalog_terms t SET revision = t.revision + 1 WHERE t.id = target_id RETURNING * INTO saved;
+            after := souqak.term_view(saved);
+        END IF;
+        PERFORM souqak.add_catalog_line('term', target_id, step, saved.revision, before, after);
+        -- The trigger on products copies the top category and the brand. Writing the row starts it.
+        IF saved.kind IN ('category', 'brand') AND step <> 'create' THEN
+            UPDATE souqak.products p SET category = p.category
+            WHERE p.merchant_id = store AND p.id IN (
+                SELECT d.product_id FROM souqak.product_details d WHERE d.brand_id = target_id
+                   OR d.category_id IN (SELECT b.id FROM souqak.category_branch(target_id) b));
+        END IF;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'term', after);
+EXCEPTION
+    WHEN SQLSTATE 'SQ001' THEN
+        GET STACKED DIAGNOSTICS answer = PG_EXCEPTION_DETAIL;
+        RETURN answer::jsonb;
+    WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS answer = CONSTRAINT_NAME;
+        answer := CASE answer WHEN 'catalog_terms_name_ar' THEN 'nameAr' WHEN 'catalog_terms_name_en' THEN 'nameEn'
+            WHEN 'catalog_terms_slug' THEN 'slug' END;
+        IF answer IS NULL THEN RAISE; END IF;
+        RETURN jsonb_build_object('outcome', 'invalid', 'errors', jsonb_build_object(answer, 'taken'));
+END
+$$;
+
+CREATE FUNCTION souqak.read_term(target_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    saved souqak.catalog_terms%ROWTYPE;
+    lines jsonb;
+BEGIN
+    IF NOT souqak.allowed(store, 'vendor.taxonomy.read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    lines := souqak.catalog_lines('term', target_id);
+    SELECT * INTO saved FROM souqak.catalog_terms t WHERE t.id = target_id AND t.merchant_id = store;
+    IF FOUND THEN
+        RETURN jsonb_build_object('outcome', 'ok', 'term', souqak.term_view(saved),
+            'uses', souqak.term_uses(target_id), 'history', lines);
+    ELSIF lines = '[]' THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    -- A deleted term keeps its history.
+    RETURN jsonb_build_object('outcome', 'ok', 'term', NULL, 'uses', 0, 'history', lines);
+END
+$$;
+
+-- Newest first. The server has checked the shape of the filters.
+CREATE FUNCTION souqak.list_terms(filters jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    words text := souqak.plain_text(coalesce(filters->>'q', ''));
+    size integer := least((filters->>'size')::integer, 200);
+    found_ids text[];
+BEGIN
+    IF NOT souqak.allowed(store, 'vendor.taxonomy.read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    found_ids := ARRAY(SELECT t.id FROM souqak.catalog_terms t
+        WHERE t.merchant_id = store AND t.kind = filters->>'kind'
+          AND (words = '' OR position(words IN t.plain_ar) > 0 OR position(words IN t.plain_en) > 0
+               OR position(words IN t.slug) > 0)
+          AND (filters->>'status' IS NULL OR t.published = (filters->>'status' = 'published'))
+          AND (filters->>'forOptions' IS NULL OR t.for_options = (filters->>'forOptions')::boolean)
+          AND (filters->>'parentId' IS NULL OR t.parent_id = filters->>'parentId')
+          AND (filters->>'from' IS NULL OR t.created_at >= (filters->>'from')::timestamptz)
+          AND (filters->>'until' IS NULL OR t.created_at < (filters->>'until')::timestamptz)
+        ORDER BY t.created_at DESC, t.id);
+    RETURN jsonb_build_object('outcome', 'ok', 'total', cardinality(found_ids), 'items', (
+        SELECT coalesce(jsonb_agg(souqak.term_view(t) ORDER BY i), '[]')
+        FROM unnest(found_ids[((filters->>'page')::integer - 1) * size + 1 : (filters->>'page')::integer * size])
+            WITH ORDINALITY AS page(id, i)
+        JOIN souqak.catalog_terms t ON t.id = page.id));
+END
+$$;
+
+-- ---------------------------------------------------------------- Options, combinations, stock
+
+CREATE FUNCTION souqak.has_options(target text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT EXISTS (SELECT FROM souqak.product_combinations c WHERE c.product_id = target AND c.retired_at IS NULL)
+$$;
+
+-- "Blue, M", in the order the shopper picks.
+CREATE FUNCTION souqak.combination_label(target text, language text) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT string_agg(CASE language WHEN 'ar' THEN v.name_ar ELSE v.name_en END,
+        CASE language WHEN 'ar' THEN '، ' ELSE ', ' END ORDER BY o.position, l.attribute_id)
+    FROM souqak.combination_values l
+    JOIN souqak.attribute_values v ON v.id = l.value_id
+    JOIN souqak.product_combinations c ON c.id = l.combination_id
+    LEFT JOIN souqak.product_options o ON o.product_id = c.product_id AND o.attribute_id = l.attribute_id
+    WHERE l.combination_id = target
+$$;
+
+-- A product or combination without a stock number cannot be sold, as in reserve_basket_stock.
+CREATE FUNCTION souqak.sale_line(product_id text, option_id text)
+RETURNS TABLE(state text, merchant_id text, slug text, price_halalas bigint, original_halalas bigint, currency text,
+    sku text, picture_id text, label_ar text, label_en text, available bigint)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE
+            WHEN (p.published AND s.active) IS NOT TRUE THEN 'gone'
+            WHEN $2 IS NULL AND souqak.has_options(p.id) THEN 'choose'
+            WHEN $2 IS NOT NULL AND (c.id IS NULL OR c.retired_at IS NOT NULL) THEN 'gone'
+            WHEN coalesce(stock.free, 0) < 1 THEN 'sold_out'
+            ELSE 'ok' END,
+        p.merchant_id, p.slug, coalesce(c.price_halalas, p.price_halalas), coalesce(c.original_halalas, p.original_halalas),
+        p.currency, CASE WHEN c.id IS NULL THEN d.sku ELSE c.sku END, c.picture_id,
+        souqak.combination_label(c.id, 'ar'), souqak.combination_label(c.id, 'en'), stock.free
+    FROM (VALUES (1)) AS always
+    LEFT JOIN souqak.products p ON p.id = $1
+    LEFT JOIN souqak.stores s ON s.id = p.merchant_id
+    LEFT JOIN souqak.product_details d ON d.product_id = p.id
+    LEFT JOIN souqak.product_combinations c ON c.id = $2 AND c.product_id = p.id
+    LEFT JOIN LATERAL (
+        SELECT CASE WHEN c.id IS NOT NULL AND (SELECT o.stock_per_option FROM souqak.option_settings o)
+            THEN c.on_hand - c.held
+            ELSE (SELECT st.on_hand - st.held FROM inventory.stock st
+                  WHERE st.product_id = p.id AND st.merchant_id = p.merchant_id) END AS free
+    ) stock ON true
+$$;
+
+-- hold: put goods aside for an order. release: the order did not happen. sell: held goods leave.
+-- return: goods come back. The last three also work for a retired combination.
+CREATE FUNCTION souqak.move_option_stock(option_id text, units integer, step text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    goods souqak.product_combinations%ROWTYPE;
+    leaves bigint;
+    holds bigint;
+BEGIN
+    IF (units > 0 AND step IN ('hold', 'release', 'sell', 'return')) IS NOT TRUE THEN
+        RAISE EXCEPTION 'Invalid stock movement' USING ERRCODE = '22023';
+    END IF;
+    SELECT * INTO goods FROM souqak.product_combinations c WHERE c.id = option_id FOR UPDATE;
+    IF NOT FOUND OR (step = 'hold' AND goods.retired_at IS NOT NULL) THEN RETURN 'gone'; END IF;
+    leaves := CASE step WHEN 'sell' THEN units WHEN 'return' THEN -units ELSE 0 END;
+    holds := CASE step WHEN 'hold' THEN units WHEN 'return' THEN 0 ELSE -units END;
+
+    IF (SELECT o.stock_per_option FROM souqak.option_settings o) THEN
+        IF step = 'hold' AND goods.on_hand - goods.held < units THEN RETURN 'short'; END IF;
+        -- Releasing more than is held breaks a check of the table: the caller has counted wrong.
+        UPDATE souqak.product_combinations c SET on_hand = c.on_hand - leaves, held = c.held + holds,
+            stock_revision = c.stock_revision + 1 WHERE c.id = goods.id;
+    ELSE
+        -- hold_count stays as it is: it counts only the holds of release_basket_stock.
+        UPDATE inventory.stock st SET on_hand = st.on_hand - leaves, held = st.held + holds, revision = st.revision + 1
+        WHERE st.product_id = goods.product_id AND st.merchant_id = goods.merchant_id
+          AND (step <> 'hold' OR st.on_hand - st.held >= units);
+        IF NOT FOUND THEN RETURN CASE step WHEN 'hold' THEN 'short' ELSE 'gone' END; END IF;
+    END IF;
+    RETURN 'ok';
+END
+$$;
+
+-- A hold on the product alone would sell goods that no combination counts.
+CREATE FUNCTION souqak.require_option_on_hold() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    -- The orders migration adds the column. Read this way, the table works with and without it.
+    IF to_jsonb(NEW)->>'option_id' IS NULL AND souqak.has_options(NEW.product_id) THEN
+        RAISE EXCEPTION 'This product is sold in options: name one' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER require_option_on_hold BEFORE INSERT ON inventory.basket_stock_holds
+    FOR EACH ROW EXECUTE FUNCTION souqak.require_option_on_hold();
+
+-- Goods held in one place cannot be released in the other.
+CREATE FUNCTION souqak.keep_stock_setting() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NEW.stock_per_option <> OLD.stock_per_option AND (
+        EXISTS (SELECT FROM souqak.product_combinations c WHERE c.held > 0)
+        OR EXISTS (SELECT FROM inventory.basket_stock_holds h
+                   WHERE NOT h.released AND to_jsonb(h)->>'option_id' IS NOT NULL)) THEN
+        RAISE EXCEPTION 'Goods are on hold. Change this when no order is open' USING ERRCODE = '55006';
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER keep_stock_setting BEFORE UPDATE ON souqak.option_settings
+    FOR EACH ROW EXECUTE FUNCTION souqak.keep_stock_setting();
+
+-- Today's shop pages read one price, one category and one brand from the product itself. They get the
+-- lowest price of its combinations, the top category and the brand's English name. A term that is not
+-- published stays hidden. The name sorts before maintain_product_revision, which counts the change.
+CREATE FUNCTION souqak.keep_catalog_facts() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    detail souqak.product_details%ROWTYPE;
+    cheapest souqak.product_combinations%ROWTYPE;
+BEGIN
+    SELECT * INTO detail FROM souqak.product_details d WHERE d.product_id = NEW.id;
+    -- A product that never had one of these keeps the text it has.
+    IF detail.category_id IS NOT NULL THEN
+        NEW.category := coalesce((SELECT p.slug FROM souqak.category_path(detail.category_id) p
+            WHERE p.level = 1 AND p.published), 'uncategorized');
+    END IF;
+    IF detail.brand_id IS NOT NULL THEN
+        NEW.brand := coalesce((SELECT t.name_en FROM souqak.catalog_terms t
+            WHERE t.id = detail.brand_id AND t.published), 'unbranded');
+    END IF;
+    SELECT * INTO cheapest FROM souqak.product_combinations c
+    WHERE c.product_id = NEW.id AND c.retired_at IS NULL
+    ORDER BY c.price_halalas, c.original_halalas DESC, c.position LIMIT 1;
+    IF FOUND THEN
+        NEW.price_halalas := cheapest.price_halalas;
+        NEW.original_halalas := cheapest.original_halalas;
+    END IF;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER keep_catalog_facts BEFORE UPDATE ON souqak.products
+    FOR EACH ROW EXECUTE FUNCTION souqak.keep_catalog_facts();
+
+-- What the store itself sees. Shoppers never get the numbers in stock.
+CREATE FUNCTION souqak.product_options_view(target text) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object(
+        'productId', target,
+        'stockPerOption', (SELECT s.stock_per_option FROM souqak.option_settings s),
+        'options', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'slug', t.slug,
+                'nameAr', t.name_ar, 'nameEn', t.name_en, 'display', t.display) ORDER BY o.position), '[]')
+            FROM souqak.product_options o JOIN souqak.catalog_terms t ON t.id = o.attribute_id
+            WHERE o.product_id = target),
+        'combinations', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id,
+                'valueIds', (SELECT jsonb_agg(l.value_id ORDER BY o.position) FROM souqak.combination_values l
+                    JOIN souqak.product_options o ON o.product_id = target AND o.attribute_id = l.attribute_id
+                    WHERE l.combination_id = c.id),
+                'labelAr', souqak.combination_label(c.id, 'ar'), 'labelEn', souqak.combination_label(c.id, 'en'),
+                'sku', c.sku, 'priceMinor', c.price_halalas, 'originalPriceMinor', c.original_halalas,
+                'currency', c.currency, 'pictureId', c.picture_id,
+                'onHand', c.on_hand, 'held', c.held, 'stockRevision', c.stock_revision::text) ORDER BY c.position), '[]')
+            FROM souqak.product_combinations c WHERE c.product_id = target AND c.retired_at IS NULL),
+        'revision', coalesce((SELECT d.revision FROM souqak.product_details d WHERE d.product_id = target), 0)::text)
+$$;
+
+-- The common start of a change to a product: who, which, still the same version. Null: go on.
+CREATE FUNCTION souqak.open_product_details(target text, expected bigint) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    product souqak.products%ROWTYPE;
+    actual bigint;
+BEGIN
+    IF NOT souqak.may_change_options('vendor.catalog.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    PERFORM souqak.lock_terms(store, false);
+    SELECT * INTO product FROM souqak.products p WHERE p.id = target AND p.merchant_id = store FOR UPDATE;
+    IF NOT FOUND THEN RETURN jsonb_build_object('outcome', 'missing'); END IF;
+    IF product.archived_at IS NOT NULL THEN RETURN jsonb_build_object('outcome', 'archived'); END IF;
+    -- Changing what shoppers already see is publishing too.
+    IF product.published AND NOT souqak.allowed(store, 'vendor.catalog.publish') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT d.revision INTO actual FROM souqak.product_details d WHERE d.product_id = target;
+    actual := coalesce(actual, 0);
+    IF actual IS DISTINCT FROM expected THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', actual::text);
+    END IF;
+    RETURN NULL;
+END
+$$;
+
+-- The common end: one version further, a history line, and the product's own price follows.
+CREATE FUNCTION souqak.close_product_details(target text, step text, before jsonb) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    after jsonb := souqak.product_options_view(target);
+    version bigint;
+BEGIN
+    IF after <> before THEN
+        INSERT INTO souqak.product_details AS d (product_id, merchant_id, revision)
+        VALUES (target, current_setting('souqak.merchant_id', true), 1)
+        ON CONFLICT (product_id) DO UPDATE SET revision = d.revision + 1 RETURNING d.revision INTO version;
+        UPDATE souqak.products p SET category = p.category WHERE p.id = target;
+        after := souqak.product_options_view(target);
+        PERFORM souqak.add_catalog_line('product', target, step, version, before, after);
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'product', after);
+END
+$$;
+
+-- Sets the counted number of one combination. seen is the stock version the person was looking at.
+CREATE FUNCTION souqak.count_option_stock(target text, counted bigint, seen bigint, field text) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    goods souqak.product_combinations%ROWTYPE;
+BEGIN
+    IF NOT (SELECT o.stock_per_option FROM souqak.option_settings o) THEN
+        PERFORM souqak.refuse_field(field, 'not_supported');
+    END IF;
+    SELECT * INTO goods FROM souqak.product_combinations c WHERE c.id = target FOR UPDATE;
+    -- A sale in between has changed the number that the person corrected.
+    IF goods.stock_revision IS DISTINCT FROM seen THEN
+        PERFORM souqak.refuse_change(jsonb_build_object('outcome', 'stock_changed',
+            'errors', jsonb_build_object(field, 'changed')));
+    ELSIF counted < goods.held THEN
+        PERFORM souqak.refuse_field(field, 'below_held');
+    END IF;
+    UPDATE souqak.product_combinations c SET on_hand = counted, stock_revision = c.stock_revision + 1
+    WHERE c.id = target AND c.on_hand <> counted;
+END
+$$;
+
+-- The complete list of options and combinations, in order. Both empty: a product without options.
+-- valueIds follow the order of options. The same values always find the same combination again.
+-- onHand is sent only when the person changed it, for an existing one with its stockRevision.
+CREATE FUNCTION souqak.save_product_options(target_id text, expected bigint, fields jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    chosen text[];
+    lines jsonb := fields->'combinations';
+    before jsonb;
+    refusal jsonb;
+    wrong bigint;
+    line jsonb;
+    n integer;
+    picked text[];
+    key text;
+    goods souqak.product_combinations%ROWTYPE;
+    kept text[] := '{}';
+    is_new boolean;
+    answer text;
+BEGIN
+    refusal := souqak.open_product_details(target_id, expected);
+    IF refusal IS NOT NULL THEN RETURN refusal; END IF;
+    -- Without this, a call that forgets a list would retire every combination.
+    IF jsonb_typeof(fields->'options') IS DISTINCT FROM 'array' THEN PERFORM souqak.refuse_field('options', 'required'); END IF;
+    IF jsonb_typeof(lines) IS DISTINCT FROM 'array' THEN PERFORM souqak.refuse_field('combinations', 'required'); END IF;
+    chosen := ARRAY(SELECT jsonb_array_elements_text(fields->'options'));
+    IF EXISTS (SELECT FROM jsonb_array_elements(lines) x WHERE x->>'onHand' IS NOT NULL)
+       AND NOT souqak.allowed(store, 'vendor.stock.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    -- The order in which buyers take them too.
+    PERFORM 1 FROM souqak.product_combinations c WHERE c.product_id = target_id ORDER BY c.id COLLATE "C" FOR UPDATE;
+    before := souqak.product_options_view(target_id);
+
+    IF cardinality(chosen) > 3 THEN PERFORM souqak.refuse_field('options', 'too_many'); END IF;
+    IF jsonb_array_length(lines) > 100 THEN PERFORM souqak.refuse_field('combinations', 'too_many'); END IF;
+    IF cardinality(chosen) = 0 AND lines <> '[]' THEN PERFORM souqak.refuse_field('options', 'required'); END IF;
+    IF cardinality(chosen) > 0 AND lines = '[]' THEN PERFORM souqak.refuse_field('combinations', 'required'); END IF;
+    SELECT min(i) - 1 INTO wrong FROM unnest(chosen) WITH ORDINALITY AS given(id, i)
+    WHERE array_position(chosen, given.id) < i OR NOT EXISTS (SELECT FROM souqak.catalog_terms t
+        WHERE t.id = given.id AND t.merchant_id = store AND t.kind = 'attribute' AND t.for_options);
+    IF wrong IS NOT NULL THEN
+        PERFORM souqak.refuse_field(format('options.%s', wrong),
+            CASE WHEN array_position(chosen, chosen[wrong + 1]) <= wrong THEN 'taken' ELSE 'missing' END);
+    END IF;
+    wrong := souqak.repeated_line(lines, 'sku');
+    IF wrong IS NOT NULL THEN PERFORM souqak.refuse_field(format('combinations.%s.sku', wrong), 'taken'); END IF;
+
+    DELETE FROM souqak.product_options o WHERE o.product_id = target_id;
+    INSERT INTO souqak.product_options (product_id, merchant_id, attribute_id, position)
+    SELECT target_id, store, given.id, given.i FROM unnest(chosen) WITH ORDINALITY AS given(id, i);
+    -- A SKU is unique in the store. Cleared first, so that two combinations can swap theirs.
+    UPDATE souqak.product_combinations c SET sku = NULL WHERE c.product_id = target_id AND c.sku IS NOT NULL;
+
+    FOR line, n IN SELECT x, i - 1 FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(x, i) ORDER BY i LOOP
+        picked := ARRAY(SELECT jsonb_array_elements_text(line->'valueIds'));
+        IF cardinality(picked) <> cardinality(chosen) OR EXISTS (
+            SELECT FROM unnest(chosen, picked) AS pair(attribute, value) WHERE NOT EXISTS (
+                SELECT FROM souqak.attribute_values v WHERE v.id = pair.value AND v.attribute_id = pair.attribute)) THEN
+            PERFORM souqak.refuse_field(format('combinations.%s.valueIds', n), 'missing');
+        END IF;
+        key := array_to_string(ARRAY(SELECT v FROM unnest(picked) v ORDER BY v COLLATE "C"), '/');
+        SELECT * INTO goods FROM souqak.product_combinations c WHERE c.product_id = target_id AND c.value_key = key;
+        IF goods.id = ANY(kept) THEN
+            PERFORM souqak.refuse_field(format('combinations.%s.valueIds', n), 'taken');
+        END IF;
+        is_new := goods.id IS NULL;
+        IF is_new THEN goods.id := 'v-' || gen_random_uuid(); END IF;
+        kept := kept || goods.id;
+
+        INSERT INTO souqak.product_combinations AS c (id, product_id, merchant_id, value_key, sku, price_halalas,
+            original_halalas, currency, picture_id, on_hand, position)
+        VALUES (goods.id, target_id, store, key, line->>'sku', (line->>'priceMinor')::bigint,
+            (line->>'originalPriceMinor')::bigint, 'SAR', line->>'pictureId', 0, n + 1)
+        -- A combination that comes back starts empty, apart from goods that are still held.
+        ON CONFLICT (id) DO UPDATE SET sku = EXCLUDED.sku, price_halalas = EXCLUDED.price_halalas,
+            original_halalas = EXCLUDED.original_halalas, picture_id = EXCLUDED.picture_id,
+            position = EXCLUDED.position, retired_at = NULL,
+            on_hand = CASE WHEN c.retired_at IS NULL THEN c.on_hand ELSE c.held END,
+            stock_revision = c.stock_revision + CASE WHEN c.retired_at IS NULL THEN 0 ELSE 1 END;
+        IF is_new THEN
+            INSERT INTO souqak.combination_values (combination_id, merchant_id, attribute_id, value_id)
+            SELECT goods.id, store, pair.attribute, pair.value FROM unnest(chosen, picked) AS pair(attribute, value);
+        END IF;
+        IF line->>'onHand' IS NOT NULL THEN
+            -- Nobody can have seen the version of a combination that was not offered.
+            PERFORM souqak.count_option_stock(goods.id, (line->>'onHand')::bigint,
+                CASE WHEN is_new THEN 1 WHEN goods.retired_at IS NOT NULL THEN goods.stock_revision + 1
+                     ELSE (line->>'stockRevision')::bigint END, format('combinations.%s.onHand', n));
+        END IF;
+    END LOOP;
+    UPDATE souqak.product_combinations c SET retired_at = clock_timestamp()
+    WHERE c.product_id = target_id AND c.retired_at IS NULL AND c.id <> ALL(kept);
+    RETURN souqak.close_product_details(target_id, 'options', before);
+EXCEPTION
+    WHEN SQLSTATE 'SQ001' THEN
+        GET STACKED DIAGNOSTICS answer = PG_EXCEPTION_DETAIL;
+        RETURN answer::jsonb;
+    WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS answer = CONSTRAINT_NAME;
+        IF answer <> 'product_combinations_sku' THEN RAISE; END IF;
+        RETURN jsonb_build_object('outcome', 'invalid', 'errors',
+            jsonb_build_object(format('combinations.%s.sku', n), 'taken'));
+END
+$$;
+
+-- Only the stock, for a person who counts goods and changes nothing else. It is not publishing.
+CREATE FUNCTION souqak.set_option_stock(target_id text, lines jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    product souqak.products%ROWTYPE;
+    before jsonb;
+    after jsonb;
+    line jsonb;
+    n integer;
+    answer text;
+BEGIN
+    IF NOT souqak.may_change_options('vendor.stock.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO product FROM souqak.products p WHERE p.id = target_id AND p.merchant_id = store FOR SHARE;
+    IF NOT FOUND THEN RETURN jsonb_build_object('outcome', 'missing'); END IF;
+    IF product.archived_at IS NOT NULL THEN RETURN jsonb_build_object('outcome', 'archived'); END IF;
+    PERFORM 1 FROM souqak.product_combinations c WHERE c.product_id = target_id ORDER BY c.id COLLATE "C" FOR UPDATE;
+    before := souqak.product_options_view(target_id);
+    FOR line, n IN SELECT x, i - 1 FROM jsonb_array_elements(lines) WITH ORDINALITY AS given(x, i) ORDER BY i LOOP
+        IF NOT EXISTS (SELECT FROM souqak.product_combinations c
+                       WHERE c.id = line->>'id' AND c.product_id = target_id AND c.retired_at IS NULL) THEN
+            PERFORM souqak.refuse_field(format('stock.%s.id', n), 'missing');
+        END IF;
+        PERFORM souqak.count_option_stock(line->>'id', (line->>'onHand')::bigint, (line->>'stockRevision')::bigint,
+            format('stock.%s.onHand', n));
+    END LOOP;
+    after := souqak.product_options_view(target_id);
+    IF after <> before THEN
+        PERFORM souqak.add_catalog_line('product', target_id, 'stock', (after->>'revision')::bigint, before, after);
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'product', after);
+EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+    GET STACKED DIAGNOSTICS answer = PG_EXCEPTION_DETAIL;
+    RETURN answer::jsonb;
+END
+$$;
+
+CREATE FUNCTION souqak.read_product_options(target_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+BEGIN
+    IF NOT souqak.allowed(store, 'vendor.catalog.read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    PERFORM 1 FROM souqak.products p WHERE p.id = target_id AND p.merchant_id = store;
+    IF NOT FOUND THEN RETURN jsonb_build_object('outcome', 'missing'); END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'product', souqak.product_options_view(target_id),
+        'history', souqak.catalog_lines('product', target_id));
+END
+$$;
+
+-- ---------------------------------------------------------------- Who may call what
+
+DO $$
+DECLARE
+    made regprocedure;
+BEGIN
+    -- tests/product-options.mjs fails when a function of this file is missing here.
+    FOR made IN
+        SELECT p.oid::regprocedure FROM pg_catalog.pg_proc p
+        WHERE p.pronamespace = 'souqak'::regnamespace AND p.proname = ANY(ARRAY[
+            'plain_text', 'may_change_options', 'lock_terms', 'refuse_change', 'refuse_field', 'repeated_line',
+            'slug_of', 'view_changes', 'add_catalog_line', 'catalog_lines', 'category_path', 'category_branch',
+            'term_view', 'term_uses', 'value_uses', 'delete_values', 'save_values', 'check_parent', 'change_term',
+            'read_term', 'list_terms', 'has_options', 'combination_label', 'sale_line', 'move_option_stock',
+            'require_option_on_hold', 'keep_stock_setting', 'keep_catalog_facts', 'product_options_view',
+            'open_product_details', 'close_product_details', 'count_option_stock', 'save_product_options',
+            'set_option_stock', 'read_product_options'])
+    LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', made);
+    END LOOP;
+END
+$$;
+GRANT EXECUTE ON FUNCTION souqak.change_term(text,bigint,text,jsonb), souqak.read_term(text), souqak.list_terms(jsonb),
+    souqak.save_product_options(text,bigint,jsonb), souqak.set_option_stock(text,jsonb),
+    souqak.read_product_options(text) TO sq_member;
+
+COMMIT;
