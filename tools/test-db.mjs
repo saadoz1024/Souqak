@@ -3,7 +3,7 @@
 //   node tools/test-db.mjs [migrations] [embedded] [native] [--shard=1/2] [--list]
 //
 // Test files are found by rule, so a new one needs no line added here:
-//   embedded  tests/*.mjs that uses PGlite, the in-process PostgreSQL
+//   embedded  tests/*.mjs that uses PGlite, the in-process PostgreSQL, itself or through tests/fixtures
 //   native    tests/*-native.mjs, or tests/*.mjs that runs initdb itself
 //             (both need PostgreSQL 17 and SOUQAK_PG_BIN)
 // Any other tests/*.mjs file fails the run until it is listed in leftOut with a reason.
@@ -66,6 +66,12 @@ function fail(message) {
   process.exitCode = 1;
 }
 
+const usesPglite = source => /@electric-sql\/pglite/.test(source);
+
+function fixturesOf(source) {
+  return [...source.matchAll(/from "\.\/(fixtures\/[^"]+)"/g)].map(([, file]) => readFileSync(join("tests", file), "utf8"));
+}
+
 function discover() {
   const found = { embedded: [], native: [] };
   const names = readdirSync("tests").filter(name => name.endsWith(".mjs") && !name.endsWith(".test.mjs"));
@@ -73,8 +79,9 @@ function discover() {
     if (Object.hasOwn(leftOut, name)) continue;
     const source = readFileSync(join("tests", name), "utf8");
     if (name.endsWith("-native.mjs")) found.native.push(`tests/${name}`);
-    else if (/@electric-sql\/pglite/.test(source)) found.embedded.push(`tests/${name}`);
+    else if (usesPglite(source)) found.embedded.push(`tests/${name}`);
     else if (/\binitdb\b/.test(source)) found.native.push(`tests/${name}`);
+    else if (fixturesOf(source).some(usesPglite)) found.embedded.push(`tests/${name}`);
     else fail(`tests/${name} belongs to no database part. Make it use PGlite or PostgreSQL, `
       + "or list it in leftOut in tools/test-db.mjs with the reason.");
   }
