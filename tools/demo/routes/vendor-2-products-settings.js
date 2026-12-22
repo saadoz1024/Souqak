@@ -459,12 +459,15 @@
       keep("off");
     },
   });
-  rule("V057", "main button", { text: both("إضافة مواصفة", "Add specification"), see: "#souqak-d-say",
+  rule("V057", "main button", { text: both("إضافة مواصفة", "Add specification"), see: ".souqak-d-spec",
     setup: [fill("main select[data-label=color]", "black")],
     run: () => {
       const select = $("main select[data-label=color]");
       if (!select.value) { say("اختر اللون أولًا.", "Choose a colour first."); select.focus(); return; }
-      say(`أُضيفت المواصفة: ${select.selectedOptions[0].textContent}`, `Specification added: ${select.selectedOptions[0].textContent}`);
+      const line = document.createElement("p");
+      line.className = "souqak-d-spec";
+      line.textContent = `${t("اللون", "Color")}: ${select.selectedOptions[0].textContent}`;
+      if (!$$(".souqak-d-spec").some((item) => item.textContent === line.textContent)) select.closest("section").append(line);
     },
   });
   onEnter("V057", () => {
