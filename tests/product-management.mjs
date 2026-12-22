@@ -13,29 +13,6 @@ const people = {
   reader: ["shop-a", ["vendor.catalog.read"]],
   other: ["shop-b", all],
 };
-// Stands in for piece 1's app connection migration while it is not in this tree.
-const appConnection = `
-  CREATE FUNCTION souqak.request_user() RETURNS text
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT i.user_id FROM souqak.identities i
-    WHERE CASE WHEN pg_has_role(session_user, 'sq_app', 'MEMBER')
-        AND NOT (SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user)
-      THEN i.user_id = current_setting('souqak.person_id', true)
-      ELSE i.principal = session_user END
-  $$;
-  REVOKE ALL ON FUNCTION souqak.request_user() FROM PUBLIC;
-  DO $do$
-  DECLARE gate regprocedure;
-  BEGIN
-    FOREACH gate IN ARRAY ARRAY['souqak.allowed(text,text)', 'inventory.authorized(text,text,text,text)',
-      'inventory.adjust_stock(text,text,text,text,text,jsonb)']::regprocedure[] LOOP
-      EXECUTE replace(replace(pg_get_functiondef(gate),
-        'i.principal = session_user', 'i.user_id = souqak.request_user()'),
-        'r.rolname = i.principal', 'r.rolname = session_user');
-    END LOOP;
-  END
-  $do$;`;
-
 const input = {
   nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup",
   priceMinor: 1200, currency: "SAR",
@@ -57,16 +34,12 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   const migrations = new URL("../db/migrations/", import.meta.url);
   const files = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
   for (const file of files) {
-    if (file.endsWith("-product-management.sql") && !files.some(name => name.endsWith("-app-connection.sql")))
-      await db.exec(appConnection);
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
   }
   await db.exec("RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true)");
   for (const [name, [store, permissions]] of Object.entries(people)) {
     // No database login of their own: the shared app login names them per statement.
-    await db.query("INSERT INTO souqak.identities (user_id) SELECT $1", [name]).catch(async () => {
-      await db.query("INSERT INTO souqak.identities VALUES ($1,$2)", [name, `unused_${name}`]);
-    });
+    await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     await db.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
   }
 
