@@ -240,6 +240,8 @@ main #attach-note { margin: 0 24px 4px; text-align: center; }
 main .at { display: grid; place-items: center; inline-size: 36px; block-size: 36px; }
 .at-plus .ic { box-sizing: content-box; padding: 4px; border-radius: 50%; color: #fff; background: linear-gradient(#b69bd0, #7444a4); }
 .compose input { flex: 1; min-inline-size: 0; align-self: stretch; margin-inline: 5px 12px; padding: 0 2px; border: 0; background: none; color: var(--ink); font: 16px/28px var(--font-field); }
+/* Typed text decides its own direction; the hint of the empty box keeps the page's. */
+.compose input:not(:placeholder-shown) { unicode-bidi: plaintext; }
 main .send { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: 50%; color: #fff; background: linear-gradient(#a684c5, #7444a4); }
 
 @media (max-width: 1240px) {

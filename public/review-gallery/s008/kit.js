@@ -184,7 +184,7 @@
   /* ---------- 3. chat ----------
      { crumbs?, title, sub, action?, people: [{ name, last, unread, fav, letter, tone }], thread: [{ mine, pic, items: [{ text, time }] , typing }], flip } */
   const face = (p, cls = "") => `<span class="face ${p.letter ? `letter tone-${p.letter.toLowerCase()}` : ""} ${cls}" aria-hidden="true">${p.letter || ""}</span>`;
-  const group = (m) => `<li class="msg ${m.mine ? "mine" : "theirs"}"><span class="face ${m.pic || ""}" aria-hidden="true"></span><div>${m.items.map((x) => (x.typing ? `<p class="bubble typing">${t(x.text)}</p>` : `<p class="bubble"><span class="sr">${t(m.mine ? ["أنت: ", "You: "] : ["الطرف الآخر: ", "Them: "])}</span>${t(x.text)}</p><time>${esc(x.time)}</time>`)).join("")}</div></li>`;
+  const group = (m) => `<li class="msg ${m.mine ? "mine" : "theirs"}"><span class="face ${m.pic || ""}" aria-hidden="true"></span><div>${m.items.map((x) => (x.typing ? `<p class="bubble typing">${t(x.text)}</p>` : `<p class="bubble"><span class="sr">${t(m.mine ? ["أنت: ", "You: "] : ["الطرف الآخر: ", "Them: "])}</span><bdi>${t(x.text)}</bdi></p><time>${esc(x.time)}</time>`)).join("")}</div></li>`;
   const chat = (o) => {
     const p = o.people[0];
     const tab = (key, text, n, i) => `<button type="button" class="tab" data-tab="${key}" aria-pressed="${i === 0}"><span>${t(text)}</span><span class="tab-n">(${n})</span></button>`;
