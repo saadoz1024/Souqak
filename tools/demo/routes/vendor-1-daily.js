@@ -6,7 +6,9 @@
   const enter = {};
   const add = (from, on, to, more = {}) => rules.push({ from, on, to, ...more });
 
-  /* A short plain message for something the person just did. */
+  /* A short plain message for something the person just did, in the page's own font. It leaves by itself.
+     The second file of this slice shows its messages with it too. */
+  let leaving = 0;
   const say = (demo, ar, en) => {
     let box = document.getElementById("demo-note");
     if (!box) {
@@ -15,12 +17,29 @@
       box.setAttribute("role", "status");
       Object.assign(box.style, {
         position: "fixed", insetInline: "16px", bottom: "72px", margin: "0 auto", maxWidth: "420px", zIndex: "1100", pointerEvents: "none",
-        padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center", font: "14px/1.5 system-ui",
+        padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center",
+        font: "inherit", fontSize: "14px", fontWeight: "400", lineHeight: "1.5",
       });
     }
     box.textContent = demo.t(ar, en);
-    (document.querySelector("dialog:modal") || document.body).append(box);
+    box.hidden = false;
+    const modals = document.querySelectorAll("dialog:modal");
+    (modals[modals.length - 1] || document.body).append(box);
+    clearTimeout(leaving);
+    leaving = setTimeout(() => { box.hidden = true; }, 5000);
   };
+  window.SouqakVendorSay = say;
+
+  /* The design shows the buttons of a panel in full. On a low screen they would scroll away with the text above them. */
+  const keepFoot = (foot) => {
+    const scroller = foot.parentElement;
+    const room = [foot, scroller].reduce((sum, element) => sum + parseFloat(getComputedStyle(element).paddingBottom), 0);
+    scroller.style.paddingBottom = "0";
+    Object.assign(foot.style, { position: "sticky", bottom: "0", zIndex: "1", paddingBottom: `${room}px`, background: "#fff" });
+  };
+  /* These pages lead Tab round by themselves and leave buttons out. The open dialog keeps it inside without them. */
+  const freeTab = () => addEventListener("keydown", (event) => { if (event.key === "Tab") event.stopImmediatePropagation(); }, true);
+  const phone = matchMedia("(max-width: 699px)").matches;
 
   /* V053 is one page for both languages, so its language goes in the address. */
   const address = (demo, frame, lang = demo.lang) => demo.address(frame, lang) + (frame === "V053" ? `&lang=${lang}` : "");
@@ -80,7 +99,7 @@
   side(words("Enquiries", "الاستعلام"), "V036");
   side(words("Buy from other stores", "From other stores", "Other stores", "شراء من متاجر اخرى", "شراء من متاجر أخرى", "مولد من متاجر أخرى"), "W001");
   side(words("Store settings", "Store details", "إعدادات المتجر", "بيانات المتجر"), "V048");
-  side(words("Plans and payment", "Plans and billing", "Payment", "الباقات والدفع", "الدفع"), "V049");
+  side(words("Plans and payment", "Plans and billing", "Packages and payment", "Payment", "الباقات والدفع", "الدفع"), "V049");
   side(words("Investment profile", "الملف الاستثماري"), "V052");
   side(words("Store verification", "توثيق المتجر"), "V050");
   side(words("Shipping", "Shipping companies", "Manage shipping companies", "الشحن", "إدارة شركات الشحن"), "V037");
@@ -95,9 +114,9 @@
   add("V021", "header .store .search", "W031");
   add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"), { widths: [700, 9999] });
 
-  /* The logo goes to the home page. */
-  add("*Vendor", ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong",
-    "W001", { when: inPlace, not: covered });
+  /* The site's logo goes to the home page. A logo or face inside a page or a panel belongs to a store, a person or a bank card. */
+  const logos = ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, p.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong";
+  add("*Vendor", `:is(${logos}):not(main *, dialog *)`, "W001", { when: inPlace, not: covered });
 
   /* ---------- V001-V009 new store ---------- */
 
@@ -111,9 +130,19 @@
     if (i >= 5) add(steps[i], `a[href*='frame=v00${i}&']`, steps[i - 1]);
   }
   add("V001", "a[href*='frame=v002']", "V002");
+  /* For walk.mjs: the round mark moves to the chosen card. */
+  add("V002", ".kind:nth-child(3)", undefined, { native: true, see: ".kind:nth-child(3) .dot:checked" });
   /* "Back to home" of a new store is the store's own home: the management centre. */
   add("V009", "a.button.primary", "V017", { run: (el, demo) => demo.save({ store: true, signedIn: true }) });
   enter.V009 = (demo) => demo.save({ store: true });
+  /* The design types 9, 4, 0 from the right. English reads the other way, so there the same digits start in the first box. */
+  enter.V004 = (demo) => {
+    if (demo.lang !== "en") return;
+    document.querySelectorAll(".code .digit").forEach((box, i) => {
+      box.querySelector("input").value = "940"[i] ?? "";
+      box.classList.toggle("waiting", i === 3);
+    });
+  };
 
   /* ---------- V017 workspace chooser ---------- */
 
@@ -145,7 +174,6 @@
   /* The cancelled order first, so that walk.mjs sees the status arrive in the drawer. */
   add(dashboards, "button.mini:not(.kebab)", "V012", { ...carryOrder, text: /1940/, see: "dialog.drawer[open] .dr-tag.s-off" });
   add(dashboards, "button.mini:not(.kebab)", "V012", carryOrder);
-  add("V053", "#demo-back", "V010");
 
   /* ---------- Orders and customers: list, drawer, dialog ---------- */
 
@@ -269,40 +297,79 @@
     if (chosen.price) drawer.querySelector(".sums .save")?.setAttribute("hidden", "");
     paintChip(demo, drawer.querySelector(".dr-tag"), demo.read().orderStatus?.[chosen.no] ?? chosen.status);
   };
+  enter.V053 = (demo) => {
+    /* The design has "View all" at the end of the card's first line. */
+    document.querySelector(".latest .all").style.marginInlineStart = "auto";
+    orderPage(demo);
+  };
   enter.V010 = (demo) => {
     demo.save({ vendorOrder: null });
-    orderPage(demo);
+    enter.V053(demo);
   };
   enter.V016 = orderPage;
-  enter.V053 = orderPage;
+  const orderList = (demo) => {
+    closing(demo, "V011", "V012");
+    orderPage(demo);
+    keepFoot(document.querySelector("dialog.drawer .dr-foot"));
+    /* The whole hint does not fit on a phone. */
+    if (phone && demo.lang === "en") document.getElementById("q").placeholder = "Order or customer...";
+  };
   enter.V011 = (demo) => {
     demo.save({ vendorOrder: null });
-    closing(demo, "V011", "V012");
-    orderPage(demo);
+    orderList(demo);
   };
   enter.V012 = (demo) => {
-    closing(demo, "V011", "V012");
     chosenOrder(demo);
-    orderPage(demo);
+    orderList(demo);
   };
 
-  add("V013", "main [data-open]", "V014", { after: true, run: opened("V014") });
+  /* The page draws the same figures for everybody: here they are those of the chosen row. */
+  const fillCustomer = (at) => {
+    const drawer = document.querySelector("dialog.drawer");
+    const row = document.querySelector(`main tr[data-i="${at}"]`);
+    if (!drawer || !row) return;
+    const [, orders, spent, last] = [...row.cells].map((cell) => cell.textContent.trim());
+    [last, orders, spent].forEach((text, i) => { drawer.querySelectorAll(".profile dd")[i].textContent = text; });
+    const title = drawer.querySelector(".sales").previousElementSibling;
+    title.textContent = title.textContent.replace(/\d+/, orders);
+    /* Three of the orders, the newest on the day of the last one. Together they stay within the total. */
+    const part = spent.replace(/\d+/, (sum) => Math.floor(sum / 3));
+    for (const sale of drawer.querySelectorAll(".sales li")) {
+      sale.querySelector(".price").textContent = part;
+      sale.querySelector(".ref > span").textContent = last;
+    }
+  };
+  const openCustomer = {
+    after: true,
+    run: (el, demo) => {
+      fillCustomer(el.dataset.open);
+      return opened("V014")(el, demo);
+    },
+  };
+  /* For walk.mjs: this customer has 78 orders, the design's drawer says 220. */
+  add("V013", 'main [data-open="5"]', "V014", { ...openCustomer, see: "dialog.drawer[open] .profile dd:text-is('78')" });
+  add("V013", "main [data-open]", "V014", openCustomer);
   add(["V013", "V014"], "main button.mini:not([data-open]):not(.kebab)", "V036", { when: inPlace, text: /^(Message|مراسلة)/ });
   add("V014", "dialog.drawer .x", "V013", { native: true });
   add("V014", "dialog.drawer .all-orders", "V011");
   add("V014", "dialog.drawer .act.primary", "V036");
   add("V014", "dialog.drawer .act.block", "V015",
     { run: () => { window.SouqakVendorBlockName(document.querySelector("dialog.drawer .dr-name").textContent); } });
-  enter.V013 = (demo) => {
+  const customerList = (demo) => {
     closing(demo, "V013", "V014");
     customerPage(demo);
+    keepFoot(document.querySelector("dialog.drawer .dr-foot"));
+  };
+  enter.V013 = (demo) => {
+    customerList(demo);
     if (!demo.read().blocked) return;
     say(demo, "حُظر العميل في العرض التجريبي فقط.", "Customer blocked in the demo only.");
     demo.save({ blocked: false });
   };
   enter.V014 = (demo) => {
-    closing(demo, "V013", "V014");
-    customerPage(demo);
+    customerList(demo);
+    /* Opened by itself, the drawer shows the third row. */
+    fillCustomer(2);
   };
 
   /* The page opens its own question. */
@@ -316,6 +383,12 @@
     },
   });
   enter.V015 = (demo) => {
+    const dialog = document.getElementById("confirm");
+    const block = dialog.querySelector(".choices button:not(#cancel)");
+    /* The page paints this button red only while it is disabled. */
+    Object.assign(block.style, { background: "var(--danger-bg)", color: "var(--danger-ink)", cursor: "pointer" });
+    freeTab();
+    dialog.addEventListener("cancel", () => demo.go("V014"));
     const reason = document.getElementById("unavailable");
     if (reason) reason.textContent = demo.t("بيانات تجريبية. لن يُحظر أحد فعلياً.", "Sample data. Nobody is really blocked.");
   };
@@ -340,20 +413,99 @@
       demo.save({ withdrawn: true });
     },
   });
+  /* The wallet counts as the other dashboard screens do: nothing in the basket, no news, eight orders. */
+  enter.V018 = () => {
+    for (const count of document.querySelectorAll("header .count")) {
+      count.textContent = "0";
+      const button = count.closest("[aria-label]");
+      button?.setAttribute("aria-label", button.getAttribute("aria-label").replace(/\d+/, "0"));
+    }
+    document.querySelectorAll(".sidebar .badge-count").forEach((count) => { count.textContent = "8"; });
+  };
   enter.V019 = (demo) => {
-    document.querySelector("dialog[aria-labelledby='panel-title']")?.addEventListener("close", () => {
+    enter.V018();
+    freeTab();
+    const dialog = document.querySelector("dialog[aria-labelledby='panel-title']");
+    dialog.addEventListener("close", () => {
       if (demo.frame === "V019") demo.go("V018");
     });
+    keepFoot(dialog.querySelector(".panel-foot"));
+    /* The page puts the focus on the close button, which then looks chosen. */
+    dialog.tabIndex = -1;
+    dialog.style.outline = "none";
+    dialog.focus({ preventScroll: true });
     const reason = document.getElementById("panel-unavailable");
     if (reason) reason.textContent = demo.t("بيانات تجريبية. لا يتم تحويل أي مبلغ.", "Sample data. No money is moved.");
   };
   enter.V020 = (demo) => {
+    enter.V018();
     if (demo.read().withdrawn) say(demo, "سُجّل طلب السحب في العرض التجريبي. لم يُحوَّل أي مبلغ.", "Withdrawal request recorded in the demo. No money was moved.");
     demo.save({ withdrawn: false });
   };
 
   /* ---------- V030-V032 suppliers, V036 chats ---------- */
 
+  /* V031, V032 and V036 are drawn for the first supplier of V030, and V030 holds one language at a time. So the others are kept
+     here in both, in the order of its cards: name, place, products, rating, orders. */
+  const SUPPLIERS = [
+    null,
+    ["سوق .كوم", "Souq.com", "مصر", "Egypt", 210, 4.5, 789],
+    ["الأسواق الحرة", "Duty free", "الأردن", "Jordan", 210, 4.2, 963],
+    ["موقع نون", "Noon", "الإمارات", "United Arab Emirates", 567, 4.4, 654],
+    ["أمازون", "Amazon", "الإمارات", "United Arab Emirates", 872, 4.9, 456],
+    ["متجر 6th Street", "6th Street", "عمان", "Oman", 50, 4.1, 147],
+    ["هارفي نيكولز", "Harvey Nichols", "الكويت", "Kuwait", 143, 4.6, 321],
+    ["مكتبة جرير", "Jarir Bookstore", "السعودية", "Saudi Arabia", 320, 4.7, 123],
+    ["موقع سنتر بوينت", "Centrepoint", "السعودية", "Saudi Arabia", 430, 4.3, 852],
+  ];
+  /* Before a person sorts the cards. */
+  enter.V030 = () => document.querySelectorAll("main .cards > .card").forEach((card, at) => { card.dataset.demoSupplier = at; });
+  const openSupplier = {
+    run: (el, demo) => {
+      const card = el.closest(".card");
+      demo.save({ supplier: { at: Number(card.dataset.demoSupplier), cover: card.querySelector(".cover")?.dataset.artKey } });
+    },
+  };
+  const third = ".hero[data-demo-supplier='2']";
+  add("V030", ".card[data-demo-supplier='2'] a[href*='v031']", "V031", { ...openSupplier, see: third });
+  add("V030", ".card a[href*='v031']", "V031", openSupplier);
+  /* The button at the top asks no supplier in particular: the design's own one is shown. */
+  add("V030", ".head a[href*='v032']", "V032", { run: (el, demo) => demo.save({ supplier: null }) });
+  enter.V036 = (demo) => {
+    /* On a phone the list of chats scrolls: it ends on a whole row, the fourth. */
+    if (matchMedia("(max-width: 899px)").matches) document.querySelector(".plist").style.maxBlockSize = "308px";
+    enter.V031(demo);
+  };
+  enter.V031 = enter.V032 = (demo) => {
+    const { at, cover } = demo.read().supplier ?? {};
+    if (!SUPPLIERS[at]) return;
+    const [ar, en, placeAr, placeEn, products, rating, orders] = SUPPLIERS[at];
+    const name = demo.t(ar, en);
+    const crumb = document.querySelector("nav.crumbs li:nth-child(3) > *");
+    if (crumb) crumb.textContent = name;
+    /* The chat names the supplier only in its breadcrumb. */
+    const hero = document.querySelector("main .hero");
+    if (!hero) return;
+    hero.dataset.demoSupplier = at;
+    /* The words stand beside a picture that stays. */
+    const write = (selector, text) => { [...hero.querySelector(selector).childNodes].find((node) => node.nodeType === 3 && node.textContent.trim()).textContent = text; };
+    write("#hero-name", name);
+    write(".place", demo.t(placeAr, placeEn));
+    hero.querySelectorAll(".facts bdi").forEach((figure, i) => { figure.textContent = [products, rating, orders][i]; });
+    hero.querySelector(".heart").setAttribute("aria-label", demo.t(`إضافة إلى المفضلة: ${ar}`, `Add to favourites: ${en}`));
+    /* The same photo as on the card. art.js takes the first entry that fits a box. */
+    if (cover) window.SOUQAK_ART.frames[demo.frame].unshift({ on: ".hero > .hero-pic", art: cover, fit: "cover", keep: true });
+    /* The figures below the name of V031 agree with it. */
+    const figures = document.querySelectorAll("main .kpis bdi");
+    if (figures.length) [figures[1].textContent, figures[2].textContent] = [products, orders];
+    const count = document.querySelector("main .tools .count");
+    if (count) count.textContent = demo.t(`${products} منتج`, `${products} products`);
+  };
+  /* For walk.mjs: the chosen supplier stays the same one between the pages' own links. */
+  const sameSupplier = { native: true, setup: [(demo) => demo.save({ supplier: { at: 2 } })], see: third };
+  add("V031", ".hero a[href*='v032']", "V032", sameSupplier);
+  add("V032", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
+  add("V036", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
   add(["V031", "V032"], "a[href*='v036']", "V036");
   add("V032", "button.btn.main", "V036");
   add("V032", "button.btn.grey", undefined, {
@@ -418,7 +570,7 @@
     button.textContent = demo.t("القائمة", "Menu");
     Object.assign(button.style, {
       position: "fixed", insetInlineEnd: "16px", bottom: "16px", zIndex: "1001", minHeight: "44px", padding: "0 20px",
-      border: "0", borderRadius: "22px", background: "#4b2a76", color: "#fff", font: "600 14px system-ui", cursor: "pointer",
+      border: "0", borderRadius: "22px", background: "#4b2a76", color: "#fff", font: "inherit", fontSize: "14px", fontWeight: "600", cursor: "pointer",
     });
     button.addEventListener("click", () => {
       const openNow = button.getAttribute("aria-expanded") !== "true";
@@ -444,15 +596,10 @@
     if (demo.frame === "V053") {
       const own = document.getElementById("language");
       if (demo.lang === "en" && document.documentElement.lang !== "en") own?.click();
-      const back = document.createElement("button");
-      back.type = "button";
-      back.id = "demo-back";
-      back.textContent = demo.t("العودة إلى النظرة العامة", "Back to the overview");
-      Object.assign(back.style, { minHeight: "44px", padding: "8px 16px", cursor: "pointer" });
-      document.querySelector("header")?.append(back);
     }
-    /* Room under the last menu line, so that the Demo guide button does not lie on it. */
-    document.body.style.paddingBottom = "72px";
+    /* Room under the last menu line, so that the Demo guide button does not lie on it. The white menu itself still ends with the page. */
+    const foot = [...document.querySelectorAll(".vf-side, .sidebar")].find((menu) => menu.getClientRects().length > 0) ?? document.body;
+    foot.style.paddingBottom = `${parseFloat(getComputedStyle(foot).paddingBottom) + 72}px`;
     const buttons = [...document.querySelectorAll("header button")].filter((button) => languageWords.test(demo.label(button)));
     for (const button of buttons) {
       button.disabled = false;

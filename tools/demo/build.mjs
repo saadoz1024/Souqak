@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chrome } from "./chrome.mjs";
+import { chrome, chromeFiles } from "./chrome.mjs";
+import { withoutTags } from "./notes.mjs";
 import { words } from "./words.mjs";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -16,6 +17,9 @@ const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8")
 const base = "/demo-app/";
 const artFolder = process.argv[3] ?? process.env.DEMO_ART;
 if (artFolder && !existsSync(artFolder)) throw Error(`The art folder is missing: ${artFolder}`);
+// Windows writes the drive letter in either case.
+const plain = (folder) => `${resolve(folder)}/`.replaceAll("\\", "/").toLowerCase();
+if (artFolder && plain(artFolder).startsWith(plain(join(here, "../..")))) throw Error("The art folder must be outside the repository");
 
 // Frames whose gallery address does not name them.
 const special = {
@@ -128,7 +132,7 @@ for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true }
   const before = readFileSync(source, "utf8").replaceAll("\r\n", "\n");
   const place = name.replaceAll(sep, "/");
   const page = item.name.endsWith(".html") ? chrome(before, place, gallery) : before;
-  let text = item.name.endsWith(".css") ? page : words(page, place);
+  let text = item.name.endsWith(".css") ? page : withoutTags(words(page, place));
   text = text.replaceAll("/review-gallery/", base);
   if (item.name.endsWith(".html")) {
     for (const tag of ["script", "style"]) {
@@ -168,7 +172,7 @@ writeFileSync(
   [
     `window.SOUQAK_DEMO_FRAMES = ${JSON.stringify(frames)};`,
     readFileSync(join(here, "flow.js"), "utf8"),
-    ...routes.map((name) => words(readFileSync(join(here, "routes", name), "utf8"), `routes/${name}`)),
+    ...routes.map((name) => withoutTags(words(readFileSync(join(here, "routes", name), "utf8"), `routes/${name}`))),
     "window.SouqakDemo.start();",
     `window.SOUQAK_ART = ${JSON.stringify({ base, files: artFiles, frames: artFrames })};`,
     readFileSync(join(here, "art.js"), "utf8"),
@@ -176,6 +180,7 @@ writeFileSync(
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
+for (const [name, text] of Object.entries(chromeFiles(gallery))) writeFileSync(join(out, "_flow", name), text);
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
 /* The start pages list every screen, by area, from the manifest. */
 const escape = (text) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
