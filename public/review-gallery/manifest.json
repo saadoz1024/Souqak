@@ -1710,7 +1710,7 @@
       "area": "Vendor",
       "title": "Product shipping",
       "titleAr": "شحن المنتج",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2032,7 +2032,7 @@
       "area": "Website",
       "title": "Sign in, password recovery and registration",
       "titleAr": "تسجيل الدخول واستعادة كلمة المرور والتسجيل",
-      "pr": 0,
+      "pr": 168,
       "commit": "fe4d55c893dd55e2e56526d2017ed41d31a56103",
       "pages": [
         {
@@ -2267,7 +2267,7 @@
       "area": "Website",
       "title": "Product specifications",
       "titleAr": "مواصفات المنتج",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2431,7 +2431,7 @@
       "area": "Website",
       "title": "Populated basket",
       "titleAr": "السلة وفيها منتجات",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2452,7 +2452,7 @@
       "area": "Website",
       "title": "Empty basket",
       "titleAr": "السلة الفارغة",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2495,7 +2495,7 @@
       "area": "Website",
       "title": "Checkout shipping and add address",
       "titleAr": "الشحن وإضافة عنوان",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2517,7 +2517,7 @@
       "area": "Website",
       "title": "Checkout payment and promo applied",
       "titleAr": "الدفع ورمز الخصم",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2704,7 +2704,7 @@
       "area": "Website",
       "title": "Customer payment methods",
       "titleAr": "طرق الدفع للعميل",
-      "pr": 0,
+      "pr": 168,
       "commit": "652306d7f3af0296a1ea1e14adf0c83678f5f3ef",
       "pages": [
         {
@@ -2762,7 +2762,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "abf88d1947267f26b64f426823e1090341d82c788e8aaa00aca723763154ed54",
+    "en.html": "dd76f980c84fc2fd72b6da101d0eed3741e9e4bca509eb798ab10e8046a926a8",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2779,7 +2779,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "b90af8302a970f8d8d7520d1694ba45e97b75e04181704596d01d04043c876fe",
+    "index.html": "5c1951fd0062a6231c3126f8d598b6ec6f3b2e542426db31812be1d8e4dd993c",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
