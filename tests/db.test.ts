@@ -221,7 +221,7 @@ test("the connection is encrypted unless the address says otherwise, and carries
   assert.equal(first[0].toString("hex"), "0000000804d2162f");
   const settings = first[1].subarray(8).toString().split("\0");
   for (const [name, value] of [["statement_timeout", "5000"], ["lock_timeout", "3000"],
-    ["idle_in_transaction_session_timeout", "10000"], ["options", "-c search_path=pg_catalog,pg_temp"]])
+    ["idle_in_transaction_session_timeout", "10000"], ["options", "-c search_path=pg_catalog,pg_temp -c jit=off"]])
     assert.equal(settings[settings.indexOf(name) + 1], value, name);
 });
 
