@@ -120,7 +120,9 @@ body {
 
 /* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
    a transparent edge would show in high contrast and make the line 2px. */
+/* The gap keeps the search box off the logo and the buttons where the row is full. */
 .vf-bar {
+  gap: 24px;
   block-size: 100px;
   padding-block-start: 1px;
   border-block-start: 0;
