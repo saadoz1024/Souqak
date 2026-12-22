@@ -195,7 +195,7 @@
   };
   const chatReady = (o) => {
     const list = $(".thread");
-    let tab = "all", first = list.innerHTML;
+    let tab = "all";
     const apply = () => {
       const q = $(".people [data-search]").value.trim().toLowerCase();
       let n = 0;
@@ -209,16 +209,23 @@
     $(".people [data-search]").addEventListener("input", apply);
     for (const b of $$(".tab")) b.addEventListener("click", () => { tab = b.dataset.tab; $$(".tab").forEach((x) => x.setAttribute("aria-pressed", x === b)); apply(); });
     let now = 0;
+    const threads = [], drafts = []; // one per person, kept until reload
     for (const b of $$(".person")) b.addEventListener("click", () => {
       const i = +b.dataset.person, p = o.people[i];
-      if (now === 0) first = list.innerHTML;
-      now = i;
       $$(".person").forEach((x) => x.setAttribute("aria-current", x === b));
       $(".unread", b)?.remove();
       b.parentElement.dataset.unread = "";
       $("#talk-name").textContent = raw(p.name);
       $(".talk header .face").outerHTML = face(p, "online");
-      list.innerHTML = i === 0 ? first : group({ items: [{ text: p.last, time: "10:30" }] });
+      if (i !== now) {
+        const f = $("#compose");
+        threads[now] = [...list.childNodes];
+        drafts[now] = f.value;
+        if (threads[i]) list.replaceChildren(...threads[i]);
+        else list.innerHTML = group({ items: [{ text: p.last, time: "10:30" }] });
+        f.value = drafts[i] || "";
+        now = i;
+      }
       if (innerWidth < 1100) $("#talk-name").focus();
     });
     $(".compose").addEventListener("submit", (e) => {
