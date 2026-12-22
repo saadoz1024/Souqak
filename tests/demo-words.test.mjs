@@ -47,7 +47,7 @@ test("no sample name is left in a page, a page script or a rule", () => {
   for (const [name, text] of built) {
     // The manifest's frame names on the first line of flow.js do not come from this list.
     // A new order keeps its inner number, because tools/demo/art finds its picture by it; the page shows another one.
-    const own = (name === "_flow/flow.js" ? text.slice(text.indexOf("\n")) : text).replace("`DEMO-${201 + orders.length}`", "");
+    const own = (name === "_flow/flow.js" ? text.slice(text.indexOf("\n")) : text).replace("`DEMO-${201 + orders.length}`", "").replace('makeOrder("DEMO-200"', "");
     for (const pattern of patterns) for (const [found] of own.matchAll(pattern)) left.push(`${name}: ${found}`);
     for (const old of Object.keys(wordsOf(name))) if (own.includes(old)) left.push(`${name}: ${old}`);
   }

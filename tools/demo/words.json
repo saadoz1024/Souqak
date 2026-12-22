@@ -667,7 +667,7 @@
         "202-555-0112": "+966 5•• ••• 915",
         "` ${order.id}`": "` ${order.id.replace(\"DEMO-\", \"ORD-22122026SA\")}`",
         "\"Order ID: #\")}${order.id}`": "\"Order ID: #\")}${order.id.replace(\"DEMO-\", \"ORD-22122026SA\")}`",
-        "{ number: lastOrder().id, state": "{ number: lastOrder().id, code: lastOrder().id.replace(\"DEMO-\", \"ORD-22122026SA\"), state",
+        "order ? order.id : \"ORD-27102025HS\"": "order ? order.id.replace(\"DEMO-\", \"ORD-22122026SA\") : \"ORD-27102025HS\"",
         "طلب تجريبي جديد": "طلب جديد",
         "New sample order": "New order",
         "فرع سوقك التجريبي، حي المثال": "فرع سوقك، حي العليا",
@@ -678,8 +678,7 @@
         "Edit a sample card": "Edit card",
         "إضافة بطاقة تجريبية": "إضافة بطاقة",
         "Add a sample card": "Add a card",
-        "حامل تجريبي": "سارة الأنصاري",
-        "Sample cardholder": "Sara Alansari",
+        "\"حامل تجريبي\", \"Sample cardholder\"": "\"سارة الأنصاري\", \"Sara Alansari\"",
         "`بطاقة تجريبية ${number}`": "`بطاقة ائتمان ${number}`",
         "`Sample card ${number}`": "`Credit card ${number}`"
       }
