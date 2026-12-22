@@ -198,6 +198,27 @@
   block-size: 16px;
 }
 
+/* Small laptops: the request columns share the width by what they hold, so a status mark stays in its cell. */
+@media (min-width: 900px) and (max-width: 1239px) {
+  .requests .k-table th,
+  .requests .k-table td {
+    padding-inline: 8px;
+  }
+
+  .requests .k-table th:first-child,
+  .requests .k-table td:first-child {
+    padding-inline-start: 16px;
+  }
+
+  .requests .k-table th:nth-child(1) { inline-size: 22%; }
+  .requests .k-table th:nth-child(2) { inline-size: 12%; }
+  .requests .k-table th:nth-child(3) { inline-size: 14%; }
+  .requests .k-table th:nth-child(4) { inline-size: 15%; }
+  .requests .k-table th:nth-child(5) { inline-size: 12%; }
+  .requests .k-table th:nth-child(6) { inline-size: 14%; }
+  .requests .k-table th:nth-child(7) { inline-size: 11%; }
+}
+
 @media (max-width: 899px) {
   .quick ul {
     grid-template-columns: repeat(2, minmax(0, 1fr));
