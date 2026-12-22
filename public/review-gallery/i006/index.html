@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-erhHFbZcUcXL9NLLi9rIQXK6D9yTxMvb2d6w5U1Z0dA='; script-src 'sha256-dvCN3tD53vW53O9B1AKgY3jbv15t5GHqkHf3goFGvDE='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-erhHFbZcUcXL9NLLi9rIQXK6D9yTxMvb2d6w5U1Z0dA='; script-src 'sha256-xX4C9vyYN2Oe6tqobEFURSmzRVblrjKsCdsOXKudYR8='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>معاينة: محادثات المستثمر</title>
@@ -747,7 +747,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest(".more");
 document.addEventListener("toggle", (e) => { const m = e.target; if (!m.matches?.(".pop") || e.newState !== "open") return; const b = document.querySelector(`[popovertarget="${m.id}"]`).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, root.dir === "rtl" ? b.left : b.right - w)) + "px"; m.style.top = (b.bottom + h + 12 > innerHeight ? b.top - h - 4 : b.bottom + 4) + "px"; m.querySelector("a,button").focus() }, true);
 
 
-const people = [...document.querySelectorAll(".person")], tabs = [...document.querySelectorAll("[role=tab]")], log = $("#log"), opening = [...log.children];
+const people = [...document.querySelectorAll(".person")], tabs = [...document.querySelectorAll("[role=tab]")], log = $("#log");
 let tab = "all";
 function filter() { const text = $("#find").value.trim().toLowerCase(); let n = 0; for (const p of people) { p.hidden = !((tab === "all" || tab in p.dataset) && $(".says", p).textContent.toLowerCase().includes(text)); n += !p.hidden } $("#none").hidden = n > 0 }
 function choose(b) { tab = b.dataset.tab; tabs.forEach((x) => { x.setAttribute("aria-selected", x === b); x.tabIndex = x === b ? 0 : -1 }); $("#people").setAttribute("aria-labelledby", b.id); filter() }
@@ -757,7 +757,10 @@ $("#find").addEventListener("input", filter);
 function turn(text, mine, time) { const t = document.createElement("div"); t.className = "turn" + (mine ? " me" : ""); const f = document.createElement("span"); f.className = "face ph"; f.setAttribute("aria-hidden", "true"); const w = document.createElement("div"), m = document.createElement("div"), p = document.createElement("p"), c = document.createElement("time"); m.className = "msg short"; p.dir = "auto"; p.textContent = text; c.textContent = time; m.append(p, c); w.append(m); t.append(f, w); return t }
 // Below 1241 px the conversation sits under the list, so a choice moves there.
 const stacked = matchMedia("(max-width:1240px)");
-people.forEach((p) => $("button", p).addEventListener("click", (e) => { const b = e.currentTarget; people.forEach((x) => $("button", x).removeAttribute("aria-current")); b.setAttribute("aria-current", "true"); $("#who").textContent = $("b", b).textContent; log.replaceChildren(...(b.dataset.n === "0" ? opening : [turn($(".says span", b).textContent, false, "10:30")])); if (stacked.matches) { $("#who").focus({ preventScroll: true }); $(".talk").scrollIntoView({ block: "start" }) } }));
+// Each person keeps their own messages, unsent draft and place in the conversation until the page is reloaded.
+const kept = {}; let now = "0";
+function show(b) { const n = b.dataset.n, box = $("#write"); if (n === now) return; kept[now] = { turns: [...log.children], draft: box.value, top: log.scrollTop }; now = n; const k = kept[n] || { turns: [turn($(".says span", b).textContent, false, "10:30")], draft: "", top: 0 }; log.replaceChildren(...k.turns); box.value = k.draft; log.scrollTop = k.top }
+people.forEach((p) => $("button", p).addEventListener("click", (e) => { const b = e.currentTarget; people.forEach((x) => $("button", x).removeAttribute("aria-current")); b.setAttribute("aria-current", "true"); $("#who").textContent = $("b", b).textContent; show(b); if (stacked.matches) { $("#who").focus({ preventScroll: true }); $(".talk").scrollIntoView({ block: "start" }) } }));
 $("#form").addEventListener("submit", (e) => { e.preventDefault(); const box = $("#write"), text = box.value.trim(); if (!text) return box.focus(); const mine = turn(text, true, "10:34"), wait = $(".typing", log); if (wait) wait.before(mine); else log.append(mine); box.value = ""; log.scrollTop = log.scrollHeight });
 
 </script>
