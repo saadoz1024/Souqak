@@ -56,6 +56,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 [174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
 [176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged: it runs the base on the real PostgreSQL. Branch `backend/two-at-once`, worktree `backend-pr174`. Close it when the result is written down.
+[177](https://github.com/saadoz1024/Souqak/pull/177) is piece 3's second part, `backend/native-suites-on-github` `124536e4`, read by me, no objection. A draft until its checks are green (first native run). Green: mark it ready, ask the Head for the merge, and say that the checks are not required and that `all-checks` needs Saad's yes. Red: piece 3 corrects. After the merge join main into the base: only `tools/test-db.mjs` conflicts, take piece 3's version.
+Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Settle it before the first release of the new migrations.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
 ## What the readers found
@@ -86,7 +88,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 |---|---|---|---|---|
 | 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | All groups complete and joined (`98b141a2`). Nothing |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `5f02f4fd`, joined | waits for Saad's answer | All findings settled. Then the question below, mailbox, register, recovery, change of email |
-| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
+| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `124536e4`, pull request 177 | Corrects what fails on GitHub |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | `03da7680`, joined. Complete | Its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
@@ -163,7 +165,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
 2. **Draft pull request 176** (`backend/two-at-once` `0c64681e`, same files as `738e205a`): the native suites, now with `tests/people-lists-native.mjs`, run on GitHub since about 03:00. Green: call `unwatch_pull_request`, close 176, write it down. Red: tell piece 9.
 3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
-4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 works for main, not for the base: when it is ready, ask the Head for the merge.
+4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 is ready, see pull request 177.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
 6. Piece 13 started at 02:52 with part 2 (Sonnet 5.6 Medium). No place is free. Next in the order: 6.
 8. The next place after the release follows the order above.
