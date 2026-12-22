@@ -1,0 +1,227 @@
+/* Base and header of every shop page, taken over from the approved W031. */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../../node_modules/@fontsource-variable/readex-pro/files/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+}
+
+h3 { margin: 0; }
+button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+
+/* The real page: the logo picture, a real list of departments inside the approved box, and live links. */
+.logo { display: flex; align-items: center; background: none; }
+.logo img { max-width: 100%; max-height: 100%; }
+.category { position: relative; }
+.category select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.category:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.category span { overflow: hidden; max-width: 78px; text-overflow: ellipsis; white-space: nowrap; }
+.language { cursor: pointer; }
+.top-links a:hover { color: var(--ink); }
+@media (max-width: 760px) {
+  .top-links a { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+}

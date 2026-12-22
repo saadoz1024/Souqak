@@ -52,7 +52,7 @@ for (const lang of ["ar", "en"]) {
     async ({ page }) => {
       const q = ar ? "unmatched watch" : "ساعة غير متاحة";
       const url =
-        "/search?" +
+        "/?" +
         new URLSearchParams({
           q,
           category: "electronics",

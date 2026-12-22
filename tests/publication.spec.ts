@@ -91,7 +91,7 @@ for (const lang of ["ar", "en"] as const) {
       try {
         await check(false);
         const existing = await context.newPage();
-        await existing.goto("/search?q=cup");
+        await existing.goto("/?q=cup");
         await expect(existing.getByTestId("empty")).toBeVisible();
         await page.goto("/vendor");
         const review = page.getByRole("button", {
@@ -105,6 +105,9 @@ for (const lang of ["ar", "en"] as const) {
           .press("Enter");
         await page.locator('a[href="/search?q=cup"]').click();
         await expect(page.locator("html")).toHaveAttribute("lang", lang);
+        await expect(page.getByTestId("product-card")).toHaveCount(1);
+        await expect(page.getByTestId("product-card")).toContainText(name);
+        await page.goto("/?q=cup");
         await expect(page.locator("#item-cup")).toContainText(name);
         await expect(page.getByTestId("product-link")).toHaveCount(1);
         await expect(page.getByTestId("result-status")).toContainText("1");

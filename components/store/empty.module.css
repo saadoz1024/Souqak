@@ -1,0 +1,9 @@
+/* W032, taken over from the approved page. */
+.empty { display: flex; flex-direction: column; align-items: center; min-height: 864px; padding: 224px 16px 48px; text-align: center; }
+/* A transparent outline is invisible here and becomes a real edge in high contrast. */
+.circle { display: grid; place-items: center; position: relative; width: 176px; height: 176px; border-radius: 50%; outline: 1px solid transparent; background: #7444a429; }
+.empty h1 { margin-block-start: 28px; font-size: 26.7px; font-weight: 600; line-height: 42px; overflow-wrap: anywhere; }
+.empty > p { max-width: 260px; margin-block-start: 1px; color: #686e7d; font-size: 14px; line-height: 21px; }
+.empty > .homeButton { display: flex; align-items: center; min-height: 48px; margin-block-start: 22px; padding-inline: 23px; border: 1px solid transparent; border-radius: 12px; background: var(--surface); color: #1f242e; font-size: 16px; font-weight: 500; line-height: 24px; }
+.all { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-block-start: 10px; padding-inline: 12px; border-radius: 8px; color: var(--purple); font-size: 14px; font-weight: 500; line-height: 21px; }
+@media (max-width: 760px) { .empty { min-height: 0; padding-block-start: 72px; } }

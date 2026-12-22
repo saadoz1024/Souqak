@@ -3,7 +3,9 @@ import type { createCatalogReader } from "./server/catalog-connection.ts";
 import { priceRange } from "./filters.ts";
 import type { Entry } from "./catalog.ts";
 import { entries } from "./data.ts";
+import { readPublicSnapshot } from "./persistent-catalog.ts";
 import { queryCatalog } from "./public-catalog.ts";
+import { app } from "./server/request.ts";
 import { investorWatchlist } from "./demo-investor.ts";
 import {
   createDashboardFixture,
@@ -326,7 +328,10 @@ function databaseMode() {
 
 type Snapshot = ReturnType<typeof catalogSnapshot>;
 
+/** The public products: from the app's database when there is one, else the local or the sample list. */
 export async function publicSnapshot(input: RequestHeaders): Promise<Snapshot> {
+  const running = await app();
+  if (running) return { ...await readPublicSnapshot(sql => running.guest(sql)), expires: undefined };
   if (!databaseMode()) return catalogSnapshot(input);
   if (process.env.SOUQAK_LOCAL_CATALOG !== "local" || runtime.souqakGatedOrigin ||
       !trustedHost(input) || !runtime.souqakCatalogRead)
@@ -350,8 +355,8 @@ export async function publicPermalinkCatalog(
   return { origin, snapshot };
 }
 
-function catalogInput(request: Request) {
-  if (!trustedRequest(request) || request.method !== "GET") return denied();
+function catalogInput(request: Request, trusted = trustedRequest(request)) {
+  if (!trusted || request.method !== "GET") return denied();
   const params = new URL(request.url).searchParams;
   if (params.getAll("q").length > 1) return denied(400);
   if (priceRange(params).invalid)
@@ -376,8 +381,15 @@ export function catalog(request: Request) {
 }
 
 export async function catalogGet(request: Request) {
-  if (!databaseMode()) return catalog(request);
-  const params = catalogInput(request);
+  let running;
+  try {
+    running = await app();
+  } catch {
+    return denied(503);
+  }
+  if (!running && !databaseMode()) return catalog(request);
+  const params = catalogInput(request, running
+    ? request.headers.get("host") === new URL(running.origin).host : undefined);
   if (params instanceof Response) return params;
   try {
     return catalogResponse(await publicSnapshot(request.headers), params);

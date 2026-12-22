@@ -121,7 +121,7 @@ test("shared storefront header and protected shopper routes", async ({
   request,
 }) => {
   for (const route of [
-    "/search?q=iphone",
+    "/?q=iphone",
     "/?product=iphone",
     "/product/iphone",
   ]) {

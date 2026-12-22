@@ -149,7 +149,7 @@ for (const lang of ["ar", "en"]) {
     async ({ page }) => {
       const applied = "no-such-item";
       await page.goto(
-        "/search?q=" + applied + "&category=electronics&min=99.00&sort=rating",
+        "/?q=" + applied + "&category=electronics&min=99.00&sort=rating",
       );
       if (!ar) await page.getByTestId("language").click();
       const input = page.getByTestId("search"),

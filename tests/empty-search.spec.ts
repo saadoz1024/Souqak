@@ -7,7 +7,7 @@ for (const lang of ["ar", "en"]) {
     "Escape restores the applied empty search and focus " + lang,
     async ({ page }) => {
       const q = ar ? "unmatched" : "منتج تجريبي غير متاح";
-      const path = "/search?" + new URLSearchParams({ q, category: "fashion" });
+      const path = "/?" + new URLSearchParams({ q, category: "fashion" });
       await page.goto(path);
       if (!ar) await page.getByTestId("language").click();
       await page.getByTestId("edit-search").press("Enter");
@@ -29,7 +29,7 @@ for (const lang of ["ar", "en"]) {
     async ({ page }, info) => {
       const q = ar ? "ساعة آبل" : "Apple Watch";
       await page.goto(
-        "/search?" +
+        "/?" +
           new URLSearchParams({ q, category: "fashion", sort: "price-asc" }),
       );
       if (!ar) await page.getByTestId("language").click();
@@ -62,7 +62,7 @@ for (const lang of ["ar", "en"]) {
       await expect(page.locator("#item-watch")).toBeVisible();
       await expect(input).toHaveValue(q);
       const after = new URL(page.url());
-      expect(after.pathname).toBe("/search");
+      expect(after.pathname).toBe("/");
       expect(after.searchParams.get("q")).toBe(q);
       expect(after.searchParams.get("sort")).toBe("price-asc");
       expect(after.searchParams.has("category")).toBe(false);

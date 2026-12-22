@@ -13,7 +13,7 @@ for (const lang of ["ar", "en"]) {
       }
       await page.route("**/api/catalog?q=cup", route =>
         route.fulfill({ status: 503, json: {} }), { times: 1 });
-      await page.goto("/search?shop=1");
+      await page.goto("/?shop=1");
       await page.getByTestId("search").fill("cup");
       await page.getByTestId("search").press("Enter");
       await expect(page.locator("html")).toHaveAttribute("lang", lang);

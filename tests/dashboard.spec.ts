@@ -173,7 +173,7 @@ test("search retry retains the query and restores keyboard focus", async ({
     (route) => route.fulfill({ status: 503, json: {} }),
     { times: 1 },
   );
-  await page.goto("/search?shop=1");
+  await page.goto("/?shop=1");
   await page.getByTestId("search").fill("cup");
   await page.getByTestId("search").press("Enter");
   await page.getByTestId("retry").press("Enter");
@@ -190,7 +190,7 @@ test("browser-scoped publication cannot alter a second browser or its public sea
   const other = await browser.newContext({ baseURL });
   const tab = await other.newPage();
   for (const p of [page, tab]) {
-    await p.goto("/search?q=cup");
+    await p.goto("/?q=cup");
     await expect(p.getByTestId("empty")).toBeVisible();
   }
   await page.goto("/vendor");
@@ -213,7 +213,7 @@ test("browser-scoped publication cannot alter a second browser or its public sea
     );
   expect(await publish()).toBe(200);
   expect(await publish()).toBe(404);
-  await page.goto("/search?q=cup");
+  await page.goto("/?q=cup");
   await expect(page.locator("#item-cup")).toHaveCount(1);
   await expect(page.locator("main img")).toHaveJSProperty("complete", true);
   await page.getByTestId("language").click();

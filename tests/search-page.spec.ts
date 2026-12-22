@@ -1,0 +1,45 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+for (const lang of ["ar", "en"]) {
+  const ar = lang === "ar";
+  test("search page: filters, order, basket and empty page " + lang, async ({ page, context, baseURL }, info) => {
+    await context.addCookies([{ name: "souqak-lang", value: lang, url: baseURL! }]);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.goto("/search");
+    await expect(page.locator("html")).toHaveAttribute("dir", ar ? "rtl" : "ltr");
+    const cards = page.getByTestId("product-card");
+    const total = Number((await page.getByTestId("result-status").innerText()).match(/\d+/)![0]);
+    expect(await cards.count()).toBe(Math.min(18, total));
+    // Nothing may stand out of the page sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
+
+    if (info.project.name === "phone") await page.getByRole("button", { name: ar ? "الفلاتر" : "Filters", exact: true }).click();
+    const brand = page.locator('input[name="brand"]').first();
+    const number = Number(await page.locator('label:has(input[name="brand"])').first().locator("span").last().innerText());
+    await brand.check();
+    await expect(page).toHaveURL(/brand=/);
+    await expect(page.getByTestId("result-status")).toContainText(String(number));
+
+    await page.getByTestId("sort").selectOption("price-asc");
+    await expect(page).toHaveURL(/brand=.*sort=price-asc/);
+    const prices = await cards.locator("strong").allInnerTexts();
+    const values = prices.map(text => Number(text.replace(/[^\d.]/g, "")));
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+
+    await cards.first().getByRole("button", { name: ar ? "أضف إلى السلة" : "Add to basket" }).click();
+    await expect(page.getByRole("link", { name: ar ? "السلة، 1" : "Cart, 1" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("link", { name: ar ? "السلة، 1" : "Cart, 1" })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).not.toHaveURL(/sort=/);
+
+    await page.goto("/search?q=zzzz");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("zzzz");
+    await expect(cards).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

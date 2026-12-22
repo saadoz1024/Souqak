@@ -17,7 +17,7 @@ for (const lang of ["ar", "en"]) {
           ? { width: 390, height: 844 }
           : { width: 1366, height: 900 },
       );
-      await page.goto("/search?category=electronics&min=99.00&sort=rating");
+      await page.goto("/?category=electronics&min=99.00&sort=rating");
       if (!ar) await page.getByTestId("language").click();
 
       const input = page.getByTestId("search");

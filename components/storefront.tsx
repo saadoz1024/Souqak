@@ -139,6 +139,12 @@ export function Storefront({
     setPanel(name);
     dialog.current?.showModal();
   }
+  // The basket button of the pages outside this one leads here until the basket has its own page.
+  useEffect(() => {
+    if (location.hash !== "#basket" || dialog.current?.open) return;
+    setPanel("cart");
+    dialog.current?.showModal();
+  }, []);
   const discountRead = useRef<AbortController | null>(null);
   async function go(url: string) {
     if (canonicalSlug) {
