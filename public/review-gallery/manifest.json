@@ -339,8 +339,8 @@
       "area": "Supplier",
       "title": "Quote confirmation",
       "titleAr": "تأكيد عرض السعر",
-      "pr": 143,
-      "commit": "25916bd752b027e52f88ecd466382a76b715700c",
+      "pr": 0,
+      "commit": "6481c24986545d8bdf5d27aad0401cd3b3323dbc",
       "pages": [
         {
           "lang": "ar",
@@ -1665,8 +1665,8 @@
       "area": "Vendor",
       "title": "Product basics",
       "titleAr": "بيانات المنتج الأساسية",
-      "pr": 142,
-      "commit": "bc52047a951f495ad45d0eb884761237b47241de",
+      "pr": 0,
+      "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
           "lang": "ar",
@@ -1686,8 +1686,8 @@
       "area": "Vendor",
       "title": "Product images",
       "titleAr": "صور المنتج",
-      "pr": 132,
-      "commit": "829f5e71a21aa16e8f31cc90248e7130f4baf16b",
+      "pr": 0,
+      "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
           "lang": "ar",
@@ -1697,9 +1697,6 @@
           "lang": "en",
           "href": "/review-gallery/v058/en.html"
         }
-      ],
-      "adaptations": [
-        "Font paths changed from the package folder to fonts/."
       ]
     },
     {
@@ -1752,8 +1749,8 @@
       "area": "Vendor",
       "title": "Product options",
       "titleAr": "خيارات المنتج",
-      "pr": 133,
-      "commit": "04b5f80532c71a6cfb4b4708db0e0c256a553bf6",
+      "pr": 0,
+      "commit": "dba95667a1c9a74a21b1400c5631c67a06c9375e",
       "pages": [
         {
           "lang": "ar",
@@ -2288,8 +2285,8 @@
       "area": "Website",
       "title": "Product comparison",
       "titleAr": "مقارنة المنتجات",
-      "pr": 144,
-      "commit": "0e719eab9f09b95695f2e2310174d4ec66625ed1",
+      "pr": 0,
+      "commit": "f61bb4cb54598033c7b347e3cf217bbfd4d16c88",
       "pages": [
         {
           "lang": "ar",
@@ -2309,8 +2306,8 @@
       "area": "Website",
       "title": "Basket feedback",
       "titleAr": "تأكيد الإضافة إلى السلة",
-      "pr": 145,
-      "commit": "9c2a36228612d5adce9e9a5a8581ff2dd0e972b4",
+      "pr": 0,
+      "commit": "b45dfc54a6cdec4a17da62d788134ddd348d91a0",
       "pages": [
         {
           "lang": "ar",
@@ -2762,7 +2759,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "dd76f980c84fc2fd72b6da101d0eed3741e9e4bca509eb798ab10e8046a926a8",
+    "en.html": "9329ee9e185eda823447426ee54e2e7b21b6d7e6ddc09e7df1e891b722d67774",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2779,7 +2776,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "5c1951fd0062a6231c3126f8d598b6ec6f3b2e542426db31812be1d8e4dd993c",
+    "index.html": "5d51a4ac00ec2813b399f6d18db6724bdd0190da83e32722f407d61202719257",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -2804,7 +2801,13 @@
     "s003-s007/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
     "s003-s007/page.css": "248b95762337813797c6a4e870f8d7f967f286dad9f4f7f9a423a89da917d089",
     "s003-s007/page.js": "ae25b78ed3f5ec1edae200fde8f11a5fd7dfe2e6d9b470b0b872fc94993a777e",
-    "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
+    "s006/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
+    "s006/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
+    "s006/index.html": "ad1c439208b3242cb84cfb755e05022431614a2241b1f98bf25412ba1852f259",
+    "s006/kit.css": "115f8a3f3a6517d4af4ee9a05a86f40d4380057f9c87a40bcd057f235bbff2b1",
+    "s006/kit.js": "36371f5d32fce8e5cd495be892f6e1563dc60ef3ad1c4dbdbc0bf771c6475475",
+    "s006/page.css": "faa608627d78f77ecf283d881dd722308be241d673c5041300377c058efc0dc1",
+    "s006/page.js": "5051fe44e0cd4648f0e38c0625a06af4b4f5d777cb0d02a6e022bd8644ec6e82",
     "s008/bodies.css": "bb7817ecd8c55e5fe89aabe1e9354edf3cbece0428ee5ad44d95ae14233984ff",
     "s008/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s008/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
@@ -3289,24 +3292,21 @@
     "v055/_next/static/media/alexandria-vietnamese-wght-normal.40711b89.woff2": "ad5f96f2ed804f3a3ee0e4b41d5cb56eb52777adec0d9f838cd72fcabe78112a",
     "v055/ar.html": "0a9bc973ec5cd0dcc817c6cb053f54967697a7bc4fc630a037bcdbbd1c76ee82",
     "v055/en.html": "e51d9e3f11e34b1eaa4503a9d34ac8b0795070539cbd039898772258ff973a3b",
-    "v057/fixture.css": "10987eabf487a7d04fca1d0dee016ea92182d75606542b75efae7265d51eedf3",
-    "v057/fixture.js": "7ead513247b16ea4ad6f084471f16b727e710b3449bb4f0ba80f517b17854f3b",
-    "v057/index.html": "29525618cb2c5314f9c91a70d3c6493a0911664fd9b55c7998d7b8b922869fe9",
-    "v058/ar.html": "7537565c128b375e0534f9d6fb6fb23766af0646959e91000c2928939cda81ed",
-    "v058/en.html": "8cb3573fdbcb0d527893bf4da6282829e8695f54084b04b7aff6f066f1532841",
+    "v057/fixture.css": "63237d44af42c3bad874537bc3cc0878dc52fe4f1d655efd5cc279e6cfbd2de9",
+    "v057/fixture.js": "638381ba2310b5145dad93765815013e0c84990d07f5d85a6e9cf4bd80e6cfb1",
+    "v057/index.html": "b9f9fdb9a6686bb0a5af43c3de5ba9a296d834f7bc8c755d08530515cda0972a",
+    "v058/ar.html": "97d66337e6093059fe0a81cd91fedae3edf17b6ff9e78dfdd20466f4faad80ca",
+    "v058/en.html": "09e59a72a04ae42ab96dd9964bd97eaa455b4497e55a7bb346bb0ad4e40a533c",
     "v058/fixture.js": "6df3e419496015fb95874cac1c6550f84b943570ac2e5d68cb601d95280f53b3",
-    "v058/fonts/alexandria-arabic-wght-normal.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
-    "v058/fonts/alexandria-latin-wght-normal.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
-    "v058/fonts/inter-latin-wght-normal.woff2": "7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90",
-    "v058/styles.css": "33ae443ea563476f3f219d0a3f055143982b2132fe558941fdb80cf50b8b5306",
+    "v058/styles.css": "dcd9cbb8b6c431cfd03ae4c2fdeacf3bd6a170fe914199c1f0f3b7fb4e6c06f7",
     "v059/en.html": "2968663f1ec5f231a5aef0c6ec35d2f3847b4d80b3e8a0072a6079deab48988a",
     "v059/index.html": "c6e0485354bd4117328004dff074d9e193a1df4cf29bd0a4885e567bec6e705d",
     "v059/shipping.css": "68ece32ee6d8a05eb088ba91935b8e6ae07ae8c1198c1dbd38004be0361368a8",
     "v060/ar.html": "2f0aeddd9cffd1ef1365d489ee4a9f7c8d28a9a0b4a4c973c38470aebf9f7004",
     "v060/en.html": "0fe5dd1cb544064afaecbabd9ac25fc340c1b684c79e5fc5fea66beefaae035e",
-    "v061/ar.html": "423c3dee4cd476da5a9c9c9f75370322bf11271606ae01632c3b4ec110324d72",
-    "v061/en.html": "86e8e3497890efef2e54d79832711bb4d90d0a5167da8ca483e8da082073deae",
-    "v061/product-options.css": "6be4527098d1de02c38e55332f56b60edb89e37486c180253d397dd52340d841",
+    "v061/ar.html": "ee69410fde855237ef070ef2129c1bfbcbb16e90c4eefdf09a44d14a75737880",
+    "v061/en.html": "d991454631c047fee9d6d185af048ec9cf9d255c6adcf80162d3f8e58d226db3",
+    "v061/product-options.css": "0411f01dcc7d3f1c900322830346e753d40926fb831fdfa9ce4b4c947ae449ab",
     "v062/index.html": "5a547f8ef6a5dcad90ac4b5e57c0af72f708bdca0e49535b9e7f9a79f01e21c0",
     "w001/index.html": "0384c439bf98e7faf0c44a47347557417960e1a52bee771460ecae8ef23e98b5",
     "w002/index.html": "df4221628220aa16f153ceabb22c59e6902ddcf59a9070b1556e84d120a0d8ca",
@@ -3331,8 +3331,8 @@
     "w022-w030/index.html": "6045014e186745fa60d76d71384d1499c879cf815ccf8257ae6f103a6dc12c29",
     "w023/index.html": "286314cea9fcc8a1c4a548ea81bc6744480819712637becba0bc769379b63f6d",
     "w023/specifications.js": "3577e276710ad59018f4a6813d398518631f4fe4f3f0651215a43a4260e94ef4",
-    "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
-    "w028/index.html": "7a09348043f22501c9cbb0bfbe82e2c366d0689df312587d68e5d82d513eed33",
+    "w026/index.html": "93a84351f2887edd7b880ee6a11398ea9e8a56fa23b64b7c3ad861d06099da26",
+    "w028/index.html": "54ea4993a1edc88e8857c0f5ee92fb5377065e9c6471b13665233d3d1cfa5d9f",
     "w031/index.html": "687efbe9c09ad87039e6750097aa41fb5e2c7649147eba2d195225a67b6395f3",
     "w032/index.html": "8a4a52d2561fbf0870c4f718200e36399431221a860d2d91c343d9e1ba8ca3df",
     "w033-w034/index.html": "c507fcc71333a8a18b087f0bb5f21bbf6b9b9128847a6b917799039f2e18068c",
