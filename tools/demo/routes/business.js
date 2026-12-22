@@ -1188,6 +1188,29 @@
     if (foot && innerWidth < 700) foot.style.paddingBlockEnd = "68px";
   };
 
+  /* Sample values of I002, a row for each measure and a column for each store. The gallery page has one value in every column. */
+  const COMPARED = [
+    ["+32%", "+18%", "+41%", "+12%"],
+    ["+24%", "+15%", "+9%", "+11%"],
+    ["245", "310", "186", "128"],
+    ["+30%", "+22%", "+36%", "+14%"],
+    ["+3%", "+5%", "+2%", "+4%"],
+    ["+28%", "+35%", "+31%", "+17%"],
+    ["+16%", "+12%", "+21%", "+9%"],
+  ];
+  const compareStores = () => {
+    /* The first store has one name on its card and another in the table: the table follows the cards. */
+    const names = [...document.querySelectorAll("article.store h2")].map((name) => name.textContent.trim());
+    [...document.querySelectorAll("#compare thead th .mid")].forEach((head, i) => { if (names[i]) head.lastChild.textContent = names[i]; });
+    [...document.querySelectorAll("#compare tbody tr")].forEach((row, r) => {
+      [...row.querySelectorAll("td")].forEach((cell, i) => {
+        const value = cell.querySelector(".up > :last-child");
+        if (value && COMPARED[r]?.[i]) value.textContent = COMPARED[r][i];
+        if (names[i]) cell.dataset.label = names[i];
+      });
+    });
+  };
+
   const arrive = {
     S005: (demo) => {
       freshDate();
@@ -1244,6 +1267,7 @@
         empty.style.display = "none";
         empty.parentElement.style.gridTemplateColumns = "minmax(0, 1fr)";
       }
+      compareStores();
     },
     I004: (demo) => {
       document.getElementById("plans")?.addEventListener("close", () => { if (demo.frame === "I004") leave(demo, "I003"); });
