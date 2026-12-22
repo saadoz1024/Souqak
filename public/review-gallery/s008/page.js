@@ -23,6 +23,8 @@
     ],
   };
   Frame.page({ menu: "supplier", current: "messages", height: 1185, title: { ar: "الدردشات", en: "Chats" }, body: Kit.chat(data) });
+  // The drawn camera is squarer, with a small dot above the lens. Own plain drawing.
+  document.querySelector(".at-camera .ic").innerHTML = '<path d="M6 6h1.2a1.2 1.2 0 0 0 1.1-.8l.8-2A1.8 1.8 0 0 1 10.8 2h2.4a1.8 1.8 0 0 1 1.7 1.2l.8 2a1.2 1.2 0 0 0 1.1.8H18a4 4 0 0 1 4 4v7.5a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z"/><circle cx="12" cy="13.5" r="3.5"/><path d="M12 5.8h.01"/>';
   Kit.wire();
   Kit.chatReady(data);
 }

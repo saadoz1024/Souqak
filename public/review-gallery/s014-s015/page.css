@@ -59,4 +59,17 @@ main .rowhead .all {
   main .rowhead .all {
     padding-inline: 8px;
   }
+
+  /* A product heart is an outline until it is chosen, then filled. */
+  main .heart.big {
+    color: ButtonText;
+  }
+
+  main .heart.big[aria-pressed="false"] .ic {
+    fill: none;
+  }
+
+  main .heart.big[aria-pressed="true"] {
+    color: HighlightText;
+  }
 }
