@@ -278,7 +278,7 @@
       "area": "Supplier",
       "title": "Create a quote",
       "titleAr": "إنشاء عرض سعر",
-      "pr": 0,
+      "pr": 166,
       "commit": "4c7775b44d1bbbd2756e616c65deabcc67349636",
       "pages": [
         {
@@ -360,7 +360,7 @@
       "area": "Supplier",
       "title": "Supplier chats",
       "titleAr": "دردشات المورد",
-      "pr": 0,
+      "pr": 166,
       "commit": "824f5f375da92aa7d1770dc7d749dc36596e5b02",
       "pages": [
         {
@@ -420,7 +420,7 @@
       "area": "Supplier",
       "title": "Factories and factory details",
       "titleAr": "المصانع وتفاصيل المصنع",
-      "pr": 0,
+      "pr": 166,
       "commit": "4c7775b44d1bbbd2756e616c65deabcc67349636",
       "pages": [
         {
@@ -2742,7 +2742,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "73825593039e6175e948676260897d59e1ee0f7603af7e7a2a70182e9cf2692c",
+    "en.html": "2559a0e53e21b38a19811dd7abad0f754ed9086bef40af3fc2099068514e6bf2",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2759,7 +2759,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "7e144becc85e9a977cdc385ba425959852459e4b7c3a28c31c4228760a293ec8",
+    "index.html": "6831bec33b38044fccc5667edd79fff55a67f95a086396011f822b4f25caf2b9",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
