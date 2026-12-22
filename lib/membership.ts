@@ -28,6 +28,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
 export const staffActions: ReadonlySet<string> = new Set<string>([
+  "shopper.address.own",
 ]);
 
 function validId(id: unknown): boolean {
