@@ -55,11 +55,11 @@ export type Result<T> =
 
 const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "archived", "published", "draft", "bought"]);
 const actions = {
-  edit: "vendor.catalog.write",
-  publish: "vendor.catalog.publish",
-  unpublish: "vendor.catalog.publish",
-  archive: "vendor.catalog.archive",
-  delete: "vendor.catalog.archive",
+  edit: "write",
+  publish: "publish",
+  unpublish: "publish",
+  archive: "archive",
+  delete: "archive",
 } as const;
 export type Action = keyof typeof actions;
 
@@ -147,9 +147,11 @@ export function validateProduct(input: unknown):
   return errors.length ? { errors: Object.fromEntries(errors) } : { fields };
 }
 
-function may(actor: Actor, permission: string) {
-  return permits({ userId: actor.accountId, merchantId: actor.merchantId },
-    actor.memberships, permission, actor.merchantId);
+/** Vendors and suppliers keep products the same way. The database knows what the store is, and
+ * accepts only the right of that kind. */
+function may({ accountId, merchantId, memberships }: Actor, step: "read" | typeof actions[Action]) {
+  return ["vendor", "supplier"].some(kind =>
+    permits({ userId: accountId, merchantId }, memberships, `${kind}.catalog.${step}`, merchantId));
 }
 
 const invalid = (errors: Record<string, FieldError>) => ({ ok: false, code: "invalid", errors }) as const;
@@ -176,7 +178,7 @@ async function call<T>(actor: Actor, sql: string, params: unknown[],
 }
 
 export async function createProduct(actor: Actor, input: unknown): Promise<Result<Product>> {
-  if (!may(actor, "vendor.catalog.write")) return refuse("denied");
+  if (!may(actor, "write")) return refuse("denied");
   const checked = validateProduct(input);
   if ("errors" in checked) return invalid(checked.errors);
   return call(actor, "SELECT souqak.create_product($1,$2,$3::jsonb) AS answer",
@@ -189,7 +191,7 @@ export async function createProduct(actor: Actor, input: unknown): Promise<Resul
 export async function listProducts(actor: Actor, input: unknown = {}): Promise<Result<ProductList>> {
   const checked = validateList(input);
   if ("errors" in checked) return invalid(checked.errors);
-  if (!may(actor, "vendor.catalog.read")) return refuse("denied");
+  if (!may(actor, "read")) return refuse("denied");
   const { search = null, category = null, status = null, stock = null, page = "1", size = "10" } =
     checked.filter as Partial<Record<string, string>>;
   return call(actor, "SELECT souqak.list_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
@@ -200,7 +202,7 @@ export async function listProducts(actor: Actor, input: unknown = {}): Promise<R
 
 export async function readProduct(actor: Actor, id: unknown):
   Promise<Result<{ product: Product | null; history: unknown[] }>> {
-  if (!may(actor, "vendor.catalog.read")) return refuse("denied");
+  if (!may(actor, "read")) return refuse("denied");
   if (!isId(id)) return refuse("missing");
   return call(actor, "SELECT souqak.read_product($1,$2) AS answer", [actor.merchantId, id],
     answer => ({ product: answer.product as Product | null, history: answer.history as unknown[] }));

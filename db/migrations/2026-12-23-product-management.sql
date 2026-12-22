@@ -4,7 +4,84 @@ BEGIN;
 -- New names only. Nobody receives them here. The same names are in lib/membership.ts.
 INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.catalog.write', 'business'),
-    ('vendor.catalog.archive', 'business');
+    ('vendor.catalog.archive', 'business'),
+    ('supplier.catalog.read', 'business'),
+    ('supplier.catalog.write', 'business'),
+    ('supplier.catalog.publish', 'business'),
+    ('supplier.catalog.archive', 'business');
+
+-- What a store is. A store from before this file sells to the public. Whoever forgets to say what a
+-- new store is leaves it unusable, not public: a supplier's rights do not open a vendor's products.
+ALTER TABLE souqak.stores ADD COLUMN kind text NOT NULL DEFAULT 'vendor'
+    CHECK (kind IN ('vendor', 'supplier', 'factory', 'investor'));
+
+-- The one place that says which stores the public may buy from. A supplier sells to traders only.
+-- Every reader for shoppers and guests joins this instead of souqak.stores. FOR SHARE works through
+-- it: it locks the store and looks at the condition again after waiting.
+CREATE VIEW souqak.open_shops AS
+    SELECT s.id FROM souqak.stores s WHERE s.active AND s.kind = 'vendor';
+REVOKE ALL ON souqak.open_shops FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- Otherwise what a supplier showed to traders would be in the shop the next moment. A publication
+-- holds a lock on the store, so it cannot pass this check in the middle.
+CREATE FUNCTION souqak.keep_store_kind() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = OLD.id AND p.published) THEN
+        RAISE EXCEPTION 'A store with a published product keeps its kind' USING ERRCODE = '23514';
+    END IF;
+    RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.keep_store_kind() FROM PUBLIC;
+CREATE TRIGGER keep_store_kind BEFORE UPDATE ON souqak.stores
+    FOR EACH ROW WHEN (NEW.kind IS DISTINCT FROM OLD.kind) EXECUTE FUNCTION souqak.keep_store_kind();
+
+CREATE OR REPLACE VIEW souqak.public_catalog WITH (security_barrier = true) AS
+SELECT p.slug, p.name_ar, p.name_en, p.description_ar, p.description_en, p.category, p.brand,
+       p.price_halalas, p.original_halalas, p.rating, p.store_label,
+       '/design/' || p.slug || '.webp' AS image
+FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+WHERE p.published;
+
+-- The older checkout reads the products itself. Only the condition changes, the rest of each body
+-- stays as reviewed. A body that does not match the expected text stops the migration.
+DO $$
+DECLARE
+    gate regprocedure;
+    body text;
+BEGIN
+    FOREACH gate IN ARRAY ARRAY[
+        'souqak.reserve_basket_stock(text,text,text,text,bigint,integer,uuid)',
+        'souqak.submit_basket_checkout(text,text,bigint,uuid)'
+    ]::regprocedure[] LOOP
+        body := replace(replace(pg_get_functiondef(gate),
+            'JOIN souqak.stores s ON', 'JOIN souqak.open_shops s ON'),
+            'p.published AND s.active FOR SHARE', 'p.published FOR SHARE');
+        IF position('souqak.open_shops s ON' IN body) = 0 OR body ~ 'souqak\.stores|s\.active' THEN
+            RAISE EXCEPTION 'Unexpected store check in %', gate;
+        END IF;
+        EXECUTE body;
+    END LOOP;
+END
+$$;
+
+-- What a member may do with the products: read, write, publish or archive. The right carries the kind
+-- of the store, so a vendor's right opens no supplier's store, and the other way round.
+CREATE FUNCTION souqak.catalog_allowed(store_id text, step text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT FROM souqak.stores s
+        WHERE s.id = store_id AND s.kind IN ('vendor', 'supplier') AND (s.active OR step <> 'publish')
+          AND souqak.allowed(s.id, s.kind || '.catalog.' || step));
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.catalog_allowed(text, text) FROM PUBLIC;
+-- The row rules ask it as these two roles.
+GRANT EXECUTE ON FUNCTION souqak.catalog_allowed(text, text) TO sq_member, sq_publish;
+ALTER POLICY product_read ON souqak.products USING (souqak.catalog_allowed(merchant_id, 'read'));
+ALTER POLICY publication_target ON souqak.products USING (souqak.catalog_allowed(merchant_id, 'publish'));
 
 ALTER TABLE souqak.products
     ADD COLUMN currency text NOT NULL DEFAULT 'SAR' CHECK (currency = 'SAR'),
@@ -15,7 +92,8 @@ ALTER TABLE souqak.products
 
 -- The existing publish function must refuse an archived product, not raise.
 ALTER POLICY publish_draft ON souqak.products
-    USING (NOT published AND archived_at IS NULL AND souqak.allowed(merchant_id, 'vendor.catalog.publish'));
+    USING (NOT published AND archived_at IS NULL AND souqak.catalog_allowed(merchant_id, 'publish'))
+    WITH CHECK (published AND souqak.catalog_allowed(merchant_id, 'publish'));
 
 -- No foreign key to products: the history outlives a deleted draft.
 CREATE TABLE souqak.product_history (
@@ -99,8 +177,8 @@ CREATE TRIGGER keep_ordered_products BEFORE DELETE ON souqak.products
     FOR EACH ROW EXECUTE FUNCTION souqak.keep_ordered_products();
 
 -- Writes lock the membership, so that a revocation and the write have a definite order.
--- Identity stays in souqak.allowed: the caller picks a store, never a person.
-CREATE FUNCTION souqak.may_change_catalog(owner_id text, permission text) RETURNS boolean
+-- Identity stays in souqak.catalog_allowed: the caller picks a store, never a person.
+CREATE FUNCTION souqak.may_change_catalog(owner_id text, step text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM set_config('souqak.merchant_id', owner_id, true);
@@ -109,7 +187,7 @@ BEGIN
     JOIN souqak.stores s ON s.id = m.merchant_id
     WHERE i.user_id = souqak.request_user() AND m.merchant_id = owner_id AND s.active
     FOR SHARE OF m, s;
-    RETURN FOUND AND souqak.allowed(owner_id, permission);
+    RETURN FOUND AND souqak.catalog_allowed(owner_id, step);
 END
 $$;
 REVOKE ALL ON FUNCTION souqak.may_change_catalog(text, text) FROM PUBLIC;
@@ -163,7 +241,7 @@ DECLARE
     most integer := least(page_size, 100);
     sees_stock boolean;
 BEGIN
-    IF NOT souqak.allowed(store, 'vendor.catalog.read') THEN
+    IF NOT souqak.catalog_allowed(store, 'read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- Stock numbers keep the right they have on the stock screen. Without it they stay null.
@@ -226,7 +304,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved souqak.products%ROWTYPE;
 BEGIN
-    IF NOT souqak.may_change_catalog(owner_id, 'vendor.catalog.write') THEN
+    IF NOT souqak.may_change_catalog(owner_id, 'write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- Category, brand, rating, cost and pictures belong to later pieces. The catalogue
@@ -254,11 +332,11 @@ DECLARE
     required text;
 BEGIN
     required := CASE step
-        WHEN 'edit' THEN 'vendor.catalog.write'
-        WHEN 'publish' THEN 'vendor.catalog.publish'
-        WHEN 'unpublish' THEN 'vendor.catalog.publish'
-        WHEN 'archive' THEN 'vendor.catalog.archive'
-        WHEN 'delete' THEN 'vendor.catalog.archive' END;
+        WHEN 'edit' THEN 'write'
+        WHEN 'publish' THEN 'publish'
+        WHEN 'unpublish' THEN 'publish'
+        WHEN 'archive' THEN 'archive'
+        WHEN 'delete' THEN 'archive' END;
     IF required IS NULL OR NOT souqak.may_change_catalog(owner_id, required) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
@@ -304,7 +382,7 @@ BEGIN
         WHERE p.id = target_id RETURNING * INTO saved;
     ELSE
         -- Changing what shoppers already see is publishing too.
-        IF saved.published AND NOT souqak.may_change_catalog(owner_id, 'vendor.catalog.publish') THEN
+        IF saved.published AND NOT souqak.may_change_catalog(owner_id, 'publish') THEN
             RETURN jsonb_build_object('outcome', 'denied');
         END IF;
         UPDATE souqak.products p SET
@@ -326,7 +404,7 @@ DECLARE
     lines jsonb;
 BEGIN
     PERFORM set_config('souqak.merchant_id', owner_id, true);
-    IF NOT souqak.allowed(owner_id, 'vendor.catalog.read') THEN
+    IF NOT souqak.catalog_allowed(owner_id, 'read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     SELECT coalesce(jsonb_agg(jsonb_build_object(
