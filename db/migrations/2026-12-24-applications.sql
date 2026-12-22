@@ -42,11 +42,13 @@ CREATE TABLE service_private.applications (
     steps jsonb NOT NULL DEFAULT '{}'
         CHECK (steps - ARRAY['person', 'activities', 'store', 'address', 'documents'] = '{}'),
     -- Also the id of the store that approval creates.
+    -- The steps as they were when last sent: staff see these, never what is not sent yet.
+    sent_steps jsonb,
     link text GENERATED ALWAYS AS (steps->'store'->>'link') STORED
         CHECK (link COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     sent_at timestamptz,
     store_id text UNIQUE REFERENCES souqak.stores,
-    CHECK (status = 'draft' OR (link IS NOT NULL AND sent_at IS NOT NULL)),
+    CHECK (status = 'draft' OR (link IS NOT NULL AND sent_at IS NOT NULL AND sent_steps IS NOT NULL)),
     CHECK ((status = 'approved') = (store_id IS NOT NULL))
 );
 CREATE UNIQUE INDEX one_open_application ON service_private.applications (person)
@@ -94,7 +96,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT coalesce(jsonb_agg(jsonb_build_object('actor', h.actor, 'action', h.action,
         'revision', h.revision::text, 'note', h.note, 'at', service_private.utc(h.at)) ORDER BY h.id DESC), '[]')
     FROM (SELECT * FROM service_private.history x WHERE x.about = record AND x.about_id = record_id
-          ORDER BY x.id DESC LIMIT 100) h
+              AND x.action NOT IN ('save', 'look')
+          UNION ALL
+          (SELECT * FROM service_private.history x WHERE x.about = record AND x.about_id = record_id
+              AND x.action IN ('save', 'look') ORDER BY x.id DESC LIMIT 100)) h
 $$;
 
 -- A double click: this person already did exactly this from the version they were looking at.
@@ -208,6 +213,10 @@ BEGIN
     IF step = 'store' AND service_private.link_used(entered->>'link', saved.id) THEN
         RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END IF;
+    -- Saving what is already there changes nothing and leaves no line.
+    IF entered = (CASE step WHEN 'kind' THEN to_jsonb(saved.kind) ELSE saved.steps->step END) THEN
+        RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
+    END IF;
     BEGIN
         UPDATE service_private.applications a SET revision = a.revision + 1,
             kind = CASE step WHEN 'kind' THEN entered #>> '{}' ELSE a.kind END,
@@ -257,7 +266,8 @@ BEGIN
     END IF;
     BEGIN
         UPDATE service_private.applications a
-        SET status = 'submitted', sent_at = clock_timestamp(), revision = a.revision + 1
+        SET status = 'submitted', sent_at = date_trunc('milliseconds', clock_timestamp()), sent_steps = a.steps,
+            revision = a.revision + 1
         WHERE a.id = saved.id RETURNING * INTO saved;
     EXCEPTION WHEN unique_violation THEN
         RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
@@ -270,7 +280,8 @@ $$;
 -- ---------------------------------------------------------------- Review by Souqak's staff
 
 -- Oldest first, 50 at a time. No personal data, so this leaves no line.
-CREATE FUNCTION service_private.list_applications(wanted text, after_id text) RETURNS jsonb
+-- The caller sends back the time and id of the last one: that one may have been sent again since.
+CREATE FUNCTION service_private.list_applications(wanted text, after_at timestamptz, after_id text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     IF NOT souqak.staff_allowed('staff.application.read') THEN
@@ -278,12 +289,11 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'applications', (
         SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'kind', a.kind, 'status', a.status,
-            'storeName', a.steps->'store'->'name', 'sentAt', service_private.utc(a.sent_at))
+            'storeName', a.sent_steps->'store'->'name', 'sentAt', service_private.utc(a.sent_at))
             ORDER BY a.sent_at, a.id), '[]')
         FROM (SELECT * FROM service_private.applications x
               WHERE x.status = wanted AND x.status <> 'draft'
-                AND (after_id IS NULL OR (x.sent_at, x.id) >
-                    (SELECT p.sent_at, p.id FROM service_private.applications p WHERE p.id = after_id))
+                AND (after_id IS NULL OR (x.sent_at, x.id) > (after_at, after_id))
               ORDER BY x.sent_at, x.id LIMIT 50) a));
 END
 $$;
@@ -296,6 +306,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved service_private.applications%ROWTYPE;
     document jsonb;
+    seen jsonb;
+    past jsonb;
 BEGIN
     IF NOT service_private.staff_may(CASE WHEN document_id IS NULL
         THEN 'staff.application.read' ELSE 'staff.application.review' END) THEN
@@ -306,6 +318,7 @@ BEGIN
     IF NOT FOUND THEN
         RETURN '{"outcome":"missing"}';
     END IF;
+    saved.steps := saved.sent_steps;
     IF document_id IS NOT NULL THEN
         SELECT d INTO document FROM jsonb_array_elements(saved.steps->'documents') AS d
         WHERE d->>'id' = document_id;
@@ -317,8 +330,17 @@ BEGIN
     IF document_id IS NOT NULL THEN
         RETURN jsonb_build_object('outcome', 'ok', 'document', document);
     END IF;
-    RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved),
-        'history', service_private.lines_of('application', saved.id));
+    seen := service_private.application_view(saved);
+    past := service_private.lines_of('application', saved.id);
+    -- Who only reads learns how many documents there are, never their names or ids.
+    IF NOT souqak.staff_allowed('staff.application.review') THEN
+        IF saved.steps ? 'documents' THEN
+            seen := jsonb_set(seen, '{steps,documents}', to_jsonb(jsonb_array_length(saved.steps->'documents')));
+        END IF;
+        SELECT coalesce(jsonb_agg(CASE WHEN l->>'action' = 'look' THEN l || '{"note":null}' ELSE l END ORDER BY n), '[]')
+        INTO past FROM jsonb_array_elements(past) WITH ORDINALITY AS t(l, n);
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'application', seen, 'history', past);
 END
 $$;
 
@@ -388,7 +410,8 @@ BEGIN
             OR NOT service_private.repeated('application', saved.id, step, expected, reason) THEN
             RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
         END IF;
-    ELSIF saved.status <> 'submitted' THEN
+    -- A question that nobody answers would keep the link for ever, so it may still be refused.
+    ELSIF saved.status <> 'submitted' AND (saved.status <> 'more' OR step <> 'refuse') THEN
         RETURN '{"outcome":"closed"}';
     ELSE
         IF step = 'approve' THEN
@@ -411,6 +434,13 @@ $$;
 
 -- ---------------------------------------------------------------- Staff rights
 
+-- The version of a person's rights: the last line about them, 0 before the first.
+CREATE FUNCTION service_private.staff_version(target_id text) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT coalesce(max(h.id), 0)::text FROM service_private.history h
+    WHERE h.about = 'staff' AND h.about_id = target_id
+$$;
+
 CREATE FUNCTION service_private.list_staff() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -419,13 +449,13 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'people', (
         SELECT coalesce(jsonb_agg(jsonb_build_object('personId', s.user_id, 'active', s.active,
-            'permissions', s.permissions, 'history', service_private.lines_of('staff', s.user_id))
+            'permissions', s.permissions, 'version', service_private.staff_version(s.user_id), 'history', service_private.lines_of('staff', s.user_id))
             ORDER BY s.user_id), '[]') FROM souqak.staff s));
 END
 $$;
 
 -- "give" and "withdraw" one right, "end" all of them. The database owner enters the first person.
-CREATE FUNCTION service_private.change_staff(target_id text, step text, right_name text) RETURNS jsonb
+CREATE FUNCTION service_private.change_staff(target_id text, step text, right_name text, expected text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     held text[];
@@ -461,13 +491,30 @@ BEGIN
         WHEN 'end' THEN CASE WHEN held IS NOT NULL THEN '{}'::text[] END END;
     -- A double click, or nothing to withdraw: no change and no line.
     IF wanted IS NOT NULL AND (step = 'end' OR NOT (wanted <@ held AND held <@ wanted) OR held IS NULL) THEN
+        -- Somebody else changed this person after the page was read.
+        IF service_private.staff_version(target_id) IS DISTINCT FROM expected THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', service_private.staff_version(target_id));
+        END IF;
+        -- Every right that somebody may give stays with somebody who may give it.
+        IF step <> 'give' AND NOT ARRAY(
+                SELECT unnest(s.permissions) FROM souqak.staff s
+                WHERE s.active AND 'staff.rights.manage' = ANY (s.permissions))
+            <@ ARRAY(
+                SELECT unnest(x.held_after) FROM (
+                    SELECT CASE WHEN s.user_id = target_id THEN wanted ELSE s.permissions END AS held_after
+                    FROM souqak.staff s WHERE s.active) x
+                WHERE 'staff.rights.manage' = ANY (x.held_after))
+        THEN
+            RETURN '{"outcome":"last"}';
+        END IF;
         INSERT INTO souqak.staff (user_id, active, permissions) VALUES (target_id, step <> 'end', wanted)
         ON CONFLICT (user_id) DO UPDATE SET active = excluded.active, permissions = excluded.permissions;
         PERFORM service_private.add_line('staff', target_id, step, NULL,
             CASE step WHEN 'end' THEN array_to_string(held, ' ') ELSE right_name END);
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'person', (
-        SELECT jsonb_build_object('personId', s.user_id, 'active', s.active, 'permissions', s.permissions)
+        SELECT jsonb_build_object('personId', s.user_id, 'active', s.active, 'permissions', s.permissions,
+            'version', service_private.staff_version(s.user_id))
         FROM souqak.staff s WHERE s.user_id = target_id));
 END
 $$;
@@ -488,7 +535,11 @@ BEGIN
     RETURN jsonb_build_object('outcome', 'ok', 'steps', jsonb_build_object(
         'product', EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = owner_id AND p.published),
         'details', entered ? 'store',
-        'documents', jsonb_array_length(coalesce(entered->'documents', CASE WHEN entered IS NOT NULL THEN '[]'::jsonb END)) > 0));
+        -- Sent with the application, or added to the store since (piece 7, record 'documents').
+        'documents', CASE
+            WHEN coalesce(jsonb_array_length(entered->'documents'), 0) > 0
+                OR souqak.files_of(owner_id, 'store-document', 'documents') <> '[]' THEN true
+            WHEN entered IS NOT NULL THEN false END));
 END
 $$;
 
@@ -877,9 +928,9 @@ GRANT USAGE ON SCHEMA service_private TO sq_shopper, sq_member;
 GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.start_application(text),
     service_private.save_application(text,bigint,text,jsonb),
     service_private.send_application(text,bigint) TO sq_shopper;
-GRANT EXECUTE ON FUNCTION service_private.list_applications(text,text),
+GRANT EXECUTE ON FUNCTION service_private.list_applications(text,timestamptz,text),
     service_private.open_application(text,text), service_private.decide_application(text,bigint,text,text),
-    service_private.list_staff(), service_private.change_staff(text,text,text), service_private.setup_progress(text),
+    service_private.list_staff(), service_private.change_staff(text,text,text,text), service_private.setup_progress(text),
     service_private.list_cases(text,boolean,text), service_private.open_assigned_case(text,text),
     service_private.answer_case(text,text,uuid,text,jsonb),
     service_private.change_case(text,text,bigint,text,text,text) TO sq_member;
