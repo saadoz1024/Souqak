@@ -1,7 +1,7 @@
 {
   "vectors": {
-    "v032-store": {"frame": "V032", "rect": [838, 334, 36, 36]},
-    "v032-flag": {"frame": "V032", "rect": [860, 410, 17, 15]},
+    "v032-store": {"frame": "V032", "rect": [834, 330, 44, 44]},
+    "v032-flag": {"frame": "V032", "rect": [857, 406, 22, 22]},
     "v033-tip": {"frame": "V033", "rect": [1021, 276, 90, 96]},
     "v033-users": {"frame": "V033", "rect": [1082, 519, 48, 48]},
     "v033-doc": {"frame": "V033", "rect": [803, 511, 48, 48]},
@@ -12,8 +12,7 @@
     "v042-success": {"frame": "V042", "rect": [554, 456, 78, 118]},
     "v049-visa": {"frame": "V049", "rect": [1055, 1083, 52, 36]},
     "v049-mc": {"frame": "V049", "rect": [1055, 1160, 52, 38]},
-    "v053-setup": {"frame": "V053", "rect": [1026, 205, 96, 102]},
-    "v060-success": {"frame": "V060", "rect": [662, 276, 114, 178]}
+    "v053-setup": {"frame": "V053", "rect": [1026, 205, 96, 102]}
   },
   "frames": {
     "V032": [
@@ -49,7 +48,7 @@
     ],
     "V037": [
       {"on": ".company > .mark", "art": ["p018@V037", "p038@V037", "p047@V037", "p095@V037"], "fit": "cover", "alt": {"ar": "شعار شركة الشحن", "en": "Shipping company logo"}},
-      {"on": "#tools > span:last-child", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+      {"on": "#tools > span:first-child", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
     ],
     "V038": [
       {"on": "label.card > .mark", "art": ["p038@V038#0", "p047@V038", "p018@V038", "p038@V038#1", "p114@V038"], "fit": "cover"}
@@ -135,7 +134,7 @@
     ],
     "V060": [
       {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}},
-      {"on": ".publish-success > .publish-success-art", "art": "v060-success"}
+      {"on": ".publish-success > .publish-success-art", "art": "v042-success"}
     ],
     "V061": [
       {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
