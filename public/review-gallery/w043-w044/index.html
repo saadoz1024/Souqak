@@ -1,270 +1,657 @@
 <!doctype html>
+<!--
+  W043 payment in progress, and W044 payment successful (add ?view=receipt). A preview: unavailable buttons do nothing.
+  Flat grey placeholders stand for artwork waiting for the owner: the Souqak logo and profile picture,
+  the Google Pay, Apple Pay and PayPal marks, the two saved-card marks and the receipt's card mark,
+  the success illustration and the laptop picture.
+  Interface icons are simple drawings made here. The eight-dot indicator is our own SVG.
+  Without the repository's font package the page falls back to system fonts.
+-->
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Zi1KwF9OGdUhnlW2v14dtmc0oILD9KgnYMMn/IW1gRc='; script-src 'sha256-ItqXczWwodwTTVeOYVITqZ+q0gEHaiaWmkEO/L699aU='; form-action 'none'; base-uri 'none'">
-<title>سوقك | معاينة إتمام الشراء</title>
-<style>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-a71epLhCkb02AWWK3egP8E3xSaOMo5Xx4KNsQ3hn54M='; script-src 'sha256-lzwPhaLjHld1haJo+L0O5ymQr8riIA2U/+HiU6pDlUI='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>لحظة واحدة</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
 :root {
-  font: 16px/1.5 system-ui, sans-serif;
-  color: #0c0a20;
-  --accent: #7444a4;
-  --muted: #555463;
-  --line: #d9dce3;
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
   --surface: #f1f3f7;
-  --pad: clamp(16px, 3.33vw, 48px);
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
 }
 * { box-sizing: border-box; }
-body, h1, h2, p, dl, dd { margin: 0; }
-h1, h2 { font-size: 1.25rem; }
+body { position: relative; margin: 0; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-.shell { display: grid; grid-template-rows: auto 1fr; min-block-size: 100svh; max-inline-size: 1440px; margin-inline: auto; }
-main { display: grid; }
-.controls, .navigation, .footer {
-  padding: 12px var(--pad);
-  border-block-end: 1px solid var(--line);
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
 }
-.controls, .switch, .navigation, .footer {
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-}
-.controls { background: #f9fafc; }
-.switch { gap: 4px; }
-.navigation, .footer { justify-content: space-between; }
-.navigation { min-block-size: 160px; }
-.wordmark { font-size: 1.75rem; color: var(--accent); font-weight: 800; }
-.navigation-decoration, .placeholder {
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  justify-content: space-between;
+  padding-inline: 40px;
   background: #fff;
-  min-block-size: 44px;
+  box-shadow: inset 0 -1px var(--line);
 }
-.navigation-decoration { inline-size: min(60%, 840px); background: #f9fafc; }
-button, .language {
-  display: inline-grid;
-  place-items: center;
-  min-block-size: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: white;
-  color: var(--accent);
-  font: inherit;
-  font-weight: 650;
-  text-align: center;
-}
-button:enabled { cursor: pointer; }
-button[aria-pressed="true"] { background: #0c0a20; color: white; }
-button:disabled { background: var(--surface); color: var(--muted); }
-.stage { position: relative; overflow: clip; }
-.backdrop { position: absolute; inset: 0; overflow: hidden; }
-.progress {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding: 24px var(--pad);
-}
-.progress span { border-block-start: 4px solid var(--surface); padding-block-start: 12px; }
-.checkout {
-  display: grid;
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
   direction: ltr;
-  grid-template-columns: minmax(0, 816fr) minmax(0, 624fr);
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
 }
-.checkout > div { padding: var(--pad); }
-html[dir="rtl"] .checkout > div { direction: rtl; }
-.payment, .summary { display: grid; align-content: start; gap: 24px; }
-.summary { background: #f9fafc; }
-.methods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.methods span, .summary section {
-  padding: 16px;
-  border: 1px solid var(--line);
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
   border-radius: 12px;
-  background: white;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
 }
-.methods span { text-align: center; padding-inline: 4px; }
-.payment .placeholder { min-block-size: 64px; }
-.summary dl { margin-block-start: 12px; }
-.row { display: flex; justify-content: space-between; gap: 8px 16px; padding-block: 8px; }
-.row + .row { border-block-start: 1px solid var(--line); }
-.overlay { position: relative; block-size: 100%; min-block-size: 360px; display: grid; place-items: center; padding: 16px; background: rgb(12 10 32 / 60%); }
-.processing {
-  inline-size: min(100%, 400px);
-  min-block-size: 276px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 24px;
-  border-radius: 16px;
-  background: white;
-  text-align: center;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
 }
-.processing p { max-inline-size: 290px; }
-.processing p, .receipt p, dt, .footer p { color: var(--muted); }
-.indicator { position: relative; inline-size: 80px; block-size: 80px; margin-block-end: 24px; }
-.indicator i {
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
   position: absolute;
-  inset: 34px;
-  border-radius: 3px;
-  background: var(--accent);
-  transform: rotate(var(--angle)) translateY(-27px);
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
 }
-.indicator i:nth-child(1) { --angle: 0deg; opacity: 1; }
-.indicator i:nth-child(2) { --angle: 45deg; opacity: .2; }
-.indicator i:nth-child(3) { --angle: 90deg; opacity: .3; }
-.indicator i:nth-child(4) { --angle: 135deg; opacity: .4; }
-.indicator i:nth-child(5) { --angle: 180deg; opacity: .5; }
-.indicator i:nth-child(6) { --angle: 225deg; opacity: .65; }
-.indicator i:nth-child(7) { --angle: 270deg; opacity: .8; }
-.indicator i:nth-child(8) { --angle: 315deg; opacity: .9; }
-#receipt { display: grid; grid-template-rows: auto 1fr auto; }
-.confirmation { display: grid; min-block-size: 570px; place-items: center; padding: 24px 16px; }
-.receipt { inline-size: min(100%, 520px); padding: 32px 16px 16px; text-align: center; }
-.check {
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
   display: grid;
   place-items: center;
-  inline-size: clamp(116px, 14vw, 188px);
-  aspect-ratio: 1;
-  margin: 0 auto 8px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: radial-gradient(circle, #dcf3e4, white 72%);
-  color: #146b35;
-  font-size: clamp(3rem, 6vw, 6rem);
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
 }
-.receipt > p { margin-block-start: 8px; }
-.item { margin-block-start: 40px; border-radius: 12px; background: #f9fafc; padding: 16px; text-align: start; }
-.product { padding-block-end: 16px; }
-.product p + p { color: var(--accent); font-weight: 700; }
-.item dl { border-block-start: 1px solid var(--line); }
-.item dd { text-align: end; }
-.footer { border-block-start: 1px solid var(--line); }
-.footer p { flex: 1 1 180px; text-align: center; }
-@media (max-width: 720px) {
-  .navigation { min-block-size: 76px; }
-  .checkout { grid-template-columns: 1fr; }
-  .confirmation { min-block-size: auto; }
-  .receipt { padding: 12px 0 0; }
-  .item { margin-block-start: 24px; }
-  .footer p { order: 1; flex-basis: 100%; text-align: start; }
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
 }
-@media (max-width: 365px) {
-  .row { flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
 }
-</style>
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* This screen only. */
+/* Button colours. The original's colour is noted beside each one. */
+:root {
+  --button-confirm: #7444a4;       /* original #7444a4: confirm payment, unavailable */
+  --button-confirm-text: #ffffff;  /* original #ffffff */
+  --button-applied: #049228;       /* original #049228: code applied, unavailable */
+  --button-applied-text: #ffffff;  /* original #ffffff */
+  --button-small: #f1f3f7;         /* original #f1f3f7: use, edit */
+  --button-small-text: #1a144f;    /* original #1a144f */
+  --button-home: #f1f3f7;          /* original #f1f3f7 */
+  --button-home-text: #1a144f;     /* original #1a144f */
+  --button-track: #7444a4;         /* original #7444a4: track order, unavailable */
+  --button-track-text: #ffffff;    /* original #ffffff */
+}
+/* Invisible here, a real edge in high contrast. :where() has no weight, so the focus outline still wins. */
+:where(.checkout button, .done-page button, .box-input, .field input, .summary, .promo, .success, .saved, .new-card,
+  .card-logo, .ph, .tick, .bar, .mask i, .art, .receipt, .order, .shot, .waiting) { outline: 1px solid transparent; }
+:where(.method.current, .field input.active) { outline: 3px solid transparent; }
+.ph { display: block; background: #e4e6ec; }
+.sprite { position: absolute; }
+.i { inline-size: 20px; block-size: 20px; }
+.i.tiny { inline-size: 16px; block-size: 16px; }
+.muted { color: #9fa5b2; }
+.checkout, .done-page { font-size: 16px; line-height: 24px; color: #0c0a20; }
+.checkout h2 { font-size: 20px; line-height: 30px; font-weight: 600; }
+.checkout button, .done-page button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; border: 0; cursor: default; }
+.checkout input { min-width: 0; margin: 0; font: inherit; font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; color: #1f242e; }
+
+.checkout { overflow: hidden; }
+.progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; block-size: 96px; margin: 0; padding: 16px 48px 0; list-style: none; box-shadow: inset 0 -1px #e4e3e5; font-size: 14px; line-height: 16px; font-weight: 500; color: #686e7d; }
+.progress li { display: flex; flex-direction: column; align-items: flex-start; }
+.progress .bar { align-self: stretch; block-size: 4px; margin-block: 12px; background: #131826; }
+.progress .i { color: #131826; }
+.columns { display: grid; grid-template-columns: minmax(0, 624fr) minmax(0, 816fr); }
+.payment { min-width: 0; padding: 48px 48px 48px; box-shadow: inset -1px 0 #e4e3e5; }
+[dir="ltr"] .payment { box-shadow: inset 1px 0 #e4e3e5; }
+.side { min-width: 0; padding: 48px 48px 0; }
+.methods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-block-start: 16px; }
+.checkout .method { flex-direction: column; gap: 12px; min-width: 0; block-size: 93px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; color: #686e7d; font-size: 14px; line-height: 21px; font-weight: 500; }
+.checkout .method.current { border-color: #7444a4; }
+.method-mark, .card-mark { inline-size: 28px; block-size: 28px; }
+.card-mark { color: #000; }
+.checkout .saved-title { margin-block: 32px 16px; }
+.saved { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-block-size: 80px; margin-block-start: 16px; padding: 7px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.saved-title + .saved { margin-block-start: 0; }
+.card-logo { display: grid; flex: none; place-items: center; inline-size: 64px; block-size: 64px; border-radius: 12px; background: #f1f3f7; }
+.card-logo .ph { inline-size: 32px; block-size: 20px; background: #d1d5de; }
+.who { flex: 1; min-width: 0; font-weight: 500; line-height: 20px; color: #1f242e; }
+.who p[data-copy] { margin: 0; }
+.number { display: inline-flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 14px; line-height: 20px; font-weight: 400; color: #686e7d; }
+.mask { display: inline-flex; gap: 4px; }
+.mask i { inline-size: 3px; block-size: 3px; border-radius: 50%; background: currentColor; }
+.saved-actions { display: flex; gap: 12px; margin-inline-end: 7px; }
+.checkout .small { min-inline-size: 77px; min-block-size: 36px; padding-inline: 16px; border-radius: 12px; background: var(--button-small); color: var(--button-small-text); font-size: 14px; line-height: 17px; font-weight: 500; }
+.checkout .add-title { margin-block: 32px 16px; }
+.new-card { padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field { display: flex; flex-direction: column; align-items: stretch; gap: 11px; min-width: 0; font-size: 14px; line-height: 16px; font-weight: 500; color: #1f242e; }
+.field input, .field .box-input { inline-size: 100%; block-size: 48px; padding: 0 11px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #2c363506; font-size: 14px; font-weight: 400; line-height: 20px; }
+.field input::placeholder { color: #6d6c79; opacity: 1; }
+.field input.active { border-color: #7444a4; text-align: right; }
+[dir="ltr"] .field input.active { text-align: left; }
+.field .number-input { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 16px; line-height: 24px; }
+[dir="ltr"] .field .number-input { justify-content: flex-start; }
+.number-input .mask { gap: 4px; }
+.number-input .mask i { inline-size: 4px; block-size: 4px; }
+.keep { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-block-start: 24px; font-size: 14px; line-height: 20px; }
+.keep p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.secure { flex-direction: row-reverse; color: #555463; }
+.tick { display: grid; place-items: center; inline-size: 20px; block-size: 20px; border-radius: 50%; background: #7444a4; color: #fff; }
+.tick .i { inline-size: 12px; block-size: 12px; }
+
+.summary { padding: 24px; border-radius: 12px; box-shadow: 0 1px 3px #00000026; }
+.summary dl { margin: 28px 0 0; }
+.summary .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 16px; min-block-size: 24px; margin-block-start: 12px; color: #555463; }
+.summary .row:first-child { margin-block-start: 0; }
+.summary dt { display: flex; align-items: center; gap: 8px; }
+.summary dd { margin: 0; font-weight: 500; line-height: 20px; color: #0c0a20; }
+.summary .good dd { color: #047a21; }
+.summary .ruled { margin-block-start: 16px; padding-block-start: 15px; border-block-start: 1px dashed #d1d5de; }
+.rate { font-weight: 400; color: #d54033; }
+.summary .total dt { font-size: 18px; line-height: 28px; font-weight: 500; }
+.summary .total dd { font-size: 20px; line-height: 30px; font-weight: 600; color: #7444a4; }
+.checkout .confirm { inline-size: 100%; min-block-size: 48px; margin-block-start: 28px; border-radius: 12px; background: var(--button-confirm); color: var(--button-confirm-text); font-weight: 500; line-height: 20px; }
+.promo { margin-block-start: 24px; padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.checkout .promo h2 { font-size: 18px; line-height: 24px; font-weight: 500; }
+.promo > p[data-copy] { margin-block-start: 8px; color: #555463; }
+.promo-row { display: flex; flex-wrap: wrap; gap: 16px; margin-block-start: 24px; }
+.promo .box-input { display: flex; flex: 1 1 200px; align-items: center; gap: 8px; min-width: 0; block-size: 48px; padding-inline: 11px; border: 1px solid #e9ebf0; border-radius: 12px; }
+.promo input { flex: 1; inline-size: 100%; border: 0; background: none; text-align: right; }
+[dir="ltr"] .promo input { text-align: left; }
+.checkout .applied { flex: none; inline-size: 128px; block-size: 48px; border-radius: 12px; background: var(--button-applied); color: var(--button-applied-text); font-weight: 500; line-height: 20px; }
+.success { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; margin-block-start: 24px; padding: 8px 16px; border: 1px solid #93f3aa; border-radius: 100px; background: linear-gradient(#edfaf000, #edfaf0); color: #047a21; text-align: center; }
+.success .i { flex: none; }
+
+.overlay { position: fixed; z-index: 2; inset: 0; display: flex; overflow: auto; padding: 16px; background: #0c0a2033; backdrop-filter: blur(6px); }
+.waiting { display: flex; flex-direction: column; align-items: center; inline-size: min(400px, 100%); margin: auto; padding: 40px 24px; border-radius: 16px; background: #fff; box-shadow: 0 3px 8px #0000000d; text-align: center; color: #0c0a20; }
+.waiting:focus { outline: 1px solid transparent; }
+.waiting { position: relative; }
+#waiting-reason { position: absolute; inset-block-start: calc(100% + 16px); inset-inline: 0; inline-size: fit-content; max-inline-size: 100%; margin: 0 auto; padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: #0c0a20; color: #fff; font-size: 12px; line-height: 18px; }
+.spinner { flex: none; }
+.waiting h1 { margin: 32px 0 0; font-size: 24px; line-height: 28px; font-weight: 600; }
+.waiting p { max-inline-size: 272px; margin-block-start: 8px; font-size: 16px; line-height: 24px; color: #686e7d; }
+
+.done-page { display: flex; flex-direction: column; min-block-size: 864px; }
+.receipt { inline-size: min(520px, calc(100% - 32px)); margin: 118px auto 24px; padding: 47px 15px 15px; border: 1px solid #f1f3f7; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; text-align: center; }
+.art { display: grid; place-items: center; inline-size: 188px; block-size: 188px; margin-inline: auto; border-radius: 50%; border: 1px solid #0000; background: radial-gradient(163.3% 100% at 50% 100%, #d5ffd500 16%, #d5ffd510 37%, #d5ffd540 58%, #d5ffd58f 79%, #d5ffd5) padding-box, linear-gradient(#fff, #fff) padding-box, radial-gradient(163.3% 100% at 50% 100%, #8ef88e00 16%, #8ef88e10 37%, #8ef88e40 58%, #8ef88e8f 79%, #8ef88e) border-box; }
+.art .ph { inline-size: 120px; block-size: 120px; border-radius: 12px; }
+.receipt h1 { margin: 8px 0 0; font-size: 24px; line-height: 28px; font-weight: 600; color: #1f242e; }
+.receipt .thanks { margin-block-start: 8px; color: #686e7d; }
+.order { margin-block-start: 40px; border-radius: 16px; background: #f9fafc; text-align: start; }
+.product { display: flex; align-items: center; gap: 12px; min-block-size: 112px; padding: 16px; }
+.shot { display: grid; flex: none; place-items: center; inline-size: 80px; block-size: 80px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #0000001a; }
+.shot .ph { inline-size: 56px; block-size: 36px; }
+.product-text { flex: 1; min-width: 0; }
+.order-id { margin: 0; font-size: 12px; line-height: 16px; color: #6d6c79; }
+.receipt h2 { margin-block-start: 8px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.order-total { margin-block-start: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #7444a4; }
+.order dl { display: grid; gap: 16px; margin: 0; padding: 15px 16px; border-block-start: 1px dashed #d1d5de; font-size: 12px; line-height: 16px; }
+.order .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.order dt { display: flex; align-items: center; gap: 8px; color: #686e7d; }
+.order dd { display: flex; align-items: center; gap: 8px; margin: 0; }
+.order .mark { inline-size: 20px; block-size: 20px; border-radius: 4px; }
+.holder { font-weight: 500; color: #000; }
+.order .number { margin: 0; font-size: 12px; line-height: 16px; color: #555463; }
+.order .mask { gap: 2px; }
+.actions-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: auto; min-block-size: 72px; padding: 16px; border-block-start: 1px solid #e4e3e5; }
+.done-page .actions-bar button { min-block-size: 40px; padding-inline: 20px; border-radius: 12px; font-size: 14px; line-height: 20px; font-weight: 500; }
+.actions-bar { position: relative; }
+#actions-reason { position: absolute; inset-inline: 0; inline-size: fit-content; max-inline-size: calc(100% - 520px); margin: 0 auto; font-size: 12px; line-height: 18px; color: var(--grey); text-align: center; }
+@media (max-width: 1100px) {
+  #actions-reason { position: static; order: -1; flex-basis: 100%; max-inline-size: none; }
+}
+.done-page .home { background: var(--button-home); color: var(--button-home-text); }
+.done-page .track { min-inline-size: 102px; background: var(--button-track); color: var(--button-track-text); }
+
+@media (max-width: 1100px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .payment, .side { padding: 24px 16px; }
+  .progress { padding-inline: 16px; }
+}
+@media (max-width: 760px) {
+  .methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .new-card, .promo, .summary { padding: 16px; }
+  .saved-actions { flex-basis: 100%; }
+  .receipt { margin-block-start: 24px; padding-block-start: 24px; }
+  .done-page { min-block-size: 0; }
+  /* Touch areas of 44px. The buttons are drawn as before. */
+  .checkout .small, .actions-bar button { position: relative; }
+  .checkout .small::after, .actions-bar button::after { content: ""; position: absolute; inset: -4px 0; }
+  .actions-bar button::after { inset: -2px 0; }
+}
+  </style>
 </head>
 <body>
-<div class="shell">
-  <aside class="controls">
-    <strong id="fixture-label" data-en="Offline fixture controls">أدوات المعاينة المحلية</strong>
-    <div class="switch" role="group" aria-labelledby="fixture-label">
-      <button type="button" id="show-processing" aria-pressed="true" data-en="Processing overlay">شاشة المعالجة</button>
-      <button type="button" id="show-receipt" aria-pressed="false" data-en="Order summary">ملخص الطلب</button>
+<svg class="sprite" width="0" height="0" aria-hidden="true"><symbol id="i-bag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M9 5h12v11H9M9 9H5l-2 3v4h2M2 6h4M7 16a2 2 0 1 0 .01 0M17 16a2 2 0 1 0 .01 0"/></symbol><symbol id="i-card" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18v14H3zM3 10h18M6 15h4"/></symbol><symbol id="i-card-solid" viewBox="0 0 24 24"><path fill="currentColor" d="M2 6h20v3H2zM2 11h20v8H2zm3 4v2h5v-2z" fill-rule="evenodd"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="m4 20 1-5L16 4l4 4L9 19zM13 7l4 4"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path stroke="#fff" stroke-width="2.500" stroke-linecap="round" d="M12 11v6M12 7h.01"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="m5 12 5 5 9-10"/></symbol><symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path fill="none" stroke="#fff" stroke-width="2.500" d="m7 12 3.500 3.500L17 9"/></symbol><symbol id="i-discount" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="m12 2 3 2.500 4 .5.5 4L22 12l-2.500 3-.5 4-4 .5-3 2.500-3-2.500-4-.5-.5-4L2 12l2.500-3L5 5l4-.5zM9 15l6-6M9 9h.01M15 15h.01"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol></svg>
+<div class="frame">
+<div class="behind">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات وقائمة الحساب غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
+      </div>
     </div>
-    <a class="language" href="?lang=en" lang="en" hreflang="en">English</a>
-  </aside>
-  <main>
-    <section id="processing" class="stage" aria-labelledby="processing-title">
-      <div class="backdrop" aria-hidden="true" inert>
-        <div class="navigation"><span class="wordmark" data-en="Souqak">سوقك</span><span class="navigation-decoration"></span></div>
-        <div class="progress"><span data-en="Cart">السلة</span><span data-en="Shipping">الشحن</span><span data-en="Payment">الدفع</span></div>
-        <div class="checkout">
-          <div class="payment">
-            <h2 data-en="Payment method">طريقة الدفع</h2>
-            <div class="methods"><span data-en="Card">بطاقة</span><span data-en="Wallet">محفظة</span><span data-en="Bank">بنك</span><span data-en="Cash">نقدًا</span></div>
-            <h2 data-en="Saved cards">البطاقات المحفوظة</h2>
-            <div class="placeholder"></div><div class="placeholder"></div>
-            <h2 data-en="New card">بطاقة جديدة</h2>
-            <div class="placeholder"></div>
-            <h2 data-en="Billing address">عنوان الفوترة</h2>
-            <div class="placeholder"></div>
-          </div>
-          <div class="summary">
-            <section>
-              <h2 data-en="Order summary">ملخص الطلب</h2>
-              <dl>
-                <div class="row"><dt data-en="Subtotal">المجموع الفرعي</dt><dd><bdi data-en="120 SAR">120 ر.س</bdi></dd></div>
-                <div class="row"><dt data-en="Delivery">الشحن</dt><dd><bdi data-en="15 SAR">15 ر.س</bdi></dd></div>
-                <div class="row"><dt data-en="Total">الإجمالي</dt><dd><bdi data-en="135 SAR">135 ر.س</bdi></dd></div>
-              </dl>
-            </section>
-            <section><h2 data-en="Promo code">رمز الخصم</h2><div class="placeholder"></div></section>
-          </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<main class="checkout" id="processing">
+  <ol class="progress"><li><svg class="i" aria-hidden="true" focusable="false"><use href="#i-bag"/></svg><span class="bar"></span><span data-copy="stepBag">السلة</span></li><li><svg class="i" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><span class="bar"></span><span data-copy="stepShip">الشحن</span></li><li><svg class="i" aria-hidden="true" focusable="false"><use href="#i-card"/></svg><span class="bar"></span><span data-copy="stepPay">الدفع</span></li></ol>
+  <div class="columns">
+    <div class="side">
+      <section class="summary">
+        <h2 data-copy="orderSummary">ملخص الطلب</h2>
+        <dl>
+          <div class="row subtotal"><dt><span data-copy="subtotal">المجموع الفرعي (3 عناصر)</span></dt><dd><bdi data-copy="subtotalValue">١٬٨٤٤٫٢٥ دولار</bdi></dd></div>
+          <div class="row good"><dt><span data-copy="saving">التوفير</span><svg class="i tiny muted" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></dt><dd><bdi data-copy="savingValue">-٩٥٫٢٧ دولار</bdi></dd></div>
+          <div class="row good ruled"><dt><span data-copy="shipping">الشحن</span></dt><dd><bdi data-copy="shippingValue">٠ دولار (مجاني)</bdi></dd></div>
+          <div class="row "><dt><span data-copy="tax">الضرائب</span> <b class="rate">10%</b></dt><dd><span data-copy="taxValue">يُعرض عند الدفع</span></dd></div>
+          <div class="row total ruled"><dt><span data-copy="total">الإجمالي المقدر</span></dt><dd><bdi data-copy="totalValue">١٬٧٤٨٫٩٨ دولار</bdi></dd></div>
+        </dl>
+        <button class="confirm" type="button" disabled aria-describedby="waiting-reason"><span data-copy="confirm">تأكيد الدفع</span></button>
+      </section>
+      <section class="promo">
+        <h2 data-copy="promo">رمز الترويج</h2>
+        <p data-copy="promoText">إذا كان لديك رمز ترويجي، يمكنك إدخاله هنا.</p>
+        <div class="promo-row">
+          <label class="box-input"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-discount"/></svg><input value="HAPPYSHOP22" disabled aria-describedby="waiting-reason" dir="ltr" aria-label="رمز الترويج" data-label="promo"></label>
+          <button class="applied" type="button" disabled aria-describedby="waiting-reason" lang="en">Code applied</button>
+        </div>
+        <p class="success"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-done"/></svg><span data-copy="success">مبروك! حصلت على خصم 20% - استمتع!</span></p>
+      </section>
+    </div>
+    <div class="payment">
+      <h2 data-copy="method">طريقة الدفع</h2>
+      <div class="methods"><button class="method " type="button" disabled aria-describedby="waiting-reason"><span class="ph method-mark" aria-hidden="true"></span><span data-copy="google">جوجل باي</span></button><button class="method " type="button" disabled aria-describedby="waiting-reason"><span class="ph method-mark" aria-hidden="true"></span><span data-copy="apple">أبل باي</span></button><button class="method " type="button" disabled aria-describedby="waiting-reason"><span class="ph method-mark" aria-hidden="true"></span><span data-copy="paypal">باي بال</span></button><button class="method current" type="button" disabled aria-describedby="waiting-reason"><svg class="i card-mark" aria-hidden="true" focusable="false"><use href="#i-card-solid"/></svg><span data-copy="creditCard">بطاقة ائتمان</span></button></div>
+      <h2 class="saved-title" data-copy="savedCards">بطاقة محفوظة</h2>
+      <div class="saved">
+        <span class="card-logo" aria-hidden="true"><span class="ph"></span></span>
+        <div class="who"><p data-copy="holder1">متسوق سوقك</p><p class="number" dir="ltr"><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>9980</span></p></div>
+        <div class="saved-actions" dir="ltr"><button class="small" type="button" disabled aria-describedby="waiting-reason"><span data-copy="use">استخدم</span></button><button class="small" type="button" disabled aria-describedby="waiting-reason"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span data-copy="edit">تعديل</span></button></div>
+      </div>
+      <div class="saved">
+        <span class="card-logo" aria-hidden="true"><span class="ph"></span></span>
+        <div class="who"><p data-copy="holder2">حامل البطاقة الثانية</p><p class="number" dir="ltr"><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>1244</span></p></div>
+        <div class="saved-actions" dir="ltr"><button class="small" type="button" disabled aria-describedby="waiting-reason"><span data-copy="use">استخدم</span></button><button class="small" type="button" disabled aria-describedby="waiting-reason"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span data-copy="edit">تعديل</span></button></div>
+      </div>
+      <h2 class="add-title" data-copy="addNew">أو أضف جديد</h2>
+      <div class="new-card">
+        <div class="fields">
+          <label class="field"><span data-copy="cardNumber">رقم البطاقة</span><span class="box-input number-input" dir="ltr"><span>0040</span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>
+          <label class="field"><span data-copy="cardName">الاسم على البطاقة</span><input value="متسوق سوقك" disabled aria-describedby="waiting-reason" data-value="holder1"></label>
+          <label class="field"><span data-copy="cvv">رمز CVV</span><input disabled aria-describedby="waiting-reason" placeholder="أدخل الرمز" data-placeholder="enterCode"></label>
+          <label class="field"><span data-copy="expiry">تاريخ انتهاء الصلاحية</span><input class="active" value="06/27|" disabled aria-describedby="waiting-reason" dir="ltr"></label>
+        </div>
+        <div class="keep">
+          <p class="save"><span class="tick"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span><span data-copy="save">احفظ للدفع في المستقبل</span></p>
+          <p class="secure"><svg class="i muted" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span data-copy="secure">نستخدم التشفير الآمن</span></p>
         </div>
       </div>
-      <div class="overlay">
-        <div class="processing">
-          <div class="indicator" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <h1 id="processing-title" data-en="One moment">لحظة واحدة</h1>
-          <p data-en="Fictional payment processing preview.">معاينة لحالة معالجة دفع افتراضية.</p>
+    </div>
+  </div>
+</main>
+<main class="done-page" id="receipt" hidden>
+  <article class="receipt">
+    <div class="art" aria-hidden="true"><span class="ph"></span></div>
+    <h1 data-copy="paid">تم الدفع بنجاح!</h1>
+    <p class="thanks" data-copy="thanks">شكرًا لشرائك. تم تقديم طلبك بنجاح.</p>
+    <div class="order">
+      <div class="product">
+        <div class="shot" aria-hidden="true"><span class="ph"></span></div>
+        <div class="product-text">
+          <p class="order-id"><span data-copy="orderId">الرقم التعريفي :</span> #ORD-27102025HS</p>
+          <h2 data-copy="item">ماك بوك إير 13&quot; مع شريحة M4... واثنان آخران</h2>
+          <p class="order-total" data-copy="orderTotal">الإجمالي : 849.99 دولار</p>
         </div>
       </div>
-    </section>
-    <section id="receipt" aria-labelledby="receipt-title" hidden>
-      <div class="navigation"><span class="wordmark" data-en="Souqak">سوقك</span><span class="navigation-decoration" aria-hidden="true"></span></div>
-      <div class="confirmation">
-        <article class="receipt">
-          <div class="check" aria-hidden="true">✓</div>
-          <h1 id="receipt-title" data-en="Payment successful">تم الدفع بنجاح</h1>
-          <p data-en="Fictional order confirmation preview.">معاينة لتأكيد طلب افتراضي.</p>
-          <div class="item">
-            <div class="product">
-              <div>
-                <p><span data-en="Sample order">طلب تجريبي</span> <bdi>DEMO-043</bdi></p>
-                <h2 data-en="Canvas tote bag">حقيبة قماشية</h2>
-                <p><bdi data-en="135 SAR">135 ر.س</bdi></p>
-              </div>
-            </div>
-            <dl>
-              <div class="row"><dt data-en="Payment method">طريقة الدفع</dt><dd data-en="Demo card">بطاقة تجريبية</dd></div>
-              <div class="row"><dt data-en="Delivery">الشحن</dt><dd data-en="Sample delivery address">عنوان تسليم تجريبي</dd></div>
-            </dl>
-          </div>
-        </article>
-      </div>
-      <footer class="footer">
-        <button type="button" disabled data-en="Back to home">العودة إلى الصفحة الرئيسية</button>
-        <p data-en="Destinations are unavailable in this fixture.">الوجهات غير متاحة في هذه المعاينة.</p>
-        <button type="button" disabled data-en="Track order">تتبع الطلب</button>
-      </footer>
-    </section>
-  </main>
+      <dl>
+        <div class="row"><dt><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-card"/></svg><span data-copy="paidWith">طريقة الدفع</span></dt><dd><span class="ph mark" aria-hidden="true"></span><span class="holder" data-copy="paidName">متسوق سوقك</span><span class="number" dir="ltr"><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>9980</span></span></dd></div>
+        <div class="row"><dt><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><span data-copy="shipTo">الشحن إلى</span></dt><dd><span data-copy="address">جاكرتا الجنوبية، كيبوياران بارو، إندونيسيا</span></dd></div>
+      </dl>
+    </div>
+  </article>
+  <div class="actions-bar">
+    <button class="home" type="button" disabled aria-describedby="actions-reason"><span data-copy="home">العودة إلى الصفحة الرئيسية</span></button>
+    <p id="actions-reason" data-copy="actionsReason">زرّا العودة إلى الرئيسية وتتبع الطلب غير متاحين في هذه المعاينة.</p>
+    <button class="track" type="button" disabled aria-describedby="actions-reason"><span data-copy="track">تتبع الطلب</span></button>
+  </div>
+</main>
 </div>
+</div>
+<div class="overlay" id="overlay">
+  <div class="waiting" id="waiting" role="dialog" aria-modal="true" aria-labelledby="waiting-title" aria-describedby="waiting-text" tabindex="-1">
+    <svg class="spinner" width="80" height="80" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="13.35" r="6.650" fill="#392265"/><circle cx="58.9" cy="21.15" r="6.650" fill="#f4eaff"/><circle cx="66.7" cy="40.05" r="6.650" fill="#e2d2f3"/><circle cx="58.85" cy="58.95" r="6.650" fill="#bba5d3"/><circle cx="40" cy="66.65" r="6.650" fill="#8d6eae"/><circle cx="21.15" cy="58.95" r="6.650" fill="#8257ac"/><circle cx="13.35" cy="40.05" r="6.650" fill="#7444a4"/><circle cx="21.15" cy="21.15" r="6.650" fill="#643494"/></svg>
+    <h1 id="waiting-title" data-copy="wait">لحظة واحدة!</h1>
+    <p id="waiting-text" data-copy="waitText">جارٍ معالجة الدفع بأمان، يرجى عدم إغلاق هذه الصفحة.</p>
+    <p id="waiting-reason" data-copy="waitReason">أزرار الدفع وحقوله غير متاحة في هذه المعاينة.</p>
+  </div>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
 <script>
-const params = new URLSearchParams(location.search);
-const english = params.get('lang') === 'en';
-const language = document.querySelector('.language');
-const processing = document.querySelector('#processing');
-const receipt = document.querySelector('#receipt');
-const processingButton = document.querySelector('#show-processing');
-const receiptButton = document.querySelector('#show-receipt');
+// shared:base start
+'use strict';
 
-function showReceipt(visible) {
-  receipt.hidden = !visible;
-  processing.hidden = visible;
-  receiptButton.setAttribute('aria-pressed', String(visible));
-  processingButton.setAttribute('aria-pressed', String(!visible));
-  const nextLanguage = english ? 'ar' : 'en';
-  language.href = '?lang=' + nextLanguage + (visible ? '&view=receipt' : '');
-}
-
+const english = new URLSearchParams(location.search).get('lang') === 'en';
 if (english) {
   document.documentElement.lang = 'en';
   document.documentElement.dir = 'ltr';
-  document.title = 'Souqak | Checkout completion preview';
-  language.textContent = 'العربية';
-  language.lang = 'ar';
-  language.hreflang = 'ar';
-  for (const element of document.querySelectorAll('[data-en]')) {
-    element.textContent = element.dataset.en;
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
   }
 }
-processingButton.addEventListener('click', () => showReceipt(false));
-receiptButton.addEventListener('click', () => showReceipt(true));
-showReceipt(params.get('view') === 'receipt');
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart, notifications and the account menu are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+/* This screen only. */
+const words = {
+  stepBag: 'Cart', stepShip: 'Shipping', stepPay: 'Payment', orderSummary: 'Order summary', subtotal: 'Subtotal (3 items)',
+  subtotalValue: '1,844.25 dollars', saving: 'Savings', savingValue: '-95.27 dollars', shipping: 'Shipping', shippingValue: '0 dollars (free)',
+  tax: 'Tax', taxValue: 'Shown at payment', total: 'Estimated total', totalValue: '1,748.98 dollars', confirm: 'Confirm payment',
+  promo: 'Promo code', promoText: 'If you have a promo code, you can enter it here.', success: 'Congratulations! You got 20% off - enjoy!',
+  method: 'Payment method', google: 'Google Pay', apple: 'Apple Pay', paypal: 'PayPal', creditCard: 'Credit card',
+  savedCards: 'Saved card', holder1: 'Souqak shopper', holder2: 'Second cardholder', use: 'Use', edit: 'Edit', addNew: 'Or add a new one',
+  cardNumber: 'Card number', cardName: 'Name on card', cvv: 'CVV code', enterCode: 'Enter the code', expiry: 'Expiry date', save: 'Save for future payments',
+  secure: 'We use secure encryption', wait: 'One moment!', waitText: 'Your payment is being processed securely. Please do not close this page.',
+  paid: 'Payment successful!', thanks: 'Thank you for your purchase. Your order has been placed.', orderId: 'Order ID:',
+  item: 'MacBook Air 13" with M4 chip... and two others', orderTotal: 'Total: 849.99 dollars', paidWith: 'Payment method',
+  paidName: 'Souqak shopper', shipTo: 'Ship to', address: 'South Jakarta, Kebayoran Baru, Indonesia',
+  home: 'Back to home', track: 'Track order',
+  waitReason: 'Payment buttons and fields are not available in this preview.',
+  actionsReason: 'Back to home and order tracking are not available in this preview.',
+};
+translate(words);
+if (english) {
+  for (const input of document.querySelectorAll('[data-value]')) input.value = words[input.dataset.value];
+}
+
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
+
+const paid = new URLSearchParams(location.search).get('view') === 'receipt';
+document.querySelector('#processing').hidden = paid;
+document.querySelector('#receipt').hidden = !paid;
+document.querySelector('#overlay').hidden = paid;
+document.title = paid ? (english ? 'Payment successful' : 'تم الدفع بنجاح') : (english ? 'One moment' : 'لحظة واحدة');
+if (paid) {
+  const language = document.querySelector('#language');
+  language.href = language.getAttribute('href') + '&view=receipt';
+} else {
+  /* The waiting box cannot be closed; the page behind it is out of reach. */
+  document.querySelector('.behind').inert = true;
+  document.querySelector('#waiting').focus();
+}
 </script>
 </body>
 </html>

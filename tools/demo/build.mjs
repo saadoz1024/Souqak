@@ -1,4 +1,5 @@
-// Builds the clickable demo from the review gallery: node tools/demo/build.mjs [out dir]
+// Builds the clickable demo from the review gallery: node tools/demo/build.mjs [out dir] [art dir]
+// The art dir (or DEMO_ART) holds the design's pictures, which are never in Git. Without it the boxes stay grey.
 // The gallery stays untouched. Every page is copied, gets the flow script, and its links stay inside the demo.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,6 +12,8 @@ const out = resolve(process.argv[2] ?? join(here, "../../public/demo-app"));
 if (!out.endsWith("demo-app")) throw Error("The output folder must be called demo-app");
 const manifest = JSON.parse(readFileSync(join(gallery, "manifest.json"), "utf8"));
 const base = "/demo-app/";
+const artFolder = process.argv[3] ?? process.env.DEMO_ART;
+if (artFolder && !existsSync(artFolder)) throw Error(`The art folder is missing: ${artFolder}`);
 
 // Frames whose gallery address does not name them.
 const special = {
@@ -61,9 +64,12 @@ const policy = (text) =>
     rules.forEach((rule, at) => {
       if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
     });
+    const img = rules.findIndex((rule) => rule.startsWith("img-src "));
+    if (img < 0) rules.push("img-src 'self'");
+    else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
     return `${start}${rules.join("; ")}"`;
   });
-const tags = `<link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
+const tags = `<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg"><link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
 
 let pages = 0;
 for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
@@ -85,6 +91,19 @@ for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
   writeFileSync(file, text);
 }
 
+// The picture maps, and the pictures that the art folder has for them.
+const artFrames = {};
+for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json")).sort()) {
+  const map = JSON.parse(readFileSync(join(here, "art", name), "utf8"));
+  for (const [frame, entries] of Object.entries(map.frames)) (artFrames[frame] ??= []).push(...entries);
+}
+const wanted = [...new Set(Object.values(artFrames).flat().flatMap((entry) => [].concat(entry.art)).filter(Boolean))];
+const artFiles = artFolder ? wanted.filter((key) => existsSync(join(artFolder, `${key}.webp`))) : [];
+if (artFiles.length) {
+  mkdirSync(join(out, "_art"), { recursive: true });
+  for (const key of artFiles) cpSync(join(artFolder, `${key}.webp`), join(out, "_art", `${key}.webp`));
+}
+
 const routes = readdirSync(join(here, "routes")).filter((name) => name.endsWith(".js")).sort();
 writeFileSync(
   join(out, "_flow/flow.js"),
@@ -93,12 +112,30 @@ writeFileSync(
     readFileSync(join(here, "flow.js"), "utf8"),
     ...routes.map((name) => readFileSync(join(here, "routes", name), "utf8")),
     "window.SouqakDemo.start();",
+    `window.SOUQAK_ART = ${JSON.stringify({ base, files: artFiles, frames: artFrames })};`,
+    readFileSync(join(here, "art.js"), "utf8"),
   ].join("\n"),
 );
-for (const name of ["flow.css", "start.css"]) cpSync(join(here, name), join(out, "_flow", name));
+writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
+cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
+cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
+/* The start pages list every screen, by area, from the manifest. */
+const escape = (text) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
+const areas = [["Website", "الموقع"], ["Vendor", "البائع"], ["Supplier", "المورد"], ["Factory", "المصنع"], ["Investor", "المستثمر"]];
+const screens = (lang) =>
+  areas.map(([area, ar]) => {
+    const items = Object.entries(frames)
+      .filter(([, frame]) => frame.area === area)
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([id, frame]) => {
+        const href = `${frame[lang]}${frame[lang].includes("?") ? "&" : "?"}demo=${id}`;
+        return `<li><a href="${escape(href)}">${id} ${escape(lang === "ar" ? frame.titleAr : frame.title)}</a></li>`;
+      });
+    return `<h3>${lang === "ar" ? ar : area} (${items.length})</h3>\n<ul class="screens">\n${items.join("\n")}\n</ul>`;
+  }).join("\n");
 for (const lang of ["ar", "en"]) {
-  const source = readFileSync(join(here, `start-${lang}.html`), "utf8");
+  const source = readFileSync(join(here, `start-${lang}.html`), "utf8").replace("<!-- screens -->", () => screens(lang));
   writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), source.replace("</head>", () => `${tags}</head>`));
 }
 if (!existsSync(join(out, "fonts-readex"))) throw Error("The Readex font folder is missing");
-console.log(`Demo: ${Object.keys(frames).length} frames, ${pages} pages, ${routes.length} route files -> ${out}`);
+console.log(`Demo: ${Object.keys(frames).length} frames, ${pages} pages, ${routes.length} route files, ${artFiles.length}/${wanted.length} pictures -> ${out}`);

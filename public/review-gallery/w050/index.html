@@ -1,659 +1,613 @@
 <!doctype html>
+<!--
+  Artwork placeholders (flat neutral boxes until the owner supplies the files):
+  1. Header logo, 173x60.
+  2. Header profile picture, 28x28 circle.
+-->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'sha256-b0iTG/yyRj4UoEV6dmsQ9uXyvtRUC4xyAy0hVf/5qr0='; script-src 'sha256-db78mg13gnPzmyrRCu2+F2FLxOefs41VYtp424DhKZY='; base-uri 'none'; form-action 'none'"
-    />
-    <title>سوقك | عنواني</title>
-    <style>
-      :root {
-        font-family: Tahoma, Arial, sans-serif;
-        color: #1f242e;
-        background: #fff;
-        --ink: #0c0a20;
-        --muted: #656b79;
-        --line: #e4e7ee;
-        --pale: #f9fafc;
-        --control: #f1f3f7;
-        --purple: #7444a4;
-        --gutter: clamp(16px, 3.333334vw, 48px);
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      h1,
-      h2,
-      h3,
-      p,
-      ul {
-        margin: 0;
-      }
-      ul {
-        list-style: none;
-        padding: 0;
-      }
-      button,
-      a {
-        font: inherit;
-      }
-      button:disabled {
-        opacity: 1;
-        color: inherit;
-      }
-      :focus-visible {
-        outline: 2px solid var(--purple);
-        outline-offset: 2px;
-      }
-      .utility,
-      .store {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        min-height: 60px;
-        padding-inline: clamp(16px, 2.78vw, 40px);
-        border-block-end: 1px solid var(--line);
-      }
-      .utility-items,
-      .store-icons {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        color: var(--muted);
-      }
-      .utility-items {
-        font-size: 0.875rem;
-      }
-      .language {
-        display: grid;
-        place-items: center;
-        min-width: 44px;
-        min-height: 44px;
-        color: var(--purple);
-      }
-      .store {
-        min-height: 100px;
-        gap: clamp(16px, 3.5vw, 52px);
-      }
-      .brand {
-        flex: 0 0 173px;
-        font-size: 1.625rem;
-        color: var(--ink);
-      }
-      .search {
-        display: flex;
-        flex: 0 1 840px;
-        align-items: stretch;
-        min-height: 48px;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        color: var(--muted);
-      }
-      .search span {
-        align-content: center;
-        padding: 10px 12px;
-      }
-      .search span:first-child {
-        background: #f6f8fa;
-        border-radius: inherit;
-      }
-      .store-icons span {
-        display: grid;
-        place-items: center;
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: var(--control);
-      }
-      main {
-        max-width: 1440px;
-        margin-inline: auto;
-        padding-inline: var(--gutter);
-      }
-      .crumb {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 100px;
-        color: var(--muted);
-        font-size: 0.875rem;
-      }
-      .crumb [aria-current] {
-        color: var(--purple);
-      }
-      .layout {
-        display: grid;
-        grid-template-columns: 240px minmax(0, 1fr);
-        gap: 24px;
-        padding-block-end: 48px;
-      }
-      .sidebar {
-        display: flex;
-        flex-direction: column;
-        min-height: 716px;
-      }
-      .sidebar h2 {
-        margin-block-end: 24px;
-        font-size: 1.5rem;
-        line-height: 28px;
-      }
-      .sidebar ul {
-        display: grid;
-        gap: 8px;
-      }
-      .side-item {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        min-height: 48px;
-        padding: 8px 12px;
-        border-radius: 12px;
-        color: var(--muted);
-        font-size: 0.875rem;
-      }
-      .side-item[aria-current] {
-        background: var(--control);
-        color: var(--ink);
-        font-weight: 700;
-      }
-      .count {
-        display: grid;
-        place-items: center;
-        min-width: 20px;
-        height: 20px;
-        margin-inline-start: auto;
-        border-radius: 50%;
-        color: #fff;
-        background: var(--purple);
-        font-size: 0.6875rem;
-      }
-      .logout {
-        margin-block-start: auto;
-        color: #ad3429;
-      }
-      .panel {
-        grid-column: 2;
-        grid-row: 1;
-        align-self: start;
-        border-radius: 16px;
-        box-shadow: inset 0 0 0 1px var(--line);
-        overflow: hidden;
-      }
-      .panel-header {
-        min-height: 106px;
-        padding: 24px;
-        background: var(--pale);
-        box-shadow: inset 0 0 0 1px var(--line);
-      }
-      .panel-header h1 {
-        margin-block-end: 8px;
-        font-size: 1.25rem;
-        line-height: 30px;
-      }
-      .panel-header p {
-        color: var(--muted);
-        font-size: 0.875rem;
-        line-height: 20px;
-      }
-      .address-list {
-        padding: 24px 24px 34px;
-      }
-      .address-list h2 {
-        margin-block-end: 24px;
-        font-size: 1.125rem;
-        line-height: 28px;
-      }
-      .cards {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-template-areas: "office home" "add pickup";
-        gap: 16px;
-      }
-      .card,
-      .add {
-        display: flex;
-        flex-direction: column;
-        min-width: 0;
-        min-height: 240px;
-        padding: 16px;
-        border: 0;
-        border-radius: 16px;
-        box-shadow:
-          inset 0 0 0 1px var(--line),
-          0 2px 4px #0c0a2010;
-      }
-      .home {
-        grid-area: home;
-      }
-      .office {
-        grid-area: office;
-      }
-      .pickup {
-        grid-area: pickup;
-      }
-      .identity {
-        display: flex;
-        justify-content: space-between;
-        align-items: start;
-        gap: 8px;
-        min-height: 24px;
-      }
-      .identity h3 {
-        color: var(--ink);
-        font-size: 1.125rem;
-        line-height: 24px;
-      }
-      .default {
-        flex: none;
-        padding: 4px 10px;
-        border-radius: 8px;
-        background: #ebf0fe;
-        color: #3427ac;
-        font-size: 0.75rem;
-        line-height: 16px;
-      }
-      .details {
-        display: grid;
-        gap: 12px;
-        margin-block: 20px 24px;
-        color: var(--muted);
-        font-style: normal;
-        line-height: 24px;
-      }
-      .info {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .location {
-        min-height: 48px;
-      }
-      .icon {
-        flex: 0 0 20px;
-        width: 20px;
-        text-align: center;
-      }
-      .pin {
-        flex: 0 0 12px;
-        width: 12px;
-        height: 12px;
-        margin-inline: 4px;
-        border: 2px solid currentColor;
-        border-radius: 50% 50% 50% 0;
-        transform: rotate(-45deg);
-      }
-      .actions {
-        display: flex;
-        gap: 12px;
-        margin-block-start: auto;
-      }
-      .actions button {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        min-height: 48px;
-        padding: 6px;
-        border: 0;
-        border-radius: 12px;
-        background: var(--control);
-        font-size: 0.875rem;
-        line-height: 18px;
-      }
-      .actions button:not(.delete) {
-        flex: 1 1 0;
-        min-width: 0;
-      }
-      .actions .delete {
-        flex: 0 0 48px;
-        color: #ad3429;
-        background: #fdf4f3;
-      }
-      .trash {
-        width: 11px;
-        height: 12px;
-        position: relative;
-        border: 2px solid currentColor;
-        border-top: 0;
-        border-radius: 0 0 2px 2px;
-      }
-      .trash::before {
-        content: "";
-        position: absolute;
-        top: -3px;
-        left: -4px;
-        width: 15px;
-        border-top: 2px solid;
-      }
-      .add {
-        grid-area: add;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        background: var(--pale);
-      }
-      .plus {
-        display: grid;
-        place-items: center;
-        width: 48px;
-        height: 48px;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        font-size: 1.25rem;
-      }
-      @media (max-width: 950px) {
-        .layout {
-          grid-template-columns: 190px minmax(0, 1fr);
-        }
-        .store {
-          gap: 16px;
-        }
-        .brand {
-          flex-basis: auto;
-        }
-      }
-      @media (max-width: 760px) {
-        .layout {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        .panel {
-          grid-column: 1;
-        }
-        .sidebar {
-          min-height: auto;
-        }
-        .sidebar h2 {
-          margin-block-end: 12px;
-        }
-        .sidebar ul {
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .logout {
-          margin-block-start: 8px;
-        }
-        .utility {
-          min-height: 48px;
-        }
-        .utility-items {
-          display: none;
-        }
-        .language {
-          margin-inline-start: auto;
-        }
-        .store {
-          min-height: 64px;
-        }
-        .search {
-          display: none;
-        }
-        .store-icons {
-          gap: 4px;
-        }
-        .crumb {
-          min-height: 48px;
-        }
-        .panel-header,
-        .address-list {
-          padding: 16px;
-        }
-        .address-list h2 {
-          margin-block-end: 16px;
-        }
-        .cards {
-          grid-template-columns: minmax(0, 1fr);
-          grid-template-areas: "home" "office" "pickup" "add";
-        }
-        .add {
-          min-height: 152px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <div class="utility">
-        <div class="utility-items" id="utility"></div>
-        <a class="language" id="language" href="?lang=en" lang="en">English</a>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-SZAdK4svQxuItDT8bTvxRTTvlYdFWqG4VIXQnbHF0r8='; script-src 'sha256-1iRY571Gtzc3vh+lN1xOnCykXxw3pjBn8EsCYvH7INA='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>سوقك | عنواني</title>
+<style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* shared:account start */
+.acc-page { padding: 48px; }
+.acc-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  margin-block-end: 32px;
+  color: #555463;
+  font-size: 14px;
+  line-height: 20px;
+}
+.acc-crumbs svg { color: #161616; }
+[dir="ltr"] .acc-crumbs svg { transform: scaleX(-1); }
+.acc-crumbs [aria-current] { color: var(--purple); }
+.acc-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; }
+/* The side column is as tall as the page's content, so sign out ends level with it. */
+.acc-side { display: flex; flex-direction: column; }
+.acc-title { margin-block-end: 24px; color: var(--ink); font-size: 24px; font-weight: 600; line-height: 28px; }
+/* Set to the original's 153px. */
+[dir="rtl"] .acc-title { transform: scaleX(.94); transform-origin: right; }
+.acc-list { display: grid; gap: 8px; margin-block-end: 8px; }
+.acc-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-inline: 11px;
+  border: 1px solid #0000; /* edge in high contrast */
+  border-radius: 12px;
+  color: var(--grey);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.acc-item[aria-current] { background: var(--surface); color: #1f242e; }
+.acc-count {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: auto;
+  border: 1px solid #0000;
+  border-radius: 50%;
+  background: var(--purple);
+  box-shadow: 0 0 0 1px #fff;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 300;
+  transform: translateZ(0);
+}
+.acc-logout { color: #d54033; line-height: 20px; }
+/* The visible reason beside unavailable actions: the reason line of the sign-out box, without its dark box. */
+.why { color: var(--grey); font-size: 12px; font-weight: 400; line-height: 18px; text-align: center; }
+#acc-out-why { margin-block: auto 4px; }
+.acc-main { min-width: 0; }
+.acc-panel { border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.acc-head {
+  min-height: 105px;
+  padding: 23px;
+  border-block-end: 1px solid var(--line);
+  border-radius: 15px 15px 0 0;
+  background: #f9fafc;
+}
+.acc-head h1 { color: #1f242e; font-size: 20px; font-weight: 600; line-height: 30px; }
+.acc-head p { margin-block-start: 8px; color: var(--grey); font-size: 14px; line-height: 20px; }
+@media (max-width: 1100px) {
+  .acc-page { padding: 32px 16px; }
+}
+@media (max-width: 900px) {
+  .acc-layout { grid-template-columns: minmax(0, 1fr); }
+  .acc-crumbs { margin-block-end: 24px; }
+  #acc-out-why { margin-block-start: 4px; }
+}
+/* The current entry also differs by its thicker edge, not only by colour. */
+@media (forced-colors: active) {
+  .acc-item[aria-current] { padding-inline: 9px; border-width: 3px; }
+  .acc-crumbs svg { color: CanvasText; }
+}
+/* shared:account end */
+
+/* Button colours of this page, as the design has them. */
+:root {
+  --button-edit: #f1f3f7;         /* edit, set as default */
+  --button-edit-text: #1f242e;
+  --button-remove: #fdf4f3;       /* delete */
+  --button-remove-text: #d54033;
+  --button-add: #f9fafc;          /* add a new address */
+  --button-add-text: #1f242e;
+}
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+/* The side menu ends 4px below this page's panel. */
+.acc-main { padding-block-end: 4px; }
+.address-body { padding: 24px 23px 33px; }
+/* Each card has its own note: in the empty gap above its buttons, or under the words of the add button. */
+.buttons, .addresses > .add { position: relative; }
+.near { position: absolute; inset-inline: 0; }
+.buttons .near { top: 2px; text-align: start; }
+.add .near { bottom: 36px; pointer-events: none; }
+.address-body h2 { color: var(--ink); font-size: 18px; font-weight: 500; line-height: 28px; }
+.addresses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block-start: 24px; }
+.addresses > li { display: flex; flex-direction: column; min-width: 0; min-height: 240px; }
+.address-card { padding: 15px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: 0 1px 2px #2c363506; }
+.name-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; margin-block-end: 20px; }
+.name-row h3 { margin: 0; color: #1f242e; font-size: 18px; font-weight: 500; line-height: 24px; }
+.name-row h3.person { color: var(--ink); font-weight: 600; white-space: pre-wrap; }
+[dir="rtl"] .name-row h3.person { text-align: right; }
+.chip { padding: 4px 9px; border: 1px solid #0000; border-radius: 100px; background: #ebf0fe; color: #3427ac; font-size: 12px; font-weight: 500; line-height: 14px; }
+.line { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 24px; color: var(--grey); font-size: 16px; line-height: 24px; }
+.line svg { flex: none; }
+.line.where { min-height: 48px; margin-block-end: 12px; }
+.where span { max-width: 434px; }
+.buttons { display: flex; gap: 12px; margin-block-start: auto; padding-block-start: 24px; }
+.press { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 48px; padding-inline: 7px; border: 1px solid #0000; border-radius: 12px; background: var(--button-edit); color: var(--button-edit-text); font-size: 14px; font-weight: 500; line-height: 20px; }
+.remove { display: grid; flex: none; place-items: center; width: 48px; min-height: 48px; border: 1px solid #0000; border-radius: 12px; background: var(--button-remove); color: var(--button-remove-text); }
+.add-card { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 16px; width: 100%; border: 1px solid var(--line); border-radius: 16px; background: var(--button-add); box-shadow: 0 1px 2px #2c363506; color: var(--button-add-text); font-size: 16px; font-weight: 500; line-height: 24px; }
+.plus { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #0000; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px #00000026; color: var(--ink); }
+@media (max-width: 1100px) {
+  .addresses { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .acc-head { padding-inline: 15px; }
+  .address-body { padding-inline: 11px; padding-block-end: 23px; }
+  .address-card { padding: 11px; }
+  .line { font-size: 14px; }
+  .buttons { flex-wrap: wrap; }
+  .press { flex-basis: 110px; }
+}
+</style>
+</head>
+<body data-account="address">
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
       </div>
-      <div class="store">
-        <strong class="brand" id="brand"></strong>
-        <div class="search">
-          <span id="categories"></span><span id="search"></span>
-        </div>
-        <div class="store-icons" aria-hidden="true">
-          <span>♙</span><span>♧</span><span>▤</span>
-        </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
       </div>
-    </header>
-    <main>
-      <p class="crumb">
-        <span id="home"></span><span aria-hidden="true">›</span
-        ><span id="current" aria-current="page"></span>
-      </p>
-      <div class="layout">
-        <section class="panel" aria-labelledby="title">
-          <header class="panel-header">
-            <h1 id="title"></h1>
-            <p id="notice"></p>
-          </header>
-          <section class="address-list" aria-labelledby="address-title">
-            <h2 id="address-title"></h2>
-            <div class="cards" id="cards">
-              <button
-                class="add"
-                type="button"
-                aria-describedby="notice"
-                disabled
-              >
-                <span class="plus" aria-hidden="true">+</span
-                ><span id="add"></span>
-              </button>
-            </div>
-          </section>
-        </section>
-        <aside class="sidebar" aria-labelledby="profile">
-          <h2 id="profile"></h2>
-          <ul id="sidebar"></ul>
-          <p class="side-item logout">
-            <span class="icon" aria-hidden="true">⇥</span
-            ><span id="logout"></span>
-          </p>
-        </aside>
-      </div>
-    </main>
-    <template id="card-template">
-      <article class="card">
-        <div class="identity">
-          <h3></h3>
-          <span class="default"></span>
-        </div>
-        <address class="details">
-          <p class="info location">
-            <span class="pin" aria-hidden="true"></span
-            ><span class="street"></span>
-          </p>
-          <p class="info">
-            <span class="icon" aria-hidden="true">☏</span
-            ><bdi class="phone" dir="ltr"></bdi>
-          </p>
-        </address>
-        <div class="actions">
-          <button
-            class="make-default"
-            type="button"
-            aria-describedby="notice"
-            disabled
-          ></button>
-          <button class="edit" type="button" aria-describedby="notice" disabled>
-            <span class="icon" aria-hidden="true">✎</span><span></span>
-          </button>
-          <button
-            class="delete"
-            type="button"
-            aria-describedby="notice"
-            disabled
-          >
-            <span class="trash" aria-hidden="true"></span>
-          </button>
-        </div>
-      </article>
-    </template>
-    <script>
-      const copy = {
-        ar: {
-          brand: "سوقك",
-          categories: "جميع الفئات",
-          search: "ابحث عن منتج أو علامة تجارية هنا",
-          home: "الرئيسية",
-          current: "عنواني",
-          title: "قدّم العنوان",
-          notice:
-            "عناوين شحن تجريبية للعرض فقط. إجراءات العناوين والتنقّل في الحساب غير متاحة.",
-          addressTitle: "عنوانك (3)",
-          add: "إضافة عنوان جديد",
-          profile: "الملف الشخصي",
-          logout: "تسجيل الخروج",
-          utility: ["مول", "عضويتنا", "من نحن", "اتصل بنا", "أكواد خصم"],
-          sidebar: [
-            "حسابي",
-            "طلباتي",
-            "طريقة الدفع",
-            "عنواني",
-            "المساعدة والدعم",
-          ],
-          edit: "تعديل",
-          remove: "حذف العنوان",
-          setDefault: "تعيين كافتراضي",
-          defaultLabel: "افتراضي",
-          addresses: [
-            ["عنوان المنزل", "10 شارع المثال، حي النموذج، مدينة العرض"],
-            ["عنوان المكتب", "20 شارع التجربة، حي النموذج، مدينة العرض"],
-            ["عنوان الاستلام", "30 شارع العرض، حي النموذج، مدينة العرض"],
-          ],
-        },
-        en: {
-          brand: "Souqak",
-          categories: "All categories",
-          search: "Search for a product or brand",
-          home: "Home",
-          current: "My addresses",
-          title: "Customer addresses",
-          notice:
-            "Sample shipping addresses for display only. Address actions and account navigation are unavailable.",
-          addressTitle: "Your addresses (3)",
-          add: "Add new address",
-          profile: "Profile",
-          logout: "Sign out",
-          utility: [
-            "Mall",
-            "Membership",
-            "About us",
-            "Contact us",
-            "Discount codes",
-          ],
-          sidebar: [
-            "My account",
-            "My orders",
-            "Payment method",
-            "My addresses",
-            "Help and support",
-          ],
-          edit: "Edit",
-          remove: "Delete address",
-          setDefault: "Set as default",
-          defaultLabel: "Default",
-          addresses: [
-            ["Home address", "10 Example Street, Sample District, Demo City"],
-            ["Office address", "20 Sample Street, Sample District, Demo City"],
-            ["Pickup address", "30 Demo Street, Sample District, Demo City"],
-          ],
-        },
-      };
-      const lang =
-        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
-      const labels = copy[lang];
-      const byId = (id) => document.getElementById(id);
-      document.documentElement.lang = lang;
-      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-      document.title = labels.brand + " | " + labels.current;
-      const language = byId("language");
-      if (lang === "en") {
-        language.href = "?lang=ar";
-        language.lang = "ar";
-        language.textContent = "العربية";
-      }
-      for (const id of [
-        "brand",
-        "categories",
-        "search",
-        "home",
-        "current",
-        "title",
-        "notice",
-        "add",
-        "profile",
-        "logout",
-      ]) {
-        byId(id).textContent = labels[id];
-      }
-      byId("address-title").textContent = labels.addressTitle;
-      for (const label of labels.utility) {
-        const item = document.createElement("span");
-        item.textContent = label;
-        byId("utility").append(item);
-      }
-      for (const [index, label] of labels.sidebar.entries()) {
-        const row = document.createElement("li");
-        row.className = "side-item";
-        const glyph = document.createElement("span");
-        glyph.className = "icon";
-        glyph.setAttribute("aria-hidden", "true");
-        glyph.textContent = ["♙", "▤", "▱", "⌖", "ⓘ"][index];
-        row.append(glyph, document.createTextNode(label));
-        if (index === 1) {
-          const badge = document.createElement("span");
-          badge.className = "count";
-          badge.textContent = "4";
-          row.append(badge);
-        }
-        if (index === 3) row.setAttribute("aria-current", "page");
-        byId("sidebar").append(row);
-      }
-      const cardKinds = ["home", "office", "pickup"];
-      for (const [index, [name, street]] of labels.addresses.entries()) {
-        const card =
-          byId("card-template").content.firstElementChild.cloneNode(true);
-        const kind = cardKinds[index];
-        card.classList.add(kind);
-        const heading = card.querySelector("h3");
-        heading.id = kind + "-name";
-        heading.textContent = name;
-        card.setAttribute("aria-labelledby", heading.id);
-        card.querySelector(".street").textContent = street;
-        card.querySelector(".phone").textContent = "202-555-01" + (10 + index);
-        const badge = card.querySelector(".default");
-        const makeDefault = card.querySelector(".make-default");
-        if (index === 0) {
-          badge.textContent = labels.defaultLabel;
-          makeDefault.remove();
-        } else {
-          badge.remove();
-          makeDefault.textContent = labels.setDefault;
-        }
-        card.querySelector(".edit span:last-child").textContent = labels.edit;
-        card
-          .querySelector(".delete")
-          .setAttribute("aria-label", labels.remove + ": " + name);
-        byId("cards").insertBefore(card, byId("cards").lastElementChild);
-      }
-    </script>
-  </body>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="acc-page">
+  <nav class="acc-crumbs" aria-label="مسار الصفحة" data-label="accCrumbs">
+    <span data-copy="accHome">الرئيسية</span>
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg>
+    <span aria-current="page" data-copy="accAddress">عنواني</span>
+  </nav>
+  <div class="acc-layout">
+<!-- shared:account start -->
+<nav class="acc-side" aria-labelledby="acc-title">
+  <h2 class="acc-title" id="acc-title" data-copy="accTitle">الملف الشخصي</h2>
+  <ul class="acc-list">
+    <li><span class="acc-item" data-item="account" role="link" aria-disabled="true" aria-describedby="acc-why"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="6" r="3.2"/><path d="M3.6 17v-.8c0-2.6 2.6-4.3 6.4-4.3s6.4 1.7 6.4 4.3v.8z"/></svg><span data-copy="accAccount">حسابي</span></span></li>
+    <li><span class="acc-item" data-item="orders" role="link" aria-disabled="true" aria-describedby="acc-why"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6 3.1h4.6M8.2 3.1h4.5v9M1.6 5.6h3M1.6 8.1h1.2M1.6 10.6v3.9q0 1.6 1.6 1.6h.7M1.6 12.1h11.1M7.1 16.1h5.8M12.7 5.6h2.5q1 0 1.5.9l1.7 3.1v4.9q0 1.6-1.6 1.6h-.7M18.2 11h-2.7V8.2h1.9"/><circle cx="5.5" cy="16.1" r="1.6"/><circle cx="14.5" cy="16.1" r="1.6"/></svg><span data-copy="accOrders">طلباتي</span><span class="acc-count"><bdi>4</bdi></span></span></li>
+    <li><span class="acc-item" data-item="payment" role="link" aria-disabled="true" aria-describedby="acc-why"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M2.5 7.6h15M5.6 11.2h2.9"/></svg><span data-copy="accPayment">طريقة الدفع</span></span></li>
+    <li><span class="acc-item" data-item="address" role="link" aria-disabled="true" aria-describedby="acc-why"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.700-3.500-3.600M8.600 17c1.800 1.300 5 1.300 6.800 0"/></svg><span data-copy="accAddress">عنواني</span></span></li>
+    <li><span class="acc-item" data-item="support" role="link" aria-disabled="true" aria-describedby="acc-why"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 9.4a8.2 8.2 0 0 1 16.4 0M17.9 12.6a7.8 7.8 0 0 1-7.4 5.4M2 8.4h1q2 0 2 2.4t-2 2.4H2.4q-.9 0-.9-1.8zm16 0h-1q-2 0-2 2.4t2 2.4h.6q.9 0 .9-1.8z"/><path d="M7.6 10.8h.01M10 10.8h.01M12.4 10.8h.01"/></svg><span data-copy="accSupport">المساعدة والدعم</span></span></li>
+  </ul>
+  <p class="why" id="acc-why" data-copy="accWhy">روابط الحساب غير متاحة في هذه المعاينة.</p>
+  <p class="why" id="acc-out-why" data-copy="accOutWhy">تسجيل الخروج غير متاح في هذه المعاينة.</p>
+  <span class="acc-item acc-logout" role="button" aria-disabled="true" aria-describedby="acc-out-why"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 17 5v10a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 15v-1.5M2 10h10M9 7l3 3-3 3"/></svg><span data-copy="accLogout">تسجيل الخروج</span></span>
+</nav>
+<!-- shared:account end -->
+<main class="acc-main">
+  <div class="acc-panel">
+    <div class="acc-head">
+      <h1 data-copy="title">قدّم العنوان</h1>
+      <p data-copy="intro">إدارة عنوان الشحن المحفوظ وإضافة عنوانك الجديد للطلبات المستقبلية</p>
+    </div>
+    <section class="address-body" aria-labelledby="count-title">
+      <h2 id="count-title" data-copy="count">عنوانك (3)</h2>
+      <ul class="addresses">
+        <li class="address-card">
+          <div class="name-row">
+            <h3 data-copy="office">عنوان المكتب</h3>
+          </div>
+          <p class="line where"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.700-3.500-3.600M8.600 17c1.800 1.300 5 1.300 6.800 0"/></svg><span data-copy="street">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</span></p>
+          <p class="line"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.200 3.500h2.200l1.300 3-1.500 1.300q1.600 3.300 5 5l1.300-1.500 3 1.300v2.200q0 1.800-1.800 1.800C9.200 16.200 3.800 10.800 3.400 5.300q0-1.800 1.800-1.800z"/></svg><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></p>
+          <div class="buttons">
+              <p class="why near" id="why-address-1" data-copy="near">غير متاح في هذه المعاينة.</p>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-1" class="press make" data-copy="makeDefault" data-label="make1" aria-label="تعيين كافتراضي: عنوان المكتب 1">تعيين كافتراضي</button>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-1" class="press edit" data-label="edit1" aria-label="تعديل: عنوان المكتب 1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.56" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 20.2v-5.4L15 3.200a1.600 1.600 0 0 1 2.200 0l3.600 3.400a1.600 1.600 0 0 1 0 2.200L9 20.200zM13.200 5.200l5.600 5.400M9.200 14.800l2.400-2.400"/></svg><span data-copy="edit">تعديل</span></button>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-1" class="remove" data-label="remove1" aria-label="حذف: عنوان المكتب 1"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h13M7.500 5.300V4q0-1 1-1h3q1 0 1 1v1.300M5 5.800l.700 10q.100 1.200 1.300 1.200h6q1.200 0 1.300-1.200l.700-10M8.300 9v4.500M11.700 9v4.500"/></svg></button>
+          </div>
+        </li>
+        <li class="address-card">
+          <div class="name-row">
+            <h3 class="person" data-copy="person">متسوق سوقك</h3>
+              <span class="chip" lang="en" dir="ltr">Default</span>
+          </div>
+          <p class="line where"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.700-3.500-3.600M8.600 17c1.800 1.300 5 1.300 6.800 0"/></svg><span data-copy="street">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</span></p>
+          <p class="line"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.200 3.500h2.200l1.300 3-1.500 1.300q1.600 3.300 5 5l1.300-1.500 3 1.300v2.200q0 1.800-1.800 1.800C9.200 16.200 3.800 10.800 3.400 5.300q0-1.800 1.800-1.800z"/></svg><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></p>
+          <div class="buttons">
+              <p class="why near" id="why-address-2" data-copy="near">غير متاح في هذه المعاينة.</p>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-2" class="press edit" data-label="edit2" aria-label="تعديل: متسوق سوقك"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.56" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 20.2v-5.4L15 3.200a1.600 1.600 0 0 1 2.200 0l3.600 3.400a1.600 1.600 0 0 1 0 2.200L9 20.200zM13.200 5.200l5.600 5.400M9.200 14.800l2.400-2.400"/></svg><span data-copy="edit">تعديل</span></button>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-2" class="remove" data-label="remove2" aria-label="حذف: متسوق سوقك"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h13M7.500 5.300V4q0-1 1-1h3q1 0 1 1v1.300M5 5.800l.700 10q.100 1.200 1.300 1.200h6q1.200 0 1.300-1.200l.700-10M8.300 9v4.500M11.700 9v4.500"/></svg></button>
+          </div>
+        </li>
+        <li class="add">
+          <button type="button" aria-disabled="true" aria-describedby="why-address-3" class="add-card"><span class="plus" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.500 10h11M10 4.500v11"/></svg></span><span data-copy="add">إضافة عنوان جديد</span></button>
+          <p class="why near" id="why-address-3" data-copy="near">غير متاح في هذه المعاينة.</p>
+        </li>
+        <li class="address-card">
+          <div class="name-row">
+            <h3 data-copy="office">عنوان المكتب</h3>
+          </div>
+          <p class="line where"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.700-3.500-3.600M8.600 17c1.800 1.300 5 1.300 6.800 0"/></svg><span data-copy="street">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</span></p>
+          <p class="line"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.200 3.500h2.200l1.300 3-1.500 1.300q1.600 3.300 5 5l1.300-1.500 3 1.300v2.200q0 1.800-1.800 1.800C9.200 16.200 3.800 10.800 3.400 5.300q0-1.800 1.800-1.800z"/></svg><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></p>
+          <div class="buttons">
+              <p class="why near" id="why-address-4" data-copy="near">غير متاح في هذه المعاينة.</p>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-4" class="press make" data-copy="makeDefault" data-label="make3" aria-label="تعيين كافتراضي: عنوان المكتب 2">تعيين كافتراضي</button>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-4" class="press edit" data-label="edit3" aria-label="تعديل: عنوان المكتب 2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.56" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.4 20.2v-5.4L15 3.200a1.600 1.600 0 0 1 2.200 0l3.600 3.400a1.600 1.600 0 0 1 0 2.200L9 20.200zM13.200 5.200l5.600 5.400M9.200 14.800l2.400-2.400"/></svg><span data-copy="edit">تعديل</span></button>
+              <button type="button" aria-disabled="true" aria-describedby="why-address-4" class="remove" data-label="remove3" aria-label="حذف: عنوان المكتب 2"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 5.500h13M7.500 5.300V4q0-1 1-1h3q1 0 1 1v1.300M5 5.800l.700 10q.100 1.200 1.300 1.200h6q1.200 0 1.300-1.200l.700-10M8.300 9v4.500M11.700 9v4.500"/></svg></button>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
+</main>
+  </div>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<script>
+// shared:base start
+'use strict';
+
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+// shared:account start
+translate({
+  accCrumbs: 'Breadcrumb', accHome: 'Home', accTitle: 'Profile', accAccount: 'My account',
+  accOrders: 'My orders', accPayment: 'Payment method', accAddress: 'My address',
+  accSupport: 'Help and support', accLogout: 'Sign out',
+  accWhy: 'Account links are not available in this preview.', accOutWhy: 'Signing out is not available in this preview.',
+});
+
+/* The page says which entry is its own with data-account on the body; data-orders replaces the badge's number. */
+const accountEntry = document.querySelector('.acc-item[data-item="' + document.body.dataset.account + '"]');
+if (accountEntry) {
+  for (const name of ['role', 'aria-disabled', 'aria-describedby']) accountEntry.removeAttribute(name);
+  accountEntry.setAttribute('aria-current', 'page');
+}
+if (document.body.dataset.orders) document.querySelector('.acc-count bdi').textContent = document.body.dataset.orders;
+
+/* Search and the account menu belong to other screens, so these header controls do nothing here. */
+for (const control of document.querySelectorAll('#profile-button, .search-field input')) {
+  control.setAttribute('aria-disabled', 'true');
+  control.setAttribute('aria-describedby', 'header-note');
+}
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, search, cart, notifications and account are not available in this preview.'
+  : 'روابط المتجر والفئات والبحث والسلة والإشعارات والحساب غير متاحة في المعاينة.';
+// shared:account end
+
+translate({
+  title: 'Add an address', intro: 'Manage your saved shipping address and add a new one for future orders.',
+  near: 'Not available in this preview.', count: 'Your addresses (3)', office: 'Office address', add: 'Add a new address', edit: 'Edit', makeDefault: 'Set as default',
+  street: '0000 Example Street, Sample District, Sample City 00000',
+  make1: 'Set as default: Office address 1', edit1: 'Edit: Office address 1', remove1: 'Delete: Office address 1',
+  person: 'Souqak shopper', edit2: 'Edit: Souqak shopper', remove2: 'Delete: Souqak shopper',
+  make3: 'Set as default: Office address 2', edit3: 'Edit: Office address 2', remove3: 'Delete: Office address 2',
+});
+
+if (english) document.title = 'Souqak | My address';
+document.querySelector('#language').href = english ? '?lang=ar' : '?lang=en';
+</script>
+</body>
 </html>
