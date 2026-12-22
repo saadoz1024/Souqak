@@ -434,13 +434,17 @@ BEGIN
 END
 $$;
 
--- True once somebody ordered the product. The product functions ask this before they delete one.
--- Open holds of the older checkout are not an order, and are asked for separately there.
+-- True once somebody ordered the product. Nothing else stops its deletion, and that is enough: the lines
+-- are written before the stock is held, in the same transaction. An attempt that ended unpaid does not
+-- count, or one abandoned order would keep a draft for ever. Its line survives the product.
 CREATE OR REPLACE FUNCTION souqak.product_is_ordered(product_id text) RETURNS boolean
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT EXISTS (SELECT FROM souqak.shopper_order_lines l WHERE l.product_id = $1)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (SELECT FROM souqak.shopper_order_lines l JOIN souqak.shopper_orders o ON o.id = l.order_id
+                   WHERE l.product_id = $1 AND o.status IN ('awaiting_payment', 'paid'))
         OR EXISTS (SELECT FROM inventory.checkout_orders o
-                   WHERE o.lines @> jsonb_build_array(jsonb_build_object('productId', $1)))
+                   WHERE o.lines @> jsonb_build_array(jsonb_build_object('productId', $1)));
+END
 $$;
 
 ---------------------------------------------------------------------------------------------------

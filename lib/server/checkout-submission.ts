@@ -8,8 +8,11 @@
 import { shopperPermits } from "../membership.ts";
 import {
   ask, createOrderDoor, isOrderId, listOrders, readOrder, refuse,
-  type Amounts, type Answer, type Errors, type FieldError, type Line, type Order,
+  type Amounts, type Answer, type Line, type Order,
 } from "./orders.ts";
+import {
+  isKey, isRevision, record, text, unexpected, wrong, type Errors, type FieldError,
+} from "./own-records.ts";
 import { app, type Person } from "./request.ts";
 import { simulatedPayment } from "./simulated-payment.ts";
 
@@ -36,23 +39,14 @@ export type Review = Unknown<Amounts> & {
 };
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const keyPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const methods: ReadonlySet<unknown> = new Set(["card", "apple_pay", "google_pay", "paypal"]);
-// Used until the address book is joined. After that the page sends addressId and the database copies the address.
-const addressLimits = { name: 120, phone: 16, address: 500, city: 100, region: 100, postalCode: 12, country: 60 };
-const addressNeeds: ReadonlySet<string> = new Set(["name", "phone", "address"]);
-
-function text(value: unknown, limit: number): string | FieldError | undefined {
-  if (value === undefined || value === null || (typeof value === "string" && !value.trim())) return undefined;
-  if (typeof value !== "string" || /[\p{Cc}\p{Cs}\uFFFD]/u.test(value.replace(/\r?\n/g, " "))) return "invalid";
-  return value.trim().length > limit ? "too_long" : value.trim();
-}
 
 /** Checks what the page sent and keeps only what is known. `placing` is the final step, which needs all of it. */
 function readChoice(input: Record<string, unknown>, placing: boolean):
   { choice: Record<string, unknown> } | { errors: Errors } {
-  const { slugs, delivery, coupon, addressId, shipTo, method, key, review, ...unknown } = input;
-  const errors = new Map<string, FieldError>(Object.keys(unknown).map(name => [name, "not_supported"]));
+  const { slugs, delivery, coupon, method } = input;
+  const errors = new Map(unexpected(input,
+    ["slugs", "delivery", "coupon", "address", "billing", "method", ...placing ? ["key", "review"] : []]));
   const choice: Record<string, unknown> = {};
   const need = (name: string) => { if (placing) errors.set(name, "required"); };
 
@@ -67,36 +61,30 @@ function readChoice(input: Record<string, unknown>, placing: boolean):
   else if (typeof delivery === "string" && delivery.length <= 40 && slugPattern.test(delivery)) choice.delivery = delivery;
   else errors.set("delivery", "invalid");
 
-  const code = text(coupon, 40);
-  if (code === "invalid" || code === "too_long") errors.set("coupon", code);
-  else if (code) choice.coupon = code;
+  // An empty box is no coupon.
+  const code = text(coupon ?? "", 40);
+  if ("value" in code) choice.coupon = code.value;
+  else if (code.error !== "required") errors.set("coupon", code.error);
 
-  if (addressId !== undefined) {
-    if (typeof addressId === "string" && addressId.length <= 80 && slugPattern.test(addressId)) choice.addressId = addressId;
-    else errors.set("addressId", "invalid");
-  } else if (shipTo === undefined) need("shipTo");
-  else if (!shipTo || typeof shipTo !== "object" || Array.isArray(shipTo)) errors.set("shipTo", "invalid");
-  else {
-    const given = shipTo as Record<string, unknown>;
-    const address: Record<string, string> = {};
-    for (const name of Object.keys(given)) if (!Object.hasOwn(addressLimits, name)) errors.set(`shipTo.${name}`, "not_supported");
-    for (const [name, limit] of Object.entries(addressLimits)) {
-      const value = text(given[name], limit);
-      if (value === undefined) { if (addressNeeds.has(name)) errors.set(`shipTo.${name}`, "required"); }
-      else if (value === "invalid" || value === "too_long") errors.set(`shipTo.${name}`, value);
-      else address[name] = value;
+  // From the address book, in the version on the person's screen. Without billing the bill goes to address.
+  for (const name of ["address", "billing"]) {
+    if (input[name] === undefined) {
+      if (name === "address") need(name);
+      continue;
     }
-    if (address.phone && !/^\+[1-9][0-9]{7,14}$/.test(address.phone)) errors.set("shipTo.phone", "invalid");
-    choice.shipTo = address;
+    const chosen = record(input[name]);
+    if (chosen && isKey(chosen.id) && isRevision(chosen.revision) && Object.keys(chosen).length === 2)
+      choice[name] = { id: chosen.id, revision: chosen.revision };
+    else errors.set(name, wrong(input[name]));
   }
 
   if (method === undefined) need("method");
   else if (methods.has(method)) choice.method = method;
   else errors.set("method", "invalid");
   if (placing) {
-    if (typeof key !== "string" || !keyPattern.test(key)) errors.set("key", key === undefined ? "required" : "invalid");
-    if (typeof review !== "string" || !/^[0-9a-f]{64}$/.test(review)) errors.set("review", review ? "invalid" : "required");
-  } else for (const [name, value] of Object.entries({ key, review })) if (value !== undefined) errors.set(name, "not_supported");
+    if (!isKey(input.key)) errors.set("key", wrong(input.key));
+    if (typeof input.review !== "string" || !/^[0-9a-f]{64}$/.test(input.review)) errors.set("review", wrong(input.review));
+  }
 
   return errors.size ? { errors: Object.fromEntries(errors) } : { choice };
 }
@@ -126,7 +114,7 @@ export async function placeOrder(person: Person, input: Record<string, unknown>)
 /** What became of one attempt. missing: nothing was saved, so the same key may be sent again. */
 export async function readAttempt(person: Person, key: unknown): Promise<Answer<Order>> {
   if (!shopperPermits(person.accountId, "shopper.order.read")) return refuse("denied");
-  if (typeof key !== "string" || !keyPattern.test(key)) return refuse("missing");
+  if (!isKey(key)) return refuse("missing");
   return ask(person.query, "SELECT souqak.read_attempt($1::uuid) AS answer", [key], "order");
 }
 
@@ -135,7 +123,7 @@ export async function payOrder(person: Person, id: unknown, input: Record<string
   if (!mayBuy(person)) return refuse("denied");
   if (!isOrderId(id)) return refuse("missing");
   const result = simulatedPayment.readResult(input);
-  if (!result) return refuse("invalid", { errors: { result: input.result === undefined ? "required" : "invalid" } });
+  if (!result) return refuse("invalid", { errors: { result: wrong(input.result) } });
   return ask(person.query, "SELECT souqak.settle_simulated_payment($1,$2) AS answer", [id, result], "order");
 }
 
@@ -143,12 +131,12 @@ export async function payOrder(person: Person, id: unknown, input: Record<string
 export function createShopperOrders(resolve: (headers: Headers) => Promise<Person | null>, origin: string) {
   const enter = createOrderDoor(resolve, origin);
   return {
-    review: (request: Request) => enter(request, reviewCheckout),
-    attempt: (request: Request, key: string) => enter(request, person => readAttempt(person, key)),
-    place: (request: Request) => enter(request, placeOrder),
-    list: (request: Request) => enter(request, listOrders),
-    read: (request: Request, id: string) => enter(request, person => readOrder(person, id)),
-    pay: (request: Request, id: string) => enter(request, (person, input) => payOrder(person, id, input)),
+    review: (request: Request) => enter(request, "POST", reviewCheckout),
+    attempt: (request: Request, key: string) => enter(request, "GET", person => readAttempt(person, key)),
+    place: (request: Request) => enter(request, "POST", placeOrder),
+    list: (request: Request) => enter(request, "GET", listOrders),
+    read: (request: Request, id: string) => enter(request, "GET", person => readOrder(person, id)),
+    pay: (request: Request, id: string) => enter(request, "POST", (person, input) => payOrder(person, id, input)),
   };
 }
 
