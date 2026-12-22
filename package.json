@@ -11,6 +11,7 @@
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
+    "test:db": "node tools/test-db.mjs",
     "test:browser": "playwright test"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@electric-sql/pglite": "0.3.14",
     "@playwright/test": "1.66.0",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
