@@ -2,15 +2,8 @@
 // rights. No store can give one of these rights. Server only.
 import { staffActions, staffPermits } from "../membership.ts";
 import type { Application } from "./applications.ts";
-import type { Query } from "./db.ts";
 import type { App, Staff } from "./request.ts";
 import { ask, invalid, isId, isRevision, oneOf, refuse, serve, words, type Result } from "./service.ts";
-
-/** For `Staff.granted`. Empty for everyone who is not active staff. */
-export async function staffRights(query: Query): Promise<string[]> {
-  const { rows } = await query("SELECT service_private.own_staff_rights() AS granted");
-  return rows[0].granted as string[];
-}
 
 export type Line = { actor: string; action: string; revision: string | null; note: string | null; at: string };
 export type WaitingApplication = Pick<Application, "id" | "kind" | "status" | "sentAt"> & { storeName: string };

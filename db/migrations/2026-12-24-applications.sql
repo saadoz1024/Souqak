@@ -396,13 +396,6 @@ $$;
 
 -- ---------------------------------------------------------------- Staff rights
 
--- What the server hands to staffPermits(). Empty for everyone who is not active staff.
-CREATE FUNCTION service_private.own_staff_rights() RETURNS text[]
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT coalesce((SELECT s.permissions FROM souqak.staff s
-        WHERE s.user_id = souqak.request_user() AND s.active), '{}')
-$$;
-
 CREATE FUNCTION service_private.list_staff() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -423,7 +416,11 @@ DECLARE
     held text[];
     wanted text[];
 BEGIN
-    -- One change at a time, and the right is asked only after the wait. So of two people who
+    -- Without the right nobody makes the others wait.
+    IF NOT souqak.staff_allowed('staff.rights.manage') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    -- One change at a time, and the right is asked again after the wait. So of two people who
     -- withdraw each other at the same moment the second is refused. Nobody changes their own
     -- rights, so whoever makes a change stays: there is always one person left who may give rights.
     LOCK TABLE souqak.staff IN SHARE ROW EXCLUSIVE MODE;
@@ -464,11 +461,10 @@ $$;
 
 -- true, false, or null when this database cannot know. Shipping belongs to another piece.
 CREATE FUNCTION service_private.setup_progress(owner_id text) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     entered jsonb;
 BEGIN
-    PERFORM set_config('souqak.merchant_id', owner_id, true);
     IF NOT souqak.allowed(owner_id, 'vendor.setup.read') THEN
         RETURN '{"outcome":"denied"}';
     END IF;
@@ -488,7 +484,6 @@ GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.sta
     service_private.send_application(text,bigint) TO sq_shopper;
 GRANT EXECUTE ON FUNCTION service_private.list_applications(text,text),
     service_private.open_application(text,text), service_private.decide_application(text,bigint,text,text),
-    service_private.own_staff_rights(), service_private.list_staff(),
-    service_private.change_staff(text,text,text), service_private.setup_progress(text) TO sq_member;
+    service_private.list_staff(), service_private.change_staff(text,text,text), service_private.setup_progress(text) TO sq_member;
 
 COMMIT;
