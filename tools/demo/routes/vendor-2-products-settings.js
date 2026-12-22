@@ -529,7 +529,8 @@
     }
     if (old) setChanges(item.view, { edits: { ...changes(item.view).edits, [old.day]: next } });
     else setChanges(item.view, { added: [...changes(item.view).added, next] });
-    save({ edit: null });
+    /* The list then opens on the page that holds this entry. */
+    save({ edit: null, fresh: { view: item.view, day: next.day } });
     flash(old ? "حُفظت التعديلات في هذا العرض التجريبي." : "أُضيف في هذا العرض التجريبي.", old ? "Changes saved in this demo." : "Added in this demo.");
   };
 
@@ -550,6 +551,12 @@
       note("#availability", "عرض ببيانات تجريبية.", "Sample data.");
       save({ edit: null });
       buildList(item);
+      const fresh = read().fresh;
+      if (fresh?.view === item.view) {
+        const at = matching(item).findIndex((entry) => entry.day === fresh.day);
+        if (at >= 0) { shown.page = Math.floor(at / shown.size) + 1; drawList(item); }
+        save({ fresh: null });
+      }
       /* The picker on the page changes the view; keep the demo frame in step with it. */
       $("#appearance")?.addEventListener("change", (event) => {
         const next = lists.find((entry) => entry.view === event.target.value);
@@ -594,10 +601,17 @@
     const shipped = read().shipped ?? [];
     if (!shipped.some((item) => item[1] === carrier[1])) save({ shipped: [...shipped, carrier] });
   };
-  /* The two names on a carrier tile are [this page's language order]. */
+  /* A carrier is kept as [Arabic name, English name], whatever order the tile draws them in. */
+  const arabic = /[\u0600-\u06FF]/;
   const tile = () => {
     const names = $$("bdi", $('input[name="v038-provider"]:checked').closest("label")).map((e) => e.textContent.trim());
-    return demo.lang === "en" ? [names[1], names[0]] : [names[0], names[1]];
+    return [names.find((name) => arabic.test(name)) ?? names[0], names.find((name) => !arabic.test(name)) ?? names[0]];
+  };
+  /* Carriers the pages are drawn with, in both scripts. */
+  const DRAWN = [["قافيلو", "Qafilo"], ["أرامكس", "Aramex"], ["مسار الشمال التجريبي", "North Trail Demo"], ["طريق العنبر التجريبي", "Amber Route Demo"], ["رابط الكثبان التجريبي", "Dune Link Demo"]];
+  const showCarrier = (drawn, carrier, root) => {
+    const pair = DRAWN.find((names) => names.includes(drawn));
+    for (const name of pair ?? [drawn]) swap(name, pick(carrier), root);
   };
 
   const companyState = () => ({ removed: [], off: {}, ...read().companies });
@@ -690,7 +704,7 @@
     const carrier = read().carrier;
     /* Whatever carrier the page is drawn with, show the one that was chosen. */
     const drawn = $('h2[id$="company"]')?.textContent.trim();
-    if (carrier) swap(drawn, pick(carrier));
+    if (carrier) showCarrier(drawn, carrier);
   });
 
   rule("V040", "button", { text: both("حفظ وإضافة الشركة", "Save and add company"), to: "V042",
@@ -719,7 +733,7 @@
   onEnter("V041", () => {
     const carrier = read().carrier;
     const drawn = $("main dl dd")?.textContent.trim();
-    if (carrier) swap(drawn, pick(carrier), $("main"));
+    if (carrier) showCarrier(drawn, carrier, $("main"));
     note("#review-note", "بيانات تجريبية. لم يتم ربط أي شركة حقيقية.", "Sample data. No real company was connected.");
   });
   onEnter("V042", () => {
