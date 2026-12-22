@@ -7,7 +7,6 @@
   const rules = [];
   const open = {};
   const enter = {};
-  const query = new URLSearchParams(location.search);
 
   /* State shared by all screens until the browser tab is closed. */
   const read = () => {
@@ -19,8 +18,8 @@
     return next;
   };
 
-  /* Which frame and language this page shows. */
-  const same = (href) => {
+  /* Which frame and language the address shows. A page may change its own address, so it is read each time. */
+  const same = (href, query) => {
     const url = new URL(href, location.origin);
     if (url.pathname !== location.pathname) return -1;
     let score = 0;
@@ -31,20 +30,29 @@
     }
     return score;
   };
+  const folder = (path) => path.slice(0, path.lastIndexOf("/") + 1);
   const here = () => {
+    const query = new URLSearchParams(location.search);
     let best = { frame: "", lang: "ar", score: -1 };
     for (const [frame, item] of Object.entries(frames)) {
       for (const lang of ["ar", "en"]) {
-        const score = same(item[lang]) + (query.get("demo") === frame ? 0.5 : 0);
+        const score = same(item[lang], query) + (query.get("demo") === frame ? 0.5 : 0);
         if (score >= 0 && score > best.score) best = { frame, lang, score };
       }
     }
-    if (best.frame && query.has("lang")) best.lang = query.get("lang") === "en" ? "en" : "ar";
+    /* Gallery links may leave out frame=, and tab states have their own file: a folder with one frame is that frame. */
+    if (!best.frame) {
+      const mine = Object.keys(frames).filter((frame) =>
+        folder(new URL(frames[frame].ar, location.origin).pathname) === folder(location.pathname));
+      if (mine.length === 1) best.frame = mine[0];
+    }
+    if (query.has("lang")) best.lang = query.get("lang") === "en" ? "en" : "ar";
     if (!best.frame && location.pathname.endsWith("/en.html")) best.lang = "en";
     return best;
   };
-  const { frame: landed, lang } = here();
-  let current = landed;
+  const landed = here();
+  let current = landed.frame;
+  let lang = landed.lang;
   const t = (ar, en) => (lang === "en" ? en : ar);
 
   const address = (frame, language = lang) => {
@@ -75,13 +83,15 @@
   const find = (target) => {
     if (!(target instanceof Element)) return null;
     for (const rule of rules) {
-      if (rule.native || !applies(rule)) continue;
+      if (rule.native || !applies(rule) || !outside(target)) continue;
       const element = target.closest(rule.on);
       if (element && matches(rule, element)) return { rule, element };
     }
     return null;
   };
-  const elements = (rule) => [...document.querySelectorAll(rule.on)].filter((element) => matches(rule, element));
+  /* The guide is not part of any screen, so no rule reaches into it. */
+  const outside = (element) => !element.closest("#souqak-demo-guide");
+  const elements = (rule) => [...document.querySelectorAll(rule.on)].filter((element) => outside(element) && matches(rule, element));
 
   /* A control that has somewhere to go in the demo is no longer unavailable. */
   const unlock = () => {
@@ -151,13 +161,16 @@
   const guide = () => {
     const host = document.createElement("div");
     host.id = "souqak-demo-guide";
-    host.lang = lang;
-    host.dir = lang === "ar" ? "rtl" : "ltr";
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = t("دليل العرض", "Demo guide");
     const dialog = document.createElement("dialog");
-    dialog.setAttribute("aria-label", button.textContent);
+    const words = () => {
+      host.lang = lang;
+      host.dir = lang === "ar" ? "rtl" : "ltr";
+      button.textContent = t("دليل العرض", "Demo guide");
+      dialog.setAttribute("aria-label", button.textContent);
+    };
+    words();
     const line = (tag, text, parent) => {
       const element = document.createElement(tag);
       element.textContent = text;
@@ -197,6 +210,70 @@
     button.addEventListener("click", () => { draw(); dialog.showModal(); });
     host.append(button, dialog);
     document.documentElement.append(host);
+    /* Coming back with the browser must not show the guide still open. */
+    addEventListener("pageshow", () => dialog.close());
+    return { button, words };
+  };
+
+  /* The guide button floats over the page, so it must never be the only thing between a person and a control. */
+  const CONTROLS = "a[href],button,input,select,textarea,summary,[role=button],[role=tab]";
+  const ROOM = 72;
+  let added = 0;
+  const stuck = (element) => {
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      if (/fixed|sticky/.test(getComputedStyle(node).position)) return true;
+    }
+    return false;
+  };
+  const clear = (button) => {
+    button.style.insetBlockEnd = "";
+    const controls = [...document.body.querySelectorAll(CONTROLS)];
+    const home = button.getBoundingClientRect();
+    const beside = (box) => box.width > 0 && box.height > 0 && box.right > home.left && box.left < home.right;
+    /* Room below the last control, only where the page does not already leave it. */
+    let lowest = -Infinity;
+    for (const element of controls) {
+      const box = element.getBoundingClientRect();
+      if (beside(box) && !stuck(element)) lowest = Math.max(lowest, box.bottom + scrollY);
+    }
+    const free = document.scrollingElement.scrollHeight - added - lowest;
+    const need = Math.max(0, Math.ceil(ROOM - free));
+    if (need !== added) {
+      added = need;
+      document.body.style.marginBlockEnd = need ? `${need}px` : "";
+    }
+    /* A bar, sheet or drawer that stays on screen cannot be scrolled clear: the button moves above its control. */
+    for (let tries = 0; tries < 5; tries++) {
+      const own = button.getBoundingClientRect();
+      const under = controls.find((element) => {
+        const box = element.getBoundingClientRect();
+        const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right);
+        const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
+        if (right <= left || bottom <= top || !stuck(element)) return false;
+        const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
+        return !!hit && element.contains(hit);
+      });
+      if (!under) return;
+      const lift = innerHeight - under.getBoundingClientRect().top + 8;
+      if (lift > innerHeight * 0.7) break;
+      button.style.insetBlockEnd = `${lift}px`;
+    }
+  };
+  /* Built React pages must take over their own markup before it is changed. Never longer than five seconds. */
+  const hydrated = async () => {
+    if (!document.querySelector('script[src*="/_next/"]')) return;
+    const taken = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
+    for (let wait = 0; wait < 200; wait++) {
+      const parts = [...document.querySelectorAll("main, main *")];
+      if (parts.length && parts.every((part) => part.closest("svg") || taken(part))) break;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    await new Promise((done) => setTimeout(done, 50));
+  };
+
+  /* A screen may lose a note that its setup writes to. That must not stop the whole page: the fault is still reported as a page error. */
+  const attempt = async (work) => {
+    try { await work(); } catch (fault) { setTimeout(() => { throw fault; }, 0); }
   };
 
   const visit = (frame) => {
@@ -219,14 +296,19 @@
   };
 
   const demo = {
-    frames, lang, t, go, address, read, save, label,
+    frames, t, go, address, read, save, label,
+    get lang() { return lang; },
     get frame() { return current; },
     set frame(frame) { visit(frame); unlock(); },
     rules,
     routes(area) {
       rules.push(...(area.rules || []));
-      Object.assign(open, area.open);
-      Object.assign(enter, area.enter);
+      /* Two route files may set up the same frame: both count, in file order. */
+      for (const [frame, steps] of Object.entries(area.open || {})) open[frame] = [...(open[frame] || []), ...steps];
+      for (const [frame, next] of Object.entries(area.enter || {})) {
+        const first = enter[frame];
+        enter[frame] = first ? async (demo) => { await attempt(() => first(demo)); await next(demo); } : next;
+      }
     },
     elements,
     applies,
@@ -235,18 +317,55 @@
       const run = async () => {
         document.documentElement.classList.add("souqak-demo");
         if (current) {
-          const asked = query.get("demo");
-          if (open[current] && asked === current) await show(open[current]);
+          await hydrated();
+          const asked = new URLSearchParams(location.search).get("demo");
+          if (open[current] && asked === current) await attempt(() => show(open[current]));
+          /* The page's own <html lang> says which language it shows, also after it changes it in place. */
+          const shown = () => {
+            const own = document.documentElement.lang.slice(0, 2);
+            return own === "ar" || own === "en" ? own : lang;
+          };
+          lang = shown();
           visit(current);
-          await enter[current]?.(demo);
+          await attempt(() => enter[current]?.(demo));
           unlock();
+          const { button, words } = guide();
+          /* Some pages move between frames without loading a new page. */
+          let at = location.href;
+          const moved = () => {
+            if (location.href === at) return;
+            at = location.href;
+            const { frame } = here();
+            if (frame && frame !== current) { visit(frame); unlock(); }
+          };
           let queued = false;
-          new MutationObserver(() => {
+          const later = () => {
             if (queued) return;
             queued = true;
-            setTimeout(() => { queued = false; unlock(); }, 0);
-          }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled"] });
-          guide();
+            setTimeout(() => { queued = false; moved(); unlock(); clear(button); }, 0);
+          };
+          new MutationObserver(later).observe(document.body, {
+            childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "hidden", "class", "open"],
+          });
+          /* A later task, so that a page's or a route's own click handlers still see the old language. */
+          new MutationObserver(() => setTimeout(() => {
+            if (shown() === lang) return;
+            lang = shown();
+            words();
+            unlock();
+            clear(button);
+          }, 0)).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+          addEventListener("popstate", later);
+          addEventListener("resize", later);
+          /* Scrolling changes nothing but what lies under the button. */
+          let placing = 0;
+          addEventListener("scroll", () => {
+            clearTimeout(placing);
+            placing = setTimeout(() => clear(button), 100);
+          }, { capture: true, passive: true });
+          addEventListener("transitionend", later, true);
+          addEventListener("click", () => setTimeout(later, 0), true);
+          clear(button);
         }
         document.addEventListener("click", click, true);
         document.addEventListener("keydown", (event) => {

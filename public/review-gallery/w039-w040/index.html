@@ -1,879 +1,835 @@
 <!doctype html>
+<!--
+  W039 shipping, and W040 the new-address box it opens. A preview: unavailable controls do nothing.
+  Flat grey placeholders stand for artwork waiting for the owner: the Souqak logo and profile picture.
+  Interface icons and the two flags are simple drawings made here.
+  Without the repository's font package the page falls back to system fonts.
+-->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'sha256-1ghD4puERBo7AwaPVcffGriiluKmCxT2mZaPTdCoPmM='; script-src 'sha256-Hxx+Cb8oDKooVg/jrKUpTSKo11oGonjMdrUZRwLj2jc='; form-action 'none'; base-uri 'none'"
-    />
-    <title>Souqak Checkout</title>
-    <style>
-      :root {
-        font:
-          16px/1.5 system-ui,
-          sans-serif;
-        color: #131826;
-        background: white;
-        --accent: #7444a4;
-        --muted: #51596a;
-        --line: #d9dce3;
-        --surface: #f1f3f7;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-      }
-      button,
-      input,
-      select,
-      textarea {
-        font: inherit;
-        color: inherit;
-      }
-      button,
-      a {
-        touch-action: manipulation;
-      }
-      button {
-        cursor: pointer;
-      }
-      button:disabled {
-        cursor: default;
-      }
-      :focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 3px;
-      }
-      h1,
-      h2,
-      p,
-      dl,
-      dd {
-        margin: 0;
-      }
-      h1,
-      h2 {
-        font-size: 1.375rem;
-      }
-      #addresses-title {
-        font-size: 1.125rem;
-      }
-      small,
-      .muted {
-        color: var(--muted);
-      }
-      a {
-        color: var(--accent);
-      }
-      .shell {
-        max-width: 1440px;
-        margin-inline: auto;
-      }
-      header.shell {
-        min-height: 152px;
-        padding: 16px 3.33%;
-        border-bottom: 1px solid var(--line);
-      }
-      .topline,
-      .brand,
-      .section-heading,
-      dl div,
-      .dialog-title,
-      .actions {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      .topline a {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-      }
-      .brand {
-        margin-top: 16px;
-      }
-      .wordmark {
-        color: var(--accent);
-        font-size: 1.75rem;
-        font-weight: 800;
-      }
-      .progress {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin: 0;
-        padding: 16px 3.33%;
-        list-style: none;
-      }
-      .progress li {
-        display: grid;
-        gap: 7px;
-        font-weight: 650;
-      }
-      .progress li::before {
-        color: var(--muted);
-        content: "○";
-        line-height: 20px;
-      }
-      .progress li::after {
-        content: "";
-        height: 4px;
-        border-radius: 3px;
-        background: var(--surface);
-        grid-row: 2;
-      }
-      .progress li.done::before {
-        content: "✓";
-        color: var(--accent);
-      }
-      .progress li[aria-current]::before {
-        content: "●";
-        color: var(--accent);
-      }
-      .progress li.done::after,
-      .progress li[aria-current]::after {
-        background: #131826;
-      }
-      .checkout {
-        display: grid;
-        grid-template-columns: minmax(0, 816fr) minmax(0, 624fr);
-      }
-      .shipping,
-      .summary-shell {
-        padding: 48px clamp(24px, 3.33vw, 48px);
-      }
-      .shipping {
-        display: grid;
-        gap: 32px;
-        align-content: start;
-      }
-      .summary-shell {
-        background: #f9fafc;
-      }
-      .summary,
-      .card,
-      .address-row {
-        border: 1px solid var(--line);
-        border-radius: 12px;
-      }
-      .summary {
-        background: white;
-        padding: 27px;
-        display: grid;
-        gap: 24px;
-      }
-      dl {
-        display: grid;
-        gap: 12px;
-      }
-      dd {
-        text-align: end;
-      }
-      .total {
-        border-top: 1px solid var(--line);
-        padding-top: 16px;
-        font-weight: 700;
-      }
-      .segments {
-        background: var(--surface);
-        padding: 2px;
-        border-radius: 10px;
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .segments > * {
-        min-height: 44px;
-        padding: 9px;
-        text-align: center;
-        border-radius: 8px;
-      }
-      .segments strong {
-        background: white;
-      }
-      .segments button {
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-      }
-      fieldset {
-        border: 0;
-        padding: 0;
-        margin: 0;
-        min-inline-size: 0;
-      }
-      legend {
-        padding: 0;
-        margin-bottom: 16px;
-        font-size: 1.125rem;
-        font-weight: 700;
-      }
-      .options {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
-      }
-      .card,
-      .address {
-        display: flex;
-        gap: 12px;
-        padding: 16px;
-        cursor: pointer;
-        align-items: start;
-      }
-      .card {
-        min-height: 108px;
-      }
-      .card:has(:checked) {
-        background: #f9fafc;
-        border-color: var(--accent);
-      }
-      .card span,
-      .address span {
-        display: grid;
-        gap: 3px;
-        min-width: 0;
-      }
-      .address span {
-        overflow-wrap: anywhere;
-      }
-      .address-row {
-        display: flex;
-        align-items: start;
-        gap: 12px;
-        min-height: 140px;
-      }
-      .address {
-        flex: 1;
-        border: 0;
-      }
-      .address-row:has(:checked) {
-        background: #f9fafc;
-        border-color: var(--accent);
-      }
-      .address-row .secondary {
-        margin: 12px;
-        margin-inline-start: 0;
-        color: var(--muted);
-      }
-      .address .tag {
-        display: inline-block;
-        color: #57307f;
-        background: #f3ebfa;
-        padding: 1px 8px;
-        border-radius: 12px;
-        font-size: 0.8rem;
-        font-weight: 600;
-      }
-      .addresses {
-        display: grid;
-        gap: 16px;
-      }
-      input[type="radio"],
-      input[type="checkbox"] {
-        accent-color: var(--accent);
-        margin: 4px 0 0;
-        inline-size: 20px;
-        block-size: 20px;
-        flex: none;
-      }
-      .secondary,
-      .primary,
-      .close {
-        min-height: 44px;
-        border-radius: 8px;
-        padding: 8px 14px;
-        font-weight: 650;
-      }
-      .secondary {
-        border: 1px solid var(--line);
-        background: white;
-        color: var(--accent);
-      }
-      .primary {
-        border: 1px solid var(--accent);
-        color: white;
-        background: var(--accent);
-        min-height: 48px;
-      }
-      .primary:disabled {
-        color: #563575;
-        background: #ede4f5;
-        border-color: #e1d3ee;
-      }
-      dialog {
-        width: min(800px, calc(100% - 32px));
-        max-height: calc(100dvh - 32px);
-        padding: 24px;
-        border: 0;
-        border-radius: 16px;
-        color: inherit;
-        box-shadow: 0 20px 55px #0c0a2040;
-      }
-      dialog::backdrop {
-        background: #0c0a2066;
-      }
-      .close {
-        border: 0;
-        background: var(--surface);
-        min-width: 44px;
-        font-size: 1.25rem;
-      }
-      .dialog-title {
-        margin-bottom: 16px;
-      }
-      .fields {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 16px;
-        margin-block: 16px 24px;
-      }
-      .fields label {
-        display: grid;
-        align-content: start;
-        gap: 6px;
-        font-size: 0.9375rem;
-        font-weight: 650;
-        min-width: 0;
-      }
-      .wide {
-        grid-column: 1 / -1;
-      }
-      .fields input,
-      select,
-      textarea {
-        width: 100%;
-        border: 1px solid #697183;
-        border-radius: 8px;
-        background: white;
-        padding: 10px 12px;
-        min-height: 48px;
-        font-weight: 400;
-      }
-      textarea {
-        min-height: 120px;
-        resize: vertical;
-      }
-      .toggle {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 44px;
-      }
-      .toggle input {
-        appearance: none;
-        width: 44px;
-        height: 24px;
-        margin: 0;
-        border: 1px solid #697183;
-        border-radius: 16px;
-        padding: 2px;
-        cursor: pointer;
-      }
-      .toggle input::before {
-        content: "";
-        display: block;
-        background: #697183;
-        width: 18px;
-        height: 18px;
-        border-radius: 50%;
-      }
-      .toggle input:checked {
-        background: var(--accent);
-        border-color: var(--accent);
-      }
-      .toggle input:checked::before {
-        margin-inline-start: auto;
-        background: white;
-      }
-      .buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      @media (max-width: 760px) {
-        header.shell {
-          min-height: 0;
-        }
-        .brand {
-          margin-top: 4px;
-        }
-        .progress {
-          padding-inline: 16px;
-          gap: 10px;
-        }
-        .checkout,
-        .options,
-        .fields {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        .shipping,
-        .summary-shell {
-          padding: 24px 16px;
-        }
-        .shipping {
-          gap: 24px;
-        }
-        .card {
-          min-height: 0;
-        }
-        .address-row {
-          min-height: 0;
-          gap: 4px;
-        }
-        dialog {
-          padding: 16px;
-        }
-        .actions {
-          flex-wrap: wrap;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <header class="shell">
-      <div class="topline">
-        <small data-copy="fixture"></small
-        ><a id="language" href="?lang=en" hreflang="en" lang="en">English</a>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-OZaDmk5dUH7fqutPUEjwyYsgcB7RdxPgrMDWzrph9K8='; script-src 'sha256-xg3QC9b1UeTeWuLw+b9erFFl6OGmHEyNEWWvefnRpa0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>الشحن</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* shared:checkout start */
+/* Button colours, taken from the original. Unavailable buttons stay disabled and keep these colours.
+   A screen that draws a different shade sets the variable in its own rules. */
+:root {
+  --button-confirm: #7444a4;        /* confirm or continue to payment */
+  --button-confirm-text: #ffffff;
+  --button-apply: #0c0a20;          /* apply code */
+  --button-apply-text: #ffffff;
+  --button-applied: #049228;        /* code applied */
+  --button-applied-text: #ffffff;
+  --button-small: #f1f3f7;          /* use, edit */
+  --button-small-text: #1a144f;
+  --button-add-text: #7444a4;       /* new address */
+  --button-explore: #f1f3f7;        /* explore products */
+  --button-explore-text: #1f242e;
+  --button-save: #7444a4;           /* save address */
+  --button-save-text: #ffffff;
+  --button-clear-text: #d54033;     /* clear all */
+  /* Taller line box than the page font, so dots and hamza are not cut inside fields. */
+  --field-font: "Souqak Readex Field", Tahoma, Arial, sans-serif;
+}
+/* Invisible 1 px outlines become real edges in high contrast and change no size. Zero weight, so focus rings still win. */
+:where(.checkout) :where(button, input, select, textarea, .ph, .summary, .card-logo, .ship-box, .pin, .shot, .tag, .phone), dialog:where(.checkout) { outline: 1px solid transparent; }
+:where(.box-input, .phone) input { outline: 0; }
+.ph { display: block; background: #e4e6ec; }
+.sprite { position: absolute; }
+.sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.i { inline-size: 20px; block-size: 20px; }
+.i.tiny { inline-size: 16px; block-size: 16px; }
+.muted { color: #9fa5b2; }
+/* The visible reason beside or under an unavailable control. */
+.checkout .action-note { margin: 0; color: var(--grey); font-size: 12px; line-height: 18px; font-weight: 400; text-align: center; }
+/* The note above the payment button sits inside the button's own 28px gap. */
+.checkout .summary .action-note { margin-block: 5px; }
+.checkout .summary .action-note + .confirm { margin-block-start: 5px; }
+.checkout { font-size: 16px; line-height: 24px; color: #0c0a20; }
+.checkout h1, .checkout h2 { font-size: 20px; line-height: 30px; font-weight: 600; }
+.checkout h1, .checkout h2, .checkout h3 { margin: 0; }
+.checkout button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 0; border: 0; font: inherit; cursor: default; }
+.checkout input { min-width: 0; margin: 0; font: inherit; font-family: var(--field-font); color: #1f242e; opacity: 1; }
+.checkout input::placeholder { color: #6d6c79; opacity: 1; }
+
+.progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; block-size: 96px; margin: 0; padding: 16px 48px 0; list-style: none; box-shadow: inset 0 -1px #e4e3e5; font-size: 14px; line-height: 16px; font-weight: 500; color: #686e7d; }
+.progress li { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.progress .i { color: #131826; }
+.progress .bar { align-self: stretch; block-size: 4px; margin-block: 12px; background: #f1f3f7; }
+.progress .bar.full { background: #131826; }
+.progress .bar.part { background: linear-gradient(to left, #131826 41.400%, #f1f3f7 41.400%); }
+[dir="ltr"] .progress .bar.part { background: linear-gradient(to right, #131826 41.400%, #f1f3f7 41.400%); }
+
+.summary { padding: 24px; border-radius: 12px; background: #fff; box-shadow: 0 1px 3px #00000026; }
+.summary dl { margin: 28px 0 0; }
+.summary .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; column-gap: 16px; min-block-size: 24px; margin-block-start: 12px; color: #555463; }
+.summary .row:first-child { margin-block-start: 0; }
+.summary dt { display: flex; align-items: center; gap: 8px; }
+.summary dd { margin: 0; font-weight: 500; line-height: 20px; color: #0c0a20; }
+.summary .good dd { color: #047a21; }
+.summary .ruled { margin-block-start: 16px; padding-block-start: 16px; background: repeating-linear-gradient(to right, #ceced2 0 2px, #0000 0 4px) top / 100% 1px no-repeat; }
+.rate { font-weight: 400; color: #c93527; }
+.summary .total { min-block-size: 46px; }
+.summary .total dt { font-size: 18px; line-height: 28px; font-weight: 500; }
+.summary .total dd { font-size: 20px; line-height: 30px; font-weight: 600; color: #7444a4; }
+.checkout .confirm { display: flex; inline-size: 100%; min-block-size: 48px; margin-block-start: 28px; border-radius: 12px; background: var(--button-confirm); color: var(--button-confirm-text); font-weight: 500; line-height: 20px; }
+.code-info { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 16px 0 0; font-size: 14px; line-height: 20px; color: #555463; text-align: center; }
+.code-info .i { flex: none; }
+
+.promo { margin-block-start: 24px; padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.checkout .promo h2 { font-size: 18px; line-height: 24px; font-weight: 500; }
+.promo > p[data-copy] { margin: 8px 0 0; color: #555463; }
+.promo-row { display: flex; flex-wrap: wrap; gap: 16px; margin-block-start: 24px; }
+.promo .box-input { display: flex; flex: 1 1 200px; align-items: center; gap: 12px; min-width: 0; block-size: 48px; padding-inline: 11px; border: 1px solid #e9ebf0; border-radius: 12px; box-shadow: 0 1px 2px #2c363506; }
+.promo input { flex: 1; inline-size: 100%; border: 0; padding: 0; background: none; }
+.promo input::placeholder { color: #9fa5b2; }
+.checkout .apply, .checkout .applied { flex: none; inline-size: 128px; block-size: 48px; border-radius: 12px; background: var(--button-apply); color: var(--button-apply-text); font-weight: 500; line-height: 20px; }
+.checkout .applied { background: var(--button-applied); color: var(--button-applied-text); }
+.success { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; margin: 24px 0 0; padding: 8px 16px; border: 1px solid #93f3aa; border-radius: 100px; background: linear-gradient(#edfaf000, #edfaf0); color: #047a21; text-align: center; }
+.success .i { flex: none; }
+
+.payment { min-width: 0; }
+.methods { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-block-start: 16px; }
+.checkout .method { flex-direction: column; gap: 12px; min-width: 0; block-size: 93px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; color: #686e7d; font-size: 14px; line-height: 21px; font-weight: 500; }
+.checkout .method.current { border-color: #7444a4; }
+.method-mark, .card-mark { inline-size: 28px; block-size: 28px; }
+.card-mark { color: #000; }
+.checkout .saved-title, .checkout .add-title { margin-block: 32px 16px; }
+.saved { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-block-size: 80px; padding: 7px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.saved + .saved { margin-block-start: 16px; }
+.card-logo { display: grid; flex: none; place-items: center; inline-size: 64px; block-size: 64px; border-radius: 12px; background: #f1f3f7; }
+.card-logo .ph { inline-size: 32px; block-size: 20px; border-radius: 3px; background: #d1d5de; }
+.who { flex: 1; min-width: 0; font-weight: 500; line-height: 20px; color: #1f242e; }
+.who p { margin: 0; }
+.who .number { display: flex; align-items: center; justify-content: flex-end; gap: 8px; inline-size: fit-content; margin-block-start: 4px; font-size: 14px; line-height: 20px; font-weight: 400; color: #686e7d; }
+.mask { display: inline-flex; gap: 4px; }
+.mask i { inline-size: 3px; block-size: 3px; border-radius: 50%; background: currentColor; }
+.saved-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-inline: 8px; }
+.checkout .small { min-inline-size: 77px; min-block-size: 36px; padding-inline: 15px; border-radius: 12px; background: var(--button-small); color: var(--button-small-text); font-size: 14px; line-height: 17px; font-weight: 500; }
+.new-card { padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.field { display: flex; flex-direction: column; align-items: stretch; gap: 11px; min-width: 0; font-size: 14px; line-height: 16px; font-weight: 500; color: #1f242e; }
+.field > [lang="en"] { text-align: start; }
+.field input, .field .box-input { inline-size: 100%; block-size: 48px; padding: 0 11px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #2c363506; font-size: 14px; font-weight: 400; line-height: 24px; }
+.checkout textarea { inline-size: 100%; block-size: 48px; margin: 0; padding: 11px; resize: none; overflow: hidden; white-space: nowrap; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #2c363506; font: inherit; font-family: var(--field-font); font-size: 14px; font-weight: 400; line-height: 24px; color: #1f242e; opacity: 1; }
+.field input.active { border-color: #7444a4; text-align: right; }
+[dir="ltr"] .field input.active { text-align: left; }
+.field .number-input { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 16px; line-height: 24px; }
+.number-input .mask i { inline-size: 4px; block-size: 4px; }
+.keep { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-block-start: 24px; font-size: 14px; line-height: 20px; }
+.keep > * { display: flex; align-items: center; gap: 12px; margin: 0; }
+.keep .secure { gap: 8px; color: #555463; }
+.round { display: grid; flex: none; place-items: center; inline-size: 20px; block-size: 20px; }
+.round input { grid-area: 1 / 1; appearance: none; inline-size: 20px; block-size: 20px; border: 1px solid #ceced2; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #2c363506; }
+.round input:checked { border-color: #7444a4; background: #7444a4; }
+.round .i { grid-area: 1 / 1; z-index: 1; inline-size: 12px; block-size: 12px; color: #fff; visibility: hidden; }
+.round input:checked + .i { visibility: visible; }
+.billing-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-block: 32px 16px; }
+.checkout .add { gap: 8px; background: none; color: var(--button-add-text); font-weight: 500; line-height: 20px; }
+.add .i { inline-size: 16px; block-size: 16px; }
+.address { display: flex; align-items: center; gap: 20px; min-block-size: 92px; margin: 0; padding: 19px; border: 1px solid #e9ebf0; border-radius: 16px; }
+.address + .address { margin-block-start: 16px; }
+.address > div { min-width: 0; }
+.address .name { display: block; font-size: 16px; line-height: 24px; font-weight: 500; }
+.address .street { display: block; margin-block-start: 8px; font-size: 14px; line-height: 20px; color: #555463; }
+
+@media (max-width: 1100px) {
+  .progress { padding-inline: 16px; }
+}
+@media (max-width: 760px) {
+  .methods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .new-card, .promo, .summary { padding: 16px; }
+  .saved-actions { flex-basis: 100%; }
+  .checkout .small, .checkout .add { min-block-size: 44px; min-inline-size: 44px; }
+  .keep label { min-block-size: 44px; }
+}
+/* High contrast: backgrounds and shadows are removed, so every edge and state is drawn with a border. */
+@media (forced-colors: active) {
+  .checkout .method.current { border-width: 4px; }
+  .progress { border-block-end: 1px solid; }
+  .progress .bar { border: 1px solid CanvasText; forced-color-adjust: none; background: Canvas; }
+  .progress .bar.full { background: CanvasText; }
+  .progress .bar.part { background: linear-gradient(to left, CanvasText 41.400%, Canvas 41.400%); }
+  [dir="ltr"] .progress .bar.part { background: linear-gradient(to right, CanvasText 41.400%, Canvas 41.400%); }
+  .summary .ruled { border-block-start: 1px dashed; }
+  .mask i { border: 2px solid CanvasText; }
+  .checkout [stroke="#fff"] { stroke: Canvas; }
+  .round .i { forced-color-adjust: none; color: CanvasText; }
+}
+/* shared:checkout end */
+
+/* This screen only. */
+/* Resting edge of the fields, the unchosen shipping types and the switch: at least 3 to 1 (the original's is paler). */
+:root { --control-edge: #8b919f; }
+.columns { display: grid; grid-template-columns: minmax(0, 816fr) minmax(0, 624fr); min-block-size: 768px; }
+.content { min-width: 0; padding: 48px; box-shadow: inset -1px 0 #e4e3e5; }
+[dir="ltr"] .content { box-shadow: inset 1px 0 #e4e3e5; }
+.side { min-width: 0; padding: 48px 48px 0; }
+/* Notes in free space: above the two tabs, and in each address card near its edit button. */
+.segments, .place { position: relative; }
+.checkout .segments > .action-note { position: absolute; inset-inline: 0; bottom: calc(100% + 8px); }
+.checkout .place > .action-note { position: absolute; inset-inline: auto 16px; bottom: 10px; }
+@media (max-width: 760px) { .checkout .place > .action-note { inset-inline: 112px 12px; bottom: 37px; translate: 0 50%; } }
+/* From 399px the edit button is beside the address again, so the note goes to the end of the phone number's line. */
+@media (min-width: 399px) and (max-width: 760px) { .checkout .place > .action-note { inset-inline: 206px 16px; bottom: 10px; translate: none; text-align: end; } }
+/* The address dialog lies over a dimmed page: its note keeps the dark box of the sign-out confirmation. */
+.checkout .dialog-foot > .action-note { padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: var(--ink); color: #fff; }
+.checkout .dialog-foot > .switch-row { margin-inline-end: auto; }
+.segments { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); block-size: 44px; padding: 2px; border-radius: 12px; background: #f1f3f7; outline: 1px solid transparent; }
+.checkout .segment { min-width: 0; border-radius: 12px; background: none; color: #555463; font-size: 14px; line-height: 16px; font-weight: 500; }
+.segment.current .i { color: #9fa5b2; }
+.checkout .segment.current { background: #fff; box-shadow: 0 1px 2px #14141412; color: #141414; }
+.ships { min-width: 0; margin-block-start: 32px; }
+.ship-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-block-start: 16px; }
+.ship { display: flex; align-items: flex-start; gap: 16px; min-width: 0; min-block-size: 108px; padding: 15px; border: 1px solid var(--control-edge); border-radius: 12px; cursor: pointer; }
+.ship.sameday { background: #f9fafc; }
+.ship:has(:checked) { border-color: #7444a4; }
+.ship:has(:focus-visible) { outline: 2px solid #7444a4; outline-offset: 3px; }
+.ship .i { flex: none; margin-block-start: 4px; color: #131826; }
+.ship-text { display: flex; flex-direction: column; min-width: 0; line-height: 20px; }
+.ship-name { font-weight: 500; color: #1f242e; }
+.when { margin-block-start: 4px; font-size: 14px; color: #686e7d; }
+.price { margin-block-start: 12px; font-weight: 500; color: #686e7d; }
+.place { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 15px; border: 1px solid #e9ebf0; border-radius: 16px; }
+.place + .place { margin-block-start: 16px; }
+.place.current { border-color: #7444a4; }
+.place-text { flex: 1 1 240px; min-width: 0; }
+.place-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.checkout .place h3 { font-size: 16px; line-height: 20px; font-weight: 500; }
+.checkout #add { color: #7444a4; cursor: pointer; }
+.tag { padding: 4px 10px; border-radius: 100px; background: #ebf0fe; color: #3427ac; font-size: 12px; line-height: 16px; }
+.place .street { max-inline-size: 304px; margin: 16px 0 0; font-size: 14px; line-height: 20px; color: #555463; }
+.tel { display: flex; align-items: center; gap: 4px; margin: 12px 0 0; font-size: 14px; line-height: 20px; color: #555463; }
+.checkout .place .edit { min-inline-size: 79px; min-block-size: 32px; padding-inline: 12px; color: #1f242e; font-size: 12px; line-height: 14px; }
+
+dialog.new-address { inline-size: min(800px, calc(100% - 32px)); max-inline-size: none; max-block-size: calc(100% - 32px); margin: auto; padding: 24px; border: 0; border-radius: 16px; background: #fff; box-shadow: 0 3px 8px #0000000d; }
+dialog.new-address::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.new-address h2 { font-size: 18px; line-height: 24px; font-weight: 500; color: #1f242e; }
+.new-address h2:focus { outline: none; }
+.checkout .close { flex: none; inline-size: 32px; block-size: 32px; border-radius: 50%; background: #f1f3f7; cursor: pointer; }
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block-start: 24px; }
+.f { display: flex; flex-direction: column; min-width: 0; font-size: 14px; line-height: 20px; color: #0c0a20; }
+.f.wide { grid-column: 1 / -1; }
+.f.wide:first-child { font-weight: 500; line-height: 16px; color: #1f242e; }
+.f > :last-child { margin-block-start: 6px; }
+.f.postal { font-weight: 500; line-height: 16px; color: #1f242e; }
+.f.postal > [data-copy] { block-size: 21px; }
+.f.postal input { font-size: 16px; }
+.f.full { font-weight: 500; line-height: 21px; color: #1f242e; }
+.checkout .f input, .checkout .f textarea, .checkout .f select, .phone { inline-size: 100%; block-size: 48px; margin-inline: 0; margin-block-end: 0; padding: 0 11px; border: 1px solid var(--control-edge); border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #2c363506; font: inherit; font-family: var(--field-font); font-size: 14px; font-weight: 400; line-height: 24px; color: #0c0a20; }
+.checkout .f textarea.one { padding-block: 11px; }
+.checkout .f.square textarea { border-radius: 0; }
+.checkout .f.focused textarea { border-color: #7444a4; text-align: right; }
+[dir="ltr"] .checkout .f.focused textarea { text-align: left; }
+.pick { display: flex; position: relative; align-items: center; }
+.checkout .f .pick select { appearance: none; padding-inline: 11px 40px; cursor: pointer; }
+.pick .i { position: absolute; inset-inline-end: 12px; pointer-events: none; }
+.pick .id-flag { position: absolute; inset-inline-start: 16px; pointer-events: none; }
+.checkout .f .pick .id-flag ~ select { padding-inline-start: 43px; }
+.phone { display: flex; }
+.checkout .f .phone { padding: 0; }
+.prefix { display: flex; flex: none; direction: ltr; align-items: center; gap: 8px; padding-inline: 11px 12px; border-left: 1px solid #e4e3e5; font-size: 16px; font-weight: 500; }
+[dir="ltr"] .prefix { border-left: 0; border-right: 1px solid #e4e3e5; }
+[dir="rtl"] .checkout .f .phone input { direction: rtl; text-align: right; }
+.checkout .f .phone input { flex: 1; min-width: 0; block-size: 46px; border: 0; box-shadow: none; }
+.checkout .f .full-height { block-size: 120px; }
+.checkout .f.full textarea { overflow: auto; white-space: normal; block-size: 120px; padding: 15px; resize: none; font-size: 16px; }
+.dialog-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-block-start: 24px; }
+.switch-row { display: flex; align-items: center; gap: 16px; font-weight: 500; line-height: 20px; color: #1f242e; cursor: pointer; }
+.switch { display: grid; flex: none; }
+.switch input { grid-area: 1 / 1; appearance: none; inline-size: 44px; block-size: 24px; margin: 0; border: 1px solid var(--control-edge); border-radius: 12px; background: #e9ebf0; cursor: pointer; }
+.switch input:checked { border-color: #7444a4; background: #7444a4; }
+.thumb { grid-area: 1 / 1; align-self: center; justify-self: start; inline-size: 20px; block-size: 20px; margin-inline: 2px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0000001a; pointer-events: none; }
+.switch input:checked + .thumb { justify-self: end; }
+/* The original draws the Arabic switch, off, with its knob on the left. */
+[dir="rtl"] .thumb { justify-self: end; }
+[dir="rtl"] .switch input:checked + .thumb { justify-self: start; }
+.checkout .save-address { min-inline-size: 127px; min-block-size: 48px; padding-inline: 23px; border-radius: 12px; background: var(--button-save); color: var(--button-save-text); font-weight: 500; line-height: 20px; }
+
+@media (max-width: 1100px) {
+  .columns { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }
+  .content, .side { padding: 24px 16px; }
+  .content { box-shadow: inset 0 -1px #e4e3e5; }
+}
+@media (max-width: 760px) {
+  .ship-list, .form { grid-template-columns: minmax(0, 1fr); }
+  .segments { block-size: auto; }
+  .checkout .segment { min-block-size: 44px; }
+  .checkout .place .edit { min-block-size: 44px; }
+  .checkout .close { inline-size: 44px; block-size: 44px; }
+  .switch-row { min-block-size: 44px; }
+  .checkout .f.full textarea { block-size: 168px; }
+  dialog.new-address { padding: 16px; }
+}
+@media (forced-colors: active) {
+  .checkout .segment.current, .ship:has(:checked), .place.current { border-width: 4px; }
+  .checkout .segment.current { border-style: solid; }
+  .segment.current .i { color: ButtonText; }
+  .progress .i, .ship .i { color: CanvasText; }
+  .switch input { border: 1px solid; }
+  .thumb { border: 10px solid CanvasText; }
+  .checkout .f input, .checkout .f textarea, .checkout .f select, .checkout .f.square textarea, .checkout .f.focused textarea, .checkout .f .phone { border-color: CanvasText; }
+  .checkout .f .phone input { border: 0; }
+}
+@media (forced-colors: active) {
+  .content { border-right: 1px solid; }
+  [dir="ltr"] .content { border-right: 0; border-left: 1px solid; }
+}
+@media (forced-colors: active) and (max-width: 1100px) {
+  .content, [dir="ltr"] .content { border-width: 0 0 1px; border-style: solid; }
+}
+  </style>
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true"><symbol id="i-bag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3.7 11.5c0-3.3 1.6-4.7 4.6-4.7h7.4c3 0 4.8 1.4 4.8 4.7v5c0 3.4-1.6 4.9-5 4.9h-7c-3.3 0-4.8-1.5-4.8-4.9zM8.7 6.8v-.9a3.3 3 0 0 1 6.6 0v.9M8.5 10.6c1.4 3.6 5.6 3.6 7 0"/></symbol><symbol id="i-truck" viewBox="0 0 24 24"><g transform="scale(1.2)" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.6 3.1h4.6M8.2 3.1h4.5v9M1.6 5.6h3M1.6 8.1h1.2M1.6 10.6v3.9q0 1.6 1.6 1.6h.7M1.6 12.1h11.1M7.1 16.1h5.8M12.7 5.6h2.5q1 0 1.5.9l1.7 3.1v4.9q0 1.6-1.6 1.6h-.7M18.2 11h-2.7V8.2h1.9"/><circle cx="5.5" cy="16.1" r="1.6"/><circle cx="14.5" cy="16.1" r="1.6"/></g></symbol><symbol id="i-card" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="M6.5 5.2h12a2.8 2.8 0 0 1 2.8 2.8v8a2.8 2.8 0 0 1-2.8 2.8h-12A2.8 2.8 0 0 1 3.7 16V8a2.8 2.8 0 0 1 2.8-2.8zM3.7 9h17.6M7.3 13h2.6"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M3.4 20.2v-5.4L15 3.200a1.600 1.600 0 0 1 2.200 0l3.600 3.400a1.600 1.600 0 0 1 0 2.200L9 20.200zM13.200 5.200l5.600 5.400M9.200 14.800l2.400-2.400"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path stroke="#fff" stroke-width="2.500" stroke-linecap="round" d="M12 11v6M12 7h.01"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12h15M12 4.5v15"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M2.2 8.2 3.6 3.4h16.2l1.4 4.8v11a1.6 1.6 0 0 1-1.6 1.6H3.8a1.6 1.6 0 0 1-1.6-1.6zM2.2 8.2h19M8.6 3.4v6.4c0 2.6 5.8 2.6 5.8 0V3.4M4.6 18.8l2-2"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M13 2 4 14h7l-1 8 10-13h-7z"/></symbol><symbol id="i-express" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7.8 3.9h12.6q1.5 0 1.2 1.6l-1.9 9.3q-.3 1.400-1.800 1.400H5.200q-1.500 0-1.200-1.600l1.900-9.300q.3-1.400 1.900-1.400zM11.200 3.9v1.600q0 1.400 1.400 1.400h1.8q1.400 0 1.4-1.400V3.9M7.800 12.800h1.800M2.400 19.800h14.400M1.400 3.800h1.400M1.400 6.800h.6"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="M5 3h4l2 5-2.500 2a12 12 0 0 0 5.500 5.500l2-2.500 5 2v4c0 3-6 2-10-1S2 7 5 3z"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" d="m5 5 14 14M19 5 5 19"/></symbol></svg>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
       </div>
-      <div class="brand">
-        <span class="wordmark" data-copy="brand"></span>
-        <h1 data-copy="checkout"></h1>
-      </div>
-    </header>
-    <main class="shell">
-      <ol class="progress" aria-label="" data-aria="progress">
-        <li class="done" data-copy="cart"></li>
-        <li aria-current="step" data-copy="shipping"></li>
-        <li data-copy="payment"></li>
-      </ol>
-      <div class="checkout">
-        <section class="shipping" aria-label="" data-aria="shipping">
-          <div class="segments">
-            <strong data-copy="shipping"></strong
-            ><button type="button" disabled data-copy="pickup"></button>
-          </div>
-          <fieldset>
-            <legend data-copy="method"></legend>
-            <div class="options">
-              <label class="card"
-                ><input type="radio" name="method" value="same-day" /><span
-                  ><strong data-copy="sameDay"></strong
-                  ><small data-copy="cutoff"></small
-                  ><bdi data-money="12.99"></bdi></span
-              ></label>
-              <label class="card"
-                ><input type="radio" name="method" value="express" /><span
-                  ><strong data-copy="express"></strong
-                  ><small data-copy="expressTime"></small
-                  ><bdi data-money="5.99"></bdi></span
-              ></label>
-              <label class="card"
-                ><input
-                  type="radio"
-                  name="method"
-                  value="standard"
-                  checked /><span
-                  ><strong data-copy="standard"></strong
-                  ><small data-copy="standardTime"></small
-                  ><bdi data-money="0"></bdi></span
-              ></label>
-            </div>
-          </fieldset>
-          <section class="addresses" aria-labelledby="addresses-title">
-            <div class="section-heading">
-              <h2 id="addresses-title" data-copy="chooseAddress"></h2>
-              <button
-                type="button"
-                class="secondary"
-                id="add"
-                aria-haspopup="dialog"
-                data-copy="add"
-              ></button>
-            </div>
-            <p class="muted" id="adapted" data-copy="adapted"></p>
-            <fieldset>
-              <legend data-copy="sampleAddresses"></legend>
-              <div class="addresses">
-                <div class="address-row">
-                  <label class="address"
-                    ><input
-                      type="radio"
-                      name="address"
-                      value="one"
-                      checked /><span
-                      ><strong
-                        ><span class="tag" data-copy="default"></span>
-                        <span data-copy="personOne"></span></strong
-                      ><span data-copy="addressOne"></span
-                      ><small data-copy="samplePhone"></small></span></label
-                  ><button
-                    class="secondary"
-                    type="button"
-                    disabled
-                    data-copy="edit"
-                  ></button>
-                </div>
-                <div class="address-row">
-                  <label class="address"
-                    ><input type="radio" name="address" value="two" /><span
-                      ><strong data-copy="personTwo"></strong
-                      ><span data-copy="addressTwo"></span
-                      ><small data-copy="samplePhone"></small></span></label
-                  ><button
-                    class="secondary"
-                    type="button"
-                    disabled
-                    data-copy="edit"
-                  ></button>
-                </div>
-              </div>
-            </fieldset>
-          </section>
-        </section>
-        <aside class="summary-shell" aria-labelledby="summary-title">
-          <div class="summary">
-            <h2 id="summary-title" data-copy="summary"></h2>
-            <dl>
-              <div>
-                <dt data-copy="subtotal"></dt>
-                <dd><bdi data-money="1844.25"></bdi></dd>
-              </div>
-              <div>
-                <dt data-copy="savings"></dt>
-                <dd><bdi data-money="-95.27"></bdi></dd>
-              </div>
-              <div>
-                <dt data-copy="shipping"></dt>
-                <dd><bdi id="fee"></bdi></dd>
-              </div>
-              <div>
-                <dt data-copy="taxes"></dt>
-                <dd data-copy="taxNote"></dd>
-              </div>
-              <div class="total">
-                <dt data-copy="total"></dt>
-                <dd><bdi id="total"></bdi></dd>
-              </div>
-            </dl>
-            <button
-              type="button"
-              class="primary"
-              disabled
-              data-copy="pay"
-            ></button>
-          </div>
-        </aside>
-      </div>
-    </main>
-    <dialog
-      id="address-dialog"
-      aria-labelledby="address-title"
-      aria-describedby="draft-note"
-    >
-      <div class="dialog-title">
-        <h2 id="address-title" tabindex="-1" data-copy="title"></h2>
-        <button
-          class="close"
-          type="button"
-          aria-label=""
-          data-aria="close"
-          data-dismiss
-        >
-          ×
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
         </button>
       </div>
-      <p class="muted" id="draft-note" data-copy="draft"></p>
-      <div class="fields">
-        <label class="wide"
-          ><span data-copy="country"></span
-          ><select id="country"></select
-        ></label>
-        <label
-          ><span data-copy="first"></span
-          ><input id="first" autocomplete="off" maxlength="80" dir="auto"
-        /></label>
-        <label
-          ><span data-copy="last"></span
-          ><input id="last" autocomplete="off" maxlength="80" dir="auto"
-        /></label>
-        <label
-          ><span data-copy="city"></span
-          ><select id="city"></select
-        ></label>
-        <label
-          ><span data-copy="region"></span
-          ><select id="region"></select
-        ></label>
-        <label
-          ><span data-copy="buildingNumber"></span
-          ><input
-            id="building-number"
-            autocomplete="off"
-            maxlength="40"
-            dir="auto"
-        /></label>
-        <label
-          ><span data-copy="buildingType"></span
-          ><select id="building-type"></select
-        ></label>
-        <label
-          ><span data-copy="postal"></span
-          ><input
-            id="postal"
-            autocomplete="off"
-            inputmode="numeric"
-            maxlength="12"
-            dir="ltr"
-        /></label>
-        <label
-          ><span data-copy="phone"></span
-          ><input
-            id="phone"
-            autocomplete="off"
-            inputmode="tel"
-            maxlength="22"
-            dir="ltr"
-        /></label>
-        <label class="wide"
-          ><span data-copy="full"></span
-          ><textarea
-            id="full"
-            autocomplete="off"
-            maxlength="240"
-            dir="auto"
-          ></textarea>
-        </label>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<main class="checkout">
+  <ol class="progress" aria-label="مراحل إتمام الطلب" data-label="stages"><li><svg class="i" aria-hidden="true" focusable="false"><use href="#i-bag"/></svg><span class="bar full"></span><span data-copy="stepBag">السلة</span></li><li aria-current="step"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><span class="bar full"></span><span data-copy="stepShip">الشحن</span></li><li><svg class="i" aria-hidden="true" focusable="false"><use href="#i-card"/></svg><span class="bar none"></span><span data-copy="stepPay">الدفع</span></li></ol>
+  <div class="columns">
+    <div class="content">
+      <div class="segments" role="group" aria-label="طريقة الاستلام" data-label="delivery">
+        <button class="segment current" aria-pressed="true" type="button" disabled aria-describedby="why-delivery"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-box"/></svg><span data-copy="pickup">استلام</span></button>
+        <button class="segment" aria-pressed="false" type="button" disabled aria-describedby="why-delivery"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg><span data-copy="stepShip">الشحن</span></button>
+        <p class="action-note" id="why-delivery" data-copy="whyDelivery">تغيير الاستلام غير متاح في هذه المعاينة.</p>
       </div>
-      <div class="actions">
-        <label class="toggle"
-          ><input type="checkbox" role="switch" /><span
-            data-copy="setDefault"
-          ></span
-        ></label>
-        <div class="buttons">
-          <button
-            class="secondary"
-            type="button"
-            data-copy="cancel"
-            data-dismiss
-          ></button>
-          <button
-            class="primary"
-            type="button"
-            disabled
-            data-copy="save"
-          ></button>
+      <div class="ships" role="radiogroup" aria-labelledby="ship-title">
+        <h1 id="ship-title" data-copy="shipType">نوع الشحن</h1>
+        <div class="ship-list">
+        <label class="ship standard" data-edge>
+          <input class="sr-only" type="radio" name="ship" value="standard" checked>
+          <svg class="i" aria-hidden="true" focusable="false"><use href="#i-truck"/></svg>
+          <span class="ship-text"><span class="ship-name" data-copy="standard">شحن قياسي</span><span class="when" data-copy="standardWhen">5–7 أيام عمل</span><span class="price" data-copy="standardPrice">0.00 دولار (مجاني )</span></span>
+        </label>
+        <label class="ship express" data-edge>
+          <input class="sr-only" type="radio" name="ship" value="express">
+          <svg class="i" aria-hidden="true" focusable="false"><use href="#i-express"/></svg>
+          <span class="ship-text"><span class="ship-name" data-copy="express">شحن سريع</span><span class="when" data-copy="expressWhen">1–3 أيام عمل</span><span class="price" data-copy="expressPrice">+5.99 دولار</span></span>
+        </label>
+        <label class="ship sameday" data-edge>
+          <input class="sr-only" type="radio" name="ship" value="sameday">
+          <svg class="i" aria-hidden="true" focusable="false"><use href="#i-bolt"/></svg>
+          <span class="ship-text"><span class="ship-name" data-copy="sameday">توصيل في نفس اليوم</span><span class="when" data-copy="samedayWhen">الطلبات قبل 12:00</span><span class="price" data-copy="samedayPrice">+12.99 دولار</span></span>
+        </label>
         </div>
       </div>
-    </dialog>
-    <script>
-      const translations = {
-        en: {
-          fixture: "Private fixture · Fictional data",
-          brand: "Souqak",
-          checkout: "Checkout",
-          progress: "Checkout progress",
-          cart: "Cart",
-          shipping: "Shipping",
-          payment: "Payment",
-          pickup: "Pickup unavailable",
-          method: "Shipping type",
-          sameDay: "Same-day delivery",
-          cutoff: "Orders before 12:00",
-          express: "Express shipping",
-          expressTime: "1–3 business days",
-          standard: "Standard shipping",
-          standardTime: "5–7 business days",
-          chooseAddress: "Choose a shipping address",
-          add: "+ New address",
-          sampleAddresses: "Sample addresses",
-          adapted:
-            "Opening and returning from the address form are adapted for this fixture. Editing saved addresses is unavailable.",
-          edit: "Edit",
-          default: "Default",
-          personOne: "Sample recipient A",
-          personTwo: "Sample recipient B",
-          addressOne: "12 Example Lane, Demo District",
-          addressTwo: "24 Fictional Avenue, Sample District",
-          samplePhone: "Sample phone · 000 000 0000",
-          summary: "Order summary",
-          subtotal: "Subtotal (3 items)",
-          savings: "Savings",
-          taxes: "Taxes",
-          taxNote: "Shown at payment",
-          total: "Estimated total",
-          pay: "Payment unavailable",
-          title: "Add a new shipping address",
-          close: "Close address form",
-          draft:
-            "Use fictional details. The draft stays in this tab’s memory until you reload the page. Saving is unavailable.",
-          country: "Country / region",
-          first: "First name",
-          last: "Last name",
-          city: "City",
-          region: "State / region",
-          buildingNumber: "Building number",
-          buildingType: "Building type",
-          postal: "Postal code",
-          phone: "Phone number",
-          full: "Full address",
-          setDefault: "Set as default address",
-          cancel: "Cancel",
-          save: "Confirm and save",
-          pickers: [
-            ["Demo country", "Sample country"],
-            ["Demo City", "Sample City"],
-            ["Demo Region", "Sample Region"],
-            ["Office", "Apartment"],
-          ],
-        },
-        ar: {
-          fixture: "معاينة خاصة · بيانات افتراضية",
-          brand: "سوقك",
-          checkout: "إتمام الطلب",
-          progress: "خطوات إتمام الطلب",
-          cart: "السلة",
-          shipping: "الشحن",
-          payment: "الدفع",
-          pickup: "الاستلام غير متاح",
-          method: "نوع الشحن",
-          sameDay: "توصيل في نفس اليوم",
-          cutoff: "للطلبات قبل ١٢:٠٠",
-          express: "شحن سريع",
-          expressTime: "١–٣ أيام عمل",
-          standard: "شحن قياسي",
-          standardTime: "٥–٧ أيام عمل",
-          chooseAddress: "اختر عنوان الشحن",
-          add: "+ عنوان جديد",
-          sampleAddresses: "عناوين افتراضية",
-          adapted:
-            "فتح نموذج العنوان والعودة منه تفاعلان مكيّفان لهذه المعاينة. تعديل العناوين المحفوظة غير متاح.",
-          edit: "تعديل",
-          default: "افتراضي",
-          personOne: "المستلم الافتراضي أ",
-          personTwo: "المستلم الافتراضي ب",
-          addressOne: "١٢ شارع المثال، الحي التجريبي",
-          addressTwo: "٢٤ شارع افتراضي، حي العينة",
-          samplePhone: "هاتف افتراضي · ٠٠٠ ٠٠٠ ٠٠٠٠",
-          summary: "ملخص الطلب",
-          subtotal: "المجموع الفرعي (٣ عناصر)",
-          savings: "التوفير",
-          taxes: "الضرائب",
-          taxNote: "تُعرض عند الدفع",
-          total: "الإجمالي المقدر",
-          pay: "الدفع غير متاح",
-          title: "إضافة عنوان شحن جديد",
-          close: "إغلاق نموذج العنوان",
-          draft:
-            "استخدم بيانات افتراضية. تبقى المسودة في ذاكرة علامة التبويب حتى تحديث الصفحة. الحفظ غير متاح.",
-          country: "الدولة / المنطقة",
-          first: "الاسم الأول",
-          last: "اسم العائلة",
-          city: "المدينة",
-          region: "الولاية / المنطقة",
-          buildingNumber: "رقم المبنى",
-          buildingType: "نوع المبنى",
-          postal: "الرمز البريدي",
-          phone: "رقم الهاتف",
-          full: "العنوان الكامل",
-          setDefault: "تعيين كعنوان افتراضي",
-          cancel: "إلغاء",
-          save: "تأكيد وحفظ",
-          pickers: [
-            ["دولة تجريبية", "دولة افتراضية"],
-            ["مدينة تجريبية", "مدينة افتراضية"],
-            ["منطقة تجريبية", "منطقة افتراضية"],
-            ["مكتب", "شقة"],
-          ],
-        },
-      };
-      const english = new URLSearchParams(location.search).get("lang") === "en";
-      const lang = english ? "en" : "ar";
-      const copy = translations[lang];
-      document.documentElement.lang = lang;
-      document.documentElement.dir = english ? "ltr" : "rtl";
-      document.title = copy.checkout + " · " + copy.brand;
-      const language = document.querySelector("#language");
-      if (english) {
-        language.href = "?lang=ar";
-        language.hreflang = language.lang = "ar";
-        language.textContent = "العربية";
-      }
-      for (const node of document.querySelectorAll("[data-copy]"))
-        node.textContent = copy[node.dataset.copy];
-      for (const node of document.querySelectorAll("[data-aria]"))
-        node.setAttribute("aria-label", copy[node.dataset.aria]);
+      <div class="billing-head">
+        <h2 data-copy="choose">اختر عنوان الشحن</h2>
+        <button type="button" class="add" id="add" aria-haspopup="dialog"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-copy="newAddress">عنوان جديد</span></button>
+      </div>
+      <div class="place current" data-edge aria-current="true">
+        <div class="place-text">
+          <div class="place-head"><h3 data-copy="person">متسوق سوقك</h3><span class="tag" data-edge data-copy="default">افتراضي</span></div>
+          <p class="street" data-copy="street">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</p>
+          <p class="tel"><span><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg></span><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></p>
+        </div>
+        <button class="small edit" type="button" disabled aria-describedby="why-edit"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span data-copy="edit">تعديل</span></button>
+        <p class="action-note" id="why-edit" data-copy="whyEdit">تعديل العناوين غير متاح في هذه المعاينة.</p>
+      </div>
+      <div class="place" data-edge>
+        <div class="place-text">
+          <div class="place-head"><h3 data-copy="person">متسوق سوقك</h3></div>
+          <p class="street" data-copy="street">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</p>
+          <p class="tel"><span><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg></span><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></p>
+        </div>
+        <button class="small edit" type="button" disabled aria-describedby="why-edit-2"><svg class="i tiny" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span data-copy="edit">تعديل</span></button>
+        <p class="action-note" id="why-edit-2" data-copy="whyEdit">تعديل العناوين غير متاح في هذه المعاينة.</p>
+      </div>
+    </div>
+    <div class="side">
+      <section class="summary" aria-labelledby="summary-title">
+      <h2 id="summary-title" data-copy="orderSummary">ملخص الطلب</h2>
+      <dl><div class="row "><dt><span data-copy="subtotal">المجموع الفرعي (3 عناصر)</span></dt><dd><bdi data-copy="subtotalValue">١٬٨٤٤٫٢٥ دولار</bdi></dd></div><div class="row good"><dt><span data-copy="saving">التوفير</span><svg class="i tiny muted" aria-hidden="true" focusable="false"><use href="#i-info"/></svg></dt><dd><bdi data-copy="savingValue">-٩٥٫٢٧ دولار</bdi></dd></div><div class="row good ruled"><dt><span data-copy="shipping">الشحن</span></dt><dd><bdi data-copy="shippingValue">٠ دولار (مجاني )</bdi></dd></div><div class="row "><dt><span data-copy="tax">الضرائب</span></dt><dd><span data-copy="taxValue">يُعرض عند الدفع</span></dd></div><div class="row total ruled"><dt><span data-copy="total">الإجمالي المقدر</span></dt><dd><bdi data-copy="totalValue">١٬٧٤٨٫٩٨ دولار</bdi></dd></div></dl>
+      <p class="action-note" id="why-next" data-copy="whyNext">الدفع غير متاح في هذه المعاينة.</p>
+      <button class="confirm" type="button" disabled aria-describedby="why-next"><span data-copy="continue">المتابعة إلى الدفع</span></button><p class="code-info"><svg class="i muted" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span data-copy="codeInfo">يمكنك تطبيق رمز العرض في الخطوة التالية</span></p>
+    </section>
+    </div>
+  </div>
+</main>
+</div>
+</div>
+<dialog class="checkout new-address" id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head">
+    <h2 id="dialog-title" tabindex="-1" data-copy="title">إضافة عنوان شحن جديد</h2>
+    <button type="button" class="close" id="close" aria-label="إغلاق" data-label="close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="form">
+    <label class="f wide"><span data-copy="country">الدولة/المنطقة</span><span class="pick"><svg class="id-flag" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#d80027" d="M1 4h18v6H1z"/><path fill="#fff" stroke="#d1d5de" stroke-width=".5" d="M1 10h18v6H1z"/></svg><select><option data-copy="indonesia">إندونيسيا</option></select><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></span></label>
+    <label class="f "><span data-copy="first">الاسم الأول</span><textarea class="one" rows="1" data-value="firstValue">متسوق</textarea></label>
+    <label class="f square"><span data-copy="last">اسم العائلة</span><textarea class="one" rows="1" data-value="lastValue">سوقك</textarea></label>
+    <label class="f"><span data-copy="city">مدينة</span><span class="pick"><select><option data-copy="surabaya">سورابايا</option></select><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></span></label>
+    <label class="f"><span data-copy="state">ولاية</span><span class="pick"><select><option data-copy="eastJava">جاوة الشرقية</option></select><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></span></label>
+    <label class="f focused"><span data-copy="city">مدينة</span><textarea class="one" rows="1" dir="ltr">19-A|</textarea></label>
+    <label class="f"><span data-copy="building">نوع المبنى</span><span class="pick"><select><option data-copy="office">مكتب</option></select><svg class="i" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></span></label>
+    <label class="f postal"><span data-copy="postal">الرمز البريدي</span><input value="00000" inputmode="numeric"></label>
+    <div class="f"><label for="phone" data-copy="phone">رقم الهاتف</label><span class="phone"><span class="prefix"><bdi dir="ltr">+62</bdi><svg class="id-flag" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path fill="#d80027" d="M1 4h18v6H1z"/><path fill="#fff" stroke="#d1d5de" stroke-width=".5" d="M1 10h18v6H1z"/></svg></span><input id="phone" type="tel" placeholder="أدخل رقمك" data-placeholder="phoneHint"></span></div>
+    <label class="f wide full"><span data-copy="full">العنوان الكامل</span><textarea data-value="fullValue">0000 شارع المثال، حي نموذجي، مدينة نموذجية 00000</textarea></label>
+  </div>
+  <div class="dialog-foot">
+    <label class="switch-row"><span class="switch"><input type="checkbox" role="switch"><span class="thumb" aria-hidden="true"></span></span><span data-copy="setDefault">تعيين كعنوان افتراضي</span></label>
+    <p class="action-note" id="why-save" data-copy="whySave">حفظ العنوان غير متاح في هذه المعاينة.</p>
+    <button class="save-address" type="button" disabled aria-describedby="why-save"><span data-copy="save">تأكيد وحفظ</span></button>
+  </div>
+</dialog>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<script>
+// shared:base start
+'use strict';
 
-      const money = new Intl.NumberFormat(lang, {
-        style: "currency",
-        currency: "USD",
-        currencyDisplay: "code",
-      });
-      for (const node of document.querySelectorAll("[data-money]"))
-        node.textContent = money.format(Number(node.dataset.money));
-      const fees = { "same-day": 1299, express: 599, standard: 0 };
-      function updateSummary() {
-        const cents =
-          fees[document.querySelector("input[name=method]:checked").value];
-        document.querySelector("#fee").textContent = money.format(cents / 100);
-        document.querySelector("#total").textContent = money.format(
-          (184425 - 9527 + cents) / 100,
-        );
-      }
-      for (const radio of document.querySelectorAll("input[name=method]"))
-        radio.addEventListener("change", updateSummary);
-      updateSummary();
-      for (const [index, id] of [
-        "country",
-        "city",
-        "region",
-        "building-type",
-      ].entries()) {
-        const select = document.getElementById(id);
-        for (const [position, label] of copy.pickers[index].entries())
-          select.add(new Option(label, String(position)));
-      }
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
 
-      const dialog = document.querySelector("#address-dialog");
-      const opener = document.querySelector("#add");
-      const title = document.querySelector("#address-title");
-      let returning = false;
-      function showAddress() {
-        dialog.showModal();
-        dialog.scrollTop = 0;
-        title.focus({ preventScroll: true });
-      }
-      function syncAddress() {
-        returning = false;
-        if (history.state?.addressOpen) {
-          if (!dialog.open) showAddress();
-        } else if (dialog.open) {
-          dialog.close();
-          opener.focus({ preventScroll: true });
-        }
-      }
-      function returnToShipping() {
-        if (returning) return;
-        returning = true;
-        history.back();
-      }
-      history.replaceState(null, "");
-      opener.setAttribute("aria-describedby", "adapted");
-      opener.addEventListener("click", () => {
-        history.pushState({ addressOpen: true }, "");
-        syncAddress();
-      });
-      window.addEventListener("popstate", syncAddress);
-      for (const button of dialog.querySelectorAll("[data-dismiss]"))
-        button.addEventListener("click", returnToShipping);
-      dialog.addEventListener("cancel", (event) => {
-        event.preventDefault();
-        returnToShipping();
-      });
-    </script>
-  </body>
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+/* This screen only. */
+const words = {
+  stages: 'Checkout steps', stepBag: 'Cart', stepShip: 'Shipping', stepPay: 'Payment', orderSummary: 'Order summary', subtotal: 'Subtotal (3 items)',
+  subtotalValue: '1,844.25 dollars', saving: 'Savings', savingValue: '-95.27 dollars', shipping: 'Shipping', shippingValue: '0 dollars (free)',
+  tax: 'Tax', taxValue: 'Shown at payment', total: 'Estimated total', totalValue: '1,748.98 dollars', codeInfo: 'You can apply a promo code in the next step',
+  delivery: 'Delivery method', pickup: 'Pickup', shipType: 'Shipping type',
+  standard: 'Standard shipping', standardWhen: '5–7 business days', standardPrice: '0.00 dollars (free)',
+  express: 'Express shipping', expressWhen: '1–3 business days', expressPrice: '+5.99 dollars',
+  sameday: 'Same-day delivery', samedayWhen: 'Orders before 12:00', samedayPrice: '+12.99 dollars',
+  whyDelivery: 'Changing delivery is not available in this preview.', whyEdit: 'Editing addresses is not available in this preview.',
+  whyNext: 'Payment is not available in this preview.', whySave: 'Saving the address is not available in this preview.',
+  choose: 'Choose a shipping address', newAddress: 'New address', default: 'Default', person: 'Souqak shopper', edit: 'Edit',
+  street: '0000 Example Street, Sample District, Sample City 00000', continue: 'Continue to payment',
+  title: 'Add a new shipping address', close: 'Close', country: 'Country/region', indonesia: 'Indonesia', first: 'First name', last: 'Last name',
+  firstValue: 'Souqak', lastValue: 'Shopper', city: 'City', surabaya: 'Surabaya', state: 'State', eastJava: 'East Java', building: 'Building type', office: 'Office',
+  postal: 'Postal code', phone: 'Phone number', phoneHint: 'Enter your number', full: 'Full address',
+  fullValue: '0000 Example Street, Sample District, Sample City 00000',
+  setDefault: 'Set as default address', save: 'Confirm and save',
+};
+translate(words);
+if (english) {
+  for (const field of document.querySelectorAll('[data-value]')) field.value = words[field.dataset.value];
+}
+
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, search, cart, notifications and account are not available in this preview.'
+  : 'روابط المتجر والفئات والبحث والسلة والإشعارات والحساب غير متاحة في المعاينة.';
+document.querySelector('#preview-note').textContent = english
+  ? 'Preview: unavailable buttons, links, fields, choices, options and quantity controls do nothing.'
+  : 'معاينة: الأزرار والروابط والحقول والاختيارات وخيارات الكمية غير المتاحة لا تنفّذ شيئًا.';
+
+/* The chosen shipping type sets the fee and the total in the summary. */
+const fees = english
+  ? { standard: ['0 dollars (free)', '1,748.98 dollars'], express: ['5.99 dollars', '1,754.97 dollars'], sameday: ['12.99 dollars', '1,761.97 dollars'] }
+  : { standard: ['٠ دولار (مجاني )', '١٬٧٤٨٫٩٨ دولار'], express: ['٥٫٩٩ دولار', '١٬٧٥٤٫٩٧ دولار'], sameday: ['١٢٫٩٩ دولار', '١٬٧٦١٫٩٧ دولار'] };
+for (const radio of document.querySelectorAll('input[name="ship"]')) {
+  radio.addEventListener('change', () => {
+    const [fee, total] = fees[radio.value];
+    document.querySelector('[data-copy="shippingValue"]').textContent = fee;
+    document.querySelector('[data-copy="totalValue"]').textContent = total;
+  });
+}
+for (const field of document.querySelectorAll('textarea.one')) {
+  field.addEventListener('keydown', (event) => { if (event.key === 'Enter') event.preventDefault(); });
+}
+
+/* The address form: the browser's Back button closes it, and what was typed stays until the page is reloaded. */
+const dialog = document.querySelector('#dialog');
+const opener = document.querySelector('#add');
+let returning = false;
+function openDialog() {
+  if (dialog.open) return;
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  document.querySelector('#dialog-title').focus({ preventScroll: true });
+}
+function shut() {
+  dialog.close();
+  opener.focus({ preventScroll: true });
+}
+function syncDialog() {
+  returning = false;
+  if (history.state?.addressOpen) openDialog();
+  else if (dialog.open) shut();
+}
+function close() {
+  if (returning) return;
+  /* Opened by its address, the form has no step of its own in the history. */
+  if (!history.state?.addressOpen) {
+    shut();
+    return;
+  }
+  returning = true;
+  history.back();
+}
+history.replaceState(null, '');
+opener.addEventListener('click', () => {
+  history.pushState({ addressOpen: true }, '');
+  syncDialog();
+});
+addEventListener('popstate', syncDialog);
+document.querySelector('#close').addEventListener('click', close);
+dialog.addEventListener('cancel', (event) => { event.preventDefault(); close(); });
+/* The browser can also close the form by itself, on Escape before the first click. */
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+  if (history.state?.addressOpen) close();
+});
+let pressedOutside = false;
+const outside = (event) => {
+  const box = dialog.getBoundingClientRect();
+  return event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+};
+dialog.addEventListener('pointerdown', (event) => { pressedOutside = outside(event); });
+dialog.addEventListener('click', (event) => { if (pressedOutside && outside(event)) close(); });
+document.title = english ? 'Shipping' : 'الشحن';
+
+/* W040 is the same page with the address form open. */
+if (new URLSearchParams(location.search).get('view') === 'address') {
+  const language = document.querySelector('#language');
+  language.href = language.getAttribute('href') + '&view=address';
+  document.title = english ? 'Shipping, new address' : 'الشحن، عنوان جديد';
+  openDialog();
+}
+</script>
+</body>
 </html>
