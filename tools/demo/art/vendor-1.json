@@ -94,7 +94,12 @@
     "V005": [
       {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
       {"on": "html[lang=\"ar\"] .language > .flag", "art": "v002-flag"},
-      {"on": ".choice-icon > svg", "art": ["v005-tv", "v005-dress", "v005-home", "v005-ball", "v005-brush", "v005-food", "v005-food", null], "fit": "contain"}
+      {"on": ".choice:nth-child(1) > .choice-icon > svg", "art": "v005-tv", "fit": "15.5px auto"},
+      {"on": ".choice:nth-child(2) > .choice-icon > svg", "art": "v005-dress", "fit": "13.5px auto"},
+      {"on": ".choice:nth-child(3) > .choice-icon > svg", "art": "v005-home", "fit": "18px auto"},
+      {"on": ".choice:nth-child(4) > .choice-icon > svg", "art": "v005-ball", "fit": "16px auto"},
+      {"on": ".choice:nth-child(5) > .choice-icon > svg", "art": "v005-brush", "fit": "16.5px auto"},
+      {"on": ".choice:nth-child(6) > .choice-icon > svg,.choice:nth-child(7) > .choice-icon > svg", "art": "v005-food", "fit": "16.5px auto"}
     ],
     "V006": [
       {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
