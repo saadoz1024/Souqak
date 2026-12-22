@@ -132,3 +132,9 @@
 @media (forced-colors: active) {
   .upload:disabled { color: GrayText; border-color: GrayText; }
 }
+
+/* V007 delivery address */
+.field + .row, .row + .field { margin-top: 16px; }
+@media (max-width: 420px) {
+  .card.wide .row { grid-template-columns: 1fr; }
+}
