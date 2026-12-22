@@ -3,7 +3,9 @@
 import { permits, shopperPermits } from "../membership.ts";
 import type { Review } from "./checkout-submission.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
+import { unexpected, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
+import { answer, failed, readJson, refuse as reply, stop } from "./route.ts";
 
 /** Whole halalas. savings is what the lines already cost less than before. It is not taken off again. */
 export type Amounts = {
@@ -92,26 +94,26 @@ export type StoreOrder = Amounts & {
 
 export type Page<T> = { orders: T[]; total: number; page: number; size: number };
 
-export type FieldError = "required" | "invalid" | "too_long" | "not_supported";
-export type Errors = Record<string, FieldError>;
-
 export type Refusal = {
   ok: false;
   /**
    * changed: not what the person saw, `review` holds what it is now.
+   * stale, missing: `field` names the chosen address that changed or is gone.
    * open: an earlier order still waits for its payment, it is in `order`.
    * unconfirmed: saved or not, nobody knows. Read the order or the attempt again. Never pay twice,
    * and never show it as done.
    */
-  code: "denied" | "missing" | "invalid" | "empty" | "changed" | "open" | "conflict" | "unavailable" | "unconfirmed";
+  code: "denied" | "missing" | "stale" | "invalid" | "empty" | "changed" | "open" | "conflict" | "unavailable" | "unconfirmed";
   errors?: Errors;
+  field?: string;
+  revision?: string;
   order?: Order;
   review?: Review;
 };
 export type Answer<T> = { ok: true; value: T } | Refusal;
 
 const statuses: Record<Refusal["code"], number> = {
-  denied: 403, missing: 404, invalid: 400, empty: 409, changed: 409, open: 409, conflict: 409,
+  denied: 403, missing: 404, invalid: 400, stale: 409, empty: 409, changed: 409, open: 409, conflict: 409,
   unavailable: 503, unconfirmed: 503,
 };
 const partStatuses: ReadonlySet<unknown> = new Set(["new", "accepted", "shipped", "completed", "cancelled"]);
@@ -137,8 +139,7 @@ export async function ask<T>(query: Query, sql: string, values: unknown[], name:
 }
 
 function readPage(input: Record<string, unknown>): { values: [unknown, number, number] } | { errors: Errors } {
-  const errors: [string, FieldError][] = Object.keys(input)
-    .filter(key => !["status", "page", "size"].includes(key)).map(key => [key, "not_supported"]);
+  const errors: [string, FieldError][] = unexpected(input, ["status", "page", "size"]);
   const number = (key: string, preset: number, most: number) => {
     const value = input[key] ?? String(preset);
     if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
@@ -184,57 +185,34 @@ export async function readStoreOrder(member: Member, id: unknown): Promise<Answe
   return ask(member.query, "SELECT souqak.read_store_order($1) AS answer", [id], "order");
 }
 
-const headers = { "Cache-Control": "no-store" };
-const bodyLimit = 65_536;
-export const closed = (status: number) => new Response(null, { status, headers });
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (let part = await reader.read(); !part.done; part = await reader.read()) {
-      length += part.value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(part.value);
-    }
-    const input: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input as Record<string, unknown> : null;
-  } catch {
-    return null;
-  }
-}
-
-function reply(answer: Answer<unknown>) {
-  if (answer.ok) return Response.json({ result: answer.value }, { headers });
-  const { code, errors, order, review } = answer;
-  return Response.json({ error: code, fields: errors, order, review }, { status: statuses[code], headers });
+function send(result: Answer<unknown>): Response {
+  if (result.ok) return answer(result.value);
+  const { code, errors, field, revision, order, review } = result;
+  return reply(statuses[code], code, { fields: errors, field, revision, order, review });
 }
 
 type Work = (person: Person, input: Record<string, unknown>) => Promise<Answer<unknown>>;
 
-/** The way into every order route: the right site, a signed-in person, readable input. The work
- * itself checks the permission. `origin` comes from the settings, never from a request header. */
+/** The way into every order route: our own site, a signed-in person, readable input. The work itself
+ * checks the permission. A read gets the search of the address as its input. */
 export function createOrderDoor(resolve: (headers: Headers) => Promise<Person | null>, origin: string) {
-  const { host } = new URL(origin);
-  return async (request: Request, work: Work): Promise<Response> => {
-    const write = request.method === "POST";
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return closed(403);
+  return async (request: Request, method: "GET" | "POST", work: Work): Promise<Response> => {
+    const stopped = stop(request, origin, [method]);
+    if (stopped) return stopped;
     try {
       const person = await resolve(request.headers);
-      if (!person) return closed(401);
-      if (!write) return reply(await work(person, Object.fromEntries(new URL(request.url).searchParams)));
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return closed(415);
+      if (!person) return reply(401, "signed_out");
+      if (method === "GET") return send(await work(person, Object.fromEntries(new URL(request.url).searchParams)));
       const input = await readJson(request);
-      return input ? reply(await work(person, input)) : closed(400);
-    } catch {
-      return closed(503);
+      if (input instanceof Response) return input;
+      // The body can arrive slowly. The person must still be signed in.
+      const current = await resolve(request.headers);
+      return current?.accountId === person.accountId ? send(await work(current, input)) : reply(401, "signed_out");
+    } catch (error) {
+      return failed(error);
     }
   };
 }
+
+/** The answer of every order route while no database is configured. */
+export const closed = () => reply(404, "missing");
