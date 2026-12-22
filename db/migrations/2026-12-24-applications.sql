@@ -1,4 +1,5 @@
--- Store applications, their review by Souqak's staff, staff rights and the setup progress of a store.
+-- Store applications, their review by Souqak's staff, staff rights, the setup progress of a store,
+-- support cases and disputes.
 -- Apply after the app connection, permissions and products migrations, under the same migration owner.
 --
 -- No role reaches the tables. Each function finds out who is asking and answers {outcome, ...}:
@@ -11,6 +12,18 @@ BEGIN;
 INSERT INTO souqak.permissions (name, kind) VALUES
     ('shopper.application.own', 'shopper'),
     ('vendor.setup.read', 'business'),
+    ('shopper.support.own', 'shopper'),
+    ('shopper.dispute.own', 'shopper'),
+    ('business.support.read', 'business'),
+    ('business.support.write', 'business'),
+    ('business.dispute.read', 'business'),
+    ('business.dispute.write', 'business'),
+    ('staff.support.read', 'staff'),
+    ('staff.support.answer', 'staff'),
+    ('staff.support.assign', 'staff'),
+    ('staff.dispute.read', 'staff'),
+    ('staff.dispute.decide', 'staff'),
+    ('staff.dispute.assign', 'staff'),
     ('staff.application.read', 'staff'),
     ('staff.application.review', 'staff'),
     ('staff.rights.manage', 'staff');
@@ -46,7 +59,7 @@ CREATE INDEX applications_by_age ON service_private.applications (status, sent_a
 -- Who did or looked at what, and when. It only grows.
 CREATE TABLE service_private.history (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    about text NOT NULL CHECK (about IN ('application', 'staff')),
+    about text NOT NULL CHECK (about IN ('application', 'staff', 'case')),
     -- For staff rights: the person whose rights changed.
     about_id text NOT NULL,
     actor text NOT NULL,
@@ -477,6 +490,386 @@ BEGIN
 END
 $$;
 
+-- ---------------------------------------------------------------- Support cases and disputes
+-- Support is between one side and Souqak. A dispute is about one order, and holds the words of
+-- the customer and of the store, and the decision of Souqak's staff. No money moves here.
+
+-- The customer of this store's part of an order, or null. The orders piece replaces it, as it does
+-- souqak.product_is_ordered. Until then no dispute can be opened.
+CREATE FUNCTION service_private.order_customer(order_id text, store text) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT NULL::text
+$$;
+
+CREATE TABLE service_private.cases (
+    id text PRIMARY KEY DEFAULT 'c-' || gen_random_uuid(),
+    kind text NOT NULL CHECK (kind IN ('support', 'dispute')),
+    topic text NOT NULL CHECK (topic IN ('shipping', 'orders', 'account', 'technical', 'returns', 'payment')),
+    customer text REFERENCES souqak.identities,
+    store_id text REFERENCES souqak.stores,
+    order_id text,
+    opened_by text NOT NULL REFERENCES souqak.identities,
+    opened_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- Since when a customer or store waits for Souqak. Null after an answer.
+    waiting_since timestamptz DEFAULT clock_timestamp(),
+    -- Null while the case is open. The words of the decision are in the history.
+    outcome text,
+    assignee text REFERENCES souqak.identities,
+    revision bigint NOT NULL DEFAULT 1,
+    CHECK (CASE kind WHEN 'support' THEN num_nonnulls(customer, store_id) = 1 AND order_id IS NULL
+        ELSE num_nulls(customer, store_id, order_id) = 0 END),
+    CHECK (outcome IS NULL OR outcome = ANY (CASE kind WHEN 'support' THEN ARRAY['solved']
+        ELSE ARRAY['customer', 'business', 'shared'] END))
+);
+-- A closed dispute is reopened, never opened a second time.
+CREATE UNIQUE INDEX one_dispute ON service_private.cases (order_id, store_id) WHERE kind = 'dispute';
+CREATE INDEX cases_of_customer ON service_private.cases (customer, kind, opened_at DESC, id);
+CREATE INDEX cases_of_store ON service_private.cases (store_id, kind, opened_at DESC, id);
+CREATE INDEX cases_by_age ON service_private.cases (kind, opened_at, id);
+
+-- It only grows.
+CREATE TABLE service_private.case_messages (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    case_id text NOT NULL REFERENCES service_private.cases,
+    side text NOT NULL CHECK (side IN ('customer', 'business', 'staff')),
+    author text NOT NULL REFERENCES souqak.identities,
+    -- Chosen by the page for one message, so that a double click sends one.
+    key uuid NOT NULL,
+    words text NOT NULL CHECK (btrim(words) <> ''),
+    files jsonb NOT NULL CHECK (jsonb_typeof(files) = 'array'),
+    at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    UNIQUE (author, key)
+);
+CREATE INDEX messages_of_case ON service_private.case_messages (case_id, id);
+
+ALTER TABLE service_private.cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_private.case_messages ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON service_private.cases, service_private.case_messages
+    FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- For which side the person asks: with a store they act for it, without one for themselves.
+CREATE FUNCTION service_private.case_side(wanted text, store text, writes boolean) RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE
+        WHEN store IS NULL AND souqak.shopper_allowed('shopper.' || wanted || '.own') THEN 'customer'
+        WHEN souqak.allowed(store, 'business.' || wanted || CASE WHEN writes THEN '.write' ELSE '.read' END)
+            THEN 'business' END
+$$;
+
+-- Nobody works for Souqak on a case of their own, or of a store they belong to or belonged to.
+CREATE FUNCTION service_private.takes_part(c service_private.cases, person text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT person = c.opened_by OR person IS NOT DISTINCT FROM c.customer OR EXISTS (
+        SELECT FROM souqak.memberships m WHERE m.user_id = person AND m.merchant_id = c.store_id)
+$$;
+
+-- The two sides see who spoke only as a side. Staff also see the account.
+CREATE FUNCTION service_private.case_view(c service_private.cases, for_staff boolean) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'topic', c.topic, 'storeId', c.store_id,
+        'orderId', c.order_id, 'openedAt', service_private.utc(c.opened_at), 'revision', c.revision::text,
+        'waitingSince', service_private.utc(c.waiting_since), 'outcome', c.outcome,
+        'decision', CASE WHEN c.outcome IS NOT NULL THEN (
+            SELECT jsonb_build_object('words', h.note, 'at', service_private.utc(h.at))
+            FROM service_private.history h
+            WHERE h.about = 'case' AND h.about_id = c.id AND h.action = c.outcome ORDER BY h.id DESC LIMIT 1) END,
+        'messages', (SELECT jsonb_agg(jsonb_build_object('id', m.id::text, 'side', m.side, 'words', m.words,
+                'files', m.files, 'at', service_private.utc(m.at))
+                || CASE WHEN for_staff THEN jsonb_build_object('author', m.author) ELSE '{}' END ORDER BY m.id)
+            FROM service_private.case_messages m WHERE m.case_id = c.id))
+        || CASE WHEN for_staff THEN jsonb_build_object('customer', c.customer, 'assignee', c.assignee,
+            'history', service_private.lines_of('case', c.id)) ELSE '{}' END
+$$;
+
+-- Null when this key is new. Otherwise the case of the message, if it was the same message.
+CREATE FUNCTION service_private.sent_before(message_key uuid, entered text, attached jsonb)
+RETURNS TABLE (case_id text, same boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT m.case_id, m.words = entered AND m.files = attached FROM service_private.case_messages m
+    WHERE m.author = souqak.request_user() AND m.key = message_key
+$$;
+
+CREATE FUNCTION service_private.open_case(wanted text, store text, about_topic text, about_order text,
+    order_store text, message_key uuid, entered text, attached jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    side text := service_private.case_side(wanted, store, true);
+    person text := souqak.request_user();
+    seller text := coalesce(store, order_store);
+    buyer text;
+    earlier record;
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF side IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    -- The second click waits here for the first, then finds its message.
+    PERFORM pg_advisory_xact_lock(hashtextextended(person || ' ' || message_key, 0));
+    SELECT * INTO earlier FROM service_private.sent_before(message_key, entered, attached);
+    IF FOUND THEN
+        SELECT * INTO saved FROM service_private.cases c WHERE c.id = earlier.case_id;
+        IF earlier.same AND saved.opened_by = person AND saved.kind = wanted AND saved.topic = about_topic
+            AND saved.order_id IS NOT DISTINCT FROM about_order AND saved.store_id IS NOT DISTINCT FROM seller THEN
+            RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, false));
+        END IF;
+        RETURN '{"outcome":"reused"}';
+    END IF;
+
+    IF wanted = 'dispute' THEN
+        buyer := service_private.order_customer(about_order, seller);
+        -- The same answer for an order that does not exist and for the order of somebody else.
+        IF buyer IS NULL OR (side = 'customer' AND buyer <> person) THEN
+            RETURN '{"outcome":"invalid","fields":{"orderId":"invalid"}}';
+        END IF;
+        -- One person cannot be both sides.
+        IF EXISTS (SELECT FROM souqak.memberships m WHERE m.user_id = person AND m.merchant_id = seller AND m.active)
+            AND buyer = person THEN
+            RETURN '{"outcome":"own"}';
+        END IF;
+    ELSIF side = 'customer' THEN
+        buyer := person;
+    END IF;
+    INSERT INTO service_private.cases (kind, topic, customer, store_id, order_id, opened_by)
+    VALUES (wanted, about_topic, buyer, seller, about_order, person)
+    ON CONFLICT (order_id, store_id) WHERE kind = 'dispute' DO NOTHING RETURNING * INTO saved;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"taken"}';
+    END IF;
+    INSERT INTO service_private.case_messages (case_id, side, author, key, words, files)
+    VALUES (saved.id, side, person, message_key, entered, attached);
+    PERFORM service_private.add_line('case', saved.id, 'open', 1, side);
+    RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, false));
+END
+$$;
+
+-- Newest first, 50 at a time.
+CREATE FUNCTION service_private.own_cases(wanted text, store text, after_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    side text := service_private.case_side(wanted, store, false);
+BEGIN
+    IF side IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'cases', (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'topic', c.topic, 'storeId', c.store_id,
+            'orderId', c.order_id, 'openedAt', service_private.utc(c.opened_at),
+            'waitingSince', service_private.utc(c.waiting_since), 'outcome', c.outcome)
+            ORDER BY c.opened_at DESC, c.id DESC), '[]')
+        FROM (SELECT * FROM service_private.cases x
+              WHERE x.kind = wanted
+                AND CASE side WHEN 'customer' THEN x.customer = souqak.request_user() ELSE x.store_id = store END
+                AND (after_id IS NULL OR (x.opened_at, x.id) <
+                    (SELECT p.opened_at, p.id FROM service_private.cases p WHERE p.id = after_id))
+              ORDER BY x.opened_at DESC, x.id DESC LIMIT 50) c));
+END
+$$;
+
+CREATE FUNCTION service_private.read_case(wanted text, store text, target_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    side text := service_private.case_side(wanted, store, false);
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF side IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    SELECT * INTO saved FROM service_private.cases c WHERE c.id = target_id AND c.kind = wanted
+        AND CASE side WHEN 'customer' THEN c.customer = souqak.request_user() ELSE c.store_id = store END;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, false));
+END
+$$;
+
+-- The caller has checked the person and holds the lock on the case.
+CREATE FUNCTION service_private.add_message(c service_private.cases, from_side text, message_key uuid,
+    entered text, attached jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    earlier record;
+    saved service_private.cases%ROWTYPE := c;
+BEGIN
+    SELECT * INTO earlier FROM service_private.sent_before(message_key, entered, attached);
+    IF FOUND THEN
+        IF NOT earlier.same OR earlier.case_id <> c.id THEN
+            RETURN '{"outcome":"reused"}';
+        END IF;
+    ELSIF c.outcome IS NOT NULL THEN
+        RETURN '{"outcome":"closed"}';
+    ELSE
+        INSERT INTO service_private.case_messages (case_id, side, author, key, words, files)
+        VALUES (c.id, from_side, souqak.request_user(), message_key, entered, attached);
+        -- A new version, so nobody decides without having read this message.
+        UPDATE service_private.cases x SET revision = x.revision + 1,
+            waiting_since = CASE WHEN from_side <> 'staff' THEN coalesce(x.waiting_since, clock_timestamp()) END
+        WHERE x.id = c.id RETURNING * INTO saved;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, from_side = 'staff'));
+END
+$$;
+
+CREATE FUNCTION service_private.write_case(wanted text, store text, target_id text, message_key uuid,
+    entered text, attached jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    side text := service_private.case_side(wanted, store, true);
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF side IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    SELECT * INTO saved FROM service_private.cases c WHERE c.id = target_id AND c.kind = wanted
+        AND CASE side WHEN 'customer' THEN c.customer = souqak.request_user() ELSE c.store_id = store END
+    FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    RETURN service_private.add_message(saved, side, message_key, entered, attached);
+END
+$$;
+
+-- ---------------------------------------------------------------- Cases, for Souqak's staff
+
+-- The right to answer support, or to decide a dispute.
+CREATE FUNCTION service_private.case_right(wanted text) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE wanted WHEN 'support' THEN 'staff.support.answer' WHEN 'dispute' THEN 'staff.dispute.decide' END
+$$;
+
+-- Oldest first, 50 at a time. No words of anybody, so this leaves no line.
+CREATE FUNCTION service_private.list_cases(wanted text, closed boolean, after_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT souqak.staff_allowed('staff.' || wanted || '.read') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'cases', (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'topic', c.topic, 'storeId', c.store_id,
+            'orderId', c.order_id, 'openedAt', service_private.utc(c.opened_at), 'revision', c.revision::text,
+            'waitingSince', service_private.utc(c.waiting_since), 'outcome', c.outcome, 'assignee', c.assignee)
+            ORDER BY c.opened_at, c.id), '[]')
+        FROM (SELECT * FROM service_private.cases x
+              WHERE x.kind = wanted AND (x.outcome IS NOT NULL) = closed
+                AND (after_id IS NULL OR (x.opened_at, x.id) >
+                    (SELECT p.opened_at, p.id FROM service_private.cases p WHERE p.id = after_id))
+              ORDER BY x.opened_at, x.id LIMIT 50) c));
+END
+$$;
+
+-- Only the assignee reads the words. The line is part of the same transaction.
+CREATE FUNCTION service_private.open_assigned_case(wanted text, target_id text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF NOT service_private.staff_may(service_private.case_right(wanted)) THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    -- The lock makes a change of the assignee wait, or be seen.
+    SELECT * INTO saved FROM service_private.cases c WHERE c.id = target_id AND c.kind = wanted FOR SHARE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    IF service_private.takes_part(saved, souqak.request_user()) THEN
+        RETURN '{"outcome":"own"}';
+    END IF;
+    IF saved.assignee IS DISTINCT FROM souqak.request_user() THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    PERFORM service_private.add_line('case', saved.id, 'look', saved.revision, NULL);
+    RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, true));
+END
+$$;
+
+CREATE FUNCTION service_private.answer_case(wanted text, target_id text, message_key uuid, entered text, attached jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF NOT service_private.staff_may(service_private.case_right(wanted)) THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    SELECT * INTO saved FROM service_private.cases c WHERE c.id = target_id AND c.kind = wanted FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    IF service_private.takes_part(saved, souqak.request_user()) THEN
+        RETURN '{"outcome":"own"}';
+    END IF;
+    IF saved.assignee IS DISTINCT FROM souqak.request_user() THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    RETURN service_private.add_message(saved, 'staff', message_key, entered, attached);
+END
+$$;
+
+-- "take" an unassigned case, "assign" it to somebody else with a reason, "reopen" a dispute with a
+-- reason, or close it: the step is then the outcome, and the words are the decision both sides read.
+-- The answer holds no words of the case: reading is open_assigned_case, with its line.
+CREATE FUNCTION service_private.change_case(wanted text, target_id text, expected bigint, step text,
+    target_person text, entered text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    -- For "assign": the new person, then the reason. An account id holds no space.
+    line text := CASE step WHEN 'assign' THEN target_person || ' ' || entered ELSE entered END;
+    saved service_private.cases%ROWTYPE;
+BEGIN
+    IF NOT service_private.staff_may(CASE WHEN step IN ('assign', 'reopen')
+        THEN 'staff.' || wanted || '.assign' ELSE service_private.case_right(wanted) END) THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    IF step <> 'take' AND coalesce(btrim(entered), '') = '' THEN
+        RETURN '{"outcome":"invalid","fields":{"words":"required"}}';
+    END IF;
+    SELECT * INTO saved FROM service_private.cases c WHERE c.id = target_id AND c.kind = wanted FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    IF service_private.takes_part(saved, person) THEN
+        RETURN '{"outcome":"own"}';
+    END IF;
+    -- Deciding is for the assignee alone, also when an old page asks.
+    IF step NOT IN ('take', 'assign', 'reopen') AND saved.assignee IS DISTINCT FROM person THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+
+    IF saved.revision IS DISTINCT FROM expected THEN
+        IF saved.revision IS DISTINCT FROM expected + 1
+            OR NOT service_private.repeated('case', saved.id, step, expected, line) THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+        END IF;
+    ELSIF (saved.outcome IS NOT NULL) <> (step = 'reopen') THEN
+        RETURN '{"outcome":"closed"}';
+    ELSIF step = 'take' AND saved.assignee IS NOT NULL THEN
+        RETURN '{"outcome":"taken"}';
+    ELSE
+        IF step = 'assign' THEN
+            -- Withdrawing the right of the new person waits until this is saved, or is seen here.
+            PERFORM 1 FROM souqak.staff s WHERE s.user_id = target_person AND s.active
+                AND service_private.case_right(wanted) = ANY (s.permissions) FOR SHARE;
+            IF NOT FOUND OR target_person IS NOT DISTINCT FROM saved.assignee
+                OR service_private.takes_part(saved, target_person) THEN
+                RETURN '{"outcome":"invalid","fields":{"personId":"invalid"}}';
+            END IF;
+        END IF;
+        UPDATE service_private.cases c SET revision = c.revision + 1,
+            -- A reopened dispute waits for whoever takes it, also somebody new.
+            assignee = CASE step WHEN 'take' THEN person WHEN 'assign' THEN target_person
+                WHEN 'reopen' THEN NULL ELSE c.assignee END,
+            outcome = CASE WHEN step NOT IN ('take', 'assign', 'reopen') THEN step END,
+            waiting_since = CASE WHEN step IN ('take', 'assign') THEN c.waiting_since
+                WHEN step = 'reopen' THEN clock_timestamp() END
+        WHERE c.id = saved.id RETURNING * INTO saved;
+        PERFORM service_private.add_line('case', saved.id, step, saved.revision, line);
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'case', jsonb_build_object('id', saved.id,
+        'revision', saved.revision::text, 'outcome', saved.outcome, 'assignee', saved.assignee));
+END
+$$;
+
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA service_private FROM PUBLIC;
 GRANT USAGE ON SCHEMA service_private TO sq_shopper, sq_member;
 GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.start_application(text),
@@ -484,6 +877,13 @@ GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.sta
     service_private.send_application(text,bigint) TO sq_shopper;
 GRANT EXECUTE ON FUNCTION service_private.list_applications(text,text),
     service_private.open_application(text,text), service_private.decide_application(text,bigint,text,text),
-    service_private.list_staff(), service_private.change_staff(text,text,text), service_private.setup_progress(text) TO sq_member;
+    service_private.list_staff(), service_private.change_staff(text,text,text), service_private.setup_progress(text),
+    service_private.list_cases(text,boolean,text), service_private.open_assigned_case(text,text),
+    service_private.answer_case(text,text,uuid,text,jsonb),
+    service_private.change_case(text,text,bigint,text,text,text) TO sq_member;
+-- For a customer and for a store. case_side says which of the two is asking.
+GRANT EXECUTE ON FUNCTION service_private.open_case(text,text,text,text,text,uuid,text,jsonb),
+    service_private.own_cases(text,text,text), service_private.read_case(text,text,text),
+    service_private.write_case(text,text,text,uuid,text,jsonb) TO sq_shopper, sq_member;
 
 COMMIT;
