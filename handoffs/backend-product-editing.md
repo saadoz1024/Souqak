@@ -2,7 +2,7 @@
 
 - Status: working. The permission list and step 1, the vendor's list with its routes, are finished and tested. Steps 2 to 6 are open
 - Owner session: backend builder for piece 4. Reports go to the Backend Vice Head
-- Branch: `backend/product-editing`. It contains `backend/base` at `e12303c7`. The last commit whose database tests passed is `0c3f88d4`
+- Branch: `backend/product-editing`. It contains `backend/base` at `c90d49fe`. The last commit with tested products is `12d71789`, plus a stricter test
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -24,7 +24,7 @@ The Vice Head fixed this order. Push after each step and send the commit: every 
 
 ### Step 1: done, the vendor's product list (screen V056)
 At `0c3f88d4`: type check, 7 unit tests, and the database suites products, sign-in and permissions (35), applications, files, inventory and app database (48), baskets, checkout, stock and catalogue (34) pass. 11 rules of the list were broken on purpose and the tests noticed all 11. With 2,000 products in one store a page takes about 20 ms and a search about 50 ms, in the embedded database.
-Still to do: send the next section to the Frontend Vice Head, only after the Vice Head says that the commit is joined.
+Joined into `backend/base` at `c90d49fe`. The next section was sent to the Frontend Vice Head.
 
 ### The list: call and fields
 `listProducts(actor, input)` in `lib/server/products.ts`. `actor` is the `Member` from `who.member(headers, store)`. `GET /api/vendor/products/<store>` answers the same as `{ result }`. Permission `vendor.catalog.read`.
@@ -54,13 +54,15 @@ Why it is built this way:
 
 ### Step 2: `product_is_ordered` and the rest of the SQL
 Piece 5 needs the first point.
-- `souqak.product_is_ordered(product_id text) RETURNS boolean`, used by `change_product` and `keep_ordered_products` instead of their two copies. No app role may run it. Piece 5 replaces only this function. Write `product_is_ordered.product_id` in its body and say why: a table column of the same name wins over the parameter, and the check would then always be true.
+- Done: `souqak.product_is_ordered(product_id text) RETURNS boolean`, used by `change_product` and `keep_ordered_products`. Piece 5 replaces only this function. Open stock holds no longer block deleting a draft.
 - Make `souqak.shopper_allowed` and `souqak.staff_allowed` `plpgsql` as well. The row rules of the other pieces call them for every row. They are in `2026-12-23-permissions.sql`, which is already joined, so tell the Vice Head that its checksum changes.
 - The store comes from `current_setting('souqak.merchant_id', true)`. Drop the `owner_id` arguments and both `set_config` calls: `may_change_catalog(permission)`, `create_product(new_id, fields)`, `change_product(target_id, expected, step, fields)`, `read_product(target_id)`, the last one STABLE.
-- Drop the check for open stock holds when deleting. Holds never expire today, so one abandoned basket would block deletion for ever. Checked: stock rows are deleted with the product, holds do not point at the product row, `release_basket_stock` copes with a deleted product, and checkout locks the product row, so an order in progress cannot be missed. Do not update holds here: checkout locks them in the other order, which can deadlock.
 - History uses the names of the API. Compare `product_view` (now `plpgsql`, with `category` and `number`) before and after with a FULL JOIN, without `id` and `revision`. Use typed `souqak.products%ROWTYPE` variables, because NEW and OLD cannot be passed directly. Creating goes from null, deleting goes to null. A change outside the view still leaves a line, with empty changes. `read_product` also returns `historyTotal`, because it sends only the newest 100 lines.
 - A double click on Create: the caller sends `key`, a UUID, and the id is `p-<key>`. On `unique_violation` return the stored product if it is in this store and `product_view(saved) @> fields`, otherwise the outcome `used` (409). This also covers a key whose draft was deleted, because the identity trigger refuses it.
 - Decided: keep the rule that every write needs an active store. The stock and appearance writes have the same rule.
+
+### Before the listing review: products of a supplier
+The Vice Head wants a proposal first, then the building. A supplier needs its own rights, and its products must stay out of the public shop.
 
 ### Step 3: the routes, mostly done
 Both route files use `app()` and `who.member`, and the handler uses `lib/server/route.ts`. The global switch is gone. A lost COMMIT answers `unconfirmed`. Open:

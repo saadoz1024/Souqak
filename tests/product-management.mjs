@@ -236,7 +236,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     assert.equal(await ordered(sold.id), true, "archiving keeps the order");
     assert.equal(await ordered((await draft()).id), false, "another product's order does not count");
     for (const name of ["owner", "other"])
-      await assert.rejects(as(name, "SELECT souqak.product_is_ordered($1)", [sold.id]), /permission denied/);
+      await assert.rejects(as(name, "SELECT souqak.product_is_ordered($1)", [sold.id]), /permission denied for function/);
   });
 
   await t.test("an abandoned basket does not keep a draft for ever", async () => {
