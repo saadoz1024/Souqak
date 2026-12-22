@@ -18,7 +18,7 @@ import pg from "pg";
 import { appDatabase, createDatabase } from "../lib/server/db.ts";
 import { createDatabaseShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
-import { customers, prepare } from "./fixtures/app-database.mjs";
+import { customers, prepare, refusedLogins } from "./fixtures/app-database.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -85,7 +85,7 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
     password: appPassword }, a.id, b.id);
 
   const url = (user, password) => `postgresql://${user}:${password}@${host}:${port}/postgres`;
-  process.env.SOUQAK_DATABASE_URL = url("souqak_app", appPassword);
+  process.env.SOUQAK_DATABASE_URL = url("souqak_app", appPassword) + "?sslmode=disable";
   db = await appDatabase();
   assert.ok(db);
   assert.equal(await appDatabase(), db);
@@ -112,10 +112,21 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
     const read = createDatabaseShopperBasketReader(auth, () => true, db);
     for (const [{ session }, slug, quantity] of [[a, "shop-a-cup", 1], [b, "shop-b-cup", 2]])
       assert.deepEqual((await read(session)).items.map(i => [i.slug, i.quantity]), [[slug, quantity]]);
-    for (const [user, password] of [["fixture", adminPassword], ["owner_login", appPassword],
-      ["bypass_login", appPassword], ["legacy_login", appPassword]])
+    for (const [user, password] of [["fixture", adminPassword], ...refusedLogins.map(login => [login, appPassword])])
       await assert.rejects(single({ user, password }).transaction(asA, async () => {}), /not allowed/, user);
     await assert.rejects(single({ password: "wrong" }).transaction(asA, async () => {}), { message: "Database unavailable" });
+  });
+
+  await t.test("the app's connection keeps its limits, also when it is used again", async () => {
+    const limits = async query => {
+      const seen = [(await state(query)).pid];
+      for (const name of ["statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout", "search_path"])
+        seen.push((await query("SHOW " + name)).rows[0][name]);
+      return seen;
+    };
+    const [pid, ...first] = await db.transaction(null, limits);
+    assert.deepEqual(first, ["5s", "3s", "10s", "pg_catalog,pg_temp"]);
+    assert.deepEqual(await db.transaction(null, limits), [pid, ...first]);
   });
 
   await t.test("errors, timeouts and cancellation clear the person on the same connection", async () => {
@@ -142,6 +153,22 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
       await query(change);
       await query("SELECT 1/0").catch(() => {});
     }), /Transaction failed/);
+    await clean(pid);
+    // Statements that nobody waits for, or that fail together.
+    await assert.rejects(one.transaction(asA, async query => { await query(change); void query("SELECT 1/0"); }), /Transaction failed/);
+    await clean(pid);
+    await assert.rejects(one.transaction(asA, async query => {
+      await query(change);
+      void query("SELECT $1::jsonb", [{ amount: 5n }]);
+    }), /Transaction failed/);
+    await clean(pid);
+    await assert.rejects(one.transaction(asA, async query => {
+      const both = [query("SELECT 1/0"), query("SELECT 2/0")];
+      await both[0];
+      await both[1];
+    }), { code: "22012" });
+    await clean(pid);
+    await assert.rejects(one.transaction(asA, query => query("/* x */ COMMIT")), /Transaction control/);
     await clean(pid);
     await assert.rejects(one.transaction(asA, async query => { await query(change); await query("SELECT pg_sleep(2)"); }), { code: "57014" });
     await clean(pid);

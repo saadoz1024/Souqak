@@ -6,7 +6,14 @@
 --   GRANT sq_guest, sq_member, sq_shopper TO sq_app WITH INHERIT TRUE, SET FALSE;
 --   (and, in the same way, sq_accounts once the accounts migration provides it: functions only)
 --   CREATE ROLE <app login> LOGIN PASSWORD '<secret>' IN ROLE sq_app;
+--   REVOKE CONNECT ON DATABASE <database> FROM PUBLIC;
+--   GRANT CONNECT ON DATABASE <database> TO <app login>;
+--   On a Linux server, so that a cancelled statement stops early:
+--   ALTER ROLE <app login> SET client_connection_check_interval = '1s';
+-- Roles belong to the whole server, so give each environment another login name.
 -- lib/server/db.ts refuses any other kind of login.
+-- Before an identity that has its own login is changed or removed, set that login to
+-- NOLOGIN and end its sessions.
 BEGIN;
 
 -- People who sign in through the app have no database login of their own.
@@ -15,16 +22,20 @@ ALTER TABLE souqak.identities ALTER COLUMN principal DROP NOT NULL;
 -- The single source of "who is asking". Members of sq_app are the trusted server:
 -- it names the person for one transaction. Every other login is bound to its own
 -- identity and the setting is ignored. Superusers are never treated as the app.
+-- USAGE, not MEMBER: whoever creates a role is a member of it, but without its rights.
+-- The row rules ask this for every row. So each lookup must use an index, and the language is
+-- PL/pgSQL, which plans once for a session: an SQL function is planned again on every call.
 CREATE FUNCTION souqak.request_user() RETURNS text
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT i.user_id FROM souqak.identities i
-    WHERE CASE WHEN EXISTS (
-            SELECT FROM pg_catalog.pg_roles app, pg_catalog.pg_roles me
-            WHERE app.rolname = 'sq_app' AND me.rolname = session_user AND NOT me.rolsuper
-              AND pg_has_role(me.oid, app.oid, 'MEMBER'))
-        THEN i.user_id = current_setting('souqak.person_id', true)
-        ELSE i.principal = session_user
-    END
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM pg_catalog.pg_roles app, pg_catalog.pg_roles me
+               WHERE app.rolname = 'sq_app' AND me.rolname = session_user AND NOT me.rolsuper
+                 AND pg_has_role(me.oid, app.oid, 'USAGE')) THEN
+        RETURN (SELECT i.user_id FROM souqak.identities i
+                WHERE i.user_id = current_setting('souqak.person_id', true));
+    END IF;
+    RETURN (SELECT i.user_id FROM souqak.identities i WHERE i.principal = session_user);
+END
 $$;
 REVOKE ALL ON FUNCTION souqak.request_user() FROM PUBLIC;
 
