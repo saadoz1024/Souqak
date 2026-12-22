@@ -490,7 +490,10 @@ BEGIN
     IF step = 'create' THEN
         IF FOUND THEN
             after := souqak.term_view(old);
-            RETURN CASE WHEN old.merchant_id = store AND after @> fields
+            -- An address that nobody typed was made here, so the form does not know it.
+            RETURN CASE WHEN old.merchant_id = store
+                    AND after @> CASE WHEN fields->>'slug' IS NULL THEN fields - 'slug' ELSE fields END
+                    AND jsonb_array_length(after->'values') = coalesce(jsonb_array_length(fields->'values'), 0)
                 THEN jsonb_build_object('outcome', 'ok', 'term', after)
                 ELSE jsonb_build_object('outcome', 'used') END;
         END IF;

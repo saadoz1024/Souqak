@@ -30,7 +30,8 @@ test("categories, attributes, brands and tags", async t => {
     const before = await count("souqak.catalog_history");
     assert.deepEqual(await change("owner", id, null, "create", fields), first);
     assert.deepEqual([await count("souqak.catalog_history"), first.outcome], [before, "ok"]);
-    assert.equal((await change("owner", id, null, "create", { ...fields, nameEn: "Sizes" })).outcome, "used");
+    for (const other of [{ nameEn: "Sizes" }, { slug: "sizes" }, { values: [value("ص", "S")] }])
+      assert.equal((await change("owner", id, null, "create", { ...fields, ...other })).outcome, "used", JSON.stringify(other));
     // The id of another store's term tells nothing and changes nothing.
     assert.deepEqual(await change("other", id, null, "create", fields), { outcome: "used" });
   });
