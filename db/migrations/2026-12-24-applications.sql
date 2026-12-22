@@ -183,7 +183,7 @@ BEGIN
     END IF;
     IF saved.revision = expected + 1
         AND service_private.repeated('application', saved.id, 'save', expected, step)
-        AND entered = CASE step WHEN 'kind' THEN to_jsonb(saved.kind) ELSE saved.steps->step END THEN
+        AND entered = (CASE step WHEN 'kind' THEN to_jsonb(saved.kind) ELSE saved.steps->step END) THEN
         RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
     END IF;
     IF saved.revision IS DISTINCT FROM expected THEN

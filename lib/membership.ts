@@ -17,15 +17,20 @@ export const privateActions: ReadonlySet<string> = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "vendor.setup.read",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
 export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.basket.own",
+  "shopper.application.own",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
 export const staffActions: ReadonlySet<string> = new Set<string>([
+  "staff.application.read",
+  "staff.application.review",
+  "staff.rights.manage",
 ]);
 
 function validId(id: unknown): boolean {
