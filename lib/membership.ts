@@ -48,6 +48,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.application.own",
   "shopper.file.own",
   "shopper.address.own",
+  "shopper.profile.own",
   "shopper.support.own",
   "shopper.dispute.own",
 ]);
