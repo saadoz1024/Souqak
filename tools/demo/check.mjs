@@ -198,7 +198,8 @@ checks["the guide button leaves a message that stays on screen free, and comes b
     await page.locator("#toast-close").click();
     await page.waitForTimeout(200);
     const then = await places();
-    expect(!then.shown && then.below === 12, `${lang} ${width}: stands ${then.below} px above the bottom after the message`);
+    /* On a phone the message pushed it up. On a wide screen the message is in the other corner, so it stays where it was. */
+    expect(!then.shown && then.below === (width < 700 ? 12 : first.below), `${lang} ${width}: stands ${then.below} px above the bottom after the message`);
     await context.close();
   }
 };

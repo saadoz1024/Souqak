@@ -2,5 +2,3 @@
 [data-art="box"] { clip-path: none !important; mask: none !important; color: transparent !important; box-shadow: none !important; border-color: transparent !important; }
 [data-art]::before, [data-art]::after { content: none !important; }
 [data-art="box"] > * { visibility: hidden !important; }
-/* The Saudi flag is never cut to a circle: its writing and its sword stay whole. */
-[data-art-key="v030-flag"] { border-radius: 0 !important; }
