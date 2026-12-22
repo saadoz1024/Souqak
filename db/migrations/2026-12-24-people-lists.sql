@@ -1,11 +1,12 @@
--- Address book and the delivery copy for an order. Apply after the accounts, permissions and
+-- Address book, delivery copy for an order, and profile. Apply after the accounts, permissions and
 -- products migrations, under the same migration owner.
 -- The app reaches these tables only through the functions below. The person is always
 -- souqak.request_user(), so somebody else's record answers exactly like a missing one.
 BEGIN;
 
 INSERT INTO souqak.permissions (name, kind) VALUES
-    ('shopper.address.own', 'shopper');
+    ('shopper.address.own', 'shopper'),
+    ('shopper.profile.own', 'shopper');
 
 -- Who, when and which fields. Never the values: they are personal, and what a person deletes must
 -- be gone. That is also why there is no foreign key: these lines may outlive the account.
@@ -243,17 +244,217 @@ BEGIN
 END
 $$;
 
+-- One profile per person, from the moment the account is confirmed. Everything a person has not
+-- filled in is null. The photo comes with piece 7, as a file attached to this record.
+CREATE TABLE souqak.shopper_profiles (
+    account_id text PRIMARY KEY REFERENCES souqak.identities ON DELETE CASCADE,
+    revision bigint NOT NULL DEFAULT 1 CHECK (revision > 0),
+    -- Null for an account that is older than this table: nobody recorded the day.
+    since timestamptz,
+    full_name text CHECK (btrim(full_name) <> '' AND length(full_name) <= 200),
+    country text CHECK (country COLLATE "C" ~ '^[A-Z]{2}$'),
+    language text CHECK (language IN ('ar', 'en')),
+    birth_date date CHECK (birth_date >= DATE '1900-01-01'),
+    -- Only a number that was confirmed with a code.
+    phone text CHECK (phone COLLATE "C" ~ '^[+]9665[0-9]{8}$'),
+    -- The accounts keep only a digest of the address. This is the readable one, for its owner.
+    email text CHECK (length(email) <= 254)
+);
+INSERT INTO souqak.shopper_profiles (account_id) SELECT i.user_id FROM souqak.identities i;
+CREATE FUNCTION souqak.start_profile() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO souqak.shopper_profiles (account_id, since) VALUES (NEW.user_id, clock_timestamp());
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER start_profile AFTER INSERT ON souqak.identities
+    FOR EACH ROW EXECUTE FUNCTION souqak.start_profile();
+CREATE TRIGGER record_profile_history AFTER UPDATE ON souqak.shopper_profiles
+    FOR EACH ROW EXECUTE FUNCTION souqak.record_shopper_history('profile', 'account_id');
+
+-- What the profile form saves.
+CREATE FUNCTION souqak.profile_fields(p souqak.shopper_profiles) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('fullName', p.full_name, 'country', p.country, 'language', p.language,
+        'birthDate', p.birth_date, 'phone', p.phone)
+$$;
+
+-- After a change of address the stored one no longer belongs to the account, so it is not shown.
+CREATE FUNCTION souqak.owns_email(person text, address text) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT EXISTS (SELECT FROM auth_private.accounts a
+        WHERE a.id = person AND a.email_key = encode(sha256(convert_to(address, 'UTF8')), 'hex'))
+$$;
+
+CREATE FUNCTION souqak.profile_answer(person text) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('outcome', 'ok', 'profile', souqak.profile_fields(p) || jsonb_build_object(
+        'revision', p.revision::text,
+        'since', to_char(p.since AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'email', CASE WHEN souqak.owns_email(person, p.email) THEN p.email END))
+    FROM souqak.shopper_profiles p WHERE p.account_id = person
+$$;
+
+CREATE FUNCTION souqak.read_profile() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE WHEN souqak.shopper_allowed('shopper.profile.own')
+        THEN souqak.profile_answer(souqak.request_user())
+        ELSE jsonb_build_object('outcome', 'denied') END
+$$;
+
+-- Changes only the fields that are given. A new phone number needs a code first, see below.
+CREATE FUNCTION souqak.change_profile(expected bigint, fields jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.hold_shopper('shopper.profile.own');
+    saved souqak.shopper_profiles%ROWTYPE;
+    wanted jsonb;
+BEGIN
+    IF person IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO saved FROM souqak.shopper_profiles p WHERE p.account_id = person;
+    IF saved.revision IS DISTINCT FROM expected THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+    END IF;
+    IF fields->>'phone' IS NOT NULL AND fields->>'phone' IS DISTINCT FROM saved.phone THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'phone', 'error', 'confirm_first');
+    END IF;
+    wanted := souqak.profile_fields(saved) || fields;
+    IF wanted <> souqak.profile_fields(saved) THEN
+        UPDATE souqak.shopper_profiles p SET revision = p.revision + 1,
+            full_name = wanted->>'fullName', country = wanted->>'country', language = wanted->>'language',
+            birth_date = (wanted->>'birthDate')::date, phone = wanted->>'phone'
+        WHERE p.account_id = person;
+    END IF;
+    RETURN souqak.profile_answer(person);
+END
+$$;
+
+-- Keeps the address a person signed in with, only when it is the account's own. Anything else
+-- changes nothing. The version stays, because no form edits the address.
+CREATE FUNCTION souqak.remember_email(address text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE souqak.shopper_profiles p SET email = address
+    WHERE p.account_id = souqak.request_user() AND p.email IS DISTINCT FROM address
+        AND souqak.shopper_allowed('shopper.profile.own') AND souqak.owns_email(p.account_id, address);
+    RETURN FOUND;
+END
+$$;
+
+-- The newest code of each person, for a number that is not in the profile yet. Of the code only a
+-- digest is kept. A confirmed line stays until the next request, so that a double click is safe.
+CREATE TABLE souqak.phone_codes (
+    account_id text PRIMARY KEY REFERENCES souqak.identities ON DELETE CASCADE,
+    key uuid NOT NULL,
+    phone text NOT NULL,
+    digest text NOT NULL CHECK (digest COLLATE "C" ~ '^[a-f0-9]{64}$'),
+    expires_at timestamptz NOT NULL,
+    tries integer NOT NULL DEFAULT 0,
+    confirmed boolean NOT NULL DEFAULT false
+);
+
+-- The caller sends the message only when "send" is true. The limit counts per person and per
+-- number, so that nobody can flood a stranger's phone. It uses the counters of the accounts.
+CREATE FUNCTION souqak.request_phone_code(
+    new_key uuid, new_phone text, new_digest text, lifetime_ms bigint, sends integer, window_ms bigint
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.hold_shopper('shopper.profile.own');
+    sent souqak.phone_codes%ROWTYPE;
+    budget text;
+    wait_ms bigint;
+BEGIN
+    IF person IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO sent FROM souqak.phone_codes c WHERE c.account_id = person AND c.key = new_key;
+    IF FOUND THEN
+        RETURN CASE WHEN sent.phone = new_phone THEN jsonb_build_object('outcome', 'ok', 'send', false)
+            ELSE jsonb_build_object('outcome', 'used') END;
+    END IF;
+    IF EXISTS (SELECT FROM souqak.shopper_profiles p WHERE p.account_id = person AND p.phone = new_phone) THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'phone', 'error', 'unchanged');
+    END IF;
+    FOREACH budget IN ARRAY ARRAY['phoneCode:' || person,
+        'phoneCodeTo:' || encode(sha256(convert_to(new_phone, 'UTF8')), 'hex')] LOOP
+        wait_ms := auth_private.throttle(budget, sends, window_ms,
+            (extract(epoch FROM clock_timestamp()) * 1000)::bigint);
+        IF wait_ms IS NOT NULL THEN
+            RETURN jsonb_build_object('outcome', 'wait', 'retryAfterMs', wait_ms);
+        END IF;
+    END LOOP;
+    INSERT INTO souqak.phone_codes (account_id, key, phone, digest, expires_at)
+    VALUES (person, new_key, new_phone, new_digest, clock_timestamp() + lifetime_ms * interval '1 millisecond')
+    ON CONFLICT (account_id) DO UPDATE SET key = excluded.key, phone = excluded.phone,
+        digest = excluded.digest, expires_at = excluded.expires_at, tries = 0, confirmed = false;
+    RETURN jsonb_build_object('outcome', 'ok', 'send', true);
+END
+$$;
+
+-- When the message could not be sent, so that the same key can try again.
+CREATE FUNCTION souqak.forget_phone_code(old_key uuid) RETURNS void
+LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    DELETE FROM souqak.phone_codes c
+    WHERE c.account_id = souqak.request_user() AND c.key = old_key AND NOT c.confirmed
+$$;
+
+CREATE FUNCTION souqak.confirm_phone(sent_key uuid, typed_digest text, most_tries integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.hold_shopper('shopper.profile.own');
+    sent souqak.phone_codes%ROWTYPE;
+BEGIN
+    IF person IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO sent FROM souqak.phone_codes c WHERE c.account_id = person AND c.key = sent_key;
+    IF NOT FOUND OR (NOT sent.confirmed
+        AND (sent.expires_at <= clock_timestamp() OR sent.tries >= most_tries)) THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'code', 'error', 'expired');
+    END IF;
+    IF sent.digest IS DISTINCT FROM typed_digest THEN
+        UPDATE souqak.phone_codes c SET tries = c.tries + 1 WHERE c.account_id = person;
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'code', 'error', 'invalid');
+    END IF;
+    IF NOT sent.confirmed THEN
+        UPDATE souqak.phone_codes c SET confirmed = true WHERE c.account_id = person;
+        UPDATE souqak.shopper_profiles p SET phone = sent.phone, revision = p.revision + 1
+        WHERE p.account_id = person;
+    END IF;
+    RETURN souqak.profile_answer(person);
+END
+$$;
+
 ALTER TABLE souqak.shopper_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_addresses ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON souqak.shopper_history, souqak.shopper_addresses
+ALTER TABLE souqak.shopper_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.phone_codes ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.shopper_history, souqak.shopper_addresses, souqak.shopper_profiles, souqak.phone_codes
     FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 REVOKE ALL ON FUNCTION souqak.record_shopper_history(), souqak.hold_shopper(text),
-    souqak.address_fields(souqak.shopper_addresses), souqak.address_book(text),
-    souqak.read_addresses(), souqak.add_address(uuid, jsonb, boolean, integer),
-    souqak.change_address(uuid, bigint, text, jsonb, boolean),
-    souqak.copy_delivery(text, uuid, bigint, uuid, bigint) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.read_addresses(), souqak.add_address(uuid, jsonb, boolean, integer),
-    souqak.change_address(uuid, bigint, text, jsonb, boolean),
-    souqak.copy_delivery(text, uuid, bigint, uuid, bigint) TO sq_shopper;
+    souqak.address_fields(souqak.shopper_addresses), souqak.address_book(text), souqak.start_profile(),
+    souqak.profile_fields(souqak.shopper_profiles), souqak.owns_email(text, text),
+    souqak.profile_answer(text) FROM PUBLIC;
+DO $$
+DECLARE
+    signature text;
+BEGIN
+    FOREACH signature IN ARRAY ARRAY[
+        'read_addresses()', 'add_address(uuid, jsonb, boolean, integer)',
+        'change_address(uuid, bigint, text, jsonb, boolean)',
+        'copy_delivery(text, uuid, bigint, uuid, bigint)',
+        'read_profile()', 'change_profile(bigint, jsonb)', 'remember_email(text)',
+        'request_phone_code(uuid, text, text, bigint, integer, bigint)', 'forget_phone_code(uuid)',
+        'confirm_phone(uuid, text, integer)'
+    ] LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
+    END LOOP;
+END
+$$;
 
 COMMIT;

@@ -23,6 +23,7 @@ export const privateActions: ReadonlySet<string> = new Set([
 export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.basket.own",
   "shopper.address.own",
+  "shopper.profile.own",
 ]);
 
 function validId(id: unknown): boolean {
