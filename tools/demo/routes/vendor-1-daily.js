@@ -33,7 +33,7 @@
   /* ---------- Header and side menu, matched by what they say ---------- */
 
   const chrome =
-    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, aside.sidebar span.logout, .vf-logout";
+    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, aside.sidebar span.logout, .vf-logout, .vf-side .vf-back, .vf-side .vf-row";
   /* The words alone; icons, spaces and the menu's own "unavailable" line may surround them. */
   const words = (...names) =>
     new RegExp(`^[^\\p{L}\\p{N}]*(?:${names.join("|")})[^\\p{L}\\p{N}]*(?:(?:Unavailable in this preview|غير متاحة في هذه المعاينة)\\.?)?$`, "u");
@@ -91,13 +91,13 @@
   side(words("Sign out", "Log out", "تسجيل الخروج"), "W004", { run: (el, demo) => demo.save({ signedIn: true }) });
 
   /* V021 draws its header search, categories and tools as plain text. */
-  add("V021", "header .store .category", "W003");
+  add("V021", "header .store .category", "W003", { widths: [700, 9999] });
   add("V021", "header .store .search", "W031");
-  add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"));
+  add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"), { widths: [700, 9999] });
 
-  /* The logo goes to the home page. */
-  add("*Vendor", ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong",
-    "W001", { when: inPlace, not: covered });
+  /* The site's logo goes to the home page. A logo or face inside a page or a panel belongs to a store, a person or a bank card. */
+  const logos = ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, p.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong";
+  add("*Vendor", `:is(${logos}):not(main *, dialog *)`, "W001", { when: inPlace, not: covered });
 
   /* ---------- V001-V009 new store ---------- */
 
@@ -354,6 +354,62 @@
 
   /* ---------- V030-V032 suppliers, V036 chats ---------- */
 
+  /* V031, V032 and V036 are drawn for the first supplier of V030, and V030 holds one language at a time. So the others are kept
+     here in both, in the order of its cards: name, place, products, rating, orders. */
+  const SUPPLIERS = [
+    null,
+    ["سوق .كوم", "Souq.com", "مصر", "Egypt", 210, 4.5, 789],
+    ["الأسواق الحرة", "Duty free", "الأردن", "Jordan", 210, 4.2, 963],
+    ["موقع نون", "Noon", "الإمارات", "United Arab Emirates", 567, 4.4, 654],
+    ["أمازون", "Amazon", "الإمارات", "United Arab Emirates", 872, 4.9, 456],
+    ["متجر 6th Street", "6th Street", "عمان", "Oman", 50, 4.1, 147],
+    ["هارفي نيكولز", "Harvey Nichols", "الكويت", "Kuwait", 143, 4.6, 321],
+    ["مكتبة جرير", "Jarir Bookstore", "السعودية", "Saudi Arabia", 320, 4.7, 123],
+    ["موقع سنتر بوينت", "Centrepoint", "السعودية", "Saudi Arabia", 430, 4.3, 852],
+  ];
+  /* Before a person sorts the cards. */
+  enter.V030 = () => document.querySelectorAll("main .cards > .card").forEach((card, at) => { card.dataset.demoSupplier = at; });
+  const openSupplier = {
+    run: (el, demo) => {
+      const card = el.closest(".card");
+      demo.save({ supplier: { at: Number(card.dataset.demoSupplier), cover: card.querySelector(".cover")?.dataset.artKey } });
+    },
+  };
+  const third = ".hero[data-demo-supplier='2']";
+  add("V030", ".card[data-demo-supplier='2'] a[href*='v031']", "V031", { ...openSupplier, see: third });
+  add("V030", ".card a[href*='v031']", "V031", openSupplier);
+  /* The button at the top asks no supplier in particular: the design's own one is shown. */
+  add("V030", ".head a[href*='v032']", "V032", { run: (el, demo) => demo.save({ supplier: null }) });
+  enter.V031 = enter.V032 = enter.V036 = (demo) => {
+    const { at, cover } = demo.read().supplier ?? {};
+    if (!SUPPLIERS[at]) return;
+    const [ar, en, placeAr, placeEn, products, rating, orders] = SUPPLIERS[at];
+    const name = demo.t(ar, en);
+    const crumb = document.querySelector("nav.crumbs li:nth-child(3) > *");
+    if (crumb) crumb.textContent = name;
+    /* The chat names the supplier only in its breadcrumb. */
+    const hero = document.querySelector("main .hero");
+    if (!hero) return;
+    hero.dataset.demoSupplier = at;
+    /* The words stand beside a picture that stays. */
+    const write = (selector, text) => { [...hero.querySelector(selector).childNodes].find((node) => node.nodeType === 3 && node.textContent.trim()).textContent = text; };
+    write("#hero-name", name);
+    write(".place", demo.t(placeAr, placeEn));
+    hero.querySelectorAll(".facts bdi").forEach((figure, i) => { figure.textContent = [products, rating, orders][i]; });
+    hero.querySelector(".heart").setAttribute("aria-label", demo.t(`إضافة إلى المفضلة: ${ar}`, `Add to favourites: ${en}`));
+    /* The same photo as on the card. art.js takes the first entry that fits a box. */
+    if (cover) window.SOUQAK_ART.frames[demo.frame].unshift({ on: ".hero > .hero-pic", art: cover, fit: "cover", keep: true });
+    /* The figures below the name of V031 agree with it. */
+    const figures = document.querySelectorAll("main .kpis bdi");
+    if (figures.length) [figures[1].textContent, figures[2].textContent] = [products, orders];
+    const count = document.querySelector("main .tools .count");
+    if (count) count.textContent = demo.t(`${products} منتج`, `${products} products`);
+  };
+  /* For walk.mjs: the chosen supplier stays the same one between the pages' own links. */
+  const sameSupplier = { native: true, setup: [(demo) => demo.save({ supplier: { at: 2 } })], see: third };
+  add("V031", ".hero a[href*='v032']", "V032", sameSupplier);
+  add("V032", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
+  add("V036", "nav.crumbs a[href*='v031']", "V031", sameSupplier);
   add(["V031", "V032"], "a[href*='v036']", "V036");
   add("V032", "button.btn.main", "V036");
   add("V032", "button.btn.grey", undefined, {
@@ -378,6 +434,29 @@
   /* ---------- every Vendor screen: its own language button, honest notes ---------- */
 
   const languageWords = /^(?:AR|EN)\b|^(?:Language:|اللغة:)|^(?:عربي|العربية|English)$|^(?:ع|EN)،/;
+  /* A header without a language button gets one. V033 only names the language; the wallet hides its own on a phone. */
+  const languageButton = (demo) => {
+    const shown = (element) => element.getClientRects().length > 0;
+    for (const name of document.querySelectorAll("header .utility > span")) if (languageWords.test(demo.label(name))) name.hidden = true;
+    const own = [...document.querySelectorAll("a[hreflang], a.language, #language, header button")].some((element) =>
+      shown(element) && (element.matches("a, #language") || languageWords.test(demo.label(element))));
+    const wide = document.querySelector("header .utility");
+    const place = wide && shown(wide) ? wide : document.querySelector("header .masthead .tools, header .masthead");
+    if (own || !place) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = demo.t("EN", "العربية");
+    button.lang = demo.t("en", "ar");
+    button.setAttribute("aria-label", demo.t("EN، English", "العربية"));
+    button.dataset.demoLanguage = "1";
+    Object.assign(button.style, {
+      flex: "none", minWidth: "44px", minHeight: "44px", padding: "0 8px", border: "0", background: "none", color: "inherit", font: "inherit", fontWeight: "500", cursor: "pointer",
+    });
+    place.append(button);
+  };
+  /* The click listener below does the work; this lets walk.mjs test every button of this kind. */
+  add("*Vendor", "header [data-demo-language]", (el, demo) => demo.frame, { native: true, lang: "other", when: visibleInPlace });
+
   /* Some phone pages hide their side menu and give nothing to open it with. This button shows that same menu. */
   const phoneMenu = (demo) => {
     if (!matchMedia("(max-width: 699px)").matches) return;
@@ -443,6 +522,7 @@
       demo.save({ from: demo.frame });
       location.assign(address(demo, demo.frame, demo.lang === "en" ? "ar" : "en"));
     }, true);
+    languageButton(demo);
     phoneMenu(demo);
     for (const note of document.querySelectorAll("header p")) {
       if (/navigation|التنقل/.test(note.textContent)) note.hidden = true;
