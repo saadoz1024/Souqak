@@ -1,7 +1,7 @@
 # Backend piece 5: one order record, place an order, simulated payment
 
-- Status: active, 23 December 2026. **The migration and its functions are proven and can be joined.** The server part follows.
-- Branch: `backend/orders`, with `backend/base` e12303c7 merged. Reports go to the Backend Vice Head (thread named in the brief).
+- Status: active, 23 December 2026. Built. The tables and functions are in `backend/base` since e82499e6. **After that join `product_is_ordered` changed, and the server part and routes are new: join again.**
+- Branch: `backend/orders`, with `backend/base` e82499e6 merged. Reports go to the Backend Vice Head (thread named in the brief).
 - Migration: `db/migrations/2026-12-24-orders.sql`, SHA-256 with LF line ends `fe76f00ba8119a06b945ce6e6cccac1803f913413317ad3567c7a6824b0d91a9`.
 
 ## What pieces 11, 15, 16 and 17 may use
@@ -26,7 +26,7 @@ Amounts are whole halalas (`items_minor`, `savings_minor`, `discount_minor`, `sh
 | `order_part_may_move(was text, becomes text)` | boolean | 11 and 15 may replace the body |
 | `delivery_quote(store text, service text, address jsonb)` | one row `price_minor bigint, expected_on date`, or no row: not deliverable, and then nobody can order | 11 replaces the body. `address` is `ship_to`, or NULL before one is chosen |
 | `order_store_name(store text)` | one row `name_ar, name_en` | 19b replaces the body |
-| `product_is_ordered(product_id text)` | boolean | piece 4 |
+| `product_is_ordered(product_id text)` | boolean: an order that waits for its payment or is paid. An attempt that ended unpaid does not count | piece 4 |
 
 **States of a part:** `unpaid` → `new` → `accepted` → `shipped` → `completed`. `new` and `accepted` may also become `cancelled`.
 Every other step raises SQLSTATE 23514. `unpaid` becomes `new` only through the payment. Read the parts with `status <> 'unpaid'` and you never count a sale nobody paid.
@@ -66,11 +66,26 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 | Seven rules broken on purpose in copies | All seven noticed: owner of an order, owner of an attempt, unpaid part hidden, coupon given back, store permission, missing charge, phone hidden from a store |
 | Lists with 20,000 orders in one store and 200 for one person | 20 to 100 ms on this busy PC. A person with 19,800 orders: over a second, because their status is worked out for each |
 
-## Next step, in this order
-1. Server part: `createOrderDoor` in `lib/server/orders.ts` out, `lib/server/route.ts` in. `checkout-submission.ts` still checks the old `shipTo` and `addressId`: it must send `address` and `billing`. Until then **no order can be placed through the routes**.
-2. `tests/orders.test.ts` (unit): field errors, each refusal and its HTTP status, 404 without a database, 401, 403 for a wrong origin, 415, `unconfirmed` never looks like success.
-3. The coupon calls together with the real functions of piece 19a (`origin/backend/coupons-reviews`). So far only a stand-in with the agreed answers.
-4. All older embedded suites once, in parts through the queue. Then the last report.
+## The routes, for Frontend
+Under `app/api/shopper`, in the shared form of `lib/server/route.ts`: `{ result }`, or `{ error }` with `fields`, `field`, `revision`, `order` or `review` beside it.
+404 `missing` without a database. A signed-out person gets 401 `signed_out`.
+
+| Route | Sends | Answers |
+|---|---|---|
+| POST `checkout` | `slugs`, `delivery`, `coupon`, `address`, `billing`, `method`, all optional | The review: lines, prices, deliveries, `review` (null: cannot be bought now). 409 `open` with `order`, 409 `empty`, 404 `missing` or 409 `stale` with `field` |
+| POST `orders` | The same, with `delivery`, `address` and `method` required, plus `key` (a new UUID for each attempt) and `review` | The order. 409 `changed` with the new `review`; `open`, `empty`, `conflict`, `stale` |
+| GET `checkout/[key]` | | The order of that attempt. 404: nothing was saved, so the same key may be sent again |
+| POST `orders/[id]/payment` | SIMULATED: `result` is `succeeded`, `failed` or `abandoned` | The order. 409 `conflict` with `order`: it had ended otherwise |
+| GET `orders` | `status`, `page`, `size` (at most 50) in the address | `{ orders, total, page, size }`, newest first, without attempts that ended unpaid |
+| GET `orders/[id]` | | The order |
+
+503 `unconfirmed`: saved or not, nobody knows. Read the attempt or the order again. Never pay twice and never show a success.
+A store reads with `listStoreOrders(member, search)` and `readStoreOrder(member, id)` from `lib/server/orders.ts`. Its route belongs to pieces 11 and 21.
+
+## Next step
+1. Piece 4 changes one condition in `hold_stock` and in `checkout_quote` (`souqak.open_shops`), on `backend/product-editing`. Do not edit those two places here. Take that version.
+2. When piece 19a is joined, `tests/orders.mjs` uses its real coupon functions by itself, and the stand-in in the test can go.
+3. `GET orders` works out the status of each order of the person. With thousands of orders for one person, store it instead.
 
 ## Changed against the design below
 - 23 December: a store never receives the customer's phone, email or picture. A safe default from the Head until Saad decides, in one place: `store_order_view`.
