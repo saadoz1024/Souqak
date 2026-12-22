@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-LiWEle+si20F02JpDpC6vte0u5ebTvKNOjPfK8oR51w='; script-src 'sha256-FL1gLFAxScEuoSsNvY0AslTtEQMkLH5BQ5T1EfNhFlQ='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-aDJmL1XXsI4WKs5jKn6GvewD/69py+4/gvzlBucUgJ8='; script-src 'sha256-FL1gLFAxScEuoSsNvY0AslTtEQMkLH5BQ5T1EfNhFlQ='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الرئيسية</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -599,6 +599,10 @@ dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px
   dialog.drawer { border: 2px solid CanvasText; }
   :focus-visible { outline: 3px solid Highlight !important; outline-offset: 2px !important; }
 }
+
+body { display: flex; flex-direction: column; min-height: 100vh; }
+.vf-header { flex: none; }
+.vf-body { flex: 1 0 auto; }
 
 :root { --menu-h: 965px; }
 .top { display: grid; grid-template-columns: minmax(0, 716fr) minmax(0, 370fr); align-items: start; gap: 20px; }
