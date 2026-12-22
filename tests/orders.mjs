@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import { createShopperOrders } from "../lib/server/checkout-submission.ts";
 import { isCommitUnknown } from "../lib/server/db.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -342,28 +343,36 @@ test("orders", async t => {
 
   await t.test("a coupon is used once by an order, given back when nobody pays, and untouched by a review", async () => {
     await fresh();
-    // Stands in for the coupon piece, with the agreed names and answers. 10 halalas off the first line.
-    await admin(`CREATE TABLE souqak.test_uses (order_id text PRIMARY KEY, code text, lines jsonb)`);
-    await admin(`CREATE FUNCTION souqak.use_coupon(order_id text, code text, lines jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
-      BEGIN
-        IF code <> 'TEN' THEN RETURN '{"outcome":"unknown"}'; END IF;
-        INSERT INTO souqak.test_uses VALUES (order_id, code, lines);
-        RETURN jsonb_build_object('outcome','ok','discountMinor',10,'currency','SAR',
-          'lines',(SELECT jsonb_agg(jsonb_build_object('line',l->>'line','discountMinor',CASE WHEN l->>'line'='1' THEN 10 ELSE 0 END))
-            FROM jsonb_array_elements(lines) l),
-          'coupons','[{"id":"c1","merchantId":"shop-a","code":"TEN","kind":"amount","value":10,"discountMinor":10}]'::jsonb);
-      END $$`);
-    await admin(`CREATE FUNCTION souqak.release_coupon(order_id text) RETURNS void LANGUAGE sql SECURITY DEFINER AS
-      'DELETE FROM souqak.test_uses u WHERE u.order_id = $1'`);
-    const uses = () => admin("SELECT order_id, lines FROM souqak.test_uses");
+    // 10 halalas off in shop A. The coupon piece's own functions, or while they are not joined a stand-in
+    // with the agreed names and answers.
+    const { real } = await one("SELECT to_regprocedure('souqak.use_coupon(text,text,jsonb)') IS NOT NULL AS real");
+    if (real) {
+      await admin(`INSERT INTO souqak.coupons SELECT * FROM jsonb_populate_record(NULL::souqak.coupons, '{"id":"c-ten",
+        "merchant_id":"shop-a","name":"Ten","code":"TEN","kind":"amount","value":10,"currency":"SAR","every_product":true,
+        "starts_on":"2026-01-01","ends_on":"2099-12-31","state":"active","revision":1,"created_at":"2026-01-01"}')`);
+    } else {
+      await admin(`CREATE TABLE souqak.test_uses (order_id text PRIMARY KEY, code text, lines jsonb)`);
+      await admin(`CREATE FUNCTION souqak.use_coupon(order_id text, code text, lines jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER AS $$
+        BEGIN
+          IF code <> 'TEN' THEN RETURN '{"outcome":"unknown"}'; END IF;
+          INSERT INTO souqak.test_uses VALUES (order_id, code, lines);
+          RETURN jsonb_build_object('outcome','ok','discountMinor',10,'currency','SAR',
+            'lines',(SELECT jsonb_agg(jsonb_build_object('line',l->>'line','discountMinor',CASE WHEN l->>'line'='1' THEN 10 ELSE 0 END))
+              FROM jsonb_array_elements(lines) l),
+            'coupons','[{"id":"c1","merchantId":"shop-a","code":"TEN","kind":"amount","value":10,"discountMinor":10}]'::jsonb);
+        END $$`);
+      await admin(`CREATE FUNCTION souqak.release_coupon(order_id text) RETURNS void LANGUAGE sql SECURITY DEFINER AS
+        'DELETE FROM souqak.test_uses u WHERE u.order_id = $1'`);
+    }
+    const uses = async () => (await admin(real ? "SELECT order_id FROM souqak.coupon_uses WHERE released_at IS NULL"
+      : "SELECT order_id FROM souqak.test_uses")).map(use => use.order_id);
     const coupon = { ...choice, coupon: "TEN" };
     const { review: quote } = await review(a, coupon);
     assert.deepEqual([quote.coupon.outcome, quote.discountMinor, quote.totalMinor], ["ok", 10, 1491]);
     assert.deepEqual(await uses(), []);
     for (const result of ["failed", "abandoned"]) {
       const made = await order(a, coupon);
-      assert.deepEqual(await uses(), [{ order_id: made.id, lines: [
-        { line: "1", productId: "shop-a-cup", amountMinor: 202 }, { line: "2", productId: "shop-b-cup", amountMinor: 101 }] }]);
+      assert.deepEqual(await uses(), [made.id]);
       assert.deepEqual([made.couponCode, made.discountMinor, made.stores.map(s => [s.discountMinor, s.totalMinor])],
         ["TEN", 10, [[10, 791], [0, 700]]]);
       await pay(a, made.id, result);
@@ -374,11 +383,11 @@ test("orders", async t => {
     await ask(b, "SELECT souqak.expire_unpaid_orders(20) AS answer");
     assert.deepEqual(await uses(), [], "expired");
     const wrong = { ...choice, coupon: "NONE" };
-    assert.deepEqual([(await review(a, wrong)).review.coupon, (await review(a, wrong)).review.review], [{ outcome: "unknown" }, null]);
+    assert.deepEqual([(await review(a, wrong)).review.coupon.outcome, (await review(a, wrong)).review.review], ["unknown", null]);
     assert.equal((await place(a, randomUUID(), "0".repeat(64), wrong)).outcome, "changed");
     const kept = await order(a, coupon);
     await pay(a, kept.id, "succeeded");
-    assert.deepEqual((await uses()).map(u => u.order_id), [kept.id]);
+    assert.deepEqual(await uses(), [kept.id]);
   });
 
   await t.test("tax is added, and a charge that is missing is never free", async () => {
@@ -415,9 +424,59 @@ test("orders", async t => {
       [["shop-a-cup", 3, false], ["shop-b-cup", null, true]]);
   });
 
+  await t.test("a whole purchase through the routes", async () => {
+    await fresh();
+    const origin = "http://127.0.0.1:3000";
+    const routesOf = person => createShopperOrders(async () =>
+      ({ accountId: person.id, query: (sql, values) => db.query({ personId: person.id }, sql, values) }), origin);
+    const send = async (work, body, search = "") => {
+      const response = await work(new Request(origin + "/api/shopper/orders" + search, { method: body ? "POST" : "GET",
+        headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" }, body: body && JSON.stringify(body) }));
+      return [response.status, await response.json()];
+    };
+    const mine = routesOf(a);
+    const [, { result: quote }] = await send(mine.review, choice);
+    const key = randomUUID();
+    const body = { ...choice, key, review: quote.review };
+    const before = await counts();
+    app.loseNextCommit = true; // Lost by the clean-up before the order, which may fail without harm.
+    const [status, { result: made }] = await send(mine.place, body);
+    assert.deepEqual([status, made.status, made.totalMinor], [200, "awaiting_payment", quote.totalMinor]);
+    assert.deepEqual(await send(mine.place, body), [200, { result: made }]);
+    assert.deepEqual(await send(r => mine.attempt(r, key)), [200, { result: made }]);
+    assert.equal((await counts()).orders - before.orders, 1);
+    const open = await send(mine.review, choice);
+    assert.deepEqual([open[0], open[1].error, open[1].order.id], [409, "open", made.id]);
+    app.loseNextCommit = true;
+    assert.deepEqual(await send(r => mine.pay(r, made.id), { result: "succeeded" }), [503, { error: "unconfirmed" }]);
+    const [, { result: paid }] = await send(r => mine.read(r, made.id));
+    assert.deepEqual([paid.status, paid.payment.status], ["new", "succeeded"]);
+    const [, late] = await send(r => mine.pay(r, made.id), { result: "failed" });
+    assert.deepEqual([late.error, late.order.payment.status], ["conflict", "succeeded"]);
+    assert.deepEqual((await send(mine.list, null, "?status=new&size=1"))[1].result.orders, [paid]);
+    const theirs = routesOf(b);
+    assert.deepEqual([await send(r => theirs.read(r, made.id)), await send(r => theirs.pay(r, made.id), { result: "failed" }),
+      await send(r => theirs.attempt(r, key))], Array(3).fill([404, { error: "missing" }]));
+    assert.deepEqual(await send(mine.review, choice), [409, { error: "empty" }]);
+  });
+
   await t.test("an ordered product counts as ordered", async () => {
     const ordered = async id => (await one("SELECT souqak.product_is_ordered($1) AS yes", [id])).yes;
     assert.equal(await ordered("shop-a-cup"), true);
     assert.equal(await ordered("shop-a-draft"), false);
+    // A product that nobody else ever ordered: it counts from the first moment and no longer once nobody paid.
+    await admin(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar,
+      description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
+      VALUES ('shop-a-new','shop-a','shop-a-new',true,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
+    await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ('shop-a-new','shop-a',7,1)");
+    await put(a, "shop-a-new", 1);
+    const only = { ...choice, slugs: ["shop-a-new"] };
+    const { id } = await order(a, only);
+    assert.equal(await ordered("shop-a-new"), true, "waiting for the payment");
+    await pay(a, id, "abandoned");
+    assert.equal(await ordered("shop-a-new"), false);
+    await admin("UPDATE souqak.products SET published=false WHERE id='shop-a-new'");
+    await admin("DELETE FROM souqak.products WHERE id='shop-a-new'");
+    assert.equal((await read(a, id)).order.stores[0].lines[0].slug, "shop-a-new", "the old attempt can still be read");
   });
 });
