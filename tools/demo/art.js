@@ -46,7 +46,7 @@
     for (const hidden of entry.hide ? element.querySelectorAll(entry.hide) : []) hidden.style.visibility = "hidden";
     /* A box with controls inside keeps its own roles. A picture box gets a name, or is hidden when it only decorates. */
     if (entry.keep || element.closest("button,a[href]")) return;
-    const alt = entry.alt?.[demo.lang];
+    const alt = entry.alt?.[document.documentElement.lang.slice(0, 2) || demo.lang];
     if (alt) {
       element.setAttribute("role", "img");
       element.setAttribute("aria-label", alt);
@@ -77,6 +77,11 @@
       queued = true;
       setTimeout(() => { queued = false; paint(); }, 0);
     }).observe(document.body, { childList: true, subtree: true });
+    /* A page that switches language in place keeps its boxes: paint them again for the new label and reading direction. */
+    new MutationObserver(() => {
+      for (const element of document.querySelectorAll("[data-art-wanted]")) delete element.dataset.artWanted;
+      paint();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang", "dir"] });
   };
   if (document.readyState === "complete") start();
   else addEventListener("load", start, { once: true });
