@@ -22,8 +22,9 @@ opener.addEventListener("click", () => {
 });
 closer.addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
-  opener.focus({ preventScroll: true });
   scrollTo(0, scrolled);
+  // Scrolls only when the button is out of view: the first dialog opens with the page, at its top.
+  opener.focus();
 });
 // Close is the only enabled control, so Tab stays on it instead of leaving the
 // page for the browser toolbar.

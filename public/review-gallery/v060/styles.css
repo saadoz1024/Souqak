@@ -1205,8 +1205,8 @@ body {
   }
 }
 
-/* The narrowest phones: the copy button goes under the link, so the whole link is shown. */
-@media (max-width: 359px) {
+/* Narrow phones: the copy button goes under the link, so the whole link is shown. */
+@media (max-width: 399px) {
   .sh-field.sh-url {
     flex-wrap: wrap;
     justify-content: flex-end;
