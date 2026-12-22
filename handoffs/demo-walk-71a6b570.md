@@ -41,4 +41,17 @@ The fix works for opening the page. Not tested here: deleting or adding a card.
 
 ## Commit 0d481782: the 10-minute path
 
-Not run on the Mac yet: the steps are not in the repository.
+Steps 0 to 25 of Functional Testing's list, checked as 37 parts. Built without pictures, real mouse clicks, a fresh tab for each section.
+
+| | English 1440 | Arabic 1440 | English 390 | Arabic 390 |
+|---|---|---|---|---|
+| Parts right | 37 of 37 | 37 of 37 | 37 of 37 | 37 of 37 |
+| Page errors | 0 | 0 | 0 | 0 |
+
+- Shopper: search, product, basket, delivery, payment, receipt.
+- Vendor: order confirmed, product added and published.
+- Supplier: quote sent and found in the list.
+- Factory: an order opened.
+- Investor: comparison opened.
+
+Earlier tries stopped where the test script expected other words or controls. The script was corrected, and this is the full run after that. Not tested: a real phone, other browsers, how the real pictures look.
