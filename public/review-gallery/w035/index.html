@@ -9,7 +9,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-nAmhdPoRezh5q3kWMlzl7mPlwlXXRmyY4NNaLgPZIcM='; script-src 'sha256-laO6V60JXlOMW8ypz0skCyyYO7zaPMSx4sW/WNdKhF0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-1+xqBFwLWNPXwSneqCgiPMenqnQz1VkhN+P3VBPSt0o='; script-src 'sha256-qa7mhi06Xi4vt25Mkzp8usVNNSqzsA0V5g7JH+tE+C0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>مواقع المتجر</title>
@@ -273,7 +273,7 @@ html:has(dialog[open]) { overflow: hidden; }
 .i { inline-size: 20px; block-size: 20px; }
 bdi { direction: ltr; }
 
-.shop { block-size: 864px; overflow: hidden; font-size: 16px; line-height: 24px; color: #1f242e; }
+.shop { overflow: hidden; font-size: 16px; line-height: 24px; color: #1f242e; }
 .shop button, dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; cursor: default; }
 .shop button:not(:disabled), dialog button:not(:disabled) { cursor: pointer; }
 .intro { block-size: 664px; box-shadow: 0 3px 8px #0000000d; }
@@ -294,7 +294,7 @@ bdi { direction: ltr; }
 .shop .act { flex-direction: row-reverse; min-block-size: 40px; padding-inline: 20px; border-radius: 12px; background: var(--button-soft); color: var(--button-soft-text); font-size: 14px; line-height: 16px; font-weight: 500; }
 .shop .act.square { inline-size: 40px; padding: 0; color: #1f242e; }
 .shop .act.follow { background: var(--button-follow); color: var(--button-follow-text); }
-.arrivals { margin-block-start: 8px; block-size: 192px; padding-block-start: 48px; overflow: hidden; box-shadow: 0 3px 8px #0000000d; }
+.arrivals { margin-block-start: 8px; padding-block: 48px; overflow: hidden; box-shadow: 0 3px 8px #0000000d; }
 .arrivals-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-inline: 48px; }
 .arrivals h2 { font-size: 28px; line-height: 32px; font-weight: 600; color: #0c0a20; }
 .arrows { display: flex; gap: 12px; }
@@ -366,9 +366,17 @@ dialog .close { position: relative; flex: none; inline-size: 32px; block-size: 3
   #directions-reason { position: relative; margin: -21px auto 3px; padding: 0 6px; outline: 0; background: none; color: #0c0a20; }
 }
 
+/* The page keeps its width when the scroll bar comes and goes with the drawer. */
+@media (min-width: 1101px) {
+  html { overflow: auto; }
+  body { overflow-x: clip; }
+  .frame, .preview-note { margin-right: calc(100% - 100vw); }
+  /* The original's picture ends here behind the drawer. Once the drawer is closed the page keeps its full height. */
+  .shop.first-view:has(~ dialog[open]) { block-size: 864px; }
+  .shop.first-view:has(~ dialog[open]) .arrivals { block-size: 192px; }
+}
 @media (max-width: 1100px) {
-  .shop { block-size: auto; }
-  .intro, .arrivals { block-size: auto; }
+  .intro { block-size: auto; }
   .arrivals { padding-block-end: 24px; }
   .store-row { flex-wrap: wrap; padding-inline: 24px; padding-block-end: 24px; }
   .banner-text { padding-inline: 24px; }
@@ -456,7 +464,7 @@ dialog .close { position: relative; flex: none; inline-size: 32px; block-size: 3
 <!-- shared:header end -->
 <div class="stage">
 <svg class="sprite" width="0" height="0" aria-hidden="true"><symbol id="i-cross" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 11v9h16v-9M3 9l2-5h14l2 5M3 9c0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0M9.500 20v-5h5v5"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 16.500l9 5 9-5"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 5a7 7 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol><symbol id="i-loupe" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M11 4a7 7 0 1 0 .01 0M16 16l4 4"/></symbol><symbol id="i-address" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a4 4 0 1 0 .01 0M12 11v6M7 15c-6 2-3 6 5 6s11-4 5-6"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 3h4l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z"/></symbol><symbol id="i-way" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 2a5 5 0 1 0 .01 0M12 12v8M9 22h.01M15 22h.01M12 6.500v1"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4M8.500 7 12 3.500 15.500 7M7 11H5v9h14v-9h-2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 4c-5 0-9 3-9 7.500 0 2 1 4 2.500 5L4 21l5-2.500c1 .3 2 .5 3 .5 5 0 9-3 9-7.500S17 4 12 4z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 20C6 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-sale" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 .01 0M9 15l6-6M9 9h.01M15 15h.01"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.800-4.600 6.600-.9z"/></symbol><symbol id="i-verified" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1 3 2.500 4 .5.5 4L22 12l-2.500 4-.5 4-4 .5-3 2.500-3-2.500-4-.5-.5-4L2 12l2.500-4L5 4l4-.5z"/><path fill="none" stroke="#fff" stroke-width="2.500" d="m7.500 12 3 3 6-6"/></symbol></svg>
-<main class="shop">
+<main class="shop first-view">
   <div class="intro">
     <div class="banner">
       <div class="banner-text">
@@ -613,9 +621,9 @@ placeSearch();
 translate({
   sloganName: 'The future, now faster.', slogan: 'The future, now faster.', blurb: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
   banner: 'Product photo', logoMark: 'Store logo', storeName: 'Official Apple store', products: 'products', rating: 'rating',
-  follow: 'Follow', chat: 'Chat with the store', offline: 'Offline store', share: 'Share', arrivals: 'New arrivals',
+  follow: 'Follow', chat: 'Chat with the store', offline: 'Store branches', share: 'Share', arrivals: 'New arrivals',
   previous: 'Previous', next: 'Next', like: 'Add to favourites', sale25: '25% off', sale40: '40% off', sale50: '50% off',
-  title: 'Offline store', close: 'Close', layers: 'Map layers', centre: 'Centre the map', find: 'Search for an Apple store',
+  title: 'Store branches', close: 'Close', layers: 'Map layers', centre: 'Centre the map', find: 'Search for an Apple store',
   branch: 'Apple Store – Georgetown', hours: 'Open from 10:00 a.m. to 8:00 p.m.', open: 'Open today',
   address: '0000 Sample Avenue NW, Example City, EX 00000', directions: 'Get directions',
   reason: 'Directions and map tools are unavailable in this preview.',
@@ -641,6 +649,7 @@ opener.addEventListener('click', openLocations);
 close.addEventListener('click', () => dialog.close());
 // On a narrow screen the button may be further down: bring it into view with the focus.
 dialog.addEventListener('close', () => opener.focus({ preventScroll: !narrowHeader.matches }));
+dialog.addEventListener('close', () => document.querySelector('.shop').classList.remove('first-view'));
 dialog.addEventListener('click', (event) => {
   if (event.target === dialog) {
     const box = dialog.getBoundingClientRect();
