@@ -126,7 +126,8 @@ More from the reports of this night:
 
 ## Blockers before main
 
-1. **Wholesale products in the public shop.** No supplier publishing may be switched on before this is solved (Head, 23 December). **Decided by me: the store gets a kind, and one shared condition "sells to the public" is used by every public reader.** Piece 4 builds it, with its change in piece 14's `create_business`; piece 7 adds the condition to pictures. `public_catalog` alone is not enough: `hold_stock`, `checkout_quote`, `place_order` and the public pictures read the tables directly. Before joining, read each of these places and the database test for guest and shopper.
+1. **Join piece 4's supplier publishing only together with piece 7's next commit (supplier pictures).** Until then a published supplier picture would be public.
+   **Wholesale products in the public shop.** No supplier publishing may be switched on before this is solved (Head, 23 December). **Decided by me: the store gets a kind, and one shared condition "sells to the public" is used by every public reader.** Piece 4 builds it, with its change in piece 14's `create_business`; piece 7 adds the condition to pictures. `public_catalog` alone is not enough: `hold_stock`, `checkout_quote`, `place_order` and the public pictures read the tables directly. Before joining, read each of these places and the database test for guest and shopper.
 2. Solved in `2bc8e5e1`: a file could change after its record was sent. Piece 7's tests fail when the correction is taken out. Two people at the same moment are still not tested on a real server.
 3. The findings on sign-in, address book and applications, see "What the readers found".
 4. Saad's own yes that every confirmed account may buy and manage its own records.
@@ -148,6 +149,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
+0. **In progress since 02:16:** `e8e8509b` in the backend-base worktree joins piece 7 `509e4538` (F3, F7 to F11; read, no objection). `check.sh` running, logs in `D:/Souqak-Setup/backend/join-logs`. Not pushed. When all eight parts pass and the scan is clean: push, tell piece 7.
 1. Next join: the basket of piece 1, what 2 reports, F3 and F7 to F11 of piece 7 (written, not run, the same migration), and the wholesale solution of piece 4. Start nobody else.
 2. The next place after the release follows the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
