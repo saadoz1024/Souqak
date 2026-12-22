@@ -76,7 +76,9 @@ test("local catalog GET and SSR share only guest SQL results", async () => {
     "27cf1b4edb85de825acb71a035b15791f800ad5c5773c4d5bc365232b1352da8");
   const migration = await checked("../db/migrations/2026-12-12-merchant-boundaries.sql",
     "58a38fd288deddf222e0de2f596a0124ee7b6531efe117827a6f347a95fdef42");
-  const bin = resolve("../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  // installLocalCatalog refuses a process that already has settings of ours.
+  for (const key of Object.keys(process.env)) if (key.startsWith("SOUQAK_")) delete process.env[key];
   assert.ok(!Object.keys(process.env).some(key => key.startsWith("PG")), "Use a clean environment");
   const host = await mkdtemp(resolve("../db-"));
   assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);

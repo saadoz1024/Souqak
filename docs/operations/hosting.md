@@ -10,8 +10,9 @@ account, service, timer, access, billing or spend is authorized.
 
 ## Repeat the offline drill
 
-From the checkout root on an isolated Apple Silicon Mac with Node 24, pg
-8.16.3, /usr/bin/tar and the existing embedded PostgreSQL 17.12 binaries, run
+From the checkout root on an isolated Apple Silicon Mac with Node 24, the
+project's pg from npm ci, /usr/bin/tar and the existing embedded PostgreSQL
+17.12 binaries, run
 
 ```sh
 node --check tests/recovery-rehearsal.mjs

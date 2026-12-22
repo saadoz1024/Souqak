@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { lstat, mkdtemp, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, open, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createConnection, createServer, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, isAbsolute, join, relative, sep } from "node:path";
+import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { checkPilotPins } from "./fixtures/pilot-migrations.mjs";
 
 export const loopback = "127.0.0.1";
 const database = "souqak_merchant_pilot";
@@ -238,12 +240,14 @@ export async function openCheckoutDatabase(t) {
   const setup = pool(adminUser, adminPassword, database, 1);
   const observer = pool(adminUser, adminPassword, database, 1, "-c default_transaction_read_only=on");
   const pins = JSON.parse(await readFile(new URL("../db/pilot/migrations.json", import.meta.url), "utf8"));
-  assert.equal(pins.length, 19);
+  checkPilotPins(pins);
+  const files = (await readdir(new URL("../db/migrations/", import.meta.url))).filter(name => name.endsWith(".sql"));
+  assert.deepEqual(pins.filter(([, , kind]) => kind === undefined).map(([name]) => name), files.sort());
   const { rows: history } = await observer.query(
     "SELECT position, filename, sha256 FROM pilot_bootstrap.history ORDER BY position");
   assert.deepEqual(history, pins.map(([filename, sha256], index) => ({ position: index + 1, filename, sha256 })));
   await setup.query("GRANT CONNECT ON DATABASE souqak_merchant_pilot TO sq_shopper");
-  t.diagnostic("PostgreSQL 17.12 and pg 8.23.1, all 19 applied migration pins verified");
+  t.diagnostic(`PostgreSQL 17.12 and pg 8.23.1, all ${pins.length} applied migration pins verified`);
 
   async function createShopper(login, accountId) {
     assert.match(login, /^sq_checkout_shopper_[ab](?:_expiry)?$/);
@@ -255,3 +259,7 @@ export async function openCheckoutDatabase(t) {
 
   return { setup, observer, createShopper };
 }
+
+// Run directly, this file proves that the database for local-cart-browser.mjs still opens.
+if (import.meta.main) test("the checkout database opens with every migration", { timeout: 240_000 },
+  t => openCheckoutDatabase(t));

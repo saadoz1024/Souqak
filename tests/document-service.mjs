@@ -266,7 +266,7 @@ async function populate(db, f) {
 }
 
 test("J1/J2 and K3 on private PostgreSQL, including offline and restart", async () => {
-  const bin = resolve("../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("../pg-"));
   const f = setup(host);
   try {
