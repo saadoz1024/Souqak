@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-leu4j6SlIyy4QqgvRrs9F/drhun4BuM+W2uX00/knNE='; script-src 'sha256-53QNQ21MGBmFV6vFOUr9+FmBtLetisqWlaEWTaYUq4Y='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-fYyPC4pmh1RL4ZopZ/jE82Wd60PaYZH5BCTVhwN4jBA='; script-src 'sha256-hLkdFBZ+eM8zgTZl9Nx9hH8DHWJC8c9xJ5fO/LqOQ2c='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>سوقك | قائمة الحساب</title>
 <style>
 /* shared:base start */
@@ -393,7 +393,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 }
 /* shared:home end */
 
-/* The account menu. */
+/* The account menu. It takes the keyboard focus when the page opens; as a container it needs no ring. */
+#account-panel:focus { outline: 0; }
 #account-panel { position: absolute; z-index: 2; inset-inline-end: 0; top: 62px; width: 280px; }
 .pointer { position: absolute; bottom: 100%; inset-inline-end: 17.4px; width: 14px; height: 12px; fill: var(--line); }
 .card {
@@ -552,7 +553,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 <footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
 <!-- shared:base end -->
 <template id="account-template">
-  <section id="account-panel" aria-labelledby="account-name" hidden>
+  <section id="account-panel" tabindex="-1" aria-labelledby="account-name" hidden>
     <svg class="pointer" viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z"/></svg>
     <div class="card">
       <div class="identity">
@@ -686,6 +687,10 @@ document.addEventListener('keydown', (event) => {
     trigger.focus();
   }
 });
+
+/* The address of this screen shows the menu open, with the keyboard at its start. */
+displayMenu(true);
+panel.focus({ preventScroll: true });
 </script>
 </body>
 </html>
