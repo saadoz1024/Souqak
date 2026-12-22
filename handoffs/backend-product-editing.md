@@ -69,6 +69,16 @@ Start value: off, published at once as today. Test both ways. This is the Vice H
 - Switching it on does not hide what is already published.
 - Staff names: `staff.listing.review` (see waiting products, decide) and `staff.listing.manage` (the switch). Functions: `souqak.waiting_listings(after_id, most)`, `souqak.decide_listing(product_id, revision, approve, reason)`, `souqak.set_listing_review(is_on)`. This piece owns the tables and functions, piece 14 owns the staff routes on top.
 - One migration of its own is fine: `2026-12-24-listing-review.sql`.
+- This piece adds both staff names to `souqak.permissions` and to `staffActions`. `tests/permissions.mjs` compares the two.
+- The switch leaves a history line too. Whoever may turn it off can publish for their own store without a second person.
+
+Piece 14 asked for the following on 23 December, and it fits. Tell piece 14 only if a name or an answer becomes different.
+- `decide_listing` answers `ok`, `denied`, `missing`, `own`, `stale` (with `revision`) or `closed` (it no longer waits for a decision). `own` means the person has an active membership in the product's store: nobody decides on a product of a store they belong to, and nothing changes.
+- `waiting_listings` gives for each product `id`, `revision`, `storeId`, `nameAr`, `nameEn`, `sentAt` and `own` (true or false, by the same test). `souqak.products` does not know when a product was sent, so that time needs a place.
+- The same decision by the same person on the same revision answers `ok` again and leaves one history line. A decision raises the revision, so look for the repeat before answering `stale`.
+- A refusal without a reason is refused by a CHECK in the database too, not only on the server.
+- Lock the person's row in `souqak.staff` with `FOR SHARE`, and only then ask `staff_allowed`. A withdrawal updates the same row, so it waits. The row lock does this, not the table lock that `change_staff` takes: `SHARE ROW EXCLUSIVE` does not wait for `FOR SHARE`.
+- The pattern, with the order of the checks, is `service_private.staff_may` and `service_private.decide_application` in `2026-12-24-applications.sql` on `backend/applications-staff`.
 
 ## Permissions of this piece
 | Permission | Allows |
