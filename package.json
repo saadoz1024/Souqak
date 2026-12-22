@@ -11,6 +11,7 @@
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
+    "test:db": "node tools/test-db.mjs",
     "test:browser": "playwright test"
   },
   "dependencies": {
