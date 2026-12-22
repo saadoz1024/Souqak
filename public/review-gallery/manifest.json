@@ -1579,7 +1579,7 @@
       "area": "Vendor",
       "title": "Store dashboard, large order cards",
       "titleAr": "لوحة تحكم المتجر، بطاقات طلبات كبيرة",
-      "pr": 0,
+      "pr": 167,
       "commit": "a8c41786c591a5a2e26e7556956234c540f7d148",
       "pages": [
         {
@@ -2746,7 +2746,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "a7f5e044cd368c53d2c7e0a4bb91175452095cdeb6926158fbba16585d7c80b9",
+    "en.html": "1733a13af5a9d481ed2269d380abae6f118a775f7b11c7d5211fb5cd1b619117",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2763,7 +2763,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "47ffb3cb9617f628820a6cedab0b24a85fb778d6bd464e5d700b77a639271893",
+    "index.html": "5b771955da3877b9d98f8947ca6694a7aecb26b81d619113800da0571fb057ae",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
