@@ -7,13 +7,13 @@
   const setText = (selector, text) => { const element = $(selector); if (element) element.textContent = text; };
 
   /* Frames that carry the website header. */
-  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W024", "W025", "W027", "W029", "W030", "W031", "W032", "W033", "W034", "W038", "W051"];
+  const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W028", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W038", "W051"];
   /* Some frames open with a box or panel over the header; it works once the person has closed it. */
   const uncover = () => {
     for (const box of document.querySelectorAll("dialog[open]")) box.close();
     if (document.querySelector("#language-panel:not([hidden]), #account-panel:not([hidden]), #cart-panel:not([hidden]), #notice-panel:not([hidden])")) document.body.click();
   };
-  const PRODUCT = ["W022", "W024", "W025", "W027", "W029", "W030"];
+  const PRODUCT = ["W022", "W023", "W024", "W025", "W026", "W027", "W029", "W030"];
   const SEARCH = ["W005", "W006", "W007"];
   const except = (list, ...out) => list.filter((frame) => !out.includes(frame));
 
@@ -126,7 +126,11 @@
     const basket = items().map((item) => ({ ...item }));
     const found = basket.find((item) => item.id === id);
     if (found) found.qty += qty;
-    else basket.push({ id, qty });
+    else {
+      /* The shape the basket and checkout pages read: the name in both languages and the price in US dollars. */
+      const product = make(id);
+      basket.push({ id, qty, name: { ar: product.name[0], en: product.name[1] }, price: product.usd ? product.price : Math.round((product.price / 3.75) * 100) / 100 });
+    }
     demo.save({ basket });
     paint();
   };
@@ -175,6 +179,8 @@
   const linkCards = (root = document) => {
     const wished = new Set(demo.read().wish || []);
     for (const card of all(".card", root)) {
+      /* Other boxes of the pages are called cards too; only a product card has these buttons. */
+      if (!card.querySelector(".add, .like, .fav")) continue;
       const heading = card.querySelector("h3");
       card.dataset.product = identify(card);
       const heart = card.querySelector(".like, .fav");
@@ -465,12 +471,14 @@
     setText("#fixture-note", t("بيانات منتج تجريبية", "Sample product data"));
   };
   const comparison = () => {
-    const body = $("#specifications");
-    if (!body || body.tagName !== "TBODY") return;
+    const table = $("table.compare");
     const chosen = current();
+    /* The MacBook comparison stays as it is drawn. */
+    if (!table || chosen.id === "macbook") return;
     const others = Object.keys(ITEMS).filter((id) => id !== chosen.id && make(id).store === chosen.store);
     const three = [chosen, ...[...others, ...Object.keys(ITEMS)].filter((id) => id !== chosen.id).slice(0, 2).map(make)];
-    all("#products .product-name bdi").forEach((name, index) => { name.textContent = pick(three[index].name); });
+    all("thead .names th bdi", table).forEach((name, index) => { name.textContent = pick(three[index].name); });
+    const body = table.tBodies[0];
     body.replaceChildren();
     for (const [label, value] of [
       [t("السعر", "Price"), (product) => priceText(product)],
@@ -479,40 +487,55 @@
       [t("المتجر", "Store"), (product) => pick(STORES[product.store])],
     ]) {
       const row = body.insertRow();
-      node("th", label, row).scope = "row";
-      for (const product of three) node("bdi", value(product), row.insertCell());
+      row.setAttribute("role", "row");
+      const head = node("th", "", row);
+      head.scope = "row";
+      head.setAttribute("role", "rowheader");
+      node("bdi", label, head);
+      for (const product of three) {
+        const cell = row.insertCell();
+        cell.setAttribute("role", "cell");
+        cell.dataset.name = cell.dataset.enName = pick(product.name);
+        node("bdi", value(product), cell);
+      }
     }
-    setText("#notice", t("بيانات تجريبية للمعاينة.", "Sample preview data."));
-    hide("#sections + .notice");
   };
+  /* W028: the box "added to your basket", over the product page. */
   const feedback = () => {
+    hide("#buy-reason, #added-reason, #gallery-reason");
+    free("main .add-cart, main .buy-now, #added .go");
     const product = current();
-    setText("#product", pick(product.name));
-    setText("#summary-product", pick(product.name));
-    for (const price of all(".price bdi")) price.textContent = priceText(product);
-    setText(".detail-line", t("متوفر", "In stock"));
-    const qty = items().find((item) => item.id === product.id)?.qty || 1;
-    setText(".summary .price span", t(`· الكمية ${qty}`, `· Quantity ${qty}`));
-    hide(".details > p:last-child, #preview-note, #preview");
+    for (const around of all("main, #added .item")) around.dataset.product = product.id;
+    if (product.id === "macbook") return;
+    const name = pick(product.name);
+    setText("main .details .name", name);
+    setText("main .details .price strong", priceText(product));
+    setText("main .details .price s", product.was ? priceText(product, product.was) : "");
+    hide("main .details .options, main .details .options + .label, main .media .discount");
+    all("main .details .label").slice(0, 2).forEach((label) => { label.hidden = true; });
+    setText("#added .item-name", name);
+    setText("#added .item-price", priceText(product));
   };
   const branches = () => {
-    const search = $('.map-tools input');
-    const [centre, layers] = all(".map-tools button");
-    free(".map-tools > *, .directions");
-    centre?.addEventListener("click", () => say(t("الخريطة التجريبية في المنتصف.", "The sample map is centred.")));
-    layers?.addEventListener("click", () => {
-      const on = layers.getAttribute("aria-pressed") !== "true";
-      layers.setAttribute("aria-pressed", String(on));
-      say(on ? t("طبقة تجريبية مفعّلة.", "Sample layer on.") : t("الطبقة التجريبية متوقفة.", "Sample layer off."));
-    });
+    free(".map-tools button, .finder input, .directions");
+    hide("#acts-reason, #arrivals-reason");
+    for (const control of all(".map-tools button")) {
+      control.addEventListener("click", () => {
+        if (/layers|طبقات/i.test(demo.label(control))) {
+          const on = control.getAttribute("aria-pressed") !== "true";
+          control.setAttribute("aria-pressed", String(on));
+          say(on ? t("طبقة تجريبية مفعّلة.", "Sample layer on.") : t("الطبقة التجريبية متوقفة.", "Sample layer off."));
+        } else say(t("الخريطة التجريبية في المنتصف.", "The sample map is centred."));
+      });
+    }
+    const search = $(".finder input");
     search?.addEventListener("input", () => {
-      const words = search.value.trim();
-      const card = $(".address-card.current");
-      card.hidden = !!words && !card.textContent.toLowerCase().includes(words.toLowerCase());
+      const words = search.value.trim().toLowerCase();
+      const card = $("#branch").closest("article");
+      card.hidden = !!words && !card.textContent.toLowerCase().includes(words);
       if (card.hidden) say(t("لا يوجد فرع تجريبي بهذا الاسم.", "No sample branch by that name."));
     });
     $(".directions")?.addEventListener("click", () => say(t("اتجاهات تجريبية: لم تُفتح خريطة حقيقية.", "Sample directions: no real map was opened.")));
-    setText("#unavailable", t("الخريطة والعناوين تجريبية.", "The map and addresses are samples."));
   };
 
   /* ---------- Results (W031) and store collection (W034) ---------- */
@@ -770,161 +793,17 @@
     draw();
   };
 
-  /* ---------- Basket, checkout and receipt (their rules belong to the account slice) ---------- */
-  const basketLines = () => items().map((item) => ({ ...make(item.id), qty: item.qty || 1 }));
-  const sums = (list) => {
-    const price = list.reduce((sum, line) => sum + riyals(line, line.price) * line.qty, 0);
-    const full = list.reduce((sum, line) => sum + riyals(line, line.was || line.price) * line.qty, 0);
-    return { price, full, saving: price - full, count: list.reduce((sum, line) => sum + line.qty, 0) };
-  };
-  const unit = (line, amount) => sar(riyals(line, amount)) + (line.usd ? ` (${priceText(line, amount)})` : "");
-  const basketPage = () => {
-    const list = basketLines();
-    const seller = $("#basket .seller");
-    /* A basket the person emptied, for example by paying, does not show the drawn sample items again. */
-    if (!list.length && Array.isArray(demo.read().basket)) return location.replace(demo.address("W037"));
-    if (!list.length || !seller) return;
-    const row = seller.querySelector(".product");
-    const holder = seller.parentElement;
-    const groups = new Map();
-    for (const line of list) groups.set(line.store, [...(groups.get(line.store) || []), line]);
-    holder.replaceChildren(...[...groups].map(([store, members]) => {
-      const section = seller.cloneNode(true);
-      const title = section.querySelector("h2");
-      title.replaceChildren(title.children[0], title.children[1], document.createTextNode(pick(STORES[store])));
-      section.querySelector("ul").replaceChildren(...members.map((line) => {
-        const item = row.cloneNode(true);
-        item.dataset.product = line.id;
-        item.querySelector("h3").textContent = pick(line.name);
-        item.querySelector(".options")?.remove();
-        item.querySelector(".prices strong").textContent = unit(line, line.price);
-        item.querySelector(".prices s").textContent = line.was ? unit(line, line.was) : "";
-        item.querySelector(".quantity bdi").textContent = String(line.qty);
-        return item;
-      }));
-      return section;
-    }));
-    const total = sums(list);
-    setText("#basket-title", t(`السلة (${total.count} عناصر محددة)`, `Basket (${total.count} items selected)`));
-    const rows = all(".totals dl div");
-    rows[0].querySelector("dt").textContent = t(`المجموع الفرعي (${total.count} عناصر)`, `Subtotal (${total.count} items)`);
-    [total.full, total.saving, null, null, total.price].forEach((value, i) => { if (value !== null) rows[i].querySelector("dd").textContent = sar(value); });
-  };
-  const removalPage = () => {
-    const first = $("#line");
-    if (!first || !items().length) return;
-    const list = basketLines();
-    const holder = first.parentElement;
-    const other = holder.children[1].cloneNode(true);
-    other.querySelector(".action-note")?.remove();
-    all(".stores > section").slice(1).forEach((section) => section.remove());
-    all(".action-note", holder.parentElement).forEach((note) => note.remove());
-    const fill = (item, line) => {
-      item.dataset.product = line.id;
-      item.querySelector("h3").textContent = pick(line.name);
-      item.querySelector(".options")?.remove();
-      item.querySelector(".prices strong").textContent = unit(line, line.price);
-      item.querySelector(".prices s").textContent = line.was ? unit(line, line.was) : "";
-      item.querySelector(".qty").lastChild.textContent = ` ${line.qty}`;
-      return item;
-    };
-    fill(first, list[0]);
-    holder.replaceChildren(first, ...list.slice(1).map((line, i) => {
-      const item = fill(other.cloneNode(true), line);
-      item.querySelector("h3").id = `demo-line-${i}`;
-      item.querySelector("input").setAttribute("aria-labelledby", `demo-line-${i}`);
-      return item;
-    }));
-    setText("#s1", t("سلة تجريبية", "Sample basket"));
-    setText("#remove .chosen .spoken span", pick(list[0].name));
-    setText('#remove .chosen [aria-hidden="true"] span', pick(list[0].name));
-    setText("#remove .chosen strong span", unit(list[0], list[0].price));
-    const totals = () => {
-      const now = sums(basketLines());
-      setText("#bag-title", t(`عرباتك (${now.count} عناصر)`, `Your basket (${now.count} items)`));
-      setText('[data-copy="subtotal"]', t(`المجموع الفرعي (${now.count} عناصر)`, `Subtotal (${now.count} items)`));
-      setText('[data-copy="subtotalValue"]', sar(now.full));
-      setText('[data-copy="savingValue"]', sar(now.saving));
-      setText('[data-copy="shippingValue"]', t("مجاني", "Free"));
-      setText('[data-copy="totalValue"]', sar(now.price));
-      const stale = $("#stale");
-      if (stale) stale.style.display = "none";
-    };
-    totals();
-    new MutationObserver(() => {
-      const shown = all("li.product", holder).filter((item) => !item.hidden);
-      const basket = items();
-      if (shown.length !== basket.length) return;
-      const next = basket.map((item, i) => ({ ...item, qty: Number(shown[i].querySelector(".qty").lastChild.textContent) || 1 }));
-      if (next.every((item, i) => item.qty === basket[i].qty)) return;
-      demo.save({ basket: next });
-      totals();
-    }).observe(holder, { subtree: true, childList: true, characterData: true });
-    let removed;
-    $("#confirm")?.addEventListener("click", () => { removed = items()[0]; setTimeout(totals, 50); });
-    holder.addEventListener("click", (event) => {
-      if (!event.target.closest(".undo") || !removed) return;
-      demo.save({ basket: [removed, ...items()] });
-      removed = undefined;
-      totals();
-    });
-  };
-  const checkoutSummary = () => {
-    const amounts = all("aside.summary-shell dd [data-money]");
-    if (!items().length || !amounts.length) return;
-    const total = sums(basketLines());
-    setText('[data-copy="subtotal"]', t(`المجموع الفرعي (${total.count} عناصر)`, `Subtotal (${total.count} items)`));
-    amounts[0].textContent = sar(total.full);
-    amounts[1].textContent = sar(total.saving);
-    const update = () => {
-      const fee = { "same-day": 12.99, express: 5.99, standard: 0 }[$("input[name=method]:checked")?.value] || 0;
-      setText("#fee", sar(fee));
-      setText("#total", sar(total.price + fee));
-    };
-    for (const radio of all("input[name=method]")) radio.addEventListener("change", update);
-    all("[data-money]", $(".options")).forEach((price) => { price.textContent = sar(Number(price.dataset.money)); });
-    update();
-  };
-  const paymentSummary = () => {
-    const amounts = all(".summary-shell dd.money");
-    if (!amounts.length || !items().length) return;
-    const list = basketLines();
-    const total = sums(list);
-    all(".summary-shell dt")[0].textContent = t(`المجموع الفرعي (${total.count} عناصر)`, `Subtotal (${total.count} items)`);
-    const filled = $("#promo-filled");
-    const update = () => {
-      const pay = filled.hidden ? total.price : total.price * 0.9;
-      amounts[0].textContent = sar(total.full);
-      amounts[1].textContent = sar(pay - total.full);
-      amounts[2].textContent = sar(pay);
-      demo.save({ order: { id: list[0].id, more: total.count - 1, total: pay } });
-    };
-    new MutationObserver(update).observe(filled, { attributes: true, attributeFilter: ["hidden"] });
-    update();
-  };
-  const receiptPage = () => {
-    const order = demo.read().order;
-    if (!order || !$("#receipt")) return;
-    const amounts = all(".backdrop .summary bdi");
-    [order.total, 0, order.total].forEach((value, i) => { if (amounts[i]) amounts[i].textContent = sar(value); });
-    const name = pick(make(order.id).name);
-    setText(".receipt .product h2", order.more ? t(`${name} و${order.more} أخرى`, `${name} and ${order.more} more`) : name);
-    setText(".receipt .product p bdi:only-child", sar(order.total));
-  };
-
   /* What each page shows, filled in before the page's own demo rules run. */
   const fillPage = () => {
     const frame = demo.frame;
     if (PRODUCT.includes(frame)) { remembered("product", "macbook"); productPage(); }
-    if (frame === "W023") { remembered("product", "macbook"); specifications(); }
-    if (frame === "W026") { remembered("product", "macbook"); comparison(); }
+    if (frame === "W023") specifications();
+    if (frame === "W026") comparison();
+    if (frame === "W023" || frame === "W026") hide("#sections-reason, #show-reason, #gallery-reason, #shop-reason, #similar-reason, #buy-reason");
     if (frame === "W028") { remembered("product", "macbook"); feedback(); }
     if (frame === "W031" || frame === "W034") listing();
-    if (frame === "W036") basketPage();
-    if (frame === "W038") removalPage();
-    if (frame === "W039" || frame === "W040") checkoutSummary();
-    if (frame === "W041" || frame === "W042") paymentSummary();
-    if (frame === "W043" || frame === "W044") receiptPage();
+    /* A basket the person emptied, for example by paying, does not show the drawn sample items again. */
+    if (frame === "W036" && demo.read().paid && !items().length) return location.replace(demo.address("W037"));
     /* Home, product and store pages. */
     free("#newsletter, #news, .subscribe-button, .news button");
     hide("#news-reason, #categories-note, #banner-note, #similar-reason, #shop-reason, #toast-reason, #share-note, #sort-reason, #all-reason, #why-cats, #why-store, #why-foot");
@@ -934,7 +813,7 @@
   };
 
   const word = (...patterns) => patterns;
-  const tab = (from, to, name, ar, en) => ({ from: from.filter((frame) => frame !== "W027"), setup: [uncover], on: `#tab-${name}`, to, name: `tab ${name} ${ar} ${en}` });
+  const tab = (from, to, name, ar, en) => ({ from: except(from, "W023", "W026", "W027"), setup: [uncover], on: `#tab-${name}`, to, name: `tab ${name} ${ar} ${en}` });
 
   demo.routes({
     rules: [
@@ -1012,7 +891,7 @@
       tab(except(PRODUCT, "W025"), "W025", "warnings", "تحذيرات", "Warnings"),
       tab(PRODUCT, "W023", "specs", "المواصفات", "Specifications"),
       tab(PRODUCT, "W026", "compare", "قارن", "Compare"),
-      { from: except(PRODUCT, "W027", "W030"), on: "#expand", to: "W027" },
+      { from: except(PRODUCT, "W023", "W026", "W027", "W030"), on: "#expand", to: "W027" },
       { from: "W027", on: ".viewer-close", back: true, to: "W022" },
       { from: ["W022", "W024", "W025"], on: "#save", to: "W029" },
       { from: ["W022", "W024", "W025", "W029"], on: "#share", to: "W030" },
@@ -1040,23 +919,23 @@
       { from: except(PRODUCT, "W027", "W030"), on: ".similar .fav", run: (button) => { favourite(button); return false; } },
 
       /* Specifications and comparison */
-      { from: ["W023", "W026"], on: "#sections li, #sections button", text: word("حول", "About"), to: "W022" },
-      { from: "W026", on: "#sections li, #sections button", text: word("المواصفات", "Specifications"), to: "W023" },
-      { from: "W023", on: "#sections li, #sections button", text: word("قارن", "Compare"), to: "W026" },
-      { from: ["W023", "W026"], on: "#sections li, #sections button", text: word("المراجعات", "Reviews"), to: "W024" },
-      { from: ["W023", "W026"], on: "#sections li, #sections button", text: word("تحذيرات", "Warnings"), to: "W025" },
+      { from: ["W023", "W026"], on: ".media .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), run: (control) => { favourite(control); return false; } },
+      { from: ["W023", "W026"], on: ".media .tools .round", text: word("مشاركة", "Share"), run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; } },
+      { from: ["W023", "W026"], on: ".media .tools .round", text: word("تكبير الصورة", "Enlarge image"), to: "W027" },
+      { from: "W023", on: ".contents .show-all", run: (control) => { control.hidden = true; say(t("هذه كل البيانات التجريبية.", "This is all the sample data.")); return false; } },
+      { from: ["W023", "W026"], on: "#product-panel .sections li", text: word("حول", "About"), to: "W022" },
+      { from: "W026", on: "#product-panel .sections li", text: word("المواصفات", "Specifications"), to: "W023" },
+      { from: "W023", on: "#product-panel .sections li", text: word("قارن", "Compare"), to: "W026" },
+      { from: ["W023", "W026"], on: "#product-panel .sections li", text: word("المراجعات", "Reviews"), to: "W024" },
+      { from: ["W023", "W026"], on: "#product-panel .sections li", text: word("تحذيرات", "Warnings"), to: "W025" },
 
       /* Basket feedback */
-      { from: "W028", on: "button", text: word("اذهب إلى السلة", "Go to Cart"), to: "W036" },
-      { from: "W028", on: "button", text: word("تابع الاستكشاف", "Continue exploring", "إغلاق المعاينة", "Close preview"), back: true, to: "W022" },
-      { from: "W028", on: ".storefront button", text: word("السلة", "Cart"), setup: [() => $("dialog")?.close()], to: cartFrame },
-      { from: "W028", on: ".storefront .search", widths: [700, 9999], setup: [() => $("dialog")?.close()], to: () => (demo.read().searched ? "W007" : "W005") },
-      { from: "W028", on: ".storefront .wordmark", setup: [() => $("dialog")?.close()], to: "W001" },
-      { from: "W028", on: "main .actions button", text: word("اشتر الآن", "Buy now"), setup: [() => $("dialog")?.close()], to: "W039" },
-      /* The page would translate itself and leave the demo in the old language. walk.mjs cannot follow a language change. */
-      { from: "W028", on: "button.language", widths: [0, 0], run: () => { demo.go("W028", demo.lang === "ar" ? "en" : "ar"); return false; } },
-
-      { from: "W028", on: "main .actions button", text: word("أضف إلى السلة", "Add to Cart"), setup: [() => $("dialog")?.close()], run: () => { add(current().id); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
+      { from: "W028", on: "#added .go", to: cartFrame },
+      { from: "W028", on: "#stay, #dismiss", back: true, to: "W022" },
+      { from: "W028", on: "main .buy-now", setup: [uncover], to: "W039" },
+      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
+      ...[["حول", "About", "W022"], ["المواصفات", "Specs", "W023"], ["المراجعات", "Reviews", "W024"], ["تحذيرات", "Warnings", "W025"], ["قارن", "Compare", "W026"]]
+        .map(([ar, en, to]) => ({ from: "W028", on: "main ul.tabs li", text: word(ar, en), setup: [uncover], to })),
 
       /* Results */
       { from: ["W031", "W033", "W034"], on: ".card .add", run: (control) => { addCard(control); return false; } },
@@ -1078,14 +957,17 @@
       { from: "W034", on: '.collection nav a', to: "W033" },
       { from: "W034", on: ".collection nav span:first-child", to: "W001" },
       { from: "W035", on: "dialog .close", back: true, to: "W033" },
+      { from: "W035", on: ".acts button", text: word("الدردشة مع المشرف", "Chat with the store"), setup: [uncover], run: () => { chat(); return false; } },
+      { from: "W035", on: ".acts .square", setup: [uncover], run: () => { share(t("مشاركة المتجر", "Share the store"), "https://souqak.example/sample-store"); return false; } },
+      { from: "W035", on: ".acts .follow", setup: [uncover], run: (control) => { const on = control.getAttribute("aria-pressed") !== "true"; control.setAttribute("aria-pressed", String(on)); say(on ? t("متابعة تجريبية.", "Sample follow.") : t("أُلغيت المتابعة التجريبية.", "Sample follow removed.")); return false; } },
+      { from: "W035", on: ".products .like", setup: [uncover], run: (control) => { showHeart(control, control.getAttribute("aria-pressed") !== "true"); return false; } },
+      { from: "W035", on: ".arrivals .arrow", setup: [uncover], run: (arrow) => { turn(arrow); return false; } },
     ],
     open: {
-      W002: ["#profile-button"],
       W005: [".search-field"],
       W006: [".search-field"],
       W007: [".search-field"],
-      W009: ["#bell-button"],
-      W035: ["#open"],
+      W035: ["#open-locations"],
     },
     enter: {
       W003: () => hide("#browse-note"),
