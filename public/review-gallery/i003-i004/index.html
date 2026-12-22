@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-0aH2G4eOY0zXxWohNOzmQM+fiV0o6TebPQKVMFFAIP0='; script-src 'sha256-QB+az/+eRHNX0iwW1nVgvDD44D6LZ6sEweNOYpkYyb4='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-d+TUJ+GD+bnazcOsYet8ArSXaTe9gY7SrY8Av2vijOc='; script-src 'sha256-lNPIGigRDmueXYrXf3B/EOanBRw1FosQvGyOuTB9BeU='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>معاينة: دليل المتاجر</title>
@@ -634,9 +634,7 @@ table.rows,.rows tbody{display:block}
 .vf-content .turn [aria-current]{border-color:#242730;color:#fff;background:#242730}
 .count{display:flex;align-items:center;gap:12px}.vf-content .per{inline-size:64px;border-radius:12px;background:none}.vf-content .per select{padding-inline:11px 0;color:var(--muted)}
 dialog{inline-size:701px;max-inline-size:calc(100vw - 24px);max-block-size:calc(100dvh - 24px);margin:auto;padding:0;overflow:auto;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:#fff;font-size:14px;line-height:20px}
-[data-tall] dialog{position:absolute;inset:288.5px 369.5px auto;max-block-size:none;margin:0}
 dialog::backdrop{background:rgb(12 10 32/20%)}
-[data-tall] dialog::backdrop{position:absolute;inset:0 0 auto;block-size:1504px}
 .sheet{padding:23px 31px 31px}
 .sheet header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .sheet h2{font-size:18px;font-weight:500;line-height:24px}.sheet h2:focus{outline:0}
@@ -874,7 +872,7 @@ const plans = $("#plans"); const show = () => { plans.showModal(); $("#plans-tit
 document.querySelectorAll(".unlock").forEach((b) => b.addEventListener("click", show));
 $(".close").addEventListener("click", () => plans.close()); plans.addEventListener("click", (e) => { if (e.target === plans) plans.close() });
 plans.querySelectorAll(".plan button").forEach((b) => b.addEventListener("click", () => { plans.querySelectorAll(".plan button").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("#chosen").textContent = words[1] + $("h4", b.parentElement).textContent }));
-if (root.dataset.frame === "i004") { if (innerWidth >= 1440) root.dataset.tall = ""; show() }
+if (root.dataset.frame === "i004") { $(".unlock").focus({ preventScroll: true }); show() }
 
 </script>
 </body>

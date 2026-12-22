@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-9knFdxjsyuQE/P42rc5bwyDhLSJh70BfUd2MB66iGGE='; script-src 'sha256-BT4V/JBZ2OrVHnQ0eC6x/3Xr2L6Sw9NAy7gVjaFW/lE='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-n9m7R0ML2AqXp40HGNmr5BGjWgpCGac+aIjplHyj68Y='; script-src 'sha256-BT4V/JBZ2OrVHnQ0eC6x/3Xr2L6Sw9NAy7gVjaFW/lE='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>معاينة: محفظة المستثمر</title>
@@ -615,6 +615,8 @@ table.rows,.rows tbody{display:block}
 .perf{padding:20px;min-block-size:372px}
 .perf .chart{margin-block-start:10px}
 @media (max-width:1240px){.acts{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+/* The two row buttons need 96px; a share of a narrow table is less. */
+@media (max-width:1240px){.saved th:nth-child(7){inline-size:96px}}
 @media (max-width:759px){
 .quick{padding:16px 12px}.acts{gap:8px}.act{flex-direction:column;align-items:flex-start;padding:12px}
 .saved th:nth-child(n){inline-size:auto}
