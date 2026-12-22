@@ -10,7 +10,7 @@
 
   // Plain drawings of this folder.
   const own = {
-    store: '<path d="M4 10v8a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-8M3 9l2-6h14l2 6c0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0 0 3-4.500 3-4.500 0C7.500 12 3 12 3 9M9 16c1.500 1.500 4.500 1.500 6 0"/>',
+    store: '<path d="M5.200 2.200h12.600c2 0 4 3.200 4 6.200 0 2.300-1.600 3.800-3.600 3.800-1.600 0-2.800-.4-3.700-.9-.9.5-1.800.9-3 .9s-2.100-.4-3-.9c-.9.5-2.100.9-3.700.9-2 0-3.600-1.500-3.600-3.800 0-3 2-6.200 4-6.200Z" fill="currentColor" stroke="none" opacity=".4"/><path stroke-width="2" stroke-linecap="butt" d="M2.700 11v6.900a3.500 3.500 0 0 0 3.500 3.500h10.600a3.500 3.500 0 0 0 3.500-3.500V11"/><path stroke-width="1.900" d="M8.400 16.600c1.300 1.300 4.900 1.300 6.200 0"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 8 8 5 8-5"/>',
     calendar: '<rect x="3" y="4" width="18" height="17" rx="4"/><path d="M8 2v4M16 2v4M3 10h18M8 15h8"/>',
     bookmark: '<path d="M6 3h12v18l-6-4-6 4Z"/>',
@@ -59,7 +59,7 @@
   // The shipping cost as written: Arabic digits, a decimal comma or thousands commas. null when it is not a cost.
   const shipping = () => {
     const text = digits(String(state.ship ?? (step === 2 ? "15.00" : "0"))).replace(/٫/g, ".").replace(/٬/g, ",").trim();
-    if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(text)) return Number(text.replace(/,/g, ""));
+    if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{0,2})?$/.test(text)) return Number(text.replace(/,/g, ""));
     return /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(text) ? Number(text.replace(",", ".")) : null;
   };
   function totals() {
@@ -272,7 +272,9 @@
         button.innerHTML = on ? `${ic("check")}<span>${L("تمت الإضافة", "Added")}</span>` : `<span>${L("إضافة", "Add")}</span>`;
       }
       const n = chosenIds.size + marks.length;
-      $("#picked").textContent = L(`${n} منتجات محددة`, `${n} ${n === 1 ? "product" : "products"} selected`);
+      // The first view keeps the drawn words; real choices are counted as Arabic does.
+      const counted = !marks.length && n === 1 ? "منتج واحد محدد" : !marks.length && n === 2 ? "منتجان محددان" : `${n} منتجات محددة`;
+      $("#picked").textContent = L(counted, `${n} ${n === 1 ? "product" : "products"} selected`);
     };
     const filter = () => {
       const term = $("#pfind").value.trim().toLowerCase();
