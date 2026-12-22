@@ -65,10 +65,10 @@ export const optional = <T>(rule: Rule<T>): Rule<T | undefined> => value =>
 
 const required = <T>(rule: Rule<T>): Rule<T> => value => absent(value) ? { error: "required" } : rule(value);
 
-export const oneOf = <const T extends string>(...words: T[]): Rule<T> => required(value =>
+export const oneOf = <const T extends string>(...words: T[]): Rule<T> => required<T>(value =>
   words.includes(value as T) ? { value: value as T } : { error: "invalid" });
 
-export const matching = (pattern: RegExp): Rule<string> => required(value =>
+export const matching = (pattern: RegExp): Rule<string> => required<string>(value =>
   typeof value === "string" && pattern.test(value) ? { value } : { error: "invalid" });
 
 /** `lines` allows line breaks. Other control characters and broken text are refused. */
@@ -81,12 +81,12 @@ export const text = (limit: number, { lines = false } = {}): Rule<string> => val
   return clean.length > limit ? { error: "too_long" } : { value: clean };
 };
 
-export const whole = (from: number, to: number = Number.MAX_SAFE_INTEGER): Rule<number> => required(value =>
+export const whole = (from: number, to: number = Number.MAX_SAFE_INTEGER): Rule<number> => required<number>(value =>
   Number.isSafeInteger(value) && (value as number) >= from && (value as number) <= to
     ? { value: value as number } : { error: "invalid" });
 
 /** A whole number in an address, where everything is text. */
-export const wholeText = (from: number, to: number): Rule<number> => required(value =>
+export const wholeText = (from: number, to: number): Rule<number> => required<number>(value =>
   typeof value === "string" && /^[0-9]{1,9}$/.test(value) ? whole(from, to)(Number(value)) : { error: "invalid" });
 
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -94,7 +94,7 @@ export const isId = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 128 && idPattern.test(value);
 
 /** Ids or slugs, each once, always in the same order. */
-export const idList = (limit: number): Rule<string[]> => required(value => {
+export const idList = (limit: number): Rule<string[]> => required<string[]>(value => {
   if (!Array.isArray(value) || !value.every(isId)) return { error: "invalid" };
   const each = [...new Set(value)].sort();
   if (!each.length) return { error: "required" };

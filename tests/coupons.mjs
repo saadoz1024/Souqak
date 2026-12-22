@@ -27,7 +27,8 @@ const lines = (...items) => JSON.stringify(items.map(([productId, amountMinor], 
 test("coupons", async t => {
   const pglite = new PGlite({ extensions: { pageinspect } });
   const { admin, guest, person, member } = await open(t, pglite, people);
-  await admin("CREATE EXTENSION pageinspect");
+  // Called by full name below: the clean-up after each request resets the search path.
+  await admin("CREATE EXTENSION pageinspect SCHEMA public");
 
   // What the orders piece will do: its own function, run by the owner, calls ours inside its transaction.
   await pglite.exec(`SET ROLE sq_owner;
@@ -266,8 +267,8 @@ test("coupons", async t => {
       // Still inside the open transaction, the administrator reads the mark on the row.
       await pglite.exec("SET SESSION AUTHORIZATION postgres");
       const found = await pglite.query(`SELECT f.raw_flags FROM souqak.coupons c
-        CROSS JOIN heap_page_items(get_raw_page('souqak.coupons', (c.ctid::text::point)[0]::int)) h
-        CROSS JOIN heap_tuple_infomask_flags(h.t_infomask, h.t_infomask2) f
+        CROSS JOIN public.heap_page_items(public.get_raw_page('souqak.coupons', (c.ctid::text::point)[0]::int)) h
+        CROSS JOIN public.heap_tuple_infomask_flags(h.t_infomask, h.t_infomask2) f
         WHERE c.id = $1 AND h.t_ctid = c.ctid AND c.xmax = pg_current_xact_id()::xid`, [id]);
       await pglite.exec("SET SESSION AUTHORIZATION souqak_app");
       return found.rows[0]?.raw_flags;
