@@ -842,3 +842,20 @@
     outline-color: Highlight;
   }
 }
+
+/* The English note under the table needs its own row a little earlier than the frame turns narrow. */
+@media (max-width: 1199px) {
+  :lang(en) .deals .l-foot {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  :lang(en) .deals .l-result {
+    flex: 1 0 100%;
+  }
+
+  :lang(en) .deals .l-result .vf-note {
+    position: static;
+    white-space: normal;
+  }
+}
