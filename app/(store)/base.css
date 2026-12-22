@@ -233,6 +233,7 @@ button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 /* The hint starts beside the icon. What is typed keeps its own direction. */
 .search-field input:not(:placeholder-shown) { unicode-bidi: plaintext; }
 [dir="rtl"] .search-field input { text-align: right; }
+.search-field input:placeholder-shown::-webkit-search-cancel-button { display: none; } /* its room cut the English hint */
 @media (max-width: 480px) {
   .category span { max-width: 96px; }
   /* 44px to touch, the picture stays as small as approved. */

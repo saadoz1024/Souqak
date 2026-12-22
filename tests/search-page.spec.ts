@@ -34,8 +34,19 @@ for (const lang of ["ar", "en"]) {
     await page.reload();
     await expect(page.getByRole("link", { name: ar ? "السلة، 1" : "Cart, 1" })).toBeVisible();
 
+    // Two quick choices: the second must not lose the first.
+    await page.goto("/search");
+    if (info.project.name === "phone") await page.getByRole("button", { name: ar ? "الفلاتر" : "Filters", exact: true }).click();
+    await page.evaluate(() => { for (const box of [...document.querySelectorAll<HTMLInputElement>('input[name="brand"]')].slice(0, 2)) box.click(); });
+    await expect(page).toHaveURL(/brand=.*brand=/);
+    await expect(page.locator('input[name="brand"]:checked')).toHaveCount(2);
+
+    await page.goto("/search?sort=price-asc");
+    await page.getByTestId("sort").selectOption("price-desc");
+    await expect(page).toHaveURL(/price-desc/);
     await page.goBack();
-    await expect(page).not.toHaveURL(/sort=/);
+    await expect(page).toHaveURL(/price-asc/);
+    await expect(page.getByTestId("sort")).toHaveValue("price-asc");
 
     await page.goto("/search?q=zzzz");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("zzzz");

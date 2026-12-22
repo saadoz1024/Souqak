@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
 import type { Visitor } from "../../lib/visitor";
@@ -33,7 +33,9 @@ export function Search({ lang, query, results, products, categories, visitor }: 
   const [toast, setToast] = useState("");
   const basket = useBasket(products);
   const t: Words = (ar, en) => lang === "ar" ? ar : en;
-  const params = new URLSearchParams(query);
+  // What the person has just chosen shows at once, and the next choice builds on it. The products follow.
+  const [chosen, choose] = useOptimistic(query);
+  const params = new URLSearchParams(chosen);
   const words = params.get("q")?.trim() ?? "";
   const filtered = ["min", "max", "brand", "stars", "discount", "rating"].some(name => params.has(name));
 
@@ -45,13 +47,17 @@ export function Search({ lang, query, results, products, categories, visitor }: 
 
   /** The address after a change. Every change but a page number starts again at page 1. */
   function address(change: (next: URLSearchParams) => void) {
-    const next = new URLSearchParams(query);
+    const next = new URLSearchParams(chosen);
     next.delete("page");
     change(next);
     return "/search" + (next.size ? "?" + next : "");
   }
   const go = (change: (next: URLSearchParams) => void) =>
-    start(() => router.push(address(change), { scroll: false }));
+    start(() => {
+      const next = address(change);
+      choose(next.split("?")[1] ?? "");
+      router.push(next, { scroll: false });
+    });
   function set(values: Record<string, string>) {
     go(next => {
       for (const [name, value] of Object.entries(values)) {
@@ -135,6 +141,7 @@ export function Search({ lang, query, results, products, categories, visitor }: 
                 </label>
               </div>
             </div>
+            {results.total > 0 && <h2 className="spoken">{t("المنتجات", "Products")}</h2>}
             {results.total ? (
               <ul className={css.cards}>
                 {results.items.map(product => (
