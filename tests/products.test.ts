@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changeProduct, createVendorProducts, validateProduct, type Actor } from "../lib/server/products.ts";
-import { POST } from "../app/api/vendor/products/[store]/route.ts";
+import {
+  changeProduct, createVendorProducts, listProducts, validateList, validateProduct, type Actor,
+} from "../lib/server/products.ts";
+import { GET, POST } from "../app/api/vendor/products/[store]/route.ts";
 
 const origin = "http://127.0.0.1:3000";
 const input = {
@@ -54,17 +56,63 @@ test("action, version and permission are checked before the database", async () 
   assert.equal(calls.length, 0);
 });
 
+test("the list takes only what the screen can ask for", async () => {
+  assert.deepEqual(validateList({ search: " Cup ", category: "home", status: "draft", stock: "out", page: "2", size: 50 }),
+    { filter: { search: "Cup", category: "home", status: "draft", stock: "out", page: "2", size: "50" } });
+  assert.deepEqual(validateList({ search: " ", status: "", page: undefined }), { filter: {} });
+  assert.deepEqual(validateList({
+    search: "x".repeat(201), category: "Home", status: "out", stock: "none", page: "0", size: "101", sort: "price",
+  }), { errors: {
+    search: "too_long", category: "invalid", status: "invalid", stock: "invalid", page: "invalid",
+    size: "invalid", sort: "not_supported",
+  } });
+  assert.deepEqual(validateList({ search: "a\nb", status: ["draft", "draft"], page: 1.5, size: "1e1" }),
+    { errors: { search: "invalid", status: "invalid", page: "invalid", size: "invalid" } });
+  const { value, calls } = actor({ outcome: "ok" }, ["vendor.catalog.write"]);
+  assert.equal((await listProducts(value) as { code: string }).code, "denied");
+  assert.equal(calls.length, 0);
+});
+
+test("the list route passes the search on and refuses any other part of the address", async () => {
+  const answer = { items: [], total: 0, counts: { all: 0 }, categories: [] };
+  const { value, calls } = actor({ outcome: "ok", ...answer });
+  const handle = createVendorProducts(() => value, origin);
+  const get = (part: string, id?: string) => handle(new Request(`${origin}/api/vendor/products/shop-a${part}`,
+    { headers: { host: "127.0.0.1:3000" } }), "shop-a", id);
+  const listed = await get("?search=cup&status=&page=2");
+  assert.equal(listed.status, 200);
+  assert.deepEqual(await listed.json(), { result: { ...answer, page: 2, size: 10 } });
+  assert.deepEqual(calls, [["cup", null, null, null, "2", "10"]]);
+  const wrong = await get("?owner=shop-b&status=draft&status=archived");
+  assert.equal(wrong.status, 400);
+  assert.deepEqual(await wrong.json(), { error: "invalid", fields: { owner: "not_supported", status: "invalid" } });
+  const one = await get("?search=cup", "p1");
+  assert.deepEqual([one.status, await one.json()], [400, { error: "invalid", fields: { search: "not_supported" } }],
+    "one product has nothing to search for");
+  assert.equal(calls.length, 1);
+});
+
 test("the handler refuses the wrong origin, person, store and body", async () => {
   const { value } = actor({ outcome: "ok", product: { id: "p-1" } });
   const handle = createVendorProducts(() => value, origin);
   assert.equal((await handle(request({}, { origin: "http://evil.invalid" }), "shop-a")).status, 403);
   assert.equal((await handle(request({}, { host: "evil.invalid" }), "shop-a")).status, 403);
-  assert.equal((await handle(request(undefined, {}, "GET"), "shop-a")).status, 405);
-  assert.equal((await createVendorProducts(() => null, origin)(request({}), "shop-a")).status, 401);
-  assert.equal((await handle(request({}), "shop-b")).status, 403);
+  assert.equal((await handle(request(undefined, {}, "PUT"), "shop-a")).status, 405);
+  // Signed out comes before what is wrong with the body.
+  const nobody = await createVendorProducts(() => null, origin)(request("{"), "shop-a");
+  assert.deepEqual([nobody.status, await nobody.json()], [401, { error: "signed_out" }]);
+  const asked: string[] = [];
+  const outsider = createVendorProducts((_, store) => {
+    asked.push(store);
+    return { ...value, merchantId: store, memberships: [] };
+  }, origin);
+  const refused = await outsider(request({ product: input }), "shop-b");
+  assert.deepEqual([refused.status, await refused.json()], [403, { error: "denied" }]);
+  assert.equal((await outsider(request({ product: input }), "Shop B")).status, 404);
+  assert.deepEqual(asked, ["shop-b"], "the store of the address is the one that is checked");
   assert.equal((await handle(request({}, { "content-type": "text/plain" }), "shop-a")).status, 415);
   assert.equal((await handle(request("{"), "shop-a")).status, 400);
-  assert.equal((await handle(request(JSON.stringify({ product: "x".repeat(70000) })), "shop-a")).status, 400);
+  assert.equal((await handle(request(JSON.stringify({ product: "x".repeat(70000) })), "shop-a")).status, 413);
   const extra = await handle(request({ product: input, merchantId: "shop-b" }), "shop-a");
   assert.deepEqual(await extra.json(), { error: "invalid", fields: { merchantId: "not_supported" } });
   const created = await handle(request({ product: input }), "shop-a");
@@ -83,9 +131,16 @@ test("conflicts and failures give a clear status and no database detail", async 
   const down = await broken(request({ product: input }), "shop-a");
   assert.equal(down.status, 503);
   assert.deepEqual(await down.json(), { error: "unavailable" });
+  const lost = createVendorProducts(() => ({
+    ...actor({}).value, query: async () => { throw Object.assign(Error(), { code: "COMMIT_UNKNOWN" }); },
+  }), origin);
+  const maybe = await lost(request({ product: input }), "shop-a");
+  assert.deepEqual([maybe.status, await maybe.json()], [503, { error: "unconfirmed" }]);
 });
 
-test("the route stays closed until a launcher supplies the database", async () => {
+test("the routes stay closed without a database", async () => {
   const response = await POST(request({ product: input }), { params: Promise.resolve({ store: "shop-a" }) });
   assert.equal(response.status, 404);
+  const listed = await GET(request(undefined, {}, "GET"), { params: Promise.resolve({ store: "shop-a" }) });
+  assert.equal(listed.status, 404);
 });

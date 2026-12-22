@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { searchProducts } from "../lib/catalog.ts";
 import { publicCatalogSql, catalogEntries } from "../lib/database-contract.ts";
-import { changeProduct, createProduct, readProduct } from "../lib/server/products.ts";
+import { changeProduct, createProduct, listProducts, readProduct } from "../lib/server/products.ts";
 
 const all = ["vendor.catalog.read", "vendor.catalog.write", "vendor.catalog.publish", "vendor.catalog.archive"];
 const people = {
@@ -12,6 +13,10 @@ const people = {
   writer: ["shop-a", ["vendor.catalog.read", "vendor.catalog.write"]],
   reader: ["shop-a", ["vendor.catalog.read"]],
   other: ["shop-b", all],
+  keeper: ["shop-c", all],
+  clerk: ["shop-c", ["vendor.catalog.read"]],
+  helper: ["shop-c", ["vendor.catalog.publish"]],
+  collector: ["shop-d", all],
 };
 const input = {
   nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup",
@@ -36,7 +41,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   for (const file of files) {
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
   }
-  await db.exec("RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true)");
+  await db.exec("RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true),('shop-c',true),('shop-d',true)");
   for (const [name, [store, permissions]] of Object.entries(people)) {
     // No database login of their own: the shared app login names them per statement.
     await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
@@ -236,6 +241,127 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     await assert.rejects(as("owner", "SELECT souqak.create_product('shop-a','p-raw',$1::jsonb)",
       [JSON.stringify({ ...input, originalPriceMinor: 1200, currency: "USD" })]), /currency/);
     assert.deepEqual([await products(), await lines()], before);
+  });
+
+  await t.test("the list pages, filters and counts what the vendor's screen shows", async () => {
+    const keeper = actor("keeper");
+    const list = async input => {
+      const answer = await listProducts(keeper, input);
+      assert.ok(answer.ok, JSON.stringify(answer));
+      return answer.value;
+    };
+    const ids = page => page.items.map(item => item.id);
+    assert.deepEqual(await list(), { items: [], total: 0, page: 1, size: 10, categories: [],
+      counts: { all: 0, published: 0, draft: 0, archived: 0, outOfStock: null } });
+
+    const made = [];
+    for (let n = 1; n <= 13; n++) {
+      const { value } = await createProduct(keeper, { ...input, nameEn: `Cup ${n}`, priceMinor: 100 * n });
+      made.push(value);
+    }
+    const [archived, sold, empty, stocked, unknown] = made;
+    await changeProduct(keeper, archived.id, "archive", "1");
+    for (const product of [sold, empty, stocked, unknown]) await changeProduct(keeper, product.id, "publish", "1");
+    await db.query("UPDATE souqak.products SET category='home' WHERE id = ANY($1)", [[empty.id, stocked.id]]);
+    await db.exec(`
+      INSERT INTO team_private.state (merchant_id, payload) VALUES ('shop-c',
+        '{"members":[["keeper",{"membershipVersion":"v1"}]],"pending":[],"events":[]}');
+      INSERT INTO inventory.entitlements VALUES ('keeper','shop-c','v1','inventory.read');`);
+    await db.query(`INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision)
+      VALUES ($1,'shop-c',0,1),($2,'shop-c',0,1),($3,'shop-c',7,1),($4,'shop-c',0,1)`,
+      [sold.id, empty.id, stocked.id, archived.id]);
+
+    // Newest first, each product once, and the archived one in none of the pages.
+    const newestFirst = made.slice(1).map(product => product.id).reverse();
+    const pages = [await list({ size: "5" }), await list({ size: "5", page: "2" }), await list({ size: 5, page: 3 })];
+    assert.deepEqual(pages.map(page => page.items.length), [5, 5, 2]);
+    assert.deepEqual(pages.flatMap(ids), newestFirst);
+    assert.deepEqual(pages.map(page => page.total), [12, 12, 12]);
+    assert.deepEqual([(await list({ page: "9" })).items, (await list({ page: "9" })).total], [[], 12]);
+    // Changing an old product does not move it to another page.
+    await changeProduct(keeper, stocked.id, "unpublish", "3");
+    await changeProduct(keeper, stocked.id, "publish", "4");
+    assert.deepEqual(ids(await list({ size: "100" })), newestFirst);
+
+    const first = await list({ search: "cup 4" });
+    assert.deepEqual(first.items, [{
+      id: stocked.id, number: stocked.number, slug: stocked.slug, status: "published", nameAr: "كوب", nameEn: "Cup 4",
+      category: "home", priceMinor: 400, originalPriceMinor: 400, currency: "SAR", revision: "5", stock: 7,
+    }]);
+    assert.ok(stocked.number > sold.number && Number.isInteger(stocked.number));
+    // The figures and the categories stay those of the whole store.
+    assert.deepEqual(first.counts, { all: 12, published: 4, draft: 8, archived: 1, outOfStock: 2 });
+    assert.deepEqual(first.categories, ["home", "uncategorized"]);
+
+    const found = async input => ids(await list(input)).sort();
+    const same = products => products.map(product => product.id).sort();
+    assert.deepEqual(await found({ status: "published" }), same([sold, empty, stocked, unknown]));
+    assert.equal((await list({ status: "draft" })).total, 8);
+    assert.deepEqual(await found({ status: "archived" }), same([archived]));
+    assert.deepEqual(await found({ stock: "in" }), same([stocked]));
+    assert.deepEqual(await found({ stock: "out" }), same([sold, empty]), "a number nobody entered is not zero");
+    assert.equal((await list({ search: "cup 5" })).items[0].stock, null);
+    assert.deepEqual(await found({ category: "home" }), same([empty, stocked]));
+    assert.deepEqual(await found({ category: "home", stock: "out", status: "published" }), same([empty]));
+    assert.deepEqual(await found({ category: "toys" }), []);
+  });
+
+  await t.test("the vendor's search finds what the shop search finds in a name", async () => {
+    const keeper = actor("keeper");
+    const names = [["سمّاعة رأس أحمد", "HyperX Cloud Réf 3"], ["مُكيّف هواء ١٢", "Air  Conditioner"], ["قهوة على الريحة", "50% Coffee_Mix"]];
+    for (const [nameAr, nameEn] of names) await createProduct(keeper, { ...input, nameAr, nameEn });
+    const shop = names.map(([ar, en]) => ({ name: { ar, en }, description: { ar: "", en: "" }, brand: "" }));
+    for (const search of ["احمد", "سماعه", "hyperx cloud ref", "مكيف", "air conditioner", "قهوه علي", "مـكـيـف", "%", "_mix", "\\", "' OR 1=1", "nothing"]) {
+      const { value } = await listProducts(keeper, { search });
+      assert.deepEqual(value.items.map(item => item.nameEn).sort(),
+        searchProducts(shop, { q: search }).map(product => product.name.en).sort(), search);
+    }
+    assert.equal((await listProducts(keeper, { search: "مكيف 12" })).value.total, 0);
+    assert.equal((await listProducts(keeper, { search: "هواء 12" })).value.total, 1, "Arabic digits match too");
+  });
+
+  await t.test("the list shows nothing of another store and needs the right to read", async () => {
+    const other = actor("other");
+    const before = (await listProducts(other)).value;
+    const secret = await createProduct(actor("keeper"), { ...input, nameEn: "Secret kettle" });
+    await changeProduct(actor("keeper"), secret.value.id, "publish", "1");
+    assert.deepEqual((await listProducts(other)).value, before);
+    assert.equal((await listProducts(other, { search: "secret" })).value.total, 0);
+    assert.ok(before.items.every(item => item.nameEn !== "Secret kettle") && before.counts.all > 0);
+    assert.equal((await listProducts(actor("other", { merchantId: "shop-c" }))).code, "denied");
+
+    const unasked = { ...actor("helper"), query: () => { throw Error("asked"); } };
+    assert.equal((await listProducts(unasked)).code, "denied");
+    assert.equal((await listProducts(actor("helper", { permissions: all }))).code, "denied");
+    await db.exec("UPDATE souqak.memberships SET active=false WHERE user_id='clerk'");
+    assert.equal((await listProducts(actor("clerk"))).code, "denied");
+    await db.exec("UPDATE souqak.memberships SET active=true WHERE user_id='clerk'");
+    for (const sql of ["SELECT * FROM souqak.product_stock", "SELECT souqak.plain_text('x')"])
+      await assert.rejects(as("keeper", sql), /permission denied/);
+  });
+
+  await t.test("stock numbers in the list need the right of the stock screen", async () => {
+    const { value } = await listProducts(actor("clerk"), { size: "100" });
+    assert.ok(value.total > 12);
+    assert.ok(value.items.every(item => item.stock === null));
+    assert.equal(value.counts.outOfStock, null);
+    for (const stock of ["in", "out"])
+      assert.equal((await listProducts(actor("clerk"), { stock })).code, "denied", "a filter would tell it as well");
+    // The right belongs to one membership version. A member who left and came back has another one.
+    await db.exec("UPDATE inventory.entitlements SET membership_version='v0' WHERE user_id='keeper'");
+    assert.equal((await listProducts(actor("keeper"))).value.counts.outOfStock, null);
+    await db.exec("UPDATE inventory.entitlements SET membership_version='v1' WHERE user_id='keeper'");
+    assert.equal((await listProducts(actor("keeper"))).value.counts.outOfStock, 2);
+  });
+
+  await t.test("the database limits a page by itself", async () => {
+    await db.exec(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar,
+        description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
+      SELECT 'bulk-' || n, 'shop-d', 'bulk-' || n, false, 'كوب', 'Cup', 'وصف', 'A cup', 'home', 'x', 1, 1, 0, 'x', 0
+      FROM generate_series(1, 120) n`);
+    const { rows: [{ answer }] } = await as("collector",
+      "SELECT souqak.list_products(NULL,NULL,NULL,NULL,2,1000) AS answer");
+    assert.deepEqual([answer.items.length, answer.total], [20, 120]);
   });
 
   await t.test("stock goes through the existing stock code once published", async () => {
