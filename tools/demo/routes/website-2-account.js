@@ -298,8 +298,61 @@
     $$(selector).forEach((note) => (note.style.display = "none"));
   }
 
+  /* ---------- Product pictures, shared by the basket and the orders ---------- */
+  /* The picture map goes by place on the page, which a changed basket or a new order does not fit. So the pictures
+     asked for here come first in the map of this frame. */
+  const picture = (box, [art, fit, ar, en], more) => {
+    const map = window.SOUQAK_ART?.frames;
+    if (!box || !map) return;
+    const on = `[data-picture="${art}"]`;
+    box.dataset.picture = art;
+    /* The box may hold the picture of its place already. */
+    box.removeAttribute("data-art-wanted");
+    map[demo.frame] = [{ on, art, fit, alt: { ar, en }, ...more }, ...(map[demo.frame] || []).filter((entry) => entry.on !== on)];
+  };
+  const TILE = { color: "#f1f3f7" };
+  const WHITE = { color: "#fff" };
+  const LAPTOP = ["p004@W036", "70% auto", "حاسوب محمول", "Laptop"];
+  const WATCH = ["p035@W036", "auto 53%", "ساعة ذكية", "Smart watch"];
+  const HEADPHONES = ["p002@W036", "auto 52%", "سماعات رأس", "Headphones"];
+  const CONTROLLER = ["p063@W036", "63% auto", "ذراع تحكم", "Game controller"];
+  const MOUSE = ["p061@W036", "auto 63%", "فأرة", "Mouse"];
+  /* By the English name, so that a name and its picture belong together. The last one stands for anything else. */
+  const KINDS = [
+    [/macbook|laptop/i, LAPTOP],
+    [/watch/i, WATCH],
+    [/earphones|airpods/i, ["p008", "auto 53%", "سماعات أذن", "Earphones"]],
+    [/headphones/i, HEADPHONES],
+    [/controller/i, CONTROLLER],
+    [/mouse/i, MOUSE],
+    [/charger/i, ["p098", "cover", "شاحن", "Charger"]],
+    [/phone/i, ["p120", "auto 62%", "هاتف", "Phone"]],
+    [/ipad|tablet/i, ["p072", "auto 62%", "جهاز لوحي", "Tablet"]],
+    [/\btv\b/i, ["p085", "66% auto", "شاشة", "Screen"]],
+    [/bag/i, ["p044@W011", "auto 58%", "حقيبة يد", "Handbag"]],
+    [/shoes/i, ["p037@W011", "66% auto", "حذاء رياضي", "Sports shoes"]],
+    [/shirt/i, ["p007", "auto 58%", "قميص", "Shirt"]],
+    [/furniture|chair/i, ["p009", "auto 60%", "كرسي", "Chair"]],
+    [/cat food/i, ["p054", "auto 60%", "طعام قطط", "Cat food"]],
+    [/^/, ["w028-bag", "auto 60%", "منتج", "Product"]],
+  ];
+  const pictureOf = (item) => {
+    const name = Array.isArray(item.name) ? item.name[1] : item.name?.en ?? item.name ?? "";
+    return KINDS.find(([kind]) => kind.test(name))[1];
+  };
+  /* The drawn basket: the design gives its third and fifth line another picture than their name. */
+  const DRAWN_PICTURES = { s1: LAPTOP, s2: WATCH, s3: HEADPHONES, s4: CONTROLLER, s5: MOUSE };
+  const DRAWN_MARKS = [
+    ["w036-apple", "contain", "شعار أبل", "Apple logo"],
+    ["w036-microsoft", "contain", "شعار مايكروسوفت", "Microsoft logo"],
+    ["p068", "contain", "شعار لوجيتك", "Logitech logo"],
+  ];
+  /* The bag at the right end of the logo. */
+  const SOUQAK = ["logo", "auto 100%", "شعار سوقك", "Souqak logo"];
+  const RIGHT = { at: "right center" };
+
   /* ---------- Addresses, shared by W037, W039, W040 and W050 ---------- */
-  const sample = (id, ar, en, streetAr, streetEn, phone) => ({ id, name: { ar, en }, line: { ar: streetAr, en: streetEn }, phone });
+  const sample =(id, ar, en, streetAr, streetEn, phone) => ({ id, name: { ar, en }, line: { ar: streetAr, en: streetEn }, phone });
   const SAMPLES = [
     sample("home", "عنوان المنزل", "Home address", "10 شارع المثال، حي النموذج، مدينة العرض", "10 Example Street, Sample District, Demo City", "202-555-0110"),
     sample("office", "عنوان المكتب", "Office address", "20 شارع التجربة، حي النموذج، مدينة العرض", "20 Sample Street, Sample District, Demo City", "202-555-0111"),
@@ -367,19 +420,32 @@
       else store.querySelector(".store-head input").checked = boxes.some((input) => input.checked);
     }
   };
+  /* The line W038 asks about: the one whose last piece was taken off, else the first. */
+  const asked = () => {
+    const items = priced() ? bag() : DRAWN;
+    return items.find((item) => item.id === demo.read().removing) ?? items[0];
+  };
+  const paintAsked = () => {
+    if (!$("#remove")) return;
+    const item = asked();
+    picture($(".chosen-art"), DRAWN_PICTURES[item.id] ?? pictureOf(item), TILE);
+    if (!priced()) return;
+    $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(item)));
+    set($("#remove [data-copy=t7]"), money(cents(item.price)));
+  };
   const basketPage = () => {
+    drawnRows().forEach((line, i) => picture(line.querySelector(".shot"), DRAWN_PICTURES[DRAWN[i].id], TILE));
+    $$(".store-head .store-logo").forEach((mark, i) => picture(mark, DRAWN_MARKS[i]));
     set($(".ship-text p"), word(shipTo()?.name));
     set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
     paintPrices();
-    if (priced() && bag().every((item) => /^s[1-5]$/.test(item.id))) {
+    if (priced() && bag().every((item) => DRAWN_PICTURES[item.id])) {
       drawnAgain();
-      const asked = bag().find((item) => item.id === demo.read().removing);
-      if (asked) $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(asked)));
       badge();
     } else if (priced()) {
       const items = bag();
       const asking = $("#line");
-      const removing = asking && (items.find((item) => item.id === demo.read().removing) || items[0]);
+      const removing = asking && items.find((item) => item.id === asked().id);
       const template = $$(".store li.product")[1].cloneNode(true);
       template.querySelector("h3").removeAttribute("id");
       template.querySelector("input").removeAttribute("aria-labelledby");
@@ -387,9 +453,11 @@
       const [store, ...others] = $$(".stores .store");
       others.forEach((other) => other.remove());
       set(store.querySelector("h2"), t("سوقك", "Souqak"));
+      picture(store.querySelector(".store-logo"), SOUQAK, RIGHT);
       const rows = (removing ? [removing, ...items.filter((item) => item !== removing)] : items).map((item, index) => {
         const line = index === 0 && asking ? asking : template.cloneNode(true);
         line.dataset.id = item.id;
+        picture(line.querySelector(".shot"), DRAWN_PICTURES[item.id] ?? pictureOf(item), TILE);
         set(line.querySelector("h3"), nameOf(item));
         const price = line.querySelector(".prices strong");
         price.textContent = money(cents(item.price));
@@ -401,12 +469,9 @@
       });
       store.querySelector("ul").replaceChildren(...rows);
       store.querySelector(".store-head input").checked = items.some((item) => !item.off);
-      if (removing) {
-        $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(removing)));
-        set($("#remove [data-copy=t7]"), money(cents(removing.price)));
-      }
       badge();
     }
+    paintAsked();
     basketSummary();
     for (const input of $$(".store input[type=checkbox], .gift input")) {
       input.disabled = false;
@@ -450,8 +515,12 @@
         demo.save({ removing: line.dataset.id });
         return true;
       }
-      if (button.id === "ask") $("#remove").showModal();
-      else askRemove(button, line);
+      if (button.id !== "ask") askRemove(button, line);
+      else {
+        if (priced()) demo.save({ removing: line.dataset.id });
+        paintAsked();
+        $("#remove").showModal();
+      }
       return false;
     }
     materialise();
@@ -466,7 +535,7 @@
       basketSummary();
       return true;
     }
-    drop(demo.read().removing || $("#line").dataset.id);
+    drop(asked().id);
     demo.save({ removing: null });
     $("#remove").close();
     demo.go(bag().length ? "W036" : "W037");
@@ -853,6 +922,7 @@
     /* Room to scroll, so that the Demo guide button does not sit on "Back to home". */
     $(".actions-bar").style.paddingBlockEnd = "72px";
     const product = $("#receipt .product");
+    picture(product.querySelector(".shot"), pictureOf(order.items[0]), WHITE);
     product.querySelector(".order-id").lastChild.textContent = ` ${order.id}`;
     set(product.querySelector("h2"), order.items.map(nameOf).join(t("، ", ", ")));
     set(product.querySelector(".order-total"), `${t("الإجمالي : ", "Total: ")}${money(order.total)}`);
@@ -1021,7 +1091,9 @@
       const chip = row.querySelector(".chip");
       chip.className = "chip pending";
       set(chip.querySelector("span"), t("انتظار", "Pending"));
-      set(row.querySelector(".shop span:last-child"), t("سوقك", "Souqak"));
+      set(row.querySelector(".shop [data-copy=shop]"), t("سوقك", "Souqak"));
+      picture(row.querySelector(".shop-mark"), SOUQAK, RIGHT);
+      picture(row.querySelector(".item-picture"), pictureOf(order.items[0]), WHITE);
       set(row.querySelector(".item-name"), order.items.map((item) => `${nameOf(item)} × ${item.qty}`).join("، "));
       set(row.querySelector(".item-total"), `${t("الإجمالي : ", "Total: ")}${money(order.total)}`);
       set(row.querySelector(".ship-to"), order.shipping === "pickup" ? order.pickup : `${t("الشحن إلى", "Shipping to")} : ${word(order.address?.name)}`);
