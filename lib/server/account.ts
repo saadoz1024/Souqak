@@ -34,7 +34,8 @@ export async function signIn(parts: Accounts, request: Request): Promise<Respons
   const input = await readTexts(request, ["email", "password"]);
   if (input instanceof Response) return input;
   const auth = parts.authFor(request.headers);
-  const login = await auth.signIn(input.email, input.password, parts.address(request.headers));
+  const login = await auth.signIn(input.email, input.password, parts.address(request.headers),
+    parts.device.read(request.headers) ?? undefined);
   if (!login.ok) return refused(login);
   // The browser forgets the session it had, so the server must not keep it open.
   const earlier = parts.cookie.read(request.headers);
@@ -43,7 +44,9 @@ export async function signIn(parts: Accounts, request: Request): Promise<Respons
   // nobody is signed in with this cookie.
   const signedIn = await auth.resolve(login.session);
   if (signedIn) await parts.keepEmail(signedIn.accountId, normalizeEmail(input.email));
-  return answer({ next: signedIn ? "done" : "code" }, 200, { "Set-Cookie": parts.cookie.write(login.session) });
+  const response = answer({ next: signedIn ? "done" : "code" }, 200, { "Set-Cookie": parts.cookie.write(login.session) });
+  response.headers.append("Set-Cookie", parts.device.write(login.device));
+  return response;
 }
 
 export async function signOut(parts: Accounts, request: Request): Promise<Response> {

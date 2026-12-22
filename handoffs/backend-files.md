@@ -1,8 +1,8 @@
 # Backend piece 7: file upload, private storage, opening with permission
 
-- Status: handed off on 23 December 2026, 01:35, because only 12 sessions may run. The tables are finished. The server part is written, but not proved: see "Checked"
+- Status: active, called back on 23 December 2026. The tables and the server part are proved on the embedded database: see "Checked"
 - Owner session: backend builder for piece 7. Reports go to the Backend Vice Head, who calls it back
-- Branch: `backend/files`, `backend/base` joined at `657c7631`
+- Branch: `backend/files`, `backend/base` joined at `2bc8e5e1`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -40,8 +40,8 @@ These four check no permission; your function does. No app role can call them.
 | Purpose | Owner | Types | Each | Files | Starts |
 |---|---|---|---|---|---|
 | `product-picture` | store | JPG PNG, from 600 x 600 | 10 MB | 8 | works, parent is the product ID |
-| `store-document` | store | PDF JPG PNG | 32 MB | 5 GB together | members with `business.document.read` / `.write` |
-| `manufacturing-attachment` | store | PDF JPG PNG | 25 MB | 20 | members with `supplier.attachment.read` / `.write` |
+| `store-document` | store | PDF JPG PNG | 32 MB | 5 GB together | drafts and the one record `documents`: members with `business.document.read` / `.write` |
+| `manufacturing-attachment` | store | PDF JPG PNG | 25 MB | 20, 5 GB per store | drafts work, the requests need the gate of their piece: members with `supplier.attachment.read` / `.write` |
 | `quote-attachment` | store | PDF JPG PNG | 10 MB | 10 | closed until piece 6 |
 | `store-picture` | store | JPG PNG GIF | 3.1 MB | 1 | closed until piece 19b, public through its gate |
 | `application-document` | person | PDF JPG PNG | 32 MB | 5 GB together, 5 GB per person | drafts work, the rest needs the gate of piece 14 |
@@ -67,7 +67,7 @@ The addresses, headers and answers for Frontend are at the top of `lib/server/fi
 | Answer | Meaning |
 |---|---|
 | 503 `closed` | no storage and no scanner is chosen. The list says it before, with `open: false` |
-| 503 `busy`, `Retry-After` | too much is being uploaded at once. Send files one after the other |
+| 503 `busy`, `Retry-After` | too much is being uploaded at once, by this person (10 files or 128 MB under way, on all servers together) or by everybody on this server. Send files one after the other |
 | 503 `unconfirmed` | saved or not, nobody knows. Send it again with the same `x-upload-key`: that never makes a second file |
 | 400 `invalid`, `fields.file` | `required`, `too_large`, `incomplete`, `wrong_type`, `broken`, `too_many_pixels`, `too_small` |
 | 409 `waiting`, `refused` | with `file` beside it: name, size and state, never the content |
@@ -80,12 +80,13 @@ The addresses, headers and answers for Frontend are at the top of `lib/server/fi
 - Joined with `lib/server/route.ts` and `App` from `lib/server/request.ts`. It opens by itself when `app()` answers.
 
 ## Next step
-1. Look at "Checked". Whatever is marked "not run" comes first, through `D:/Souqak-Setup/backend/slot.sh`: `tests/files.mjs`, `tests/files-routes.mjs`, the type check, the build. Then take the corrections F1, F2, F4 and F6 out of a copy of the migration: the new tests must fail there. Nobody has seen that yet.
-2. The other findings of the independent reader, in `D:/Souqak-Setup/backend/findings/files.md` (outside Git). F1, F2, F4, F5 and F6 are corrected. Open and not yet proved: F3, F7, F8, F9, F10, F11. F3, F9 and F10 look right to me from reading the code.
-3. Break rules of the server part on purpose in copies and see the tests fail.
-4. The other embedded suites, and `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum.
-5. In the running app, when signing in is joined: a 12 MB upload must arrive whole. Next.js 16.5 cuts a body at 10 MB when `proxy.ts` runs for the address; its matcher is only `/demo/help-center`.
-6. The older document files, which no other piece owns: `document-service.ts` line 16 expects one login per person (`session_user::text = $1`) and a connection per account; use `db.transaction({ personId, businessId }, work, { readOnly: true })` and compare `souqak.shopper_id()`. `document-metadata-read.ts` then needs no pool per account. `document-repository.ts` needs no change.
+1. Public pictures only for a store that sells to the public. Piece 4 builds the shared condition and names it, and the rights with which a supplier adds product pictures. Use it in `product_files`, `product_pictures` and wherever this migration reads products and stores. Test: a guest cannot open the picture of a published supplier product.
+2. The build has not run.
+3. Pictures for traders: a trader from another store who may see a supplier's product does not see its pictures. Open on purpose. Piece 6 decides which products a trader may see, and the rule follows that.
+4. Break rules of the server part on purpose in copies and see the tests fail.
+5. The other embedded suites, and `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum.
+6. In the running app, when signing in is joined: a 12 MB upload must arrive whole. Next.js 16.5 cuts a body at 10 MB when `proxy.ts` runs for the address; its matcher is only `/demo/help-center`.
+7. The older document files, which no other piece owns: `document-service.ts` line 16 expects one login per person (`session_user::text = $1`) and a connection per account; use `db.transaction({ personId, businessId }, work, { readOnly: true })` and compare `souqak.shopper_id()`. `document-metadata-read.ts` then needs no pool per account. `document-repository.ts` needs no change.
 
 ## Uploaded pictures in the shop, to join with piece 10
 | Where | Today | Change |
@@ -108,25 +109,27 @@ A new product without a picture has no `/design` file either, so it needs a plac
 None.
 
 ## Checked
+All on PGlite, on the commit that brings this table.
+
 | Check | Result |
 |---|---|
-| `tests/files.test.ts` (the server part with fakes), with the route, membership and products tests | 40 of 40 |
-| `tests/files.mjs` on PGlite, before the corrections F1, F2, F4, F5, F6 | 15 of 15, and 13 rules broken on purpose were noticed |
-| `tests/files.mjs` after these corrections | NOT RUN |
-| `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | NOT RUN, not even once |
-| Type check, build | NOT RUN |
-| `permissions`, `product-management`, `persistent-catalog-db`, before the corrections | 20 of 20 |
+| `tests/files.mjs` | 26 of 26 |
+| `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | 13 of 13 |
+| `tests/files.test.ts`, the server part with fakes | 11 of 11 |
+| Type check | no errors |
+| Each correction taken out of a scratch copy | the test of that correction fails |
+| Build | NOT RUN |
 
 ## Not tested or not certain
-- Two steps at the very same moment, and the lock order, need the native PostgreSQL on GitHub. F1 is tested with a gate that does what the other tab would do.
-- The other embedded suites have not run with this migration, nor has `tools/test-db.mjs migrations`.
-- Nothing was opened in the running app: `app()` still answers null there.
+- Two steps at the very same moment, and the lock order, need the native PostgreSQL on GitHub. F1 is tested with a gate, and F8 with a trigger, that does what the other tab would do.
+- The Vice Head's joining checks passed with commit `e78c7c25`. With the later corrections F3 and F7 to F11 the other embedded suites and `tools/test-db.mjs migrations` have not run.
+- Nothing was opened in the running app.
 - Location data inside phone photos is not removed. It would become public with a product picture.
 - A refused content stays stored, closed, until its file is deleted or replaced.
 - Four people with slow connections can fill the 256 MB for uploads for 5 minutes. Others then get `busy`.
 
 ## Waiting on
-- Owner, settings with a starting value: 600 x 600 read as the smallest size; V048 says 2 MB and JPG or PNG where V006 and V050 say 3.1 MB and GIF too (3.1 MB used); V008 and V051 promise 5 GB per application; 20 files per manufacturing request, 10 files of 10 MB per message, 1 GB of message files and 50 MB of application pictures per person are the builder's choice, because the screens name no number; drafts live 7 days.
+- Owner, settings with a starting value: 600 x 600 read as the smallest size; V048 says 2 MB and JPG or PNG where V006 and V050 say 3.1 MB and GIF too (3.1 MB used); V008 and V051 promise 5 GB per application; 20 files per manufacturing request, 10 files of 10 MB per message, 1 GB of message files, 5 GB of manufacturing files per store, 10 uploads or 128 MB under way per person, and 50 MB of application pictures per person are the builder's choice, because the screens name no number; drafts live 7 days.
 - Owner: the storage and the virus scanner. Uploads stay closed until both are chosen.
 - Vice Head: the new checksum in `db/pilot/migrations.json` (the corrections changed the migration), and the role `sq_scanner` when a scanner is chosen.
 
