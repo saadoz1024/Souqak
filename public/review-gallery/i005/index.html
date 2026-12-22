@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-MONjnDFQxpQhC2pOcwyaM5eW0bd+Rnwn0x4hSZ0ZlFo='; script-src 'sha256-IPAea8hbTy5S+RPlcCRl7s9yIEzSCVgC0Qf2K9FrAP4='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-MM9UifqcW7wrd4OHrinTuSuPIv6futj5NFlfgAhjd2M='; script-src 'sha256-IPAea8hbTy5S+RPlcCRl7s9yIEzSCVgC0Qf2K9FrAP4='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <title>معاينة: تحليلات المتجر</title>
@@ -626,6 +626,8 @@ table.rows,.rows tbody{display:block}
 .goods tbody tr:last-child>*{border:0}
 .goods tr[hidden]{display:none}
 .pic{flex:none;inline-size:48px;block-size:48px;border-radius:4.500px;background:#e5e8ee}
+/* Four figures beside each other cut the longest amount in English near 1100px. */
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:1240px){.mid{grid-template-columns:minmax(0,1fr)}.shop{flex-wrap:wrap}}
 @media (max-width:759px){
 .crumbs ol{justify-content:flex-start}.crumbs a{display:inline-flex;align-items:center;min-inline-size:44px;min-block-size:44px}.crumbs li{display:flex;align-items:center}
