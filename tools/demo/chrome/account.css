@@ -1,0 +1,62 @@
+/* Added to W046's header and account menu for the order pages. chrome.mjs keeps every rule inside the box;
+   only selectors that begin with .demo- reach the page around it. */
+
+/* The menu stands in the page's own column for it, from the heading to the end of the order beside it. */
+.acc-side {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+button.acc-item {
+  inline-size: 100%;
+  text-align: start;
+}
+
+/* The open entry: a plain line, so that it can lead back to the list. */
+.acc-item[data-current] {
+  background: var(--surface);
+  color: #1f242e;
+}
+
+.acc-logout {
+  margin-block-start: auto;
+}
+
+li:focus-visible {
+  border-radius: 12px;
+}
+
+@media (max-width: 1100px) {
+  .search {
+    order: 1;
+  }
+}
+
+/* Narrow: the menu comes first, as on the other account pages. */
+@media (max-width: 1020px) {
+  .acc-side {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .demo-orders:not(#a#b) > .heading {
+    grid-row: 2;
+  }
+
+  .demo-orders:not(#a#b) > :is(.primary, .supporting) {
+    grid-row: 3;
+  }
+}
+
+@media (max-width: 700px) {
+  .demo-orders:not(#a#b) > .supporting {
+    grid-row: 4;
+  }
+}
+
+@media (forced-colors: active) {
+  .acc-item[data-current] {
+    padding-inline: 9px;
+    border-width: 3px;
+  }
+}

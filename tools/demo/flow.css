@@ -1,0 +1,23 @@
+/* Only the demo guide. The screens keep their own styles. */
+#souqak-demo-guide { font: 14px/1.5 "Readex Pro", "Segoe UI", Tahoma, sans-serif; color: #161524; }
+#souqak-demo-guide > button { position: fixed; inset-block-end: 12px; inset-inline-start: 12px; z-index: 2147483000; min-height: 44px; padding: 0 16px; border: 1px solid #fff; border-radius: 22px; background: #161524; color: #fff; font: inherit; cursor: pointer; }
+#souqak-demo-guide dialog { box-sizing: border-box; width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 20px; border: 1px solid transparent; border-radius: 16px; background: #fff; color: inherit; overflow: auto; }
+#souqak-demo-guide dialog::backdrop { background: rgb(22 21 36 / 45%); }
+#souqak-demo-guide dialog div { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 18px; }
+#souqak-demo-guide dialog button { min-height: 44px; padding: 0 14px; border: 1px solid #8a8996; border-radius: 10px; background: #fff; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+#souqak-demo-guide p { margin: 8px 0 12px; }
+#souqak-demo-guide details { margin-block-start: 12px; border-block-start: 1px solid #dddce3; }
+#souqak-demo-guide summary { min-height: 44px; align-content: center; font-weight: 600; cursor: pointer; }
+#souqak-demo-guide ul { margin: 0; padding: 0; list-style: none; }
+#souqak-demo-guide a { display: block; min-height: 44px; align-content: center; color: #4b2fb8; text-decoration: none; }
+#souqak-demo-guide a:hover, #souqak-demo-guide a[aria-current] { text-decoration: underline; }
+#souqak-demo-guide :focus-visible { outline: 3px solid #4b2fb8; outline-offset: 2px; }
+#souqak-demo-guide > button:focus-visible { outline-color: #ffb020; }
+/* The gallery's notes for reviewers (flow.js finds them), the frame picker of V022 to V025 and the view switch of W047 and W048. */
+[data-demo-note], header.preview > div:has(> #appearance), nav.switch:has(> #switch-label) { display: none !important; }
+/* V022 to V025: a phone keeps the bar's language button, the only one there. A wide screen has the word in its own header (a-shared.js). */
+header.preview:has(> #language) { justify-content: flex-end; border: 0; background: none; padding-block: 8px 0; }
+@media (min-width: 801px) { header.preview:has(> #language) { display: none; } }
+/* Some screens give notes and buttons a display of their own, which would keep a hidden one on screen. */
+.souqak-demo [hidden] { display: none !important; }
+@media print { #souqak-demo-guide { display: none; } }

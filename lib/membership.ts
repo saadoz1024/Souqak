@@ -11,19 +11,55 @@ export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.write",
   "vendor.catalog.publish",
   "vendor.catalog.archive",
+  "supplier.catalog.read",
+  "supplier.catalog.write",
+  "supplier.catalog.publish",
+  "supplier.catalog.archive",
   "vendor.team.invite",
+  "vendor.order.read",
   "supplier.order.read",
   "supplier.document.read",
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "vendor.setup.read",
+  "business.document.read",
+  "business.document.write",
+  "supplier.attachment.read",
+  "supplier.attachment.write",
+  "business.support.read",
+  "business.support.write",
+  "business.dispute.read",
+  "business.dispute.write",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
 export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.basket.own",
+  "shopper.checkout.submit",
+  "shopper.order.read",
   "shopper.notification.read",
   "shopper.notification.write",
+  "shopper.application.own",
+  "shopper.file.own",
+  "shopper.address.own",
+  "shopper.support.own",
+  "shopper.dispute.own",
+]);
+
+// Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
+export const staffActions: ReadonlySet<string> = new Set<string>([
+  "staff.application.read",
+  "staff.application.review",
+  "staff.rights.manage",
+  "staff.listing.review",
+  "staff.listing.manage",
+  "staff.support.read",
+  "staff.support.answer",
+  "staff.support.assign",
+  "staff.dispute.read",
+  "staff.dispute.decide",
+  "staff.dispute.assign",
 ]);
 
 function validId(id: unknown): boolean {
@@ -75,4 +111,9 @@ export function permits(
 /** The account comes from a checked session. The caller still compares the owner of the record. */
 export function shopperPermits(accountId: string, action: string): boolean {
   return validId(accountId) && shopperActions.has(action);
+}
+
+/** `granted` is what the database holds for an active staff member, never a caller's input. */
+export function staffPermits(granted: readonly string[], action: string): boolean {
+  return staffActions.has(action) && Array.isArray(granted) && granted.includes(action);
 }

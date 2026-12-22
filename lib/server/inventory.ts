@@ -1,9 +1,10 @@
 import type { Membership } from "../membership.ts";
+import { inAccountScope, type AccountSource } from "./account-scope.ts";
 import type { createActorResolver } from "./actor.ts";
+import { isCommitUnknown } from "./db.ts";
 
 type Authority = Pick<ReturnType<typeof createActorResolver>, "resolveSelection">;
 type Query = (sql: string, params: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
-type Lease = { query: Query; release(discard: boolean): void | Promise<void> };
 type Capability = "inventory.read" | "inventory.adjust";
 type Stock = { onHand: number | null; revision: string };
 
@@ -14,12 +15,12 @@ function revision(value: unknown): value is string {
     && (value.length < 19 || value <= "9223372036854775807");
 }
 
-/** Connect as the resolved account on an exclusive idle lease. Use a fresh
- * durable team read on a separate connection. The SQL gate binds the current
+/** connect is the app's database, or an exclusive idle lease logged in as the resolved account.
+ * Use a fresh durable team read on a separate connection. The SQL gate binds the current
  * version and independent inventory entitlement to the selected merchant.
  * A lost commit response can be ambiguous. Reload before attempting a new write. */
-export function createInventory(actor: Authority, connect: (accountId: string) => Promise<Lease>,
-  readTeam: (merchantId: string) => Promise<{ memberships: readonly (Membership & { membershipVersion?: string })[] }>) {
+export function createInventory(actor: Authority, connect: AccountSource<Query>,
+  readTeam: (merchantId: string, accountId: string) => Promise<{ memberships: readonly (Membership & { membershipVersion?: string })[] }>) {
   async function run<T>(session: string, generation: unknown, productId: unknown, capability: Capability,
     work: (query: Query, scope: string[]) => Promise<T>): Promise<T> {
     if (typeof productId !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(productId)) throw Error("Invalid");
@@ -35,7 +36,7 @@ export function createInventory(actor: Authority, connect: (accountId: string) =
       }
 
       async function checkTeam() {
-        const { memberships } = await readTeam(merchantId);
+        const { memberships } = await readTeam(merchantId, accountId);
         const matched = memberships.filter(member => member.userId === accountId && member.merchantId === merchantId);
         if (matched.length !== 1 || matched[0]?.active !== true || matched[0].membershipVersion !== membershipVersion)
           throw new InventoryError("Denied");
@@ -43,40 +44,27 @@ export function createInventory(actor: Authority, connect: (accountId: string) =
       }
 
       await checkTeam();
-      const db = await connect(accountId);
-      let discard = true;
-      let committing = false;
-      let result: T;
-      try {
-        await db.query(capability === "inventory.read"
-          ? "BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY" : "BEGIN ISOLATION LEVEL READ COMMITTED", []);
-        try {
+      const result = await inAccountScope(connect,
+        { accountId, merchantId, readOnly: capability === "inventory.read", end: "COMMIT" },
+        async query => {
           checkSelection();
-          await db.query("SELECT set_config('souqak.merchant_id',$1,true)", [merchantId]);
           async function checkCapability() {
-            const { rows } = await db.query(
+            const { rows } = await query(
               "SELECT current_user = session_user AND inventory.authorized($1,$2,$3,$4) AS allowed",
               [...scope, capability]);
             if (rows.length !== 1 || rows[0]?.allowed !== true) throw new InventoryError("Denied");
             checkSelection();
           }
           await checkCapability();
-          result = await work(db.query.bind(db), [...scope, productId]);
+          const value = await work(query, [...scope, productId]);
           await checkCapability();
-          committing = true;
-          await db.query("COMMIT", []);
-          discard = false;
-        } catch (error) {
-          await db.query("ROLLBACK", []);
-          discard = committing;
-          throw error;
-        }
-      } finally {
-        await db.release(discard);
-      }
+          return value;
+        });
       await checkTeam();
       return result;
     } catch (error) {
+      // Saved or not, nobody knows. The caller must see that, never "unavailable".
+      if (isCommitUnknown(error)) throw error;
       if (error instanceof InventoryError) throw Error(error.message);
       throw Error("Inventory unavailable");
     }
