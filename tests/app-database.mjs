@@ -11,7 +11,7 @@ import { PGlite, protocol } from "@electric-sql/pglite";
 import { createDatabase } from "../lib/server/db.ts";
 import { createDatabaseShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
-import { customers, prepare } from "./fixtures/app-database.mjs";
+import { customers, prepare, refusedLogins } from "./fixtures/app-database.mjs";
 
 test("row rules follow the person named by the app login", async t => {
   const pglite = new PGlite();
@@ -42,23 +42,31 @@ test("row rules follow the person named by the app login", async t => {
   }
   const admin = (sql, values) => as(null, query => query(sql, values));
 
+  // The server tells after each message whether a transaction is open.
+  const state = async () => (await pglite.execProtocol(protocol.serialize.sync())).messages
+    .find(m => m.name === "readyForQuery").status;
+
   const released = [];
   const poolFor = user => ({
     async connect() {
       const release = await lease(user);
+      let status = await state();
       return {
         async query({ text, values }) {
-          // PGlite hides the command tag, and the tag tells a real COMMIT from a silent rollback.
-          if (text === "COMMIT") {
-            const { messages } = await pglite.execProtocol(protocol.serialize.query(text));
-            return { rows: [], rowCount: null, command: messages.find(m => m.name === "commandComplete").text };
+          try {
+            // PGlite hides the command tag, and the tag tells a real COMMIT from a silent rollback.
+            if (text === "COMMIT") {
+              const { messages } = await pglite.execProtocol(protocol.serialize.query(text));
+              return { rows: [], rowCount: null, command: messages.find(m => m.name === "commandComplete").text };
+            }
+            const { rows, affectedRows } = await pglite.query(text, values);
+            return { rows, rowCount: affectedRows || rows.length };
+          } finally {
+            status = await state();
           }
-          const { rows, affectedRows } = await pglite.query(text, values);
-          return { rows, rowCount: affectedRows || rows.length };
         },
         release(destroy) { released.push(destroy); void release(); },
-        on() {},
-        removeListener() {},
+        getTransactionStatus: () => status,
       };
     },
     on() {},
@@ -104,6 +112,32 @@ test("row rules follow the person named by the app login", async t => {
       assert.deepEqual(await rows(identity, "SELECT souqak.publish_product('shop-b-draft') AS done"), [{ done: false }]);
     await assert.rejects(db.transaction(asA, query => query("DELETE FROM souqak.shopper_items"), { readOnly: true }),
       { code: "25006" });
+  });
+
+  await t.test("a person can publish their own draft", async () => {
+    const publish = "SELECT souqak.publish_product('shop-a-draft') AS done";
+    await assert.rejects(db.transaction(asA, async query => {
+      assert.deepEqual((await query(publish)).rows, [{ done: true }]);
+      assert.equal((await query("SELECT slug FROM souqak.public_catalog WHERE slug='shop-a-draft'")).rowCount, 1);
+      throw Error("undo");
+    }), /undo/);
+    assert.deepEqual(await rows(null, "SELECT slug FROM souqak.public_catalog WHERE slug='shop-a-draft'"), []);
+  });
+
+  await t.test("finding the person stays an index lookup, however many people there are", async () => {
+    const { rows: [{ body }] } = await admin("SELECT prosrc AS body FROM pg_proc WHERE oid='souqak.request_user()'::regprocedure");
+    const lookups = body.match(/SELECT i\.user_id [^;]+(?=\);)/g);
+    // With few rows PostgreSQL would read them all, so ask what it does when it may choose an index.
+    const plans = await as(null, async query => {
+      const seen = [];
+      await query("SET enable_seqscan = off");
+      for (const lookup of lookups) seen.push((await query("EXPLAIN (COSTS OFF) " + lookup)).rows[0]["QUERY PLAN"]);
+      await query("RESET enable_seqscan");
+      return seen;
+    });
+    assert.equal(plans.length, 2);
+    assert.match(plans[0], /^Index.* using identities_pkey/);
+    assert.match(plans[1], /^Index.* using identities_principal_key/);
   });
 
   await t.test("a request without a person sees only public data", async () => {
@@ -177,7 +211,9 @@ test("row rules follow the person named by the app login", async t => {
   });
 
   await t.test("a login outside sq_app cannot become a person through the setting", async () => {
-    for (const [login, own] of [["legacy_login", "legacy"], ["unmapped_login", null]]) {
+    // maker_login created sq_app, so it is a member of it, but without its rights.
+    assert.deepEqual((await admin("SELECT pg_has_role('maker_login','sq_app','MEMBER') AS member")).rows, [{ member: true }]);
+    for (const [login, own] of [["legacy_login", "legacy"], ["unmapped_login", null], ["maker_login", null]]) {
       await as(login, async query => {
         await query("SELECT set_config('souqak.person_id',$1,false), set_config('souqak.merchant_id','shop-a',false)", [a.id]);
         assert.deepEqual((await query("SELECT souqak.shopper_id() AS id")).rows, [{ id: own }]);
@@ -188,7 +224,7 @@ test("row rules follow the person named by the app login", async t => {
   });
 
   await t.test("db.ts refuses the owner's, a superuser's and other logins", async () => {
-    for (const login of ["postgres", "owner_login", "bypass_login", "legacy_login"]) {
+    for (const login of ["postgres", ...refusedLogins]) {
       let ran = false;
       await assert.rejects(createDatabase(poolFor(login)).transaction(asA, async () => { ran = true; }),
         /not allowed/, login);
@@ -218,6 +254,19 @@ test("row rules follow the person named by the app login", async t => {
       await query("SELECT 1/0").catch(() => {});
     }), /Transaction failed/);
     await clean("after a swallowed database error");
+    await assert.rejects(db.transaction(asA, async query => {
+      await query(change);
+      void query("SELECT 1/0");
+    }), /Transaction failed/);
+    await clean("after a database error nobody waited for");
+    await assert.rejects(db.transaction(asA, async query => {
+      await query(change);
+      // The driver cannot write a BigInt as JSON, so PostgreSQL never hears of this statement.
+      void query("SELECT $1::jsonb", [{ amount: 5n }]);
+    }), /Transaction failed/);
+    await clean("after a statement that was never sent");
+    await assert.rejects(db.transaction(asA, query => query("/* x */ COMMIT")), /Transaction control/);
+    await clean("after a hidden COMMIT");
     await assert.rejects(rows(asA, `SELECT 1; SELECT set_config('souqak.person_id','${b.id}',false)`), { code: "42601" });
     await clean("after a refused second statement");
     await db.query(asA, "SELECT set_config('souqak.person_id',$1,false), set_config('souqak.merchant_id','shop-a',false)", [a.id]);
