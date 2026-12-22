@@ -36,6 +36,7 @@
 }
 @media (forced-colors: active) {
   .kind:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .kind:has(:focus-visible) { outline: 3px dashed CanvasText; outline-offset: -3px; }
   .kind .dot { border-color: Highlight; background: HighlightText; forced-color-adjust: none; }
   .help-button:disabled { border: 1px solid GrayText; color: GrayText; }
 }
@@ -71,8 +72,8 @@
 @media (forced-colors: active) {
   .digit i { background: CanvasText; }
   .digit.waiting i { background: Highlight; forced-color-adjust: none; }
-  .digit input:focus { outline: 2px solid Highlight; }
   .digit.waiting input { outline: 2px solid Highlight; }
+  .digit input:focus { outline: 3px dashed CanvasText; }
   .edit:disabled { color: GrayText; }
 }
 
