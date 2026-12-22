@@ -316,6 +316,36 @@ test("product options, combinations and stock", async t => {
     await setting(true);
   });
 
+  await t.test("only a vendor sells, and the vendor's list counts the combinations", async () => {
+    await db.exec(`INSERT INTO souqak.stores (id, active, kind) VALUES ('shop-s',true,'supplier')`);
+    await db.query(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar,
+      description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
+      VALUES ('p-trade','shop-s','p-trade',true,'x','x','x','x','fashion','Plain',1,1,0,'Shop',0)`);
+    assert.equal((await saleLine("p-trade")).state, "gone");
+    const id = await product();
+    await saved(id, "0", sizes(line([s], 5000, { onHand: 3 }), line([m], 5000, { onHand: 4 })));
+    assert.equal(Number((await row("SELECT on_hand FROM souqak.product_stock WHERE product_id=$1", [id])).on_hand), 7);
+  });
+
+  await t.test("while Souqak approves, new words or prices of options wait again, stock does not", async () => {
+    const id = await product();
+    const made = await saved(id, "0", sizes(line([s], 5000, { onHand: 3 })));
+    const cut = await term("attribute", ["التفصيل", "Tailoring"], { values: [value("ض", "Slim")] });
+    const worn = await product();
+    await saved(worn, "0", { options: [cut.id], combinations: [line([cut.values[0].id])] });
+    await db.exec("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (true,'test')");
+    const state = async which => { const p = await facts(which); return [p.published, p.waiting]; };
+    const counted = await saved(id, made.revision, sizes(line([s], 5000,
+      { onHand: 9, stockRevision: made.combinations[0].stockRevision })));
+    assert.deepEqual(await state(id), [true, false]);
+    await saved(id, counted.revision, sizes(line([s], 5500)));
+    assert.deepEqual(await state(id), [false, true]);
+    const renamed = form("attribute", ["التفصيل", "Tailoring"], { values: [{ ...value("ض", "Narrow"), id: cut.values[0].id }] });
+    assert.equal((await change("owner", cut.id, cut.revision, "edit", renamed)).outcome, "ok");
+    assert.deepEqual(await state(worn), [false, true]);
+    await db.exec("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (false,'test')");
+  });
+
   await t.test("a deleted draft takes its options along", async () => {
     const id = await product("draft");
     const before = await count("souqak.combination_values");

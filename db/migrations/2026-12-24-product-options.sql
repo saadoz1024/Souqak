@@ -1,5 +1,5 @@
 -- Categories, attributes, brands, tags, and the options a product is sold in.
--- Apply after the app connection, accounts, permissions and products, under the same owner.
+-- Apply after the app connection, accounts, permissions, products and files, under the same owner.
 --
 -- FOR OTHER PIECES. A line of a basket, order, quote or coupon names a product and, when that product
 -- is sold in options, one combination of them. The column is option_id: text, no foreign key, NULL for
@@ -21,14 +21,7 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.taxonomy.delete', 'business'),
     ('vendor.stock.write', 'business');
 
--- What two names have in common when a person would call them the same: no letter case, accents,
--- Arabic marks or stretching, one kind of digits, single spaces. lib/catalog.ts searches the same way.
-CREATE FUNCTION souqak.plain_text(value text) RETURNS text
-LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT btrim(regexp_replace(translate(
-        regexp_replace(lower(normalize(value, NFKD)), '[\u0300-\u036F\u0610-\u061A\u0640\u064B-\u065F\u0670\u200B-\u200F\u061C]', '', 'g'),
-        'ٱىة٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', 'ايه01234567890123456789'), '\s+', ' ', 'g'))
-$$;
+-- Names are compared with souqak.plain_text of the products migration.
 
 -- ---------------------------------------------------------------- Tables
 
@@ -587,6 +580,12 @@ BEGIN
             after := souqak.term_view(saved);
         END IF;
         PERFORM souqak.add_catalog_line('term', target_id, step, saved.revision, before, after);
+        -- New names of options are new words in the shop.
+        IF saved.kind = 'attribute' AND step <> 'create'
+           AND (before->'nameAr', before->'nameEn', before->'values')
+               IS DISTINCT FROM (after->'nameAr', after->'nameEn', after->'values') THEN
+            PERFORM souqak.review_again(o.product_id) FROM souqak.product_options o WHERE o.attribute_id = target_id;
+        END IF;
         -- The trigger on products copies the top category and the brand. Writing the row starts it.
         IF saved.kind IN ('category', 'brand') AND step <> 'create' THEN
             UPDATE souqak.products p SET category = p.category
@@ -687,7 +686,7 @@ RETURNS TABLE(state text, merchant_id text, slug text, price_halalas bigint, ori
     sku text, picture_id text, label_ar text, label_en text, available bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT CASE
-            WHEN (p.published AND s.active) IS NOT TRUE THEN 'gone'
+            WHEN p.published IS NOT TRUE OR s.id IS NULL THEN 'gone'
             WHEN $2 IS NULL AND souqak.has_options(p.id) THEN 'choose'
             WHEN $2 IS NOT NULL AND (c.id IS NULL OR c.retired_at IS NOT NULL) THEN 'gone'
             WHEN coalesce(stock.free, 0) < 1 THEN 'sold_out'
@@ -697,7 +696,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         souqak.combination_label(c.id, 'ar'), souqak.combination_label(c.id, 'en'), stock.free
     FROM (VALUES (1)) AS always
     LEFT JOIN souqak.products p ON p.id = $1
-    LEFT JOIN souqak.stores s ON s.id = p.merchant_id
+    LEFT JOIN souqak.open_shops s ON s.id = p.merchant_id
     LEFT JOIN souqak.product_details d ON d.product_id = p.id
     LEFT JOIN souqak.product_combinations c ON c.id = $2 AND c.product_id = p.id
     LEFT JOIN LATERAL (
@@ -825,6 +824,14 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
         'revision', coalesce((SELECT d.revision FROM souqak.product_details d WHERE d.product_id = target), 0)::text)
 $$;
 
+-- What of that view a shopper reads: no stock numbers and no version.
+CREATE FUNCTION souqak.shopper_part(view jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('options', view->'options', 'combinations', (
+        SELECT coalesce(jsonb_agg(x - 'onHand' - 'held' - 'stockRevision' ORDER BY i), '[]')
+        FROM jsonb_array_elements(view->'combinations') WITH ORDINALITY AS given(x, i)))
+$$;
+
 -- The common start of a change to a product: who, which, still the same version. Null: go on.
 CREATE FUNCTION souqak.open_product_details(target text, expected bigint) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -833,7 +840,7 @@ DECLARE
     product souqak.products%ROWTYPE;
     actual bigint;
 BEGIN
-    IF NOT souqak.may_change_options('vendor.catalog.write') THEN
+    IF NOT souqak.may_change_products(store, 'write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     PERFORM souqak.lock_terms(store, false);
@@ -841,7 +848,7 @@ BEGIN
     IF NOT FOUND THEN RETURN jsonb_build_object('outcome', 'missing'); END IF;
     IF product.archived_at IS NOT NULL THEN RETURN jsonb_build_object('outcome', 'archived'); END IF;
     -- Changing what shoppers already see is publishing too.
-    IF product.published AND NOT souqak.allowed(store, 'vendor.catalog.publish') THEN
+    IF (product.published OR product.waiting) AND NOT souqak.catalog_allowed(store, 'publish') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     SELECT d.revision INTO actual FROM souqak.product_details d WHERE d.product_id = target;
@@ -867,6 +874,9 @@ BEGIN
         UPDATE souqak.products p SET category = p.category WHERE p.id = target;
         after := souqak.product_options_view(target);
         PERFORM souqak.add_catalog_line('product', target, step, version, before, after);
+        IF souqak.shopper_part(before) <> souqak.shopper_part(after) THEN
+            PERFORM souqak.review_again(target);
+        END IF;
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'product', after);
 END
@@ -1045,7 +1055,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp A
 DECLARE
     store text := current_setting('souqak.merchant_id', true);
 BEGIN
-    IF NOT souqak.allowed(store, 'vendor.catalog.read') THEN
+    IF NOT souqak.catalog_allowed(store, 'read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     PERFORM 1 FROM souqak.products p WHERE p.id = target_id AND p.merchant_id = store;
@@ -1054,6 +1064,17 @@ BEGIN
         'history', souqak.catalog_lines('product', target_id));
 END
 $$;
+
+-- The number in stock that the vendor's product list shows. With a number per size or colour it is
+-- the sum of the combinations on offer. No line: never entered.
+CREATE OR REPLACE VIEW souqak.product_stock AS
+    SELECT s.product_id, s.on_hand FROM inventory.stock s
+    WHERE NOT (souqak.has_options(s.product_id)
+               AND (SELECT o.stock_per_option FROM souqak.option_settings o))
+    UNION ALL
+    SELECT c.product_id, sum(c.on_hand)::bigint FROM souqak.product_combinations c
+    WHERE c.retired_at IS NULL AND (SELECT o.stock_per_option FROM souqak.option_settings o)
+    GROUP BY c.product_id;
 
 -- ---------------------------------------------------------------- Who may call what
 
@@ -1065,12 +1086,12 @@ BEGIN
     FOR made IN
         SELECT p.oid::regprocedure FROM pg_catalog.pg_proc p
         WHERE p.pronamespace = 'souqak'::regnamespace AND p.proname = ANY(ARRAY[
-            'plain_text', 'may_change_options', 'lock_terms', 'refuse_change', 'refuse_field', 'repeated_line',
+            'may_change_options', 'lock_terms', 'refuse_change', 'refuse_field', 'repeated_line',
             'slug_of', 'view_changes', 'add_catalog_line', 'catalog_lines', 'category_path', 'category_branch',
             'term_view', 'term_uses', 'value_uses', 'delete_values', 'save_values', 'check_parent', 'change_term',
             'read_term', 'list_terms', 'has_options', 'combination_label', 'sale_line', 'move_option_stock',
             'require_option_on_hold', 'keep_stock_setting', 'keep_catalog_facts', 'product_options_view',
-            'open_product_details', 'close_product_details', 'count_option_stock', 'save_product_options',
+            'open_product_details', 'shopper_part', 'close_product_details', 'count_option_stock', 'save_product_options',
             'set_option_stock', 'read_product_options'])
     LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', made);
