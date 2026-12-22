@@ -1,3 +1,55 @@
+# Basket contract (for Frontend)
+
+**Status: PLANNED. None of the four functions below exists yet.** What works today: the basket tables, their row rules and `createShopperBasket` for the older sign-in. No migration is needed.
+
+In `lib/server/shopper-basket.ts`. `person` is `await (await app())?.who.person(request.headers)`; never the old sign-in.
+
+```ts
+readBasket(person)                               // Result<Basket>
+changeBasket(person, revision, change)           // Result<Basket>: the whole new basket
+clearBasket(person, revision)                    // Result<Basket>: every quantity goes, saved items stay saved
+basketListings(person, slugs /* 1 to 100 */)     // Result<{ listings: Listing[] }>, only for merge
+```
+
+A route: `stop(request, origin, methods)`, `who.person` (nobody: `refuse(401, "signed_out")`), `readJson`, then `send(await fn(...))`, last `catch (error) { return failed(error) }`. The route checks the names of its own body fields.
+
+`revision` is the string last read, `"0"` for a basket never written. `change` is exactly one of:
+
+```ts
+{ type: "quantity", slug, quantity /* 1 to 99, or null to take it out */, selection? }
+{ type: "save", slug, saved /* boolean */, selection? }
+{ type: "merge", id /* new UUID v4 per device basket, same one on retry */,
+  items: [{ slug, quantity /* or null */, saved, selection /* required */ }] }  // 1 to 100
+```
+
+`selection` is `{ productId, merchantId }`. Leave it out for `quantity` and `save`: the server takes the one already in the basket, else what is on sale under the slug now. For `merge`: after sign-in call `basketListings`, show the person what will be added, then send with those selections. A quantity already in the basket wins, nothing is summed.
+
+```ts
+Basket = { revision: string, currency: "SAR", items: Item[] /* by slug */,
+  count: number /* pieces that are for sale */, itemsMinor: number, savingsMinor: number }
+Item = { slug, productId, merchantId, quantity: number | null, saved: boolean,
+  nameAr: string | null, nameEn: string | null, storeName: string | null, image: string | null,
+  priceMinor: number | null, originalPriceMinor: number | null,
+  availability: null /* no quantity */ | "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable" }
+Listing = { slug, productId, merchantId, nameAr, nameEn, storeName, image, priceMinor, originalPriceMinor }
+```
+
+An item that is no longer for sale has `null` names, image and prices and can only be removed (`quantity: null`, `saved: false`). Money is halalas. Delivery, discount, tax and the final total come from checkout (`souqak.review_checkout`), not from here. Checkout also counts stock held for unpaid orders, so it can say less than `availability` here. A size or colour comes later (piece 10) as a new field of the item.
+
+| Answer | Status | When |
+|---|---|---|
+| `{ error: "invalid", fields }` | 400 | `fields` keys: `revision`, `change`, `slug`, `quantity`, `saved`, `selection`, `id`, `items`, `slugs`. Values: `required`, `invalid` |
+| `{ error: "signed_out" }` | 401 | From the route: nobody is signed in |
+| `{ error: "denied" }` | 403 | No right to a basket, or a foreign origin |
+| `{ error: "stale", revision }` | 409 | The basket changed elsewhere. Read it again. Also a double click |
+| `{ error: "not_for_sale", field: slug }` | 409 | Cannot be added or raised. `basketListings` leaves such a slug out instead |
+| `{ error: "conflict", field: slug }` | 409 | The basket holds an older product under this slug. Take it out first |
+| `{ error: "used" }` | 409 | This merge was already done |
+| `{ error: "unconfirmed" }` | 503 | Saved or not, nobody knows. Read the basket before trying again, never show it as saved |
+| `{ error: "unavailable" }` | 503 | Could not be done, nothing saved |
+
+---
+
 # Backend: the older server files on the one database connection
 
 Branch `backend/shared-connection`, from `backend/base` `88a5486c` with `backend/app-database-connection` `2b3f29d0` merged in. Status 23 December 2026, 01:30: only this plan is done. No code, no migration, and no test or type check has run on this branch, not even on the merge. Stopped at the request of the Head. Reports go to the Backend Vice Head. The shared rules are in `D:/Souqak-Setup/backend/BRIEF.md`.
