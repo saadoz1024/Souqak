@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-EcQu3sRqVWDJUtZeuxFqMDKHzhdVgKnDXEdaQ0UnHpE='; script-src 'sha256-0fFfGCFyKXV0y7dpNKu+6dVJwiSvI3MPpJ+0iYn75AE='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-xNoDey6YIKOT68g14B+dyaMcxJzDxmrFrDYgKtIKigs='; script-src 'sha256-R0JHqRyoXmXxlBqM2Qm9YLdmunbaEIPDtcVimfSGrVo='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الطلبات</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -603,6 +603,8 @@ dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px
 body { display: flex; flex-direction: column; min-height: 100vh; }
 .vf-header { flex: none; }
 .vf-body { flex: 1 0 auto; }
+
+[hidden] { display: none !important; }
 
 .list-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; height: 52px; }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; margin-top: 20px; }
@@ -1895,13 +1897,13 @@ const toolbar = () => `<div class="tools card">
   ${pick('f-period', T('الفترة', 'Period'), 'calendar', [['', T('كل الفترات', 'All periods')], ...[10, 11, 12].map((m) => [m, dateText('', m, 2024).trim()])])}
 </div>`;
 
-const pager = (reason) => {
+const pager = (reason, ar, en) => {
   const num = (n, here) => off(here ? 'here' : '', n, reason, `aria-label="${T('الصفحة', 'Page')} ${n}"${here ? ' aria-current="page"' : ''}`);
   return `<nav class="pager" aria-label="${T('صفحات النتائج', 'Result pages')}">
   <p>${T('عرض 1 إلى 10 من 20 نتيجة', 'Showing 1 to 10 of 20 results')}</p>
   <div class="pages">${off('step prev', `${icon(EN ? 'left' : 'right', 16)}<span>${T('السابق', 'Previous')}</span>`, reason)}${(EN ? ['1', '...', '5', '6', '7', '...', '200'] : ['200', '...', '7', '6', '5', '...', '1']).map((n) => (n === '...' ? '<span>....</span>' : num(n, n === '6'))).join('')}${off('step next', `<span>${T('التالي', 'Next')}</span>${icon(EN ? 'right' : 'left', 16)}`, reason)}</div>
   <div class="size"><span>${T('عرض', 'Show')}</span>${off('', `<span>10</span>${icon('down', 16)}`, reason, `aria-label="${T('عدد النتائج في الصفحة: 10', 'Results per page: 10')}"`)}</div>
-</nav>${note(reason, 'التنقل بين صفحات النتائج غير متاح في هذه المعاينة.', 'Moving between result pages is unavailable in this preview.', 'pager-note')}`;
+</nav>${note(reason, ar || 'التنقل بين صفحات النتائج غير متاح في هذه المعاينة.', en || 'Moving between result pages is unavailable in this preview.', 'pager-note')}`;
 };
 
 const rowEye = (o) => `<button type="button" class="mini" data-open="${o.no}" aria-haspopup="dialog" aria-label="${T('عرض الطلب', 'View order')} ${o.no}">${icon('eye', 18)}</button>`;

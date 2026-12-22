@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-aDJmL1XXsI4WKs5jKn6GvewD/69py+4/gvzlBucUgJ8='; script-src 'sha256-FL1gLFAxScEuoSsNvY0AslTtEQMkLH5BQ5T1EfNhFlQ='; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-5Kn5mclGLnhNzglM0PMpySCy7NgPGvlgQkCWAhjodbY='; script-src 'sha256-FL1gLFAxScEuoSsNvY0AslTtEQMkLH5BQ5T1EfNhFlQ='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>الرئيسية</title>
 <style>
 /* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
@@ -540,10 +540,10 @@ bdi { unicode-bidi: isolate; }
 .pager .pages { display: flex; align-items: center; gap: 4px; direction: inherit; }
 .pager .pages button { width: 36px; height: 36px; border-radius: 18px; color: #1f242e; }
 .pager .pages button.here { background: #242730; color: #fff; }
-.pager .pages .step { width: 94px; gap: 14px; border: 1px solid #e9ebf0; color: #636978; font-weight: 500; margin-inline: 2px; }
+.pager .pages .step { width: 94px; gap: 14px; border: 1px solid #e9ebf0; color: #636978; font-weight: 500; margin-inline: 8px; }
 .pager .pages .step.next { width: 85px; }
 [dir="ltr"] .flip { transform: scaleX(-1); }
-.pager-note { margin-top: 5px !important; text-align: center; }
+.pager-note { margin: 3px 0 -13px !important; text-align: center; }
 
 /* Drawer */
 dialog.drawer { position: fixed; top: 0; bottom: auto; left: 0; right: auto; width: 455px; max-width: 100%; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 1px solid #e9ebf0; border-radius: 16px; color: #1f242e; background: #fff; font: 14px/20px "Souqak Readex", Tahoma, sans-serif; overflow: hidden; }
@@ -571,7 +571,7 @@ dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px
 }
 @media (max-width: 1199px) {
   .grid, .grid tbody, .grid tr, .grid td { display: block; width: auto; }
-  .grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .grid thead { display: none; }
   .grid colgroup { display: none; }
   .grid tr { margin: 12px; padding: 8px 0; border: 1px solid #e9ebf0; border-radius: 12px; }
   .grid td { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: auto; min-height: 40px; padding: 4px 12px; border: 0; overflow-wrap: anywhere; }
@@ -588,7 +588,7 @@ dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px
   .pager { flex-wrap: wrap; justify-content: center; height: auto; margin-top: 16px; }
   .pager .pages { flex-wrap: wrap; justify-content: center; }
   .pager .pages button, .pager .pages .step, .pager .size button { min-width: 44px; height: 44px; }
-  .pager-note { margin-top: 8px !important; }
+  .pager-note { margin: 8px 0 0 !important; }
   dialog .x { width: 44px; height: 44px; }
 }
 @media (forced-colors: active) {
@@ -603,6 +603,8 @@ dialog h3 { color: #0c0a20; font-size: 16px; font-weight: 700; line-height: 24px
 body { display: flex; flex-direction: column; min-height: 100vh; }
 .vf-header { flex: none; }
 .vf-body { flex: 1 0 auto; }
+
+[hidden] { display: none !important; }
 
 :root { --menu-h: 965px; }
 .top { display: grid; grid-template-columns: minmax(0, 716fr) minmax(0, 370fr); align-items: start; gap: 20px; }
