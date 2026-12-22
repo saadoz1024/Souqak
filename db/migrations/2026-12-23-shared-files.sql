@@ -25,11 +25,18 @@
 -- HOW ANOTHER PIECE JOINS, in its own later migration:
 -- 1. One function says who may do what with the files of its record:
 --      CREATE FUNCTION souqak.<piece>_files(store_id text, parent text, step text) RETURNS boolean
---    step is 'read', 'add' or 'change' (replace, reorder, delete). parent is the ID of the
---    record, or null for a draft: may this person prepare one at all? store_id is null for a
---    personal purpose. The person is souqak.request_user() and the active business
---    current_setting('souqak.merchant_id', true). It alone decides, so look the record up.
---    Answer false for 'change' once the record has been sent.
+--    It alone decides. parent is the ID of the record: look it up, and answer false when it does
+--    not belong to store_id. store_id is null for a personal purpose. The person is
+--    souqak.request_user(), the active business current_setting('souqak.merchant_id', true).
+--      'read'    may this person see the files of the record?
+--      'add'     may they add one? With parent null: may they prepare a draft for store_id at all?
+--      'change'  may they replace, reorder or delete? False once the record has been sent.
+--      'public'  asked only when the purpose is public, and for guests too: may everyone see the
+--                record now?
+--    Answer false for any other step.
+--    For 'add' and 'change' read the record FOR SHARE (so the function is VOLATILE), but never for
+--    'read' and 'public'. Every function that sends or deletes the record locks its row FOR UPDATE
+--    before it touches the files. Otherwise a file could still change after the record was sent.
 -- 2. UPDATE souqak.file_purposes SET gate = 'souqak.<piece>_files',
 --      read_permissions = '{...}', write_permissions = '{...}' WHERE name = '<purpose>';
 --    The server checks the same names. A new kind of upload box is one INSERT into that table.
@@ -187,6 +194,15 @@ BEGIN
 END
 $$;
 
+-- An active member of this store who acts for it now.
+CREATE FUNCTION souqak.acts_for(store_id text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (SELECT FROM souqak.memberships m WHERE m.user_id = souqak.request_user() AND m.active
+        AND m.merchant_id = store_id AND m.merchant_id = current_setting('souqak.merchant_id', true));
+END
+$$;
+
 CREATE FUNCTION souqak.file_allowed(store_id text, purpose_name text, parent text, step text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -199,6 +215,9 @@ BEGIN
     ELSIF step = 'public' THEN
         IF NOT rule.public OR rule.gate IS NULL THEN RETURN false; END IF;
     ELSIF souqak.request_user() IS NULL THEN
+        RETURN false;
+    ELSIF parent IS NULL AND store_id IS NOT NULL AND NOT souqak.acts_for(store_id) THEN
+        -- No record says whose draft it is, so no gate can open one in the name of another store.
         RETURN false;
     END IF;
     IF rule.gate IS NOT NULL THEN
@@ -369,6 +388,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     gone souqak.files%ROWTYPE;
 BEGIN
+    PERFORM souqak.lock_files(store_id, purpose_name, parent);
     FOR gone IN
         DELETE FROM souqak.files f
         WHERE f.id IN (SELECT x.id FROM souqak.files_at(store_id, purpose_name, parent) x) RETURNING f.*
@@ -381,7 +401,8 @@ $$;
 
 -- For the approval of an application: files at a person's record become files of a store. They keep
 -- their IDs, and from then on only the store's rights count. Give the person their membership
--- first: files of anyone else are 'missing', so a wrong ID can never open a stranger's file.
+-- first: files of anyone who is not an active member are 'missing', so a wrong ID never opens a
+-- stranger's file.
 -- Null: done. Otherwise nothing moved: 'missing', 'refused' by the virus scan, 'too_many', 'full',
 -- or the new purpose does not take such a file.
 CREATE FUNCTION souqak.hand_over_files(ids text[], store_id text, purpose_name text, parent text) RETURNS text
@@ -405,7 +426,7 @@ BEGIN
     INTO found_files, size, infected, refusal FROM (
         SELECT * FROM souqak.files f
         WHERE f.id = ANY(ids) AND f.parent_id IS NOT NULL AND f.person_id IN (
-            SELECT m.user_id FROM souqak.memberships m WHERE m.merchant_id = store_id)
+            SELECT m.user_id FROM souqak.memberships m WHERE m.merchant_id = store_id AND m.active)
         ORDER BY f.id FOR UPDATE) o;
     refusal := CASE WHEN found_files <> cardinality(ids) THEN 'missing' WHEN infected THEN 'refused'
         ELSE coalesce(refusal, souqak.files_refusal(store_id, purpose_name, parent, found_files, size, size)) END;
@@ -550,6 +571,7 @@ CREATE FUNCTION souqak.file_change_refusal(target_id text, expected bigint) RETU
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     old souqak.files%ROWTYPE;
+    saved souqak.files%ROWTYPE;
 BEGIN
     PERFORM souqak.lock_membership();
     SELECT * INTO old FROM souqak.files f WHERE f.id = target_id;
@@ -559,11 +581,15 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     PERFORM souqak.lock_files(old.merchant_id, old.purpose, old.parent_id);
-    SELECT * INTO old FROM souqak.files f WHERE f.id = target_id FOR UPDATE;
+    SELECT * INTO saved FROM souqak.files f WHERE f.id = target_id FOR UPDATE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
-    ELSIF old.revision IS DISTINCT FROM expected THEN
-        RETURN jsonb_build_object('outcome', 'stale', 'revision', old.revision::text);
+    ELSIF saved.revision IS DISTINCT FROM expected
+        -- The right was checked for the old place. While this waited for the lock, a draft can have
+        -- become part of a record that is already sent, and its next revision is easy to guess.
+        OR (saved.merchant_id, saved.person_id, saved.purpose, saved.parent_id)
+            IS DISTINCT FROM (old.merchant_id, old.person_id, old.purpose, old.parent_id) THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
     END IF;
     RETURN NULL;
 END
@@ -679,7 +705,7 @@ $$;
 CREATE FUNCTION souqak.read_files(store_id text, purpose_name text, parent text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    member boolean;
+    member boolean := souqak.acts_for(store_id);
     lines jsonb;
 BEGIN
     IF NOT souqak.file_allowed(store_id, purpose_name, parent, CASE WHEN parent IS NULL THEN 'add' ELSE 'read' END) THEN
@@ -692,8 +718,6 @@ BEGIN
     END IF;
     -- The history names people. All of it is for the owning store. Anyone else who may read the
     -- files, such as the other side of a request, sees only their own lines.
-    member := EXISTS (SELECT FROM souqak.memberships m WHERE m.user_id = souqak.request_user() AND m.active
-        AND m.merchant_id = store_id AND m.merchant_id = current_setting('souqak.merchant_id', true));
     SELECT coalesce(jsonb_agg(jsonb_build_object('fileId', h.file_id, 'action', h.action,
         -- Souqak's staff hand over and its scanner scans. The store sees that, not who.
         'actor', CASE WHEN h.action NOT IN ('hand_over', 'scan') THEN h.actor END,
@@ -807,7 +831,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION souqak.next_file_scans(integer), souqak.set_scan_result(uuid,text),
-    souqak.product_files(text,text,text), souqak.file_allowed(text,text,text,text),
+    souqak.product_files(text,text,text), souqak.acts_for(text), souqak.file_allowed(text,text,text,text),
     souqak.file_allowed(souqak.files,text), souqak.files_at(text,text,text), souqak.file_view(souqak.files),
     souqak.file_limits(text), souqak.add_file_line(souqak.files,text,jsonb), souqak.lock_membership(),
     souqak.lock_files(text,text,text),

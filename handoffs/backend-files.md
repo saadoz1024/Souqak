@@ -1,8 +1,8 @@
 # Backend piece 7: file upload, private storage, opening with permission
 
-- Status: active. The tables and database functions are finished and tested, with personal files and the virus scan state. The server file, the simulated storage and the routes are not written yet
-- Owner session: backend builder for piece 7. Reports go to the Backend Vice Head
-- Branch: `backend/files`, `backend/base` joined at `7557ae04`
+- Status: handed off on 23 December 2026, 01:35, because only 12 sessions may run. The tables are finished. The server part is written, but not proved: see "Checked"
+- Owner session: backend builder for piece 7. Reports go to the Backend Vice Head, who calls it back
+- Branch: `backend/files`, `backend/base` joined at `657c7631`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -10,12 +10,18 @@
 Upload with a size limit and allowed types checked by content; private storage outside the web root behind a small interface; a private file opens only with permission, through the server; product pictures are public only while the product is published; replace and delete leave a history line; no half file stays behind. Functions WEB-037, VEN-019, VEN-068, SUP-018, and the older SUP-011, FAC-012, ACC-010, ACC-011.
 
 ## Files and tables in use
-`db/migrations/2026-12-23-shared-files.sql`, `tests/files.mjs`, five names in `lib/membership.ts`. Still to write: `lib/server/files.ts`, `lib/server/file-store.ts`, `app/api/files/...`, `tests/files.test.ts`. Tables `souqak.file_purposes`, `souqak.files`, `souqak.file_leftovers`, `souqak.file_history`.
+`db/migrations/2026-12-23-shared-files.sql`, five names in `lib/membership.ts`, `lib/server/files.ts`, `file-store.ts`, `file-content.ts` and `simulated-file-store.ts` there, `app/api/files/...`, `tests/files.mjs`, `tests/files-routes.mjs`, `tests/files.test.ts`, `tests/file-samples.ts`. Tables `souqak.file_purposes`, `souqak.files`, `souqak.file_leftovers`, `souqak.file_history`.
 
 ## The interface for the other pieces
 A file belongs to one store or to one person, as its purpose says. Every function takes the store first: null for a personal purpose, because the person is always `souqak.request_user()`. A file starts as a draft that only its uploader sees, for 7 days, or directly at a record.
 
-1. Say who may, in your own migration. `step` is `read`, `add` or `change` (replace, reorder, delete). `parent` is the ID of your record, null for a draft (may this person prepare one at all?). `store_id` is null for a personal purpose, so look your record up. Your function alone decides; answer false for `change` once the record is sent.
+1. Say who may, in your own migration. Your function alone decides. `parent` is the ID of your record: look it up, and answer false when it does not belong to `store_id`. `store_id` is null for a personal purpose.
+   - `read`: may this person see the files of the record?
+   - `add`: may they add one? With `parent` null: may they prepare a draft at all?
+   - `change` (replace, reorder, delete): false once the record is sent.
+   - `public`: asked only for purposes with `public = true`, for guests too. True only while everyone may see the record.
+   - Any other step: false.
+   - For `add` and `change` read your record `FOR SHARE` (so the function is `VOLATILE`), never for `read` and `public`. Every function of yours that sends or deletes the record locks its row `FOR UPDATE` before it touches the files. Otherwise a file can still change after sending.
 ```sql
 CREATE FUNCTION souqak.<piece>_files(store_id text, parent text, step text) RETURNS boolean ...
 UPDATE souqak.file_purposes SET gate = 'souqak.<piece>_files',
@@ -26,7 +32,7 @@ UPDATE souqak.file_purposes SET gate = 'souqak.<piece>_files',
 refusal := souqak.attach_files(store_id, '<purpose>', record_id, file_ids);
 ```
 3. `souqak.files_of(store_id, purpose, record_id)` returns the list as JSON. `souqak.delete_files_of(...)` removes the files with your record.
-4. Approval of an application: `souqak.hand_over_files(ids, store_id, purpose, parent)` turns files at a person's record into files of the store. Save the person's membership FIRST: files of anyone who is not a member of that store are `missing`, so a wrong ID never opens a stranger's file. Suggested parents: `documents` for `store-document`, `logo` and `cover` for `store-picture`.
+4. Approval of an application: `souqak.hand_over_files(ids, store_id, purpose, parent)` turns files at a person's record into files of the store. Save the person's active membership FIRST: files of anyone who is not an active member of that store are `missing`, so a wrong ID never opens a stranger's file. Suggested parents: `documents` for `store-document`, `logo` and `cover` for `store-picture`.
 5. Another kind of upload box is one INSERT into `souqak.file_purposes` in your own migration.
 
 These four check no permission; your function does. No app role can call them.
@@ -55,20 +61,31 @@ These four check no permission; your function does. No app role can call them.
 - A click key (UUID from the browser) makes a double click save one file. Versions make the second editor `stale`.
 - The history shows people only to members of the owning store. Others who may read see their own lines.
 
-## Next step: the server part
-Not started. The Head's rules: no real storage and no real scanner is chosen, so the upload route on a server answers `closed`; nothing in the settings can switch the simulated ones on. Invented files exist only in the embedded test database and in a test's own temporary folder, which the test removes.
+## The server part
+The addresses, headers and answers for Frontend are at the top of `lib/server/files.ts`. Beside the usual codes:
 
-1. `lib/server/file-store.ts`: `FileStore` = `put(key, content)` whole or nothing, `get(key)` with size and stream or null, `delete(key)` also when it is gone. `VirusScanner` = `scan(content)` gives `clean` or `refused`. `fileServices()` returns null until both are chosen. `createSimulatedFileStore(folder)` refuses a folder outside the system's temporary folder, writes `<key>.part` with `wx`, syncs, renames, and deletes both names. `createSimulatedVirusScanner()` finds no real virus; it refuses content with an invented marker (not the EICAR text, which could alarm the PC's own protection). `scanWaitingFiles(query, services)` for the scanner's own login.
-2. `lib/server/files.ts`: `createFiles({ who, guest, origin }, services)`; the route calls `app()` and `fileServices()`. `?as={store}` names the store the person acts for: `who.member(headers, as)`, without it `who.person(headers)`. In `/of/{store}/` it defaults to that store. Server check: any one of the purpose's names, with `permits`, `shopperPermits`, or for a staff name `who.staff(headers)` (use `staffPermits` when it is in the base). For replace and delete take the write names from `souqak.file_limits(purpose)`.
-3. Addresses:
-   - `/api/files/of/{store}/{purpose}/{parent}` and, for a personal purpose, `/api/files/mine/{purpose}/{parent}`. Without `{parent}`: drafts. `POST`: the raw file as body, headers `x-file-name` (percent-encoded), `x-upload-key` (UUID) and the length. `GET`: list, limits, history, and whether uploads are open or closed. `PUT { files: [{ id, revision }] }`: the whole order, drafts included; the first picture is the main one.
-   - `GET /api/files/{id}` opens, first as a guest, then as the person. `PUT { draft, revision }` replaces. `DELETE ?revision=`.
-4. Upload: closed check, person, input, permission, `begin_upload`, read in memory (limit on the bytes held at once in all and per person, and on the time), check the content, store, `finish_upload`. On any failure delete the content and call `file_cleaned`. After an unknown commit (`isCommitUnknown`) delete nothing and answer `unknown`: cleaning settles it.
-5. Content check: JPEG (walk the segments to the size), PNG, GIF, at most 50 megapixels; PDF with header and end mark. Phone photos often carry extra data after the end, so do not refuse that. An `.ai` file is accepted when it is PDF inside. Clean control and bidi characters from names. Add the right ending when the name does not fit the content.
-6. Answers: `nosniff`, a closed content policy, private files `no-store`, public pictures `no-cache` with an ETag, PDF as a download with the Arabic name. `waiting` and `refused`: 409 with name, size and state.
-7. Tests: `tests/files.test.ts` with fakes, and one run through the handler, PGlite and the simulated storage in a temporary folder, with a step killed in the middle and nothing left. Break one check on purpose.
-8. In the running app: a 12 MB upload must arrive whole. Next.js 16.5 cuts a body at 10 MB when `proxy.ts` runs for the address; its matcher is only `/demo/help-center`.
-9. The older document files, which no other piece owns: `document-service.ts` line 16 expects one login per person (`session_user::text = $1`) and a connection per account; use `db.transaction({ personId, businessId }, work, { readOnly: true })` and compare `souqak.shopper_id()`. `document-metadata-read.ts` then needs no pool per account. `document-repository.ts` needs no change.
+| Answer | Meaning |
+|---|---|
+| 503 `closed` | no storage and no scanner is chosen. The list says it before, with `open: false` |
+| 503 `busy`, `Retry-After` | too much is being uploaded at once. Send files one after the other |
+| 503 `unconfirmed` | saved or not, nobody knows. Send it again with the same `x-upload-key`: that never makes a second file |
+| 400 `invalid`, `fields.file` | `required`, `too_large`, `incomplete`, `wrong_type`, `broken`, `too_many_pixels`, `too_small` |
+| 409 `waiting`, `refused` | with `file` beside it: name, size and state, never the content |
+| 409 | `stale` (with `revision`), `too_many`, `full`, `key_used`, `expired` |
+
+- `fileServices()` in `file-store.ts` returns null in code, so no setting opens the upload. The simulated storage and scanner are in a file of their own, and a unit test fails when anything in `app`, `components` or `lib` imports it.
+- A public picture is answered before the check of the host, because the request of `next/image` inside the server has no headers at all (`fetchInternalImage` in Next.js 16.5.1).
+- When the storage fails, the key stays noted and the content goes with a later cleaning: a slow storage may still take it after it said no.
+- An upload is held in memory: 64 MB per person and 256 MB in all, 5 minutes for the body.
+- Joined with `lib/server/route.ts` and `App` from `lib/server/request.ts`. It opens by itself when `app()` answers.
+
+## Next step
+1. Look at "Checked". Whatever is marked "not run" comes first, through `D:/Souqak-Setup/backend/slot.sh`: `tests/files.mjs`, `tests/files-routes.mjs`, the type check, the build.
+2. The other findings of the independent reader, in `D:/Souqak-Setup/backend/findings/files.md` (outside Git). F1, F2, F4, F5 and F6 are corrected. Open and not yet proved: F3, F7, F8, F9, F10, F11. F3, F9 and F10 look right to me from reading the code.
+3. Break rules of the server part on purpose in copies and see the tests fail.
+4. The other embedded suites, and `node tools/test-db.mjs migrations` once `db/pilot/migrations.json` has the new checksum.
+5. In the running app, when signing in is joined: a 12 MB upload must arrive whole. Next.js 16.5 cuts a body at 10 MB when `proxy.ts` runs for the address; its matcher is only `/demo/help-center`.
+6. The older document files, which no other piece owns: `document-service.ts` line 16 expects one login per person (`session_user::text = $1`) and a connection per account; use `db.transaction({ personId, businessId }, work, { readOnly: true })` and compare `souqak.shopper_id()`. `document-metadata-read.ts` then needs no pool per account. `document-repository.ts` needs no change.
 
 ## Uploaded pictures in the shop, to join with piece 10
 | Where | Today | Change |
@@ -78,7 +95,7 @@ Not started. The Head's rules: no real storage and no real scanner is chosen, so
 | `tests/catalog-upgrade.mjs` line 114 | compares the text of the view | the new text |
 | Product page, W022 and W027 | one picture | `souqak.product_pictures(slug)` as a guest: ID, width and height, main picture first |
 
-A new product without a picture has no `/design` file either, so it needs a placeholder picture. Pictures are sent in their original size, up to 10 MB. Piece 10 should show small copies, for example with `next/image` and `images.localPatterns`.
+A new product without a picture has no `/design` file either, so it needs a placeholder picture. Pictures are sent in their original size, up to 10 MB. Piece 10 should show small copies, for example with `next/image` and `images.localPatterns`. `next/image` keeps its small copies for a while, so a picture could stay visible after its product is unpublished: check `images.minimumCacheTTL` when joining.
 
 ## Decisions, and options rejected
 - Settings in a table, one line per purpose, so no piece overwrites another's.
@@ -93,22 +110,25 @@ None.
 ## Checked
 | Check | Result |
 |---|---|
-| `tests/files.mjs` on PGlite, all migrations in order | 15 of 15, counting the parent |
-| 13 rules broken on purpose in copies | all 13 noticed |
-| `permissions`, `product-management`, `persistent-catalog-db` | 20 of 20 |
-| `tests/membership.test.ts`, `tests/products.test.ts` | 22 of 22 |
+| `tests/files.test.ts` (the server part with fakes), with the route, membership and products tests | 40 of 40 |
+| `tests/files.mjs` on PGlite, before the corrections F1, F2, F4, F5, F6 | 15 of 15, and 13 rules broken on purpose were noticed |
+| `tests/files.mjs` after these corrections | NOT RUN |
+| `tests/files-routes.mjs`: handler, real transactions, PGlite, simulated storage | NOT RUN, not even once |
+| Type check, build | NOT RUN |
+| `permissions`, `product-management`, `persistent-catalog-db`, before the corrections | 20 of 20 |
 
 ## Not tested or not certain
-- The other embedded suites have not run with this migration, nor has `tools/test-db.mjs migrations`, which fails until the line in `db/pilot/migrations.json` exists.
-- Two uploads at the very same moment, and the lock order, need the native PostgreSQL on GitHub.
-- No type check or build was run. No server code exists yet.
+- Two steps at the very same moment, and the lock order, need the native PostgreSQL on GitHub. F1 is tested with a gate that does what the other tab would do.
+- The other embedded suites have not run with this migration, nor has `tools/test-db.mjs migrations`.
+- Nothing was opened in the running app: `app()` still answers null there.
 - Location data inside phone photos is not removed. It would become public with a product picture.
 - A refused content stays stored, closed, until its file is deleted or replaced.
+- Four people with slow connections can fill the 256 MB for uploads for 5 minutes. Others then get `busy`.
 
 ## Waiting on
 - Owner, settings with a starting value: 600 x 600 read as the smallest size; V048 says 2 MB and JPG or PNG where V006 and V050 say 3.1 MB and GIF too (3.1 MB used); V008 and V051 promise 5 GB per application; 20 files per manufacturing request, 10 files of 10 MB per message, 1 GB of message files and 50 MB of application pictures per person are the builder's choice, because the screens name no number; drafts live 7 days.
 - Owner: the storage and the virus scanner. Uploads stay closed until both are chosen.
-- Vice Head: the line in `db/pilot/migrations.json`, and the role `sq_scanner` when a scanner is chosen.
+- Vice Head: the new checksum in `db/pilot/migrations.json` (the corrections changed the migration), and the role `sq_scanner` when a scanner is chosen.
 
 ## Limits
 PGlite only, through `D:/Souqak-Setup/backend/slot.sh`, one combined run instead of many small ones: the queue is long. No subagents, workflows, browser, pull request, merge or release.

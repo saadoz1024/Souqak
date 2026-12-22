@@ -219,9 +219,9 @@ test("files in the database", async t => {
 
   await t.test("another piece joins with one function and one line", async () => {
     await db.exec(`SET ROLE migrator;
-      CREATE FUNCTION souqak.test_files(owner_id text, parent text, step text) RETURNS boolean LANGUAGE sql
-      AS $$ SELECT souqak.allowed('shop-a','business.document.write') OR (step = 'read' AND parent = 'r-1'
-        AND souqak.allowed('shop-b','vendor.catalog.read')) $$;
+      CREATE FUNCTION souqak.test_files(store_id text, parent text, step text) RETURNS boolean LANGUAGE sql
+      AS $$ SELECT store_id = 'shop-a' AND (souqak.allowed(store_id,'business.document.write')
+        OR (step = 'read' AND parent = 'r-1' AND souqak.allowed('shop-b','vendor.catalog.read'))) $$;
       UPDATE souqak.file_purposes SET gate='souqak.test_files' WHERE name='manufacturing-attachment'; RESET ROLE`);
     async function file(parent) {
       const { file: { id } } = await upload("owner", parent, { purpose: "manufacturing-attachment" });
@@ -231,6 +231,18 @@ test("files in the database", async t => {
     assert.equal(await open("other", await file("r-1")), "ok");
     assert.equal(await open("other", await file("r-2")), "missing");
     await assert.rejects(db.exec("UPDATE souqak.file_purposes SET gate='souqak.nothing'"), /Unknown permission or gate/);
+  });
+
+  await t.test("even a careless gate opens no draft in the name of another store", async () => {
+    await db.exec(`SET ROLE migrator;
+      CREATE FUNCTION souqak.test_careless(store_id text, parent text, step text) RETURNS boolean LANGUAGE sql AS 'SELECT true';
+      UPDATE souqak.file_purposes SET gate='souqak.test_careless' WHERE name='manufacturing-attachment'; RESET ROLE`);
+    const box = { purpose: "manufacturing-attachment" };
+    assert.equal((await upload("owner", null, { ...box, store: "shop-b" })).outcome, "denied");
+    assert.equal((await upload("stranger", null, box)).outcome, "denied");
+    const { file } = await upload("owner", null, box);
+    assert.equal((await as("owner", "delete_file($1,1)", [file.id])).outcome, "ok");
+    await db.exec("UPDATE souqak.file_purposes SET gate='souqak.test_files' WHERE name='manufacturing-attachment'");
   });
 
   const paper = { purpose: "application-document", store: null, content: picture({ name: "licence.png" }) };
@@ -266,10 +278,18 @@ test("files in the database", async t => {
   await t.test("after attaching, the gate of the purpose decides", async () => {
     await db.exec(`SET ROLE migrator;
       CREATE TABLE souqak.test_applications (id text PRIMARY KEY, person text, sent boolean);
-      CREATE FUNCTION souqak.test_application_files(store_id text, parent text, step text) RETURNS boolean LANGUAGE sql
-      AS $$ SELECT parent IS NULL OR EXISTS (SELECT FROM souqak.test_applications a WHERE a.id = parent
-        AND ((a.person = souqak.request_user() AND (step = 'read' OR NOT a.sent))
-          OR (step = 'read' AND a.sent AND souqak.request_user() = 'reviewer'))) $$;
+      CREATE FUNCTION souqak.test_application_files(store_id text, parent text, step text) RETURNS boolean LANGUAGE plpgsql
+      AS $$ DECLARE a souqak.test_applications%ROWTYPE;
+      BEGIN
+        IF step IN ('add', 'change') THEN
+          IF parent IS NULL THEN RETURN step = 'add'; END IF;
+          -- Whoever sends the application waits until this change is saved, or the other way round.
+          SELECT * INTO a FROM souqak.test_applications x WHERE x.id = parent FOR SHARE;
+          RETURN FOUND AND a.person = souqak.request_user() AND NOT a.sent;
+        END IF;
+        RETURN step = 'read' AND EXISTS (SELECT FROM souqak.test_applications x WHERE x.id = parent
+          AND (x.person = souqak.request_user() OR (x.sent AND souqak.request_user() = 'reviewer')));
+      END $$;
       CREATE FUNCTION souqak.test_attach(store_id text, purpose text, record text, ids text[]) RETURNS text
       LANGUAGE sql SECURITY DEFINER AS $$ SELECT souqak.attach_files(store_id, purpose, record, ids) $$;
       INSERT INTO souqak.test_applications VALUES ('app-1','applicant',false),('app-2','stranger',false),
@@ -292,6 +312,26 @@ test("files in the database", async t => {
     const seen = await as("reviewer", "read_files(NULL,'application-document','app-1')");
     assert.deepEqual([seen.files.length, seen.history.length], [2, 0], "the history names people");
     assert.equal((await as("applicant", "read_files(NULL,'application-document','app-1')")).history.length, 2);
+  });
+
+  await t.test("a draft that joins a sent record at the same moment is not changed any more", async () => {
+    const draft = (await upload("applicant", null, paper)).file;
+    const next = (await upload("applicant", null, paper)).file;
+    // There is one connection only, so this gate does what another tab would do after the check.
+    await db.exec(`SET ROLE migrator;
+      CREATE FUNCTION souqak.test_sends(store_id text, parent text, step text) RETURNS boolean LANGUAGE plpgsql AS $$
+      BEGIN
+        UPDATE souqak.files f SET parent_id='app-1', position=9, revision=f.revision+1
+        WHERE f.id='${draft.id}' AND f.parent_id IS NULL;
+        RETURN parent IS NULL;
+      END $$;
+      UPDATE souqak.file_purposes SET gate='souqak.test_sends' WHERE name='application-document'; RESET ROLE`);
+    for (const [call, values] of [["replace_file($1,2,$2)", [draft.id, next.id]], ["delete_file($1,2)", [draft.id]]]) {
+      assert.deepEqual(await as("applicant", call, values), { outcome: "stale", revision: "2" }, call);
+      await db.query("UPDATE souqak.files SET parent_id=NULL, position=NULL, revision=1 WHERE id=$1", [draft.id]);
+    }
+    await db.exec("UPDATE souqak.file_purposes SET gate='souqak.test_application_files' WHERE name='application-document'");
+    for (const { id } of [draft, next]) assert.equal((await as("applicant", "delete_file($1,1)", [id])).outcome, "ok");
   });
 
   await t.test("a personal file gets no store purpose, nor the other way round", async () => {
@@ -327,7 +367,9 @@ test("files in the database", async t => {
     await assert.rejects(as("applicant", "hand_over_files($1,'shop-a','store-document','documents')", [ids]), /permission denied/);
     await db.query("INSERT INTO souqak.stores VALUES ('shop-n',true)");
     assert.equal(await hand(ids), "missing", "the person is not a member of that store");
-    await db.query("INSERT INTO souqak.memberships VALUES ('applicant','shop-n',true,'{vendor.catalog.read}')");
+    await db.query("INSERT INTO souqak.memberships VALUES ('applicant','shop-n',false,'{vendor.catalog.read}')");
+    assert.equal(await hand(ids), "missing", "a former member");
+    await db.query("UPDATE souqak.memberships SET active=true WHERE merchant_id='shop-n'");
 
     const draft = (await upload("applicant", null, paper)).file;
     const { rows: [theirs] } = await db.query("SELECT id FROM souqak.files WHERE person_id='stranger'");
@@ -357,7 +399,12 @@ test("files in the database", async t => {
   });
 
   await t.test("a deleted product takes its pictures along", async () => {
-    await db.exec("DELETE FROM souqak.products WHERE id='cup'");
+    await db.transaction(async tx => {
+      await tx.query("DELETE FROM souqak.products WHERE id='cup'");
+      const { rows } = await tx.query(`SELECT FROM pg_locks WHERE locktype='advisory'
+        AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('souqak.files/store/shop-a', 0)`);
+      assert.equal(rows.length, 1, "an upload at the same moment waits for the deletion");
+    });
     assert.equal(await count("files WHERE purpose='product-picture' AND parent_id IS NOT NULL"), 0);
   });
 });
