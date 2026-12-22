@@ -276,13 +276,18 @@
     }
     place(button, "start");
   };
-  /* Built React pages must take over their own markup before it is changed. Never longer than five seconds. */
+  /* Built React pages must take over their own markup before it is changed. React marks each element that it takes, but
+     some are never its own. So it is done when all are marked, or when the number of marks has stopped growing. */
   const hydrated = async () => {
     if (!document.querySelector('script[src*="/_next/"]')) return;
-    const taken = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
-    for (let wait = 0; wait < 200; wait++) {
-      const parts = [...document.querySelectorAll("main, main *")];
-      if (parts.length && parts.every((part) => part.closest("svg") || taken(part))) break;
+    const marked = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
+    const end = performance.now() + 5000;
+    for (let before = 0, same = 0; same < 8 && performance.now() < end; ) {
+      const parts = [...document.querySelectorAll("main, main *")].filter((part) => !part.closest("svg"));
+      const now = parts.filter(marked).length;
+      if (now && now === parts.length) break;
+      same = now && now === before ? same + 1 : 0;
+      before = now;
       await new Promise((done) => setTimeout(done, 25));
     }
     await new Promise((done) => setTimeout(done, 50));
