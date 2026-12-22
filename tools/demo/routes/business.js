@@ -130,6 +130,11 @@
       from: "S010", on: "[data-open]", to: "S011", after: true,
       run: (element, demo) => {
         overList(demo, "S010", "S011", ".k-overlay", ".d-close");
+        const { cells } = element.closest("tr");
+        /* The design's first order has another value and date in its drawer than in its row. */
+        const [value, date] = document.querySelectorAll(".k-drawer .d-grid dd");
+        value.firstElementChild.textContent = money(demo, amount(cells[5]).toLocaleString("en-US"));
+        date.textContent = plain(cells[6]);
         const id = plain(document.querySelector("#d-title bdi"));
         const change = kept(demo).orders?.[id];
         if (change) showOrder(demo, id, change);
@@ -153,10 +158,9 @@
       },
     },
 
-    { from: "S014", on: "a.btn.main", to: "S016", native: true },
+    { from: ["S014", "S015"], on: "a.btn.main", to: "S016", run: (element, demo) => { nextRequest(demo); } },
     { from: "S014", on: "a.btn.tint", to: "S015", native: true },
     { from: "S015", on: "a.backbtn", to: "S014", native: true },
-    { from: "S015", on: "a.btn.main", to: "S016", native: true },
     /* The page's own link leaves out the frame, so the demo would not know where it is. */
     { from: "S015", on: "a.btn.soft", to: "S008" },
     { from: "S016", on: ".actions a.btn.main", to: "S017", native: true },
@@ -166,16 +170,6 @@
     { from: ["S017", "S018"], on: ".steps li:nth-child(1) a", to: "S016", native: true },
     { from: ["S016", "S018"], on: ".steps li:nth-child(2) a", to: "S017", native: true },
     { from: ["S016", "S017"], on: ".steps li:nth-child(3) a", to: "S018", native: true },
-    {
-      from: "S018", on: ".actions button.btn.main", see: "#save-note",
-      run: (element, demo) => {
-        note(demo, "save-note", "اكتمل الطلب التجريبي. هذا عرض فقط، ولم يُرسل أي شيء إلى المصنع.", "Your sample request is complete. This is a demo, so nothing was sent to a factory.");
-        const line = document.getElementById("save-note");
-        line.hidden = false;
-        line.setAttribute("role", "status");
-        line.scrollIntoView({ block: "nearest" });
-      },
-    },
   ];
 
   /* ---------- factory ---------- */
@@ -186,8 +180,8 @@
     {
       from: "F001", on: "#request-rows button", to: "F003",
       run: (element, demo) => {
-        const id = element.closest("tr, li").querySelector("bdi").textContent;
-        demo.save({ request: id, openRequest: id });
+        const [id, who, product, quantity, , date] = [...element.closest("tr, li").querySelectorAll("bdi")].map(plain);
+        demo.save({ openRequest: { id, who, product, quantity, date } });
         demo.go("F002");
         return false;
       },
@@ -236,18 +230,29 @@
   const COLUMN = { display: "grid", gap: "12px" };
   const actions = (...buttons) => h("div", { style: { display: "flex", flexWrap: "wrap", gap: "8px" } }, ...buttons);
   const button = (text, onclick, style = SOFT) => h("button", { type: "button", text, style, onclick });
-  const line = (text) => h("p", { text, style: { margin: "0" } });
+  /* Typed words keep their own direction inside a sentence of the page. */
+  const line = (text, typed) => h("p", { text, style: { margin: "0" } }, typed && h("bdi", { text: typed }));
   const plain = (element) => (element?.innerText || element?.textContent || "").replace(/\s+/g, " ").trim();
   const money = (demo, value) => demo.t(`${value} ر.س`, `SAR ${value}`);
   const digits = (text) => String(text).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
   /* The first number in a text, in either language's digits and marks. The dot of "ر.س" is not a decimal point. */
-  const amount = (element) => Number(digits(plain(element)).replace(/[,٬]/g, "").replace("٫", ".").match(/\d+(\.\d+)?/)?.[0] ?? 0);
+  const number = (text) => Number(digits(text).replace(/[,٬]/g, "").replace("٫", ".").match(/\d+(\.\d+)?/)?.[0] ?? 0);
+  const amount = (element) => number(plain(element));
+  /* A request number reads from left to right in both languages. */
+  const code = (id) => `\u2066#${id}\u2069`;
+  /* Dates are kept as 2026-12-31 and written in the language of the page. */
+  const today = () => new Date().toLocaleDateString("en-CA");
+  const longDate = (demo, date) => new Date(date).toLocaleDateString(demo.t("ar-EG-u-nu-latn", "en-GB"), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
   /* ---------- kept while the tab is open ---------- */
   const kept = (demo) => demo.read().biz || {};
   const keep = (demo, key, value) => demo.save({ biz: { ...kept(demo), [key]: value } });
   const add = (demo, key, item) => keep(demo, key, [...(kept(demo)[key] || []), item]);
   const mark = (demo, key, id, value) => keep(demo, key, { ...kept(demo)[key], [id]: value });
+  /* What the pages keep themselves: the quote of S003 to S006 and the request of S016 to S018. */
+  const QUOTE = "souqak-s003-quote", REQUEST = "souqak-s016-request";
+  const stored = (key) => { try { return JSON.parse(sessionStorage.getItem(key)) || {}; } catch { return {}; } };
+  const drop = (key) => { try { sessionStorage.removeItem(key); } catch { /* nothing kept */ } };
 
   /* ---------- the panel: a modal dialog that Escape, a click beside it and Back close ---------- */
   let box = null, pushed = false, unwinding = false, later = null, opener = null;
@@ -324,7 +329,7 @@
         const min = field.min ?? 1;
         if (!Number.isFinite(number) || number < min) return demo.t(`اكتب رقمًا من ${min} فأكثر.`, `Enter a number of ${min} or more.`);
       }
-      if (field.type === "date" && value < new Date().toLocaleDateString("en-CA")) return demo.t("اختر تاريخ اليوم أو بعده.", "Choose today or a later date.");
+      if (field.type === "date" && value < today()) return demo.t("اختر تاريخ اليوم أو بعده.", "Choose today or a later date.");
       return "";
     };
     const element = h("form", { novalidate: "", style: COLUMN }, ...made.map((item) => item.row),
@@ -356,8 +361,8 @@
     say(demo, `نُزّل ملف نصي تجريبي: sample-${name}.txt`, `A sample text file was downloaded: sample-${name}.txt`);
   };
   const pairs = (list) => h("dl", { style: { display: "grid", gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)", gap: "6px 12px", margin: "0" } },
-    ...list.flatMap(([label, value]) => [h("dt", { text: label, style: { color: "#565d6d" } }), h("dd", { text: value, style: { margin: "0", fontWeight: "600", overflowWrap: "anywhere" } })]));
-  const listOf = (items) => h("ul", { style: { margin: "0", paddingInlineStart: "20px", display: "grid", gap: "6px" } }, ...items.map((text) => h("li", { text })));
+    ...list.flatMap(([label, value]) => [h("dt", { text: label, style: { color: "#565d6d" } }), h("dd", { style: { margin: "0", fontWeight: "600", overflowWrap: "anywhere", whiteSpace: "pre-line" } }, h("bdi", { text: value }))]));
+  const listOf = (items) => h("ul", { style: { margin: "0", paddingInlineStart: "20px", display: "grid", gap: "6px" } }, ...items.map((text) => h("li", {}, h("bdi", { text }))));
   const summary = (demo, title, name, list) => panel(demo, title,
     line(demo.t("ملخص تجريبي من أرقام هذه الصفحة.", "A sample summary of the figures on this page.")),
     pairs(list),
@@ -390,6 +395,7 @@
     const badge = row.querySelector(".k-badge");
     if (badge) { badge.textContent = text; badge.className = `k-badge ${tone}`; }
   };
+  const whyNot = (demo, reason) => line(demo.t("سبب الرفض: ", "Reason for rejecting: "), reason);
   const showOrder = (demo, id, change) => {
     const [ar, en, tone] = STATES[change.status];
     for (const row of bodyRows()) {
@@ -403,7 +409,7 @@
     if (!drawer || plain(drawer.querySelector("#d-title bdi")) !== id) return;
     drawer.querySelector(".d-state").textContent = demo.t(ar, en);
     document.getElementById("souqak-reason")?.remove();
-    if (change.reason) drawer.querySelector(".d-foot")?.before(h("p", { id: "souqak-reason", text: demo.t(`سبب الرفض: ${change.reason}`, `Reason for rejecting: ${change.reason}`) }));
+    if (change.reason) drawer.querySelector(".d-foot")?.before(h("div", { id: "souqak-reason" }, whyNot(demo, change.reason)));
   };
   const changeOrder = (demo, id, change) => {
     mark(demo, "orders", id, change);
@@ -438,8 +444,9 @@
     setBadge(demo, row, text, tone);
     row.dataset.souqakStatus = kind;
   };
-  const relabel = (row, name) => {
-    for (const item of row.querySelectorAll("button[aria-label]")) item.setAttribute("aria-label", `${item.getAttribute("aria-label").split(" ")[0]} ${name}`);
+  /* The buttons of a copied row are named after the row that was copied. */
+  const relabel = (row, old, name) => {
+    for (const item of row.querySelectorAll("button[aria-label]")) item.setAttribute("aria-label", item.getAttribute("aria-label").replace(old, () => name));
   };
   const productRow = (demo, product) => {
     const first = bodyRows().find((row) => !row.dataset.souqakNew);
@@ -449,6 +456,7 @@
     row.removeAttribute("data-souqak-removed");
     row.style.display = "";
     row.hidden = false;
+    relabel(row, plain(row.cells[0].querySelector(".name")), product.name);
     row.cells[0].querySelector(".name").textContent = product.name;
     row.cells[0].querySelector(".short").textContent = product.name;
     row.cells[0].querySelector("small bdi").textContent = `SKU: ${product.sku}`;
@@ -457,7 +465,6 @@
     row.cells[3].textContent = money(demo, product.price);
     setStock(demo, row, Number(product.stock));
     row.cells[6].textContent = pieces(demo, product.minimum);
-    relabel(row, product.name);
     first.parentElement.prepend(row);
   };
   const newProduct = (demo) => form(demo, demo.t("إضافة منتج", "Add a product"), [
@@ -476,15 +483,11 @@
   });
 
   /* ---------- quotes sent in the demo ---------- */
-  const QUOTE = "souqak-s003-quote";
-  const quoteState = () => {
-    try { return JSON.parse(sessionStorage.getItem(QUOTE)) || {}; } catch { return {}; }
-  };
   /* A sent quote is finished, so the next one starts empty. */
-  const dropQuote = () => { try { sessionStorage.removeItem(QUOTE); } catch { /* nothing kept */ } };
+  const dropQuote = () => drop(QUOTE);
   /* Numbers only are kept, so that the list can write them in its own language. */
   const keepQuote = (demo) => {
-    const state = quoteState();
+    const state = stored(QUOTE);
     const quotes = kept(demo).quotes || [];
     add(demo, "quotes", {
       id: String(960001 + quotes.length), trader: state.trader ?? 2, total: amount(document.getElementById("t-total")), ends: state.date ?? "04 / 06 / 2024",
@@ -502,58 +505,112 @@
     const first = bodyRows().find((row) => !row.dataset.souqakNew);
     if (!first) return;
     const row = first.cloneNode(true);
-    const today = new Date().toLocaleDateString(demo.t("ar-EG-u-nu-latn", "en-GB"), { day: "numeric", month: "long", year: "numeric" });
     row.dataset.souqakNew = "1";
     row.dataset.souqakStatus = "waiting";
     row.dataset.souqakQuote = quote.id;
     row.hidden = false;
     row.style.display = "";
+    relabel(row, plain(row.cells[0].querySelector("bdi")), `#${quote.id}`);
     row.cells[0].querySelector("bdi").textContent = `#${quote.id}`;
     const person = row.cells[1].querySelector(".k-person > span:last-child");
     person.replaceChildren(traderName(demo, quote.trader));
     row.cells[2].textContent = money(demo, quote.total.toLocaleString("en-US"));
     setBadge(demo, row, demo.t("بانتظار الرد", "Awaiting reply"), "k-orange");
-    row.cells[4].textContent = today;
+    row.cells[4].textContent = longDate(demo, today());
     row.cells[5].textContent = quote.ends;
-    relabel(row, `#${quote.id}`);
     first.parentElement.prepend(row);
   };
 
   /* ---------- manufacturing requests ---------- */
+  /* The choices of S016 and S018 in the order of those pages. Only the choice is kept, so that the factory reads it in the
+     language of its own page. */
+  const CHOICES = {
+    type: [["هودي (Hoodie)", "Hoodie"], ["قميص", "T-shirt"], ["كرسي", "Chair"]],
+    size: [["XL", "XL"], ["L", "L"], ["M", "M"]],
+    color: [["أسود", "Black"], ["أبيض", "White"], ["رمادي", "Grey"]],
+    fabric: [["قطن تقيل (Heavy Cotton)", "Heavy cotton"], ["قطن خفيف", "Light cotton"], ["بوليستر", "Polyester"]],
+    print: [["طباعة x DT", "DT x printing"], ["تطريز", "Embroidery"], ["بدون", "None"]],
+    speed: { economy: ["اقتصادي (46 - 60 يوم)", "Economy (46 - 60 days)"], normal: ["عادي (31 - 45 يوم)", "Standard (31 - 45 days)"], fast: ["سريع (21 - 30 يوم)", "Express (21 - 30 days)"] },
+    packaging: { none: ["بدون تغليف مخصص", "No custom packaging"], custom: ["تغليف مخصص", "Custom packaging"], basic: ["تغليف أساسي", "Basic packaging"] },
+  };
+  /* What is known about a request that was made in the demo: by a form of the factory, or by the supplier in S016 to S018. */
+  const requestFacts = (demo, { product, trader, quantity, due, made, draft, files }) => {
+    const name = demo.t("المنتج", "Product"), date = [demo.t("تاريخ الطلب", "Request date"), longDate(demo, made)];
+    if (!draft) return { who: traderName(demo, trader), product, quantity, spec: [demo.t("حسب الطلب", "As requested")], lines: [[name, product], [demo.t("مطلوب بحلول", "Wanted by"), longDate(demo, due)], date], files: [] };
+    const chosen = (key, first = 0) => demo.t(...CHOICES[key][draft[key] ?? first]);
+    const size = [demo.t("المقاس", "Size"), chosen("size")], color = [demo.t("اللون", "Colour"), chosen("color")];
+    const typed = draft.quantity ?? "500";
+    return {
+      who: demo.t("مورد تجريبي", "Sample supplier"), product: chosen("type"),
+      quantity: number(typed) ? number(typed).toLocaleString("en-US") : typed || "-",
+      spec: [size, color].map((pair) => pair.join(": ")),
+      lines: [[name, chosen("type")], size, color, [demo.t("نوع القماش", "Fabric"), chosen("fabric")], [demo.t("الطباعة", "Printing"), chosen("print")],
+        [demo.t("مدة التسليم", "Delivery time"), chosen("speed", "normal")], [demo.t("نوع التغليف", "Packaging type"), chosen("packaging", "custom")], date],
+      notes: [draft.notes, draft.requirements].filter(Boolean).join("\n"),
+      files: files.map((file) => file || demo.t("اسم الملف.pdf", "File name.pdf")),
+    };
+  };
+  const madeRequest = (demo, id) => (kept(demo).requests || []).find((request) => request.id === id);
+  const nextId = (demo) => String(900001 + (kept(demo).requests?.length || 0));
+
+  /* The factory's list F002. */
   const requestRow = (demo, request) => {
     const first = document.querySelector("main tbody tr:not([data-souqak-new])");
     if (!first) return;
+    const { who, product, quantity, spec } = requestFacts(demo, request);
     const row = first.cloneNode(true);
     row.dataset.souqakNew = "1";
     row.dataset.key = request.id;
-    row.dataset.name = `${request.trader} ${request.id} ${request.product}`;
-    row.dataset.tags = JSON.stringify({ status: "new", item: 1, month: Number(request.due.slice(5, 7)) });
+    row.dataset.name = `${who} ${request.id} ${product}`;
+    /* The page's months are those of its own samples, so a new request is only in "All periods". */
+    row.dataset.tags = JSON.stringify({ status: "new", item: 0, month: 0 });
     row.hidden = false;
     row.style.display = "";
     const cell = (name) => row.querySelector(name);
+    cell("[data-souqak-sent]")?.remove();
     cell(".c-no bdi").textContent = `#${request.id}`;
-    cell(".c-who .who > span:last-child").replaceChildren(request.trader);
-    cell(".c-item .who > span:last-child").replaceChildren(request.product);
-    cell(".c-spec .spec").replaceChildren(demo.t("حسب الطلب", "As requested"));
+    cell(".c-who .who > span:last-child").replaceChildren(who);
+    /* The picture is the sample product's. */
+    cell(".c-item .pic").remove();
+    cell(".c-item .who > span:last-child").replaceChildren(product);
+    cell(".c-spec .spec").replaceChildren(...spec.map((text) => h("span", { text })));
     const pill = cell(".c-state .pill");
     pill.className = "pill pill-new";
     pill.textContent = demo.t("جديد", "New");
-    cell(".c-qty bdi").textContent = request.quantity;
-    cell(".c-date span").textContent = request.due;
-    relabel(row, `#${request.id}`);
-    for (const item of row.querySelectorAll("button[aria-label]")) item.setAttribute("aria-label", item.getAttribute("aria-label").replace(/#\S+/, "").trim() + ` #${request.id}`);
+    cell(".c-qty bdi").textContent = quantity;
+    cell(".c-date span").textContent = longDate(demo, request.made);
+    relabel(row, `#${first.dataset.key}`, `#${request.id}`);
     first.parentElement.prepend(row);
   };
-  const sentLine = (demo, price) => h("small", { "data-souqak-sent": "1", text: demo.t(`أُرسل عرض: ${price} ر.س للقطعة`, `Quote sent: SAR ${price} per piece`), style: { display: "block", color: "#21764b", fontWeight: "600" } });
-  const showSent = (demo) => {
-    for (const [id, price] of Object.entries(kept(demo).sent || {})) {
-      const places = [...document.querySelectorAll(`main tr[data-key="${CSS.escape(id)}"] .c-no`)];
-      if (demo.frame === "F001") places.push(...[...document.querySelectorAll("#request-rows bdi")].filter((item) => item.textContent === id).map((item) => item.parentElement));
-      for (const place of places) {
-        place.querySelector("[data-souqak-sent]")?.remove();
-        place.append(sentLine(demo, price));
-      }
+  /* The overview F001 draws its list twice: a table, and cards for phones. */
+  const overviewRow = (demo, request) => {
+    const { who, product, quantity } = requestFacts(demo, request);
+    const date = new Date(request.made).toLocaleDateString(demo.lang, { dateStyle: "medium", timeZone: "UTC" });
+    for (const first of document.querySelectorAll("#request-rows tbody tr:first-child, #request-rows .mobile-rows li:first-child")) {
+      const row = first.cloneNode(true);
+      [request.id, who, product, number(quantity) ? number(quantity).toLocaleString(demo.lang) : quantity, demo.t("جديد", "New"), date]
+        .forEach((text, i) => { row.querySelectorAll("bdi")[i].textContent = text; });
+      first.before(row);
     }
+  };
+
+  const sentLine = (demo, price) => h("small", { "data-souqak-sent": "1", text: demo.t(`أُرسل عرض: ${price} ر.س للقطعة`, `Quote sent: SAR ${price} per piece`), style: { display: "block", color: "#21764b", fontWeight: "600" } });
+  /* What was done with a request shows in the factory's list and on its overview. */
+  const showRequests = (demo) => {
+    const { sent = {}, refused = {} } = kept(demo);
+    for (const row of document.querySelectorAll("main tbody tr, main .mobile-rows li")) {
+      const first = row.querySelector("bdi");
+      const id = plain(first).replace("#", "");
+      row.querySelector("[data-souqak-sent]")?.remove();
+      if (sent[id]) first.closest("td, th, dd").append(sentLine(demo, sent[id]));
+      if (!refused[id]) continue;
+      row.querySelector(".pill, .status").textContent = demo.t("ملغى", "Cancelled");
+      if (!row.dataset.tags) continue;
+      row.querySelector(".pill").className = "pill pill-on";
+      row.dataset.tags = JSON.stringify({ ...JSON.parse(row.dataset.tags), status: "stop" });
+    }
+    /* The list may be filtered by status. */
+    window.Lists?.apply();
   };
   const drawerId = () => plain(document.querySelector(".drawer header p bdi")).replace("#", "");
   const showDrawer = (demo) => {
@@ -561,14 +618,57 @@
     if (!drawer) return;
     document.getElementById("souqak-thread")?.remove();
     const id = drawerId();
+    const reason = kept(demo).refused?.[id];
     const price = kept(demo).sent?.[id];
     const sent = kept(demo).messages?.[id] || [];
-    if (!price && !sent.length) return;
-    drawer.querySelector("footer").before(h("div", { id: "souqak-thread", style: COLUMN },
+    if (reason) {
+      const badge = drawer.querySelector(".badge");
+      badge.className = "badge badge-stop";
+      badge.textContent = demo.t("ملغى", "Cancelled");
+      document.getElementById("refuse")?.remove();
+    }
+    if (!reason && !price && !sent.length) return;
+    drawer.querySelector("footer").before(h("div", { id: "souqak-thread", style: { ...COLUMN, marginBlockEnd: "16px" } },
+      reason && whyNot(demo, reason),
       price && sentLine(demo, price),
       sent.length ? h("h3", { text: demo.t("رسائلك في هذا العرض", "Your messages in this demo") }) : null,
       sent.length ? listOf(sent) : null));
   };
+  /* The page fills its drawer from its own samples. Any other request shows only what is known about it. */
+  const ownFacts = (demo, { who, quantity, lines, notes, files }) => {
+    const drawer = document.querySelector(".drawer");
+    const [store, kind] = drawer.querySelectorAll(".maker h3, .maker h3 + p");
+    store.firstChild.textContent = who;
+    kind.remove();
+    drawer.querySelector(".maker-l").remove();
+    drawer.querySelector(".lines").replaceChildren(...lines.map(([label, value]) => h("div", {}, h("dt", { text: label }), h("dd", {}, h("bdi", { text: value })))));
+    const [least, total, note] = drawer.querySelectorAll(".facts-2 dd");
+    least.textContent = demo.t("10 قطع", "10 pieces");
+    total.textContent = number(quantity) ? pieces(demo, quantity) : quantity;
+    if (notes) { note.textContent = notes; note.dir = "auto"; note.style.whiteSpace = "pre-line"; } else note.parentElement.remove();
+    /* The overview says nothing about files, so its requests keep the samples. */
+    if (!files) return;
+    const list = drawer.querySelector(".files"), title = drawer.querySelector(".files-h h3"), sample = list.firstElementChild;
+    title.textContent = demo.t(`الملفات المرفقة (${files.length})`, `Attached files (${files.length})`);
+    list.hidden = !files.length;
+    list.replaceChildren(...files.map((name) => {
+      const item = sample.cloneNode(true);
+      item.querySelector(".pdf b").textContent = name.split(".").at(-1).toUpperCase();
+      item.querySelector(".file-t b").replaceChildren(h("bdi", { text: name }));
+      item.querySelector(".file-t > span").textContent = demo.t("ملف تجريبي", "Sample file");
+      item.querySelector("button").setAttribute("aria-label", demo.t(`تنزيل ${name}`, `Download ${name}`));
+      return item;
+    }));
+  };
+  const requestReject = (demo, id) => form(demo, demo.t(`رفض الطلب ${code(id)}`, `Reject request ${code(id)}`),
+    [{ name: "reason", label: demo.t("سبب الرفض", "Reason for rejecting"), type: "textarea" }], demo.t("رفض الطلب", "Reject request"),
+    (values) => {
+      mark(demo, "refused", id, values.reason);
+      showRequests(demo);
+      showDrawer(demo);
+      shut();
+      say(demo, `رُفض الطلب ${code(id)} في هذا العرض. لم يُرسل أي شيء.`, `Request ${code(id)} was rejected in this demo. Nothing was sent.`);
+    });
   const quoteFor = (demo, ids, fixed) => form(demo, demo.t("إنشاء عرض سعر", "Create a quote"), [
     { name: "request", label: demo.t("رقم الطلب", "Request number"), type: "select", options: fixed ? [fixed] : ids },
     { name: "price", label: demo.t("سعر القطعة (ر.س)", "Price per piece (SAR)"), type: "number" },
@@ -576,7 +676,7 @@
     { name: "until", label: demo.t("العرض صالح حتى", "Quote valid until"), type: "date" },
   ], demo.t("إرسال العرض", "Send quote"), (values) => {
     mark(demo, "sent", values.request, values.price);
-    showSent(demo);
+    showRequests(demo);
     showDrawer(demo);
     shut();
     say(demo, "حُفظ العرض في هذا العرض التجريبي. لم يُرسل أي شيء.", "The quote is saved in this demo. Nothing was sent.");
@@ -588,29 +688,67 @@
       shut();
       say(demo, "أُضيفت رسالتك إلى الطلب. هذا عرض تجريبي ولم تُرسل.", "Your message was added to the request. This is a demo, so it was not sent.");
     });
-  const newRequest = (demo) => form(demo, demo.t("طلب تصنيع جديد", "New manufacturing request"), [
-    { name: "trader", label: demo.t("التاجر", "Trader"), type: "select", options: [1, 2, 3, 4, 5].map((n) => demo.t(`تاجر تجريبي ${n}`, `Sample trader ${n}`)) },
-    { name: "product", label: demo.t("المنتج المطلوب", "Product wanted") },
-    { name: "quantity", label: demo.t("الكمية (10 قطع على الأقل)", "Quantity (10 pieces or more)"), type: "number", min: 10 },
-    { name: "due", label: demo.t("تاريخ التسليم المطلوب", "Wanted by"), type: "date" },
-  ], demo.t("إضافة الطلب", "Add request"), (values) => {
-    const request = { ...values, id: String(900001 + (kept(demo).requests?.length || 0)) };
-    add(demo, "requests", request);
-    if (demo.frame !== "F002") return shut(() => demo.go("F002"));
-    requestRow(demo, request);
-    shut();
-    say(demo, "أُضيف الطلب إلى القائمة التجريبية.", "The request was added to the sample list.");
-  });
+  const newRequest = (demo) => {
+    const traders = [0, 1, 2, 3, 4].map((i) => traderName(demo, i));
+    form(demo, demo.t("طلب تصنيع جديد", "New manufacturing request"), [
+      { name: "trader", label: demo.t("التاجر", "Trader"), type: "select", options: traders },
+      { name: "product", label: demo.t("المنتج المطلوب", "Product wanted") },
+      { name: "quantity", label: demo.t("الكمية (10 قطع على الأقل)", "Quantity (10 pieces or more)"), type: "number", min: 10 },
+      { name: "due", label: demo.t("تاريخ التسليم المطلوب", "Wanted by"), type: "date" },
+    ], demo.t("إضافة الطلب", "Add request"), (values) => {
+      const request = { ...values, trader: traders.indexOf(values.trader), id: nextId(demo), made: today() };
+      add(demo, "requests", request);
+      if (demo.frame !== "F002") return shut(() => demo.go("F002"));
+      requestRow(demo, request);
+      shut();
+      say(demo, "أُضيف الطلب إلى القائمة التجريبية.", "The request was added to the sample list.");
+    });
+  };
 
-  /* The page's own drawer, filled in with the request that was chosen. */
-  const openDrawer = (demo, id, back = 1) => {
+  /* The last step of S016 to S018 brings the request to the factory. Finished again, it is still the same request. */
+  const finishRequest = (demo) => {
+    const draft = stored(REQUEST);
+    const id = kept(demo).finished || nextId(demo);
+    const files = [...Array(2 - (draft.removed?.length || 0)).fill(""), ...(kept(demo).files || [])];
+    const request = { id, made: today(), draft, files };
+    keep(demo, "requests", [...(kept(demo).requests || []).filter((item) => item.id !== id), request]);
+    keep(demo, "finished", id);
+    const facts = requestFacts(demo, request);
+    panel(demo, demo.t("اكتمل طلب التصنيع", "Manufacturing request complete"),
+      line(demo.t("الطلب الآن في قائمة المصنع التجريبية. لم يُرسل أي شيء إلى مصنع حقيقي.", "The request is now in the factory's sample list. Nothing was sent to a real factory.")),
+      pairs([[demo.t("رقم الطلب", "Request number"), `#${id}`], ...facts.lines, [demo.t("الكمية المطلوبة", "Quantity needed"), facts.quantity],
+        [demo.t("الملفات المرفقة", "Attached files"), facts.files.join("\n") || "-"], [demo.t("ملاحظات", "Notes"), facts.notes || "-"]]),
+      actions(button(demo.t("عرض قائمة المصنع", "Open the factory's list"), () => shut(() => demo.go("F002")), MAIN),
+        button(demo.t("العودة إلى المصانع", "Back to factories"), () => shut(() => demo.go("S014")))));
+  };
+  /* The next request starts empty and leaves the finished one as it is. */
+  const nextRequest = (demo) => {
+    if (!kept(demo).finished) return;
+    drop(REQUEST);
+    demo.save({ biz: { ...kept(demo), finished: null, picture: null, files: [] } });
+  };
+
+  /* The page's own drawer, filled in with the request that was chosen. "asked" is what the overview says about it. */
+  const openDrawer = (demo, id, back = 1, asked = null) => {
     overList(demo, back === 1 ? "F002" : "F001", "F003", ".shade", ".drawer-x", back);
-    const number = document.querySelector(".drawer header p bdi");
-    if (!number) return;
-    demo.save({ request: id });
-    number.textContent = `#${id}`;
+    const title = document.querySelector(".drawer header p bdi");
+    if (!title) return;
+    title.textContent = `#${id}`;
+    const request = madeRequest(demo, id);
+    if (request) ownFacts(demo, requestFacts(demo, request));
+    else if (asked) ownFacts(demo, { ...asked, lines: [[demo.t("المنتج", "Product"), asked.product], [demo.t("تاريخ الطلب", "Request date"), asked.date]] });
     showDrawer(demo);
     clearGuide(".drawer footer");
+  };
+  /* A request of the overview opens over the factory's list. The list has no row for the overview's samples, so the
+     first of its own rows, a new request too, opens the drawer. */
+  const openAsked = (demo) => {
+    const { openRequest } = demo.read();
+    if (!openRequest) return;
+    demo.save({ openRequest: null });
+    const row = document.querySelector(`tr[data-key="${CSS.escape(openRequest.id)}"]`) || document.querySelector("main tbody tr:not([data-souqak-new])");
+    row?.querySelector("[data-view]").click();
+    openDrawer(demo, openRequest.id, 2, openRequest);
   };
 
   /* ---------- investor quote requests ---------- */
@@ -864,6 +1002,7 @@
     opens("S015", ".rowhead button.all", viewAll),
     opens("S016", ".tiles button.add", picture),
     opens("S017", "button.drop", upload),
+    opens("S018", ".actions button.btn.main", (element, demo) => finishRequest(demo)),
     { from: "S017", on: ".files button.tool:not(.remove)", see: "#souqak-say", run: (element, demo) => { sampleFile(demo, "design-file", [element.getAttribute("aria-label")]); return false; } },
 
     opens("F001", "#actions button:nth-child(1)", (element, demo) => newRequest(demo)),
@@ -885,10 +1024,12 @@
         [demo.t("عرض الطلب", "View request"), () => shut(() => element.closest("tr").querySelector("[data-view]").click())],
         [demo.t("إنشاء عرض سعر", "Create a quote"), () => quoteFor(demo, [], id)],
         [demo.t("مراسلة التاجر", "Message the trader"), () => messageFor(demo, id)],
+        ...(JSON.parse(element.closest("tr").dataset.tags).status === "stop" ? [] : [[demo.t("رفض الطلب", "Reject request"), () => requestReject(demo, id)]]),
       ]);
     }),
     opens("F003", ".drawer footer .btn.all", (element, demo) => quoteFor(demo, [], drawerId())),
     opens("F003", ".drawer footer .btn.edge", (element, demo) => messageFor(demo, drawerId())),
+    opens("F003", "#refuse", (element, demo) => requestReject(demo, drawerId())),
     { from: "F003", on: ".drawer button.down", see: "#souqak-say", run: (element, demo) => { sampleFile(demo, "attachment", [element.getAttribute("aria-label")]); return false; } },
 
     opens("I002", ".btn.soft", (element, demo) => {
@@ -917,6 +1058,7 @@
     const biz = kept(demo);
     if (frame === "S002") (biz.quotes || []).forEach((quote) => quoteRow(demo, quote));
     if (frame === "S009") (biz.products || []).forEach((product) => productRow(demo, product));
+    if (frame === "F001") (biz.requests || []).forEach((request) => overviewRow(demo, request));
     if (frame === "F002") (biz.requests || []).forEach((request) => requestRow(demo, request));
     for (const row of bodyRows()) {
       if (!row.cells[0]) continue;
@@ -929,7 +1071,7 @@
       }
     }
     if (["S010", "S011"].includes(frame)) for (const [id, change] of Object.entries(biz.orders || {})) showOrder(demo, id, change);
-    if (["F001", "F002"].includes(frame)) showSent(demo);
+    if (["F001", "F002"].includes(frame)) showRequests(demo);
     if (frame === "F003") showDrawer(demo);
     if (frame === "I003") showAsks(demo);
     if (frame === "S016") chosenPicture(demo);
@@ -1033,15 +1175,6 @@
   };
 
   const arrive = {
-    F002: (demo) => {
-      const { openRequest } = demo.read();
-      if (!openRequest) return;
-      demo.save({ openRequest: null });
-      /* The overview's sample numbers are not in this list, so any row opens the drawer and takes the number. */
-      const row = document.querySelector(`tr[data-key="${CSS.escape(openRequest)}"] [data-view]`) || document.querySelector("main tbody [data-view]");
-      row?.click();
-      openDrawer(demo, openRequest, 2);
-    },
     S005: (demo) => note(demo, "foot-note", "في هذا العرض لا يُرسل أي شيء.", "This demo sends nothing."),
     /* One message only: the page's own lines say both "sent" and "not sent". */
     S006: (demo) => {
@@ -1068,14 +1201,6 @@
       }, true);
     },
     S011: (demo) => {
-      const { order } = demo.read();
-      /* Show the order that was chosen in the list, not the first one. */
-      if (order && cameFrom(["S010"])) {
-        document.querySelector(".d-close")?.click();
-        document.querySelector(`#rows [data-open="${order.at}"]`)?.click();
-        const value = document.querySelector(".d-grid .d-box dd");
-        if (value && order.at !== "0") value.textContent = order.value;
-      }
       clearGuide(".d-foot");
       drawerExits(demo, "S011", ".k-overlay", "S010");
     },
@@ -1091,17 +1216,6 @@
       note(demo, "action-note", "إجراءات تجريبية.", "Sample actions.");
     },
     F003: (demo) => {
-      const { request } = demo.read();
-      if (request && cameFrom(["F001", "F002"])) {
-        const row = document.querySelector(`tr[data-key="${CSS.escape(request)}"] [data-view]`);
-        if (row) {
-          document.querySelector(".drawer-x")?.click();
-          row.click();
-        } else {
-          const number = document.querySelector(".drawer header p bdi");
-          if (number) number.textContent = `#${request}`;
-        }
-      }
       clearGuide(".drawer footer");
       drawerExits(demo, "F003", ".shade", "F002", ["F001", "F002"]);
     },
@@ -1120,7 +1234,15 @@
     note(demo, "vf-reason", "عرض تجريبي ببيانات تجريبية. لا يُرسل أي شيء.", "Demo with sample data. Nothing is sent.");
     arrive[frame]?.(demo);
     complete(demo, frame);
+    if (frame === "F002") openAsked(demo);
   }]));
+
+  /* The browser may bring a page back as it was left, without what was done on other pages since. */
+  let left = "";
+  addEventListener("pagehide", () => { left = JSON.stringify(kept(SouqakDemo)); });
+  addEventListener("pageshow", (event) => {
+    if (event.persisted && FRAMES.includes(SouqakDemo.frame) && left !== JSON.stringify(kept(SouqakDemo))) location.reload();
+  });
 
   SouqakDemo.routes({ rules: [...header, ...top, ...menus, ...sections, ...supplier, ...factory, ...investor, ...extras], enter });
 })();
