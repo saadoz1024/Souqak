@@ -1,30 +1,10 @@
--- Apply after the app connection and synthetic checkout migrations, under the same migration owner.
+-- Apply after the permissions and synthetic checkout migrations, under the same migration owner.
 BEGIN;
 
--- The app connection migration provides request_user() and runs first by file name. This is
--- only for a tree without it: the database-login mapping that every gate uses today.
-DO $do$
-BEGIN
-    IF to_regprocedure('souqak.request_user()') IS NULL THEN
-        CREATE FUNCTION souqak.request_user() RETURNS text
-        LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-            SELECT user_id FROM souqak.identities WHERE principal = session_user
-        $fn$;
-        REVOKE ALL ON FUNCTION souqak.request_user() FROM PUBLIC;
-    END IF;
-END
-$do$;
-
--- New grants only. Nobody's current access changes.
-ALTER TABLE souqak.memberships
-    DROP CONSTRAINT memberships_permissions_check,
-    ADD CONSTRAINT memberships_permissions_check CHECK (
-        permissions <@ ARRAY[
-            'vendor.catalog.read','vendor.catalog.write','vendor.catalog.publish','vendor.catalog.archive',
-            'supplier.order.read','supplier.document.read','investor.metrics.read',
-            'factory.request.read','factory.attachment.read'
-        ] AND coalesce(array_ndims(permissions), 1) = 1
-    );
+-- New names only. Nobody receives them here. The same names are in lib/membership.ts.
+INSERT INTO souqak.permissions (name, kind) VALUES
+    ('vendor.catalog.write', 'business'),
+    ('vendor.catalog.archive', 'business');
 
 ALTER TABLE souqak.products
     ADD COLUMN currency text NOT NULL DEFAULT 'SAR' CHECK (currency = 'SAR'),

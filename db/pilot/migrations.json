@@ -83,5 +83,21 @@
   [
     "2026-12-21-synthetic-order-returns.sql",
     "ef6bbf924511f29cf887c1d2b7897b610413ba42124a80a12d4b621c24cd1481"
+  ],
+  [
+    "2026-12-22-app-connection.sql",
+    "b94d1e1d738bda1d14bad5c39ae6dcc41b3dcfba137df4df7cc4ef451e778d28"
+  ],
+  [
+    "2026-12-23-accounts.sql",
+    "9fff14c8b306261f363ecf0450273315ffe147f2b7d1b7b00112a31f202389aa"
+  ],
+  [
+    "2026-12-23-permissions.sql",
+    "01ea119dcabbad2c62f87beb87ced3eeda4cc2b00ae7c38875aa66cb1be15f65"
+  ],
+  [
+    "2026-12-23-product-management.sql",
+    "46d08dbef9d6aa8c582710d18758118371ff2ed496fff8c93e7c61d42c070127"
   ]
 ]
