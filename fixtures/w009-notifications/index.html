@@ -11,7 +11,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-XuYLHoUE4hjS5MvvY6yzuRbzeAG8eddSVWXMm+hZ5vE='; script-src 'sha256-iiq1WmtX0tf+BlNS1ANYSdPrCAktFS2imE8p9ED2Afw='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-BG9Fiiqd88zXfCAkBdHAfntH0o/ssjQJyMNhZHF5xuw='; script-src 'sha256-vOlWe2OlobBYXtjtAD1SgQ9S+xvvpYmVIa/nbo0zIi8='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>سوقك | الإشعارات</title>
 <style>
 /* shared:base start */
@@ -32,6 +32,25 @@
   size-adjust: 91%;
   ascent-override: 90%;
   descent-override: 32%;
+  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which took the hamza and the dots under letters.
+   The same files with 30% more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Alexandria Field";
+  font-weight: 100 900;
+  size-adjust: 91%;
+  ascent-override: 120%;
+  descent-override: 62%;
+  src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Alexandria Field";
+  font-weight: 100 900;
+  size-adjust: 91%;
+  ascent-override: 120%;
+  descent-override: 62%;
   src: url("../../node_modules/@fontsource-variable/alexandria/files/alexandria-arabic-wght-normal.woff2") format("woff2");
   unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
 }
@@ -60,6 +79,7 @@
 body { position: relative; margin: 0; }
 [hidden] { display: none !important; }
 button, input, a { font: inherit; }
+input { font-family: "Souqak Alexandria Field", Tahoma, Arial, sans-serif; }
 h1, h2, p, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 a { color: inherit; text-decoration: none; }
@@ -98,7 +118,8 @@ svg { display: block; flex: none; }
 }
 .language svg:last-child { color: #292d32; }
 .main-bar { height: 100px; gap: 16px; }
-.logo { flex: none; width: 173px; height: 60px; background: var(--placeholder); }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
 .search {
   display: flex;
   flex: 0 1 840px;
@@ -106,6 +127,7 @@ svg { display: block; flex: none; }
   height: 48px;
   border-radius: 12px;
   background: #fff;
+  outline: 1px solid transparent;
   box-shadow: 0 0 0 1px var(--line);
 }
 .category {
@@ -115,6 +137,7 @@ svg { display: block; flex: none; }
   justify-content: center;
   gap: 8px;
   width: 126px;
+  border: 1px solid transparent;
   border-start-start-radius: 12px;
   border-end-start-radius: 12px;
   background: var(--button-surface);
@@ -145,8 +168,10 @@ svg { display: block; flex: none; }
   font-size: 16px;
   color: var(--ink);
 }
-.search-field input::placeholder { color: #9fa5b2; opacity: 1; }
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
 .search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   box-shadow: inset 0 0 0 1px #4e5663;
 }
 .search-caret {
@@ -159,7 +184,7 @@ svg { display: block; flex: none; }
   background: #9fa5b2;
 }
 body[data-active="typing"] .search-caret { display: block; }
-body[data-active="typing"] .search-field input::placeholder { color: transparent; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
 .actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
 .action {
   position: relative;
@@ -167,19 +192,20 @@ body[data-active="typing"] .search-field input::placeholder { color: transparent
   place-items: center;
   width: 48px;
   height: 48px;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--button-icon);
 }
 body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
 .badge {
   position: absolute;
-  top: 4px;
-  left: 24px;
+  top: 3px;
+  left: 23px;
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
+  border: 1px solid transparent;
   border-radius: 50%;
   background: var(--badge);
   color: #fff;
@@ -188,7 +214,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   line-height: 17px;
   transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
 }
-.profile-picture { width: 28px; height: 28px; border-radius: 50%; background: var(--placeholder); }
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
 .account { position: relative; }
 @media (min-width: 1101px) {
   .actions { margin-inline-start: 0; }
@@ -196,7 +222,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 @media (max-width: 1100px) {
   .top-bar, .main-bar { padding-inline: 16px; }
   .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
-  .search { order: 1; flex-basis: 100%; }
+  .search { flex-basis: 100%; }
 }
 @media (max-width: 480px) {
   .top-bar { align-items: flex-start; padding-block: 8px; }
@@ -205,6 +231,13 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .logo { width: 104px; height: 36px; }
   .actions { gap: 8px; }
   .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
 }
 /* shared:header end */
 
@@ -223,12 +256,13 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 /* The banner artwork keeps its place on the left, and the text on the right, in both languages. */
 [dir="ltr"] .banner { justify-content: flex-end; }
 .glow { position: absolute; }
-.glow-tall { left: 198px; top: -77px; width: 373px; height: 641px; background: #bfc8fb; filter: blur(78px); opacity: .88; }
-.glow-wide { left: 110px; top: 270px; width: 700px; height: 260px; border-radius: 50%; background: #9aa4f9; filter: blur(60px); opacity: .75; }
-.glow-base { left: -55px; top: 426px; width: 900px; height: 108px; border-radius: 50%; background: #4a32e3; filter: blur(26px); opacity: .95; }
-.glow-warm { left: 129px; top: 440px; width: 510px; height: 68px; border-radius: 50%; background: #ffa25f; filter: blur(30px); }
+/* Placed and sized to the light that shows around the phones in the original. */
+.glow-tall { left: 288px; top: -30px; width: 189px; height: 641px; background: #bfc8fb; filter: blur(57px); opacity: .93; }
+.glow-base { left: -140px; top: 438px; width: 653px; height: 187px; border-radius: 50%; background: #4a32e3; filter: blur(30px); opacity: .89; }
+.glow-wide { left: -86px; top: 333px; width: 961px; height: 523px; border-radius: 50%; background: #9aa4f9; filter: blur(39px); opacity: .85; }
+.glow-warm { left: 129px; top: 424px; width: 510px; height: 68px; border-radius: 50%; background: #ffa25f; filter: blur(30px); }
 /* The visible phones, not the picture file's transparent box. */
-.phones { position: absolute; left: 50px; top: 93px; width: min(699px, calc(100% - 452px)); height: 372px; border-radius: 48px 48px 0 0; background: var(--placeholder); }
+.phones { position: absolute; left: 50px; top: 93px; width: min(699px, calc(100% - 452px)); height: 372px; border-radius: 48px 48px 0 0; outline: 1px solid transparent; background: var(--placeholder); }
 .banner-copy {
   position: relative;
   display: flex;
@@ -243,7 +277,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 /* Alexandria stretches the long Arabic joins differently; these bring each line to the original's length. */
 [dir="rtl"] .banner-copy .second { transform: scaleX(.956); transform-origin: right; }
 [dir="rtl"] .banner-copy .third { transform: scaleX(1.05); transform-origin: right; }
-[dir="rtl"] .categories h2 { transform: scaleX(.885); transform-origin: right; }
+[dir="rtl"] .categories h2 { transform: scaleX(.925); transform-origin: right; }
+[dir="rtl"] .flame { margin-inline-start: -8.5px; }
 .banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
 .banner-button {
   display: flex;
@@ -253,12 +288,14 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   width: 167px;
   height: 48px;
   margin-block-start: 24px;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--button-glass);
   color: var(--button-glass-text);
   font-size: 16px;
   font-weight: 500;
 }
+.banner-button:focus-visible { outline-color: #fff; }
 .dots {
   position: absolute;
   left: 644px;
@@ -298,6 +335,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   overflow: hidden;
   height: 198px;
   border-radius: 16px;
+  outline: 1px solid transparent;
   background: var(--surface);
   color: #4e5663;
   text-align: center;
@@ -309,7 +347,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 /* Three titles sit 8px left of centre in the original. */
 [dir="rtl"] .category-grid .off-centre p { padding-right: 0; padding-left: 0; transform: translateX(-8.4px); }
 [dir="rtl"] .category-grid .kids p { padding-block-start: 12.6px; }
-.category-picture { position: absolute; bottom: 0; background: var(--placeholder); }
+.category-picture { position: absolute; bottom: 0; outline: 1px solid transparent; background: var(--placeholder); }
 .sweets .category-picture { left: 29.3px; top: 91px; width: 122px; }
 .dairy .category-picture { left: 5.6px; top: 94px; width: 160px; }
 .frozen .category-picture { left: .9px; top: 88px; width: 167px; }
@@ -335,8 +373,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 /* shared:home end */
 
 :root {
-  --button-mark-read: #626879; /* original #0f1217: mark all as read, unavailable */
-  --button-tab-off: #626879;   /* original #1f242e: offers tab, unavailable */
+  --button-mark-read: #0f1217; /* original #0f1217: mark all as read, unavailable */
+  --button-tab-off: #1f242e;   /* original #1f242e: offers tab, unavailable */
   --button-close: #1d242d;     /* original #1d242d */
 }
 .actions { position: relative; }
@@ -360,15 +398,20 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .tabs { display: grid; grid-template-columns: 1fr 1fr; height: 56px; box-shadow: inset 0 -1px var(--line); }
 .tabs > * { display: grid; place-items: center; color: var(--button-tab-off); font-size: 14px; font-weight: 500; line-height: 16px; }
 .tabs .current { color: var(--purple); background: linear-gradient(#9762fc00, #9762fc29); box-shadow: inset 0 -1.5px var(--purple); }
+.tabs .current { outline: 2px solid transparent; outline-offset: -3px; } /* marks the chosen tab in high contrast */
 .tabs button:focus-visible { outline-offset: -2px; }
 .notice-empty { padding-block-start: 128px; text-align: center; }
 .notice-art { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto; }
-.notice-art i { width: 54px; height: 56px; background: var(--placeholder); }
+.notice-art i { width: 54px; height: 56px; outline: 1px solid transparent; background: var(--placeholder); }
 .notice-empty p { margin-block-start: 12px; color: #6f7585; font-size: 14px; line-height: 20px; } /* original #9fa5b2, darkened for contrast */
 @media (max-width: 480px) {
   .pointer { inset-inline-end: 73px; }
+  #mark-read { min-height: 44px; }
 }
 #shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
+@media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
+  .tabs { border-block-end: 1px solid; }
+}
 </style>
 </head>
 <body>
@@ -404,11 +447,11 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
     </div>
     <div class="actions">
       <button type="button" class="action" aria-disabled="true" aria-describedby="preview-note" aria-label="السلة، 0" data-label="cart">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2 2h3l1 3h15l-1.5 9H8l-.5 2H19v2H5l1-4-2-10H2z"/><circle cx="8.5" cy="21" r="2"/><circle cx="17" cy="21" r="2"/></svg>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
         <span class="badge" aria-hidden="true">0</span>
       </button>
       <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="preview-note" aria-label="الإشعارات، 0" data-label="bell">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7v4l2 3.5q.5 1.5-1.5 1.5h-15q-2 0-1.5-1.5L5 13V9a7 7 0 0 1 7-7zM9 19.5h6a3 3 0 0 1-6 0z"/></svg>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
         <span class="badge" aria-hidden="true">0</span>
       </button>
       <div class="account">
@@ -424,7 +467,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 <!-- shared:home start -->
 <main class="home" id="page">
   <section class="banner" aria-labelledby="hero-title">
-    <span class="glow glow-tall"></span><span class="glow glow-wide"></span><span class="glow glow-base"></span><span class="glow glow-warm"></span>
+    <span class="glow glow-tall"></span><span class="glow glow-base"></span><span class="glow glow-wide"></span><span class="glow glow-warm"></span>
     <span class="phones"></span>
     <div class="banner-copy">
       <h1 id="hero-title" data-copy="hero"><span class="line">والآن أصبـــــــح</span> <span class="line accent second">المستقبــــــــــل</span> <span class="line accent third">أســــــــــــــــــــرع</span></h1>
@@ -438,7 +481,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   </section>
   <section class="categories" aria-labelledby="categories-title">
     <div class="categories-head">
-      <h2 id="categories-title" data-copy="categories">تصفّــح الاقســام 🔥</h2>
+      <h2 id="categories-title" data-copy="categories">تصفّــح الاقســام <span class="flame">🔥</span></h2>
       <span class="view-all" role="link" aria-disabled="true" aria-describedby="preview-note">
         <span data-copy="viewAll">عرض الكل</span>
         <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
@@ -527,6 +570,19 @@ if (english) {
   language.querySelector('#language-name').textContent = 'العربية';
   language.querySelector('.flag').setAttribute('hidden', '');
 }
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
 // shared:header end
 
 // shared:home start
@@ -538,6 +594,11 @@ translate({
   electronics: 'Electronics', kids: 'Child care', homecare: 'Home care',
 });
 // shared:home end
+
+/* This screen has no account menu, so the shared profile button is unavailable here. */
+const profileButton = document.querySelector('#profile-button');
+profileButton.setAttribute('aria-disabled', 'true');
+profileButton.setAttribute('aria-describedby', 'preview-note');
 
 const bell = document.querySelector('#bell-button');
 const shade = document.querySelector('#shade');
