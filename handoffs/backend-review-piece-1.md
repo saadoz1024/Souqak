@@ -2,8 +2,8 @@
 
 - Reviewed commit: `8d603045`. The Backend Vice Head also read the correction up to `25661f75` in full.
 - Method: two independent readers, one for the database part and one for the server part, then one sceptic.
-- State on 23 December 2026, 00:50: both readers are finished. **The sceptic's verdict was still outstanding.** If it exists, it is the third line of type `result` (line 7) in `journal.jsonl` in the folder `subagents/workflows/wf_e311394b-4b6` of session `d7e5b0d4-701a-4a83-995d-5b46d489d049`, under the Claude project folder of this worktree. If the line is missing, the restart stopped the sceptic. Do not repeat this review: the corrected version gets its own, with a sceptic, before its pull request.
-- Nothing was run on PostgreSQL for this review.
+- Finished on 23 December 2026 at about 00:56. The readers gave 21 findings, 16 rows below because some belong together. The sceptic confirmed all 21, seven of them with a lower weight, and found two more (17 and 18).
+- No PostgreSQL server was used. The sceptic ran small probes on the embedded database and on the real driver with a scripted partner.
 
 ## Result
 
@@ -31,9 +31,20 @@ Sent to the builder of piece 1 on 23 December at 00:41, after I checked them in 
 | 14 | A login that is unbound during a write can finish that write | Low | Accepted as a risk. Such logins are fixed test logins |
 | 15 | A cancelled statement can run on for up to 5 seconds | Low | Accepted. The setting against it is refused by PostgreSQL on Windows |
 | 16 | The new migration was missing in the pilot list | High | Done in `backend/base` |
+| 17 | The PostgreSQL test of `8d603045` could not pass: it read columns that the login may not read | High | Already gone when the sceptic reported: the tests were split in `53737e39`, and the new version has no such statement |
+| 18 | The steps for creating the login do not mention the right to connect | Low | Ordered: three lines in the header of the migration |
+
+## What the sceptic added to the orders
+
+- Finding 3: the SQL form with an index still costs about 2 ms per row, because PostgreSQL plans such a function again on every call. The same check in PL/pgSQL costs about a tenth. Ordered on 23 December at 00:58.
+- Finding 15: on a Linux server the login can get `client_connection_check_interval = '1s'`. Goes into the same header.
+- Finding 14: before an identity row with its own login is changed, that login is closed first. Goes into the same header.
+- An address with `sslmode=disable` is possible for another host when somebody writes it on purpose. Accepted: a socket on the same machine needs it, and the default is encrypted.
 
 ## Points for later pieces
 
 - `aftercare_private.cancel_order` and `request_return` trust the store and buyer they are given. Never grant them to `sq_app` as they are (piece 15).
 - `access_draft` and `publish_draft` for the store look check the person's right in the store they are given, not whether it is the active store. This is older behaviour.
+- `inventory.lock_basket_stock_permission` (reserve and release) checks only the shopper's own right, never a membership. Products and orders of an inactive store stay readable for its members. Older behaviour as well.
+- `lib/server/document-service.ts` line 16 still needs a login per person, so private documents stay closed for the app login until `shared-connection` has moved it.
 - The database no longer says who may be a shopper, because the app login holds `sq_shopper`. That is why `souqak.shopper_allowed` exists.
