@@ -10,7 +10,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Gw9OsqxHDxttyhmv1+f/Ixy3xolYpui0kGW/cahBpBg='; script-src 'sha256-NpLiCTDwp/hKS622jjkQr031NbbZ5hGE8Gq/bBFHp2g='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-9q5jyiOxeYgOnI5TuSXPPlIunW9Xui3SO+hJUOjnHQA='; script-src 'sha256-DlJFF1um/LNyEcV0MFRWkxP72iFjhiU675DtVFZZFUg='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>لحظة واحدة</title>
@@ -309,7 +309,6 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .new-card { padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; box-shadow: 0 1px 2px #2c363506; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .field { display: flex; flex-direction: column; align-items: stretch; gap: 11px; min-width: 0; font-size: 14px; line-height: 16px; font-weight: 500; color: #1f242e; }
-.field > [lang="en"] { text-align: start; }
 .field input, .field .box-input { inline-size: 100%; block-size: 48px; padding: 0 11px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px #2c363506; font-size: 14px; font-weight: 400; line-height: 20px; }
 .field input::placeholder { color: #6d6c79; opacity: 1; }
 .field input.active { border-color: #7444a4; text-align: right; }
@@ -400,6 +399,10 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .saved-actions { flex-basis: 100%; }
   .receipt { margin-block-start: 24px; padding-block-start: 24px; }
   .done-page { min-block-size: 0; }
+  /* Touch areas of 44px. The buttons are drawn as before. */
+  .checkout .small, .actions-bar button { position: relative; }
+  .checkout .small::after, .actions-bar button::after { content: ""; position: absolute; inset: -4px 0; }
+  .actions-bar button::after { inset: -2px 0; }
 }
   </style>
 </head>
@@ -476,7 +479,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
         <p data-copy="promoText">إذا كان لديك رمز ترويجي، يمكنك إدخاله هنا.</p>
         <div class="promo-row">
           <label class="box-input"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-discount"/></svg><input value="HAPPYSHOP22" disabled aria-describedby="waiting-reason" dir="ltr" aria-label="رمز الترويج" data-label="promo"></label>
-          <button class="applied" type="button" disabled aria-describedby="waiting-reason" lang="en">Code aplied</button>
+          <button class="applied" type="button" disabled aria-describedby="waiting-reason" lang="en">Code applied</button>
         </div>
         <p class="success"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-done"/></svg><span data-copy="success">مبروك! حصلت على خصم 20% - استمتع!</span></p>
       </section>
@@ -499,7 +502,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
       <div class="new-card">
         <div class="fields">
           <label class="field"><span data-copy="cardNumber">رقم البطاقة</span><span class="box-input number-input" dir="ltr"><span>0040</span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="mask" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span></label>
-          <label class="field"><span lang="en">Name of</span><input value="متسوق سوقك" disabled aria-describedby="waiting-reason" data-value="holder1"></label>
+          <label class="field"><span data-copy="cardName">الاسم على البطاقة</span><input value="متسوق سوقك" disabled aria-describedby="waiting-reason" data-value="holder1"></label>
           <label class="field"><span data-copy="cvv">رمز CVV</span><input disabled aria-describedby="waiting-reason" placeholder="أدخل الرمز" data-placeholder="enterCode"></label>
           <label class="field"><span data-copy="expiry">تاريخ انتهاء الصلاحية</span><input class="active" value="06/27|" disabled aria-describedby="waiting-reason" dir="ltr"></label>
         </div>
@@ -522,7 +525,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
         <div class="product-text">
           <p class="order-id"><span data-copy="orderId">الرقم التعريفي :</span> #ORD-27102025HS</p>
           <h2 data-copy="item">ماك بوك إير 13&quot; مع شريحة M4... واثنان آخران</h2>
-          <p class="order-total" data-copy="orderTotal">الإجمالي : 9.99 84 دولار</p>
+          <p class="order-total" data-copy="orderTotal">الإجمالي : 849.99 دولار</p>
         </div>
       </div>
       <dl>
@@ -618,7 +621,7 @@ const words = {
   promo: 'Promo code', promoText: 'If you have a promo code, you can enter it here.', success: 'Congratulations! You got 20% off - enjoy!',
   method: 'Payment method', google: 'Google Pay', apple: 'Apple Pay', paypal: 'PayPal', creditCard: 'Credit card',
   savedCards: 'Saved card', holder1: 'Souqak shopper', holder2: 'Second cardholder', use: 'Use', edit: 'Edit', addNew: 'Or add a new one',
-  cardNumber: 'Card number', cvv: 'CVV code', enterCode: 'Enter the code', expiry: 'Expiry date', save: 'Save for future payments',
+  cardNumber: 'Card number', cardName: 'Name on card', cvv: 'CVV code', enterCode: 'Enter the code', expiry: 'Expiry date', save: 'Save for future payments',
   secure: 'We use secure encryption', wait: 'One moment!', waitText: 'Your payment is being processed securely. Please do not close this page.',
   paid: 'Payment successful!', thanks: 'Thank you for your purchase. Your order has been placed.', orderId: 'Order ID:',
   item: 'MacBook Air 13" with M4 chip... and two others', orderTotal: 'Total: 849.99 dollars', paidWith: 'Payment method',
