@@ -63,7 +63,7 @@ export async function openTestPeople({ origin } = {}) {
     for (const [name, works] of Object.entries(cast)) {
       const email = `${name.toLowerCase()}@example.test`;
       const password = randomBytes(24).toString("hex");
-      if (!(await auth.register(email, password)).ok || !(await auth.confirm(code)).ok) throw Error(`Test person ${name}`);
+      if (!(await auth.register(email, password)).ok || !(await auth.confirm(code, password)).ok) throw Error(`Test person ${name}`);
       const login = await auth.signIn(email, password);
       const { accountId } = await auth.resolve(login.session);
       await auth.signOut(login.session);
