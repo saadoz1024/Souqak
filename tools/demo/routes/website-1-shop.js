@@ -835,8 +835,8 @@
     linkCards();
   };
 
-  /* Every frame that shows product cards, also the home page behind an open panel. */
-  const CARDS = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W031", "W033", "W034", ...except(PRODUCT, "W027")];
+  /* Every frame that shows product cards. The panels W002 to W010 lie over a home page without any. */
+  const CARDS = ["W001", "W031", "W033", "W034", ...except(PRODUCT, "W027")];
   const word = (...patterns) => patterns;
   const tab = (from, to, name, ar, en) => ({ from: except(from, "W023", "W026", "W027"), setup: [uncover], on: `#tab-${name}`, to, name: `tab ${name} ${ar} ${en}` });
 
@@ -964,7 +964,7 @@
       { from: "W028", on: "main .tools .round", text: word("مشاركة", "Share"), setup: [uncover], run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; }, see: "#demo-box" },
       { from: "W028", on: "main .tools .round", text: word("تكبير الصورة", "Enlarge image"), setup: [uncover], to: "W027" },
       { from: "W028", on: "main .buy-now", setup: [uncover], to: "W039" },
-      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
+      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id, quantity()); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
       ...[["حول", "About", "W022"], ["المواصفات", "Specs", "W023"], ["المراجعات", "Reviews", "W024"], ["تحذيرات", "Warnings", "W025"], ["قارن", "Compare", "W026"]]
         .map(([ar, en, to]) => ({ from: "W028", on: "main ul.tabs li", text: word(ar, en), setup: [uncover], to })),
 
