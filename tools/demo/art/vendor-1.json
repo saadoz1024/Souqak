@@ -1,11 +1,112 @@
 {
   "vectors": {
-    "setup-v010": {"frame": "V010", "rect": [1026, 205, 96, 102]}
+    "setup-v010": {"frame": "V010", "rect": [1026, 205, 96, 102]},
+    "v001-mark": {"frame": "V001", "rect": [1058, 206, 44, 46]},
+    "v001-google": {"frame": "V001", "rect": [1165, 423, 19, 19]},
+    "v001-apple": {"frame": "V001", "rect": [1156, 486, 20, 21]},
+    "v009-sent": {"frame": "V009", "rect": [662, 386, 116, 180]},
+    "v019-card": {"frame": "V019", "rect": [903, 586, 32, 26]},
+    "v021-stat0": {"frame": "V021", "rect": [1081, 268, 50, 50]},
+    "v021-stat1": {"frame": "V021", "rect": [801, 350, 50, 50]},
+    "v021-stat2": {"frame": "V021", "rect": [522, 350, 50, 50]},
+    "v021-stat3": {"frame": "V021", "rect": [242, 268, 50, 50]},
+    "v021-quick0": {"frame": "V021", "rect": [1057, 512, 50, 50]},
+    "v021-quick1": {"frame": "V021", "rect": [696, 512, 50, 50]},
+    "v021-quick2": {"frame": "V021", "rect": [336, 512, 50, 50]},
+    "v021-top0": {"frame": "V021", "rect": [1011, 1076, 30, 30]},
+    "v021-top1": {"frame": "V021", "rect": [794, 1076, 30, 30]},
+    "v021-top2": {"frame": "V021", "rect": [578, 1076, 30, 30]},
+    "v021-top3": {"frame": "V021", "rect": [361, 1076, 30, 30]},
+    "v021-top4": {"frame": "V021", "rect": [145, 1076, 30, 30]},
+    "v024-b00": {"frame": "V024", "rect": [1021, 377, 30, 30]},
+    "v024-b01": {"frame": "V024", "rect": [797, 377, 30, 30]},
+    "v024-b02": {"frame": "V024", "rect": [574, 377, 30, 30]},
+    "v024-b03": {"frame": "V024", "rect": [350, 377, 30, 30]},
+    "v024-b04": {"frame": "V024", "rect": [127, 377, 30, 30]},
+    "v024-b05": {"frame": "V024", "rect": [1021, 523, 30, 30]},
+    "v024-b06": {"frame": "V024", "rect": [797, 523, 30, 30]},
+    "v024-b07": {"frame": "V024", "rect": [574, 523, 30, 30]},
+    "v024-b08": {"frame": "V024", "rect": [350, 523, 30, 30]},
+    "v024-b09": {"frame": "V024", "rect": [127, 523, 30, 30]},
+    "v024-b10": {"frame": "V024", "rect": [1021, 669, 30, 30]},
+    "v024-b11": {"frame": "V024", "rect": [797, 669, 30, 30]},
+    "v024-b12": {"frame": "V024", "rect": [574, 669, 30, 30]},
+    "v024-b13": {"frame": "V024", "rect": [350, 669, 30, 30]},
+    "v024-b14": {"frame": "V024", "rect": [127, 669, 30, 30]},
+    "v024-b15": {"frame": "V024", "rect": [1021, 815, 30, 30]},
+    "v024-b16": {"frame": "V024", "rect": [797, 815, 30, 30]},
+    "v024-b17": {"frame": "V024", "rect": [574, 815, 30, 30]},
+    "v024-b18": {"frame": "V024", "rect": [350, 815, 30, 30]},
+    "v024-b19": {"frame": "V024", "rect": [127, 815, 30, 30]},
+    "v031-badge": {"frame": "V031", "rect": [832, 256, 48, 48]}
   },
   "frames": {
+    "V001": [
+      {"on": ".app-mark > .art", "art": "v001-mark", "alt": {"ar": "سوقك", "en": "Souqak"}},
+      {"on": ".provider.google", "art": "v001-google"},
+      {"on": ".provider.apple", "art": "v001-apple"},
+      {"on": ".provider.nafath", "art": "p094@V001"},
+      {"on": ".wall-grid > .tile.photo", "art": ["p030@V001", "p042@V001", "p053@V001", "p040@V001", "p030@V001"], "fit": "cover"},
+      {"on": ".tile > .art.o1", "art": "p049@V001", "alt": {"ar": "أحمر شفاه", "en": "Lipstick"}},
+      {"on": ".tile > .art.o2", "art": "p037@V001", "alt": {"ar": "حذاء رياضي", "en": "Sneaker"}},
+      {"on": ".tile > .art.o3", "art": "p012@V001", "alt": {"ar": "حقيبة برتقالية", "en": "Orange bag"}},
+      {"on": ".tile > .art.o4", "art": "p044@V001", "alt": {"ar": "حقيبة يد", "en": "Handbag"}},
+      {"on": ".tile > .art.o5", "art": "p041@V001", "alt": {"ar": "سوار رياضي", "en": "Fitness band"}}
+    ],
+    "V002": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
+      {"on": ".kind > .art[data-size=\"95x120\"]", "art": "p033@V002#2"},
+      {"on": ".kind > .art[data-size=\"118x120\"]", "art": "p033@V002#1"},
+      {"on": ".kind > .art[data-size=\"111x120\"]", "art": "p033@V002#0"},
+      {"on": ".kind > .art[data-size=\"179x120\"]", "art": "p093@V002"},
+      {"on": ".kind > .art[data-size=\"180x120\"]", "art": "p082"},
+      {"on": ".kind > .art[data-size=\"220x117\"]", "art": "p079"}
+    ],
+    "V003": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V004": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V005": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V006": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V007": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V008": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V009": [
+      {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
+      {"on": ".sent-art", "art": "v009-sent"}
+    ],
     "V010": [
       {"on": ".setup > .ph.art", "art": "setup-v010"},
       {"on": ".pay > .ph.art", "art": ["p045@V010#1", "p045@V010#0"]}
+    ],
+    "V011": [
+      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+    ],
+    "V012": [
+      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".item > .ph.thumb", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
+      {"on": ".pay-card > .ph.brand", "art": "v019-card", "fit": "50%", "color": "#f3f4f6"}
+    ],
+    "V013": [
+      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+    ],
+    "V014": [
+      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+    ],
+    "V015": [
+      {"on": ".product > .image", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "V016": [
+      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "V017": [
       {"on": ".choice > .ph.art.a0", "art": "p033@V017#2"},
@@ -14,6 +115,37 @@
       {"on": ".choice > .ph.art.a3", "art": "p079"},
       {"on": ".choice > .ph.art.a4", "art": "p082"},
       {"on": ".choice > .ph.art.a5", "art": "p124"}
+    ],
+    "V018": [
+      {"on": ".bank-icon", "art": "v019-card", "fit": "50%", "color": "#f3f4f6"}
+    ],
+    "V019": [
+      {"on": ".bank-icon", "art": "v019-card", "fit": "50%", "color": "#f3f4f6"},
+      {"on": ".panel-balance > svg", "art": "p073@V019"}
+    ],
+    "V020": [
+      {"on": ".bank-icon", "art": "v019-card", "fit": "50%", "color": "#f3f4f6"}
+    ],
+    "V021": [
+      {"on": ".metric:not(.tall) > .mark", "art": ["v021-stat0", "v021-stat3"], "fit": "contain"},
+      {"on": ".metric.tall > .mark", "art": ["v021-stat1", "v021-stat2"], "fit": "70%"},
+      {"on": ".quick .mark", "art": ["v021-quick0", "v021-quick1", "v021-quick2"]},
+      {"on": ".products .mark", "art": ["v021-top0", "v021-top1", "v021-top2", "v021-top3", "v021-top4"], "fit": "65%"}
+    ],
+    "V022": [
+      {"on": "td > .mark", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ],
+    "V024": [
+      {"on": ".brand-grid .mark", "art": ["v024-b00", "v024-b01", "v024-b02", "v024-b03", "v024-b04", "v024-b05", "v024-b06", "v024-b07", "v024-b08", "v024-b09", "v024-b10", "v024-b11", "v024-b12", "v024-b13", "v024-b14", "v024-b15", "v024-b16", "v024-b17", "v024-b18", "v024-b19"], "fit": "65%"}
+    ],
+    "V030": [
+      {"on": ".card > .cover", "art": ["p003@V030", "p059@V030", "p051@V030", "p048@V030", "p003@V030", "p059@V030", "p003@V030", "p048@V030", "p051@V030"], "fit": "cover", "keep": true},
+      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge"}
+    ],
+    "V031": [
+      {"on": ".hero > .hero-pic", "art": "p003@V031", "fit": "cover", "keep": true},
+      {"on": ".good > .good-pic", "art": ["p010", "p008", "p009", "p007", "p008", "p009", "p007", "p010"], "keep": true},
+      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge"}
     ]
   }
 }
