@@ -75,3 +75,33 @@
   .digit.waiting input { outline: 2px solid Highlight; }
   .edit:disabled { color: GrayText; }
 }
+
+/* V005 business activity */
+.choices-box { position: relative; margin-bottom: 32px; }
+.choices { display: flex; flex-direction: column; gap: 12px; height: 572px; overflow-y: auto; scroll-padding-block: 0 44px; scrollbar-width: none; }
+.choices-box::after { content: ""; position: absolute; inset: auto 0 0; height: 40px; background: linear-gradient(#fff0, #fff 90%); pointer-events: none; }
+.choices-box.ended::after { display: none; }
+.choice { display: flex; flex: none; align-items: center; gap: 16px; min-height: 76px; padding-inline: 20px 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); outline: 1px solid transparent; outline-offset: -1px; cursor: pointer; }
+.choice:has(:checked) { box-shadow: inset 0 0 0 1px var(--purple); }
+.choice:has(:focus-visible) { box-shadow: inset 0 0 0 3px var(--purple); }
+.choice-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 8px; background: linear-gradient(#fff, var(--page)); box-shadow: inset 0 0 0 1px var(--line), 0 1px 2px #0000000d; color: var(--ink); }
+.choice-name { flex: 1; min-width: 0; font-size: 16px; line-height: 24px; }
+.choice input { appearance: none; display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--page); cursor: pointer; }
+.choice input:checked { border-color: var(--purple); background: var(--purple); }
+.choice input::after { content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid transparent; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
+.choice input:checked::after { border-color: #fff; }
+.choice input:not(:checked)::after { content: none; }
+.choice input:focus-visible { outline: 0; }
+@media (max-width: 760px) {
+  .choices-box { margin-bottom: 24px; }
+  .choices { height: auto; overflow: visible; }
+  .choices-box::after { display: none; }
+}
+@media (forced-colors: active) {
+  .choices-box::after { display: none; }
+  .choice { outline-color: CanvasText; }
+  .choice:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
+  .choice:has(:focus-visible) { outline: 3px dashed CanvasText; outline-offset: -3px; }
+  .choice input:checked { background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+  .choice input:checked::after { border-color: HighlightText; }
+}
