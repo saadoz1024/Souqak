@@ -1149,7 +1149,7 @@
       "area": "Website",
       "title": "Home",
       "titleAr": "الصفحة الرئيسية",
-      "pr": 0,
+      "pr": 163,
       "commit": "030b09ba19d4679ac39dd7fe68a8bb6514f85d3e",
       "pages": [
         {
@@ -1537,7 +1537,7 @@
       "area": "Website",
       "title": "Product page",
       "titleAr": "صفحة المنتج",
-      "pr": 0,
+      "pr": 163,
       "commit": "030b09ba19d4679ac39dd7fe68a8bb6514f85d3e",
       "pages": [
         {
@@ -1728,7 +1728,7 @@
       "area": "Website",
       "title": "Store overview and products",
       "titleAr": "نظرة عامة على المتجر ومنتجاته",
-      "pr": 0,
+      "pr": 163,
       "commit": "c2810666379a272ea9e26d342d7602a51bb6d39d",
       "pages": [
         {
@@ -2101,7 +2101,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "d7c23e6161be2e3bd31b4cc6d3cdb919381a849142e1bde8bd9405483caf0b2b",
+    "en.html": "2a54fdeceb045741bbcdbac901fb288eed5bd069449fadf434e71087ae16884c",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
@@ -2111,7 +2111,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "9576ef771204aa051329ad163b5e88c4fa8bd518387e1ad3a70225aa47abcc78",
+    "index.html": "e296beeebe747cc9ac290e714dccd7db032b566904c5d2e5e3e206f757793f9f",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
