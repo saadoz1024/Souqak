@@ -22,6 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
+- **Joined, not pushed yet: `7a43854b`** = `738e205a` + piece 10's database part (`81bc2956`) + piece 2's `rememberEmail` (`7d660e10`). Checks: `D:/Souqak-Setup/backend/join-logs/pieces2-10`. All passed: push, tell 2, 9, 10, 13, 14 and Frontend (the profile shows the email after the next sign-in).
 - **Pushed: `738e205a`**, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
 - Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
 - Before it `98b141a2`, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
@@ -95,7 +96,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `cd596fe1`, joined | none | Profile routes, email with piece 2, saved lists |
-| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `product-options` `5d5f7fe2`: 9 of 11, corrected, not run again | Run again, drop its own `souqak.plain_text` (piece 4 creates it), then the server part |
+| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `81bc2956`, joined in `7a43854b` | Price and SKU out of `shopper_part`, checks on `picture_id`, speed of `product_stock`, then server files, basket, simple products |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `7f69efa6`, joined under the name `2026-12-23-shared-notifications.sql` | none | List, read state, opening, settings, routes. Merge the base first, because of the new name |
 | 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `e5420a65`, joined | `c4f5a623`, findings, joined in `63a598e9` | At work: routes, team members into memberships, support and disputes. Piece 5 must replace `service_private.order_customer(order_id, store)` |
@@ -122,7 +123,7 @@ The brief holds the rules on migration names, permissions, staff rights and who 
 - **Staff rights of the person who asks (2 and 14):** `souqak.my_staff_rights()` in piece 2's migration, used by `who.staff`.
 - **Rights that later pieces add:** approval gives a new owner every business name that exists on that day. Owners from before do not get names that come later. Harmless while there are no real stores; it needs an answer before the first one.
 - **Only vendors sell to the public (4):** every reader for guests and shoppers joins `souqak.open_shops`, never `souqak.stores`. Pieces 8, 10 and 19b must change to it; 10 also asks `souqak.catalog_allowed(store, step)` instead of `vendor.catalog.*`. **Tell each when it comes back.** Pictures and stock word of a supplier's product for traders (V031): piece 6.
-- **Listing review (4 and 14):** `souqak.waiting_listings`, `souqak.decide_listing`, `souqak.set_listing_review`, staff names `staff.listing.review` and `staff.listing.manage`. New words or pictures on a published product need approval again, price and stock do not.
+- **Listing review (4 and 14):** `souqak.waiting_listings`, `souqak.decide_listing`, `souqak.set_listing_review`, staff names `staff.listing.review` and `staff.listing.manage`. New words or pictures on a published product need approval again, price and stock do not (confirmed again to piece 10 on 23 December).
 
 More from the reports of this night:
 
