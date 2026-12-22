@@ -1,0 +1,114 @@
+{
+  "vectors": {
+    "w036-apple": {"frame": "W036", "rect": [1320, 286, 36, 36]},
+    "w036-microsoft": {"frame": "W036", "rect": [1320, 1086, 36, 36]},
+    "w036-gift": {"frame": "W036", "rect": [72, 792, 80, 80]},
+    "w037-empty": {"frame": "W037", "rect": [318, 403, 180, 180]},
+    "w041-google": {"frame": "W041", "rect": [670, 366, 28, 28]},
+    "w041-apple": {"frame": "W041", "rect": [486, 366, 28, 28]},
+    "w041-paypal": {"frame": "W041", "rect": [302, 366, 28, 28]},
+    "w041-mastercard": {"frame": "W041", "rect": [712, 551, 32, 20]},
+    "w041-visa": {"frame": "W041", "rect": [712, 647, 32, 20]},
+    "w044-success": {"frame": "W044", "rect": [624, 323, 192, 192]},
+    "w044-mastercard": {"frame": "W044", "rect": [619, 749, 22, 22]},
+    "w045-recovery": {"frame": "W045", "rect": [310, 794, 116, 94]},
+    "w046-apple": {"frame": "W046", "rect": [942, 567, 21, 21]},
+    "w046-mastercard": {"frame": "W046", "rect": [1068, 693, 21, 21]},
+    "w047-order": {"frame": "W047", "rect": [343, 319, 50, 50]},
+    "w047-card": {"frame": "W047", "rect": [343, 691, 50, 50]},
+    "w047-pin": {"frame": "W047", "rect": [63, 831, 50, 50]},
+    "w048-truck": {"frame": "W048", "rect": [296, 296, 96, 56]},
+    "w049-mastercard": {"frame": "W049", "rect": [1036, 462, 39, 24]},
+    "w049-visa": {"frame": "W049", "rect": [676, 462, 52, 18]},
+    "w049-paypal": {"frame": "W049", "rect": [1044, 807, 28, 28]},
+    "w049-apple": {"frame": "W049", "rect": [696, 807, 28, 28]},
+    "w049-google": {"frame": "W049", "rect": [348, 807, 28, 28]},
+    "w051-mail": {"frame": "W051", "rect": [948, 405, 128, 148]},
+    "w051-call": {"frame": "W051", "rect": [428, 405, 122, 147]}
+  },
+  "frames": {
+    "W036": [
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(1):not([data-id]) > .shot", "art": "p004@W036", "fit": "70% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(2):not([data-id]) > .shot", "art": "p035@W036", "fit": "auto 53%", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}},
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(3):not([data-id]) > .shot", "art": "p002@W036", "fit": "auto 52%", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": ".stores > .store:nth-child(2) li.product:not([data-id]) > .shot", "art": "p063@W036", "fit": "63% auto", "alt": {"ar": "ذراع تحكم", "en": "Game controller"}},
+      {"on": ".stores > .store:nth-child(3) li.product:not([data-id]) > .shot", "art": "p061@W036", "fit": "auto 63%", "alt": {"ar": "فأرة", "en": "Mouse"}},
+      {"on": ".store li.product[data-id=\"macbook\"] > .shot", "art": "p004@W036", "fit": "70% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(1) .store-head > .store-logo", "art": "w036-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(2) .store-head > .store-logo", "art": "w036-microsoft", "alt": {"ar": "شعار مايكروسوفت", "en": "Microsoft logo"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(3) .store-head > .store-logo", "art": "p068", "alt": {"ar": "شعار لوجيتك", "en": "Logitech logo"}},
+      {"on": ".gift > .gift-art", "art": "w036-gift"}
+    ],
+    "W037": [
+      {"on": ".empty > .art", "art": "w037-empty"},
+      {"on": ".gift > .gift-art", "art": "w036-gift"}
+    ],
+    "W038": [
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(1):not([data-id]) > .shot", "art": "p004@W036", "fit": "70% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(2):not([data-id]) > .shot", "art": "p035@W036", "fit": "auto 53%", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}},
+      {"on": ".stores > .store:nth-child(1) li.product:nth-child(3):not([data-id]) > .shot", "art": "p002@W036", "fit": "auto 52%", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": ".stores > .store:nth-child(2) li.product:not([data-id]) > .shot", "art": "p063@W036", "fit": "63% auto", "alt": {"ar": "ذراع تحكم", "en": "Game controller"}},
+      {"on": ".stores > .store:nth-child(3) li.product:not([data-id]) > .shot", "art": "p061@W036", "fit": "auto 63%", "alt": {"ar": "فأرة", "en": "Mouse"}},
+      {"on": ".store li.product[data-id=\"macbook\"] > .shot", "art": "p004@W036", "fit": "70% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(1) .store-head > .store-logo", "art": "w036-apple", "alt": {"ar": "شعار أبل", "en": "Apple logo"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(2) .store-head > .store-logo", "art": "w036-microsoft", "alt": {"ar": "شعار مايكروسوفت", "en": "Microsoft logo"}},
+      {"on": ".stores:not(:has(li[data-id])) > .store:nth-child(3) .store-head > .store-logo", "art": "p068", "alt": {"ar": "شعار لوجيتك", "en": "Logitech logo"}},
+      {"on": ".gift > .gift-art", "art": "w036-gift"},
+      {"on": "dialog#remove > .remove-art", "art": "w038-tank"},
+      {"on": "body:has(#line:not([data-id])) .chosen-art, body:has(#line[data-id=\"macbook\"]) .chosen-art", "art": "p004@W038#1", "fit": "71% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}}
+    ],
+    "W041": [
+      {"on": "button.method > .method-mark", "art": ["w041-google", "w041-apple", "w041-paypal"]},
+      {"on": ".saved > .card-logo > .ph", "art": ["w041-mastercard", "w041-visa"]}
+    ],
+    "W042": [
+      {"on": "button.method > .method-mark", "art": ["w041-google", "w041-apple", "w041-paypal"]},
+      {"on": ".saved > .card-logo > .ph", "art": ["w041-mastercard", "w041-visa"]}
+    ],
+    "W043": [
+      {"on": "button.method > .method-mark", "art": ["w041-google", "w041-apple", "w041-paypal"]},
+      {"on": ".saved > .card-logo > .ph", "art": ["w041-mastercard", "w041-visa"]}
+    ],
+    "W044": [
+      {"on": ".receipt > .art", "art": "w044-success"},
+      {"on": "#receipt .product > .shot", "art": "p004@W044", "fit": "71% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}, "color": "#fff"},
+      {"on": "#receipt dd > .mark", "art": "w044-mastercard", "fit": "85% auto"}
+    ],
+    "W045": [
+      {"on": ".pf-recovery > .art", "art": "w045-recovery"}
+    ],
+    "W046": [
+      {"on": "article[aria-labelledby^=\"DEMO-\"] .item-picture", "art": "p004@W046", "fit": "71% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}, "color": "#fff"},
+      {"on": "article:has(.chip.pending) .item-picture", "art": "p004@W046", "fit": "71% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}, "color": "#fff"},
+      {"on": "article:has(.chip.packing) .item-picture", "art": "p056@W046", "fit": "auto 58%", "alt": {"ar": "هاتف", "en": "Phone"}, "color": "#fff"},
+      {"on": "article:has(.chip.completed) .item-picture", "art": "p061@W046", "fit": "auto 64%", "alt": {"ar": "فأرة", "en": "Mouse"}, "color": "#fff"},
+      {"on": "article:has(.chip.shipped) .item-picture", "art": "p112@W046", "fit": "auto 69%", "alt": {"ar": "سماعة رأس بميكروفون", "en": "Gaming headset"}, "color": "#fff"},
+      {"on": ".order .shop-mark", "art": "w046-apple", "fit": "75% auto"},
+      {"on": ".order .card-mark", "art": "w046-mastercard", "fit": "85% auto"}
+    ],
+    "W047": [
+      {"on": ".items > li:nth-child(1):has(p.muted) > .parcel", "art": "p004@W047", "fit": "71% auto", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".items > li:nth-child(2):has(p.muted) > .parcel", "art": "p035@W047", "fit": "auto 53%", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}},
+      {"on": ".items > li:nth-child(3):has(p.muted) > .parcel", "art": "p002@W047", "fit": "auto 52%", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": "#about-heading + .identity > .parcel", "art": "w047-order"},
+      {"on": "section[aria-labelledby=\"payment-heading\"] .identity > .parcel", "art": "w047-card"},
+      {"on": "section[aria-labelledby=\"address-heading\"] .identity > .parcel", "art": "w047-pin"}
+    ],
+    "W048": [
+      {"on": ".items > li:nth-child(1):has(p.muted) > .parcel", "art": "p002@W048", "fit": "auto 52%", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": "#about-heading + .identity > .parcel", "art": "w047-order"},
+      {"on": "section[aria-labelledby=\"payment-heading\"] .identity > .parcel", "art": "w047-card"},
+      {"on": "section[aria-labelledby=\"address-heading\"] .identity > .parcel", "art": "w047-pin"},
+      {"on": ".driver .identity > .parcel", "art": "p121@W048", "fit": "cover", "alt": {"ar": "صورة السائق", "en": "Driver photo"}},
+      {"on": "section.panel > .parcel", "art": "w048-truck", "alt": {"ar": "شاحنة توصيل", "en": "Delivery truck"}}
+    ],
+    "W049": [
+      {"on": ".card-face > .mark", "art": ["w049-mastercard", "w049-visa"]},
+      {"on": ".wallet-icon > .mark", "art": ["w049-paypal", "w049-apple", "w049-google"]}
+    ],
+    "W051": [
+      {"on": ".mail > .contact-art", "art": "w051-mail"},
+      {"on": ".call > .contact-art", "art": "w051-call"}
+    ]
+  }
+}
