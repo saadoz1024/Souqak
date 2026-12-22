@@ -13,6 +13,11 @@
 #souqak-demo-guide a:hover, #souqak-demo-guide a[aria-current] { text-decoration: underline; }
 #souqak-demo-guide :focus-visible { outline: 3px solid #4b2fb8; outline-offset: 2px; }
 #souqak-demo-guide > button:focus-visible { outline-color: #ffb020; }
+/* The gallery's notes for reviewers (flow.js finds them), the frame picker of V022 to V025 and the view switch of W047 and W048. */
+[data-demo-note], header.preview > div:has(> #appearance), nav.switch:has(> #switch-label) { display: none !important; }
+/* V022 to V025: a phone keeps the bar's language button, the only one there. A wide screen has the word in its own header (a-shared.js). */
+header.preview:has(> #language) { justify-content: flex-end; border: 0; background: none; padding-block: 8px 0; }
+@media (min-width: 801px) { header.preview:has(> #language) { display: none; } }
 /* Some screens give notes and buttons a display of their own, which would keep a hidden one on screen. */
 .souqak-demo [hidden] { display: none !important; }
 @media print { #souqak-demo-guide { display: none; } }
