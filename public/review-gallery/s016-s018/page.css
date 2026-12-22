@@ -1,0 +1,479 @@
+/* S016 to S018: a new manufacturing request */
+.request .crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.request .crumbs {
+  margin-block: -1px 19px;
+}
+
+.crumbs li + li::before {
+  content: "/";
+  margin-inline-end: 4px;
+}
+
+.crumbs [aria-current] {
+  color: var(--ink);
+}
+
+/* Steps: three equal columns; each half of a line belongs to the step beside it. */
+.request .steps {
+  margin-block-start: 20px;
+  block-size: 120px;
+}
+
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-inline: -1px;
+}
+
+.steps li {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-block-start: 35px;
+}
+
+.steps li::before,
+.steps li::after {
+  position: absolute;
+  inset-block-start: 49.500px;
+  inline-size: calc(50% - 20px);
+  border-block-start: 3px solid var(--edge);
+}
+
+.steps li:not(:first-child)::before {
+  content: "";
+  inset-inline-start: 0;
+}
+
+.steps li:not(:last-child)::after {
+  content: "";
+  inset-inline-end: 0;
+}
+
+.steps li:first-child::after {
+  inline-size: calc(50% - 24px);
+}
+
+.steps li:first-child::after,
+.steps.at-2 li:nth-child(2)::before,
+.steps.at-2 li:nth-child(2)::after {
+  border-color: var(--purple);
+}
+
+.steps a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 44px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  text-decoration: none;
+}
+
+.steps .dot {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--line);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.steps .now .dot {
+  border: 2px solid var(--purple);
+  color: var(--purple);
+  background: white;
+}
+
+.steps .done .dot {
+  border-color: var(--purple);
+  color: white;
+  background: var(--purple);
+}
+
+.steps :is(.now, .done) .name {
+  color: var(--purple);
+  font-weight: 500;
+}
+
+.request .part {
+  margin-block-start: 20px;
+  padding: 0 23px 23px;
+}
+
+.part-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  block-size: 81px;
+  padding-block-start: 19px;
+  align-items: flex-start;
+}
+
+.part h2 {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.part-head p:not(.vf-note) {
+  margin-block-start: 1px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-block-start: 24px;
+}
+
+.kind-pair {
+  gap: 16px;
+  margin-block-start: 24px;
+}
+
+.field label {
+  display: block;
+  margin-block-end: 8px;
+  font-weight: 500;
+  font-size: 12.500px;
+  line-height: 16px;
+}
+
+.field :is(input, select, textarea) {
+  display: block;
+  inline-size: 100%;
+  block-size: 48px;
+  border: 1px solid var(--control);
+  border-radius: 12px;
+  background: var(--edge);
+}
+
+.pick {
+  position: relative;
+  display: block;
+}
+
+.field select {
+  appearance: none;
+  padding-block: 0;
+  padding-inline: 15px 48px;
+  font: 12px/18px var(--font-field);
+}
+
+.pick .k-icon {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: 16px;
+  inline-size: 16px;
+  block-size: 16px;
+  pointer-events: none;
+}
+
+.field input {
+  padding-inline: 11px;
+  font: 16px/24px var(--font-field);
+}
+
+.specs .field.quantity {
+  margin-block-start: 24px;
+}
+
+.specs .pair {
+  margin-block-start: 24px;
+}
+
+.photos {
+  min-inline-size: 0;
+  margin: 48px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.photos legend {
+  float: inline-start;
+  inline-size: 100%;
+  padding: 0;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.photos > p {
+  clear: both;
+  padding-block-start: 1px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.tiles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 15px;
+}
+
+.tile,
+.tiles .add {
+  position: relative;
+  flex: none;
+  inline-size: 125.800px;
+  block-size: 120px;
+  border-radius: 12px;
+}
+
+.tile {
+  padding: 3px;
+  border: 1px solid var(--control);
+  background: white;
+  cursor: pointer;
+}
+
+.tile .art {
+  display: block;
+  block-size: 100%;
+  border-radius: 9px;
+  background: var(--line);
+}
+
+.tile:has(:checked) {
+  border: 2px solid var(--purple);
+  padding: 2px;
+  background: #f7f4fa;
+}
+
+.mark {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  display: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border: 5px solid var(--purple);
+  border-radius: 50%;
+  background: white;
+}
+
+:has(> :checked) > .mark {
+  display: block;
+}
+
+:is(.tile, .choice):has(:focus-visible) {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.tiles .add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 1px dashed #d1d5de;
+  background: #f9fafc;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.tiles .vf-note {
+  margin-inline-start: 8px;
+}
+
+/* The bar under the form runs across the whole content column. */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  block-size: 88px;
+  margin: 24px -40px -24px;
+  margin-inline: -24px -40px;
+  padding-inline: 19px 39px;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.actions .vf-note {
+  flex: 1;
+}
+
+.moves {
+  display: flex;
+  gap: 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-block-size: 48px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  text-decoration: none;
+}
+
+.btn .k-icon {
+  inline-size: 18px;
+  block-size: 18px;
+}
+
+.btn.soft {
+  inline-size: 158px;
+  gap: 8px;
+  padding: 0;
+  background: var(--line);
+}
+
+.btn.main {
+  min-inline-size: 107px;
+  color: white;
+  background: var(--purple);
+}
+
+.btn.line {
+  min-inline-size: 115px;
+  border-color: var(--purple);
+  color: var(--purple);
+  background: white;
+}
+
+@media (max-width: 1099px) {
+  .actions {
+    flex-wrap: wrap;
+    block-size: auto;
+    margin: 20px -16px -16px;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 699px) {
+  .request .crumbs ol {
+    justify-content: flex-start;
+  }
+
+  .request .part {
+    padding: 0 15px 15px;
+  }
+
+  .part-head {
+    flex-wrap: wrap;
+    block-size: auto;
+    gap: 8px;
+    padding-block-start: 15px;
+  }
+
+  .pair,
+  .kind-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .photos {
+    margin-block-start: 24px;
+  }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tile,
+  .tiles .add {
+    inline-size: 100%;
+  }
+
+  .tiles .vf-note {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .field label {
+    font-size: 13px;
+  }
+
+  .actions > * {
+    flex: 1 0 100%;
+  }
+
+  .actions .btn.soft {
+    inline-size: 100%;
+  }
+
+  .moves > * {
+    flex: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .steps li::before,
+  .steps li::after {
+    forced-color-adjust: none;
+    border-color: CanvasText !important;
+    border-block-start-width: 1px;
+  }
+
+  .steps li:first-child::after,
+  .steps.at-2 li:nth-child(2)::before,
+  .steps.at-2 li:nth-child(2)::after {
+    border-color: Highlight !important;
+    border-block-start-width: 3px;
+  }
+
+  .steps .done .dot,
+  .steps .now .dot {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    color: HighlightText;
+    background: Highlight;
+  }
+
+  .steps .now .dot {
+    color: CanvasText;
+    background: Canvas;
+    border-width: 3px;
+  }
+
+  .tile:has(:checked),
+  .choice:has(:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+
+  .tile .art {
+    border: 1px solid;
+  }
+
+  .mark {
+    forced-color-adjust: none;
+    border-color: Highlight;
+  }
+
+  .btn {
+    border-color: currentColor;
+  }
+}
