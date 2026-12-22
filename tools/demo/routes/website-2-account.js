@@ -242,15 +242,21 @@
   ];
 
   /* ---------- Basket, money and orders, shared by every frame below ---------- */
-  const SHIPPING = { "same-day": 1299, express: 599, standard: 0, pickup: 0 };
+  const SHIPPING = { sameday: 1299, express: 599, standard: 0, pickup: 0 };
   const usd = new Intl.NumberFormat(demo.lang, { style: "currency", currency: "USD", currencyDisplay: "code" });
   const money = (cents) => usd.format((cents || 0) / 100);
   const word = (value) => (typeof value === "string" ? value : Array.isArray(value) ? value[demo.lang === "ar" ? 0 : 1] ?? "" : value?.[demo.lang] ?? value?.en ?? value?.ar ?? "");
   const nameOf = (item) => word(item.name) || word({ ar: item.nameAr, en: item.nameEn });
   const cents = (price) => Math.round((typeof price === "number" ? price : Number(String(price?.amount ?? price ?? "").replace(/[^\d.]/g, ""))) * 100) || 0;
-  const bag = () => demo.read().basket || [];
-  /* Lines can be drawn from the shared state only when each one says what it is and what it costs. */
-  const priced = () => bag().length > 0 && bag().every((item) => nameOf(item) && cents(item.price) > 0);
+  /* The shop saves only what was added and how many; the sample name and price are filled in here. */
+  const bag = () => (demo.read().basket || []).map((item) => (nameOf(item) && cents(item.price) > 0 ? item : {
+    ...item,
+    name: item.id === "macbook"
+      ? ["ماك بوك إير 13 بوصة من آبل بشريحة M4، 256 جيجابايت", "Apple MacBook Air 13-inch with M4 chip, 256 GB"]
+      : ["منتج تجريبي", "Sample product"],
+    price: 849.99,
+  }));
+  const priced = () => bag().length > 0;
   const chosen = () => bag().filter((item) => !item.off);
   const totals = (items) => {
     const state = demo.read();
@@ -268,9 +274,11 @@
   const badge = () => {
     const count = bag().reduce((sum, item) => sum + (item.qty || 1), 0);
     const cart = $('.store-header [data-label="cart"]');
-    if (cart?.querySelector(".badge")) cart.querySelector(".badge").textContent = String(count);
+    if (!cart?.querySelector(".badge")) return;
+    cart.querySelector(".badge").textContent = String(count);
+    cart.setAttribute("aria-label", t("السلة، ", "Cart, ") + count);
   };
-  const itemsWord = (count) => t(`${count} عناصر`, count === 1 ? "1 item" : `${count} items`);
+  const itemsWord = (count) => t(count === 1 ? "عنصر واحد" : count === 2 ? "عنصران" : `${count} ${count > 2 && count < 11 ? "عناصر" : "عنصرًا"}`, count === 1 ? "1 item" : `${count} items`);
   const freeOr = (fee) => (fee ? money(fee) : t("مجاني", "Free"));
   const set = (element, text) => { if (element) element.textContent = text; };
   /* Some of these pages style their notes so that `hidden` alone does not hide them. */
@@ -290,196 +298,132 @@
   const shipTo = () => addresses().find((a) => a.id === demo.read().shipTo) || addresses().find((a) => a.id === defaultId());
 
   /* ---------- Basket W036-W038 ---------- */
-  let designed;
-  const basketPage = () => {
-    /* global sellers, render */
-    if (typeof sellers === "undefined") return;
-    designed ??= JSON.stringify(sellers);
-    const live = priced();
-    sellers.length = 0;
-    if (live) {
-      const products = bag().map((item) => ({ kind: "laptop", current: (cents(item.price) * item.qty) / 100, previous: (cents(item.price) * item.qty) / 100, name: [nameOf(item), nameOf(item)], options: [] }));
-      sellers.push({ name: ["سوقك", "Souqak"], selected: true, products });
-    } else sellers.push(...JSON.parse(designed));
-    render();
-    $$(".selection").forEach((mark) => {
-      control(mark, "checkbox", t("تحديد", "Select"));
-      mark.setAttribute("aria-checked", String(mark.classList.contains("checked")));
-    });
-    $$(".product").forEach((line, index) => {
-      const item = live ? bag()[index] : null;
-      const remove = make("button", t("إزالة", "Remove"), line.querySelector(".details"), "demo-remove");
-      remove.type = "button";
-      remove.style.justifySelf = "start";
-      if (!item) return;
-      line.dataset.id = item.id;
-      const mark = line.querySelector(".selection");
-      mark.classList.toggle("checked", !item.off);
-      mark.textContent = item.off ? "" : "✓";
-      mark.setAttribute("aria-checked", String(!item.off));
-      set(line.querySelector(".prices strong"), money(cents(item.price) * item.qty));
-      line.querySelector(".prices s")?.remove();
-      const count = line.querySelector(".quantity");
-      count.textContent = "";
-      for (const [className, sign, name] of [["demo-less", "−", t("تقليل الكمية", "Decrease quantity")], ["", "", ""], ["demo-more", "+", t("زيادة الكمية", "Increase quantity")]]) {
-        if (!className) {
-          make("bdi", String(item.qty), count).style.marginInline = "12px";
-          continue;
-        }
-        const button = make("button", sign, count, className);
-        button.type = "button";
-        button.setAttribute("aria-label", name);
-        Object.assign(button.style, { minHeight: "44px", minWidth: "44px" });
-      }
-    });
-    if (!live) return;
-    const sum = totals(chosen());
-    set($("#basket-title"), t(`السلة (${itemsWord(sum.count)} محددة)`, `Basket (${itemsWord(sum.count)} selected)`));
-    const rows = $$(".totals dl > div");
-    set(rows[0].querySelector("dt"), t(`المجموع الفرعي (${itemsWord(sum.count)})`, `Subtotal (${itemsWord(sum.count)})`));
-    set(rows[0].querySelector("dd"), money(sum.subtotal));
-    set(rows[1].querySelector("dd"), money(-sum.discount));
-    set(rows[2].querySelector("dd"), freeOr(sum.fee));
-    set(rows[4].querySelector("dd"), money(sum.total));
-  };
-  const redraw = (selector, element) => {
-    const index = $$(selector).indexOf(element);
-    basketPage();
-    $$(selector)[index]?.focus();
-  };
-  const toggle = (mark) => {
-    if (mark.closest(".gift")) {
-      const on = mark.classList.toggle("checked");
-      mark.textContent = on ? "✓" : "";
-      mark.setAttribute("aria-checked", String(on));
-      return false;
-    }
-    const line = mark.closest(".product");
-    if (priced()) {
-      const item = line && bag().find((entry) => entry.id === line.dataset.id);
-      if (item) change(item.id, { off: !item.off });
-      else {
-        const off = bag().every((entry) => !entry.off);
-        demo.save({ basket: bag().map((entry) => ({ ...entry, off })) });
-      }
-    } else {
-      const seller = sellers[$$(".seller").indexOf(mark.closest(".seller"))];
-      const stored = JSON.parse(designed);
-      stored[sellers.indexOf(seller)].selected = !seller.selected;
-      designed = JSON.stringify(stored);
-    }
-    redraw(".selection", mark);
-    return false;
-  };
-  const quantityInBasket = (button) => {
-    step(button.closest(".product").dataset.id, button.classList.contains("demo-more"));
-    redraw(`.${button.classList[0]}`, button);
-    return false;
-  };
-  const askRemove = (button) => demo.save({ removing: button.closest(".product").dataset.id || null });
-  const emptyNote = (button) => {
-    const box = panel(button, t("لا يمكن المتابعة", "Nothing to check out"));
-    box.text(t("لا توجد منتجات محددة في السلة.", "There are no selected products in the basket."));
-    box.button(t("استكشف المنتجات", "Explore products"), () => box.close(() => demo.go("W001")), true);
-  };
-  const toCheckout = (button) => {
-    if (priced() && !chosen().length) {
-      emptyNote(button);
-      return false;
-    }
-    return true;
-  };
-  const emptyBasket = () => demo.save({ basket: [] });
-
-  /* W038: the remove question over the basket. */
-  const summary38 = (lines) => {
-    const sum = lines.reduce((all, line) => ({ count: all.count + line.qty, now: all.now + line.now * line.qty, was: all.was + line.was * line.qty }), { count: 0, now: 0, was: 0 });
+  const shut = () => $("#remove")?.close();
+  const lineQty = (line) => Number(line.querySelector(".qty").lastChild.textContent) || 1;
+  /* The amounts in the order summary, the same block on the basket, shipping and payment pages. */
+  const paintSummary = ({ count, subtotal, saving, fee, total }) => {
     const rows = $$(".summary dl > .row");
-    set(rows[0].querySelector("dt span"), t(`المجموع الفرعي (${itemsWord(sum.count)})`, `Subtotal (${itemsWord(sum.count)})`));
-    set(rows[0].querySelector("bdi"), money(sum.was));
-    set(rows[1].querySelector("bdi"), money(sum.now - sum.was));
-    set(rows[2].querySelector("bdi"), t("مجاني", "Free"));
-    set(rows[4].querySelector("bdi"), money(sum.now));
-    set($("#bag-title"), t(`عرباتك (${itemsWord(sum.count)})`, `Your basket (${itemsWord(sum.count)})`));
+    set(rows[0].querySelector("dt span"), t(`المجموع الفرعي (${itemsWord(count)})`, `Subtotal (${itemsWord(count)})`));
+    set(rows[0].querySelector("bdi"), money(subtotal));
+    set(rows[1].querySelector("bdi"), money(-saving));
+    set(rows[2].querySelector("bdi"), freeOr(fee));
+    set(rows[rows.length - 1].querySelector("bdi"), money(total));
   };
-  const drawn38 = () =>
+  /* A line counts when it and its store are ticked. */
+  const drawnLines = () =>
     $$(".store li.product")
-      .filter((line) => !line.hidden && line.style.display !== "none" && line.querySelector("input[type=checkbox]").checked)
-      .map((line) => ({ qty: Number(line.querySelector(".qty").lastChild.textContent) || 1, now: cents(line.querySelector(".prices strong").textContent), was: cents(line.querySelector(".prices s").textContent) || cents(line.querySelector(".prices strong").textContent) }));
-  const basket38 = () => {
+      .filter((line) => !line.hidden && line.querySelector("input").checked && line.closest(".store").querySelector(".store-head input").checked)
+      .map((line) => ({
+        qty: lineQty(line),
+        now: Number(line.dataset.now) || cents(line.querySelector(".prices strong").textContent),
+        was: Number(line.dataset.now) || cents(line.querySelector(".prices s")?.textContent) || cents(line.querySelector(".prices strong").textContent),
+      }));
+  const basketSummary = () => {
+    let sum;
+    if (priced()) {
+      const all = totals(chosen());
+      sum = { count: all.count, subtotal: all.subtotal, saving: all.discount, fee: all.fee, total: all.total };
+    } else {
+      const lines = drawnLines().reduce((all, line) => ({ count: all.count + line.qty, now: all.now + line.now * line.qty, was: all.was + line.was * line.qty }), { count: 0, now: 0, was: 0 });
+      sum = { count: lines.count, subtotal: lines.was, saving: lines.was - lines.now, fee: 0, total: lines.now };
+    }
+    paintSummary(sum);
+    set($(".cart-head h1"), t(`عرباتك (${itemsWord(sum.count)})`, `Your basket (${itemsWord(sum.count)})`));
+    gone("#stale");
+  };
+  const basketPage = () => {
+    set($(".ship-text p"), word(shipTo()?.name));
+    set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
+    if (priced()) {
+      const items = bag();
+      const asking = $("#line");
+      const removing = asking && (items.find((item) => item.id === demo.read().removing) || items[0]);
+      const template = $$(".store li.product")[1].cloneNode(true);
+      template.querySelector("h3").removeAttribute("id");
+      template.querySelector("input").removeAttribute("aria-labelledby");
+      $$(".action-note", template).forEach((note) => note.remove());
+      const [store, ...others] = $$(".stores .store");
+      others.forEach((other) => other.remove());
+      set(store.querySelector("h2"), t("سوقك", "Souqak"));
+      const rows = (removing ? [removing, ...items.filter((item) => item !== removing)] : items).map((item, index) => {
+        const line = index === 0 && asking ? asking : template.cloneNode(true);
+        line.dataset.id = item.id;
+        line.dataset.now = String(cents(item.price));
+        set(line.querySelector("h3"), nameOf(item));
+        const price = line.querySelector(".prices strong");
+        price.dir = "auto";
+        price.textContent = money(cents(item.price));
+        line.querySelector(".prices s")?.remove();
+        line.querySelector(".options")?.remove();
+        line.querySelector(".qty").lastChild.textContent = ` ${item.qty || 1}`;
+        line.querySelector("input").checked = !item.off;
+        return line;
+      });
+      store.querySelector("ul").replaceChildren(...rows);
+      store.querySelector(".store-head input").checked = items.some((item) => !item.off);
+      if (removing) {
+        $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(removing)));
+        set($("#remove [data-copy=t7]"), money(cents(removing.price)));
+      }
+      basketSummary();
+      badge();
+    }
     for (const input of $$(".store input[type=checkbox], .gift input")) {
       input.disabled = false;
       input.removeAttribute("aria-describedby");
     }
     gone("[id^=why-]");
-    set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
     $(".stores").addEventListener("change", (event) => {
-      const store = event.target.closest(".store-head");
-      if (store) $$("li input[type=checkbox]", store.closest(".store")).forEach((input) => (input.checked = event.target.checked));
-      if (priced()) {
-        const line = event.target.closest("li.product");
-        for (const row of line ? [line] : $$(".store li.product[data-id]")) change(row.dataset.id, { off: !row.querySelector("input").checked });
-      }
-      summary38(drawn38());
-      gone("#stale");
+      const store = event.target.closest(".store");
+      const boxes = $$("li input[type=checkbox]", store);
+      const head = store.querySelector(".store-head input");
+      if (event.target === head) boxes.forEach((input) => (input.checked = head.checked));
+      else head.checked = boxes.some((input) => input.checked);
+      if (priced()) for (const line of $$("li.product[data-id]", store)) change(line.dataset.id, { off: !line.querySelector("input").checked });
+      basketSummary();
     });
-    if (!priced()) return;
-    const items = bag();
-    const removing = items.find((item) => item.id === demo.read().removing) || items[0];
-    const first = $("#line");
-    const other = first.nextElementSibling.cloneNode(true);
-    const stores = $$(".stores .store");
-    stores.slice(1).forEach((store) => store.remove());
-    set(stores[0].querySelector("h2"), t("سوقك", "Souqak"));
-    const fill38 = (line, item) => {
-      line.dataset.id = item.id;
-      set(line.querySelector("h3"), nameOf(item));
-      set(line.querySelector(".prices strong"), money(cents(item.price)));
-      set(line.querySelector(".prices s"), "");
-      gone(`[data-id="${CSS.escape(item.id)}"] .options, [data-id="${CSS.escape(item.id)}"] .action-note`);
-      line.querySelector(".qty").lastChild.textContent = ` ${item.qty}`;
-      line.querySelector("input").checked = !item.off;
-    };
-    const list = first.parentElement;
-    list.replaceChildren(first);
-    fill38(first, removing);
-    for (const item of items.filter((entry) => entry !== removing)) {
-      const line = other.cloneNode(true);
-      line.querySelector("h3").removeAttribute("id");
-      line.querySelector("input").removeAttribute("aria-labelledby");
-      list.append(line);
-      fill38(line, item);
+  };
+  const dropLine = (line) => {
+    if (priced()) drop(line.dataset.id);
+    line.remove();
+    badge();
+    if (!$(".store li.product")) return demo.go("W037");
+    basketSummary();
+  };
+  const askRemove = (button, line) => {
+    const box = panel(button, t("إزالة العنصر من السلة؟", "Remove the item from the basket?"));
+    box.text(line.querySelector("h3").textContent.trim());
+    box.button(t("إزالة", "Remove"), () => box.close(() => dropLine(line)), true);
+  };
+  /* W036 sends the last one to W038, the drawn question. W038 asks with that question, or a box for another line. */
+  const quantity = (button) => {
+    const line = button.closest("li");
+    const count = line.querySelector(".qty").lastChild;
+    const now = lineQty(line);
+    const up = button.dataset.label === "more";
+    if (!up && now === 1) {
+      if (demo.frame === "W036") {
+        demo.save({ removing: line.dataset.id || null });
+        return true;
+      }
+      if (button.id === "ask") $("#remove").showModal();
+      else askRemove(button, line);
+      return false;
     }
-    $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(removing)));
-    set($("#remove [data-copy=t7]"), money(cents(removing.price)));
-    summary38(drawn38());
+    count.textContent = ` ${Math.min(99, now + (up ? 1 : -1))}`;
+    if (priced()) step(line.dataset.id, up);
+    basketSummary();
+    badge();
+    return false;
   };
   const removeAsked = () => {
     if (!priced()) {
-      const items = bag();
-      if (items.length) demo.save({ basket: items.slice(1) });
-      badge();
+      basketSummary();
       return true;
     }
     drop($("#line").dataset.id);
     $("#remove").close();
     demo.go(bag().length ? "W036" : "W037");
-    return false;
-  };
-  const quantity38 = (button) => {
-    const line = button.closest("li");
-    const count = line.querySelector(".qty").lastChild;
-    const now = Number(count.textContent) || 1;
-    const up = button.dataset.label === "more";
-    if (button.id === "ask" && now === 1) {
-      $("#remove").showModal();
-      return false;
-    }
-    count.textContent = ` ${Math.max(1, Math.min(99, now + (up ? 1 : -1)))}`;
-    if (priced()) step(line.dataset.id, up);
-    summary38(drawn38());
-    gone("#stale");
-    badge();
     return false;
   };
   const picker = (button) => {
@@ -494,93 +438,113 @@
       box.close();
     }, true);
   };
-  const shut = () => $("#remove")?.close();
+  const emptyNote = (button) => {
+    const box = panel(button, t("لا يمكن المتابعة", "Nothing to check out"));
+    box.text(t("لا توجد منتجات محددة في السلة.", "There are no selected products in the basket."));
+    box.button(t("استكشف المنتجات", "Explore products"), () => box.close(() => demo.go("W001")), true);
+  };
+  const toCheckout = (button) => {
+    if (priced() ? !chosen().length : !drawnLines().length) {
+      emptyNote(button);
+      return false;
+    }
+    return true;
+  };
+  const emptyBasket = () => demo.save({ basket: [] });
 
   /* W037: the empty basket. */
   const chooseShipTo = (button) => {
     const box = panel(button, t("الشحن إلى", "Ship to"));
-    const radios = box.radios(t("عناوين تجريبية", "Sample addresses"), addresses().map((a) => [a.id, `${word(a.name)}، ${word(a.line)}`]), shipTo()?.id);
+    const radios = box.radios(t("عناوين تجريبية", "Sample addresses"), addresses().map((a) => [a.id, `${word(a.name)}${t("، ", ", ")}${word(a.line)}`]), shipTo()?.id);
     box.button(t("تطبيق", "Apply"), () => {
       const picked = radios.find((radio) => radio.checked);
       if (picked) demo.save({ shipTo: picked.value });
-      set($(".shipping p"), word(shipTo()?.name));
+      set($(".ship-text p"), word(shipTo()?.name));
       box.close();
     }, true);
   };
 
+  const carts = ["W036", "W038"];
   const basket = [
-    { from: "W036", on: "button.clear", run: emptyBasket, to: "W037" },
-    { from: "W036", on: "button.checkout", run: toCheckout, to: "W039" },
-    { from: "W036", on: ".selection", run: toggle, see: ".selection" },
-    { from: "W036", on: "button.demo-less, button.demo-more", run: quantityInBasket, see: ".quantity", when: () => priced() },
-    { from: "W036", on: "button.demo-remove", run: askRemove, to: "W038" },
+    { from: carts, on: "button.clear", run: emptyBasket, to: "W037", setup: [shut] },
+    { from: carts, on: ".summary button.confirm", run: toCheckout, to: "W039", setup: [shut] },
+    { from: carts, on: ".ship-to button.change", to: "W039", setup: [shut] },
+    { from: carts, on: ".store li.product label.round", native: true, see: ".summary", setup: [shut] },
+    { from: "W036", on: 'button.step[data-label="more"]', run: quantity, see: ".qty" },
+    { from: "W036", on: 'button.step[data-label="less"]', run: quantity, to: "W038" },
     { from: "W037", on: "button.explore", to: "W001" },
-    opens("W037", ".shipping button", chooseShipTo),
-    opens("W037", "button.checkout", emptyNote),
-    { from: "W037", on: ".gift input", native: true },
+    opens("W037", ".ship-to button.change", chooseShipTo),
+    opens("W037", ".summary button.confirm", emptyNote),
+    { from: "W037", on: ".gift label.round", native: true, see: ".gift input:checked" },
     { from: "W038", on: "#confirm", run: removeAsked, after: false, to: null, setup: [() => $("#remove").open || $("#ask").click()], when: () => priced() },
     { from: "W038", on: "#confirm", run: removeAsked, after: true },
+    { from: "W038", on: "button.undo", run: () => basketSummary(), after: true, see: "#line", setup: [() => $("#confirm").click()], when: () => !priced() },
     { from: "W038", on: "#keep, #close", back: true, to: "W036" },
-    { from: "W038", on: "button.clear", run: emptyBasket, to: "W037", setup: [shut] },
-    { from: "W038", on: "button.confirm", run: toCheckout, to: "W039", setup: [shut] },
-    { from: "W038", on: "button.change", to: "W039", setup: [shut] },
-    { from: "W038", on: "button.step", run: quantity38, setup: [shut] },
-    opens("W038", "button.option", picker, { setup: [shut] }),
+    { from: "W038", on: "#ask", run: quantity, see: "#remove[open]", setup: [shut] },
+    { from: "W038", on: "button.step:not(#ask)", run: quantity, see: ".qty", setup: [shut] },
+    opens(carts, "button.option", picker, { setup: [shut] }),
   ];
 
   /* ---------- Checkout W039-W044 ---------- */
-  const shipping = ["W039", "W040"];
   /* The address dialog belongs to the same page: tell the demo which of the two frames is showing. */
-  const dialogFrame = () => (demo.frame = $("#address-dialog").open ? "W040" : "W039");
+  const dialogFrame = () => (demo.frame = $("#dialog").open ? "W040" : "W039");
+  const CARDS = "section.demo-none, .content > .place";
   let rowTemplate;
   const addressRows = () => {
-    const list = $("section.addresses div.addresses");
-    rowTemplate ??= list.firstElementChild.cloneNode(true);
-    list.replaceChildren();
+    const list = $(".content");
+    rowTemplate ??= $(CARDS).cloneNode(true);
+    $$(CARDS).forEach((old) => old.remove());
     for (const address of addresses()) {
       const row = rowTemplate.cloneNode(true);
       row.dataset.id = address.id;
-      const radio = row.querySelector("input");
-      radio.value = address.id;
-      radio.checked = address.id === shipTo()?.id;
-      const text = radio.nextElementSibling;
-      text.replaceChildren();
-      const head = make("strong", "", text);
-      if (address.id === defaultId()) {
-        make("span", t("افتراضي", "Default"), head, "tag");
-        head.append(" ");
-      }
-      make("span", word(address.name), head);
-      make("span", word(address.line), text);
-      if (address.phone) make("small", address.phone, text);
-      const edit = row.querySelector("button");
+      const on = address.id === shipTo()?.id;
+      row.classList.toggle("current", on);
+      row.toggleAttribute("aria-current", on);
+      if (on) row.setAttribute("aria-current", "true");
+      set(row.querySelector("h3"), word(address.name));
+      const tag = row.querySelector(".tag");
+      if (address.id === defaultId()) set(tag, t("افتراضي", "Default"));
+      else tag.remove();
+      set(row.querySelector(".street"), word(address.line));
+      if (address.phone) set(row.querySelector(".tel bdi"), address.phone);
+      else row.querySelector(".tel").remove();
+      control(row.querySelector(".place-text"), "button", t(`الشحن إلى: ${word(address.name)}`, `Ship to: ${word(address.name)}`));
+      const edit = row.querySelector("button.edit");
       edit.disabled = false;
+      edit.removeAttribute("aria-describedby");
       edit.setAttribute("aria-label", t(`تعديل: ${word(address.name)}`, `Edit: ${word(address.name)}`));
-      edit.textContent = t("تعديل", "Edit");
+      $$(".action-note", row).forEach((note) => note.remove());
       list.append(row);
     }
   };
+  const pickAddress = (text) => {
+    const row = text.closest(".place");
+    demo.save({ shipTo: row.dataset.id });
+    $$(CARDS).forEach((other) => {
+      other.classList.toggle("current", other === row);
+      if (other === row) other.setAttribute("aria-current", "true");
+      else other.removeAttribute("aria-current");
+    });
+    return false;
+  };
   const paintShipping = () => {
-    const state = demo.read();
-    const pickup = state.shipping === "pickup";
-    const rows = $$(".summary dl > div");
+    const pickup = demo.read().shipping === "pickup";
     if (priced()) {
       const sum = totals(chosen());
-      set(rows[0].querySelector("dt"), t(`المجموع الفرعي (${itemsWord(sum.count)})`, `Subtotal (${itemsWord(sum.count)})`));
-      set(rows[0].querySelector("bdi"), money(sum.subtotal));
-      set(rows[1].querySelector("bdi"), money(-sum.discount));
-      set($("#fee"), money(sum.fee));
-      set($("#total"), money(sum.total));
+      paintSummary({ count: sum.count, subtotal: sum.subtotal, saving: sum.discount, fee: sum.fee, total: sum.total });
     } else if (pickup) {
-      set($("#fee"), money(0));
-      set($("#total"), money(184425 - 9527));
+      const rows = $$(".summary dl > .row");
+      set(rows[2].querySelector("bdi"), freeOr(0));
+      set(rows[rows.length - 1].querySelector("bdi"), money(174898));
     }
   };
+  const dialogValues = () => $$("#dialog textarea, #dialog input:not([type=checkbox])");
   const resetDialog = () => {
     demo.save({ editing: null });
-    for (const id of ["first", "last", "full", "building-number", "postal", "phone"]) $(`#${id}`).value = "";
-    $("#address-dialog [role=switch]").checked = false;
-    set($("#address-title"), t("إضافة عنوان شحن جديد", "Add a new shipping address"));
+    dialogValues().forEach((field) => (field.value = field.dataset.start));
+    $("#dialog [role=switch]").checked = false;
+    set($("#dialog-title"), t("إضافة عنوان شحن جديد", "Add a new shipping address"));
+    $("#demo-b-note")?.remove();
   };
   const prefill = () => {
     const address = addresses().find((a) => a.id === demo.read().editing);
@@ -589,67 +553,70 @@
     $("#first").value = first;
     $("#last").value = rest.join(" ");
     $("#full").value = word(address.line);
-    $("#address-dialog [role=switch]").checked = address.id === defaultId();
-    set($("#address-title"), t("تعديل عنوان الشحن", "Edit the shipping address"));
+    if (address.phone) $("#phone").value = address.phone;
+    $("#dialog [role=switch]").checked = address.id === defaultId();
+    set($("#dialog-title"), t("تعديل عنوان الشحن", "Edit the shipping address"));
   };
   const editHere = (button) => {
-    demo.save({ editing: button.closest(".address-row").dataset.id });
+    demo.save({ editing: button.closest(".place").dataset.id });
     $("#add").click();
     prefill();
     return false;
   };
+  /* True when the address box was opened from the account's address page, which it returns to. */
+  let forAccount = false;
   const saveAddress = (button) => {
-    if (!filled(button.closest(".actions"), ["first", "last", "full"])) return false;
+    if (!filled(button, ["first", "last", "full"])) return false;
     const editing = demo.read().editing;
     const id = editing || `a${Date.now().toString(36)}`;
     const values = { id, name: `${$("#first").value} ${$("#last").value}`.trim(), line: $("#full").value.trim() };
+    if ($("#phone").value.trim()) values.phone = $("#phone").value.trim();
     const list = addresses().map((a) => (a.id === id ? { ...a, ...values } : a));
     if (!editing) list.push(values);
-    demo.save({ addresses: list, shipTo: id, ...($("#address-dialog [role=switch]").checked ? { defaultAddress: id } : {}) });
-    $("#demo-b-note")?.remove();
-    if (demo.read().from === "W050") {
+    demo.save({ addresses: list, shipTo: id, ...($("#dialog [role=switch]").checked ? { defaultAddress: id } : {}) });
+    if (forAccount) {
       demo.save({ editing: null });
       demo.go("W050");
     } else {
       addressRows();
-      history.back();
+      $("#close").click();
     }
     return false;
   };
   const STORES = () => [t("فرع سوقك التجريبي، حي المثال", "Souqak sample branch, Example District"), t("نقطة استلام تجريبية، حي العينة", "Sample pickup point, Sample District")];
+  const SEGMENT = { pickup: '.segments button:has([data-copy="pickup"])', ship: '.segments button:has([data-copy="stepShip"])' };
   const pickupView = (on) => {
-    const section = $("section.shipping");
-    const method = section.querySelector(":scope > fieldset");
-    const list = $("section.addresses");
     let stores = $("#demo-stores");
     if (!stores) {
-      stores = make("fieldset", "", section);
+      stores = make("fieldset", "", $(".content"));
       stores.id = "demo-stores";
+      Object.assign(stores.style, { border: "0", padding: "0", margin: "16px 0 0" });
       make("legend", t("اختر متجر الاستلام (تجريبي)", "Choose a pickup store (sample)"), stores);
       STORES().forEach((name, index) => {
-        const label = make("label", "", stores, "address");
+        const label = make("label", "", stores);
+        Object.assign(label.style, { display: "flex", alignItems: "center", gap: "12px", minHeight: "56px", padding: "8px 16px", marginBlockStart: "8px", border: "1px solid #c6c8d0", borderRadius: "12px", cursor: "pointer" });
         const radio = make("input", "", label);
         radio.type = "radio";
         radio.name = "store";
         radio.value = name;
         radio.checked = demo.read().pickup ? demo.read().pickup === name : index === 0;
         radio.addEventListener("change", () => demo.save({ pickup: name }));
-        make("strong", name, make("span", "", label));
+        make("strong", name, label);
       });
     }
     stores.style.display = on ? "" : "none";
-    method.style.display = list.style.display = on ? "none" : "";
-    const [shipped, picked] = [$(".segments strong"), $(".segments button")];
-    for (const [element, active] of [[shipped, !on], [picked, on]]) {
-      element.setAttribute("aria-pressed", String(active));
-      element.style.background = active ? "white" : "transparent";
-      element.style.color = active ? "inherit" : "var(--muted)";
+    for (const element of $$(`.content > .ships, .content > .billing-head, ${CARDS}`)) element.style.display = on ? "none" : "";
+    for (const [name, selector] of Object.entries(SEGMENT)) {
+      const active = (name === "pickup") === on;
+      $(selector).classList.toggle("current", active);
+      $(selector).setAttribute("aria-pressed", String(active));
     }
   };
   const pickup = (on) => () => {
-    demo.save({ shipping: on ? "pickup" : $("input[name=method]:checked").value, pickup: demo.read().pickup || STORES()[0] });
+    const radio = $("input[name=ship]:checked");
+    demo.save({ shipping: on ? "pickup" : radio.value, pickup: demo.read().pickup || STORES()[0] });
     pickupView(on);
-    if (!on) $("input[name=method]:checked").dispatchEvent(new Event("change", { bubbles: true }));
+    if (!on) radio.dispatchEvent(new Event("change", { bubbles: true }));
     paintShipping();
     return false;
   };
@@ -657,37 +624,39 @@
   function shippingPage() {
     if (shippingReady) return;
     shippingReady = true;
-    set($(".summary button.primary"), t("المتابعة إلى الدفع", "Continue to payment"));
-    set($("#draft-note"), t("استخدم بيانات تجريبية. يبقى العنوان في هذا العرض حتى تغلق علامة التبويب.", "Use sample details. The address stays in this demo until you close the tab."));
-    set($(".segments button"), t("الاستلام من المتجر", "Store pickup"));
-    control($(".segments strong"));
-    $("#adapted").hidden = true;
+    forAccount = demo.frame === "W040" && demo.read().from === "W050";
+    for (const name of ["first", "last", "full"]) $(`#dialog label:has([data-copy="${name}"]) textarea`).id = name;
+    dialogValues().forEach((field) => (field.dataset.start = field.value));
+    $$(".segments button, #dialog button.save-address").forEach((button) => {
+      button.disabled = false;
+      button.removeAttribute("aria-describedby");
+    });
+    gone("[id^=why-]");
+    set($("#preview-note"), t("استخدم بيانات تجريبية. يبقى العنوان في هذا العرض حتى تغلق علامة التبويب.", "Use sample details. The address stays in this demo until you close the tab."));
     addressRows();
-    $("section.addresses div.addresses").addEventListener("change", (event) => demo.save({ shipTo: event.target.value }));
-    for (const radio of $$("input[name=method]")) {
+    const state = demo.read();
+    for (const radio of $$("input[name=ship]")) {
       radio.addEventListener("change", () => {
         demo.save({ shipping: radio.value });
         paintShipping();
       });
     }
-    const state = demo.read();
-    const saved = $(`input[name=method][value="${state.shipping}"]`);
+    const saved = $(`input[name=ship][value="${state.shipping}"]`);
     if (saved) {
       saved.checked = true;
       saved.dispatchEvent(new Event("change", { bubbles: true }));
     }
     if (state.shipping === "pickup") pickupView(true);
     paintShipping();
+    badge();
     if (demo.frame === "W040") prefill();
-    addEventListener("popstate", () => {
-      if (history.state?.demoPanel) return;
-      if (!$("#address-dialog").open) {
-        if (demo.read().from === "W050") {
-          demo.save({ editing: null });
-          return demo.go("W050");
-        }
-        resetDialog();
+    $("#dialog").addEventListener("close", () => {
+      if ($("#dialog").open) return;
+      if (forAccount) {
+        demo.save({ editing: null });
+        return demo.go("W050");
       }
+      resetDialog();
       dialogFrame();
     });
   }
@@ -696,41 +665,43 @@
   const paintPayment = () => {
     if (!priced()) return;
     const sum = totals(chosen());
-    const rows = $$(".summary-shell dl > div");
-    set(rows[0].querySelector("dt"), t(`المجموع الفرعي (${itemsWord(sum.count)})`, `Subtotal (${itemsWord(sum.count)})`));
-    set(rows[0].querySelector("dd"), money(sum.subtotal));
-    set(rows[1].querySelector("dd"), money(-sum.discount));
-    set(rows[2].querySelector("dd"), freeOr(sum.fee));
-    set(rows[4].querySelector("dd"), money(sum.total));
+    paintSummary({ count: sum.count, subtotal: sum.subtotal, saving: sum.discount, fee: sum.fee, total: sum.total });
+  };
+  const showPromo = (on) => {
+    demo.save({ promo: on });
+    $("#code").value = on ? $("#code").value || "HAPPYSHOP22" : "";
+    $("#apply").hidden = on;
+    $("#applied").hidden = !on;
+    $("#success").hidden = !on;
+    $(".progress li:last-child .bar").className = `bar ${on ? "full" : "part"}`;
+    if (priced()) set($("#success [data-copy=success]"), t("مبروك! حصلت على خصم 10% - استمتع!", "Congratulations! You got 10% off - enjoy!"));
+    paintPayment();
   };
   const promo = (on) => () => {
-    demo.save({ promo: on });
-    $("#applied").setAttribute("aria-pressed", String(on));
-    $("#standard").setAttribute("aria-pressed", String(!on));
-    $("#promo-empty").hidden = on;
-    $("#promo-filled").hidden = !on;
-    $("#promo-success").hidden = !on;
-    paintPayment();
+    showPromo(on);
     demo.frame = on ? "W042" : "W041";
+    (on ? $("#applied") : $("#apply")).focus();
     return false;
   };
-  const choose = (picked, all) => {
-    for (const item of all) {
-      item.classList.toggle("selected", item === picked);
-      if (item === picked) item.setAttribute("aria-current", "true");
-      else item.removeAttribute("aria-current");
-    }
+  const chooseMethod = (button) => {
+    $$("button.method").forEach((other) => {
+      other.classList.toggle("current", other === button);
+      other.setAttribute("aria-pressed", String(other === button));
+    });
+    return false;
   };
-  const chooseCard = (button) => {
-    const cards = button.closest("ul");
-    choose(button.closest("li"), $$("li", cards));
-    $$("li", cards).forEach((card) => $$("button", card)[1].setAttribute("aria-pressed", String(card.contains(button))));
+  const useCard = (button) => {
+    $$(".saved").forEach((card) => {
+      const on = card.contains(button);
+      card.style.outline = on ? "2px solid #7444a4" : "";
+      card.querySelector("button").setAttribute("aria-pressed", String(on));
+    });
     return false;
   };
   const editSavedCard = (button) => {
-    const title = button.closest("li").querySelector(".record-copy");
+    const title = button.closest(".saved").querySelector(".who > p");
     const box = panel(button, t("تعديل بطاقة تجريبية", "Edit a sample card"));
-    const name = box.field(t("اسم البطاقة", "Card label"), { value: title.textContent.trim() });
+    const name = box.field(t("اسم حامل البطاقة (تجريبي)", "Cardholder name (sample)"), { value: title.textContent.trim() });
     box.field(t("رقم البطاقة (تجريبي، للقراءة فقط)", "Card number (sample, read only)"), { value: "0000 0000 0000 0000", readOnly: true });
     box.button(t("حفظ", "Save"), () => {
       if (!box.need(name)) return;
@@ -743,20 +714,35 @@
     const line = box.field(t("العنوان (تجريبي)", "Address (sample)"));
     box.button(t("إضافة", "Add"), () => {
       if (!box.need(line)) return;
-      const list = $("ul.records.addresses");
-      const item = list.lastElementChild.cloneNode(true);
-      set(item.lastElementChild, line.value.trim());
-      list.append(item);
-      control(item);
-      choose(item, $$("li", list));
+      const all = $$("label.address");
+      const item = all[all.length - 1].cloneNode(true);
+      const name = item.querySelector(".name");
+      name.id = `address${all.length + 1}`;
+      name.textContent = t(`العنوان ${all.length + 1}`, `Address ${all.length + 1}`);
+      item.querySelector("input").setAttribute("aria-labelledby", name.id);
+      set(item.querySelector(".street"), line.value.trim());
+      all[all.length - 1].after(item);
+      item.querySelector("input").checked = true;
       box.close();
     }, true);
   };
   const paymentPage = () => {
-    gone("#saved-reason, #address-reason");
-    set($(".card-entry .note"), t("لا تُدخل أي أرقام بطاقات في هذا العرض.", "No card numbers are entered in this demo."));
-    $$("ul.records.addresses li, li.method").forEach((item) => control(item));
-    paintPayment();
+    $$("#code, #save-card, input[name=billing]").forEach((field) => {
+      field.disabled = false;
+      field.removeAttribute("aria-describedby");
+    });
+    $$(".methods button, .saved-actions button, #apply, #applied").forEach((button) => {
+      button.disabled = false;
+      button.removeAttribute("aria-describedby");
+    });
+    gone("#why-method, #why-saved, #why-keep, #why-billing, #why-next, #why-promo");
+    set($("#why-cards"), t("لا تُدخل أي أرقام بطاقات في هذا العرض.", "No card numbers are entered in this demo."));
+    set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء ولا يُدفع أي مال.", "Sample data. Nothing is sent and no money is taken."));
+    badge();
+    /* A code applied earlier stays applied; the page then shows its W042 state. */
+    const on = demo.frame === "W042" || !!demo.read().promo;
+    showPromo(on);
+    if (on) demo.frame = "W042";
   };
   const pay = (button) => {
     if (priced() && !chosen().length) {
@@ -792,7 +778,7 @@
     set(product.querySelector("h2"), order.items.map(nameOf).join("، "));
     set(product.querySelector("p:last-child bdi"), money(order.total));
     const list = $("#receipt .item dl");
-    set(list.children[1].querySelector("dd"), order.shipping === "pickup" ? order.pickup : `${word(order.address?.name)}، ${word(order.address?.line)}`);
+    set(list.children[1].querySelector("dd"), order.shipping === "pickup" ? order.pickup : `${word(order.address?.name)}${t("، ", ", ")}${word(order.address?.line)}`);
     const row = (label, value) => {
       const line = list.children[0].cloneNode(true);
       set(line.querySelector("dt"), label);
@@ -805,23 +791,26 @@
     row(t("الشحن", "Shipping"), freeOr(order.fee));
     row(t("الإجمالي", "Total"), money(order.total));
   };
+  const paying = ["W041", "W042"];
   const checkout = [
-    { from: "W039", on: "#add", after: true, run: () => (dialogFrame(), false), to: "W040", see: "#address-dialog[open]" },
-    { from: "W039", on: ".address-row button", run: editHere, see: "#address-dialog[open]" },
-    { from: "W040", on: "#address-dialog button.primary", run: saveAddress, to: "W039", see: "body:not(:has(#address-dialog[open]))", setup: [fill({ first: "Sample", last: "Shopper", full: "Sample street" })] },
-    { from: "W040", on: "#address-dialog [data-dismiss]", to: "W039", native: true, see: "body:not(:has(#address-dialog[open]))" },
-    { from: "W039", on: ".segments button", run: pickup(true), see: "#demo-stores" },
-    { from: "W039", on: ".segments strong", run: pickup(false), see: "section.addresses", setup: [() => $(".segments button").click()] },
-    { from: "W039", on: ".summary button.primary", to: "W041" },
-    { from: "W041", on: 'button[data-en="Apply code"]', run: promo(true), to: "W042", see: "#promo-success" },
-    { from: "W041", on: "#applied", run: promo(true), to: "W042", see: "#promo-success" },
-    { from: "W042", on: "#standard", run: promo(false), to: "W041", see: "#promo-empty" },
-    { from: ["W041", "W042"], on: ".order-action button", run: pay, to: "W043" },
-    { from: ["W041", "W042"], on: 'button[data-en="Choose"]', run: chooseCard, see: "li.selected button[aria-pressed=true]" },
-    opens(["W041", "W042"], 'button[data-en="Edit"]', editSavedCard),
-    opens(["W041", "W042"], 'button[data-en="Add address"]', addBilling),
-    { from: ["W041", "W042"], on: "ul.records.addresses li", run: (item) => (choose(item, $$("li", item.parentElement)), false), see: "ul.records.addresses li.selected" },
-    { from: ["W041", "W042"], on: "li.method", run: (item) => (choose(item, $$("li.method")), false), see: "li.method.selected" },
+    { from: "W039", on: "#add", after: true, run: () => (dialogFrame(), false), to: "W040", see: "#dialog[open]" },
+    { from: "W039", on: ".content > .place button.edit", run: editHere, see: "#dialog[open]" },
+    { from: "W039", on: ".content > .place .place-text", run: pickAddress, see: ".content > .place.current" },
+    { from: "W039", on: "label.ship.express", native: true, see: "input[value=express]:checked" },
+    { from: "W039", on: "label.ship.standard", native: true, see: "input[value=standard]:checked", setup: [() => $("label.ship.express").click()] },
+    { from: "W040", on: "#dialog button.save-address", run: saveAddress, to: "W039", see: "body:not(:has(#dialog[open]))", setup: [fill({ first: "Sample", last: "Shopper", full: "Sample street" })] },
+    { from: "W040", on: "#close", to: "W039", native: true, see: "body:not(:has(#dialog[open]))" },
+    { from: "W039", on: SEGMENT.pickup, run: pickup(true), see: "#demo-stores" },
+    { from: "W039", on: SEGMENT.ship, run: pickup(false), see: ".content > .ships", setup: [() => $(SEGMENT.pickup).click()] },
+    { from: "W039", on: ".summary button.confirm", to: "W041" },
+    { from: "W041", on: "#apply", run: promo(true), to: "W042", see: "#success" },
+    { from: "W042", on: "#applied", run: promo(false), to: "W041", see: "#apply" },
+    { from: paying, on: ".summary button.confirm", run: pay, to: "W043" },
+    { from: paying, on: ".methods button.method", run: chooseMethod, see: "button.method.current" },
+    { from: paying, on: ".saved-actions button:has([data-copy=use])", run: useCard, see: ".saved button[aria-pressed=true]" },
+    opens(paying, ".saved-actions button:has([data-copy=edit])", editSavedCard),
+    opens(paying, ".billing-head button.add", addBilling),
+    { from: paying, on: "label.address", native: true, see: "label.address input:checked" },
     { from: "W043", on: "#show-receipt", to: "W044" },
     { from: "W044", on: "#show-processing", to: "W043" },
     { from: "W044", on: '.footer button[data-en="Back to home"]', to: "W001" },
@@ -840,23 +829,29 @@
   /* On the order pages the current entry is a plain line, not a button; it leads back to the list. */
   const side = menu.flatMap(([to, text, item]) => [
     { from: account45, not: to, on: ".sidebar button, .sidebar li.current:not([aria-current])", text, to },
-    { from: "W049", not: to, on: "aside button", text, to },
+    { from: ["W049", "W051"], not: to, on: `.acc-side .acc-item[data-item="${item}"]`, to },
     { from: "W050", not: to, on: "#sidebar li", text, to },
-    { from: "W051", not: to, on: `.acc-item[data-item="${item}"]`, to },
   ]);
   const signOut = [/Sign out/, /تسجيل الخروج/];
   const cartFrame = () => (bag().length ? "W036" : "W008");
   side.push(
     { from: account45, on: ".sidebar button", text: signOut, to: "W004" },
-    { from: "W049", on: "aside button", text: signOut, to: "W004" },
+    { from: ["W049", "W051"], on: ".acc-side .acc-logout", to: "W004" },
     { from: "W050", on: ".side-item.logout", to: "W004" },
-    { from: "W051", on: ".acc-logout", to: "W004" },
     /* These account pages carry their own plain header, not the shop's. */
     { from: account45, on: ".storefront .search button", to: "W003", widths: [700, 9999] },
     { from: account45, on: ".storefront input[type=search]", to: "W005" },
     { from: account45, on: ".storefront .wordmark", to: "W001" },
     { from: account45, on: ".breadcrumbs span:first-child", to: "W001" },
-    { from: "W049", on: ".breadcrumb span:first-child", to: "W001" },
+    { from: ["W049", "W051"], on: ".acc-crumbs span:first-child", to: "W001" },
+    /* W049 carries the shop's header; it behaves as on the shop's own pages. */
+    { from: "W049", on: ".store-header .logo", to: "W001" },
+    { from: "W049", on: ".store-header #language", to: "W010" },
+    { from: "W049", on: ".store-header .category", to: "W003" },
+    { from: "W049", on: ".store-header .search-field", to: () => (demo.read().searched ? "W007" : "W005") },
+    { from: "W049", on: '.store-header [data-label="cart"]', to: cartFrame },
+    { from: "W049", on: ".store-header #bell-button", to: "W009" },
+    { from: "W049", on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
     { from: "W050", on: "#brand, #home", to: "W001" },
     { from: "W050", on: "#categories", to: "W003", widths: [700, 9999] },
     { from: "W050", on: "#search", to: "W005", widths: [700, 9999] },
@@ -1077,12 +1072,17 @@
   let connectTemplate;
   let linkedTemplate;
   const cardCount = () => {
-    const count = $$("article.card").length;
-    set($("#cards"), t(`بطاقتك المحفوظة (${count})`, `Your saved cards (${count})`));
+    const count = $$("li.pay-card").length;
+    set($("#saved-title"), t(`بطاقتك المحفوظة (${count})`, `Your saved cards (${count})`));
+  };
+  const nameCard = (card) => {
+    const title = card.querySelector("h3").textContent.trim();
+    card.querySelector("button.edit").setAttribute("aria-label", t(`تعديل ${title}`, `Edit ${title}`));
+    card.querySelector("button.remove").setAttribute("aria-label", t(`حذف ${title}`, `Delete ${title}`));
   };
   const cardForm = (button, card) => {
     const box = panel(button, card ? t("تعديل بطاقة تجريبية", "Edit a sample card") : t("إضافة بطاقة تجريبية", "Add a sample card"));
-    const holder = card?.querySelector(".card-face div > p");
+    const holder = card?.querySelector(".holder");
     const name = box.field(t("اسم حامل البطاقة (تجريبي)", "Cardholder name (sample)"), { value: holder?.textContent.trim() || t("حامل تجريبي", "Sample cardholder") });
     box.field(t("رقم البطاقة (تجريبي، للقراءة فقط)", "Card number (sample, read only)"), { value: "0000 0000 0000 0000", readOnly: true });
     box.field(t("تاريخ الانتهاء (تجريبي)", "Expiry (sample)"), { value: "12/30", readOnly: true });
@@ -1091,60 +1091,68 @@
       if (card) holder.textContent = name.value.trim();
       else {
         const added = cardTemplate.cloneNode(true);
-        const number = $$("article.card").length + 1;
-        const title = added.querySelector("h3");
-        title.id = `demo-card-${Date.now().toString(36)}`;
-        added.setAttribute("aria-labelledby", title.id);
-        title.textContent = t(`بطاقة تجريبية ${number}`, `Sample card ${number}`);
-        set(added.querySelector(".card-face div > p"), name.value.trim());
-        set(added.querySelector(".card-details bdi"), "•••• 0000");
-        $(".tiles .add").before(added);
+        const number = $$("li.pay-card").length + 1;
+        set(added.querySelector("h3"), t(`بطاقة تجريبية ${number}`, `Sample card ${number}`));
+        set(added.querySelector(".holder"), name.value.trim());
+        set(added.querySelector(".number span"), "0000");
+        nameCard(added);
+        $("ul.cards li.add").before(added);
         cardCount();
       }
       box.close();
     }, true);
   };
   const removeCard = (button) => {
-    button.closest("article").remove();
+    button.closest("li.pay-card").remove();
     cardCount();
+    $("button.add-card").focus();
     return false;
   };
   const linked = (wallet, on) => {
-    set(wallet.querySelector("h3 + p"), on ? t("حساب تجريبي مرتبط", "Sample linked account") : t("غير مرتبط", "Not linked"));
-    const actions = wallet.querySelector(".actions");
-    actions.replaceWith((on ? linkedTemplate : connectTemplate).cloneNode(true));
+    set(wallet.querySelector(".wallet-text p"), on ? t("حساب تجريبي مرتبط", "Sample linked account") : t("غير مرتبط", "Not linked"));
+    const buttons = (on ? linkedTemplate : connectTemplate).cloneNode(true);
+    const name = wallet.querySelector("h3").textContent.trim();
+    $$("button", buttons).forEach((button) => button.setAttribute("aria-label", `${button.textContent.trim()}: ${name}`));
+    wallet.querySelector(".wallet-buttons").replaceWith(buttons);
+    buttons.firstElementChild.focus();
   };
   const disconnect = (button) => {
-    linked(button.closest("article"), false);
+    linked(button.closest("li.wallet"), false);
     return false;
   };
   const wallet = (button) => {
-    const article = button.closest("article");
-    const name = article.querySelector("h3").textContent.trim();
-    const connect = /Connect|^اتصال$/.test(button.textContent.trim());
+    const item = button.closest("li.wallet");
+    const name = item.querySelector("h3").textContent.trim();
+    const connect = button.classList.contains("connect");
     const box = panel(button, connect ? t(`ربط ${name}`, `Connect ${name}`) : t(`إدارة ${name}`, `Manage ${name}`));
     if (connect) {
       box.text(t("خطوة تجريبية: لا يُربط أي حساب حقيقي.", "A sample step: no real account is connected."));
-      box.button(t("اعتبره مرتبطًا (تجريبي)", "Mark as linked (sample)"), () => {
-        linked(article, true);
-        box.close();
-      }, true);
+      /* After the panel has closed, so that the keyboard lands on the wallet's new button. */
+      box.button(t("اعتبره مرتبطًا (تجريبي)", "Mark as linked (sample)"), () => box.close(() => linked(item, true)), true);
     } else {
-      box.text(article.querySelector("h3 + p").textContent.trim());
+      box.text(item.querySelector(".wallet-text p").textContent.trim());
       box.button(t("اجعله المفضل في العرض", "Prefer it in this demo"), () => box.say(t(`${name} هو المفضل في هذا العرض.`, `${name} is preferred in this demo.`)), true);
     }
   };
+  /* The shared header and account menu of W049 and W051 carry notes that the demo makes untrue. */
+  const accountShell = () => {
+    gone("#acc-why, #acc-out-why");
+    const search = $(".store-header .search-field input");
+    search?.removeAttribute("aria-disabled");
+    search?.removeAttribute("aria-describedby");
+  };
   const paymentMethods = () => {
-    followLanguage();
-    gone("#profile-reason, #cards-reason, #wallets-reason");
-    set($(".preview p"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
-    cardTemplate = $("article.card").cloneNode(true);
-    const actions = $$("article.wallet .actions");
-    linkedTemplate = actions[0].cloneNode(true);
-    connectTemplate = actions[actions.length - 1].cloneNode(true);
+    accountShell();
+    gone("[id^=why-]");
+    set($("#preview-note"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent."));
+    cardTemplate = $("li.pay-card").cloneNode(true);
+    cardTemplate.querySelector(".why")?.remove();
+    linkedTemplate = $("button.manage").parentElement.cloneNode(true);
+    connectTemplate = $("button.connect").parentElement.cloneNode(true);
     for (const template of [cardTemplate, linkedTemplate, connectTemplate]) {
       $$("button", template).forEach((button) => {
         button.disabled = false;
+        button.removeAttribute("aria-disabled");
         button.removeAttribute("aria-describedby");
       });
     }
@@ -1247,11 +1255,11 @@
     { from: "W047", on: '.switch a[href*="-completed"]', to: "W048", native: true },
     { from: "W048", on: '.switch a[href*="-detail"]', to: "W047", native: true },
     { from: "W048", on: ".shipment button", run: received, see: "#shipment-heading" },
-    { from: "W049", on: "article.card button.remove", run: removeCard, see: "#cards" },
-    opens("W049", "article.card button:not(.remove)", (button) => cardForm(button, button.closest("article"))),
-    opens("W049", ".tiles button.add", (button) => cardForm(button)),
-    { from: "W049", on: "article.wallet button.remove", run: disconnect, see: "#wallets" },
-    opens("W049", "article.wallet button:not(.remove)", wallet),
+    { from: "W049", on: "li.pay-card button.remove", run: removeCard, see: "#saved-title" },
+    opens("W049", "li.pay-card button.edit", (button) => cardForm(button, button.closest("li"))),
+    opens("W049", "button.add-card", (button) => cardForm(button)),
+    { from: "W049", on: "li.wallet button.disconnect", run: disconnect, see: "#others-title" },
+    opens("W049", "li.wallet button.manage, li.wallet button.connect", wallet),
     { from: "W050", on: "button.delete", run: deleteAddress, see: "#address-title" },
     { from: "W050", on: "button.make-default", run: makeDefault, see: "#cards .default" },
     { from: "W050", on: "button.edit", run: editThere, to: "W040" },
@@ -1263,22 +1271,19 @@
 
   const enter = {
     W015: () => demo.save({ signedIn: true }),
-    W036: () => {
-      followLanguage();
-      basketPage();
-    },
+    W036: basketPage,
     W037: () => {
-      followLanguage();
       const gift = $(".gift input");
-      if (gift) {
-        gift.disabled = false;
-        gift.removeAttribute("aria-describedby");
-      }
-      set($(".shipping p"), word(shipTo()?.name));
-      set($("#navigation-unavailable"), "");
-      gone("#cart-unavailable");
+      gift.disabled = false;
+      gift.removeAttribute("aria-describedby");
+      set($(".ship-text p"), word(shipTo()?.name));
+      $$(".ship-to button, .summary button.confirm, button.explore").forEach((button) => {
+        button.disabled = false;
+        button.removeAttribute("aria-describedby");
+      });
+      gone("[id^=why-]");
     },
-    W038: basket38,
+    W038: basketPage,
     W039: () => shippingPage(),
     W040: () => shippingPage(),
     W041: paymentPage,
@@ -1297,6 +1302,8 @@
     W045: () => {
       gone("#navigation-status, #recovery-status");
       $$(".fields [disabled]:not(button)").forEach((field) => (field.disabled = false));
+      /* This line also answers Save and Reset, so it must not be hidden as a "why unavailable" note. */
+      $$('button[aria-describedby="edit-status"]').forEach((button) => button.removeAttribute("aria-describedby"));
       set($("#edit-status"), t("بيانات تجريبية. لا يُرسل أي شيء.", "Sample details. Nothing is sent."));
       paintAvatar();
     },
@@ -1315,9 +1322,14 @@
       const icons = $(".store-icons");
       icons.removeAttribute("aria-hidden");
       [...icons.children].forEach((icon, index) => icon.setAttribute("aria-label", [t("قائمة الحساب", "Account menu"), t("الإشعارات", "Notifications"), t("السلة", "Cart")][index]));
+      /* Else unlocking "Add" hides the notice as if it were its "why unavailable" note. */
+      $("#cards .add").removeAttribute("aria-describedby");
       addressCards();
     },
-    W051: () => gone("#why-mail, #why-call, #why-faq"),
+    W051: () => {
+      accountShell();
+      gone("#why-mail, #why-call, #why-faq");
+    },
   };
 
   demo.routes({
@@ -1325,8 +1337,7 @@
     /* Each step looks first, so that a page already showing the state is never switched off. */
     open: {
       W038: [() => $("#remove").open || $("#ask").click()],
-      W040: [() => $("#address-dialog").open || $("#add").click()],
-      W042: [() => $("#promo-filled").hidden && $("#applied").click()],
+      W040: [() => $("#dialog").open || $("#add").click()],
     },
     enter,
   });

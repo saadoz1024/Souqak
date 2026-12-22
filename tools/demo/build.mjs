@@ -60,16 +60,16 @@ const policy = (text) =>
       if (at < 0) rules.push(`${name} 'self'`);
       else if (!rules[at].includes("'self'")) rules[at] = `${rules[at].replace(" 'none'", "")} 'self'`;
     }
-    const img = rules.findIndex((rule) => rule.startsWith("img-src "));
-    if (img < 0) rules.push("img-src 'self'");
-    else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
     // A page may also name its own list for script and style tags; that list wins over the general one.
     rules.forEach((rule, at) => {
       if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
     });
+    const img = rules.findIndex((rule) => rule.startsWith("img-src "));
+    if (img < 0) rules.push("img-src 'self'");
+    else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
     return `${start}${rules.join("; ")}"`;
   });
-const tags = `<link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
+const tags = `<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg"><link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
 
 let pages = 0;
 for (const item of readdirSync(out, { recursive: true, withFileTypes: true })) {
@@ -123,6 +123,7 @@ writeFileSync(
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
+cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
 for (const lang of ["ar", "en"]) {
   const source = readFileSync(join(here, `start-${lang}.html`), "utf8");
   writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), source.replace("</head>", () => `${tags}</head>`));
