@@ -234,7 +234,9 @@
           next?.();
         } else if (pushed) { pushed = false; box.close(); }
       });
-      document.body.append(box);
+      /* Outside the body: on phones the drawer pages hide everything else that is in it. */
+      box.style.fontFamily = getComputedStyle(document.body).fontFamily;
+      document.documentElement.append(box);
     }
     const heading = h("h2", { id: "souqak-panel-title", tabindex: "-1", text: title, style: { margin: "0", fontSize: "20px" } });
     box.replaceChildren(h("div", { style: { ...COLUMN, padding: "20px" } },
@@ -256,7 +258,8 @@
     let region = document.getElementById("souqak-say");
     if (!region) {
       region = h("p", { id: "souqak-say", role: "status", style: { position: "fixed", insetInline: "12px", insetBlockEnd: "72px", margin: "0 auto", width: "fit-content", maxWidth: "calc(100% - 24px)", padding: "12px 16px", borderRadius: "10px", background: "#161524", color: "#fff", zIndex: "2147482000", boxSizing: "border-box", pointerEvents: "none" } });
-      document.body.append(region);
+      region.style.fontFamily = getComputedStyle(document.body).fontFamily;
+      document.documentElement.append(region);
     }
     region.hidden = false;
     region.textContent = demo.t(ar, en);
