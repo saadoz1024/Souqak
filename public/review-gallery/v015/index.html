@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-hgAMpLQgeAwR8zeFyRRVNIXsLfTEAeOo394gRhB6f54='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-9S+AU4uk59o6NgboIuhg5upfX+n5RQSOjviq/y8wchs='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
     <title>معاينة تأكيد الحظر (بيانات وهمية)</title>
@@ -1200,6 +1200,11 @@
 
       /* The narrowest table: the name gets the spare room of three columns, or a long word runs into the price. */
       @media (min-width: 1100px) and (max-width: 1199px) {
+        /* Four cards in a row are too narrow here: the shapes would run under the labels. */
+        .figures .corner {
+          display: none;
+        }
+
         .col-price {
           inline-size: 88px;
         }
@@ -1306,6 +1311,12 @@
 
         .pager {
           justify-content: center;
+        }
+
+        /* The English count is wider than the original's box and would run into "Previous". */
+        [dir="ltr"] .pager > p:first-child {
+          inline-size: 100%;
+          text-align: center;
         }
 
         .pager ol {
