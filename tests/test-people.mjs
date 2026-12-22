@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { POST as signOut } from "../app/api/account/sign-out/route.ts";
 import { GET as whoAmI } from "../app/api/account/route.ts";
+import { GET as listRoute } from "../app/api/vendor/products/[store]/route.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 const origin = "http://127.0.0.1:3000";
@@ -38,6 +39,19 @@ test("each test person signs in through the app's routes and sees only their own
     assert.deepEqual([...stores].sort(), expected[name].map(([store]) => store));
     if (name === "twoStores") assert.deepEqual(businesses[0].permissions, ["vendor.catalog.read"]);
     if (name === "vendor") assert.ok(businesses[0].permissions.includes("vendor.catalog.write"));
+    const list = async (store, search = "") => {
+      const response = await listRoute(new Request(`${origin}/api/vendor/products/${store}${search}`,
+        { headers: { host: "127.0.0.1:3000", cookie } }), { params: Promise.resolve({ store }) });
+      return [response.status, (await response.json()).result];
+    };
+    if (name === "vendor") {
+      const [status, first] = await list("test-one");
+      assert.deepEqual([status, first.items.length, first.total], [200, 10, 11]);
+      assert.deepEqual(first.counts, { all: 11, published: 10, draft: 1, archived: 1, outOfStock: 2 });
+      assert.equal((await list("test-one", "?stock=in"))[1].total, 8);
+    }
+    if (name === "twoStores") assert.deepEqual([(await list("test-two"))[1].total, (await list("test-three"))[0]], [0, 200]);
+    if (name !== "vendor") assert.equal((await list("test-one"))[0], 403, name);
     assert.equal((await ask(signOut, undefined, cookie)).status, 200);
     assert.equal((await ask(whoAmI, undefined, cookie)).status, 401);
   }

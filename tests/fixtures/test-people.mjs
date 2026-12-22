@@ -18,8 +18,26 @@ const cast = {
   closedStore: { "test-closed": "all" },
 };
 
+/** Twelve products of one store: ten published, a draft, an archived one, and some without stock. */
+async function fillStore(as, person, store) {
+  const version = store + "-v1";
+  await as(null, "INSERT INTO team_private.state (merchant_id, payload) VALUES ($1,$2)", [store,
+    JSON.stringify({ members: [[person, { membershipVersion: version }]], pending: [], events: [] })]);
+  await as(null, "INSERT INTO inventory.entitlements VALUES ($1,$2,$3,'inventory.read')", [person, store, version]);
+  for (let n = 1; n <= 12; n++) {
+    const id = `${store}-product-${n}`;
+    await as(null, `INSERT INTO souqak.products VALUES ($1,$2,$1,$3,$4,$5,'وصف تجريبي','Test description','home','brand',
+      $6,$7,4,'store',$8)`, [id, store, n <= 10, `منتج تجريبي ${n}`, `Test product ${n}`, n * 1000, n * 1000 + 500, n % 4]);
+    // The last one keeps no row: nobody has entered its stock yet.
+    if (n < 12) await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ($1,$2,$3,1)",
+      [id, store, n % 4]);
+  }
+  await as(null, "UPDATE souqak.products SET archived_at=now() WHERE id=$1", [`${store}-product-11`]);
+}
+
 /**
  * Answers { people, database, as, close }. Each person has email, password, accountId and stores.
+ * The store test-one has products, and its vendor may see their stock. The other stores are empty.
  * With `origin`, the app's own routes and pages in this same process use this database too. The
  * database lives in memory, so a server in another process cannot reach it.
  */
@@ -54,6 +72,8 @@ export async function openTestPeople({ origin } = {}) {
         await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [accountId, store, rights[kind]]);
       people[name] = { email, password, accountId, stores: Object.keys(works) };
     }
+
+    await fillStore(as, people.vendor.accountId, "test-one");
 
     const earlier = process.env.SOUQAK_ORIGIN;
     if (origin) {
