@@ -964,7 +964,7 @@
       { from: "W028", on: "main .tools .round", text: word("مشاركة", "Share"), setup: [uncover], run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; }, see: "#demo-box" },
       { from: "W028", on: "main .tools .round", text: word("تكبير الصورة", "Enlarge image"), setup: [uncover], to: "W027" },
       { from: "W028", on: "main .buy-now", setup: [uncover], to: "W039" },
-      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
+      { from: "W028", on: "main .add-cart", setup: [uncover], run: () => { add(current().id, quantity()); say(t("أُضيف إلى السلة", "Added to the basket")); return false; } },
       ...[["حول", "About", "W022"], ["المواصفات", "Specs", "W023"], ["المراجعات", "Reviews", "W024"], ["تحذيرات", "Warnings", "W025"], ["قارن", "Compare", "W026"]]
         .map(([ar, en, to]) => ({ from: "W028", on: "main ul.tabs li", text: word(ar, en), setup: [uncover], to })),
 
