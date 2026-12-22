@@ -23,7 +23,7 @@ function fixture() {
     return inbox.at(-1)!;
   }
   async function verify() {
-    assert.ok((await auth.confirm((await register()))).ok);
+    assert.ok((await auth.confirm((await register()), password)).ok);
     confirmed = true;
   }
   async function login(value = password) {
@@ -35,31 +35,33 @@ function fixture() {
     advance(ms: number) { time += ms; } };
 }
 
-test("duplicates preserve the original credentials and require confirmation", async () => {
+test("a second registration waits beside the first, and each code confirms its own password", async () => {
   const { auth, email, password, register, inbox, login } = fixture();
   const code = (await register());
   const other = fresh();
   assert.ok((await auth.register(email.toUpperCase(), other)).ok);
   assert.ok(!(await auth.signIn(email, password)).ok);
   assert.ok((await auth.requestRecovery(email)).ok);
-  assert.ok(!(await auth.confirm(fresh())).ok);
-  assert.ok((await auth.confirm(code)).ok);
-  assert.ok(!(await auth.confirm(code)).ok);
+  assert.equal(inbox.length, 2);
+  assert.ok(!(await auth.confirm(fresh(), password)).ok);
+  assert.ok((await auth.confirm(code, password)).ok);
+  assert.ok(!(await auth.confirm(code, password)).ok);
+  assert.ok(!(await auth.confirm(inbox[1]!, other)).ok, "the address is confirmed");
   assert.ok((await auth.register(email, other)).ok);
-  assert.equal(inbox.length, 1);
+  assert.equal(inbox.length, 2);
   assert.ok(!(await auth.signIn(email, other)).ok);
   assert.deepEqual(Object.keys((await auth.resolve((await login())))!).sort(), ["accountId", "expiresAt"]);
 });
 
 test("confirmation expires exactly at deadline and registration can restart", async () => {
-  const { auth, register, advance, inbox, login } = fixture();
+  const { auth, password, register, advance, inbox, login } = fixture();
   const code = (await register());
   advance(limits.confirmationMs);
-  assert.ok(!(await auth.confirm(code)).ok);
+  assert.ok(!(await auth.confirm(code, password)).ok);
   (await register());
-  assert.ok(!(await auth.confirm(code)).ok);
+  assert.ok(!(await auth.confirm(code, password)).ok);
   advance(limits.confirmationMs - 1);
-  assert.ok((await auth.confirm(inbox[1]!)).ok);
+  assert.ok((await auth.confirm(inbox[1]!, password)).ok);
   (await login());
 });
 
@@ -79,7 +81,7 @@ test("logout reaches both tabs while a separate login survives until expiry", as
   assert.ok(!(await auth.resolve(second)));
 });
 
-test("recovery is private, scoped, expiring, replaceable and single use", async () => {
+test("recovery is private, scoped, expiring and single use, and a new code leaves the earlier one alone", async () => {
   const { auth, verify, login, advance, email, password, inbox } = fixture();
   (await verify());
   const one = (await login());
@@ -89,15 +91,14 @@ test("recovery is private, scoped, expiring, replaceable and single use", async 
   assert.equal(inbox.length, 1);
   assert.ok((await auth.requestRecovery(email)).ok);
   assert.ok(!(await auth.reset(fresh(), next)).ok);
-  assert.ok(!(await auth.confirm(inbox[1]!)).ok);
+  assert.ok(!(await auth.confirm(inbox[1]!, password)).ok);
   advance(limits.recoveryMs);
   assert.ok(!(await auth.reset(inbox[1]!, next)).ok);
   assert.ok((await auth.requestRecovery(email)).ok && (await auth.requestRecovery(email)).ok);
-  assert.ok(!(await auth.reset(inbox[2]!, next)).ok);
   assert.ok((await auth.resolve(one)) && (await auth.resolve(two)));
   advance(limits.recoveryMs - 1);
-  assert.ok((await auth.reset(inbox[3]!, next)).ok);
-  assert.ok(!(await auth.reset(inbox[3]!, password)).ok);
+  assert.ok((await auth.reset(inbox[2]!, next)).ok);
+  for (const used of [inbox[2]!, inbox[3]!]) assert.ok(!(await auth.reset(used, password)).ok);
   assert.ok(!(await auth.resolve(one)) && !(await auth.resolve(two)));
   assert.ok(!(await auth.signIn(email, password)).ok);
   (await login(next));
@@ -112,12 +113,12 @@ test("operation budgets are independent and blocked retries do not extend them",
     assert.ok((await auth.requestRecovery(email)).ok);
     assert.ok(!(await auth.reset(fresh(), fresh())).ok);
     assert.ok(!(await auth.reset(inbox.at(-1)!, "")).ok);
-    assert.ok(!(await auth.confirm(fresh())).ok);
+    assert.ok(!(await auth.confirm(fresh(), password)).ok);
     assert.ok((await auth.register(email, password)).ok);
   }
   advance(limits.windowMs - 1);
   for (const result of [(await auth.signIn(email, password)), (await auth.requestRecovery(email)),
-    (await auth.register(email, password)), (await auth.confirm(fresh())), (await auth.reset(fresh(), fresh())), (await auth.reset(inbox.at(-1)!, fresh()))]) {
+    (await auth.register(email, password)), (await auth.confirm(fresh(), password)), (await auth.reset(fresh(), fresh())), (await auth.reset(inbox.at(-1)!, fresh()))]) {
     assert.ok(!result.ok && result.retryAfterMs === 1);
   }
   assert.equal(inbox.length, limits.attempts + 1);
@@ -149,7 +150,7 @@ test("reset revokes only the affected account within one store", async () => {
   async function enroll() {
     const email = address();
     const password = fresh();
-    assert.ok((await auth.register(email, password)).ok && (await auth.confirm(latest)).ok);
+    assert.ok((await auth.register(email, password)).ok && (await auth.confirm(latest, password)).ok);
     const result = (await auth.signIn(email, password));
     assert.ok(result.ok);
     return { email, session: result.session };
@@ -169,7 +170,7 @@ test("normalized account limits leave another account and operation available", 
   const second = address();
   const password = fresh();
   for (const email of [first, second]) {
-    assert.ok((await auth.register(email, password)).ok && (await auth.confirm(proof)).ok);
+    assert.ok((await auth.register(email, password)).ok && (await auth.confirm(proof, password)).ok);
   }
   time += limits.windowMs;
   for (let i = 0; i < limits.attempts; i++) {
@@ -195,7 +196,7 @@ test("normalized account limits leave another account and operation available", 
 test("unrecognized proof budgets cannot block valid confirmation or recovery", async () => {
   const { auth, verify, email, inbox } = fixture();
   for (let i = 0; i < limits.attempts; i++) {
-    assert.ok(!(await auth.confirm(fresh())).ok);
+    assert.ok(!(await auth.confirm(fresh(), fresh())).ok);
     assert.ok(!(await auth.reset(fresh(), fresh())).ok);
   }
   (await verify());
@@ -218,19 +219,20 @@ test("failed confirmation delivery acknowledges privately and allows immediate r
   const email = address();
   const password = fresh();
   setOffline(true);
-  assert.deepEqual((await auth.register(email, fresh())), { ok: true });
+  assert.deepEqual((await auth.register(email, password)), { ok: true });
   assert.equal(codes.length, 1);
-  assert.ok(!(await auth.confirm(codes[0]!)).ok);
+  assert.ok(!(await auth.confirm(codes[0]!, password)).ok);
   setOffline(false);
   assert.ok((await auth.register(email, password)).ok);
-  assert.ok((await auth.confirm(codes[1]!)).ok);
+  assert.ok((await auth.confirm(codes[1]!, password)).ok);
   assert.ok((await auth.signIn(email, password)).ok);
 });
 
 test("failed recovery is indistinguishable from unknown and preserves the previous proof", async () => {
   const { auth, codes, setOffline } = unreliableInbox();
   const email = address();
-  assert.ok((await auth.register(email, fresh())).ok && (await auth.confirm(codes[0]!)).ok);
+  const password = fresh();
+  assert.ok((await auth.register(email, password)).ok && (await auth.confirm(codes[0]!, password)).ok);
   assert.ok((await auth.requestRecovery(email)).ok);
   setOffline(true);
   assert.deepEqual((await auth.requestRecovery(email)), (await auth.requestRecovery(address())));

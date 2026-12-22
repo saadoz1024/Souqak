@@ -18,7 +18,9 @@ export function createAuth(clock: () => number,
   contactInbox?: (recipient: string, code: string) => unknown): Auth {
   const store = globalThis.souqakAccountStore;
   if (store) return overStore(clock, deliver, store(), contactInbox);
-  return (contactInbox ? createSync(clock, deliver, contactInbox) : createSync(clock, deliver)) as Auth;
+  const auth = contactInbox ? createSync(clock, deliver, contactInbox) : createSync(clock, deliver);
+  // The in-memory version does not ask for the password again.
+  return { ...auth, confirm: (code, _password, from) => auth.confirm(code, from) } as Auth;
 }
 
 function overStore(clock: () => number, deliver: Parameters<typeof createAuth>[1], store: AccountStore,
