@@ -5,104 +5,1039 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; img-src data:; font-src 'self'; style-src-elem 'sha256-hgAMpLQgeAwR8zeFyRRVNIXsLfTEAeOo394gRhB6f54='; style-src-attr 'unsafe-inline'; script-src 'sha256-zv6LWPQ34+/fSn6w+TnKavuJky67p5aQcmZVwBc6rIw='; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
     <title>معاينة تأكيد الحظر (بيانات وهمية)</title>
     <style>
-      * {
+      /* vendor frame: start */
+      /* Readex Pro comes from the repository's pinned package, so no font files live here.
+         size-adjust brings its widths to the original; both scripts reach the same height, which keeps the line. */
+      @font-face {
+        font-family: "Fixture Readex";
+        font-weight: 160 700;
+        size-adjust: 92.5%;
+        ascent-override: 85.4%;
+        descent-override: 34.6%;
+        src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Fixture Readex";
+        font-weight: 160 700;
+        size-adjust: 93.5%;
+        ascent-override: 84.5%;
+        descent-override: 34.2%;
+        src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+          format("woff2");
+        unicode-range:
+          U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF,
+          U+FE70-FEFF;
+      }
+      /* Browsers cut the text in a field to the font's own height, which would take the tops and tails of
+         Arabic letters. The same files with more room above and below; the text stays in place. */
+      @font-face {
+        font-family: "Fixture Readex Field";
+        font-weight: 160 700;
+        size-adjust: 92.5%;
+        ascent-override: 137.3%;
+        descent-override: 86.5%;
+        src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+          format("woff2");
+      }
+      @font-face {
+        font-family: "Fixture Readex Field";
+        font-weight: 160 700;
+        size-adjust: 93.5%;
+        ascent-override: 135.8%;
+        descent-override: 85.6%;
+        src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+          format("woff2");
+        unicode-range:
+          U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF,
+          U+FE70-FEFF;
+      }
+
+      :root {
+        --font: "Fixture Readex", system-ui, sans-serif;
+        --font-field: "Fixture Readex Field", var(--font);
+        /* Height of the sidebar menu in the original; it differs per page and places Log out. */
+        --menu-h: 852px;
+        --vf-ink: #0c0a20;
+        --vf-text: #686e7d;
+        --vf-line: #e9ebf0;
+        --vf-box-line: #d1d5de;
+        --vf-soft: #f6f8fa;
+        --vf-page: #f9fafc;
+        --vf-purple: #7444a4;
+        --vf-tint: rgb(116 68 164 / 5%);
+        /* White on the original #ef4261 is 3.74:1; this shade is easier to read. */
+        --vf-badge: #d62a4a;
+        /* The original #e92215 is 4.47:1 on white; this is the nearest passing shade. */
+        --vf-danger: #e61f12;
+      }
+
+      *,
+      *::before,
+      *::after {
         box-sizing: border-box;
       }
 
       body {
         margin: 0;
-        background: #faf8fc;
-        color: #1f242e;
-        font-family: system-ui, sans-serif;
+        background: var(--vf-page);
+        font-family: var(--font);
       }
 
-      main {
-        padding: clamp(16px, 5vw, 64px);
-      }
-
-      h1,
-      h2,
-      p {
+      .vf-header p,
+      .vf-header ul,
+      .vf-side p,
+      .vf-side ul {
         margin: 0;
+        padding: 0;
+        list-style: none;
       }
 
-      header {
+      .vf-header {
+        position: relative;
+        color: var(--vf-text);
+        background: white;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .vf-header button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        color: inherit;
+        background: none;
+        font: inherit;
+      }
+
+      .vf-top,
+      .vf-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-inline: 39px;
+        border: 1px solid var(--vf-line);
+      }
+
+      .vf-top {
+        block-size: 60px;
+        border-radius: 12px 12px 0 0;
+      }
+
+      /* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
+         a transparent edge would show in high contrast and make the line 2px. */
+      .vf-bar {
+        block-size: 100px;
+        padding-block-start: 1px;
+        border-block-start: 0;
+      }
+
+      .vf-links {
+        display: flex;
+        gap: 20px;
+      }
+
+      .vf-reason {
+        font-size: 12px;
+        /* A word longer than the row breaks instead of making a phone page scroll sideways. */
+        overflow-wrap: anywhere;
+        text-align: center;
+      }
+
+      /* A long top bar line wraps between them instead of squeezing the links or the language button. */
+      @media (min-width: 1100px) {
+        .vf-links,
+        .vf-header .vf-lang {
+          flex: none;
+        }
+      }
+
+      /* Why something is unavailable, next to the controls it speaks for. */
+      .vf-note {
+        margin: 0;
+        color: var(--vf-text);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      /* The same under a centred dialog. Put it inside the positioned box around the dialog, after it.
+         The transparent outline shows in high contrast. */
+      .vf-dialog-note {
+        position: absolute;
+        inset-block-start: calc(100% + 12px);
+        inset-inline: 0;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        margin: 0 auto;
+        padding: 6px 12px;
+        outline: 1px solid transparent;
+        border-radius: 8px;
+        color: white;
+        background: var(--vf-ink);
+        font-size: 12px;
+        line-height: 18px;
+        text-align: center;
+      }
+
+      .vf-header .vf-lang {
+        gap: 4px;
+        color: #1b1b1b;
+        font-weight: 500;
+      }
+
+      .vf-flag {
+        inline-size: 16px;
+        block-size: 16px;
+        border-radius: 50%;
+        background: var(--vf-box-line);
+      }
+
+      .vf-header a.vf-lang {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+      }
+
+      .vf-header a.vf-lang:focus-visible {
+        outline: 2px solid var(--vf-purple);
+        outline-offset: 2px;
+      }
+
+      .vf-lang svg {
+        margin-inline-start: 2px;
+      }
+
+      .vf-logo {
+        inline-size: 172px;
+        block-size: 60px;
+        border-radius: 8px;
+        background: var(--vf-line);
+      }
+
+      .vf-search {
+        display: flex;
+        flex: 0 1 840px;
+        align-items: center;
+        min-inline-size: 0;
+        block-size: 48px;
+        overflow: hidden;
+        border: 1px solid var(--vf-line);
+        border-radius: 12px;
+      }
+
+      .vf-header .vf-category {
+        gap: 8px;
+        align-self: stretch;
+        flex: none;
+        min-inline-size: 125px;
+        padding-inline: 8px;
+        margin-inline-end: 13px;
+        color: #4e5663;
+        background: var(--vf-soft);
+        white-space: nowrap;
+      }
+
+      .vf-search > svg {
+        flex: none;
+      }
+
+      .vf-search input {
+        flex: 1;
+        min-inline-size: 0;
+        margin-inline: 10px 16px;
+        padding: 0;
+        border: 0;
+        background: none;
+        font: 16px/24px var(--font-field);
+        text-overflow: ellipsis;
+      }
+
+      .vf-search input::placeholder {
+        color: #9fa5b2;
+      }
+
+      .vf-actions {
+        display: flex;
+        gap: 12px;
+      }
+
+      .vf-header .vf-action {
+        position: relative;
+        inline-size: 48px;
+        block-size: 48px;
+        border: 1px solid var(--vf-box-line);
+        border-radius: 12px;
+      }
+
+      .vf-badge {
+        position: absolute;
+        inset-block-start: 3px;
+        /* The top right corner of the icon in both languages. */
+        right: 3px;
+        inline-size: 20px;
+        border-radius: 50%;
+        color: white;
+        background: var(--vf-badge);
+      }
+
+      .vf-avatar {
+        inline-size: 28px;
+        block-size: 28px;
+        border-radius: 50%;
+        background: #d1d1d1;
+      }
+
+      .vf-body {
+        display: flex;
+      }
+
+      .vf-content {
+        flex: 1;
+        min-inline-size: 0;
+        padding: 24px;
+        padding-inline-end: 40px;
+      }
+
+      .vf-side {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        inline-size: 270px;
+        padding: 40px 24px 24px;
+        padding-inline-start: 40px;
+        color: var(--vf-text);
+        background: white;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .vf-side .vf-title {
+        margin-block-end: 24px;
+        color: var(--vf-ink);
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 30px;
+      }
+
+      .vf-menu {
+        display: flex;
+        flex-direction: column;
+        min-block-size: var(--menu-h);
+      }
+
+      .vf-side li,
+      .vf-side .vf-logout {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-block-size: 48px;
+        padding-inline: 12px;
+      }
+
+      .vf-side ul {
+        display: grid;
+        gap: 8px;
+      }
+
+      .vf-side li[aria-current] {
+        border-radius: 12px;
+        color: var(--vf-purple);
+        background: var(--vf-tint);
+        font-weight: 500;
+      }
+
+      .vf-side svg {
+        flex: none;
+        inline-size: 20px;
+        block-size: 20px;
+      }
+
+      /* Every menu icon has an outline, and most a filled shape for the current page. */
+      .vf-side li:not([aria-current]) .vf-on,
+      .vf-side li[aria-current] .vf-off {
+        display: none;
+      }
+
+      .vf-side .vf-sprite {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+      }
+
+      .vf-count {
+        inline-size: 20px;
+        margin-inline-start: auto;
+        border: 1px solid white;
+        border-radius: 50%;
+        color: white;
+        background: var(--vf-purple);
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 18px;
+        text-align: center;
+      }
+
+      .vf-side .vf-logout {
+        gap: 12px;
+        margin-block-start: auto;
+        color: var(--vf-danger);
+        font-weight: 500;
+      }
+
+      [dir="ltr"] .vf-logout svg {
+        transform: scaleX(-1);
+      }
+
+      @media (max-width: 1099px) {
+        .vf-top,
+        .vf-bar {
+          flex-wrap: wrap;
+          gap: 8px 12px;
+          block-size: auto;
+          padding: 12px 15px;
+        }
+
+        .vf-bar {
+          padding-block-start: 13px;
+        }
+
+        .vf-links {
+          flex-wrap: wrap;
+          gap: 4px 16px;
+        }
+
+        .vf-logo {
+          inline-size: 115px;
+          block-size: 40px;
+        }
+
+        /* The header wraps in markup order, so Tab follows what is on screen. The search takes a row of
+           its own as soon as its whole hint no longer fits between the logo and the buttons. */
+        .vf-search {
+          flex: 1 1 480px;
+        }
+
+        /* 44px to touch. On desktop both keep the size of the original. */
+        .vf-search input {
+          align-self: stretch;
+        }
+
+        .vf-header .vf-lang {
+          min-inline-size: 44px;
+          min-block-size: 44px;
+        }
+
+        .vf-side {
+          display: none;
+        }
+
+        .vf-content {
+          padding: 16px;
+        }
+      }
+      /* Phones: the category button has its own line, so the search line has the full width. */
+      @media (max-width: 699px) {
+        .vf-search {
+          flex-wrap: wrap;
+          block-size: auto;
+        }
+
+        .vf-header .vf-category {
+          flex: 1 0 100%;
+          justify-content: flex-start;
+          block-size: 44px;
+          margin: 0;
+          padding-inline: 12px;
+        }
+
+        .vf-search > svg {
+          margin-inline-start: 12px;
+        }
+
+        .vf-search input {
+          block-size: 44px;
+          margin-inline: 8px;
+        }
+      }
+      /* High contrast drops shadows and backgrounds, so shapes drawn only with them get an outline. */
+      @media (forced-colors: active) {
+        button:where(:not(.vf-lang)),
+        .vf-logo,
+        .vf-flag,
+        .vf-avatar,
+        .vf-badge {
+          outline: 1px solid;
+          outline-offset: -1px;
+        }
+
+        .vf-side li[aria-current] {
+          color: HighlightText;
+          background: Highlight;
+          forced-color-adjust: none;
+        }
+
+        /* Keyboard focus must beat the plain outlines, whatever selector draws them. */
+        :focus-visible {
+          outline: 3px solid Highlight !important;
+          outline-offset: 2px !important;
+        }
+      }
+      /* vendor frame: end */
+
+      :root {
+        --blur: 6px;
+        --ink: #1f242e;
+        --muted: #686e7d;
+        --soft: #f1f3f7;
+        --line: #e9ebf0;
+        /* The buttons keep the colours of the original while they are unavailable. */
+        --primary-bg: #7444a4;
+        --primary-ink: white;
+        --danger-bg: #d54033;
+        --danger-ink: white;
+        --icon-ink: #7444a4;
+        /* Lighter and thinner than the words, as the original draws them. */
+        --bulk-icon-ink: #9fa5b2;
+        --outline-ink: #686e7d;
+        --outline-line: #e9ebf0;
+      }
+
+      /* The frame ends under the menu; the rest of the 1204 px page stays white. */
+      body {
+        min-block-size: 1204px;
+        background: #fff;
+        color: var(--ink);
+      }
+
+      .vf-body {
+        background: var(--vf-page);
+      }
+
+      main,
+      dialog {
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      main :is(h1, p, ul, ol),
+      dialog :is(h2, p) {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      main :is(button, input),
+      dialog button {
+        margin: 0;
+        color: inherit;
+        font: inherit;
+      }
+
+      main button,
+      dialog button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        white-space: nowrap;
+      }
+
+      main button:disabled {
+        color: var(--outline-ink);
+      }
+
+      #confirm:focus {
+        outline: none;
+      }
+
+      main button:focus-visible,
+      dialog button:focus-visible {
+        outline: 2px solid #5b3996;
+        outline-offset: 3px;
+      }
+
+      main svg {
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      main header {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        block-size: 72px;
+      }
+
+      h1 {
+        font-size: 18px;
+        font-weight: 600;
+        line-height: 28px;
+      }
+
+      main header p {
+        margin-block-start: 4px;
+        color: var(--muted);
+      }
+
+      .add {
+        inline-size: 152px;
+        block-size: 48px;
+        margin-block-start: 2px;
+        border-radius: 12px;
+        background: var(--primary-bg);
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      .add:disabled {
+        color: var(--primary-ink);
+      }
+
+      .card {
+        border-radius: 16px;
+        background: #fff;
+        outline: 1px solid var(--soft);
+        outline-offset: -1px;
+      }
+
+      .figures {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .figures li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        block-size: 82px;
+        padding-inline: 16px;
+      }
+
+      .figures .corner {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        color: var(--soft);
+        stroke-width: 3;
+      }
+
+      .badge {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: 48px;
+        block-size: 48px;
+        border-radius: 50%;
+      }
+
+      .figures span {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .figures strong {
+        display: block;
+        margin-block-start: 2px;
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 32px;
+      }
+
+      .filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-block: 12px;
+        padding: 24px;
+      }
+
+      .filters > * {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        block-size: 42px;
+        padding-inline: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      .filters button {
+        justify-content: flex-start;
+        gap: 4px;
+        inline-size: 164px;
+      }
+
+      .filters button b {
+        color: var(--ink);
+        font-weight: 400;
+      }
+
+      .filters button svg:last-child:not(:first-child) {
+        margin-inline-start: auto;
+      }
+
+      .filters button svg {
+        color: var(--ink);
+      }
+
+      .filters .advanced {
+        gap: 8px;
+      }
+
+      .search {
+        flex: 1;
+        min-inline-size: 200px;
+        color: var(--muted);
+      }
+
+      .search input {
+        font-family: var(--font-field);
+        line-height: 24px;
+        flex: 1;
+        min-inline-size: 0;
+        padding: 0;
+        border: 0;
+        background: transparent;
+      }
+
+      .search input::placeholder {
+        color: #9fa5b2;
+      }
+
+      .bulk {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        min-block-size: 76px;
+        padding: 0 16px 8px;
+        color: var(--muted);
+      }
+
+      .bulk label {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin-inline-end: auto;
+        padding-inline-start: 2px;
+      }
+
+      .bulk > span {
+        margin-inline-end: 10px;
+      }
+
+      .bulk button {
+        min-inline-size: 73px;
+        block-size: 36px;
+        padding-inline: 8px;
+        gap: 6px;
+        border: 1px solid var(--outline-line);
+        border-radius: 8px;
+      }
+
+      .bulk button svg {
+        color: var(--bulk-icon-ink);
+        stroke-width: 1;
+      }
+
+      input[type="checkbox"] {
+        flex: none;
+        appearance: none;
+        inline-size: 16px;
+        block-size: 16px;
+        border: 1px solid #d1d5de;
+        border-radius: 4px;
+        background: #fff;
+      }
+
+      table {
+        inline-size: 100%;
+        border-spacing: 0;
+        table-layout: fixed;
+      }
+
+      th,
+      td {
+        padding: 0 16px;
+        text-align: start;
+      }
+
+      thead th {
+        block-size: 44px;
+        background: rgb(12 70 104 / 2%);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+
+      tbody td,
+      tbody th {
+        block-size: 64px;
+        border-block-start: 1px solid var(--soft);
+        font-weight: 400;
+      }
+
+      .price {
+        font-weight: 500;
+      }
+
+      .col-price {
+        inline-size: 144px;
+      }
+
+      .col-category {
+        inline-size: 168px;
+      }
+
+      .col-stock {
+        inline-size: 109px;
+      }
+
+      .col-status {
+        inline-size: 168px;
+      }
+
+      .col-actions {
+        inline-size: 216px;
+      }
+
+      .product {
+        display: flex;
+        align-items: center;
+        padding-inline-start: 2px;
+      }
+
+      .image {
+        display: grid;
+        flex: none;
+        place-items: center;
+        inline-size: 48px;
+        block-size: 48px;
+        margin-inline: 10px 8px;
+        border-radius: 4px;
+        background: var(--soft);
+        color: #9fa5b2;
+      }
+
+      /* The original overlaps long names with the SKU; here they wrap above it. */
+      .name {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        min-inline-size: 0;
+        max-inline-size: 177px;
+        font-size: 12px;
+        line-height: 16px;
+      }
+
+      .name span:last-child {
+        color: var(--muted);
+      }
+
+      .status {
+        display: inline-block;
+        padding: 7px 15px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #f9fafc;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 16px;
+        white-space: nowrap;
+      }
+
+      /* Darker than the original pink and green so the words stay readable. */
+      .status.out {
+        border-color: #eab1bf;
+        background: #fdf8f9;
+        color: #c43e5f;
+      }
+
+      .status.live {
+        border-color: #abf0c6;
+        background: #ecfdf3;
+        color: #117d49;
+      }
+
+      .actions-cell {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .switch {
+        position: relative;
+        inline-size: 38px;
+        block-size: 20px;
+        margin-inline-end: auto;
+        border: 1px solid #d1d5de;
+        border-radius: 10px;
+        background: var(--soft);
+      }
+
+      .switch::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 1px;
+        left: 1px;
+        inline-size: 16px;
+        block-size: 16px;
+        border-radius: 50%;
+        background: #fff;
+      }
+
+      .switch[aria-checked="true"] {
+        border-color: var(--primary-bg);
+        background: var(--primary-bg);
+      }
+
+      .switch[aria-checked="true"]::after {
+        right: 1px;
+        left: auto;
+      }
+
+      .icon-button,
+      #open span {
+        display: grid;
+        place-items: center;
+        inline-size: 28px;
+        block-size: 28px;
+        border: 1px solid var(--soft);
+        border-radius: 8px;
+      }
+
+      .actions-cell .icon-button {
+        color: var(--icon-ink);
+      }
+
+      /* The last one is "more", which the original draws dark. */
+      .actions-cell .icon-button:last-child {
+        color: var(--ink);
+      }
+
+      /* 44 px to touch, drawn at 28 px. */
+      #open {
+        inline-size: 44px;
+        block-size: 44px;
+        margin: -8px;
+        cursor: pointer;
+      }
+
+      #open:focus-visible {
+        outline-offset: -6px;
+      }
+
+      .pager {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        margin-block-end: 24px;
+        margin-block-start: 28px;
+        color: var(--muted);
       }
 
-      header p {
-        margin-block-start: 4px;
-        color: #686e7d;
+      /* The original widths, so the page numbers land where it has them. */
+      .pager p {
+        inline-size: 157px;
+        white-space: nowrap;
       }
 
-      table {
-        inline-size: 100%;
-        border: 1px solid #e3e0e9;
-        border-radius: 12px;
-        border-spacing: 0;
-        overflow: hidden;
-        background: #fff;
+      .per-page {
+        inline-size: 107px;
       }
 
-      th,
-      td {
-        padding: 16px 20px;
-        text-align: start;
+      .pager ol,
+      .per-page {
+        display: flex;
+        align-items: center;
+        gap: 4px;
       }
 
-      thead {
-        background: #f1edf8;
+      .pager li > * {
+        min-inline-size: 36px;
+        block-size: 36px;
+        border-radius: 18px;
+        color: var(--ink);
       }
 
-      tbody tr + tr > * {
-        border-block-start: 1px solid #e3e0e9;
+      .pager li > span {
+        display: grid;
+        place-items: center;
       }
 
-      .status {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 20px;
-        background: #e8f6ec;
-        color: #25563a;
-        font-size: 0.8125rem;
+      .pager li > .gap {
+        min-inline-size: 15px;
+        color: var(--muted);
       }
 
-      button {
-        min-block-size: 48px;
-        padding: 8px 24px;
-        border: 0;
-        border-radius: 12px;
-        background: #f1f3f7;
-        color: #1a144f;
-        font: inherit;
+      .pager [aria-current] {
+        background: #242730;
+        color: #fff;
+      }
+
+      .pager li:not(:first-child, :last-child) button {
+        color: var(--ink);
+      }
+
+      .pager .step {
+        inline-size: 94px;
+        border: 1px solid var(--outline-line);
+        color: var(--outline-ink);
         font-weight: 500;
-        cursor: pointer;
       }
 
-      #open {
-        background: #fff;
-        border: 1px solid #e3e0e9;
+      .pager li:first-child {
+        margin-inline-end: 8px;
       }
 
-      button:focus-visible {
-        outline: 2px solid #5b3996;
-        outline-offset: 3px;
+      .pager li:last-child {
+        margin-inline-start: 8px;
       }
 
-      button:disabled {
-        background: #f6e6e4;
-        color: #854943;
-        cursor: not-allowed;
+      .pager li:last-child .step {
+        inline-size: 85px;
+      }
+
+      .per-page {
+        gap: 12px;
+      }
+
+      .per-page button {
+        gap: 14px;
+        inline-size: 64px;
+        block-size: 42px;
+        border: 1px solid var(--outline-line);
+        border-radius: 12px;
+      }
+
+      html[dir="ltr"] .flip {
+        transform: scaleX(-1);
       }
 
       dialog {
@@ -118,11 +1053,10 @@
 
       dialog::backdrop {
         background: rgb(12 10 32 / 20%);
+        backdrop-filter: blur(var(--blur));
       }
 
       .icon {
-        display: grid;
-        place-items: center;
         inline-size: 112px;
         block-size: 112px;
         margin: 0 auto 24px;
@@ -131,31 +1065,199 @@
         color: #e92215;
       }
 
-      h2 {
-        font-size: 1.5rem;
+      .icon svg {
+        display: block;
+      }
+
+      /* Wider than the text column, so each Arabic sentence stays on one line. */
+      dialog :is(h2, #impact) {
+        margin-inline: -16px;
+      }
+
+      dialog h2 {
+        font-size: 24px;
         font-weight: 600;
         line-height: 28px;
       }
 
-      dialog p {
-        color: #686e7d;
-        font-size: 0.875rem;
-        line-height: 20px;
-      }
-
       #impact {
         margin-block-start: 8px;
+        color: var(--muted);
       }
 
-      .actions {
+      .choices {
         display: grid;
         gap: 12px;
         margin-block-start: 32px;
       }
 
-      @media (max-width: 599px) {
+      .choices button {
+        block-size: 48px;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: 500;
+      }
+
+      .choices button:disabled {
+        background: var(--danger-bg);
+        color: var(--danger-ink);
+      }
+
+      #cancel {
+        background: var(--soft);
+        color: #1a144f;
+        cursor: pointer;
+      }
+
+      /* A native dialog clips its children, so here the note is fixed: with no top offset it
+         starts where the content ends, and the margin puts it 12px under the box. */
+      .vf-dialog-note {
+        position: fixed;
+        inset-block-start: auto;
+        max-inline-size: calc(100vw - 32px);
+        margin-block-start: 44px;
+      }
+
+      /* In free space beside or under each group, so nothing moves. */
+      .filters {
+        position: relative;
+      }
+
+      .filters > .vf-note {
+        position: absolute;
+        inset-block-end: 3px;
+        inset-inline: 24px;
+        display: block;
+        block-size: auto;
+        padding: 0;
+        border: 0;
+      }
+
+      main header > .vf-note {
+        position: absolute;
+        inset-block-end: 0;
+        inset-inline-end: 0;
+      }
+
+      .bulk {
+        position: relative;
+      }
+
+      .bulk > .vf-note {
+        position: absolute;
+        inset-block-start: 25px;
+        inset-inline: 0;
+        width: fit-content;
+        margin: 0 auto;
+      }
+
+      .pager {
+        position: relative;
+      }
+
+      .pager > .vf-note {
+        position: absolute;
+        inset-block-start: calc(100% + 2px);
+        inset-inline: 0;
+        inline-size: auto;
+        text-align: center;
+        white-space: normal;
+      }
+
+      /* Beside the count and the buttons there is no room for the note here: it stands on its own row under them. */
+      @media (min-width: 1100px) and (max-width: 1439px) {
+        .bulk {
+          row-gap: 8px;
+          padding-block: 12px;
+        }
+
+        .bulk > .vf-note {
+          position: static;
+          order: 1;
+          flex: 1 0 100%;
+          width: auto;
+          margin: 0;
+        }
+      }
+
+      @media (max-width: 1439px) {
+        .col-price {
+          inline-size: 96px;
+        }
+
+        .col-category {
+          inline-size: 120px;
+        }
+
+        .col-stock {
+          inline-size: 76px;
+        }
+
+        .col-status {
+          inline-size: 122px;
+        }
+      }
+
+      /* The narrowest table: the name gets the spare room of three columns, or a long word runs into the price. */
+      @media (min-width: 1100px) and (max-width: 1199px) {
+        .col-price {
+          inline-size: 88px;
+        }
+
+        .col-category {
+          inline-size: 112px;
+        }
+
+        .col-actions {
+          inline-size: 184px;
+        }
+      }
+
+      @media (max-width: 1099px) {
+        main header {
+          flex-wrap: wrap;
+          block-size: auto;
+          margin-block-end: 16px;
+        }
+
+        .figures {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .figures li {
+          padding-inline: 10px;
+        }
+
+        /* The cards are too narrow here: the shapes would run over the labels. */
+        .figures .corner {
+          display: none;
+        }
+
+        .figures .badge {
+          inline-size: 40px;
+          block-size: 40px;
+        }
+
+        .filters {
+          padding: 16px;
+        }
+
+        .filters > * {
+          flex: 1 1 164px;
+        }
+
+        /* Room for the whole English hint. */
+        .filters > .search {
+          flex-basis: 240px;
+        }
+
+        .bulk {
+          padding-block: 12px;
+        }
+
         table,
         tbody,
+        tbody tr,
         tbody th,
         tbody td {
           display: block;
@@ -169,65 +1271,1142 @@
           clip-path: inset(50%);
         }
 
+        thead tr,
+        thead th {
+          display: block;
+          inline-size: 1px;
+          padding: 0;
+          overflow: hidden;
+        }
+
         tbody tr {
-          display: grid;
-          grid-template-columns: 1fr auto auto;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 16px;
+          padding: 12px 0;
+          border-block-start: 1px solid var(--line);
         }
 
         tbody th,
         tbody td {
-          padding: 0;
+          block-size: auto;
+          padding-block: 4px;
+          border: 0;
         }
 
-        tbody tr + tr {
-          border-block-start: 1px solid #e3e0e9;
-        }
-
-        tbody tr + tr > * {
-          border-block-start: 0;
-        }
-
-        tbody td[data-orders]::before {
+        tbody td[data-label]::before {
           content: attr(data-label) ": ";
-          color: #686e7d;
+          color: var(--muted);
+        }
+
+        .name {
+          max-inline-size: none;
+        }
+
+        .actions-cell {
+          gap: 16px;
+        }
+
+        .pager {
+          justify-content: center;
+        }
+
+        .pager ol {
+          flex-wrap: wrap;
+          justify-content: center;
+        }
+
+        /* Each note takes a line of its own here. */
+        main header > .vf-note,
+        .filters > .vf-note,
+        .bulk > .vf-note,
+        .pager > .vf-note {
+          position: static;
+          flex: 1 0 100%;
+          width: auto;
+          margin: 0;
+        }
+      }
+
+      /* Phones: 44px to touch, also for unavailable controls. */
+      @media (max-width: 699px) {
+        .add,
+        .bulk button,
+        .filters > :not(.vf-note),
+        .per-page button,
+        .pager li > *,
+        .bulk label {
+          min-block-size: 44px;
+        }
+
+        .pager li > button,
+        .icon-button {
+          min-inline-size: 44px;
+          min-block-size: 44px;
+        }
+
+        /* The working "more" looks like its disabled neighbours. */
+        #open {
+          margin: 0;
+        }
+
+        #open span {
+          inline-size: 44px;
+          block-size: 44px;
+        }
+
+        /* The track keeps its size inside a 44px button. */
+        .switch {
+          inline-size: 44px;
+          block-size: 44px;
+          border: 0;
+          background: transparent;
+        }
+
+        .switch[aria-checked="true"] {
+          background: transparent;
+        }
+
+        .switch::before {
+          content: "";
+          position: absolute;
+          inset: 12px 3px;
+          border: 1px solid #d1d5de;
+          border-radius: 10px;
+          background: var(--soft);
+        }
+
+        .switch[aria-checked="true"]::before {
+          border-color: var(--primary-bg);
+          background: var(--primary-bg);
+        }
+
+        .switch::after {
+          inset-block-start: 14px;
+          left: 5px;
+        }
+
+        .switch[aria-checked="true"]::after {
+          right: 5px;
+          left: auto;
+        }
+      }
+
+      @media (forced-colors: active) {
+        dialog,
+        #unavailable,
+        .icon,
+        .image {
+          outline: 1px solid;
+          outline-offset: -1px;
+        }
+
+        .pager [aria-current] {
+          color: HighlightText;
+          background: Highlight;
+          forced-color-adjust: none;
+        }
+
+        /* On is a filled track with an empty knob, off is an empty track with a filled knob. */
+        .switch::after {
+          background: GrayText;
+        }
+
+        .switch[aria-checked="true"] {
+          background: GrayText;
+        }
+
+        .switch[aria-checked="true"]::after {
+          background: Canvas;
+        }
+
+        @media (max-width: 699px) {
+          .switch,
+          .switch[aria-checked="true"] {
+            background: transparent;
+          }
+
+          .switch[aria-checked="true"]::before {
+            background: GrayText;
+          }
+        }
+
+        /* An icon with a colour of its own keeps it here, and would vanish on a dark page. */
+        .filters button svg {
+          color: inherit;
+        }
+
+        /* The small box inside already shows where it is. */
+        #open:not(:focus-visible) {
+          outline: none;
         }
       }
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <div>
-          <h1 data-text="title">العملاء</h1>
-          <p data-text="subtitle">سجلات وهمية للمراجعة الخاصة</p>
-        </div>
-        <button
-          type="button"
-          id="open"
-          aria-haspopup="dialog"
-          aria-controls="confirm"
-          data-text="open"
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <symbol id="plus" viewBox="0 0 16 16">
+        <rect x="1" y="1" width="14" height="14" rx="4" />
+        <path d="M8 5v6M5 8h6" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 18 18">
+        <circle cx="8" cy="8" r="7" />
+        <path d="m13 13 4 4" />
+      </symbol>
+      <symbol id="down" viewBox="0 0 10 10">
+        <path d="m1 3 4 4 4-4" />
+      </symbol>
+      <symbol id="side" viewBox="0 0 10 10">
+        <path d="m3 1 4 4-4 4" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 16 16">
+        <path d="M3 2v12M8 2v12M13 2v12M1 10h4M6 5h4M11 10h4" />
+      </symbol>
+      <symbol id="trash" viewBox="0 0 16 16">
+        <path d="M2 4h12M6 4V2h4v2M3.5 4l.7 10h7.6l.7-10M6.5 7v4M9.500 7v4" />
+      </symbol>
+      <symbol id="publish" viewBox="0 0 16 16">
+        <path d="M8 2v8M5 7l3 3 3-3M3 8c-3 3 0 6 2 6h6c2 0 5-3 2-6" />
+      </symbol>
+      <symbol id="eye" viewBox="0 0 16 16">
+        <path
+          d="M1.2 8c3.4-6.4 10.2-6.4 13.6 0-3.4 6.4-10.2 6.4-13.6 0Z"
+          stroke-width="1.05"
+        />
+        <circle cx="8" cy="8" r="2.1" stroke-width="1.05" />
+      </symbol>
+      <symbol id="eye-off" viewBox="0 0 16 16">
+        <path d="M1 8c4-7 10-7 14 0-4 7-10 7-14 0ZM2 2l12 12" />
+        <circle cx="8" cy="8" r="2.4" />
+      </symbol>
+      <symbol id="edit" viewBox="0 0 16 16">
+        <path
+          d="M7 2H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9"
+          stroke-width="1.05"
+        />
+        <path d="m6 10 .5-2.500 6-6 2 2-6 6Z" stroke-width="1.05" />
+      </symbol>
+      <symbol id="more" viewBox="0 0 16 16">
+        <path d="M8 3h0M8 8h0M8 13h0" stroke-width="2.200" />
+      </symbol>
+      <symbol id="picture" viewBox="0 0 20 20">
+        <rect x="2" y="2" width="16" height="16" rx="3" />
+        <path d="m4 15 4-5 3 3 2-2 3 4" />
+      </symbol>
+      <symbol id="bag" viewBox="0 0 24 24">
+        <path d="M5 9h14l-1.500 12h-11Z" fill="currentColor" opacity=".45" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" fill="currentColor" opacity=".45" />
+        <path d="m7 12 4 4 7-8" />
+      </symbol>
+      <symbol id="hidden" viewBox="0 0 24 24">
+        <path
+          d="M9.500 5C15 3.500 20.500 7 23 12l-3 4Z"
+          fill="currentColor"
+          stroke="none"
+          opacity=".45"
+        />
+        <path
+          d="M6 7C4 8.500 2.500 10 2 12c2 4.500 6 7.500 10 7.500 2 0 4-.500 5.500-1.500ZM9.500 11.500c0 2.500 2 4 4.500 3.500Z"
+          fill="currentColor"
+          fill-rule="evenodd"
+          stroke="none"
+        />
+        <path d="m3 3 18.500 18.500" stroke-width="2" />
+      </symbol>
+      <symbol id="box" viewBox="0 0 24 24">
+        <path
+          d="M12 1.500 21.500 6.500V18L12 22.500 2.500 18V6.500Z"
+          fill="currentColor"
+          stroke="none"
+          opacity=".45"
+        />
+        <path d="m5 6.500 7-3.500 7 3.500-7 3.500Z" fill="#fff" stroke="none" />
+        <path
+          d="m8.500 8.200 7-3.500M5.500 11.800 8.500 13"
+          stroke-width="1.800"
+        />
+      </symbol>
+    </svg>
+
+    <!-- vendor frame: start -->
+    <header class="vf-header">
+      <div class="vf-top">
+        <ul
+          class="vf-links"
+          aria-label="روابط الموقع"
+          data-en-label="Site links"
         >
-          معاينة تأكيد الحظر
-        </button>
-      </header>
-      <table role="table" aria-labelledby="caption">
-        <caption id="caption" hidden data-text="title">
-          العملاء
-        </caption>
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col" data-text="customer">العميل</th>
-            <th role="columnheader" scope="col" data-text="orders">الطلبات</th>
-            <th role="columnheader" scope="col" data-text="status">الحالة</th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup"></tbody>
-      </table>
-    </main>
+          <li data-en="Mall">مول</li>
+          <li data-en="Our membership">عضويتنا</li>
+          <li data-en="About us">من نحن</li>
+          <li data-en="Contact us">اتصل بنا</li>
+          <li data-en="Discount codes">اكواد خصم</li>
+        </ul>
+        <p
+          class="vf-reason"
+          id="vf-reason"
+          data-en="Preview with fictional data: navigation, search, cart, notifications and account are unavailable."
+        >
+          معاينة ببيانات تجريبية: التنقل والبحث والسلة والإشعارات والحساب غير متاحة.
+        </p>
+        <a class="vf-lang" dir="ltr" hreflang="en" href="?lang=en" aria-label="EN، English">
+          <span class="vf-flag"></span><span>EN</span
+          ><svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            width="16"
+            height="16"
+          >
+            <path d="m2.5 6.5 7.5 7 7.5-7" />
+          </svg>
+        </a>
+      </div>
+      <div class="vf-bar">
+        <div
+          class="vf-logo"
+          role="img"
+          aria-label="مكان شعار المتجر"
+          data-en-label="Store logo placeholder"
+        ></div>
+        <div class="vf-search">
+          <button
+            class="vf-category"
+            type="button"
+            disabled
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              width="16"
+              height="16"
+            >
+              <path d="m2.5 6.5 7.5 7 7.5-7" /></svg
+            ><span data-en="All categories">جميع الفئات</span>
+          </button>
+          <svg
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            width="20"
+            height="20"
+          >
+            <circle cx="9.5" cy="9.5" r="8" />
+            <path d="m15.500 15.500 3 3" />
+          </svg>
+          <input
+            type="search"
+            disabled
+            aria-label="البحث في المتجر"
+            data-en-label="Search the store"
+            aria-describedby="vf-reason"
+            placeholder="ابحث عن منتج أو علامة تجارية هنا"
+            data-en-placeholder="Search for a product or brand"
+          />
+        </div>
+        <div class="vf-actions">
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="السلة، 0"
+            data-en-label="Cart, 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              overflow="visible"
+              width="20"
+              height="20"
+            >
+              <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900"
+              />
+              <path
+                d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z"
+              />
+              <path
+                d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z"
+              />
+              <circle cx="6.4" cy="18.600" r="1.600" />
+              <circle cx="14.100" cy="18.600" r="1.600" /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="الإشعارات، 0"
+            data-en-label="Notifications, 0"
+            aria-describedby="vf-reason"
+          >
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              width="20"
+              height="20"
+            >
+              <path
+                d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z"
+              />
+              <path
+                d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z"
+              /></svg
+            ><span class="vf-badge">0</span>
+          </button>
+          <button
+            class="vf-action"
+            type="button"
+            disabled
+            aria-label="الحساب"
+            data-en-label="Account"
+            aria-describedby="vf-reason"
+          >
+            <span class="vf-avatar"></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <!-- vendor frame: end -->
+    <div class="vf-body">
+      <!-- vendor frame: start -->
+      <nav class="vf-side" aria-labelledby="vf-side-title">
+        <svg
+          class="vf-sprite"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <symbol id="vf-home" viewBox="0 0 20 20">
+            <path
+              d="M1.6 8.5c0-1 .4-1.8 1.2-2.4L8.4 2c1-.7 2.2-.7 3.2 0l5.6 4.1c.8.6 1.2 1.4 1.2 2.4l-.9 6.6c-.3 2.3-1.7 3.4-3.7 3.4H6.2c-2 0-3.4-1.1-3.7-3.4Z"
+            />
+            <path d="M8.400 14.500h3.200" />
+          </symbol>
+          <symbol id="vf-home-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 8.500c0-1.200.5-2.100 1.4-2.800L8 1.500c1.200-.9 2.800-.9 4 0l5.600 4.200c.9.7 1.400 1.600 1.4 2.800l-.9 6.700c-.4 2.500-2 3.800-4.3 3.800H6.200c-2.300 0-3.900-1.300-4.3-3.8ZM8.500 14h3a1 1 0 0 1 0 2h-3a1 1 0 0 1 0-2Z"
+            />
+          </symbol>
+          <symbol id="vf-box" viewBox="0 0 20 20">
+            <path d="M10 1.5 17.5 4.8v10.4L10 18.7 2.5 15.2V4.8Z" />
+            <path
+              d="M2.5 6 10 9.5 17.5 5.8M10 9.5v9.2M13.7 3.1 6.2 6.9M5 10.7h1.7"
+            />
+          </symbol>
+          <symbol id="vf-box-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 1 18 4.5v11L10 19.2 2 15.5v-11ZM3.8 5.5 9.2 3c.6-.2 1.2 0 1.8.3L6 5.9ZM8.8 7.5l5.7-2.8 1.7.8-5.8 2.9ZM4.8 10h2.2v1.1H4.8Z"
+            />
+          </symbol>
+          <symbol id="vf-bag" viewBox="0 0 20 20">
+            <path
+              d="M2.500 6.500h15l-1.100 10c-.2 1.300-.9 2-2.2 2H5.800c-1.3 0-2-.7-2.2-2Z"
+            />
+            <path d="M6 6.500c0-2.9 1.7-4.9 4-4.900s4 2 4 4.9" />
+          </symbol>
+          <symbol id="vf-bag-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M2 6h16l-1.100 10.7c-.2 1.5-1.1 2.3-2.6 2.3H5.7c-1.500 0-2.4-.8-2.6-2.3Z"
+            />
+            <path d="M6.200 6.500c0-2.9 1.6-4.9 3.8-4.900s3.8 2 3.8 4.9" />
+          </symbol>
+          <symbol id="vf-users" viewBox="0 0 20 20">
+            <circle cx="7.5" cy="6.2" r="3.4" />
+            <ellipse cx="7.500" cy="15" rx="6.400" ry="2.900" />
+            <path
+              d="M13 3.400a3 3 0 0 1 0 5.700M15.800 12.300c1.4.5 2.300 1.3 2.3 2.400 0 .9-.7 1.600-1.9 2.100"
+            />
+          </symbol>
+          <symbol id="vf-invest" viewBox="0 0 20 20">
+            <path
+              d="M8.500 1.600C14.500 1.900 18.600 5.800 18.600 10.500c0 4.6-3.6 8.100-8.100 8.100-1.3 0-2-.7-2-2Z"
+            />
+            <path
+              d="M2 10.500h16.500M8.500 6C4.700 6.400 2 8.900 2 11.800c0 2.8 2.7 4.800 6.5 4.900"
+            />
+          </symbol>
+          <symbol id="vf-invest-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M9 1.1C14.7 1.4 19 5.2 19 10.1H9ZM9 11.6h8C16.5 15.9 13.2 18.8 9 18.9ZM8 6.2v3.9H3C3.6 8 5.5 6.4 8 6.2ZM1.3 11.6H8V17C4.5 16.8 1.6 14.6 1.3 11.6Z"
+            />
+          </symbol>
+          <symbol id="vf-factory" viewBox="0 0 20 20">
+            <path
+              d="M1.8 17.5h15.7M4 17.5 5.2 6.5h4.9l1 11M10.6 10.5h2.6L15.8 17M9.6 3.6c.8-1.3 1.8-1.6 2.6-.9s1 1.3 1.8 1 1.4-1.2 2.5-1.3 1.9.4 2 1.1"
+            />
+          </symbol>
+          <symbol id="vf-shapes" viewBox="0 0 20 20">
+            <path
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-shapes-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z"
+            />
+          </symbol>
+          <symbol id="vf-wallet" viewBox="0 0 20 20">
+            <path
+              d="M1.600 7.800C1.600 5 3.100 3.500 5.800 3.500H9M1.600 7.500V15c0 2.2 1.500 3.500 3.8 3.500h9.200c2.3 0 3.9-1.3 3.9-3.5V9.700c0-1.9-1.3-3.200-3.1-3.200H5.500M9 3.800c1.4-1.7 2.9-2.4 4.4-2 1.700.4 2.6 2 2.600 4.700M7.500 3.500v3"
+            />
+            <circle cx="14.5" cy="11.8" r="1.1" />
+          </symbol>
+          <symbol id="vf-wallet-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 6h14.7c2.100 0 3.3 1.3 3.300 3.300V16c0 1.9-1.3 3-3.3 3H4.300C2.3 19 1 17.900 1 16ZM13.0 12.5a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0Z"
+            />
+            <path d="M1.600 5.500c.4-1.300 1.5-2 3-2h2.6" />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M7 5c.8-2.500 2.800-4 5-4s3.800 1.500 4.5 4Z"
+            />
+          </symbol>
+          <symbol id="vf-buy" viewBox="0 0 20 20">
+            <path
+              d="M2 6.500h16M2.6 6.500 3.900 16.500c.2 1.3 1 2 2.3 2h4.800M3.3 14.5h8.200M17.700 6.500v2.3M6 6.500c0-3 1.700-5 4-5s4 2 4 5M15.700 11.500v6.500m-2.3-2.2 2.3 2.3 2.3-2.3"
+            />
+          </symbol>
+          <symbol id="vf-gear" viewBox="0 0 20 20">
+            <path
+              d="M7.5 3.5C8.5 2.5 9 1.7 10 1.7s1.5.8 2.5 1.8h2.9c.7 0 1.1.4 1.1 1.1v2.9c1.2 1 2 1.7 2 2.5s-.8 1.5-2 2.5v2.9c0 .7-.4 1.1-1.1 1.1h-2.9c-1 1-1.5 1.8-2.5 1.8s-1.5-.8-2.5-1.8H4.6c-.7 0-1.1-.4-1.1-1.1v-2.9c-1.2-1-2-1.7-2-2.5s.8-1.5 2-2.5V4.6c0-.7.4-1.1 1.1-1.1Z"
+            />
+            <circle cx="10" cy="10" r="2.8" />
+          </symbol>
+          <symbol id="vf-store" viewBox="0 0 20 20">
+            <path
+              d="M2.6 9.5 2.3 5c0-1 .7-1.7 1.8-1.7h11.8c1.1 0 1.9.7 1.8 1.7l-.3 4.5M2.4 6.5c-.9 1.2-1 2.5-.4 3.3.4.5 1 .7 1.8.7h12.4c.8 0 1.4-.2 1.8-.7.6-.8.5-2.1-.4-3.3M6.3 10.5c.2-.9.7-1.6 1.4-1.9M12.3 8.6c.7.3 1.2 1 1.4 1.9M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-store-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M1.5 9.7 1.9 4.4C2 3.3 2.9 2.75 4 2.75h12c1.1 0 2 .55 2.1 1.65l.4 5.3c.1 1.8-2.6 1.8-3.5.4-1 1.4-2.6 1.4-3.5.1-.6.6-2.4.6-3 0-.9 1.3-2.5 1.3-3.5-.1-.9 1.4-3.6 1.4-3.5-.4Z"
+            />
+            <path
+              d="M2.6 10.5v6c0 1.3.8 2 2 2h10.8c1.2 0 2-.7 2-2v-6M7.6 14.8c1.4 1 3.4 1 4.8 0"
+            />
+          </symbol>
+          <symbol id="vf-card" viewBox="0 0 20 20">
+            <rect x="1.600" y="4.500" width="16.800" height="13" rx="3.500" />
+            <path d="M1.6 8.500h16.8M8.3 14.500h1.6M12.2 14.500h2.800" />
+          </symbol>
+          <symbol id="vf-card-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M1 7.6V7c0-2 1.4-3.2 3.2-3.2h11.6C17.6 3.8 19 5 19 7v.6ZM1 9h18v6c0 1.8-1.4 3-3.2 3H4.2C2.4 18 1 16.8 1 15ZM8.3 14h2v1h-2ZM12 14h3.5v1H12Z"
+            />
+          </symbol>
+          <symbol id="vf-truck" viewBox="0 0 20 20">
+            <path
+              d="M2 4.5h9.8M12.5 4.6V15.5M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5M18.5 12v2c0 .9-.7 1.5-1.6 1.5H16M12.5 13.5h2.6M2 6.6h3.4M2 9.5h2.7M1.6 11.4V14c0 .9.7 1.5 1.6 1.5h.7M7.8 15.5H12"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-truck-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M2 4h10.4c.5.2.7.7.7 1.3V16H1v-4.5h4.2L9 6.5 7.6 4.7ZM4.6 15.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0Z"
+            />
+            <path
+              d="M2 4.5h9.8M2 6.6h3.4M2 9.5h2.7M12.5 6.5h1.7c2.3.3 4.3 3 4.3 5.5v2c0 .9-.7 1.5-1.6 1.5H16M13 13.5h2"
+            />
+            <circle cx="5.9" cy="15.4" r="1.9" />
+            <circle cx="14" cy="15.4" r="1.9" />
+          </symbol>
+          <symbol id="vf-bell" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-bell-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M10 2.5c3.6 0 6 2.6 6.2 6l.3 2.3c.1.7 1 1.4 1 2.6 0 1.6-1 2.6-2.5 2.9-1.5.3-3.2.4-5 .4s-3.5-.1-5-.4c-1.5-.3-2.5-1.3-2.5-2.9 0-1.2.9-1.9 1-2.6l.3-2.3C4 5.1 6.4 2.5 10 2.5Z"
+            />
+            <path d="M7.2 16.6c.3 1.5 1.4 2.6 2.8 2.6s2.5-1.1 2.8-2.6" />
+          </symbol>
+          <symbol id="vf-shield" viewBox="0 0 20 20">
+            <path
+              d="M10 2.7c1.1 0 4.3 1.3 6.1 2.3.9.5 1.4 1.3 1.4 2.5v3.9c0 4.2-4 7.1-7.5 8.2-3.5-1.1-7.5-4-7.5-8.2V7.5c0-1.2.5-2 1.4-2.5C5.7 4 8.9 2.7 10 2.7Z"
+            />
+            <path d="M7.5 11.5 8.8 12.8 13.5 8.6" />
+          </symbol>
+          <symbol id="vf-shield-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2.2c1.2 0 4.4 1.3 6.3 2.3 1.1.6 1.7 1.6 1.7 2.9v4c0 4.3-4.3 7.2-8 8.3-3.7-1.1-8-4-8-8.3v-4c0-1.3.6-2.3 1.7-2.9C5.6 3.5 8.8 2.2 10 2.2ZM13.2 7.7 9 11.9 7.5 10.6 6.5 11.7 9 14l5.3-5Z"
+            />
+          </symbol>
+          <symbol id="vf-palette" viewBox="0 0 20 20">
+            <path
+              d="M10 2.5c5 0 8.5 3.5 8.5 8 0 2.1-1.1 3.4-3 3.4h-2.3c-1.1 0-1.7.6-1.7 1.8v2c0 1.2-.6 1.8-1.7 1.8C5.2 19.5 1.6 15.8 1.6 11 1.6 6.3 5.2 2.5 10 2.5Z"
+            />
+            <circle cx="8" cy="8" r="1.2" />
+            <circle cx="13.8" cy="9" r="1.2" />
+            <circle cx="5.6" cy="13.4" r="0.3" />
+          </symbol>
+          <symbol id="vf-palette-on" viewBox="0 0 20 20">
+            <path
+              fill="currentColor"
+              fill-rule="evenodd"
+              stroke="none"
+              d="M10 2c5.2 0 9 3.6 9 8.7 0 2.3-1.5 3.6-3.6 3.6h-1.9c-.9 0-1.5.5-1.5 1.4v1.8c0 1.5-.8 2.3-2.2 2.3C4.9 19.8 1 16 1 11 1 5.9 5 2 10 2ZM6.4 8.2a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM12.2 9.1a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0 -3.0 0ZM5.0 13.5a0.6 0.6 0 1 0 1.2 0a0.6 0.6 0 1 0 -1.2 0Z"
+            />
+          </symbol>
+        </svg>
+        <p class="vf-title" id="vf-side-title" data-en="Dashboard">
+          لوحة التحكم
+        </p>
+        <div class="vf-menu">
+          <ul>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-home" />
+                <use class="vf-on" href="#vf-home-on" /></svg
+              ><span data-en="Home">الرئيسية</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span data-en="Orders">الطلبات</span
+              ><span class="vf-count">8</span>
+            </li>
+            <li aria-current="page">
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-bag" />
+                <use class="vf-on" href="#vf-bag-on" /></svg
+              ><span data-en="Products">المنتجات</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span data-en="Suppliers">الموردين</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-invest" />
+                <use class="vf-on" href="#vf-invest-on" /></svg
+              ><span data-en="Investment">الاستثمار</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-factory" /></svg
+              ><span data-en="Factories">المصانع</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-box" />
+                <use class="vf-on" href="#vf-box-on" /></svg
+              ><span data-en="Digital products">المنتجات الرقمية</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-shapes" />
+                <use class="vf-on" href="#vf-shapes-on" /></svg
+              ><span data-en="Categories and attributes">الفئات والسمات</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-users" /></svg
+              ><span data-en="Customers">العملاء</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use class="vf-off" href="#vf-wallet" />
+                <use class="vf-on" href="#vf-wallet-on" /></svg
+              ><span data-en="Wallet">المحفظة</span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-buy" /></svg
+              ><span data-en="Buy from other stores">شراء من متاجر اخرى </span>
+            </li>
+            <li>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.25"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <use href="#vf-gear" /></svg
+              ><span data-en="Store settings">إعدادات المتجر</span>
+            </li>
+          </ul>
+          <p class="vf-logout">
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3"
+              /></svg
+            ><span data-en="Sign out">تسجيل الخروج</span>
+          </p>
+        </div>
+      </nav>
+      <!-- vendor frame: end -->
+      <main class="vf-content">
+        <header>
+          <div>
+            <h1 data-en="Products">المنتجات</h1>
+            <p data-en="Manage your store products with ease">
+              إدارة منتجات متجرك بسهولة
+            </p>
+          </div>
+          <button
+            type="button"
+            class="add"
+            disabled
+            aria-describedby="add-reason"
+          >
+            <svg width="16" height="16" aria-hidden="true">
+              <use href="#plus" />
+            </svg>
+            <span data-en="Add product">إضافة منتج</span>
+          </button>
+          <p
+            class="vf-note"
+            id="add-reason"
+            data-en="Adding products is unavailable in this preview."
+          >
+            إضافة المنتجات غير متاحة في هذه المعاينة.
+          </p>
+        </header>
+
+        <ul class="figures">
+          <li class="card">
+            <svg class="corner" width="52" height="40" aria-hidden="true">
+              <use href="#box" x="-4" y="-16" width="56" height="56" />
+            </svg>
+            <div class="badge" style="background: #fdf8f9; color: #ce4768">
+              <svg width="24" height="24" aria-hidden="true">
+                <use href="#box" />
+              </svg>
+            </div>
+            <div>
+              <span data-en="Out of stock">نفد المخزون</span><strong>16</strong>
+            </div>
+          </li>
+          <li class="card">
+            <svg class="corner" width="52" height="40" aria-hidden="true">
+              <use href="#hidden" x="-4" y="-16" width="56" height="56" />
+            </svg>
+            <div class="badge" style="background: #fefce8; color: #ca9a04">
+              <svg width="24" height="24" aria-hidden="true">
+                <use href="#hidden" />
+              </svg>
+            </div>
+            <div>
+              <span data-en="Unpublished">غير منشور</span><strong>32</strong>
+            </div>
+          </li>
+          <li class="card">
+            <svg class="corner" width="52" height="40" aria-hidden="true">
+              <use href="#check" x="-4" y="-16" width="56" height="56" />
+            </svg>
+            <div class="badge" style="background: #f3fef6; color: #17a34a">
+              <svg width="24" height="24" aria-hidden="true">
+                <use href="#check" />
+              </svg>
+            </div>
+            <div><span data-en="Published">منشور</span><strong>40</strong></div>
+          </li>
+          <li class="card">
+            <svg class="corner" width="52" height="40" aria-hidden="true">
+              <use href="#bag" x="-4" y="-16" width="56" height="56" />
+            </svg>
+            <div class="badge" style="background: #f8f6fa; color: #7444a4">
+              <svg width="24" height="24" aria-hidden="true">
+                <use href="#bag" />
+              </svg>
+            </div>
+            <div>
+              <span data-en="Total products">إجمالي المنتجات</span
+              ><strong>124</strong>
+            </div>
+          </li>
+        </ul>
+
+        <div class="filters card">
+          <div class="search">
+            <svg width="18" height="18" aria-hidden="true">
+              <use href="#search" />
+            </svg>
+            <input
+              type="text"
+              disabled
+              aria-label="ابحث باسم المنتج"
+              data-en-label="Search by product name"
+              placeholder="ابحث باسم المنتج"
+              data-en-placeholder="Search by product name"
+              aria-describedby="filters-reason"
+            />
+          </div>
+          <button type="button" disabled aria-describedby="filters-reason">
+            <span data-en="Category:">الفئة:</span><b data-en="All">الكل</b>
+            <svg width="10" height="10" aria-hidden="true">
+              <use href="#down" />
+            </svg>
+          </button>
+          <button type="button" disabled aria-describedby="filters-reason">
+            <span data-en="Status:">الحالة:</span><b data-en="All">الكل</b>
+            <svg width="10" height="10" aria-hidden="true">
+              <use href="#down" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="advanced"
+            disabled
+            aria-describedby="filters-reason"
+          >
+            <svg width="16" height="16" aria-hidden="true">
+              <use href="#sliders" />
+            </svg>
+            <span data-en="Advanced filter">تصفية متقدمة</span>
+          </button>
+          <p
+            class="vf-note"
+            id="filters-reason"
+            data-en="Search and filters are unavailable in this preview."
+          >
+            البحث والتصفية غير متاحين في هذه المعاينة.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="bulk">
+            <label>
+              <input type="checkbox" disabled aria-describedby="table-reason" />
+              <span data-en="Select all">اختر الكل</span>
+            </label>
+            <p
+              class="vf-note"
+              id="table-reason"
+              data-en="Product actions are unavailable here, except More in the first row."
+            >
+              إجراءات المنتجات غير متاحة هنا، عدا زر المزيد في الصف الأول.
+            </p>
+            <span data-en="0 selected">0 محدد</span>
+            <button
+              type="button"
+              disabled
+              style="min-inline-size: 75px"
+              aria-describedby="table-reason"
+            >
+              <svg width="16" height="16" aria-hidden="true">
+                <use href="#trash" />
+              </svg>
+              <span data-en="Delete">حذف</span>
+            </button>
+            <button
+              type="button"
+              disabled
+              style="min-inline-size: 67px"
+              aria-describedby="table-reason"
+            >
+              <svg width="16" height="16" aria-hidden="true">
+                <use href="#publish" />
+              </svg>
+              <span data-en="Publish">نشر</span>
+            </button>
+            <button type="button" disabled aria-describedby="table-reason">
+              <svg width="14" height="14" aria-hidden="true">
+                <use href="#eye-off" />
+              </svg>
+              <span data-en="Hide">إخفاء</span>
+            </button>
+          </div>
+          <table role="table" aria-labelledby="caption">
+            <caption id="caption" hidden data-en="Products">
+              المنتجات
+            </caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader" scope="col" data-en="Product">
+                  المنتج
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  class="col-price"
+                  data-en="Price"
+                >
+                  السعر
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  class="col-category"
+                  data-en="Category"
+                >
+                  الفئة
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  class="col-stock"
+                  data-en="Stock"
+                >
+                  المخزون
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  class="col-status"
+                  data-en="Status"
+                >
+                  الحالة
+                </th>
+                <th
+                  role="columnheader"
+                  scope="col"
+                  class="col-actions"
+                  data-en="Actions"
+                >
+                  الإجراءات
+                </th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup"></tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <p data-en="Showing 1 to 10 of 20 results">
+            عرض 1 إلى 10 من 20 نتيجة
+          </p>
+          <nav aria-label="الصفحات" data-en-label="Pages">
+            <ol>
+              <li>
+                <button
+                  type="button"
+                  class="step"
+                  disabled
+                  aria-describedby="pager-reason"
+                >
+                  <svg class="flip" width="10" height="10" aria-hidden="true">
+                    <use href="#side" />
+                  </svg>
+                  <span data-en="Previous">السابق</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" disabled aria-describedby="pager-reason">
+                  200
+                </button>
+              </li>
+              <li><span class="gap">....</span></li>
+              <li>
+                <button type="button" disabled aria-describedby="pager-reason">
+                  7
+                </button>
+              </li>
+              <li><span aria-current="page">6</span></li>
+              <li>
+                <button type="button" disabled aria-describedby="pager-reason">
+                  5
+                </button>
+              </li>
+              <li><span class="gap">....</span></li>
+              <li>
+                <button type="button" disabled aria-describedby="pager-reason">
+                  1
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="step"
+                  disabled
+                  aria-describedby="pager-reason"
+                >
+                  <span data-en="Next">التالي</span>
+                  <svg
+                    class="flip"
+                    width="10"
+                    height="10"
+                    aria-hidden="true"
+                    style="rotate: 180deg"
+                  >
+                    <use href="#side" />
+                  </svg>
+                </button>
+              </li>
+            </ol>
+          </nav>
+          <div class="per-page">
+            <span data-en="Show">عرض</span>
+            <button
+              type="button"
+              disabled
+              aria-label="عرض 10"
+              data-en-label="Show 10"
+              aria-describedby="pager-reason"
+            >
+              10
+              <svg width="10" height="10" aria-hidden="true">
+                <use href="#down" />
+              </svg>
+            </button>
+          </div>
+          <p
+            class="vf-note"
+            id="pager-reason"
+            data-en="Paging is unavailable in this preview."
+          >
+            التنقل بين الصفحات غير متاح في هذه المعاينة.
+          </p>
+        </div>
+      </main>
+    </div>
 
     <dialog
       id="confirm"
@@ -237,103 +2416,212 @@
       aria-describedby="impact unavailable"
     >
       <div class="icon" aria-hidden="true">
-        <!-- Generic glyph drawn for this fixture; not taken from any design file or icon set. -->
-        <svg
-          width="64"
-          height="64"
-          viewBox="0 0 64 64"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="4"
-          stroke-linecap="round"
-        >
-          <circle cx="28" cy="20" r="11" />
-          <path d="M8 54c2-12 10-18 20-18s18 6 20 18" />
-          <path d="M43 30h15" />
+        <!-- Drawn for this fixture; not taken from any design file or icon set. -->
+        <svg width="112" height="112" viewBox="0 0 112 112">
+          <g fill="#f69d97">
+            <circle cx="53" cy="41" r="14" />
+            <path
+              d="M28 72c6-8 15-13 25-13 9 0 17 4 22 10v11q-3 4-7 4H40c-5-3-9-7-12-12Z"
+            />
+          </g>
+          <rect x="58" y="66" width="30" height="14" rx="7" fill="#ffefef" />
+          <rect
+            x="61"
+            y="70"
+            width="23"
+            height="6"
+            rx="3"
+            fill="currentColor"
+          />
         </svg>
       </div>
-      <h2 id="question" data-text="question">متأكد من حظر هذا العميل؟</h2>
-      <p id="impact" data-text="impact">
+      <h2 id="question" data-en="Block this customer?">
+        متأكد من حظر هذا العميل ؟
+      </h2>
+      <p
+        id="impact"
+        data-en="This customer will no longer be able to place new orders after being blocked."
+      >
         لن يتمكن هذا العميل من إجراء طلبات جديدة بعد الحظر
       </p>
-      <div class="actions">
+      <div class="choices">
         <button
           type="button"
           disabled
           aria-describedby="unavailable"
-          data-text="block"
+          data-en="Block customer"
         >
           حظر العميل
         </button>
-        <p id="unavailable" data-text="unavailable">
-          حظر العملاء غير متاح في هذه المعاينة.
-        </p>
-        <button type="button" id="cancel" autofocus data-text="cancel">
+        <button type="button" id="cancel" autofocus data-en="Cancel">
           إلغاء
         </button>
       </div>
+      <p
+        class="vf-dialog-note"
+        id="unavailable"
+        data-en="Customer blocking is unavailable in this preview."
+      >
+        حظر العملاء غير متاح في هذه المعاينة.
+      </p>
     </dialog>
 
     <script>
       "use strict";
 
       // Every value here is fictional. Nothing is loaded, stored or sent.
-      const english = {
-        documentTitle: "Block confirmation preview (fictional data)",
-        title: "Customers",
-        subtitle: "Fictional records for private review",
-        open: "Preview block confirmation",
-        customer: "Customer",
-        orders: "Orders",
-        status: "Status",
-        question: "Block this customer?",
-        impact:
-          "This customer will no longer be able to place new orders after being blocked.",
-        block: "Block customer",
-        unavailable: "Customer blocking is unavailable in this preview.",
-        cancel: "Cancel",
-      };
       const isEnglish =
         new URLSearchParams(location.search).get("lang") === "en";
+      const say = (arabic, english) => (isEnglish ? english : arabic);
+      const states = {
+        draft: ["", say("غير منشور", "Unpublished")],
+        out: ["out", say("نفد المخزون", "Out of stock")],
+        live: ["live", say("منشور", "Published")],
+      };
+      const products = [
+        [
+          say(
+            "لوحة مفاتيح ميكانيكية للألعاب HyperX",
+            "HyperX mechanical gaming keyboard",
+          ),
+          "987654",
+          220,
+          say("أجهزة الكمبيوتر", "Computers"),
+          "15",
+          "draft",
+          true,
+        ],
+        [
+          say(
+            "وحدة معالجة الرسومات NVIDIA GeForce RTX 3080",
+            "NVIDIA GeForce RTX 3080 graphics card",
+          ),
+          "246802",
+          300,
+          say("الالكترونيات", "Electronics"),
+          "18",
+          "out",
+          true,
+        ],
+        [
+          say(
+            "شاشة منحنية للألعاب Samsung Odyssey G9",
+            "Samsung Odyssey G9 curved gaming screen",
+          ),
+          "135791",
+          190,
+          say("أجهزة منزلية", "Home appliances"),
+          "27",
+          "live",
+          false,
+        ],
+        [
+          say(
+            "ذاكرة الوصول العشوائي Corsair Vengeance DDR4 32GB",
+            "Corsair Vengeance DDR4 32GB memory",
+          ),
+          "112233",
+          170,
+          say("ملابس رجالية", "Men's clothing"),
+          "03",
+          "live",
+          true,
+        ],
+        [
+          say(
+            "سماعة رأس للألعاب SteelSeries Arctis 7",
+            "SteelSeries Arctis 7 gaming headset",
+          ),
+          "654321",
+          300,
+          say("ملابس حريمي", "Women's clothing"),
+          "18",
+          "out",
+          false,
+        ],
+        [
+          say(
+            "محرك أقراص الحالة الصلبة Samsung 970 EVO Plus 1TB",
+            "Samsung 970 EVO Plus 1TB solid state drive",
+          ),
+          "445566",
+          250,
+          say("ألعاب الفيديو", "Video games"),
+          "22",
+          "draft",
+          false,
+        ],
+        [
+          say("معالج Intel Core i9-10900K", "Intel Core i9-10900K processor"),
+          "778899",
+          170,
+          say("مستلزمات الحيوانات الأليفة", "Pet supplies"),
+          "03",
+          "live",
+          true,
+        ],
+      ];
+
+      const icon = (name, size = 16) =>
+        `<svg width="${size}" height="${size}" aria-hidden="true"><use href="#${name}" /></svg>`;
+      const off = (label) =>
+        `type="button" disabled aria-label="${label}" aria-describedby="table-reason"`;
+      const cell = (label, content, className = "") =>
+        `<td role="cell" class="${className}" data-label="${label}">${content}</td>`;
+
+      document.querySelector("tbody").innerHTML = products
+        .map(
+          ([name, sku, price, category, stock, state, on], index) =>
+            `<tr role="row">
+              <th role="rowheader" scope="row"><div class="product">
+                <input type="checkbox" disabled aria-label="${say("اختيار", "Select")} ${name}" aria-describedby="table-reason" />
+                <span class="image">${icon("picture", 20)}</span>
+                <span class="name"><span>${name}</span><span dir="ltr">SKU: sw-${sku}</span></span>
+              </div></th>
+              ${cell(say("السعر", "Price"), say(`${price} ر.س`, `${price} SAR`), "price")}
+              ${cell(say("الفئة", "Category"), category)}
+              ${cell(say("المخزون", "Stock"), stock)}
+              ${cell(say("الحالة", "Status"), `<span class="status ${states[state][0]}">${states[state][1]}</span>`)}
+              <td role="cell"><div class="actions-cell">
+                <button class="switch" role="switch" aria-checked="${on}" ${off(`${say("نشر", "Publish")} ${name}`)}></button>
+                <button class="icon-button" ${off(`${say("تعديل", "Edit")} ${name}`)}>${icon("edit", 20)}</button>
+                <button class="icon-button" ${off(`${say("عرض", "View")} ${name}`)}>${icon("eye", 20)}</button>
+                ${
+                  index
+                    ? `<button class="icon-button" ${off(`${say("المزيد", "More")} ${name}`)}>${icon("more")}</button>`
+                    : `<button type="button" id="open" aria-haspopup="dialog" aria-controls="confirm" aria-label="${say("معاينة تأكيد الحظر", "Preview block confirmation")}"><span>${icon("more")}</span></button>`
+                }
+              </div></td>
+            </tr>`,
+        )
+        .join("");
 
       if (isEnglish) {
         document.documentElement.lang = "en";
         document.documentElement.dir = "ltr";
-        document.title = english.documentTitle;
-        for (const node of document.querySelectorAll("[data-text]"))
-          node.textContent = english[node.dataset.text];
-      }
-
-      const body = document.querySelector("tbody");
-      for (let number = 1; number <= 5; number += 1) {
-        const row = body.insertRow();
-        row.setAttribute("role", "row");
-
-        const name = document.createElement("th");
-        name.scope = "row";
-        name.setAttribute("role", "rowheader");
-        name.textContent = isEnglish
-          ? `Demo customer ${number}`
-          : `عميل تجريبي ${number}`;
-        row.append(name);
-
-        const orders = row.insertCell();
-        orders.setAttribute("role", "cell");
-        orders.dataset.orders = "";
-        orders.dataset.label = isEnglish ? english.orders : "الطلبات";
-        orders.textContent = String(number + 2);
-
-        const state = row.insertCell();
-        state.setAttribute("role", "cell");
-        const badge = document.createElement("span");
-        badge.className = "status";
-        badge.textContent = isEnglish ? "Active" : "نشط";
-        state.append(badge);
+        document.title = "Block confirmation preview (fictional data)";
+        const link = document.querySelector("a.vf-lang");
+        link.outerHTML =
+          '<a class="vf-lang" hreflang="ar" href="?lang=ar"><span class="vf-flag"></span><span lang="ar">العربية</span></a>';
+        for (const node of document.querySelectorAll("[data-en]"))
+          node.textContent = node.dataset.en;
+        for (const node of document.querySelectorAll("[data-en-label]"))
+          node.setAttribute("aria-label", node.dataset.enLabel);
+        for (const node of document.querySelectorAll("[data-en-placeholder]"))
+          node.placeholder = node.dataset.enPlaceholder;
+        // Page 1 is on the left in both languages, so English starts with it.
+        const pages = [...document.querySelectorAll(".pager li")];
+        for (const page of pages.slice(1, -1)) pages[0].after(page);
       }
 
       const dialog = document.querySelector("#confirm");
       const opener = document.querySelector("#open");
       const cancel = document.querySelector("#cancel");
+
+      // This address shows the open dialog. The dialog itself takes the focus first, so the picture has no focus ring.
+      dialog.tabIndex = -1;
+      dialog.showModal();
+      dialog.focus({ preventScroll: true });
 
       opener.addEventListener("click", () => {
         dialog.showModal();

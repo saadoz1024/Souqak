@@ -285,6 +285,11 @@
     await new Promise((done) => setTimeout(done, 50));
   };
 
+  /* A screen may lose a note that its setup writes to. That must not stop the whole page: the fault is still reported as a page error. */
+  const attempt = async (work) => {
+    try { await work(); } catch (fault) { setTimeout(() => { throw fault; }, 0); }
+  };
+
   const visit = (frame) => {
     current = frame;
     document.documentElement.dataset.demoFrame = frame;
@@ -316,7 +321,7 @@
       for (const [frame, steps] of Object.entries(area.open || {})) open[frame] = [...(open[frame] || []), ...steps];
       for (const [frame, next] of Object.entries(area.enter || {})) {
         const first = enter[frame];
-        enter[frame] = first ? async (demo) => { await first(demo); await next(demo); } : next;
+        enter[frame] = first ? async (demo) => { await attempt(() => first(demo)); await next(demo); } : next;
       }
     },
     elements,
@@ -328,12 +333,7 @@
         if (current) {
           await hydrated();
           const asked = new URLSearchParams(location.search).get("demo");
-          /* A route that no longer fits its page must not take the guide and every click down with it.
-             The error stays in the console, where walk.mjs reports it. */
-          const safely = async (work) => {
-            try { await work(); } catch (error) { console.error(`Demo setup of ${current}: ${error.message}`); }
-          };
-          if (open[current] && asked === current) await safely(() => show(open[current]));
+          if (open[current] && asked === current) await attempt(() => show(open[current]));
           /* The page's own <html lang> says which language it shows, also after it changes it in place. */
           const shown = () => {
             const own = document.documentElement.lang.slice(0, 2);
@@ -341,7 +341,7 @@
           };
           lang = shown();
           visit(current);
-          await safely(() => enter[current]?.(demo));
+          await attempt(() => enter[current]?.(demo));
           unlock();
           const { button, words } = guide();
           /* Some pages move between frames without loading a new page. */

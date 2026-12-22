@@ -1,0 +1,88 @@
+{
+  "vectors": {
+    "store-a": {"frame": "W001", "rect": [1334, 1636, 44, 44]},
+    "store-b": {"frame": "W001", "rect": [991, 1636, 44, 44]},
+    "store-c": {"frame": "W001", "rect": [648, 1636, 44, 44]},
+    "store-d": {"frame": "W001", "rect": [305, 1636, 44, 44]},
+    "shop-w022": {"frame": "W022", "rect": [466, 1442, 44, 44]},
+    "pay-1": {"frame": "W022", "rect": [415, 1108, 36, 36]},
+    "pay-2": {"frame": "W022", "rect": [334, 1108, 36, 36]},
+    "pay-3": {"frame": "W022", "rect": [252, 1108, 36, 36]},
+    "pay-4": {"frame": "W022", "rect": [171, 1108, 36, 36]},
+    "pay-5": {"frame": "W022", "rect": [89, 1108, 36, 36]},
+    "mark-w033": {"frame": "W033", "rect": [1300, 580, 96, 96]}
+  },
+  "frames": {
+    "W001": [
+      {"on": ".banner > .phones", "art": "p015@W001", "at": "center bottom", "alt": {"ar": "هواتف آيفون", "en": "iPhones"}},
+      {"on": "li.sweets > .category-picture", "art": "p022", "at": "center bottom"},
+      {"on": "li.dairy > .category-picture", "art": "p025", "at": "center bottom"},
+      {"on": "li.frozen > .category-picture", "art": "p024", "at": "center bottom"},
+      {"on": "li.produce > .category-picture", "art": "p023", "at": "center bottom"},
+      {"on": "li.electronics > .category-picture", "art": "p019", "at": "center bottom"},
+      {"on": "li.kids > .category-picture", "art": "p020", "at": "center bottom"},
+      {"on": "li.homecare > .category-picture", "art": "p021", "at": "center bottom"},
+      {"on": ".promo.phone-ad", "art": "p109", "fit": "cover", "hide": ".ph", "alt": {"ar": "إعلان هاتف سامسونج", "en": "Samsung phone advert"}},
+      {"on": ".promo:has(.chair-art)", "art": "p118", "fit": "cover", "keep": true, "hide": ".ph", "alt": {"ar": "تخفيضات الجمعة البيضاء", "en": "Black Friday sale"}},
+      {"on": "li.store .cover.ph", "art": ["p003", "p059", "p051", "p048"], "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": "li.store .logo-dot.ph", "art": ["store-a", "store-b", "store-c", "store-d"]},
+      {"on": ".shot > .ph.airpods", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": ".shot > .ph.handbag", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".shot > .ph.chair", "art": "p009", "alt": {"ar": "كرسي بذراعين", "en": "Armchair"}},
+      {"on": ".shot > .ph.sweater", "art": "p007", "alt": {"ar": "سترة", "en": "Sweatshirt"}},
+      {"on": ".shot > .ph.perfume", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".shot > .ph.earphones", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": ".perfume-banner > .ph.art.bottle", "art": "p125@W001", "at": "center bottom", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".tile > .ph.art.watches", "art": "p104", "at": "center bottom", "alt": {"ar": "ساعتان ذكيتان", "en": "Two smart watches"}},
+      {"on": ".tile > .ph.art.cable", "art": "p098", "alt": {"ar": "كابل شحن", "en": "Charging cable"}},
+      {"on": ".tile > .ph.art.handset", "art": "p117@W001", "at": "end bottom", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
+      {"on": ".tile > .ph.art.case", "art": "p116@W001", "at": "end bottom", "alt": {"ar": "أغطية هواتف", "en": "Phone cases"}},
+      {"on": ".shot > .ph.pouch", "art": "p054", "alt": {"ar": "طعام قطط", "en": "Cat food"}},
+      {"on": ".shot > .ph.hoodie", "art": "p046", "alt": {"ar": "سترة بقلنسوة", "en": "Hooded top"}},
+      {"on": ".shot > .ph.vacuum", "art": "p034", "alt": {"ar": "مكنسة روبوت", "en": "Robot vacuum"}},
+      {"on": ".shot > .ph.stick", "art": "p076", "alt": {"ar": "مزيل عرق", "en": "Deodorant"}},
+      {"on": ".offers > .ph.art.tablet", "art": "p119", "at": "end bottom", "alt": {"ar": "جهاز لوحي", "en": "Tablet"}}
+    ],
+    "W022": [
+      {"on": ".gallery .ph.main-photo", "art": "p004@W022#0", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".thumbs .thumb > .ph", "art": ["p004@W022#2", "p031", "p028", "p013", "p027", "p026"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}},
+      {"on": ".box > .ph.cover", "art": "p003@W022", "fit": "cover", "alt": {"ar": "واجهة متجر", "en": "Store front"}},
+      {"on": ".shop-body > .ph.shop-logo", "art": "shop-w022"},
+      {"on": ".shot > .ph.airpods", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": ".shot > .ph.handbag", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".shot > .ph.chair", "art": "p009", "alt": {"ar": "كرسي بذراعين", "en": "Armchair"}},
+      {"on": ".shot > .ph.sweater", "art": "p007", "alt": {"ar": "سترة", "en": "Sweatshirt"}},
+      {"on": ".shot > .ph.perfume", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".shot > .ph.earphones", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": "li.pay > .ph", "art": ["pay-1", "pay-2", "pay-3", "pay-4", "pay-5"], "alt": {"ar": "وسيلة دفع", "en": "Payment method"}}
+    ],
+    "W031": [
+      {"on": ".card-art > .art.o-food", "art": "p054", "alt": {"ar": "طعام قطط", "en": "Cat food"}},
+      {"on": ".card-art > .art.o-hoodie", "art": "p046", "alt": {"ar": "سترة بقلنسوة", "en": "Hooded top"}},
+      {"on": ".card-art > .art.o-robot", "art": "p034", "alt": {"ar": "مكنسة روبوت", "en": "Robot vacuum"}},
+      {"on": ".card-art > .art.o-perfume", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".card-art > .art.o-chair", "art": "p009", "alt": {"ar": "كرسي بذراعين", "en": "Armchair"}},
+      {"on": ".card-art > .art.o-sweater", "art": "p007", "alt": {"ar": "سترة", "en": "Sweatshirt"}},
+      {"on": ".card-art > .art.o-pods", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}}
+    ],
+    "W033": [
+      {"on": ".hero > .hero-art", "art": "p058@W033", "color": "#0a101c", "alt": {"ar": "هاتف آيفون", "en": "iPhone"}},
+      {"on": ".store-bar > .store-mark", "art": "mark-w033"},
+      {"on": ".card-art > .art.o-n1", "art": "p008", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": ".card-art > .art.o-n3", "art": "p010", "alt": {"ar": "زجاجة عطر", "en": "Perfume bottle"}},
+      {"on": ".card-art > .art.o-n4", "art": "p009", "alt": {"ar": "كرسي بذراعين", "en": "Armchair"}},
+      {"on": ".card-art > .art.o-n5", "art": "p007", "alt": {"ar": "سترة", "en": "Sweatshirt"}},
+      {"on": ".cat-art > .art.o-c1", "art": "p036", "alt": {"ar": "حاسوب محمول", "en": "Laptop"}},
+      {"on": ".cat-art > .art.o-c2", "art": "p085", "alt": {"ar": "حاسوب مكتبي", "en": "Desktop computer"}},
+      {"on": ".cat-art > .art.o-c3", "art": "p072", "alt": {"ar": "جهاز لوحي", "en": "Tablet"}},
+      {"on": ".cat-art > .art.o-c4", "art": "p056", "alt": {"ar": "هاتف", "en": "Phone"}},
+      {"on": ".cat-art > .art.o-c5", "art": "p071", "alt": {"ar": "جهاز بث", "en": "Streaming box"}},
+      {"on": ".cat-art > .art.o-c6", "art": "p081", "alt": {"ar": "غطاء هاتف", "en": "Phone case"}},
+      {"on": ".cat-art > .art.o-c7", "art": "p080", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
+      {"on": ".cat-art > .art.o-c8", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}}
+    ],
+    "W036": [
+      {"on": "li.product > .photo", "art": ["p004@W036", "p035@W036", "p002@W036", "p063@W036", "p061@W036"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "frames": {
+    "S001": [
+      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".product > .k-art", "art": "p002", "alt": {"ar": "سماعة رأس", "en": "Headphones"}}
+    ]
+  }
+}

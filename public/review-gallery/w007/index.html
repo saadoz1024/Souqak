@@ -12,7 +12,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-HmucWhpjLN/QSc1E25a0MoI8s0Sx3+7evcfCegmbvUg='; script-src 'sha256-2yepsirZVY7NbA61+Thy9D+SaBheTRMCRBq2aXln9mc='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-fgwqbZkz5Dma3xeEm4ur3uc3b0YZZKP3fXtA5LRfol0='; script-src 'sha256-oqnK+LAzpMdlR1lVKGvGj31NXg+N5jkXebnzqwvm6Jg='; font-src 'self'; base-uri 'none'; form-action 'none'">
 <title>سوقك | سجل البحث</title>
 <style>
 /* shared:base start */
@@ -465,6 +465,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 #shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
 @media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
   .trending { border-block-end: 1px solid; }
+  .chips li svg { color: CanvasText; }
   .history li { margin-block-start: -1px; border-block-start: 1px solid; }
   .shop { border-block-start: 1px solid; }
 }
@@ -745,6 +746,10 @@ document.addEventListener('keydown', (event) => {
   showPanel(false);
   input.focus({ preventScroll: true });
 });
+
+/* The address of this screen shows the panel open, with the keyboard in the search field. */
+showPanel(true);
+input.focus({ preventScroll: true });
 </script>
 </body>
 </html>

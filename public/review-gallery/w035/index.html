@@ -1,501 +1,669 @@
 <!doctype html>
+<!--
+  W035 store locations. A preview: unavailable buttons do nothing.
+  Flat grey placeholders stand for artwork waiting for the owner: the banner photo, the brand logo,
+  the Souqak logo and profile picture, the street map and the five product photos.
+  Interface icons are simple drawings made here. The route, pins and position dot are our own SVG.
+  Without the repository's font package the page falls back to system fonts.
+-->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta
-      http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'sha256-yYvCaeOeOq97nbqvJWVlXghcExIyP7AxbQWerTywjeM='; style-src 'sha256-ywy0Br10WbZHdKg5I0xSHvRYSw4quMD5YiJNqFusOYI='; connect-src 'none'; form-action 'none'; base-uri 'none'"
-    />
-    <title>مواقع المتجر</title>
-    <style>
-      :root {
-        --ink: #1f242e;
-        --muted: #4e5663;
-        --line: #e9ebf0;
-        --soft: #f1f3f7;
-        --accent: #7444a4;
-        color: var(--ink);
-        font:
-          16px/1.5 system-ui,
-          sans-serif;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body,
-      h1,
-      h2,
-      h3,
-      p {
-        margin: 0;
-      }
-      button,
-      input {
-        font: inherit;
-      }
-      button {
-        cursor: pointer;
-      }
-      button:disabled {
-        cursor: default;
-      }
-      button:focus-visible {
-        outline: 3px solid var(--accent);
-        outline-offset: 3px;
-      }
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-1+xqBFwLWNPXwSneqCgiPMenqnQz1VkhN+P3VBPSt0o='; script-src 'sha256-qa7mhi06Xi4vt25Mkzp8usVNNSqzsA0V5g7JH+tE+C0='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>مواقع المتجر</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
 
-      .store {
-        max-inline-size: 1440px;
-        margin-inline: auto;
-        padding-block-start: min(160px, 18vh);
-      }
-      .store-banner {
-        block-size: min(464px, 48vh);
-        background: var(--soft);
-      }
-      .store-summary {
-        padding: 32px clamp(20px, 4vw, 48px);
-      }
-      #open {
-        min-block-size: 44px;
-        margin-block-start: 16px;
-        padding-inline: 22px;
-        border: 0;
-        border-radius: 30px;
-        background: var(--accent);
-        color: white;
-      }
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
 
-      dialog {
-        inset: 0;
-        inset-inline-start: auto;
-        margin: 0;
-        inline-size: min(763px, 100%);
-        block-size: 100%;
-        max-inline-size: 100%;
-        max-block-size: 100%;
-        border: 0;
-        padding: 0;
-        color: inherit;
-        overflow: auto;
-      }
-      dialog[open] {
-        display: grid;
-        grid-template-rows: 80px minmax(530px, 1fr);
-      }
-      dialog::backdrop {
-        background: rgb(12 10 32 / 20%);
-      }
-      .drawer-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-inline: 24px;
-        border-block-end: 1px solid var(--line);
-      }
-      h2 {
-        font-size: 18px;
-        font-weight: 600;
-      }
-      .close {
-        position: relative;
-        display: grid;
-        place-items: center;
-        inline-size: 32px;
-        block-size: 32px;
-        border: 0;
-        border-radius: 50%;
-        background: var(--soft);
-        color: var(--ink);
-        font-size: 24px;
-        line-height: 1;
-      }
-      .map {
-        position: relative;
-        overflow: hidden;
-        isolation: isolate;
-        background: #eaedef;
-      }
-      .pins {
-        position: absolute;
-        inset: 0;
-        inline-size: 100%;
-        block-size: 100%;
-      }
-      .pins span {
-        position: absolute;
-        display: grid;
-        place-items: center;
-        inline-size: 44px;
-        block-size: 44px;
-        border: 2px solid white;
-        border-radius: 50% 50% 50% 14%;
-        rotate: -45deg;
-        background: white;
-        color: var(--accent);
-        box-shadow: -2px 3px 8px #302f4230;
-        font-size: 25px;
-        line-height: 1;
-      }
-      .pins span:nth-child(1) {
-        left: 67%;
-        top: 35%;
-      }
-      .pins span:nth-child(2) {
-        left: 37%;
-        top: 15%;
-      }
-      .pins span:nth-child(3) {
-        left: 56%;
-        top: 14%;
-      }
-      .pins span:nth-child(4) {
-        left: 6%;
-        top: 40%;
-      }
-      .pins span:nth-child(5) {
-        left: 75%;
-        top: 56%;
-      }
-      .pins .selected {
-        left: 29%;
-        top: 42%;
-        background: var(--accent);
-        color: white;
-      }
+/* This screen only. */
+/* Button colours. The original's colour is noted beside each one. */
+:root {
+  --button-follow: #7444a4;         /* original #7444a4: follow, unavailable */
+  --button-follow-text: #ffffff;    /* original #ffffff */
+  --button-soft: #f1f3f7;           /* original #f1f3f7 */
+  --button-soft-text: #7444a4;      /* original #7444a4 */
+  --button-directions: #f1f3f7;     /* original #f1f3f7: directions, unavailable */
+  --button-directions-text: #7444a4;/* original #7444a4: the two neighbour cards */
+  --button-directions-main-text: #1a144f; /* original #1a144f: middle card, unavailable */
+  --button-directions-main-icon: #161616; /* original #161616: its pin */
+}
+html:has(dialog[open]) { overflow: hidden; }
+/* Invisible here, a real edge in high contrast. :where() has no weight, so the focus outline still wins. */
+:where(.shop button, dialog button, .ph, .brand-mark, .banner, .banner-text, .intro, .arrivals, .product, .sale,
+  .drawer-head, .map, .finder, .card, .badge-store, .open, p.directions) { outline: 1px solid transparent; }
+:where(dialog) { outline: 1px solid transparent; outline-offset: -1px; }
+:where(.card.current) { outline: 3px solid transparent; }
+.ph { background: #e4e6ec; }
+.sprite { position: absolute; }
+.i { inline-size: 20px; block-size: 20px; }
+bdi { direction: ltr; }
 
-      .pins span b {
-        rotate: 45deg;
-        font-weight: 500;
-      }
-      .target {
-        position: absolute;
-        top: 57%;
-        left: 8%;
-        display: grid;
-        place-items: center;
-        inline-size: 64px;
-        block-size: 64px;
-        border-radius: 50%;
-        background: rgb(116 68 164 / 15%);
-      }
-      .target::before {
-        content: "";
-        inline-size: 16px;
-        block-size: 16px;
-        border-radius: 50%;
-        background: var(--accent);
-        border: 1px solid white;
-      }
-      .map-tools {
-        position: absolute;
-        inset: 24px max(16px, calc((100% - 672px) / 2)) auto;
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        gap: 12px;
-      }
-      .map-tools > * {
-        min-block-size: 40px;
-        border: 0;
-        border-radius: 28px;
-        background: white;
-        color: var(--muted);
-        opacity: 1;
-        box-shadow: 0 2px 10px #1c203017;
-      }
-      .map-tools button {
-        inline-size: 40px;
-      }
-      .map-tools input {
-        padding-inline: 16px;
-      }
-      .map-tools input::placeholder {
-        color: var(--muted);
-        opacity: 1;
-      }
+.shop { overflow: hidden; font-size: 16px; line-height: 24px; color: #1f242e; }
+.shop button, dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; cursor: default; }
+.shop button:not(:disabled), dialog button:not(:disabled) { cursor: pointer; }
+.intro { block-size: 664px; box-shadow: 0 3px 8px #0000000d; }
+.banner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); block-size: 464px; background: #f9fafc; }
+.banner-text { min-width: 0; padding: 48px 48px 0; }
+.slogan { margin: 0; font-size: 58px; line-height: 72px; font-weight: 600; white-space: nowrap; }
+.blurb { max-inline-size: 238px; margin-block-start: 89px; color: #686e7d; }
+.brand-mark { position: relative; inline-size: 88px; block-size: 88px; margin: -40px 0 0; margin-inline-start: 48px; border-radius: 50%; background: #d1d5de; box-shadow: 0 0 0 4px #fff; }
+.store-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-block-start: 40px; padding-inline: 48px; }
+.store-info h1 { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; margin: 0; font-size: 28px; line-height: 32px; font-weight: 600; color: #0c0a20; }
+.verified { inline-size: 15px; block-size: 15px; color: #0b8a2f; }
+.facts { display: flex; margin-block-start: 12px; font-size: 14px; line-height: 20px; color: #555463; }
+.facts b { font-weight: 500; color: #0c0a20; }
+.facts > span { display: flex; gap: 4px; align-items: center; }
+.rate { margin-inline-start: 12px; padding-inline-start: 12px; border-inline-start: 1px solid #d1d5de; }
+.star { inline-size: 20px; block-size: 20px; color: #eebd1d; }
+.acts { display: flex; flex-direction: row-reverse; flex-wrap: wrap; gap: 16px; margin-block-start: 24px; }
+.shop .act { flex-direction: row-reverse; min-block-size: 40px; padding-inline: 20px; border-radius: 12px; background: var(--button-soft); color: var(--button-soft-text); font-size: 14px; line-height: 16px; font-weight: 500; }
+.shop .act.square { inline-size: 40px; padding: 0; color: #1f242e; }
+.shop .act.follow { background: var(--button-follow); color: var(--button-follow-text); }
+.arrivals { margin-block-start: 8px; padding-block: 48px; overflow: hidden; box-shadow: 0 3px 8px #0000000d; }
+.arrivals-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-inline: 48px; }
+.arrivals h2 { font-size: 28px; line-height: 32px; font-weight: 600; color: #0c0a20; }
+.arrows { display: flex; gap: 12px; }
+.shop .arrow { inline-size: 40px; block-size: 40px; border-radius: 50%; background: #f1f3f7; color: #1f242e; }
+.products { display: flex; gap: 24px; margin-block-start: 40px; padding-inline: 48px; overflow: hidden; }
+.product { position: relative; flex: 0 0 300px; block-size: 240px; border-radius: 8px; background: #e9ebf0; overflow: hidden; }
+.product .ph { position: absolute; left: 50px; top: 20px; inline-size: 200px; block-size: 200px; }
+.shop .like { position: absolute; left: 12px; top: 12px; inline-size: 48px; block-size: 48px; border-radius: 50%; border: 1px solid #e9ebf0; background: #fff; color: #9fa5b2; }
+.like .i { inline-size: 24px; block-size: 24px; }
+.sale { position: absolute; right: 12px; top: 16px; display: flex; flex-direction: row-reverse; align-items: center; justify-content: center; gap: 4px; min-inline-size: 102px; min-block-size: 40px; margin: 0; padding-inline: 8px; border-radius: 100px; background: #392265; color: #fff; font-size: 12px; line-height: 14px; font-weight: 500; }
+html[dir="rtl"] .sale span { direction: rtl; }
+.sale .i { inline-size: 24px; block-size: 24px; }
 
-      .locations {
-        position: absolute;
-        inset: auto 22px 0;
-        display: grid;
-        grid-template-columns: repeat(3, 480px);
-        justify-content: center;
-        gap: 12px;
-        padding-block: 24px;
-        overflow: hidden;
-      }
-      .address-card {
-        display: grid;
-        align-content: start;
-        gap: 4px;
-        min-block-size: 208px;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        background: white;
-        padding: 15px;
-      }
-      .current {
-        border-color: var(--accent);
-      }
-      .branch-heading {
-        display: grid;
-        grid-template-columns: 48px minmax(0, 1fr) auto;
-        align-items: start;
-        gap: 12px;
-      }
-      .branch-heading h3 {
-        font-size: 16px;
-      }
-      .store-icon {
-        display: grid;
-        place-items: center;
-        inline-size: 48px;
-        block-size: 48px;
-        border: 1px solid var(--line);
-        border-radius: 50%;
-        background: #f9fafc;
-        color: var(--accent);
-        font-size: 22px;
-        line-height: 1;
-      }
-      .status {
-        border-radius: 16px;
-        background: #edf9f0;
-        padding: 3px 10px;
-        color: #155b36;
-        font-size: 13px;
-      }
-      .branch-heading p,
-      .address,
-      .phone,
-      .map-note {
-        font-size: 14px;
-        color: var(--muted);
-      }
-      .address,
-      .phone {
-        padding-inline-start: 60px;
-      }
-      .directions {
-        margin-block-start: 4px;
-        min-block-size: 48px;
-        border: 0;
-        border-radius: 24px;
-        background: var(--soft);
-        color: var(--muted);
-      }
-      .map-note {
-        text-align: center;
-        font-size: 12px;
-      }
-      .neighboring:first-child {
-        justify-items: end;
-      }
-      .neighboring strong {
-        max-inline-size: 84px;
-        font-size: 14px;
-      }
+dialog { position: fixed; inset: 0; inset-inline-start: auto; margin: 0; padding: 0; border: 0; inline-size: min(763px, 100%); max-inline-size: 100%; block-size: 100%; max-block-size: 100%; overflow: auto; background: #fff; color: #1f242e; font-size: 16px; line-height: 24px; box-shadow: 0 3px 8px #0000000d; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog:focus { outline: 1px solid transparent; outline-offset: -1px; }
+dialog::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+.drawer-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 80px; padding-inline: 24px; box-shadow: inset 0 -1px #e9ebf0; }
+.drawer-head h2 { font-size: 18px; line-height: 24px; font-weight: 500; }
+dialog .close { position: relative; flex: none; inline-size: 32px; block-size: 32px; border-radius: 50%; background: #f1f3f7; color: #1f242e; }
+.close::after { content: ""; position: absolute; inset: -6px; }
+.map { position: relative; flex: 1 0 640px; overflow: hidden; background: #eceee9; }
+.marks { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.route { fill: none; stroke: #7444a4; stroke-width: 1.500; }
+.reach { fill: #7444a426; }
+.here { fill: #7444a4; stroke: #fff; stroke-width: 1.500; }
+.head { fill: #131826; stroke: #fff; stroke-width: 1.500; }
+.stem { fill: #fff; }
+.shade { fill: #9b9b9b; }
+.mark { color: #fff; }
+.chosen .head { fill: #7444a4; }
+.chosen .shade { fill: #7f55a9; }
+.map-tools { position: absolute; top: 24px; left: 24px; display: flex; gap: 12px; inline-size: min(672px, calc(100% - 48px)); }
+.map-tools .round { flex: none; inline-size: 40px; block-size: 40px; border-radius: 50%; background: #fff; color: #1f242e; box-shadow: 0 1px 2px #0000001a; }
+.finder { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding-inline: 16px; border-radius: 100px; background: #fff; box-shadow: 0 1px 3px #00000026; color: #0c0a20; }
+[dir="rtl"] .finder { flex-direction: row-reverse; }
+.finder input { flex: 1; min-width: 0; block-size: 40px; padding: 0; border: 0; background: none; font: inherit; font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; font-size: 14px; }
+.finder input::placeholder { color: #9fa5b2; opacity: 1; }
+.cards { position: absolute; left: 50%; bottom: 24px; display: flex; align-items: stretch; gap: 12px; transform: translateX(-50%); }
+.card { flex: none; inline-size: min(480px, calc(100vw - 48px)); min-block-size: 208px; padding: 15px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px #2c363506; }
+.card.current { border-color: #7444a4; }
+.head { stroke-linejoin: round; }
+.card .head { display: flex; align-items: flex-start; gap: 20px; min-block-size: 44px; }
+.badge-store { display: grid; flex: none; place-items: center; inline-size: 48px; block-size: 48px; margin-block-end: -4px; border-radius: 50%; background: #f9fafc; box-shadow: 0 0 0 1px #e9ebf0, 0 1px 2px #2c363506; }
+.names { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: #686e7d; }
+.card .branch { margin: 0 0 4px; font-size: 16px; line-height: 20px; font-weight: 500; color: #1f242e; }
+.open { flex: none; margin-inline-start: -20px; padding: 7px 10px; border-radius: 100px; background: #edfaf0; color: #097224; font-size: 12px; line-height: 14px; font-weight: 500; }
+.info { display: grid; gap: 8px; margin-block-start: 12px; margin-inline-start: 68px; font-size: 14px; line-height: 20px; color: #686e7d; }
+.info p { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.info span { flex: 1; min-width: 0; }
+.card .directions { display: flex; align-items: center; justify-content: center; gap: 8px; inline-size: 100%; min-block-size: 48px; margin: 24px 0 0; border: 0; border-radius: 12px; background: var(--button-directions); color: var(--button-directions-text); font-size: 16px; line-height: 20px; font-weight: 500; }
 
-      @media (max-width: 600px) {
-        dialog[open] {
-          grid-template-rows: 72px minmax(500px, 1fr);
-        }
-        .drawer-header {
-          padding-inline: 16px;
-        }
-        .close,
-        .map-tools button {
-          inline-size: 44px;
-          block-size: 44px;
-        }
-        .map-tools {
-          inset-block-start: 16px;
-          gap: 8px;
-        }
-        .map-tools > * {
-          min-block-size: 44px;
-        }
-        .locations {
-          inset-inline: 0;
-          grid-template-columns: repeat(3, min(480px, calc(100vw - 32px)));
-          padding-block: 16px;
-        }
-        .branch-heading {
-          gap: 8px;
-          grid-template-columns: 36px minmax(0, 1fr) auto;
-        }
-        .store-icon {
-          inline-size: 36px;
-          block-size: 36px;
-        }
-        .address,
-        .phone {
-          padding-inline-start: 44px;
-        }
-        .pins span {
-          inline-size: 34px;
-          block-size: 34px;
-          font-size: 21px;
-        }
-        .target {
-          inline-size: 44px;
-          block-size: 44px;
-        }
-      }
-    </style>
-  </head>
-  <body>
-    <main class="store">
-      <div class="store-banner" aria-hidden="true"></div>
-      <section class="store-summary">
-        <h1 data-text="store">متجر نور النموذجي</h1>
-        <button
-          id="open"
-          type="button"
-          aria-haspopup="dialog"
-          data-text="title"
-        >
-          مواقع المتجر
-        </button>
-      </section>
-    </main>
-    <dialog aria-labelledby="title">
-      <header class="drawer-header">
-        <h2 id="title" data-text="title">مواقع المتجر</h2>
-        <button class="close" type="button" aria-label="إغلاق" autofocus>
-          <span aria-hidden="true">×</span>
-        </button>
-      </header>
-      <div class="map">
-        <div class="pins" aria-hidden="true">
-          <span><b>⌂</b></span
-          ><span><b>⌂</b></span
-          ><span><b>⌂</b></span
-          ><span><b>⌂</b></span
-          ><span><b>⌂</b></span
-          ><span class="selected"><b>⌂</b></span>
-          <i class="target"></i>
-        </div>
-        <div class="map-tools">
-          <button
-            type="button"
-            disabled
-            aria-label="توسيط الخريطة"
-            aria-describedby="unavailable"
-          >
-            <span aria-hidden="true">◎</span>
-          </button>
-          <input
-            type="search"
-            disabled
-            aria-label="البحث في المواقع"
-            aria-describedby="unavailable"
-            placeholder="البحث عن فرع"
-          />
-          <button
-            type="button"
-            disabled
-            aria-label="طبقات الخريطة"
-            aria-describedby="unavailable"
-          >
-            <span aria-hidden="true">◇</span>
-          </button>
-        </div>
-        <div class="locations">
-          <div class="address-card neighboring" aria-hidden="true">
-            <span class="store-icon">⌂</span
-            ><strong data-text="east">فرع الشروق</strong>
-          </div>
-          <article class="address-card current" aria-labelledby="branch">
-            <div class="branch-heading">
-              <span class="store-icon" aria-hidden="true">⌂</span>
-              <div>
-                <h3 id="branch" data-text="branch">فرع الفانوس</h3>
-                <p data-text="hours">من ١٠ صباحًا إلى ٨ مساءً</p>
-              </div>
-              <span class="status" data-text="status">مفتوح</span>
-            </div>
-            <p class="address">
-              <span aria-hidden="true">⌖</span>
-              <span data-text="address">١٢ ممر الفانوس، حي الورق</span>
-            </p>
-            <p class="phone">
-              <span aria-hidden="true">☎</span>
-              <span data-text="contact">رقم الهاتف غير متاح</span>
-            </p>
-            <button
-              class="directions"
-              type="button"
-              disabled
-              aria-describedby="unavailable"
-              data-text="directions"
-            >
-              الحصول على الاتجاهات
-            </button>
-            <p class="map-note" id="unavailable" data-text="note">
-              الخريطة والعناوين للتوضيح فقط. الاتجاهات والبحث وأدوات الخريطة غير
-              متاحة.
-            </p>
-          </article>
-          <div class="address-card neighboring" aria-hidden="true">
-            <span class="store-icon">⌂</span
-            ><strong data-text="west">فرع الهلال</strong>
-          </div>
-        </div>
+.card button.directions { color: var(--button-directions-main-text); }
+.card button.directions .i { color: var(--button-directions-main-icon); }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.slogan { position: relative; }
+.acts, .arrivals-head { position: relative; }
+.shop-reason { margin: 0; font-size: 12px; line-height: 18px; color: var(--grey); }
+#acts-reason { position: absolute; inset-block-start: calc(100% + 4px); inset-inline-end: 0; white-space: nowrap; }
+#arrivals-reason { position: absolute; inset-inline: 0; inline-size: fit-content; max-inline-size: calc(100% - 560px); margin-inline: auto; text-align: center; }
+@media (max-width: 1100px) {
+  #acts-reason, #arrivals-reason { position: static; flex-basis: 100%; inline-size: auto; max-inline-size: none; white-space: normal; text-align: start; }
+  #arrivals-reason { order: 1; }
+  .arrivals-head { flex-wrap: wrap; }
+}
+#directions-reason { flex: none; width: fit-content; max-width: calc(100% - 32px); margin: 8px auto; padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: #0c0a20; color: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+/* Under the directions button, in the strip between the cards and the edge of the panel. It takes no height of its own. */
+@media (min-width: 960px) {
+  #directions-reason { position: relative; margin: -21px auto 3px; padding: 0 6px; outline: 0; background: none; color: #0c0a20; }
+}
+
+/* The page keeps its width when the scroll bar comes and goes with the drawer. */
+@media (min-width: 1101px) {
+  html { overflow: auto; }
+  body { overflow-x: clip; }
+  .frame, .preview-note { margin-right: calc(100% - 100vw); }
+  /* The original's picture ends here behind the drawer. Once the drawer is closed the page keeps its full height. */
+  .shop.first-view:has(~ dialog[open]) { block-size: 864px; }
+  .shop.first-view:has(~ dialog[open]) .arrivals { block-size: 192px; }
+}
+@media (max-width: 1100px) {
+  .intro { block-size: auto; }
+  .arrivals { padding-block-end: 24px; }
+  .store-row { flex-wrap: wrap; padding-inline: 24px; padding-block-end: 24px; }
+  .banner-text { padding-inline: 24px; }
+  .slogan { font-size: 36px; line-height: 48px; }
+  .brand-mark { margin-inline-start: 24px; }
+  .arrivals-head, .products { padding-inline: 24px; }
+}
+@media (max-width: 760px) {
+  .banner { grid-template-columns: minmax(0, 1fr); block-size: auto; }
+  .banner-text { padding-block: 24px 56px; }
+  .banner-photo { block-size: 200px; order: -1; }
+  .slogan { white-space: normal; font-size: 28px; line-height: 40px; }
+  .blurb { margin-block-start: 16px; }
+  .drawer-head { padding-inline: 16px; }
+  .map-tools { left: 16px; gap: 8px; inline-size: calc(100% - 32px); }
+  .finder { padding-inline: 12px; }
+  .card { padding: 11px; }
+  .card .head { flex-wrap: wrap; gap: 8px; }
+  .open { margin-inline-start: 0; }
+  .names { flex-basis: calc(100% - 56px); }
+  .info { margin-inline-start: 0; }
+  /* Touch areas of 44px. The buttons and the field are drawn as before. */
+  .shop .act, .shop .arrow, .map-tools .round { position: relative; }
+  .act::after, .arrow::after, .map-tools .round::after { content: ""; position: absolute; inset: -2px; }
+  .finder input { block-size: 44px; margin-block: -2px; }
+}
+/* The whole map search hint must fit on the narrowest phones; the browser's hidden clear button also took room. */
+@media (max-width: 359px) {
+  .map-tools { gap: 6px; }
+  .finder { gap: 6px; padding-inline: 10px; }
+  .finder input::-webkit-search-cancel-button { display: none; }
+  [dir="ltr"] .finder input { font-size: 13px; }
+}
+  </style>
+</head>
+<body>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات وقائمة الحساب غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
       </div>
-    </dialog>
-    <script>
-      const english = {
-        title: "Store locations",
-        store: "Noor Sample Store",
-        east: "Sunrise branch",
-        branch: "Lantern branch",
-        hours: "10:00 a.m. to 8:00 p.m.",
-        status: "Open",
-        address: "12 Lantern Walk, Paper District",
-        contact: "Phone unavailable",
-        directions: "Get directions",
-        note: "Fictional map and addresses. Directions, search and map tools unavailable.",
-        west: "Crescent branch",
-      };
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<svg class="sprite" width="0" height="0" aria-hidden="true"><symbol id="i-cross" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m6 6 12 12M18 6 6 18"/></symbol><symbol id="i-store" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 11v9h16v-9M3 9l2-5h14l2 5M3 9c0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0 0 3 4.500 3 4.500 0M9.500 20v-5h5v5"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5zM3 12.500l9 5 9-5M3 16.500l9 5 9-5"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 5a7 7 0 1 0 .01 0M12 10a2 2 0 1 0 .01 0M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol><symbol id="i-loupe" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M11 4a7 7 0 1 0 .01 0M16 16l4 4"/></symbol><symbol id="i-address" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a4 4 0 1 0 .01 0M12 11v6M7 15c-6 2-3 6 5 6s11-4 5-6"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 3h4l2 5-2.500 1.500a12 12 0 0 0 6 6L16 13l5 2v4c0 1-1 2-2 2C10 21 3 14 3 5c0-1 1-2 2-2z"/></symbol><symbol id="i-way" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 2a5 5 0 1 0 .01 0M12 12v8M9 22h.01M15 22h.01M12 6.500v1"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 15V4M8.500 7 12 3.500 15.500 7M7 11H5v9h14v-9h-2"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 4c-5 0-9 3-9 7.500 0 2 1 4 2.500 5L4 21l5-2.500c1 .3 2 .5 3 .5 5 0 9-3 9-7.500S17 4 12 4z"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M12 5v14"/></symbol><symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M20 12H4m6-6-6 6 6 6"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 12h16m-6-6 6 6-6 6"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 20C6 16 3 12.500 3 9a4.500 4.500 0 0 1 9-1 4.500 4.500 0 0 1 9 1c0 3.500-3 7-9 11z"/></symbol><symbol id="i-sale" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 1 0 .01 0M9 15l6-6M9 9h.01M15 15h.01"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500-5.900-3.200-5.900 3.200 1.200-6.500-4.800-4.600 6.600-.9z"/></symbol><symbol id="i-verified" viewBox="0 0 24 24"><path fill="currentColor" d="m12 1 3 2.500 4 .5.5 4L22 12l-2.500 4-.5 4-4 .5-3 2.500-3-2.500-4-.5-.5-4L2 12l2.500-4L5 4l4-.5z"/><path fill="none" stroke="#fff" stroke-width="2.500" d="m7.500 12 3 3 6-6"/></symbol></svg>
+<main class="shop first-view">
+  <div class="intro">
+    <div class="banner">
+      <div class="banner-text">
+        <p class="slogan"><span class="spoken" data-copy="sloganName">والآن أصبح المستقبل أسرع</span><span aria-hidden="true" data-copy="slogan">والآن أصبــــــــــــــــــــح<br>المستقبـــــــــــــــــــــــــــل<br>أســــــــــــــــــــــــــــــــــــــــــــــرع</span></p>
+        <p class="blurb" data-copy="blurb">آيفون 17 مع معالج A19 Bionic الجديد يعيد تعريف القوة والدقة.</p>
+      </div>
+      <div class="banner-photo ph" role="img" aria-label="صورة المنتج" data-label="banner"></div>
+    </div>
+    <div class="brand-mark" role="img" aria-label="شعار المتجر" data-label="logoMark"></div>
+    <div class="store-row">
+      <div class="store-info">
+        <h1><svg class="verified" aria-hidden="true" focusable="false"><use href="#i-verified"/></svg><span data-copy="storeName">متجر أبل الرسمي</span></h1>
+        <p class="facts"><span><b>564</b> <span data-copy="products">منتج</span></span><span class="rate"><svg class="star" aria-hidden="true" focusable="false"><use href="#i-star"/></svg><b>4.8</b> <span data-copy="rating">التقييم</span></span></p>
+      </div>
+      <div class="acts">
+        <button class="act follow" type="button" disabled aria-describedby="acts-reason"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span data-copy="follow">متابعة</span></button>
+        <button class="act " type="button" disabled aria-describedby="acts-reason"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span data-copy="chat">الدردشة مع المشرف</span></button>
+        <button class="act" type="button" id="open-locations"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-store"/></svg><span data-copy="offline">فروع المتجر</span></button>
+        <button class="act square" type="button" disabled aria-describedby="acts-reason" aria-label="مشاركة" data-label="share"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-share"/></svg></button>
+        <p class="shop-reason" id="acts-reason" data-copy="actsReason">المتابعة والدردشة والمشاركة غير متاحة في هذه المعاينة.</p>
+      </div>
+    </div>
+  </div>
+  <section class="arrivals">
+    <div class="arrivals-head">
+      <h2 data-copy="arrivals">وصولات جديدة</h2>
+      <p class="shop-reason" id="arrivals-reason" data-copy="arrivalsReason">التنقل بين المنتجات وإضافتها إلى المفضلة غير متاحين في هذه المعاينة.</p>
+      <div class="arrows" dir="ltr">
+        <button class="arrow" type="button" disabled aria-describedby="arrivals-reason" aria-label="السابق" data-label="previous"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-left"/></svg></button>
+        <button class="arrow" type="button" disabled aria-describedby="arrivals-reason" aria-label="التالي" data-label="next"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>
+      </div>
+    </div>
+    <ul class="products" dir="ltr"><li class="product"><span class="ph"></span><button class="like" type="button" disabled aria-describedby="arrivals-reason" aria-label="أضف إلى المفضلة" data-label="like"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sale"/></svg><span data-copy="sale40">خصم 40%</span></p></li><li class="product"><span class="ph"></span><button class="like" type="button" disabled aria-describedby="arrivals-reason" aria-label="أضف إلى المفضلة" data-label="like"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sale"/></svg><span data-copy="sale50">خصم 50%</span></p></li><li class="product"><span class="ph"></span><button class="like" type="button" disabled aria-describedby="arrivals-reason" aria-label="أضف إلى المفضلة" data-label="like"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button></li><li class="product"><span class="ph"></span><button class="like" type="button" disabled aria-describedby="arrivals-reason" aria-label="أضف إلى المفضلة" data-label="like"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sale"/></svg><span data-copy="sale25">خصم 25%</span></p></li><li class="product"><span class="ph"></span><button class="like" type="button" disabled aria-describedby="arrivals-reason" aria-label="أضف إلى المفضلة" data-label="like"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-heart"/></svg></button><p class="sale"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-sale"/></svg><span data-copy="sale25">خصم 25%</span></p></li></ul>
+  </section>
+</main>
+<dialog id="locations" tabindex="-1" autofocus aria-labelledby="locations-title">
+  <div class="drawer-head">
+    <h2 id="locations-title" data-copy="title">فروع المتجر</h2>
+    <button type="button" class="close" id="close" aria-label="إغلاق" data-label="close"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-cross"/></svg></button>
+  </div>
+  <div class="map">
+    <svg class="marks" viewBox="0 0 763 944" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><path class="route" d="M244 451 240 457 227 454 218 454 200 464 190 475 185 487 185 501 178 517 137 592 125 598 117 589 100 574 93 567"/><circle class="reach" cx="93" cy="567" r="32"/><circle class="here" cx="93" cy="567" r="8.750"/><g class="pin " transform="translate(513 334)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g><g class="pin " transform="translate(285 138)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g><g class="pin " transform="translate(432 131)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g><g class="pin " transform="translate(49 378)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g><g class="pin " transform="translate(574 529)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g><g class="pin chosen" transform="translate(223 395)"><ellipse class="shade" cx="22" cy="56" rx="7" ry="1"/><path class="stem" d="M21.300 44h1.500v11h-1.500z"/><circle class="head" cx="22" cy="22" r="22.750"/><svg class="mark" x="12" y="12" width="20" height="20"><use href="#i-store"/></svg></g></svg>
+    <div class="map-tools">
+      <button class="round" type="button" disabled aria-describedby="directions-reason" aria-label="طبقات الخريطة" data-label="layers"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg></button>
+      <label class="finder"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-loupe"/></svg><input type="search" disabled aria-describedby="directions-reason" aria-label="ابحث عن اسم متجر آبل" data-label="find" placeholder="ابحث عن اسم متجر آبل" data-placeholder="find"></label>
+      <button class="round" type="button" disabled aria-describedby="directions-reason" aria-label="توسيط الخريطة" data-label="centre"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-target"/></svg></button>
+    </div>
+    <div class="cards">
+        <div class="card neighbour" aria-hidden="true">
+          <div class="head">
+            <span class="badge-store"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-store"/></svg></span>
+            <div class="names"><p class="branch" data-copy="branch">متجر آبل – جورجتاون</p><p data-copy="hours">مفتوح من 10:00 صباحًا إلى 8:00 مساءً</p></div>
+            <span class="open" data-copy="open">مفتوح اليوم</span>
+          </div>
+          <div class="info">
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-address"/></svg><span data-copy="address">0000 شارع المثال شمال غرب، مدينة نموذجية، 00000</span></p>
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><bdi dir="ltr">(000) 000-0000</bdi></p>
+          </div>
+          <p class="directions"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-way"/></svg><span data-copy="directions">الحصول على الاتجاهات</span></p>
+        </div>
+        <article class="card current" aria-labelledby="branch">
+          <div class="head">
+            <span class="badge-store"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-store"/></svg></span>
+            <div class="names"><h2 id="branch" class="branch" data-copy="branch">متجر آبل – جورجتاون</h2><p data-copy="hours">مفتوح من 10:00 صباحًا إلى 8:00 مساءً</p></div>
+            <span class="open" data-copy="open">مفتوح اليوم</span>
+          </div>
+          <div class="info">
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-address"/></svg><span data-copy="address">0000 شارع المثال شمال غرب، مدينة نموذجية، 00000</span></p>
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><bdi dir="ltr">(000) 000-0000</bdi></p>
+          </div>
+          <button class="directions" type="button" disabled aria-describedby="directions-reason"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-way"/></svg><span data-copy="directions">الحصول على الاتجاهات</span></button>
+        </article>
+        <div class="card neighbour" aria-hidden="true">
+          <div class="head">
+            <span class="badge-store"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-store"/></svg></span>
+            <div class="names"><p class="branch" data-copy="branch">متجر آبل – جورجتاون</p><p data-copy="hours">مفتوح من 10:00 صباحًا إلى 8:00 مساءً</p></div>
+            <span class="open" data-copy="open">مفتوح اليوم</span>
+          </div>
+          <div class="info">
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-address"/></svg><span data-copy="address">0000 شارع المثال شمال غرب، مدينة نموذجية، 00000</span></p>
+            <p><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><bdi dir="ltr">(000) 000-0000</bdi></p>
+          </div>
+          <p class="directions"><svg class="i" aria-hidden="true" focusable="false"><use href="#i-way"/></svg><span data-copy="directions">الحصول على الاتجاهات</span></p>
+        </div>
+    </div>
+  </div>
+  <p id="directions-reason" data-copy="reason">الاتجاهات وأدوات الخريطة غير متاحة في هذه المعاينة.</p>
+</dialog>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<script>
+// shared:base start
+'use strict';
 
-      const dialog = document.querySelector("dialog");
-      const opener = document.querySelector("#open");
-      const close = dialog.querySelector(".close");
-      const mapTools = dialog.querySelectorAll(".map-tools > *");
-      const englishPreview =
-        new URLSearchParams(location.search).get("lang") === "en";
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
 
-      if (englishPreview) {
-        document.documentElement.lang = "en";
-        document.documentElement.dir = "ltr";
-        document.title = english.title;
-        for (const label of document.querySelectorAll("[data-text]")) {
-          label.textContent = english[label.dataset.text];
-        }
-        close.setAttribute("aria-label", "Close");
-        mapTools[0].setAttribute("aria-label", "Center map");
-        mapTools[1].setAttribute("aria-label", "Search locations");
-        mapTools[1].placeholder = "Search for a branch";
-        mapTools[2].setAttribute("aria-label", "Map layers");
-      }
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
 
-      function openLocations() {
-        opener.focus();
-        dialog.showModal();
-      }
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
 
-      opener.addEventListener("click", openLocations);
-      close.addEventListener("click", () => dialog.close());
-      dialog.addEventListener("keydown", (event) => {
-        if (event.key === "Tab") {
-          event.preventDefault();
-          close.focus();
-        }
-      });
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart, notifications and the account menu are not available in this preview.',
+});
 
-      if (location.hash === "#locations") openLocations();
-    </script>
-  </body>
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+/* This screen only. */
+translate({
+  sloganName: 'The future, now faster.', slogan: 'The future, now faster.', blurb: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
+  banner: 'Product photo', logoMark: 'Store logo', storeName: 'Official Apple store', products: 'products', rating: 'rating',
+  follow: 'Follow', chat: 'Chat with the store', offline: 'Store branches', share: 'Share', arrivals: 'New arrivals',
+  previous: 'Previous', next: 'Next', like: 'Add to favourites', sale25: '25% off', sale40: '40% off', sale50: '50% off',
+  title: 'Store branches', close: 'Close', layers: 'Map layers', centre: 'Centre the map', find: 'Search for an Apple store',
+  branch: 'Apple Store – Georgetown', hours: 'Open from 10:00 a.m. to 8:00 p.m.', open: 'Open today',
+  address: '0000 Sample Avenue NW, Example City, EX 00000', directions: 'Get directions',
+  reason: 'Directions and map tools are unavailable in this preview.',
+  actsReason: 'Follow, chat and share are not available in this preview.',
+  arrivalsReason: 'Previous, next and favourites are not available in this preview.',
+});
+if (english) document.title = 'Store locations';
+
+const profile = document.querySelector('#profile-button');
+profile.setAttribute('aria-disabled', 'true');
+profile.setAttribute('aria-describedby', 'header-note');
+
+const dialog = document.querySelector('#locations');
+const opener = document.querySelector('#open-locations');
+const close = document.querySelector('#close');
+
+function openLocations() {
+  dialog.showModal();
+  dialog.focus();
+}
+
+opener.addEventListener('click', openLocations);
+close.addEventListener('click', () => dialog.close());
+// On a narrow screen the button may be further down: bring it into view with the focus.
+dialog.addEventListener('close', () => opener.focus({ preventScroll: !narrowHeader.matches }));
+dialog.addEventListener('close', () => document.querySelector('.shop').classList.remove('first-view'));
+dialog.addEventListener('click', (event) => {
+  if (event.target === dialog) {
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right) dialog.close();
+  }
+});
+dialog.addEventListener('keydown', (event) => {
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    close.focus();
+  }
+});
+
+openLocations();
+</script>
+</body>
 </html>
