@@ -16,6 +16,16 @@ const privateActions = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "supplier.manufacturing.read",
+  "supplier.manufacturing.write",
+  "supplier.manufacturing.send",
+  "supplier.manufacturing.accept",
+  "supplier.manufacturing.receive",
+  "factory.request.quote",
+  "factory.request.reject",
+  "factory.production.plan",
+  "factory.production.progress",
+  "factory.production.handover",
 ]);
 
 function validId(id: unknown): boolean {
