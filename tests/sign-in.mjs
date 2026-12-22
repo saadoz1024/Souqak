@@ -166,6 +166,11 @@ test("everybody sees their own stores and rights, and nobody else's", async () =
   assert.deepEqual((await who.member(other.browser.headers, "shop-a")).memberships, []);
   assert.equal(await who.member(nobody.headers, "shop-a"), null);
 
+  // A name that only the database knows yet opens nothing and takes nothing away.
+  await as(null, "INSERT INTO souqak.permissions (name, kind) VALUES ('vendor.newer.write','business')");
+  await join(owner.id, "shop-a", [...stores[0].permissions, "vendor.newer.write"]);
+  assert.deepEqual(await who.businesses(owner.browser.headers), stores);
+
   // The database itself: only for the named person, and only for the role that members have.
   const own = "SELECT * FROM souqak.my_memberships()";
   assert.deepEqual((await parts.guest(own)).rows, []);
@@ -184,6 +189,7 @@ test("staff rights are the person's own and end with the job", async () => {
   await as(null, "INSERT INTO souqak.staff VALUES ($1,true,ARRAY['test.sign-in.read'])", [clerk.id]);
   assert.deepEqual((await who.staff(clerk.browser.headers)).granted, ["test.sign-in.read"]);
   assert.deepEqual((await who.staff(other.browser.headers)).granted, []);
+  assert.deepEqual((await clerk.browser.send("whoAmI")).body.result.staff, ["test.sign-in.read"]);
   assert.equal(await who.staff(browser().headers), null);
   await as(null, "UPDATE souqak.staff SET active = false WHERE user_id = $1", [clerk.id]);
   assert.deepEqual((await who.staff(clerk.browser.headers)).granted, []);
@@ -231,6 +237,7 @@ test("a wrong password, an unknown address and an unconfirmed one get the same a
     [{}, { email: "required", password: "required" }], [{ email, password: "" }, { password: "required" }],
     [{ email: 7, password }, { email: "invalid" }], [{ email, password, admin: true }, { admin: "not_supported" }],
   ]) assert.deepEqual((await browser().send("signIn", body)).body, { error: "invalid", fields });
+  assert.equal((await browser().send("signIn", { email, password: "x".repeat(4096) })).status, 413);
 });
 
 test("tries are limited against the clock, per account and per network address", async () => {
@@ -273,13 +280,15 @@ test("a request from another site, another host or by another method changes not
 test("a sign-in that still waits for a code sets the cookie and opens nothing", async () => {
   // Stands in for the two-step sign-in: the password is right, but no session answers yet.
   const known = await person();
+  const early = [];
   const waiting = createAccounts(database, { origin }, {
-    auth: { ...auth, resolve: async () => null }, rememberEmail: async () => assert.fail("nobody is signed in yet"),
+    auth: { ...auth, resolve: async () => null }, rememberEmail: async (_person, email) => { early.push(email); },
   });
   const response = await guarded(waiting, "POST", signIn)(new Request(origin, {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json" }, body: JSON.stringify(known),
   }));
   assert.deepEqual([response.status, await response.json()], [200, { result: { next: "code" } }]);
+  assert.deepEqual(early, [], "the profile hears nothing before the code");
   const cookie = response.headers.get("set-cookie").split(";")[0];
   assert.equal(await waiting.who.person(withCookie(cookie)), null);
   assert.equal(await waiting.who.businesses(withCookie(cookie)), null);

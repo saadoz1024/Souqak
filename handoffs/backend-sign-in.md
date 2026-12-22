@@ -1,9 +1,9 @@
 # Backend piece 2, second job: signing in for real
 
-- Status: active. `app()` answers for a signed-in person. Mailbox, registration, recovery and change of email are still to do
+- Status: paused at the Head's order of 01:29, until the Vice Head calls. Nobody works on it. `app()` answers for a signed-in person. Mailbox, registration, recovery and change of email are still to do
 - Branch: `backend/sign-in`, made from `backend/base`. Reports go to the Backend Vice Head
 - Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. No subagents, no workflows, no new threads
-- Updated: 23 December 2026, about 01:15
+- Updated: 23 December 2026, about 01:32
 
 ## Goal
 Cookie, sessions, routes under `app/api/account`, and `app()` in `lib/server/request.ts`, on top of `createStoredAuth`.
@@ -15,7 +15,12 @@ Cookie, sessions, routes under `app/api/account`, and `app()` in `lib/server/req
 | `lib/server/route.ts` | The one file for origin, methods, JSON body and answers (`stop`, `readJson`, `answer`, `refuse`, `send`, `failed`, type `Result`). `tests/route.test.ts`: 6 of 6, broken in 11 ways, all caught. All other pieces will use it: do not change its form without telling the Vice Head |
 
 ## Pushed too: signing in, signing out, who is signed in
-`tests/sign-in.mjs`: 10 of 10 on the embedded database. It has NOT been broken on purpose yet.
+`tests/sign-in.mjs`: 10 of 10 on the embedded database at b68853bd, with `tests/account-store.mjs` 38 of 38 and `tests/permissions.mjs` 9 of 9.
+`backend/base` had nothing new, so this is the joined tree. It has NOT been broken on purpose yet.
+
+**Not run:** after that, four checks were added to `tests/sign-in.mjs`, and the new version has never run: a permission name that only the
+database knows, staff rights in `GET /api/account`, a body that is too large, and that the profile hears nothing before the two-step code
+(the old check could never fail, because `keepEmail` catches the error). Only the test changed, no server code.
 - `db/migrations/2026-12-24-sign-in.sql`: `souqak.my_memberships()` (merchant_id, store_active, permissions) and `souqak.my_staff_rights()`. No parameter, only the asking person, EXECUTE for `sq_member` only.
 - `lib/server/request.ts`: `createAccounts(database, settings, parts)`, `accounts()` for the account routes, `app()`, and `who.businesses(headers)`.
 - `lib/server/session-cookie.ts`, `lib/server/account.ts` (sign in, sign out, who am I), three files under `app/api/account`.
@@ -23,12 +28,26 @@ Cookie, sessions, routes under `app/api/account`, and `app()` in `lib/server/req
 - The Vice Head adds the migration to `db/pilot/migrations.json`. Until then `node tools/test-db.mjs migrations` refuses it.
 
 ## Next, in this order (the Vice Head's order of 01:00)
-1. Break the sign-in on purpose in scratch copies and see `tests/sign-in.mjs` fail: `my_memberships` without the person or without `active`, the origin check, the session of another person, the limit, the cookie flags. Run `tests/account-store.mjs` and `tests/permissions.mjs` once more on the joined tree.
+1. Run `tests/sign-in.mjs` through the queue. Then break the sign-in on purpose: 38 breaks and a control are ready in `D:/Souqak-Setup/backend/break-sign-in`,
+   but none has run and the runner itself is untested. All through `slot.sh`, with R the worktree:
+   `node snapshot.mjs R database.tar` first (it migrates once), then `node run.mjs R <full path>/list.mjs <group>` for the groups `sql0`, `sql1`, `js0`, `js1`.
+   Everything must be "caught" except the control in `js0` and `js1`.
 2. Unit tests for what the database test does not reach: `SOUQAK_ORIGIN` (https, or http on this computer, nothing after the port), the cookie name on http, the network address (IPv6 counts per /64, `::ffff:` is IPv4, a missing or odd header shares one limit).
 3. Mailbox: `lib/server/mailbox.ts`, `send({ to, kind, code })` with kinds confirmation, recovery, new-email. Simulated: one file per message in a folder outside Git, named by a setting, only when the origin is this computer. No mailbox: every route that sends a code answers 503 to everybody, known or not. `send` returns a promise, so the answer never waits for it.
 4. Routes `register`, `confirm`, `recovery`, `new-password`, `email`, `email/confirm`, all POST under `/api/account`. Field codes: required, invalid, too_short, too_long. After a new password or a changed address the cookie is removed, because all sessions have ended.
 5. Tests still missing: the same number of hashes and database statements for a known and an unknown address, no code in any answer or log, and the whole path from the register route to a store request.
 6. Final report: under 200 words, form in the brief.
+
+## Open question: the screens and `auth.ts` disagree (found 23 December, not decided)
+| Subject | Screens in `public/review-gallery/w011-w021` | `auth.ts` |
+|---|---|---|
+| Recovery code | W013: five digits, and "Send the code again" | 64 characters, made for a link. The code alone finds the account |
+| New password | W014: 8 characters, a capital, a symbol, a number | 12 to 256 characters, no other rule |
+| Registration | W016 to W021: no step that confirms the address | No sign-in before the address is confirmed |
+
+- Five digits are only 100,000 codes, so they need the address beside the code and a few tries per code. That changes the rules and the store.
+- Asking for a new confirmation code does not work today: a second `register` within the hour sends nothing.
+- Settle this before step 4, because it decides the fields of those routes. No decision was found in the handoffs, `PROJECT.md` or the function board.
 
 ## Agreed with others
 - **Frontend Vice Head** has these names: pages call `app()`, then `who.person`, `who.businesses`, `who.member`, `who.staff` with `await headers()`. `POST /api/account/sign-in` answers `{ result: { next: "done" } }` or `"code"`; `POST /api/account/sign-out` answers `{ next: "sign-in" }`; `GET /api/account` answers `{ accountId, businesses, staff }`. Errors: 400 `invalid` with `fields`, 401 `refused` or `signed_out`, 403 `denied`, 404 `missing`, 429 `too_many` with `retryAfterMs`, 503 `unavailable` or `unconfirmed`.
