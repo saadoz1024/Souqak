@@ -54,7 +54,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`. All branches start w
 | 10 Product options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `product-options` | Nothing pushed yet |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | `manufacturing` `6777b1a8` | Design only. Restarted |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `notifications` | Nothing pushed yet |
-| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `applications-staff` `04112fc8` | Design only. Restarted itself |
+| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `applications-staff` `04112fc8` | Building since its own restart |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | `coupons-reviews` `38bcb064` | Design only. Restarted |
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | `store-settings` `42da7176` | At work. Not read yet |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | `account-security` | Nothing pushed yet. Told to agree with piece 2 where the second step enters |
@@ -66,6 +66,7 @@ A builder that sends "RESTART ME" gets `t3_thread_send` on its own thread with `
 The brief holds the rules on migration names, permissions, staff rights and who is asking. In addition:
 
 - **Files (7):** a piece writes `souqak.<piece>_files(owner_id, parent, step)`, which says who may read, add or change. It sets the gate of its purpose in `souqak.file_purposes` and calls `souqak.attach_files(owner_id, purpose, record_id, file_ids)`, where null means done. This matters for 6, 8, 10, 12, 14 and 19b. Piece 12 offers `manufacturing.file_allowed(file_id)`.
+- **Files without a store (7, 8, 14, later 15):** decided on 23 December at 00:55. A file belongs to a store or to a person. New purpose `application-picture`; `souqak.hand_over_files(ids, store_id, purpose_name, parent)` moves files to the new store on approval. Piece 7's migration becomes `2026-12-23-shared-files.sql`, so that it runs before all others. Pieces 7, 8 and 14 are told. Do not join `6d5f7cbc`, wait for the changed tables.
 - **Coupons (19a and 5):** `souqak.use_coupon(order_id, code, lines)` inside the order's transaction, `souqak.release_coupon(order_id)` where the stock is released.
 - **Orders (5 and 4):** piece 4 puts the question into `souqak.product_is_ordered(product_id)`. Piece 5 replaces only that function, so that it also knows its own order lines. Both are told.
 - **Delivery choice (9 and 5):** piece 9 builds the address book first.
@@ -77,7 +78,7 @@ The brief holds the rules on migration names, permissions, staff rights and who 
 1. Look at the messages and new commits since this handoff. Answer the builders first.
 2. Piece 4's `staff` kind at `a00ed522`: read, join, push, and tell 14, 19b and the restarted pieces. Then piece 1's ten corrections the same way. Its migration gets a new checksum.
 3. Tell piece 2 about the email address, the one contract above that is marked "Not sent".
-4. Read piece 7 at `6d5f7cbc` and join it. Pass its interface to 6, 8, 10, 12, 14 and 19b.
+4. Read piece 7 when it has pushed the tables with personal files, not at `6d5f7cbc`, and join it before the other new pieces. Pass its interface to 6, 8, 10, 12, 14 and 19b.
 5. Pull request 174: when Quality has reviewed it, ask the Head for the merge.
 6. Second group of pull requests: native suites (3 part B), then piece 1, 2, the permission table and 4. Before each: a Workflow with readers and one sceptic, up to date with main, secret scan, exact version checked.
 7. Launch 11 and 16 as soon as piece 5's tables are joined.
