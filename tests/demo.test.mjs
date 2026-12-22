@@ -112,3 +112,9 @@ test("every policy still forbids outside sources and still allows its inline cod
 test("a build leaves the review gallery as it was", () => {
   assert.deepEqual(digests(gallery), before);
 });
+
+test("the short address opens the start page", async () => {
+  const { default: config } = await import("../next.config.ts");
+  assert.deepEqual(await config.redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
+  assert.ok(files.includes("index.html"));
+});
