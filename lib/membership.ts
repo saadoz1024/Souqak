@@ -18,6 +18,10 @@ export const privateActions: ReadonlySet<string> = new Set([
   "factory.request.read",
   "factory.attachment.read",
   "vendor.setup.read",
+  "business.document.read",
+  "business.document.write",
+  "supplier.attachment.read",
+  "supplier.attachment.write",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
@@ -26,6 +30,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.notification.read",
   "shopper.notification.write",
   "shopper.application.own",
+  "shopper.file.own",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
