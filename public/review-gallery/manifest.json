@@ -30,7 +30,7 @@
       "area": "Investor",
       "title": "Investor portfolio",
       "titleAr": "محفظة المستثمر",
-      "pr": 0,
+      "pr": 162,
       "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
       "pages": [
         {
@@ -51,7 +51,7 @@
       "area": "Investor",
       "title": "Store comparison",
       "titleAr": "مقارنة المتاجر",
-      "pr": 0,
+      "pr": 162,
       "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
       "pages": [
         {
@@ -73,7 +73,7 @@
       "area": "Investor",
       "title": "Store directory and analytics plans",
       "titleAr": "دليل المتاجر وباقات التحليلات",
-      "pr": 0,
+      "pr": 162,
       "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
       "pages": [
         {
@@ -110,7 +110,7 @@
       "area": "Investor",
       "title": "Store analytics",
       "titleAr": "تحليلات المتجر",
-      "pr": 0,
+      "pr": 162,
       "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
       "pages": [
         {
@@ -131,7 +131,7 @@
       "area": "Investor",
       "title": "Investor chats",
       "titleAr": "محادثات المستثمر",
-      "pr": 0,
+      "pr": 162,
       "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
       "pages": [
         {
@@ -1173,7 +1173,7 @@
       "area": "Website",
       "title": "Category browser",
       "titleAr": "تصفح الفئات",
-      "pr": 0,
+      "pr": 162,
       "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
       "pages": [
         {
@@ -1290,7 +1290,7 @@
       "area": "Website",
       "title": "Empty cart",
       "titleAr": "السلة الفارغة",
-      "pr": 0,
+      "pr": 162,
       "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
       "pages": [
         {
@@ -1335,7 +1335,7 @@
       "area": "Website",
       "title": "Language menu",
       "titleAr": "قائمة اللغات",
-      "pr": 0,
+      "pr": 162,
       "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
       "pages": [
         {
@@ -1574,7 +1574,7 @@
       "area": "Website",
       "title": "Filtered search results",
       "titleAr": "نتائج البحث مع الفلاتر",
-      "pr": 0,
+      "pr": 162,
       "commit": "c2810666379a272ea9e26d342d7602a51bb6d39d",
       "pages": [
         {
@@ -1936,7 +1936,7 @@
       "area": "Website",
       "title": "Customer help center",
       "titleAr": "المساعدة والدعم",
-      "pr": 0,
+      "pr": 162,
       "commit": "c2810666379a272ea9e26d342d7602a51bb6d39d",
       "pages": [
         {
@@ -1952,7 +1952,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "1915d21c20aed6b8dc274c94b0aa356a56d499f653abbe3e3f1883f5e389e8cd",
+    "en.html": "f4e798e77cd05a2a98256d4326d534c58e91310d3f80e7be77a0c2274214c036",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
@@ -1962,7 +1962,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "9cd47d821aca2c8df3a52259f737e5f3d0f90344b4c7af06f95e2af0a0fb29d6",
+    "index.html": "f6d3314ebeda62289b0062ea466e6cf31ff50143673263d88f165e7ba82f4369",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
