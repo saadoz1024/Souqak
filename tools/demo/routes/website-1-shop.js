@@ -29,61 +29,100 @@
     return element;
   };
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
-  /* id: [Arabic, English, price, old price, rating, sold, brand, store, how the drawn card is recognised, extra words to search] */
+  /* id: [Arabic, English, price and old price in riyals, rating, sold, brand, store, words: the kind first, then what a search or filter may ask for].
+     The design has a picture of each of these, and art/website-1.json names it by the same id. Every list, search and store holds only these, in this order. */
+  const CLOTHES = "ملابس قميص سترة جاكيت معطف جينز سروال سراويل بنطلون تيشيرت هودي shirt t-shirt jacket coat jeans trousers hoodie";
   const ITEMS = {
-    macbook: ["ماك بوك إير 13 بوصة من آبل بشريحة M4، 256 جيجابايت", "Apple MacBook Air 13-inch with M4 chip, 256 GB", 849.99, 896.25, 4.5, 3171, "apple", "apple", /ماك بوك|MacBook/i, "laptop لابتوب حاسوب apple أبل آبل 16GB Apple M4 13\" macOS silver فضي"],
-    s23: ["هاتف ذكي سامسونج جالكسي S23، ذاكرة 256 جيجابايت", "Samsung Galaxy S23 smartphone, 256GB", 2799, 0, 4.7, 2100, "samsung", "market", /S23/, "phone هاتف electronics"],
-    aldo: ["حقيبة يد جلدية فاخرة من ألدو، لون أسود", "Aldo premium leather handbag, black", 349, 0, 4.7, 2100, "aldo", "bags", /ألدو|Aldo/i, "bag حقيبة أسود black"],
-    buds: ["سماعات أذن لاسلكية من سوني، عازلة للضوضاء", "Sony wireless noise-cancelling earphones", 599, 0, 4.7, 2100, "sony", "market", /من سوني|Sony wireless/i, "headphone airpods سماعة electronics"],
-    dress: ["فستان سهرة أنيق من تصميم تجريبي، مقاس M", "Elegant evening dress, sample design, size M", 249, 0, 4.7, 2100, "", "bags", /فستان سهرة أنيق من تصميم|dress(, sample| by Rima)/i, "dress فستان"],
-    watchse: ["ساعة ذكية أبل ووتش SE، شاشة Retina", "Apple Watch SE smartwatch, Retina display", 1099, 0, 4.8, 1500, "apple", "apple", /ووتش SE|Watch SE/i, "watch ساعة electronics apple"],
-    anker: ["سماعات أذن لاسلكية أنكر، تصميم مريح", "Anker wireless earphones, comfortable design", 599, 0, 4.5, 800, "anker", "market", /أنكر|Anker/i, "headphone سماعة"],
-    canon: ["كاميرا كانون EOS 90D، عدسة 18-55 ملم", "Canon EOS 90D camera with 18-55 mm lens", 3299, 0, 4.9, 700, "canon", "market", /EOS 90D/i, "camera كاميرا"],
-    dell: ["جهاز لابتوب ديل XPS 13، معالج i7، 16 جيجابايت", "Dell XPS 13 laptop, i7 processor, 16GB", 5499, 0, 4.4, 400, "dell", "market", /XPS 13/i, "laptop لابتوب 16GB Intel Core i7 13\""],
-    tv: ["جهاز تلفاز OLED سوني، دقة 4K، شاشة 55 بوصة", "Sony OLED TV, 4K, 55 inch", 3999, 0, 4.6, 300, "sony", "market", /OLED TV|تلفاز OLED/i, "tv تلفاز"],
-    cat: ["غذاء قطط بالغ بنكهة الدجاج والخضار، كيس 1.43 كجم", "Adult cat food, chicken and vegetables, 1.43 kg bag", 189, 0, 4.7, 1500, "", "market", /غذاء قطط|cat food/i, "food طعام"],
-    headset: ["سماعات رأس لاسلكية بتقنية إلغاء الضوضاء", "Wireless noise-cancelling headphones", 299, 0, 4.8, 2500, "", "market", /سماعات رأس|cancelling headphones/i, "headphone سماعة"],
-    handbag: ["حقيبة يد جلدية فاخرة للنساء، تصميم عصري", "Premium leather handbag for women", 350, 0, 4.5, 3000, "", "bags", /حقيبة يد جلدية فاخرة للنساء|handbag for women/i, "bag حقيبة"],
-    shoes: ["حذاء رياضي مريح للرجال", "Comfortable sports shoes for men", 280, 0, 4.7, 2800, "", "market", /حذاء رياضي|sports shoes/i, "shoe حذاء adidas أديداس أديباس"],
-    amoled: ["هاتف ذكي بشاشة AMOLED وذاكرة كبيرة", "Smartphone with AMOLED screen and large memory", 950, 0, 4.9, 2200, "xiaomi", "market", /AMOLED/, "phone هاتف"],
-    gown: ["فستان سهرة أنيق للنساء، قماش فاخر", "Elegant evening dress for women", 420, 0, 4.6, 1100, "", "bags", /فستان سهرة أنيق للنساء|dress for women/i, "dress فستان"],
-    smart: ["ساعة ذكية بشاشة لمس لمتابعة اللياقة", "Smart watch with touch screen", 320, 0, 4.7, 1600, "xiaomi", "market", /بشاشة لمس|with touch screen/i, "watch ساعة"],
-    shirt: ["قميص قطني مريح للرجال", "Comfortable cotton shirt for men", 150, 0, 4.7, 1500, "", "market", /قميص قطني|cotton shirt/i, "shirt قميص"],
-    charger: ["شاحن لاسلكي سريع للهواتف الذكية", "Fast wireless charger for smartphones", 99, 0, 4.7, 1800, "", "market", /شاحن لاسلكي|wireless charger/i, "charger شاحن"],
+    macbook: ["ماك بوك إير 13 بوصة من آبل بشريحة M4، 256 جيجابايت", "Apple MacBook Air 13-inch with M4 chip, 256 GB", 3187.46, 3360.94, 4.5, 3171, "apple", "apple", "laptop electronics computer لابتوب حاسوب 16GB Apple M4 13\" macOS silver فضي 1080p 60 Hz USB4"],
+    watch10: ["ساعة آبل سيريس 10 GPS بحجم 46 مم، علبة من الألمنيوم باللون الوردي الذهبي", "Apple Watch Series 10 GPS 46 mm, rose gold aluminium case", 1799, 1999, 4.8, 1240, "apple", "apple", "watch watches electronics smart ساعات ذكية"],
+    chair: ["كرسي بذراعين من القماش، رمادي", "Fabric armchair, grey", 799, 1598, 4.7, 860, "sultan", "furniture", "chair furniture أثاث كراسي"],
+    perfume: ["عطر ميستيكال ميستيك من أروما باشنز", "Aroma Passions Mystical Mystique perfume", 220, 0, 4.6, 2140, "aroma", "market", "perfume beauty عطور"],
+    airpodspro: ["سماعات إيربودز برو من أبل مع علبة الشحن", "Apple AirPods Pro with charging case", 949, 1265, 4.9, 3420, "apple", "apple", "earphones headphones earbuds audio electronics سماعة"],
+    sweatshirt: ["سويت شيرت قطني، أزرق داكن", "Cotton sweatshirt, dark blue", 159, 265, 4.4, 980, "souqak", "market", `clothes ${CLOTHES} blue أزرق`],
+    robot: ["مكنسة روبوت من eufy، أسود", "eufy robot vacuum, black", 899, 1199, 4.7, 1530, "eufy", "market", "robot homecare home electronics cleaner منزل تنظيف black أسود"],
+    cat: ["غذاء قطط من غودلاندز بالدجاج والخضار، كيس 1.43 كجم", "Goodlands cat food, chicken and vegetables, 1.43 kg bag", 189, 236, 4.7, 1500, "goodlands", "market", "petfood pet food طعام حيوانات"],
+    oranges: ["برتقال طازج، 1 كجم", "Fresh oranges, 1 kg", 8, 0, 4.6, 5200, "souqak", "market", "fruit food طعام فواكه"],
+    iphone17pro: ["آيفون 17 برو، 256 جيجابايت، برتقالي", "iPhone 17 Pro, 256 GB, orange", 5299, 0, 4.9, 2900, "apple", "apple", "phone smartphone electronics هاتف جوال 12GB 120 Hz"],
+    handbag: ["حقيبة يد جلدية فاخرة للنساء، تصميم عصري", "Premium leather handbag for women", 350, 438, 4.5, 3000, "souqak", "bags", "bag bags حقائب شنطة"],
+    shoes: ["حذاء رياضي مريح للرجال", "Comfortable sports shoes for men", 280, 0, 4.7, 2800, "souqak", "market", "shoes sneakers adidas أحذية أديداس أديباس"],
+    ipad: ["آيباد ميني بشاشة 8.3 بوصة، رمادي فلكي", "iPad mini with 8.3-inch display, space grey", 2099, 2299, 4.8, 1310, "apple", "apple", "tablet electronics لوحي 60 Hz"],
+    xbox: ["وحدة تحكم لاسلكية إكس بوكس من مايكروسوفت، أزرق وأسود", "Microsoft Xbox wireless controller, blue and black", 549, 0, 4.6, 1720, "microsoft", "market", "controller gaming electronics ألعاب blue black أزرق أسود"],
+    airpodsmax: ["سماعات رأس إيربودز ماكس من أبل، عازلة للضوضاء", "Apple AirPods Max noise-cancelling headphones", 2199, 2749, 4.6, 1180, "apple", "apple", "headset headphones audio electronics سماعة"],
+    deodorant: ["مزيل عرق دوف للرجال Clean Comfort", "Dove Men+Care Clean Comfort deodorant", 25, 0, 4.3, 4100, "dove", "market", "care beauty عناية"],
+    snacks: ["رقائق بطاطس وشوكولاتة", "Potato crisps and chocolate", 19, 0, 4.4, 3600, "souqak", "market", "snack sweets food طعام حلويات تسالي"],
+    imac: ["آي ماك 27 بوصة بشاشة Retina 5K", "iMac 27-inch with Retina 5K display", 6999, 9999, 4.2, 410, "apple", "apple", "desktop electronics computer كمبيوتر حاسوب Intel Core i5 8GB macOS 1080p 60 Hz"],
+    watchse: ["ساعة ذكية أبل ووتش SE، شاشة Retina", "Apple Watch SE smartwatch, Retina display", 1099, 1465, 4.8, 1500, "apple", "apple", "watch watches electronics ساعات"],
+    macpro14: ["ماك بوك برو 14 بوصة M1", "MacBook Pro 14-inch M1", 6499, 7649, 4.9, 760, "apple", "apple", "laptop electronics computer لابتوب حاسوب 16GB 14\" macOS silver فضي 1080p 120 Hz USB4"],
+    macpro16: ["ماك بوك برو 16 بوصة i7", "MacBook Pro 16-inch i7", 5299, 8833, 4.1, 520, "apple", "apple", "laptop electronics computer لابتوب حاسوب Intel Core i7 16GB 16\" macOS silver فضي 720p 60 Hz"],
+    airpods: ["سماعات إيربودز 4 من أبل", "Apple AirPods 4", 549, 0, 4.5, 2600, "apple", "apple", "earphones headphones earbuds audio electronics سماعة"],
+    appletv: ["أبل تي في 4K مع جهاز التحكم", "Apple TV 4K with Siri Remote", 599, 0, 4.7, 930, "apple", "apple", "tv television electronics تلفاز تلفزيون"],
+    case: ["غطاء سيليكون لآيفون، أزرق", "Apple silicone case for iPhone, blue", 199, 0, 4, 2250, "apple", "apple", "accessory accessories cover إكسسوارات كفر blue"],
+    cable: ["كابل شحن USB مع محول", "USB charging cable with adapter", 99, 0, 4.2, 1960, "souqak", "market", "accessory accessories charger cable electronics إكسسوارات شاحن"],
+    mouse: ["فأرة لاسلكية من لوجيتك", "Logitech wireless mouse", 399, 0, 4.8, 1340, "logitech", "market", "accessory accessories mouse electronics computer إكسسوارات ماوس"],
+    blackchair: ["كرسي أسود بأرجل معدنية", "Black chair with metal legs", 149, 0, 3.4, 640, "sultan", "furniture", "chair furniture أثاث كراسي black"],
+    plumbag: ["حقيبة يد جلدية بجيب أمامي، لون برقوقي", "Leather handbag with front pocket, plum", 420, 0, 4.6, 710, "souqak", "bags", "bag bags حقائب شنطة"],
+    hoodie: ["هودي للأطفال، أخضر وبني", "Kids' hoodie, green and brown", 89, 119, 4.7, 1450, "souqak", "market", `clothes ${CLOTHES} kids`],
+    salmon: ["شرائح سلمون مجمدة، 500 جم", "Frozen salmon fillets, 500 g", 69, 0, 4.5, 890, "souqak", "market", "frozen fish food طعام سمك"],
+    dairy: ["مجموعة ألبان وأجبان", "Milk and cheese selection", 45, 0, 4.6, 1990, "souqak", "market", "dairy food طعام حليب جبن"],
+    baby: ["مجموعة العناية بالطفل", "Baby care set", 119, 149, 4.8, 1650, "souqak", "market", "baby child kids أطفال رضع"],
+    cleaning: ["مجموعة نايس: صابون يدين وجل غسيل", "Nice hand soap and laundry gel set", 39, 52, 4.4, 1380, "nice", "market", "homecare home cleaner منزل تنظيف منظف"],
+    iphoneair: ["آيفون إير، 256 جيجابايت، أزرق سماوي", "iPhone Air, 256 GB, sky blue", 4899, 0, 4.7, 1150, "apple", "apple", "phone smartphone electronics هاتف جوال 12GB 120 Hz blue"],
+    iphone17: ["آيفون 17، 256 جيجابايت، أسود", "iPhone 17, 256 GB, black", 3799, 0, 4.8, 2450, "apple", "apple", "phone smartphone electronics هاتف جوال 8GB 120 Hz black"],
+    iphone16: ["آيفون 16، 128 جيجابايت، أزرق", "iPhone 16, 128 GB, blue", 3199, 3599, 4.8, 3050, "apple", "apple", "phone smartphone electronics هاتف جوال 8GB 60 Hz blue"],
+    iphone16e: ["آيفون 16e، 128 جيجابايت، أسود", "iPhone 16e, 128 GB, black", 2599, 0, 4.4, 1270, "apple", "apple", "phone smartphone electronics هاتف جوال 8GB 60 Hz black"],
+    iphone15pro: ["آيفون 15 برو، 128 جيجابايت، تيتانيوم أزرق", "iPhone 15 Pro, 128 GB, blue titanium", 3599, 4499, 4.7, 1890, "apple", "apple", "phone smartphone electronics هاتف جوال 8GB 120 Hz blue"],
+    iphone15max: ["آيفون 15 برو ماكس، 256 جيجابايت، تيتانيوم طبيعي", "iPhone 15 Pro Max, 256 GB, natural titanium", 4199, 5249, 4.7, 1560, "apple", "apple", "phone smartphone electronics هاتف جوال 8GB 120 Hz"],
+    iphone13pro: ["آيفون 13 برو، 128 جيجابايت، ذهبي", "iPhone 13 Pro, 128 GB, gold", 2499, 0, 4.6, 980, "apple", "apple", "phone smartphone electronics هاتف جوال 120 Hz"],
+    iphone13: ["آيفون 13، 128 جيجابايت، أحمر", "iPhone 13, 128 GB, red", 1899, 2373, 4.5, 2210, "apple", "apple", "phone smartphone electronics هاتف جوال 4GB 60 Hz"],
+    iphone12: ["آيفون 12، 64 جيجابايت، أخضر", "iPhone 12, 64 GB, green", 1399, 1999, 4.2, 1830, "apple", "apple", "phone smartphone electronics هاتف جوال 4GB 60 Hz"],
   };
-  const DISCOUNT = { s23: 25, buds: 25, watchse: 25, canon: 10, dell: 15, cat: 20, handbag: 20, smart: 20, charger: 20, tv: 30, anker: 15 };
-  const BRANDS = { apple: ["أبل", "Apple"], samsung: ["سامسونج", "Samsung"], sony: ["سوني", "Sony"], dell: ["Dell", "Dell"], xiaomi: ["شاومي", "Xiaomi"], canon: ["كانون", "Canon"], anker: ["أنكر", "Anker"], aldo: ["ألدو", "Aldo"] };
+  const LIST = Object.keys(ITEMS);
+  /* Names that the approved pages draw on cards although the design has no picture of that product. They open a page of their own, and no list holds them. */
+  const NAMED = {
+    s23: ["هاتف ذكي سامسونج جالكسي S23، ذاكرة 256 جيجابايت", "Samsung Galaxy S23 smartphone, 256GB", 2799, 3732, 4.7, 2100, "samsung", "market", "phone"],
+    aldo: ["حقيبة يد جلدية فاخرة من ألدو، لون أسود", "Aldo premium leather handbag, black", 349, 0, 4.7, 2100, "aldo", "bags", "bag"],
+    buds: ["سماعات أذن لاسلكية من سوني، عازلة للضوضاء", "Sony wireless noise-cancelling earphones", 599, 799, 4.7, 2100, "sony", "market", "earphones"],
+    dress: ["فستان سهرة أنيق من تصميم تجريبي، مقاس M", "Elegant evening dress, sample design, size M", 249, 0, 4.7, 2100, "", "bags", "clothes"],
+    anker: ["سماعات أذن لاسلكية أنكر، تصميم مريح", "Anker wireless earphones, comfortable design", 599, 705, 4.5, 800, "anker", "market", "earphones"],
+    canon: ["كاميرا كانون EOS 90D، عدسة 18-55 ملم", "Canon EOS 90D camera with 18-55 mm lens", 3299, 3666, 4.9, 700, "canon", "market", "camera"],
+    dell: ["جهاز لابتوب ديل XPS 13، معالج i7، 16 جيجابايت", "Dell XPS 13 laptop, i7 processor, 16GB", 5499, 6469, 4.4, 400, "dell", "market", "laptop"],
+    tv: ["جهاز تلفاز OLED سوني، دقة 4K، شاشة 55 بوصة", "Sony OLED TV, 4K, 55 inch", 3999, 5713, 4.6, 300, "sony", "market", "tv"],
+  };
+  /* How the drawn cards are recognised by their name. */
+  const DRAWN = { s23: /S23/, aldo: /ألدو|Aldo/i, buds: /من سوني|Sony wireless/i, dress: /فستان سهرة أنيق من تصميم|dress(, sample| by Rima)/i, watchse: /ووتش SE|Watch SE/i, anker: /أنكر|Anker/i, canon: /EOS 90D/i, dell: /XPS 13/i, tv: /OLED TV|تلفاز OLED/i };
+  const BRANDS = { apple: ["أبل", "Apple"], sultan: ["أثاث السلطان", "Al Sultan"], aroma: ["أروما باشنز", "Aroma Passions"], souqak: ["سوقك", "Souqak"], eufy: ["eufy", "eufy"], goodlands: ["غودلاندز", "Goodlands"], microsoft: ["مايكروسوفت", "Microsoft"], dove: ["دوف", "Dove"], logitech: ["لوجيتك", "Logitech"], nice: ["نايس", "Nice"] };
   const STORES = {
     apple: ["المتجر الرسمي لأبل", "Official Apple store"],
     market: ["متجر سوقك", "Souqak Market"],
     furniture: ["متجر أثاث السلطان", "Al Sultan Furniture"],
     bags: ["متجر حقائب زارا", "Zara Bags store"],
   };
-  const make = (id) => {
-    if (ITEMS[id]) {
-      const [ar, en, price, was, rating, sold, brand, store, , words] = ITEMS[id];
-      const off = DISCOUNT[id] || (was ? Math.round((1 - price / was) * 100) : 0);
-      return { id, name: [ar, en], price, was: off ? was || Math.round(price / (1 - off / 100)) : 0, off, rating, sold, brand, store, words, usd: id === "macbook" };
-    }
-    /* A sample item of a topic that has no drawn product: g|Arabic|English|number|store */
-    const [kind, ar, en, n, store = "market"] = String(id).split("|");
-    if (kind !== "g") return make("macbook");
-    const seed = [...`${en}${n}`].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973, 7);
-    const price = 30 + (seed % 90) * 10;
-    const off = seed % 3 ? 0 : 20;
-    return { id, name: [`${ar}، منتج تجريبي ${n}`, `${en}, sample item ${n}`], price, was: off ? Math.round(price * 1.25) : 0, off, rating: 4 + (seed % 10) / 10, sold: 100 + (seed % 900), brand: "", store, words: `${ar} ${en}`, usd: false };
+  const make = (wanted) => {
+    const id = ITEMS[wanted] || NAMED[wanted] ? wanted : "macbook";
+    const [ar, en, price, was, rating, sold, brand, store, words] = ITEMS[id] || NAMED[id];
+    return { id, name: [ar, en], price, was, off: was ? Math.round((1 - price / was) * 100) : 0, rating, sold, brand, store, words };
   };
-  const samples = (ar, en, count = 6, store = "market") => Array.from({ length: count }, (_, i) => `g|${ar}|${en}|${i + 1}|${store}`);
-  const riyals = (product, amount) => (product.usd ? Math.round(amount * 375) / 100 : amount);
   const sar = (amount) => (lang === "en" ? `SAR ${amount.toFixed(2)}` : `${amount.toFixed(2)} ر.س`);
-  const priceText = (product, amount = product.price) => (product.usd ? `$${amount.toFixed(2)}` : sar(amount));
+  /* The pages that the design draws for the MacBook give its price in dollars. */
+  const ownPrice = (product) => (product.id === "macbook" ? `$${(product.price / 3.75).toFixed(2)}` : sar(product.price));
 
   /* Which product a drawn or written card shows. */
   const identify = (card) => {
     if (!card) return "macbook";
     if (card.dataset.product) return card.dataset.product;
     const name = card.querySelector("h3")?.textContent || "";
-    return Object.keys(ITEMS).find((id) => ITEMS[id][8].test(name)) || samples(name.trim(), name.trim(), 1)[0];
+    return Object.keys(DRAWN).find((id) => DRAWN[id].test(name)) || "macbook";
+  };
+  /* A picture box takes its whole tile, and the map puts the product's own picture in the middle of it.
+     A name without a picture keeps the grey box, with the reason where there is room: never another product's picture. */
+  const pose = (box, product, room) => {
+    if (!box) return;
+    box.dataset.picture = product.id;
+    if (ITEMS[product.id]) return Object.assign(box.style, { inset: "0", inlineSize: "auto", blockSize: "auto", maxWidth: "none", placeSelf: "stretch", borderRadius: "inherit" });
+    if (!room) return;
+    box.textContent = t("لا توجد صورة لهذا المنتج في العرض", "The demo has no picture of this product");
+    box.setAttribute("aria-label", box.textContent);
+    Object.assign(box.style, { display: "grid", placeItems: "center", padding: "16px", boxSizing: "border-box", color: "#43414f", fontSize: "16px", lineHeight: "24px", textAlign: "center" });
   };
   /* The product of this page. Each history entry remembers its own, so that Back shows what was there. */
   const remembered = (key, fallback) => {
@@ -92,7 +131,7 @@
     demo.save({ [key]: value });
     return value;
   };
-  const current = () => make(demo.read().product || "macbook");
+  const current = () => make(demo.read().product);
   const openProduct = (card) => demo.save({ product: identify(card) });
 
   /* ---------- Basket and favourites ---------- */
@@ -129,7 +168,7 @@
     else {
       /* The shape the basket and checkout pages read: the name in both languages and the price in US dollars. */
       const product = make(id);
-      basket.push({ id, qty, name: { ar: product.name[0], en: product.name[1] }, price: product.usd ? product.price : Math.round((product.price / 3.75) * 100) / 100 });
+      basket.push({ id, qty, name: { ar: product.name[0], en: product.name[1] }, price: Math.round((product.price / 3.75) * 100) / 100 });
     }
     demo.save({ basket });
     paint();
@@ -160,15 +199,14 @@
   /* ---------- Cards ---------- */
   /* Drawn cards word the same product differently. They say what the product page and basket say. */
   const agree = (card, heading) => {
-    const id = card.dataset.product;
-    if (!ITEMS[id] || id === "macbook") return;
-    const product = make(id);
+    if (!DRAWN[card.dataset.product]) return;
+    const product = make(card.dataset.product);
     heading.textContent = pick(product.name);
     const was = card.querySelector(".prices s, .was");
     if (was) {
       was.hidden = !product.was;
       const amount = was.querySelector("bdi");
-      if (was.matches(".was")) amount.textContent = product.was ? priceText(product, product.was) : "";
+      if (was.matches(".was")) amount.textContent = product.was ? sar(product.was) : "";
       else if (product.was) was.replaceChildren(amount, ` ${product.was.toFixed(2)}`);
     }
     const sale = card.querySelector(".sale");
@@ -186,12 +224,14 @@
       /* Other boxes of the pages are called cards too; only a product card has these buttons. */
       if (!card.querySelector(".add, .like, .fav")) continue;
       const heading = card.querySelector("h3");
-      card.dataset.product = identify(card);
+      if (!card.dataset.product) {
+        card.dataset.product = identify(card);
+        if (heading) agree(card, heading);
+      }
       const heart = card.querySelector(".like, .fav");
       if (heart && wished.has(identify(card))) showHeart(heart, true);
       if (heart) { heart.disabled = false; heart.removeAttribute("aria-describedby"); }
       if (!heading || heading.querySelector("a.demo-product")) continue;
-      agree(card, heading);
       const link = document.createElement("a");
       link.className = "demo-product";
       link.href = demo.address("W022");
@@ -233,23 +273,24 @@
     node("p", `${name}. ${t("لوحة المستثمر في العرض تعرض بيانات تجريبية.", "The investor dashboard of the demo shows sample data.")}`, dialog);
     button(dialog, t("فتح لوحة المستثمر", "Open the investor dashboard"), () => demo.go("I001"));
   });
-  const openStore = (store) => {
-    if (store === "apple") return demo.go("W033");
-    const list = store === "furniture" ? samples("أثاث", "Furniture", 8, "furniture")
-      : Object.keys(ITEMS).filter((id) => ITEMS[id][7] === store);
-    demo.save({ coll: { title: STORES[store], ids: list.length ? list : samples(...STORES[store], 6, store), store } });
-    demo.go("W034");
-  };
+  /* Fills the store page and names the frame that shows it. */
+  const collect = (title, ids, store) => { demo.save({ coll: { title, ids, store }, filters: {} }); return "W034"; };
+  const openStore = (store) => (store === "apple" ? "W033" : collect(STORES[store], LIST.filter((id) => make(id).store === store), store));
   const allStores = () => box(t("جميع المتاجر", "All stores"), (dialog) => {
     node("p", t("متاجر تجريبية.", "Sample stores."), dialog);
-    for (const [store, name] of Object.entries(STORES)) button(dialog, pick(name), () => openStore(store), true);
+    for (const [store, name] of Object.entries(STORES)) button(dialog, pick(name), () => demo.go(openStore(store)), true);
   });
   const wishlist = () => box(t("المفضلة", "Favourites"), (dialog) => {
     const ids = demo.read().wish || [];
     const list = ids.length ? ids : [demo.read().product || "macbook"];
     for (const id of list) {
       const product = make(id);
-      button(dialog, `${pick(product.name)} · ${priceText(product)}`, () => { demo.save({ product: id }); demo.go("W022"); }, true);
+      const line = button(dialog, `${pick(product.name)} · ${sar(product.price)}`, () => { demo.save({ product: id }); demo.go("W022"); }, true);
+      Object.assign(line.style, { display: "flex", alignItems: "center", gap: "12px", width: "100%", padding: "8px 12px", textAlign: "start" });
+      const picture = node("span");
+      Object.assign(picture.style, { flex: "none", width: "56px", height: "56px", borderRadius: "8px", background: "#e9ebf0" });
+      picture.dataset.picture = id;
+      line.prepend(picture);
     }
   });
   const chat = () => box(t("محادثة المتجر", "Store chat"), (dialog) => {
@@ -335,47 +376,50 @@
   };
   const hide = (selector) => all(selector).forEach((element) => { element.hidden = true; element.style.display = "none"; });
 
-  /* ---------- Topics: what a category, brand or banner opens ---------- */
+  /* ---------- Topics and searches: what a category, brand, banner or typed word opens ---------- */
+  /* Letters that people write in more than one way, and the article, make no difference to a search. */
+  const plain = (text) => text.toLowerCase().replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/تي شيرت/g, "تيشيرت").replace(/(^|\s)ال(?=\S{2})/g, "$1");
+  const parts = Object.fromEntries(LIST.map((id) => { const p = make(id); return [id, plain([...p.name, p.words, p.brand, ...BRANDS[p.brand]].join(" ")).split(/[\s،,:]+/)]; }));
+  const has = (id, word) => parts[id].some((part) => part.startsWith(word));
+  /* Shows the results of a topic or search. Nothing found has a page of its own. */
+  const found = (title, ids) => {
+    if (!ids.length) { demo.save({ query: pick(title) }); return "W032"; }
+    demo.save({ search: { title, ids }, filters: {} });
+    return "W031";
+  };
+  /* Names on the pages: [Arabic, English, the word that finds its products]. Without a word, or without a product, there are no results. */
   const TOPICS = [
-    ["الحلويات والتسالي", "Sweets and snacks"], ["الألبان", "Dairy"], ["أطعمة مجمدة", "Frozen food"], ["فواكه وخضروات", "Fruit and vegetables"],
-    ["إلكترونيات", "Electronics", /electronics|phone|laptop|watch|headphone|camera|tv |charger/i], ["رعاية الطفل", "Child care"], ["الرعاية المنزلية", "Home care"],
-    ["تي شيرت", "T-shirts"], ["قميص", "Shirts", /shirt/i], ["الكترونيات", "Electronics", /electronics|phone|laptop|watch|headphone|camera|tv |charger/i], ["حقيبة", "Bags", /bag /i],
-    ["إكسسوارات", "Accessories", /charger|headphone/i], ["جاكيت", "Jackets"], ["فستان", "Dresses", /dress/i], ["سروال", "Trousers"],
-    ["سامسونج", "Samsung", /samsung/i], ["إتش بي", "HP"], ["شاومي", "Xiaomi", /xiaomi/i], ["فوجي فيلم", "Fujifilm"], ["لينوفو", "Lenovo"], ["سوني", "Sony", /sony/i], ["Dell", "Dell", /dell/i], ["أسوس", "Asus"], ["كانون", "Canon", /canon/i],
-    ["Cables", "Cables"], ["Power Banks", "Power Banks"], ["Chargers", "Chargers", /charger /i], ["Phone Cases", "Phone Cases"], ["Storage", "Storage"], ["Keyboards", "Keyboards"], ["Monitors", "Monitors"], ["Desktops", "Desktops"], ["Laptops", "Laptops", /laptop/i],
-    ["Lenses", "Lenses"], ["Action Cam", "Action Cam"], ["Tripods", "Tripods"], ["Mirrorless", "Mirrorless"], ["DSLR", "DSLR", /camera/i], ["Gaming Chairs", "Gaming Chairs"], ["VR Gear", "VR Gear"], ["Headsets", "Headsets", /headphone/i], ["Controllers", "Controllers"], ["Consoles", "Consoles"],
-    ["العطور", "Perfumes"], ["الساعات", "Watches", /watch /i],
+    ["الحلويات والتسالي", "Sweets and snacks", "snack"], ["الألبان", "Dairy", "dairy"], ["أطعمة مجمدة", "Frozen food", "frozen"], ["فواكه وخضروات", "Fruit and vegetables", "fruit"],
+    ["إلكترونيات", "Electronics", "electronics"], ["رعاية الطفل", "Child care", "baby"], ["الرعاية المنزلية", "Home care", "homecare"],
+    ["تي شيرت", "T-shirts", "clothes"], ["قميص", "Shirts", "clothes"], ["الكترونيات", "Electronics", "electronics"], ["حقيبة", "Bags", "bag"],
+    ["إكسسوارات", "Accessories", "accessory"], ["جاكيت", "Jackets", "clothes"], ["فستان", "Dresses"], ["سروال", "Trousers"],
+    ["سامسونج", "Samsung", "samsung"], ["إتش بي", "HP", "hp"], ["شاومي", "Xiaomi", "xiaomi"], ["فوجي فيلم", "Fujifilm", "fujifilm"], ["لينوفو", "Lenovo", "lenovo"], ["سوني", "Sony", "sony"], ["Dell", "Dell", "dell"], ["أسوس", "Asus", "asus"], ["كانون", "Canon", "canon"],
+    ["Cables", "Cables", "cable"], ["Power Banks", "Power Banks", "powerbank"], ["Chargers", "Chargers", "charger"], ["Phone Cases", "Phone Cases", "case"], ["Storage", "Storage", "storage"], ["Keyboards", "Keyboards", "keyboard"], ["Monitors", "Monitors", "monitor"], ["Desktops", "Desktops", "desktop"], ["Laptops", "Laptops", "laptop"],
+    ["Lenses", "Lenses", "lens"], ["Action Cam", "Action Cam", "actioncam"], ["Tripods", "Tripods", "tripod"], ["Mirrorless", "Mirrorless", "mirrorless"], ["DSLR", "DSLR", "dslr"], ["Gaming Chairs", "Gaming Chairs", "gamingchair"], ["VR Gear", "VR Gear", "vr"], ["Headsets", "Headsets", "headset"], ["Controllers", "Controllers", "controller"], ["Consoles", "Consoles", "console"],
+    ["العطور", "Perfumes", "perfume"], ["الساعات", "Watches", "watch"],
   ];
-  const haystack = (id) => { const p = make(id); return `${p.name[0]} ${p.name[1]} ${p.words} ${p.brand} `; };
-  const topicList = ([ar, en, match]) => {
-    const found = match ? Object.keys(ITEMS).filter((id) => match.test(haystack(id))) : [];
-    return found.length ? found : samples(ar, en);
-  };
-  const results = (title, ids) => { demo.save({ search: { title, ids }, filters: {} }); };
   const topic = (words) => {
-    const found = TOPICS.find(([ar, en]) => ar === words || en === words) || [words, words];
-    results([found[0], found[1]], topicList(found));
+    const [ar, en, word] = TOPICS.find((names) => names.includes(words)) || [words, words];
+    return found([ar, en], word ? LIST.filter((id) => has(id, word)) : []);
   };
-  /* The words of a search: the products that carry them, else sample items of those words. */
+  /* The products that carry every word of a search, else its noun (last in English, first in Arabic), else any of its words. */
   const searchList = (query) => {
-    const words = query.toLowerCase().split(/\s+/).filter((word) => word.length > 2);
-    const found = Object.keys(ITEMS).filter((id) => words.some((word) => haystack(id).toLowerCase().includes(word)));
-    return found.length ? found : samples(query, query);
+    const words = plain(query).split(/\s+/).filter((word) => word.length > 1 && !/^(for|and|the|with|من|مع|في)$/.test(word)).map((word) => word.replace(/(..)s$/, "$1"));
+    const noun = words[/[a-z]/i.test(query) ? words.length - 1 : 0];
+    const tests = words.length ? [(id) => words.every((word) => has(id, word)), (id) => has(id, noun), (id) => words.some((word) => has(id, word))] : [];
+    return tests.map((test) => LIST.filter(test)).find((ids) => ids.length) || [];
   };
-  const deals = () => results(["عروض اليوم", "Today's offers"], Object.keys(ITEMS).filter((id) => make(id).off));
-  /* The general list of the results page: everything the sample catalogue holds. */
-  const EVERYTHING = () => ({ title: ["جميع المنتجات", "All products"], ids: Object.keys(ITEMS) });
-  const IPHONES = () => ({ title: ["مجموعة آيفون", "iPhone collection"], ids: samples("آيفون", "iPhone", 12, "apple"), store: "apple" });
-
-  /* Search. The sample catalogue knows these words; anything else has no results. */
-  const KNOWN = /apple|mac|iphone|phone|laptop|watch|airpods|headphone|bag|shirt|hoodie|jacket|shoe|dress|charger|adidas|jeans|coat|sweat|trouser|أبل|ابل|ماك|آيفون|ايفون|هاتف|لابتوب|ساعة|سماع|حقيب|قميص|هودي|جاكيت|سترة|حذاء|فستان|شاحن|أديداس|أديباس|جينز|معطف|سويت|سروال|سراويل|تي شيرت/i;
   const search = (words) => {
     const query = words.trim();
-    if (!query) return;
+    if (!query) return "";
     demo.save({ query, searched: true });
-    if (KNOWN.test(query)) results([query, query], searchList(query));
-    demo.go(KNOWN.test(query) ? "W031" : "W032");
+    return found([query, query], searchList(query));
   };
+  const deals = () => found(["عروض اليوم", "Today's offers"], LIST.filter((id) => make(id).off));
+  /* The general list of the results page: everything the sample catalogue holds. */
+  const EVERYTHING = () => ({ title: ["جميع المنتجات", "All products"], ids: LIST });
+  const IPHONES = [["مجموعة آيفون", "iPhone collection"], LIST.filter((id) => has(id, "phone")), "apple"];
+
   const searchBox = (frame) => {
     const input = $(".search-field input");
     if (!input) return;
@@ -392,7 +436,8 @@
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       clearTimeout(wait);
-      search(input.value);
+      const to = search(input.value);
+      if (to) demo.go(to);
     });
     /* Everything in the box now opens something, so the old note no longer holds. */
     const note = $("#panel-note");
@@ -416,6 +461,15 @@
     t(`نص تجريبي عن ${product.name[0]}.`, `Sample text about ${product.name[1]}.`),
     t("يعرض هذا القسم شكل الصفحة فقط، ولا يصف منتجًا حقيقيًا.", "This section only shows the shape of the page. It does not describe a real product."),
   ];
+  /* The design has one picture of every product but the MacBook, so there is nothing to choose from. */
+  const onePicture = (product) => {
+    pose($(".gallery .main-photo, .gallery .photo"), product, true);
+    pose($("#viewer-photo"), product, true);
+    hide(".strip, .viewer-list, .viewer-step");
+    const viewer = $(".viewer-body");
+    if (viewer) viewer.style.gridTemplateColumns = "minmax(0, 1fr)";
+    setText("#viewer-title", t("معرض الصور", "Gallery"));
+  };
   const productPage = () => {
     const product = current();
     /* Says which product the drawn page shows, so that a picture can be chosen for it. */
@@ -427,9 +481,9 @@
     if (product.id === "macbook") return;
     const name = pick(product.name);
     setText(".summary .title", name);
-    $(".main-photo")?.setAttribute("aria-label", t(`صورة المنتج: ${name}`, `Product photo: ${name}`));
-    setText(".summary .price strong bdi", priceText(product));
-    setText(".summary .price s bdi", product.was ? priceText(product, product.was) : "");
+    onePicture(product);
+    setText(".summary .price strong bdi", sar(product.price));
+    setText(".summary .price s bdi", product.was ? sar(product.was) : "");
     setText(".summary .rating bdi", String(product.rating));
     setText(".summary .rating .muted", t(`(${product.sold} مباعة)`, `(${product.sold} sold)`));
     setText(".media .discount", product.off ? t(`خصم ${product.off}%`, `${product.off}% off`) : "");
@@ -447,6 +501,7 @@
       terms?.replaceChildren(node("li", t("شروط إرجاع تجريبية.", "Sample return terms.")), node("li", t("شروط ضمان تجريبية.", "Sample warranty terms.")));
     }
     setText(".shop h3 span", pick(STORES[product.store]));
+    if (product.store !== "apple") $(".shop .box")?.setAttribute("data-store", product.store);
     setText(".shop-about", t("وصف تجريبي للمتجر.", "Sample store description."));
     for (const words of all(".review .words")) words.textContent = t(`مراجعة تجريبية: ${product.name[0]} يطابق الوصف.`, `Sample review: ${product.name[1]} matches its description.`);
     hide(".review .chips");
@@ -478,7 +533,7 @@
     const body = table.createTBody();
     for (const [label, value] of [
       [t("اسم المنتج", "Product name"), pick(product.name)],
-      [t("السعر", "Price"), priceText(product)],
+      [t("السعر", "Price"), ownPrice(product)],
       [t("التقييم", "Rating"), String(product.rating)],
       [t("المواصفات", "Specifications"), t("نص تجريبي: لا توجد مواصفات مفصلة في هذا العرض.", "Sample text: detailed specifications are not part of this demo.")],
     ]) {
@@ -497,13 +552,16 @@
     const chosen = current();
     /* The MacBook comparison stays as it is drawn. */
     if (!table || chosen.id === "macbook") return;
-    const others = Object.keys(ITEMS).filter((id) => id !== chosen.id && make(id).store === chosen.store);
-    const three = [chosen, ...[...others, ...Object.keys(ITEMS)].filter((id) => id !== chosen.id).slice(0, 2).map(make)];
+    /* Beside products of its own kind, else of its own store. */
+    const near = (same) => LIST.filter((id) => id !== chosen.id && same(make(id)));
+    const others = new Set([...near((p) => p.words.split(" ")[0] === chosen.words.split(" ")[0]), ...near((p) => p.store === chosen.store), ...near(() => true)]);
+    const three = [chosen, ...[...others].slice(0, 2).map(make)];
     all("thead .names th bdi", table).forEach((name, index) => { name.textContent = pick(three[index].name); });
+    all("thead .pictures .ph", table).forEach((box, index) => pose(box, three[index]));
     const body = table.tBodies[0];
     body.replaceChildren();
     for (const [label, value] of [
-      [t("السعر", "Price"), (product) => priceText(product)],
+      [t("السعر", "Price"), (product) => sar(product.price)],
       [t("التقييم", "Rating"), (product) => String(product.rating)],
       [t("المباع", "Sold"), (product) => String(product.sold)],
       [t("المتجر", "Store"), (product) => pick(STORES[product.store])],
@@ -529,12 +587,14 @@
     const product = current();
     for (const around of all("main, #added .item")) around.dataset.product = product.id;
     /* The box says the same price as the product page, for the MacBook too. */
-    setText("#added .item-price", priceText(product));
+    setText("#added .item-price", ownPrice(product));
     if (product.id === "macbook") return;
     const name = pick(product.name);
+    onePicture(product);
+    pose($("#added .shot .ph"), product);
     setText("main .details .name", name);
-    setText("main .details .price strong", priceText(product));
-    setText("main .details .price s", product.was ? priceText(product, product.was) : "");
+    setText("main .details .price strong", sar(product.price));
+    setText("main .details .price s", product.was ? sar(product.was) : "");
     hide("main .details .options, main .details .options + .label, main .media .discount");
     all("main .details .label").slice(0, 2).forEach((label) => { label.hidden = true; });
     setText("#added .item-name", name);
@@ -564,35 +624,35 @@
   /* ---------- Results (W031) and store collection (W034) ---------- */
   const SPEEDS = [["اليوم", "Today"], ["غداً", "Tomorrow"], ["بضعة أيام", "A few days"], ["في أي وقت", "Any time"]];
   const SORTS = [["ترتيب حسب: الموصى به", "Sort by: Recommended"], ["ترتيب حسب: الأقل سعرًا", "Sort by: Price, low to high"], ["ترتيب حسب: الأعلى سعرًا", "Sort by: Price, high to low"], ["ترتيب حسب: الأعلى تقييمًا", "Sort by: Highest rated"]];
-  const CATEGORIES = [["ماك بوك", "MacBook"], ["آي ماك", "iMac"], ["آيباد", "iPad"], ["آيفون", "iPhone"], ["أبل تي في والمنزل", "Apple TV and Home"], ["الإكسسوارات", "Accessories"], ["إيربودز", "AirPods"], ["ساعة أبل", "Apple Watch"]];
-  const PER_PAGE = 9;
+  const CATEGORIES = [["ماك بوك", "MacBook", "laptop"], ["آي ماك", "iMac", "imac"], ["آيباد", "iPad", "ipad"], ["آيفون", "iPhone", "phone"], ["أبل تي في والمنزل", "Apple TV and Home", "tv"], ["الإكسسوارات", "Accessories", "accessory"], ["إيربودز", "AirPods", "airpods"], ["ساعة أبل", "Apple Watch", "watch"]];
   const days = (product) => (product.sold % 3) + 1;
-  const stocked = (product) => !["canon", "tv"].includes(product.id);
+  const stocked = (product) => product.id !== "iphone12";
   const listing = () => {
     const found = $(".found");
     const cards = $(".found .cards");
     if (!found || !cards) return;
     const store = demo.frame === "W034";
-    const list = store ? remembered("coll", IPHONES()) : remembered("search", EVERYTHING());
+    /* As many cards on a page as the design draws. */
+    const perPage = store ? 9 : 18;
+    const list = store ? remembered("coll", { title: IPHONES[0], ids: IPHONES[1], store: IPHONES[2] }) : remembered("search", EVERYTHING());
     let state = remembered("filters", {});
-    const originals = new Map(all(".card", cards).map((card) => [identify(card), card]));
-    const template = cards.children[1];
+    /* Every card is a copy of a drawn one that has a sale badge. */
+    const template = all(".card", cards).find((card) => card.querySelector(".sale"));
     const side = $(".side-body");
     const boxes = (name) => all(`input[name="${name}"]`, side);
     const SPECS = ["g5", "g6", "g7", "g8", "g9", "g10", "g11", "g12", "g13"];
     const BRAND_IDS = ["apple", "xiaomi", "hp", "samsung", "dell", "lenovo"];
 
-    const sale = (product, i) => (value) => product.off && product.off <= value;
     const tests = {
-      price: (p, i) => [(x) => x < 500, (x) => x >= 500 && x <= 2500, (x) => x > 2500][i](riyals(p, p.price)),
+      price: (p, i) => [(x) => x < 500, (x) => x >= 500 && x <= 2500, (x) => x > 2500][i](p.price),
       spec: (p, text) => new RegExp(`(^|[^0-9A-Za-z])${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^0-9A-Za-z])`, "i").test(`${p.words} `),
     };
     /* Every filter except the named one, so that each option can show how many it would give. */
     const passes = (p, skip) => {
       const on = (key) => key !== skip && state[key] !== undefined && state[key] !== "" && !(Array.isArray(state[key]) && !state[key].length);
       if (on("price") && !tests.price(p, state.price)) return false;
-      if (on("min") && riyals(p, p.price) < state.min) return false;
-      if (on("max") && riyals(p, p.price) > state.max) return false;
+      if (on("min") && p.price < state.min) return false;
+      if (on("max") && p.price > state.max) return false;
       if (on("brand") && !state.brand.includes(p.brand)) return false;
       if (on("speed") && days(p) > state.speed) return false;
       if (on("stars") && !state.stars.includes(Math.round(p.rating))) return false;
@@ -613,11 +673,11 @@
 
     const card = (id, index) => {
       const product = make(id);
-      const original = originals.get(id);
-      const item = (original || template).cloneNode(true);
+      const item = template.cloneNode(true);
       item.dataset.product = id;
       const art = item.querySelector(".card-art .art");
-      if (art) art.hidden = !original;
+      art.className = "art";
+      pose(art, product);
       const heading = item.querySelector("h3");
       heading.textContent = pick(product.name);
       heading.id = `r-${index}`;
@@ -628,16 +688,12 @@
       item.querySelector(".rate > bdi").textContent = `(${product.sold})`;
       const sold = item.querySelector(".stats > span:last-child");
       sold.replaceChildren(node("bdi", String(product.sold)), document.createTextNode(t(" تم شراؤه", " bought")));
-      item.querySelector(".now bdi").textContent = priceText(product);
+      item.querySelector(".now bdi").textContent = sar(product.price);
       const was = item.querySelector(".was");
       was.hidden = !product.was;
-      was.querySelector("bdi").textContent = product.was ? priceText(product, product.was) : "";
-      item.querySelector(".sale")?.remove();
-      if (product.off) {
-        const badge = node("p", "", null, "sale");
-        node("span", t(`خصم ${product.off}%`, `${product.off}% off`), badge);
-        item.querySelector(".card-art").insertBefore(badge, item.querySelector(".like"));
-      }
+      was.querySelector("bdi").textContent = product.was ? sar(product.was) : "";
+      if (product.off) setTextIn(item, ".sale span", t(`خصم ${product.off}%`, `${product.off}% off`));
+      else item.querySelector(".sale").remove();
       return item;
     };
 
@@ -657,12 +713,12 @@
     let total = 1;
     const draw = () => {
       const ids = list.ids.filter((id) => passes(make(id)));
-      const by = [null, (a, b) => riyals(a, a.price) - riyals(b, b.price), (a, b) => riyals(b, b.price) - riyals(a, a.price), (a, b) => b.rating - a.rating][state.sort || 0];
+      const by = [null, (a, b) => a.price - b.price, (a, b) => b.price - a.price, (a, b) => b.rating - a.rating][state.sort || 0];
       if (by) ids.sort((a, b) => by(make(a), make(b)));
       if (state.trend) ids.sort((a, b) => make(b).sold - make(a).sold);
-      total = Math.max(1, Math.ceil(ids.length / PER_PAGE));
+      total = Math.max(1, Math.ceil(ids.length / perPage));
       const page = Math.min(state.page || 1, total);
-      cards.replaceChildren(...ids.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(card));
+      cards.replaceChildren(...ids.slice((page - 1) * perPage, page * perPage).map(card));
       linkCards(cards);
       empty.hidden = ids.length > 0;
       pages.hidden = ids.length === 0;
@@ -696,7 +752,9 @@
 
     /* The controls of the page, made to work. */
     free(".side input, .side .more, .found .tools button, .found .tools input");
-    hide("#why-filter, #why-spec, #why-tools, #why-pages, #why-foot");
+    hide("#why-filter, #why-spec, #why-tools, #why-foot");
+    /* This note is also what holds the place between Previous and the numbers, so only its words go. */
+    setText("#why-pages", "");
     previous.addEventListener("click", () => change({ page: (state.page || 1) - 1 }, true));
     next.addEventListener("click", () => change({ page: Math.min(total, (state.page || 1) + 1) }, true));
     const money = all(".opts .opt span[data-copy]", side);
@@ -724,8 +782,9 @@
     });
     const brandList = boxes("g2")[0]?.closest("ul");
     const more = $(".side .more");
+    const further = [...new Set(LIST.map((id) => make(id).brand))].filter((id) => !BRAND_IDS.includes(id));
     const allBrands = () => {
-      for (const id of ["sony", "canon", "anker", "aldo"]) {
+      for (const id of further) {
         const item = brandList.lastElementChild.cloneNode(true);
         item.querySelector(".opt").textContent = pick(BRANDS[id]);
         brandList.append(item);
@@ -737,7 +796,7 @@
     };
     checks("g2", "brand", (input, i) => BRAND_IDS[i]);
     if (more) {
-      more.textContent = t("عرض كل العلامات", "View all brands");
+      more.textContent = t(`عرض الكل ${BRAND_IDS.length + further.length}`, `View all ${BRAND_IDS.length + further.length}`);
       more.addEventListener("click", () => { allBrands(); more.hidden = true; draw(); });
     } else if (brandList) allBrands();
     checks("g3", "stars", (input, i) => String(5 - i));
@@ -807,24 +866,32 @@
       within.placeholder = t("ابحث في القائمة", "Search the list");
       within.addEventListener("input", () => change({ q: within.value.trim() }));
     }
-    if (store) {
+    /* The iPhone collection keeps its drawn words and banner. Any other list shows its first product there. */
+    if (store && list.title[1] !== IPHONES[0][1]) {
       setText("#col-title", pick(list.title));
       setText(".collection nav [aria-current]", pick(list.title));
       setText("#col-title + p", t("منتجات تجريبية من متجر تجريبي.", "Sample products from a sample store."));
+      $(".collection-art").dataset.picture = list.ids[0];
       if (list.store && list.store !== "apple") hide(".collection nav a");
-    } else setText("main > h1 span", t(`نتائج: ${pick(list.title)}`, `Results: ${pick(list.title)}`));
+    } else if (!store) setText("main > h1 span", t(`نتائج: ${pick(list.title)}`, `Results: ${pick(list.title)}`));
     draw();
   };
 
   /* What each page shows, filled in before the page's own demo rules run. */
   const fillPage = () => {
     const frame = demo.frame;
+    if (demo.frames[frame]?.area !== "Website") return;
     if (PRODUCT.includes(frame)) { remembered("product", "macbook"); productPage(); }
     if (frame === "W023") specifications();
     if (frame === "W026") comparison();
     if (frame === "W023" || frame === "W026") hide("#sections-reason, #show-reason, #gallery-reason, #shop-reason, #similar-reason, #buy-reason");
     if (frame === "W028") { remembered("product", "macbook"); feedback(); }
     if (frame === "W031" || frame === "W034") listing();
+    /* The pictures that the store location page draws without a name are products of the lists. */
+    if (frame === "W035") all(".products .product").forEach((card, i) => {
+      card.dataset.product = ["sweatshirt", "chair", "perfume", "airpodspro", "airpodspro"][i % 5];
+      pose(card.querySelector(".ph"), make(card.dataset.product));
+    });
     /* A basket the person emptied, for example by paying, does not show the drawn sample items again. */
     if (frame === "W036" && demo.read().paid && !items().length) return location.replace(demo.address("W037"));
     /* Home, product and store pages. */
@@ -867,8 +934,8 @@
       { from: "W002", on: "#account-panel .choice", text: word("تسجيل الخروج", "Sign out"), to: "W004" },
       { from: "W003", on: "#browse-panel .close", back: true, to: "W001" },
       { from: "W003", on: '#browse-panel [data-name]', text: word("تفاح", "Apple"), to: "W033" },
-      { from: "W003", on: '#browse-panel [data-name]', text: word("Smartphones"), run: () => demo.save({ coll: IPHONES() }), to: "W034" },
-      { from: "W003", on: "#browse-panel [data-name]", run: (element) => { topic(demo.label(element)); }, to: "W031" },
+      { from: "W003", on: '#browse-panel [data-name]', text: word("Smartphones"), to: () => collect(...IPHONES) },
+      { from: "W003", on: "#browse-panel [data-name]", to: (element) => topic(demo.label(element)) },
       { from: "W004", on: "#confirm-yes", run: () => { demo.save({ signedIn: false }); }, to: "W011" },
       { from: "W004", on: "#confirm-stay", back: true, to: "W001" },
       { from: "W008", on: "#cart-panel .close, #cart-panel .keep", back: true, to: "W001" },
@@ -876,23 +943,23 @@
 
       /* Search */
       { from: "W007", on: "#search-panel .history .row .label", text: ["كعب عالي", "High heels"], run: (element) => { demo.save({ query: demo.label(element), searched: true }); }, to: "W032" },
-      { from: SEARCH, on: "#search-panel .chips li, #search-panel .products .row, #search-panel .history .row .label", run: (element) => { const query = demo.label(element); demo.save({ query, searched: true }); results([query, query], searchList(query)); }, to: "W031" },
-      { from: ["W006", "W007"], on: "#search-panel .store", run: () => { openStore("market"); return false; } },
+      { from: SEARCH, on: "#search-panel .chips li, #search-panel .products .row, #search-panel .history .row .label", to: (element) => search(demo.label(element)) },
+      { from: ["W006", "W007"], on: "#search-panel .store", to: () => openStore("market") },
       { from: "W007", on: "#search-panel .row-action", run: (button) => { button.closest("li").remove(); return false; } },
 
       /* Home */
       { from: "W001", on: ".stores-buttons .solid", to: "V001" },
       { from: "W001", on: ".stores-buttons .outline", run: () => { allStores(); return false; } },
       { from: "W001", on: ".store-grid .store:first-child .browse", to: "W033" },
-      { from: "W001", on: ".store-grid .store:nth-child(n+2) .browse", run: (control) => { openStore(["market", "furniture", "bags"][all(".store-grid .store").indexOf(control.closest(".store")) - 1] || "market"); return false; } },
+      { from: "W001", on: ".store-grid .store:nth-child(n+2) .browse", to: (control) => openStore(["market", "furniture", "bags"][all(".store-grid .store").indexOf(control.closest(".store")) - 1] || "market") },
       { from: "W001", on: ".store-grid .invest", run: (control) => { invest(control.closest(".store").querySelector("h3").textContent.trim()); return false; } },
-      { from: "W001", on: ".banner-button", run: () => demo.save({ coll: IPHONES() }), to: "W034" },
+      { from: "W001", on: ".banner-button", to: () => collect(...IPHONES) },
       { from: "W001", on: ".categories .view-all", to: "W003" },
-      { from: "W001", on: ".category-grid li", run: (tile) => { topic(tile.querySelector(".spoken").textContent.trim()); }, to: "W031" },
-      { from: "W001", on: ".cta.white", run: () => deals(), to: "W031" },
-      { from: "W001", on: ".tile.watch .cta", run: () => topic("Watches"), to: "W031" },
-      { from: "W001", on: ".tile.charger .cta", run: () => topic("Chargers"), to: "W031" },
-      { from: "W001", on: ".perfume-banner .cta", run: () => topic("Perfumes"), to: "W031" },
+      { from: "W001", on: ".category-grid li", to: (tile) => topic(tile.querySelector(".spoken").textContent.trim()) },
+      { from: "W001", on: ".cta.white", to: () => deals() },
+      { from: "W001", on: ".tile.watch .cta", to: () => topic("Watches") },
+      { from: "W001", on: ".tile.charger .cta", to: () => topic("Chargers") },
+      { from: "W001", on: ".perfume-banner .cta", to: () => topic("Perfumes") },
       { from: "W001", on: ".stores .round:not(.fav), .deals .round:not(.fav), .month .round:not(.fav), .more .round:not(.fav)", run: (arrow) => { turn(arrow); return false; } },
       { from: "W001", on: ".card .add", run: (control) => { addCard(control); return false; } },
       { from: "W001", on: ".card .fav", run: (control) => { favourite(control); return false; } },
@@ -928,7 +995,7 @@
       } },
       { from: except(PRODUCT, "W027", "W030"), on: ".add-basket", run: () => { add(current().id, quantity()); }, to: "W028" },
       { from: except(PRODUCT, "W027", "W030"), on: ".buy-now", run: () => { add(current().id, quantity()); }, to: "W039" },
-      { from: except(PRODUCT, "W027", "W030"), on: ".shop .browse", run: () => { openStore(current().store); return false; } },
+      { from: except(PRODUCT, "W027", "W030"), on: ".shop .browse", to: () => openStore(current().store) },
       { from: except(PRODUCT, "W027", "W030"), on: ".shop .invest", run: () => { invest(pick(STORES[current().store])); return false; } },
       { from: except(PRODUCT, "W027"), setup: [uncover], on: ".similar .arrows .round", run: (arrow) => { turn(arrow); return false; } },
       { from: "W029", on: ".toast-go", run: () => { wishlist(); return false; } },
@@ -976,17 +1043,14 @@
 
       /* The picture of a card opens it too; the heart and + above win because their rules come first. */
       { from: CARDS, setup: [uncover], on: ".card .card-art, .card .shot", run: (element) => openProduct(element.closest(".card")), to: "W022" },
-      /* The store-location page draws pictures without names: say so. */
-      { from: "W035", on: ".products .product .ph", setup: [uncover], run: () => { info(t("هذا المنتج", "This product")); return false; }, see: "#demo-box" },
+      { from: "W035", on: ".products .product .ph", setup: [uncover], run: (box) => { demo.save({ product: box.closest(".product").dataset.product }); }, to: "W022" },
 
       /* Store */
-      { from: "W033", on: '.explore[aria-labelledby$="cat-c1"]', run: () => demo.save({ product: "macbook" }), to: "W022" },
-      { from: "W033", on: '.explore[aria-labelledby$="cat-c4"]', run: () => demo.save({ coll: IPHONES() }), to: "W034" },
-      { from: "W033", on: ".cat button.explore:not([aria-labelledby$='cat-c1'])", run: (control) => {
+      { from: "W033", on: ".cat button.explore", to: (control) => {
         const name = control.closest(".cat").querySelector("h3").textContent.trim();
-        const [ar, en] = CATEGORIES.find((pair) => pair.includes(name)) || [name, name];
-        demo.save({ coll: { title: [ar, en], ids: samples(ar, en, 8, "apple"), store: "apple" } });
-      }, to: "W034" },
+        const [ar, en, word] = CATEGORIES.find((names) => names.includes(name));
+        return word === "phone" ? collect(...IPHONES) : collect([ar, en], LIST.filter((id) => make(id).store === "apple" && has(id, word)), "apple");
+      } },
       { from: "W033", on: ".store-actions button", text: word("الدردشة مع المشرف", "Chat with the manager"), run: () => { chat(); return false; } },
       { from: "W033", on: ".store-actions .square", run: () => { share(t("مشاركة المتجر", "Share the store"), "https://souqak.example/sample-store"); return false; } },
       { from: "W033", on: ".store-actions button", text: word("المتجر غير المتصل بالإنترنت", "Offline store"), to: "W035" },
@@ -996,7 +1060,7 @@
       { from: "W035", on: ".acts button", text: word("الدردشة مع المشرف", "Chat with the store"), setup: [uncover], run: () => { chat(); return false; } },
       { from: "W035", on: ".acts .square", setup: [uncover], run: () => { share(t("مشاركة المتجر", "Share the store"), "https://souqak.example/sample-store"); return false; } },
       { from: "W035", on: ".acts .follow", setup: [uncover], run: (control) => { const on = control.getAttribute("aria-pressed") !== "true"; control.setAttribute("aria-pressed", String(on)); say(on ? t("متابعة تجريبية.", "Sample follow.") : t("أُلغيت المتابعة التجريبية.", "Sample follow removed.")); return false; } },
-      { from: "W035", on: ".products .like", setup: [uncover], run: (control) => { showHeart(control, control.getAttribute("aria-pressed") !== "true"); return false; } },
+      { from: "W035", on: ".products .like", setup: [uncover], run: (control) => { favourite(control, control.closest(".product").dataset.product); return false; } },
       { from: "W035", on: ".arrivals .arrow", setup: [uncover], run: (arrow) => { turn(arrow); return false; } },
     ],
     open: {
