@@ -18,9 +18,6 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-// Roles come from db/pilot/roles.sql. These two are added here only while that file lacks them.
-const comingRoles = ["sq_app", "sq_accounts"];
-
 const leftOut = {
   "basket-import-loopback.mjs": "needs a running local web server",
   "checkout-auth-fixture.mjs": "helper for local-cart-browser.mjs, no tests",
@@ -99,10 +96,6 @@ async function migrate() {
   let file = "db/pilot/roles.sql";
   try {
     await db.exec(readFileSync(file, "utf8").replaceAll("souqak_merchant_pilot", "postgres"));
-    for (const role of comingRoles) {
-      const { rows } = await db.query("SELECT FROM pg_roles WHERE rolname = $1", [role]);
-      if (!rows.length) await db.exec(`CREATE ROLE ${role} NOLOGIN`);
-    }
     // An ordinary owner that may only SET ROLE sq_publish, as in the pilot. Changing the session
     // user, not only the role, keeps the superuser out of reach of SET ROLE and RESET ROLE.
     await db.exec("SET SESSION AUTHORIZATION sq_pilot_owner");
