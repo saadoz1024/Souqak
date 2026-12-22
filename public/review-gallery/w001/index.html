@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-w0LZy1I1mb4kaT17aLHivVFH+s2U+4/glGrzNw3I+3I='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-vWQVEB6aAhyFcodbqkLh3plvqfJZD0OJlz0g//b3/G0='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <title>سوقك | الرئيسية</title>
 <style>
@@ -642,7 +642,7 @@ body > svg.sprite { position: absolute; }
 .stores-title { padding-block-start: 10px; }
 .stores-head .why { flex: 1 1 180px; max-width: 260px; margin-inline: auto; align-self: center; text-align: center; }
 .stores .lead { margin-block-start: 8px; font-size: 16px; color: #555463; }
-.stores-buttons { display: flex; flex-wrap: wrap; flex-direction: row-reverse; gap: 12px; }
+.stores-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
 .cta { gap: 8px; min-height: 48px; border-radius: 12px; border: 1px solid transparent; font-size: 16px; font-weight: 500; line-height: 20px; padding-inline: 24px; white-space: nowrap; }
 .cta .i { inline-size: 20px; block-size: 20px; }
 .cta.solid { width: 188px; padding-inline: 8px; background: #7444a4; color: #fff; }
@@ -658,7 +658,7 @@ body > svg.sprite { position: absolute; }
 .store-body { position: relative; padding: 27px 19px 20px; }
 .logo-dot { position: absolute; top: -20px; inset-inline-start: 19px; inline-size: 40px; block-size: 40px; border: 3px solid #fff; border-radius: 50%; }
 .store h3 { display: flex; align-items: center; gap: 6px; font-weight: 500; line-height: 20px; color: var(--ink); }
-.tick { width: 14px; height: 14px; color: #049228; flex: none; }
+.tick { width: 13px; height: 13px; color: #049228; flex: none; }
 .tick.dark { color: #0c0a20; }
 .about { margin-block-start: 8px; font-size: 12px; line-height: 16px !important; min-height: 32px; color: #555463; }
 .store .stats { margin-block-start: 16px; line-height: 20px; }
@@ -684,10 +684,10 @@ body > svg.sprite { position: absolute; }
 .shot > .hoodie { left: 25%; top: 57px; inline-size: 49%; block-size: 150px; }
 .shot > .vacuum { left: 26%; top: 45px; inline-size: 46%; block-size: 162px; }
 .shot > .stick { left: 38%; top: 40px; inline-size: 24%; block-size: 160px; }
-.fade .shot::after { content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: 133px; background: linear-gradient(to right, #fff, #fff0); pointer-events: none; }
-[dir="ltr"] .fade .shot::after { background: linear-gradient(to left, #fff, #fff0); }
-.fade .shot { z-index: 0; }
-.fade .fav, .fade .sale { z-index: 1; }
+/* The whole last card fades towards the end of the row. Pointing at it shows it in full. */
+.fade { mask-image: linear-gradient(to right, #0000, #000 134px); }
+[dir="ltr"] .fade { mask-image: linear-gradient(to left, #0000, #000 134px); }
+.rest .fade:hover, .rest .fade:focus-within { mask-image: none; }
 
 .deals { margin: 80px 4px 0; padding: 80px 40px; border-radius: 16px; background: #f9fafc; min-height: 732px; }
 .deals .row-head { min-height: 48px; }
@@ -744,7 +744,7 @@ body > svg.sprite { position: absolute; }
 @media (max-width: 1350px) and (min-width: 1101px) {
   .offers .copy, .tag { margin-inline-start: 0; }
   .offers .copy { margin-inline-start: auto; margin-inline-end: 16px; width: 560px; }
-  .tag { inset-inline-start: auto; inset-inline-end: 16px; }
+  .tag { inset-inline-start: calc(100% - 476px); } /* in line with the heading: 460px copy and 16px margin */
   .rest .art.tablet { width: 45%; }
   .perfume-banner h2 { font-size: 56px; }
 }
@@ -805,6 +805,18 @@ body > svg.sprite { position: absolute; }
   [dir="rtl"] .of2 { transform: scaleX(1.032); }
 }
 #page { display: flow-root; }
+.rights { display: flex; align-items: center; gap: 6px; }
+[dir="rtl"] .category-grid .off-centre p { transform: none; }
+@media (min-width: 1440px) {
+  .produce .category-picture { left: 21px; }
+  .kids .category-picture { left: 26px; }
+  .homecare .category-picture { left: 30px; }
+}
+/* Narrower desktops: the pictures stay whole and centred in their smaller tiles. */
+@media (min-width: 1101px) and (max-width: 1439px) {
+  .category-grid .category-picture { left: 50%; max-width: calc(100% - 16px); transform: translateX(-50%); }
+  .dots { left: 50%; right: auto; transform: translateX(-50%); }
+}
 .categories { margin-block-start: 80px; }
 @media (min-width: 1101px) { .categories h2 { font-size: 28px; line-height: 32px; } }
 [dir="rtl"] .categories h2 { transform: none; }
@@ -835,11 +847,12 @@ body > svg.sprite { position: absolute; }
   .pager .track i { background: CanvasText; forced-color-adjust: none; }
   .rest .shop-actions button, .rest .arrows .round, .rest .cta, .sale, .tag { border: 1px solid; }
   /* Not chosen: an empty heart with a line around it. */
+  .rest .fade { mask-image: none; }
   .fav .i { forced-color-adjust: none; color: Canvas; stroke: GrayText; stroke-width: 1.5; stroke-linejoin: round; }
 }
 @media (min-width: 1101px) { .more .row { padding-inline-start: 20px; } }
 @media (max-width: 1100px) {
-  .fade .shot::after { content: none; }
+  .rest .fade { mask-image: none; }
   .category-grid li, .offers, [dir="ltr"] .offers { background: #f1f3f7; }
 }
 @media (min-width: 1101px) { [dir="rtl"] .pf2 { transform: scaleX(1.033); } }
@@ -923,7 +936,7 @@ body > svg.sprite { position: absolute; }
       <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
       <div class="banner-action">
       <button type="button" class="banner-button" aria-disabled="true" aria-describedby="banner-note">
-        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 3h9a2 2 0 0 1 2 1.800l.8 9.700a2.300 2.300 0 0 1-2.300 2.500H5a2.300 2.300 0 0 1-2.300-2.500l.8-9.700a2 2 0 0 1 2-1.800zM7.200 6a2.800 2.800 0 0 0 5.600 0"/></svg>
         <span data-copy="discover">اكتشف المزيد</span>
       </button>
       <p class="banner-note" id="banner-note" data-copy="bannerNote">غير متاح في هذه المعاينة.</p>
@@ -961,13 +974,13 @@ body > svg.sprite { position: absolute; }
   <div class="stores-head">
     <div class="stores-title"><h2 class="t head" id="st"><span class="spoken" data-en="🏪 Successful stores start here">متاجر ناجحة تبدأ من هنا</span><span aria-hidden="true" data-en="🏪 Successful stores start here"><span class="l st1">🏪 متاجــر ناجحــة… تبــدأ مـــن هنـــــا</span> </span></h2><p class="lead" data-en="Join thousands of stores growing every day, and start your road to success now">انضم إلى آلاف المتاجر التي تنمو يوميًا، وابدأ رحلتك نحو النجاح الآن</p></div>
     <p class="own-reason why " id="r-stores" data-en="Store buttons and moving are not available in this preview.">أزرار المتاجر والتنقل غير متاحة في المعاينة.</p>
-    <div class="stores-buttons"><button type="button" class="cta outline" disabled aria-describedby="r-stores"><span data-en="All stores">جميع المتاجر</span><svg class="i flip-ltr" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><button type="button" class="cta solid" disabled aria-describedby="r-stores"><span data-en="Add your store now">أضف متجرك الآن</span><svg class="i" aria-hidden="true" focusable="false"><path d="M4.500 2.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM10 6.800v6.400M6.800 10h6.400" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round"/></svg></button></div>
+    <div class="stores-buttons"><button type="button" class="cta outline" disabled aria-describedby="r-stores"><span data-en="All stores">جميع المتاجر</span><svg class="i flip-ltr" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button><button type="button" class="cta solid" disabled aria-describedby="r-stores"><svg class="i" aria-hidden="true" focusable="false"><path d="M4.500 2.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM10 6.800v6.400M6.800 10h6.400" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round"/></svg><span data-en="Add your store now">أضف متجرك الآن</span></button></div>
   </div>
   <ul class="store-grid" role="list"><li class="store">
   <div class="cover ph"></div>
   <div class="store-body">
     <span class="logo-dot ph" aria-hidden="true"></span>
-    <h3><span data-en="Official Apple store">المتجر الرسمي لأبل</span><svg class="tick dark" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor"/><path d="m3.8 7.2 2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.5"/></svg></h3>
+    <h3><span data-en="Official Apple store">المتجر الرسمي لأبل</span><svg class="tick dark" viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M12.64 9.33A2.5 2.5 0 0 1 9.33 12.64A2.5 2.5 0 0 1 4.67 12.64A2.5 2.5 0 0 1 1.36 9.33A2.5 2.5 0 0 1 1.36 4.67A2.5 2.5 0 0 1 4.67 1.36A2.5 2.5 0 0 1 9.33 1.36A2.5 2.5 0 0 1 12.64 4.67A2.5 2.5 0 0 1 12.64 9.33Z"/><path d="m4.6 7.2 1.700 1.700 3.200-3.400" fill="none" stroke="#fff" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round"/></svg></h3>
     <p class="about" data-en="The latest genuine Apple devices, with quality assurance and an exceptional experience">أحدث أجهزة Apple الأصلية مع ضمان الجودة وتجربة استخدام استثنائية</p>
     <p class="stats"><span><b><bdi>564</bdi></b> <span data-en="products">منتج</span></span><span class="sep" aria-hidden="true"></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><b><bdi>4.8</bdi></b> <span data-en="Rating">التقييم</span></span></p>
     <div class="shop-actions"><button type="button" class="browse" disabled aria-describedby="r-stores" data-en="Browse store">تصفح المتجر</button><button type="button" class="invest" disabled aria-describedby="r-stores" data-en="Invest in store">استثمر في المتجر</button></div>
@@ -976,7 +989,7 @@ body > svg.sprite { position: absolute; }
   <div class="cover ph"></div>
   <div class="store-body">
     <span class="logo-dot ph" aria-hidden="true"></span>
-    <h3><span data-en="Souqak Market">متجر سوقك</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor"/><path d="m3.8 7.2 2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.5"/></svg></h3>
+    <h3><span data-en="Souqak Market">متجر سوقك</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M12.64 9.33A2.5 2.5 0 0 1 9.33 12.64A2.5 2.5 0 0 1 4.67 12.64A2.5 2.5 0 0 1 1.36 9.33A2.5 2.5 0 0 1 1.36 4.67A2.5 2.5 0 0 1 4.67 1.36A2.5 2.5 0 0 1 9.33 1.36A2.5 2.5 0 0 1 12.64 4.67A2.5 2.5 0 0 1 12.64 9.33Z"/><path d="m4.6 7.2 1.700 1.700 3.200-3.400" fill="none" stroke="#fff" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round"/></svg></h3>
     <p class="about" data-en="All you need in one place: a wide range at competitive prices">كل اللي تحتاجه في مكان واحد — منتجات متنوعة بأسعار تنافسية</p>
     <p class="stats"><span><b><bdi>564</bdi></b> <span data-en="products">منتج</span></span><span class="sep" aria-hidden="true"></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><b><bdi>4.8</bdi></b> <span data-en="Rating">التقييم</span></span></p>
     <div class="shop-actions"><button type="button" class="browse" disabled aria-describedby="r-stores" data-en="Browse store">تصفح المتجر</button><button type="button" class="invest" disabled aria-describedby="r-stores" data-en="Invest in store">استثمر في المتجر</button></div>
@@ -985,7 +998,7 @@ body > svg.sprite { position: absolute; }
   <div class="cover ph"></div>
   <div class="store-body">
     <span class="logo-dot ph" aria-hidden="true"></span>
-    <h3><span data-en="Al Sultan Furniture">متجر أثاث السلطان</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor"/><path d="m3.8 7.2 2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.5"/></svg></h3>
+    <h3><span data-en="Al Sultan Furniture">متجر أثاث السلطان</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M12.64 9.33A2.5 2.5 0 0 1 9.33 12.64A2.5 2.5 0 0 1 4.67 12.64A2.5 2.5 0 0 1 1.36 9.33A2.5 2.5 0 0 1 1.36 4.67A2.5 2.5 0 0 1 4.67 1.36A2.5 2.5 0 0 1 9.33 1.36A2.5 2.5 0 0 1 12.64 4.67A2.5 2.5 0 0 1 12.64 9.33Z"/><path d="m4.6 7.2 1.700 1.700 3.200-3.400" fill="none" stroke="#fff" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round"/></svg></h3>
     <p class="about" data-en="Fine furniture that joins comfort and modern design for every corner of your home">أثاث فاخر يجمع بين الراحة والتصميم العصري لكل ركن في منزلك</p>
     <p class="stats"><span><b><bdi>564</bdi></b> <span data-en="products">منتج</span></span><span class="sep" aria-hidden="true"></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><b><bdi>4.8</bdi></b> <span data-en="Rating">التقييم</span></span></p>
     <div class="shop-actions"><button type="button" class="browse" disabled aria-describedby="r-stores" data-en="Browse store">تصفح المتجر</button><button type="button" class="invest" disabled aria-describedby="r-stores" data-en="Invest in store">استثمر في المتجر</button></div>
@@ -994,7 +1007,7 @@ body > svg.sprite { position: absolute; }
   <div class="cover ph"></div>
   <div class="store-body">
     <span class="logo-dot ph" aria-hidden="true"></span>
-    <h3><span data-en="Zara Bags store">متجر حقائب زارا</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor"/><path d="m3.8 7.2 2.2 2.2 4.2-4.4" fill="none" stroke="#fff" stroke-width="1.5"/></svg></h3>
+    <h3><span data-en="Zara Bags store">متجر حقائب زارا</span><svg class="tick " viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M12.64 9.33A2.5 2.5 0 0 1 9.33 12.64A2.5 2.5 0 0 1 4.67 12.64A2.5 2.5 0 0 1 1.36 9.33A2.5 2.5 0 0 1 1.36 4.67A2.5 2.5 0 0 1 4.67 1.36A2.5 2.5 0 0 1 9.33 1.36A2.5 2.5 0 0 1 12.64 4.67A2.5 2.5 0 0 1 12.64 9.33Z"/><path d="m4.6 7.2 1.700 1.700 3.200-3.400" fill="none" stroke="#fff" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round"/></svg></h3>
     <p class="about" data-en="An elegant range of modern, high-quality bags with a touch of luxury">تشكيلة أنيقة من الحقائب العصرية بجودة عالية ولمسة فاخرة</p>
     <p class="stats"><span><b><bdi>564</bdi></b> <span data-en="products">منتج</span></span><span class="sep" aria-hidden="true"></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-star-half"/></svg><b><bdi>4.8</bdi></b> <span data-en="Rating">التقييم</span></span></p>
     <div class="shop-actions"><button type="button" class="browse" disabled aria-describedby="r-stores" data-en="Browse store">تصفح المتجر</button><button type="button" class="invest" disabled aria-describedby="r-stores" data-en="Invest in store">استثمر في المتجر</button></div>
@@ -1041,7 +1054,7 @@ body > svg.sprite { position: absolute; }
   <div class="copy">
     <h2 class="t " id="pf"><span class="spoken" data-en="Up to 40% 💸 off the best-known perfumes">خصم يصل إلى 40% على أفضل العطور الشهيرة</span><span aria-hidden="true" data-en="Up to 40% 💸 off the best-known perfumes"><span class="l pf1">خصــم يصــل إلــى</span> <span class="l pf2"><bdi dir="ltr">%40</bdi>💸 علـى أفضــل</span> <span class="l pf3">العطــور الشهيــرة</span> </span></h2>
     <p class="lead" data-en="Discover scents that turn heads before the offer ends">اكتشف النغمات التي تجذب الأنظار قبل انتهاء العرض</p>
-    <div class="act"><button type="button" class="cta glass" disabled aria-describedby="r-perfume"><span data-en="Discover more">اكتشف المزيد</span><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg></button><p class="own-reason why " id="r-perfume" data-en="Not available in this preview.">غير متاح في هذه المعاينة.</p></div>
+    <div class="act"><button type="button" class="cta glass" disabled aria-describedby="r-perfume"><span data-en="Discover more">اكتشف المزيد</span><svg class="i" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 3h9a2 2 0 0 1 2 1.800l.8 9.700a2.300 2.300 0 0 1-2.300 2.500H5a2.300 2.300 0 0 1-2.300-2.500l.8-9.700a2 2 0 0 1 2-1.800zM7.200 6a2.800 2.800 0 0 0 5.600 0"/></svg></button><p class="own-reason why " id="r-perfume" data-en="Not available in this preview.">غير متاح في هذه المعاينة.</p></div>
   </div>
 </section>
 <section class="tiles" aria-label="عروض الإكسسوارات" data-en-label="Accessory offers">
@@ -1155,7 +1168,7 @@ body > svg.sprite { position: absolute; }
     <div class="footer-cols"><div><h2 data-en="Explore">استكشاف</h2><ul role="list"><li data-en="Help centre">مركز المساعدة</li><li data-en="Track your order">تتبع طلبك</li><li data-en="Returns and refunds">المرتجعات والاستردادات</li><li data-en="Shipping information">معلومات الشحن</li><li data-en="Contact support">اتصل بالدعم</li></ul></div><div><h2 data-en="Stores">متاجر</h2><ul role="list"><li data-en="All categories">جميع الفئات</li><li data-en="Flash deals">عروض فلاش</li><li data-en="New arrivals">الوصولات الجديدة</li><li data-en="Best sellers">الأكثر مبيعًا</li><li data-en="Gift cards">بطاقات الهدايا</li></ul></div><div><h2 data-en="About us">معلومات عنا</h2><ul role="list"><li data-en="Our story">قصتنا</li><li data-en="Careers">الوظائف</li><li data-en="Sustainability">الاستدامة</li><li data-en="Press and media">الصحافة والإعلام</li><li data-en="Investor relations">علاقات المستثمرين</li></ul></div><div><h2 data-en="Work with us">تعاون معنا</h2><ul role="list"><li data-en="Sell on Souqak">بيع على سوقك</li><li data-en="Partner programme">برنامج الشركاء</li><li data-en="Partner stores">المتاجر الشريكة</li><li data-en="Advertising">حلول الإعلانات</li><li data-en="Supplier portal">بوابة الموردين</li></ul></div></div>
   </div>
   <div class="footer-bottom">
-    <p data-en="© 2026 - All rights reserved">© 2026 - جميع الحقوق محفوظة</p>
+    <p class="rights"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#7444a4" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7"/><path d="M10.200 6.200a2.800 2.800 0 1 0 0 3.600"/></svg><span><span class="spoken">©</span> <span data-en="2026 - All rights reserved">2026 - جميع الحقوق محفوظة</span></span></p>
     <p class="contacts"><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-phone"/></svg><bdi dir="ltr">(+00) 000 - 0000 - 0000</bdi></span><span><svg class="i" aria-hidden="true" focusable="false"><use href="#i-mail"/></svg><bdi dir="ltr">mail@example.com</bdi></span></p>
   </div>
 </footer>
