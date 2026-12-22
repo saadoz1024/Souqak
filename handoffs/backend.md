@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 01:45 Asia/Amman
+- Updated: 2026-12-23 01:52 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -22,9 +22,9 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `e12303c7`.** All eight check parts passed on that exact version: 180 database tests, 494 of 495 unit tests (one older test skips itself), types, 29 migrations. The secret scan found only the invented password `hidden` in `tests/db.test.ts`.
+- **Pushed: `c90d49fe`**, all eight check parts passed on that exact version, scan clean. New since `e12303c7`: the vendor's product list V056 (piece 4, `d5759902`) and the test people for Frontend, `openTestPeople({ origin })` in `tests/fixtures/test-people.mjs`, with twelve invented products. Frontend and the Head are told.
 - It joins piece 1 `2b3f29d0`, sign-in `b68853bd`, notifications `7f69efa6`, address book `1c073063` (without the profile, as its builder asked), applications `e5420a65` and files `6ea68777`. I renamed the notifications migration to `2026-12-23-shared-notifications.sql`, so that pieces before it by name can add their kinds, and gave `sq_app` CONNECT in `db/pilot/roles.sql`.
-- **Local, not pushed: `3af83ea8`**, the test people for Frontend: `openTestPeople({ origin })` in `tests/fixtures/test-people.mjs`. Its own test passed. It goes out with the next join after the full check; then tell Frontend.
+- Not tried: the test people with a running Next server. The database lives in memory, so Next must start in the same process.
 - The first check, on `bedd14df`, failed: joining `lib/membership.ts` line by line had put `shopper.address.own` into the staff list and so closed the address book. Corrected. **After every merge of that file, read the three lists and run `tests/permissions.mjs` first.**
 - `tools/test-db.mjs` now also looks into `tests/fixtures`. The suites of pieces 5, 10, 19b and 20 are found without a change; piece 5 can skip that step.
 
@@ -75,7 +75,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `shared-connection` `d3682d19`: a plan, no code | Group 1 of the older server files, the shopper files |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `b68853bd`, joined | `sign-in` `e8d7ba55`: four new test checks not run | Run them, break the sign-in on purpose, settle its findings. Then the question below, mailbox, register, recovery, change of email |
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `6e1d928f`: points 1 and 2 of 6, checks not run | Point 3, then Quality's points |
-| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `8b2853d7`, joined | `product-editing` `5bb6dec5`: **product list V056 written**, unit tests pass, database tests and type check not run | Run them, join, send Frontend the field names. Then `product_is_ordered`, `route.ts`, listing review |
+| 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `d5759902`, joined | at work | `product_is_ordered`, then the listing review. Then its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | none to join | `orders` `2f72e004`: main path passed 10 of 10 earlier. `test-db.mjs` does not recognise `tests/orders.mjs`, the fix is in its handoff | That fix, then tests of the server part, five routes, reading functions and coupon calls |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `01b83cf0`, joined as `6ea68777` | `files` `95fb15b4`: five findings corrected, server part, simulated storage and routes written, 40 of 40 unit tests. Database tests, type check and build not run | Run them, show that the new tests fail without the corrections, then F3 and F7 to F11 |
@@ -120,7 +120,7 @@ More from the reports of this night:
 |---|---|---|
 | A person's own businesses and rights: `who.businesses(headers)` | Piece 2 | Built and tested, in `e12303c7`. Frontend is told |
 | Sign-in for pages: cookie, `POST /api/account/sign-in` and `sign-out`, `GET /api/account` | Piece 2 | The same |
-| The vendor's product list (V056): `listProducts` | Piece 4 | In work, first in its list. Join it at once when it is pushed |
+| The vendor's product list (V056): `listProducts` | Piece 4 | Joined in `c90d49fe`. Piece 4 sends Frontend the fields |
 
 ## Needs that nobody covered (Frontend's map, 23 December, 01:35)
 
@@ -133,7 +133,7 @@ More from the reports of this night:
 
 ## Next steps, in order
 
-1. Join what 2, 4 and 5 report, the product list first. After that join tell piece 4, which then sends Frontend the field names. Start nobody else.
+1. Join what 2 and 5 report, then the next step of 4. Start nobody else.
 2. Next place: piece 7. Then the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 4. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
