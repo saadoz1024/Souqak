@@ -65,4 +65,6 @@ Thumbs.db
 
 # The design's pictures are private and live outside Git (see tools/demo/art/README.md)
 **/_art/
-/tools/demo/art/*.webp
+/tools/demo/art/*
+!/tools/demo/art/*.json
+!/tools/demo/art/README.md

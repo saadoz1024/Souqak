@@ -19,22 +19,9 @@
 
   /* ---------- a short message, a panel, a choice list, a sample file ---------- */
 
+  /* The first file of this slice draws the message. */
   const say = (ar, en) => {
-    let box = $("#demo-note");
-    if (!box) {
-      box = make("p", null, null, { id: "demo-note" });
-      box.setAttribute("role", "status");
-      paint(box, {
-        position: "fixed", insetInline: "16px", bottom: "72px", margin: "0 auto", maxWidth: "420px", zIndex: "1100", pointerEvents: "none",
-        padding: "12px 16px", borderRadius: "12px", background: "#1a144f", color: "#fff", textAlign: "center", font: "14px/1.5 system-ui",
-      });
-    }
-    const modals = $$("dialog:modal");
-    (modals[modals.length - 1] || document.body).append(box);
-    box.textContent = t(ar, en);
-    box.hidden = false;
-    clearTimeout(say.timer);
-    say.timer = setTimeout(() => { box.hidden = true; }, 5000);
+    window.SouqakVendorSay(demo(), ar, en);
     return false;
   };
 
@@ -64,7 +51,7 @@
     paint(dialog, {
       width: "min(440px, calc(100vw - 32px))", maxHeight: "calc(100dvh - 32px)", overflow: "auto", padding: "24px",
       border: "0", borderRadius: "16px", background: "#fff", color: "#1a144f", textAlign: "start",
-      font: '14px/1.6 "Readex Pro", Tahoma, system-ui, sans-serif',
+      font: "inherit", fontSize: "14px", lineHeight: "1.6",
     });
     dialog.dir = demo().lang === "ar" ? "rtl" : "ltr";
     paint(make("h2", title, dialog, { id: "demo-sheet-title" }), { margin: "0 0 12px", fontSize: "20px" });
@@ -158,8 +145,6 @@
   for (const names of [["Membership", "Our membership", "Memberships", "عضويتنا"], ["About us", "About", "من نحن"], ["Contact us", "Contact", "اتصل بنا"]]) {
     act("*Vendor", chrome, (element) => missing(demo().label(element)), { text: words(...names), when: shownInPlace, not: ["V054", "V062"] });
   }
-  act("*Vendor", chrome, (element) => missing(demo().label(element)),
-    { text: words("Shipping zones", "Shipping areas", "مناطق الشحن"), not: ["V054", "V062"], setup: [() => (document.getElementById("demo-menu") || document.querySelector("button.menuToggle[aria-expanded=false]"))?.click()] });
 
   /* ---------- V001-V008 new store ---------- */
 
@@ -584,10 +569,19 @@
       });
     }
     if (now.frame === "V002") {
-      for (const radio of $$("input[name=account]")) {
+      const radios = $$("input[name=account]");
+      /* Only the chosen card shows the design's round mark. */
+      const mark = () => radios.forEach((radio) => { radio.className = radio.checked ? "dot" : "sr"; });
+      for (const radio of radios) {
         unlockField(radio);
-        radio.classList.replace("sr", "dot");
+        radio.addEventListener("change", mark);
+        paint(radio.closest(".kind"), { cursor: "pointer" });
       }
+      /* The page draws the speech bubble of the WhatsApp sign without its phone. */
+      const phone = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      phone.setAttribute("d", "M9 8.4c-.5 3.8 2.8 7.1 6.6 6.6");
+      phone.setAttribute("stroke-width", "2.8");
+      $(".help-button svg").append(phone);
       const reason = $("#kind-reason");
       if (reason) reason.textContent = t("اختر نوع الحساب. بيانات تجريبية.", "Choose an account type. Sample data.");
     }
