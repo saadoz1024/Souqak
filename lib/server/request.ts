@@ -2,13 +2,14 @@
 //
 // Settings: SOUQAK_DATABASE_URL opens the routes (see db.ts). SOUQAK_ORIGIN is then needed too: the
 // address people use, such as https://www.example.com. SOUQAK_ADDRESS_HEADER names the one header in
-// which our own proxy writes the caller's network address. Without it tries are limited per account only.
+// which our own proxy writes the caller's network address. Needed with an https origin,
+// because without it callers cannot be told apart.
 import { isIP } from "node:net";
 import { privateActions, type Membership } from "../membership.ts";
 import { createPostgresAccountStore } from "./account-store.ts";
 import { createStoredAuth, type StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
-import { sessionCookie, type SessionCookie } from "./session-cookie.ts";
+import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
 export type Person = Readonly<{
@@ -42,7 +43,9 @@ export type App = Readonly<{ who: Who; guest: Query; origin: string }>;
 
 /** What the account routes need besides. */
 export type Accounts = App & Readonly<{
-  cookie: SessionCookie;
+  cookie: Cookie;
+  /** Whether this browser has signed in to the account before. */
+  device: Cookie;
   /** The rules of signing in, for the request with these headers. */
   authFor(headers: Headers): StoredAuth;
   /** The caller's network address, or undefined when no setting names its header. */
@@ -51,7 +54,7 @@ export type Accounts = App & Readonly<{
   keepEmail(accountId: string, email: string): Promise<void>;
 }>;
 
-type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
+export type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
 type Parts = Readonly<{
   auth: StoredAuth;
   /** The profile's own function. It accepts an address only when its hash belongs to the person. */
@@ -63,9 +66,22 @@ function checkedOrigin(value = "") {
   const url = URL.canParse(value) ? new URL(value) : null;
   const here = url?.protocol === "http:" && /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname);
   if (url?.origin !== value || (url.protocol !== "https:" && !here)) {
-    throw new Error("SOUQAK_ORIGIN must be the https address of the app, such as https://www.example.com");
+    // The code is what route.ts writes to the log.
+    throw Object.assign(new Error("SOUQAK_ORIGIN must be the https address of the app, such as https://www.example.com"),
+      { code: "SOUQAK_ORIGIN" });
   }
   return value;
+}
+
+/** The settings of this server. Throws when one is wrong or missing, so that the mistake is seen at once. */
+export function readSettings(env: Record<string, string | undefined>): Settings {
+  const origin = checkedOrigin(env.SOUQAK_ORIGIN);
+  const addressHeader = env.SOUQAK_ADDRESS_HEADER || undefined;
+  if (addressHeader ? !/^[a-z0-9-]+$/i.test(addressHeader) : origin.startsWith("https:")) {
+    throw Object.assign(new Error("SOUQAK_ADDRESS_HEADER must name the header with the caller's network address"),
+      { code: "SOUQAK_ADDRESS_HEADER" });
+  }
+  return { origin, addressHeader };
 }
 
 // A header without exactly one address is a caller we cannot tell apart, so all of them share one limit.
@@ -84,6 +100,8 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
   const { addressHeader } = settings;
   const cookie = sessionCookie(origin);
   const authFor = () => parts.auth;
+  // Asking who somebody is changes nothing, so a lost connection there is never "saved or not".
+  const reading = { readOnly: true };
 
   function personOf(accountId: string, businessId?: string): Person {
     const identity = { personId: accountId, businessId };
@@ -101,7 +119,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
 
   // Read again for every request, so that a withdrawn right stops at once.
   async function businessesOf(accountId: string): Promise<Business[]> {
-    const { rows } = await database.query({ personId: accountId }, "SELECT * FROM souqak.my_memberships()");
+    const { rows } = await database.query({ personId: accountId }, "SELECT * FROM souqak.my_memberships()", [], reading);
     return rows.map(row => ({
       id: String(row.merchant_id),
       active: row.store_active === true,
@@ -115,6 +133,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     origin,
     guest: (sql, values) => database.query(null, sql, values),
     cookie,
+    device: deviceCookie(origin),
     authFor,
     address: headers => addressHeader ? networkOf(headers.get(addressHeader)) : undefined,
     async keepEmail(accountId, email) {
@@ -139,9 +158,8 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
       async staff(headers) {
         const accountId = await accountOf(headers);
         if (!accountId) return null;
-        const person = personOf(accountId);
-        const { rows } = await person.query("SELECT souqak.my_staff_rights() AS granted");
-        return { ...person, granted: rows[0]!.granted as string[] };
+        const { rows } = await database.query({ personId: accountId }, "SELECT souqak.my_staff_rights() AS granted", [], reading);
+        return { ...personOf(accountId), granted: rows[0]!.granted as string[] };
       },
       async businesses(headers) {
         const accountId = await accountOf(headers);
@@ -159,11 +177,12 @@ export async function accounts(): Promise<Accounts | null> {
   const database = await appDatabase();
   if (!database) return null;
   if (shared.souqakAccounts?.database !== database) {
-    const store = createPostgresAccountStore((sql, values) => database.query(null, sql, values));
+    const settings = readSettings(process.env);
+    const store = createPostgresAccountStore((sql, values) => database.query(null, sql, values),
+      (sql, values) => database.query(null, sql, values, { readOnly: true }));
     // No mail company is connected yet, so a code cannot leave the app.
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
-    shared.souqakAccounts = { database, accounts: createAccounts(database,
-      { origin: process.env.SOUQAK_ORIGIN, addressHeader: process.env.SOUQAK_ADDRESS_HEADER },
+    shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
       { auth: createStoredAuth(Date.now, noMailbox, store, noMailbox) }) };
   }
   return shared.souqakAccounts.accounts;

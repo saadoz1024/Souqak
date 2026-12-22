@@ -34,16 +34,24 @@ export async function signIn(parts: Accounts, request: Request): Promise<Respons
   const input = await readTexts(request, ["email", "password"]);
   if (input instanceof Response) return input;
   const auth = parts.authFor(request.headers);
-  const login = await auth.signIn(input.email, input.password, parts.address(request.headers));
+  const login = await auth.signIn(input.email, input.password, parts.address(request.headers),
+    parts.device.read(request.headers) ?? undefined);
   if (!login.ok) return refused(login);
-  // The browser forgets the session it had, so the server must not keep it open.
-  const earlier = parts.cookie.read(request.headers);
-  if (earlier) await auth.signOut(earlier);
   // Without an answer the password was right but the account also wants a code. Until that is given,
   // nobody is signed in with this cookie.
   const signedIn = await auth.resolve(login.session);
   if (signedIn) await parts.keepEmail(signedIn.accountId, normalizeEmail(input.email));
-  return answer({ next: signedIn ? "done" : "code" }, 200, { "Set-Cookie": parts.cookie.write(login.session) });
+  // The browser forgets the session it had, so the server must not keep it open. This comes last:
+  // until everything else has worked, the earlier session is the only one the browser has.
+  const earlier = parts.cookie.read(request.headers);
+  try {
+    if (earlier) await auth.signOut(earlier);
+  } catch {
+    console.error("The earlier session of a browser could not be ended");
+  }
+  const response = answer({ next: signedIn ? "done" : "code" }, 200, { "Set-Cookie": parts.cookie.write(login.session) });
+  response.headers.append("Set-Cookie", parts.device.write(login.device));
+  return response;
 }
 
 export async function signOut(parts: Accounts, request: Request): Promise<Response> {
@@ -77,7 +85,11 @@ export function guarded(parts: Accounts, method: "GET" | "POST", step: Step) {
 /** The same for a route file. Closed without a database. */
 export function accountRoute(method: "GET" | "POST", step: Step) {
   return async (request: Request): Promise<Response> => {
-    const parts = await accounts();
-    return parts ? guarded(parts, method, step)(request) : refuse(404, "missing");
+    try {
+      const parts = await accounts();
+      return parts ? await guarded(parts, method, step)(request) : refuse(404, "missing");
+    } catch (error) {
+      return failed(error);
+    }
   };
 }
