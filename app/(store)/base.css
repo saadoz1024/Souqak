@@ -225,3 +225,17 @@ button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 @media (max-width: 760px) {
   .top-links a { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
 }
+/* Below this width the approved page puts the buttons beside the logo and the search under them. */
+@media (max-width: 1100px) {
+  .search { order: 1; }
+  .main-bar { reading-flow: flex-visual; } /* the keyboard follows what is seen */
+}
+/* The hint starts beside the icon. What is typed keeps its own direction. */
+.search-field input:not(:placeholder-shown) { unicode-bidi: plaintext; }
+[dir="rtl"] .search-field input { text-align: right; }
+@media (max-width: 480px) {
+  .category span { max-width: 96px; }
+  /* 44px to touch, the picture stays as small as approved. */
+  .logo { position: relative; }
+  .logo::after { content: ""; position: absolute; inset: -4px 0; }
+}

@@ -131,3 +131,5 @@
 .waiting { opacity: .55; }
 .pages a[aria-disabled="true"] { opacity: .5; }
 @media (forced-colors: active) { .opts input:checked { forced-color-adjust: none; background: Highlight; } }
+/* "Available in stores" is not beside the order yet, so there is nothing to divide. */
+.sort label:only-child { border: 0; }

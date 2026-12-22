@@ -58,7 +58,7 @@ export function StoreHeader({ lang, categories, category = "", query = "", baske
           </label>
           <div className="search-field">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9" /><path d="m18 18 4 4" /></svg>
-            <input type="search" name="q" defaultValue={query} dir="auto" enterKeyHint="search"
+            <input type="search" name="q" defaultValue={query} enterKeyHint="search"
               aria-label={t("البحث", "Search")} placeholder={t("ابحث عن منتج أو علامة تجارية هنا", "Search for a product or brand")} />
           </div>
         </form>
