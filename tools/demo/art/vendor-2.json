@@ -1,0 +1,147 @@
+{
+  "vectors": {
+    "v032-store": {"frame": "V032", "rect": [838, 334, 36, 36]},
+    "v032-flag": {"frame": "V032", "rect": [860, 410, 17, 15]},
+    "v033-tip": {"frame": "V033", "rect": [1021, 276, 90, 96]},
+    "v033-users": {"frame": "V033", "rect": [1082, 519, 48, 48]},
+    "v033-doc": {"frame": "V033", "rect": [803, 511, 48, 48]},
+    "v033-star": {"frame": "V033", "rect": [523, 511, 48, 48]},
+    "v033-eye": {"frame": "V033", "rect": [243, 511, 48, 48]},
+    "v036-brand": {"frame": "V036", "rect": [702, 420, 41, 41]},
+    "v041-success": {"frame": "V041", "rect": [554, 456, 78, 118]},
+    "v042-success": {"frame": "V042", "rect": [554, 456, 78, 118]},
+    "v049-visa": {"frame": "V049", "rect": [1055, 1083, 52, 36]},
+    "v049-mc": {"frame": "V049", "rect": [1055, 1160, 52, 38]},
+    "v053-setup": {"frame": "V053", "rect": [1026, 205, 96, 102]},
+    "v060-success": {"frame": "V060", "rect": [662, 276, 114, 178]}
+  },
+  "frames": {
+    "V032": [
+      {"on": "section.hero > .hero-pic", "art": "p003@V032", "keep": true, "fit": "cover", "alt": {"ar": "واجهة المتجر", "en": "Store front"}},
+      {"on": ".hero-t > .logo", "art": "v032-store", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
+      {"on": ".hero-t .flag", "art": "v032-flag"},
+      {"on": "td.q-name > .thumb", "art": ["p002@V032#0", "p002@V032#1", "p002@V032#2"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+    ],
+    "V033": [
+      {"on": "th > .avatar", "art": ["p018@V033", "p038@V033", "p047@V033"], "fit": "cover", "alt": {"ar": "شعار المستثمر", "en": "Investor logo"}},
+      {"on": ".tip > .tip-icon", "art": "v033-tip", "color": "#fff", "fit": "70%"},
+      {"on": ".metric-icon", "art": ["v033-eye", "v033-star", "v033-doc", "v033-users"]}
+    ],
+    "V034": [
+      {"on": ".identity > .avatar", "art": "p018@V034#1", "fit": "cover", "alt": {"ar": "شعار المستثمر", "en": "Investor logo"}},
+      {"on": "th > .avatar", "art": ["p018@V033", "p038@V033", "p047@V033"], "fit": "cover", "alt": {"ar": "شعار المستثمر", "en": "Investor logo"}},
+      {"on": ".tip > .tip-icon", "art": "v033-tip", "color": "#fff", "fit": "70%"},
+      {"on": ".metric-icon", "art": ["v033-eye", "v033-star", "v033-doc", "v033-users"]}
+    ],
+    "V035": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"}
+    ],
+    "V036": [
+      {"on": ".person[data-person=\"0\"] > .face", "art": "p016@V036#3", "fit": "cover"},
+      {"on": ".person[data-person=\"2\"] > .face", "art": "p062@V036", "fit": "cover"},
+      {"on": ".person[data-person=\"4\"] > .face", "art": "p067@V036", "fit": "cover"},
+      {"on": ".person[data-person=\"5\"] > .face", "art": "p070@V036", "fit": "cover"},
+      {"on": ".person[data-person=\"7\"] > .face", "art": "p069@V036", "fit": "cover"},
+      {"on": ".person[data-person=\"8\"] > .face", "art": "p064@V036", "fit": "cover"},
+      {"on": ".talk > header > .face", "art": "p016@V036#0", "fit": "cover"},
+      {"on": ".thread > .theirs > .face", "art": ["p016@V036#1", "p016@V036#2"], "fit": "cover"},
+      {"on": ".thread > .mine > .face", "art": "v036-brand"}
+    ],
+    "V037": [
+      {"on": ".company > .mark", "art": ["p018@V037", "p038@V037", "p047@V037", "p095@V037"], "fit": "cover", "alt": {"ar": "شعار شركة الشحن", "en": "Shipping company logo"}},
+      {"on": "#tools > span:last-child", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+    ],
+    "V038": [
+      {"on": "label.card > .mark", "art": ["p038@V038#0", "p047@V038", "p018@V038", "p038@V038#1", "p114@V038"], "fit": "cover"}
+    ],
+    "V039": [
+      {"on": ".company > .carrier", "art": "p018@V039", "fit": "contain", "alt": {"ar": "شعار شركة الشحن", "en": "Shipping company logo"}},
+      {"on": ".tools > button:has(> svg.lucide-user)", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+    ],
+    "V040": [
+      {"on": ".tools > button:has(> svg.lucide-user-round), .tools > button:has(> svg.lucide-user)", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+    ],
+    "V041": [
+      {"on": ".result > .art", "art": "v041-success"},
+      {"on": ".next > .delivery", "art": "p128@V041"}
+    ],
+    "V042": [
+      {"on": ".result > .art", "art": "v042-success"}
+    ],
+    "V043": [
+      {"on": "section.enable > svg.art", "art": "p105@V043"},
+      {"on": "button[data-en-label=\"Account\"]", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+    ],
+    "V044": [
+      {"on": ".bar > .brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
+      {"on": ".bar > .icons > button:last-child", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"}
+    ],
+    "V045": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"}
+    ],
+    "V046": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"}
+    ],
+    "V047": [
+      {"on": ".frame > .store", "art": "p087@V047", "fit": "100% auto", "at": "center top", "alt": {"ar": "معاينة واجهة المتجر", "en": "Storefront preview"}}
+    ],
+    "V048": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"},
+      {"on": ".bar > .brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
+      {"on": ".logoSlot > .preview", "art": "logo", "color": "#f7f5fa", "fit": "115px auto", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
+      {"on": ".coverSlot > .preview.cover", "art": "p029@V048", "fit": "cover", "alt": {"ar": "صورة الغلاف", "en": "Cover picture"}}
+    ],
+    "V049": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"},
+      {"on": ".account > button:has(> svg.lucide-user-round)", "art": "p001", "keep": true, "hide": "svg", "fit": "auto 28px"},
+      {"on": ".accountList .tile", "art": ["v049-visa", "v049-mc", "p052@V049#0"], "color": "#f9fafb", "fit": "70%"},
+      {"on": ".defaultAccount > .tile", "art": "v049-visa", "color": "#f9fafb", "fit": "70%"},
+      {"on": "tbody > tr:nth-child(3) .to > svg", "art": "p052@V049#1"}
+    ],
+    "V050": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"}
+    ],
+    "V051": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"}
+    ],
+    "V052": [
+      {"on": ".bar > .brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}}
+    ],
+    "V053": [
+      {"on": ".setup > .ph.art", "art": "v053-setup"},
+      {"on": ".pay.wait > .ph.art", "art": "p045@V053#1"},
+      {"on": ".pay.free > .ph.art", "art": "p045@V053#0"}
+    ],
+    "V054": [
+      {"on": "span.who > span.pic", "art": ["p002@V054#0", "p002@V054#1", "p002@V054#2", "p002@V054#3", "p002@V054#4", "p002@V054#5", "p002@V054#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": ".p-pic > span", "art": "p037@V054", "alt": {"ar": "حذاء رياضي", "en": "Sports shoe"}}
+    ],
+    "V055": [
+      {"on": "a.language > svg.lucide-globe", "art": "flag"},
+      {"on": ".product > .thumb", "art": ["p002@V055#0", "p002@V055#1", "p002@V055#2", "p002@V055#3", "p002@V055#4", "p002@V055#5", "p002@V055#6"], "fit": "20px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+    ],
+    "V056": [
+      {"on": "span.who > span.pic", "art": ["p002@V056#0", "p002@V056#1", "p002@V056#2", "p002@V056#3", "p002@V056#4", "p002@V056#5", "p002@V056#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+    ],
+    "V057": [
+      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+    ],
+    "V058": [
+      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}},
+      {"on": ".tiles span.tile", "art": ["p029@V058#1", "p043@V058#2", "p077@V058", "p110@V058", "p043@V058#0"], "keep": true, "fit": "cover"}
+    ],
+    "V059": [
+      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+    ],
+    "V060": [
+      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}},
+      {"on": ".publish-success > .publish-success-art", "art": "v060-success"}
+    ],
+    "V061": [
+      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+    ],
+    "V062": [
+      {"on": ".product > .product-image", "art": "p029@V062", "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+    ]
+  }
+}
