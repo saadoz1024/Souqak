@@ -1,7 +1,0 @@
-{
-  "frames": {
-    "W036": [
-      {"on": "li.product > .photo", "art": ["p004@W036", "p035@W036", "p002@W036", "p063@W036", "p061@W036"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
-    ]
-  }
-}

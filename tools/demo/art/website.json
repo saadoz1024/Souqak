@@ -80,6 +80,9 @@
       {"on": ".cat-art > .art.o-c6", "art": "p081", "alt": {"ar": "غطاء هاتف", "en": "Phone case"}},
       {"on": ".cat-art > .art.o-c7", "art": "p080", "alt": {"ar": "سماعات لاسلكية", "en": "Wireless earbuds"}},
       {"on": ".cat-art > .art.o-c8", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smart watch"}}
+    ],
+    "W036": [
+      {"on": "li.product > .photo", "art": ["p004@W036", "p035@W036", "p002@W036", "p063@W036", "p061@W036"], "alt": {"ar": "صورة المنتج", "en": "Product photo"}}
     ]
   }
 }
