@@ -2,7 +2,8 @@
 //   node tools/demo/art-make.mjs <render dir> <art dir> [key,key]
 // <render dir> holds what the private renderer wrote: <FRAME>.imgs.json, <FRAME>.svg, images/ and ../pictures.json.
 // Keys come from the maps in art/*.json: "p012" is the widest view of picture 12, "p012@W001" and "p012@W001#1"
-// are that view in one frame, and every name under "vectors" is a drawing cut from a frame's svg.
+// are that view in one frame, "p012@all" is the whole source picture (up to 800 px), and every name under
+// "vectors" is a drawing cut from a frame's svg.
 import http from "node:http";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -43,6 +44,8 @@ for (const name of readdirSync(render).filter((item) => item.endsWith(".imgs.jso
 }
 const area = (view) => (view.box[2] - view.box[0]) * (view.box[3] - view.box[1]);
 const pick = (key) => {
+  const whole = key.match(/^(p\d+)@all$/)?.[1];
+  if (whole) return hashes[whole] && { box: [0, 0, 400, 400], whole: true, image: { hash: hashes[whole] } };
   const [, picture, frame, index] = key.match(/^(p\d+)(?:@([A-Z]\d+)(?:#(\d+))?)?$/) ?? [];
   const list = (views[hashes[picture]] ?? []).filter((view) => (!frame || view.frame === frame) && (index === undefined || view.index === +index));
   return list.sort((a, b) => area(b) - area(a))[0];
@@ -108,11 +111,20 @@ const list = only ? only.split(",") : [...keys, ...Object.keys(vectors)].filter(
 for (const key of list.filter((item) => !vectors[item])) {
   const view = pick(key);
   if (!view) { missing.push(key); continue; }
-  const data = await page.evaluate(async ({ box, image, url }) => {
+  const data = await page.evaluate(async ({ box, whole, image, url }) => {
     const picture = new Image();
     picture.src = url;
     await picture.decode();
     const canvas = document.createElement("canvas");
+    if (whole) {
+      const scale = Math.min(1, 800 / Math.max(picture.width, picture.height));
+      canvas.width = Math.round(picture.width * scale);
+      canvas.height = Math.round(picture.height * scale);
+      const plain = canvas.getContext("2d");
+      plain.imageSmoothingQuality = "high";
+      plain.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/png");
+    }
     canvas.width = Math.round((box[2] - box[0]) * 2);
     canvas.height = Math.round((box[3] - box[1]) * 2);
     const context = canvas.getContext("2d");
@@ -127,7 +139,7 @@ for (const key of list.filter((item) => !vectors[item])) {
     context.globalAlpha = image.op;
     context.drawImage(picture, 0, 0, 1, 1);
     return canvas.toDataURL("image/png");
-  }, { box: view.box, image: view.image, url: `${origin}/images/${view.image.hash}` });
+  }, { box: view.box, whole: view.whole, image: view.image, url: `${origin}/images/${view.image.hash}` });
   const result = await finish(data);
   if (!result) { missing.push(key); continue; }
   bytes += write(key, result);

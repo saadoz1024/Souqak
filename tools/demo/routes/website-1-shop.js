@@ -97,10 +97,12 @@
     furniture: ["متجر أثاث السلطان", "Al Sultan Furniture"],
     bags: ["متجر حقائب زارا", "Zara Bags store"],
   };
+  /* Without this mark an Arabic line shows "M4، 256" the other way round. */
+  const inOrder = (text) => text.replace(/([A-Za-z0-9])، (?=\d)/g, "$1\u200f، ");
   const make = (wanted) => {
     const id = ITEMS[wanted] || NAMED[wanted] ? wanted : "macbook";
     const [ar, en, price, was, rating, sold, brand, store, words] = ITEMS[id] || NAMED[id];
-    return { id, name: [ar, en], price, was, off: was ? Math.round((1 - price / was) * 100) : 0, rating, sold, brand, store, words };
+    return { id, name: [inOrder(ar), en], price, was, off: was ? Math.round((1 - price / was) * 100) : 0, rating, sold, brand, store, words };
   };
   const sar = (amount) => (lang === "en" ? `SAR ${amount.toFixed(2)}` : `${amount.toFixed(2)} ر.س`);
   /* The pages that the design draws for the MacBook give its price in dollars. */
@@ -165,7 +167,7 @@
   const COLOURS = { silver: ["فضي", "Silver"], midnight: ["منتصف الليل", "Midnight"], sky: ["أزرق سماوي", "Sky blue"], star: ["ضوء النجوم", "Starlight"] };
   const choice = () => ({ size: "256", colour: "silver", ...demo.read().choice });
   const PLAIN = ["ماك بوك إير 13 بوصة من آبل بشريحة M4", "Apple MacBook Air 13-inch with M4 chip"];
-  const chosenName = ({ size, colour } = choice()) => [`${PLAIN[0]}، ${size} جيجابايت، ${COLOURS[colour][0]}`, `${PLAIN[1]}, ${size} GB, ${COLOURS[colour][1]}`];
+  const chosenName = ({ size, colour } = choice()) => [`${PLAIN[0]}\u200f، ${size} جيجابايت، ${COLOURS[colour][0]}`, `${PLAIN[1]}, ${size} GB, ${COLOURS[colour][1]}`];
   const chooserButtons = () => all(".summary .choice, main .options .option");
   const valueOf = (button) => {
     const dot = button.querySelector(".dot");
@@ -232,6 +234,8 @@
       const amount = was.querySelector("bdi");
       if (was.matches(".was")) amount.textContent = product.was ? sar(product.was) : "";
       else if (product.was) was.replaceChildren(amount, ` ${product.was.toFixed(2)}`);
+      /* Both prices of a card in one order. */
+      if (was.matches(".was")) setTextIn(card, ".now bdi", sar(product.price));
     }
     const sale = card.querySelector(".sale");
     if (sale) {
@@ -363,6 +367,14 @@
     }
   };
   /* The strip under the product picture: the chosen small picture goes large. */
+  /* The large photo follows the small one. The map holds a sharp picture for each, and paints when something is added. */
+  const showPhoto = (main, small) => {
+    const key = small?.dataset.artKey?.split("@")[0];
+    if (!key) return;
+    if (key === "p004") delete main.dataset.view;
+    else main.dataset.view = key;
+    main.append("");
+  };
   const choosePicture = (control) => {
     const strip = control.closest(".strip");
     const thumbs = all(".thumb", strip);
@@ -377,8 +389,7 @@
     if (!main) return;
     main.setAttribute("aria-label", thumbs[next].getAttribute("aria-label"));
     /* Without the design's pictures there is only the highlight. */
-    const picture = thumbs[next].querySelector(".ph")?.style.backgroundImage;
-    if (picture) main.style.setProperty("background-image", picture, "important");
+    showPhoto(main, thumbs[next].querySelector(".ph"));
   };
   /* Arrows move the cards along by one, so they work at every width. */
   const turn = (arrow) => {
@@ -502,7 +513,12 @@
     const share = $("#share-url");
     if (share) share.value = `https://souqak.example/${product.id === "macbook" ? "macbook-2343" : "sample-product"}`;
     /* The MacBook stays as it is drawn. */
-    if (product.id === "macbook") { showChoice(); return; }
+    if (product.id === "macbook") {
+      showChoice();
+      /* The page's own script marks the chosen photo first. */
+      $("#viewer")?.addEventListener("click", () => setTimeout(() => showPhoto($("#viewer-photo"), $(".viewer-list [aria-current] .ph")), 0));
+      return;
+    }
     const name = pick(product.name);
     setText(".summary .title", name);
     onePicture(product);
@@ -924,6 +940,7 @@
     sheet.replaceSync(`
       .thumbs li:nth-child(${demo.frame === "W028" ? 5 : 3}) > .thumb > .ph, .viewer-list li:nth-child(5) > button > .ph { inline-size: 100%; block-size: 100%; border-radius: inherit; }
       .rest .art.handset, .rest .art.case { block-size: auto; border-radius: 0; }
+      #edge { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
       .rest .art.handset { inline-size: 64.7%; aspect-ratio: 398 / 409; max-inline-size: 199px; }
       .rest .art.case { inline-size: 93.5%; aspect-ratio: 819 / 476; }
       [dir="ltr"] .rest :is(.art.handset, .art.case, .art.cable) { transform: scaleX(-1); }
@@ -935,6 +952,8 @@
       }
       @media (max-width: 1100px) {
         .banner { flex-direction: column; }
+        .promo.phone-ad { min-height: 0; aspect-ratio: 1343 / 560; }
+        #toast { bottom: 72px; }
         .banner > .phones { display: block; order: 1; position: relative; left: auto; top: auto; align-self: center; width: min(100% - 48px, 480px); height: auto; aspect-ratio: 1392 / 736; }
         .rest .perfume-banner, .rest .tile { display: flex; flex-direction: column; align-items: flex-start; }
         .rest :is(.art.bottle, .art.watches, .art.cable, .art.handset, .art.case) { display: block; position: relative; inset: auto; order: 1; block-size: auto; border-radius: 0; margin-block: 16px -32px; }
@@ -960,6 +979,19 @@
     if (frame === "W023" || frame === "W026") hide("#sections-reason, #show-reason, #gallery-reason, #shop-reason, #similar-reason, #buy-reason");
     if (frame === "W028") { remembered("product", "macbook"); feedback(); }
     if (frame === "W031" || frame === "W034") listing();
+    /* The design repeats its first card, mostly out of sight. The second is another product of this store. */
+    if (frame === "W033") {
+      const card = $("#rail .card:nth-child(2)");
+      const product = make("iphoneair");
+      card.dataset.product = product.id;
+      const art = card.querySelector(".art");
+      art.className = "art";
+      pose(art, product);
+      card.querySelector("h3").textContent = pick(product.name);
+      setTextIn(card, ".now bdi", sar(product.price));
+      card.querySelector(".was").hidden = true;
+      card.querySelector(".sale").remove();
+    }
     /* The pictures that the store location page draws without a name are products of the lists. */
     if (frame === "W035") all(".products .product").forEach((card, i) => {
       card.dataset.product = ["sweatshirt", "chair", "perfume", "airpodspro", "airpodspro"][i % 5];
