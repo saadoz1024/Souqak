@@ -4,7 +4,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-aR6xMnGTluLflfZfG0jJxn/ttjW0c8+Thyp/W9UtDL4='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-q7bWyRcQbj/C64WthRGrdXRzwlLffCiyY3QwRkBoHd4='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>المواصفات</title>
@@ -471,6 +471,8 @@ body > svg.sprite { position: absolute; }
   .step::after, .arrows .round::after { content: ""; position: absolute; inset: -6px; }
   .arrows .round::after { inset: -2px; }
 }
+/* The English note is too long to stand beside its heading here: it gets its own row under the buttons. */
+@media (min-width: 1101px) and (max-width: 1279px) { [dir="ltr"] #buy-reason { position: static; margin-block: -16px 16px; } }
 /* shared:product end */
 /* Specifications table: this screen only. */
 .contents { padding: 23px 23px 23px; }
