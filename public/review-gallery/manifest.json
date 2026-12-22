@@ -734,7 +734,7 @@
       "area": "Vendor",
       "title": "Block confirmation",
       "titleAr": "تأكيد الحظر",
-      "pr": 0,
+      "pr": 171,
       "commit": "f6e6869b3936f1cf8942e3431f39bd71c04a45ca",
       "pages": [
         {
@@ -1806,7 +1806,7 @@
       "area": "Website",
       "title": "Account menu",
       "titleAr": "قائمة الحساب",
-      "pr": 0,
+      "pr": 171,
       "commit": "879bd38a2f17f787610eae63c3bffbddce7b2ec8",
       "pages": [
         {
@@ -1872,7 +1872,7 @@
       "area": "Website",
       "title": "Empty search",
       "titleAr": "البحث الفارغ",
-      "pr": 0,
+      "pr": 171,
       "commit": "879bd38a2f17f787610eae63c3bffbddce7b2ec8",
       "pages": [
         {
@@ -1893,7 +1893,7 @@
       "area": "Website",
       "title": "Filled search suggestions",
       "titleAr": "اقتراحات البحث",
-      "pr": 0,
+      "pr": 171,
       "commit": "879bd38a2f17f787610eae63c3bffbddce7b2ec8",
       "pages": [
         {
@@ -1914,7 +1914,7 @@
       "area": "Website",
       "title": "Search history",
       "titleAr": "سجل البحث",
-      "pr": 0,
+      "pr": 171,
       "commit": "879bd38a2f17f787610eae63c3bffbddce7b2ec8",
       "pages": [
         {
@@ -1956,7 +1956,7 @@
       "area": "Website",
       "title": "Notifications",
       "titleAr": "الإشعارات",
-      "pr": 0,
+      "pr": 171,
       "commit": "879bd38a2f17f787610eae63c3bffbddce7b2ec8",
       "pages": [
         {
@@ -2471,7 +2471,7 @@
       "area": "Website",
       "title": "Checkout shipping and add address",
       "titleAr": "الشحن وإضافة عنوان",
-      "pr": 0,
+      "pr": 171,
       "commit": "425a1b608b545760df4984b4993e65ebe96cfef4",
       "pages": [
         {
@@ -2754,7 +2754,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "313906d095a69a5aaa24933f4b16e9983b1a58b75eaed0e6ab1567e303c91144",
+    "en.html": "896903aeed818e6377e26361d0d2d2440e8eede873fb817bccbb5566bf0c0e98",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2771,7 +2771,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "a244403812301af1a8f5b13e55db9ae64d75112da488916cffbf4710354d50ad",
+    "index.html": "2cb6014996046da773fb79d84eb14affc763e59074676d8d147dfe6dc0abcb72",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
