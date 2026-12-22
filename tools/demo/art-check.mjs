@@ -16,6 +16,9 @@ const maps = {};
 for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json"))) {
   for (const [frame, entries] of Object.entries(JSON.parse(readFileSync(join(here, "art", name), "utf8")).frames)) (maps[frame] ??= []).push(...entries);
 }
+for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json"))) {
+  for (const frame of Object.keys(JSON.parse(readFileSync(join(here, "art", name), "utf8")).like ?? {})) maps[frame] ??= [];
+}
 const only = flag("frame", "").split(",").filter(Boolean);
 const frames = only.length ? only : Object.keys(maps).filter((frame) => /^[A-Z]\d+$/.test(frame)).sort();
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png" };
@@ -44,7 +47,10 @@ async function open(site, width, lang, frame) {
   page.on("console", (message) => message.type() === "error" && !message.location().url.endsWith("favicon.ico") && errors.push(`${message.text()} ${message.location().url}`));
   await page.goto(`${site.origin}/demo-app/en.html`);
   await page.waitForFunction(() => window.SouqakDemo?.ready);
-  await page.goto(site.origin + await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang]));
+  const address = await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang]);
+  /* The start page only gives the address. Errors count from the frame under test. */
+  errors.length = 0;
+  await page.goto(site.origin + address);
   await page.waitForFunction(() => window.SouqakDemo?.ready);
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(400);

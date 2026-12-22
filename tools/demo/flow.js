@@ -188,7 +188,10 @@
       const again = line("button", t("ابدأ من جديد", "Start again"), dialog);
       again.type = "button";
       again.addEventListener("click", () => {
-        try { sessionStorage.clear(); } catch { /* nothing kept */ }
+        try {
+          /* Only what the demo and its screens keep (souqak-s003-quote and the like), never the real app's own data. */
+          for (const key of Object.keys(sessionStorage)) if (key === KEY || /^souqak-[wvsfi]\d{3}-/.test(key)) sessionStorage.removeItem(key);
+        } catch { /* nothing kept */ }
         location.assign(`/demo-app/${lang === "en" ? "en" : "index"}.html`);
       });
       const seen = new Set(read().seen);
@@ -307,7 +310,7 @@
     for (const step of steps) {
       for (let wait = 0; wait < 40; wait++) {
         const element = typeof step === "function" ? null : document.querySelector(step);
-        if (typeof step === "function") { step(demo); break; }
+        if (typeof step === "function") { await attempt(() => step(demo)); break; }
         if (element) { element.click(); break; }
         await new Promise((done) => setTimeout(done, 50));
       }

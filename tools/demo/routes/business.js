@@ -94,10 +94,10 @@
         demo.save({ biz: { ...biz, quotes: [...quotes, quote] } });
       },
     },
-    { from: "S006", on: "#close", to: "S002" },
-    { from: "S006", on: ".actions button:first-child", to: "S002" },
+    { from: "S006", on: "#done [data-close]", to: "S002" },
+    { from: "S006", on: "#done .d-actions .q-main", to: "S002" },
     {
-      from: "S006", on: ".actions button:last-child", to: "S003",
+      from: "S006", on: "#done #new", to: "S003",
       run: () => { try { sessionStorage.removeItem("souqak-s003-quote"); } catch { /* nothing kept */ } },
     },
 

@@ -159,7 +159,7 @@
     act("*Vendor", chrome, (element) => missing(demo().label(element)), { text: words(...names), when: shownInPlace, not: ["V054", "V062"] });
   }
   act("*Vendor", chrome, (element) => missing(demo().label(element)),
-    { text: words("Shipping zones", "Shipping areas", "مناطق الشحن"), not: ["V054", "V062"], setup: [() => document.getElementById("demo-menu")?.click()] });
+    { text: words("Shipping zones", "Shipping areas", "مناطق الشحن"), not: ["V054", "V062"], setup: [() => (document.getElementById("demo-menu") || document.querySelector("button.menuToggle[aria-expanded=false]"))?.click()] });
 
   /* ---------- V001-V008 new store ---------- */
 
