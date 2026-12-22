@@ -483,3 +483,17 @@
     outline: 1px solid;
   }
 }
+
+/* At the original's own width (1700) a long product name stays on one shortened line. */
+@media (min-width: 1600px) {
+  .product > span:last-child {
+    min-inline-size: 0;
+  }
+
+  .product .name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

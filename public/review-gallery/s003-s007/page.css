@@ -1061,6 +1061,25 @@
   visibility: hidden;
 }
 
+/* Opened by its own address, the picker has the original's size and place and scrolls with the page. */
+@media (min-width: 900px) {
+  .f-s007 {
+    position: relative;
+  }
+
+  .q-locked:has(.f-s007) {
+    overflow: auto;
+  }
+
+  .f-s007 .q-shade {
+    position: absolute;
+  }
+
+  .f-s007 .q-dialog {
+    max-block-size: none;
+  }
+}
+
 /* Narrower desktops: the trader and summary go under the panel. */
 @media (max-width: 1299px) {
   .q-cols {

@@ -27,6 +27,8 @@ const List = (() => {
     const lines = [...document.querySelectorAll("#rows tbody tr")];
     const tabList = [...document.querySelectorAll("[role=tab]")];
     let tab = tabList[0]?.dataset.tab;
+    // The full hint is cut on the narrowest phones; the label still says it all.
+    if (matchMedia("(max-width: 359px)").matches) $("q").placeholder = L("ابحث ...", "Search ...");
     const update = (say) => {
       const words = $("q").value.trim().toLowerCase();
       const wanted = { status: $("status")?.value, month: $("month")?.value };
