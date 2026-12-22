@@ -54,6 +54,12 @@ Ready: `product` (by slug), `store` (by store id), `directory` (by public id, fo
 | 19 store link | `store_subject` takes the store id. If pages know only the link, look it up there |
 
 ## Next step
+First, what was left open on 23 December:
+- Run the type check.
+- In a copy, break three checks one at a time and see `tests/messages.mjs` fail: `messaging.asks` answers `false` for everybody, the key check in `messaging.write` finds nothing, `is_open` is not asked.
+- Make the list and its search fast (see the risks), then measure again.
+
+Then:
 1. When `2026-12-23-shared-files.sql` is in `backend/base`: merge. In my migration, turn the `DO` block around `UPDATE souqak.file_purposes` into the plain `UPDATE`. In `tests/messages.mjs`, remove `skipFiles`. Run the tests again.
 2. Write `tests/messages-native.mjs` for GitHub, in the way of `tests/app-database-native.mjs`: the same key on two connections at once, 20 messages at once without a gap in the numbers, two starts at once, and a removal against a send.
 3. Give the Vice Head the SHA-256 of the migration for `db/pilot/migrations.json`.
@@ -75,10 +81,11 @@ Ready: `product` (by slug), `store` (by store id), `directory` (by public id, fo
 | `tests/messages.test.ts` | 8 of 8 |
 | `tests/permissions.mjs` and `tests/membership.test.ts` | 25 of 25 |
 | `tests/product-management.mjs` and `tests/app-database.mjs` | 19 of 19 |
-| Type check, and three checks broken on purpose | Waiting in the shared queue |
+| Type check | One error, in the unit test. Fixed, but **not run again** |
+| Checks broken on purpose | **Not run.** Stopped when the Head ended the work |
 
 ## Not tested, and risks
-- **Too slow for a very large inbox:** the list took 3.3 seconds for a business with 5,000 conversations (100,000 messages), on a busy PC. The database stops a statement after 5 seconds. Measure `messaging.list_conversations` and `messaging.inbox` first, before other pieces build on them. The cause is not known yet. `dist/probe/speed.mjs` in this worktree measures it (not in Git).
+- **Too slow for a very large inbox:** for a business with 5,000 conversations the list took 3.2 to 3.7 seconds and a search in it 5.9 to 6.9, on a busy PC. The database stops a statement after 5 seconds, so that search would fail. The other functions were not measured. Measure `messaging.list_conversations` and `messaging.inbox` first, before other pieces build on them. The cause is not known yet. `dist/probe/speed.mjs` in this worktree measures it (not in Git).
 - The secret scan marks one line in commit `9ab41a42`: an invented message key in `tests/messages.test.ts`, not a credential. That commit was pushed before the result was read. The value is now made at run time.
 - Two clicks at the very same moment. The embedded database has one connection, so this needs step 2 on GitHub. The row lock and a unique key are there for it.
 - The other embedded suites, the build and a page in a browser were not run for this commit.
