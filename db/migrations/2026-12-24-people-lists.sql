@@ -384,7 +384,7 @@ BEGIN
         wait_ms := auth_private.throttle(budget, sends, window_ms,
             (extract(epoch FROM clock_timestamp()) * 1000)::bigint);
         IF wait_ms IS NOT NULL THEN
-            RETURN jsonb_build_object('outcome', 'wait', 'retryAfterMs', wait_ms);
+            RETURN jsonb_build_object('outcome', 'too_many', 'retryAfterMs', wait_ms);
         END IF;
     END LOOP;
     INSERT INTO souqak.phone_codes (account_id, key, phone, digest, expires_at)
