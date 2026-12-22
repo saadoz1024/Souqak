@@ -22,8 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Joined, not pushed yet: `7a43854b`** = `738e205a` + piece 10's database part (`81bc2956`) + piece 2's `rememberEmail` (`7d660e10`). Checks: `D:/Souqak-Setup/backend/join-logs/pieces2-10`. All passed: push, tell 2, 9, 10, 13, 14 and Frontend (the profile shows the email after the next sign-in).
-- **Pushed: `738e205a`**, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
+- **Pushed: `7a43854b`**, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
+- Before it `738e205a`, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
 - Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
 - Before it `98b141a2`, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
 - Before it `18619e7e`, all eight check parts passed on that exact version (802 passed, 1 skipped). New: group 2 of piece 1 (`fea320e4`). Piece 1 is told.
@@ -56,8 +56,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Pull requests
 
 [174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
-[176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged: it runs the base on the real PostgreSQL. Branch `backend/two-at-once`, worktree `backend-pr174`. Close it when the result is written down.
-[177](https://github.com/saadoz1024/Souqak/pull/177) is piece 3's second part, `backend/native-suites-on-github` `124536e4`, read by me, no objection. A draft until its checks are green (first native run). Green: mark it ready, ask the Head for the merge, and say that the checks are not required and that `all-checks` needs Saad's yes. Red: piece 3 corrects. After the merge join main into the base: only `tools/test-db.mjs` conflicts, take piece 3's version.
+[176](https://github.com/saadoz1024/Souqak/pull/176) is closed, not merged: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`. Reopen it, or open a new draft from `backend/two-at-once`, for the next run on the real PostgreSQL.
+[177](https://github.com/saadoz1024/Souqak/pull/177), piece 3's second part, `124536e4`: all six jobs green, 69 native and 46 embedded tests, ready for review. The merge is asked from the Head (about 03:15), with the word that `all-checks` as a required check needs Saad's own yes. No independent reader. Merge only on the Head's order. After the merge join main into the base: only `tools/test-db.mjs` conflicts, take piece 3's version.
 Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Settle it before the first release of the new migrations.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
@@ -164,7 +164,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. **Draft pull request 176** (`backend/two-at-once` `0c64681e`, same files as `738e205a`): the native suites, now with `tests/people-lists-native.mjs`, run on GitHub since about 03:00. Green: call `unwatch_pull_request`, close 176, write it down. Red: tell piece 9.
+2. **Pull request 177:** wait for the Head's order, merge, join main into the base, tell 3 (its next job comes from the order of the builders).
 3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 is ready, see pull request 177.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
