@@ -287,9 +287,11 @@ checks["Start again clears the demo's data and leaves the real app's alone"] = a
   if (kept[0] !== "keep" || kept[1] !== null || kept[2] !== null) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
 };
-// --part=1/3 runs every third check, so that parts can run side by side.
-const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
-const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+// --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
+const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
+const [part, parts] = flag("part", "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter(([name]) => name.includes(flag("only", ""))).filter((_, index) => index % parts === part - 1);
+if (!mine.length) throw Error("No check has that name");
 for (const [name, check] of mine) {
   try {
     await check();
