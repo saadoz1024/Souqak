@@ -1052,7 +1052,7 @@
   font-weight: 500 !important;
 }
 
-.q-pick[aria-pressed="true"] {
+.q-cards li.on .q-pick {
   border-color: transparent;
   background: none;
 }
@@ -1372,4 +1372,48 @@
   .q-cards li.on::after {
     display: none;
   }
+}
+
+/* S005: why the currency is fixed, and what is wrong with a shipping cost. */
+.q-input select:disabled {
+  opacity: 1;
+}
+
+.q-field .vf-note,
+.q-error {
+  margin: 6px 0 0;
+}
+
+.q-error {
+  color: #c0281c;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.q-error:empty {
+  display: none;
+}
+
+.q-input:has([aria-invalid="true"]) {
+  border-color: #c0281c;
+}
+
+/* Beside the label where the field is wide enough, so that the form keeps its drawn height. */
+@media (min-width: 1200px) {
+  .q-currency {
+    position: relative;
+  }
+
+  .q-field.q-currency .vf-note {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    margin: 0;
+    line-height: 16px;
+  }
+}
+
+/* S007: what the two marked cards are, in the free space under the title. */
+.q-dialog-head #pick-note {
+  margin-block-start: 4px;
 }

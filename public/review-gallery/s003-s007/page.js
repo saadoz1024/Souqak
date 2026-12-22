@@ -55,13 +55,19 @@
 
   const amount = (n) => new Intl.NumberFormat(ar ? "ar-EG" : "en-US", { maximumFractionDigits: 2 }).format(n);
   const riyals = (n) => L(`${amount(n)} ر.س`, `SAR ${amount(n)}`);
-  const shipping = () => { const n = Number(state.ship ?? (step === 2 ? "15.00" : 0)); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const digits = (text) => text.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+  // The shipping cost as written: Arabic digits, a decimal comma or thousands commas. null when it is not a cost.
+  const shipping = () => {
+    const text = digits(String(state.ship ?? (step === 2 ? "15.00" : "0"))).replace(/٫/g, ".").replace(/٬/g, ",").trim();
+    if (/^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(text)) return Number(text.replace(/,/g, ""));
+    return /^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(text) ? Number(text.replace(",", ".")) : null;
+  };
   function totals() {
     const list = rows();
     const sub = list.reduce((sum, row) => sum + qty(row) * row.price, 0);
     const save5 = Math.round(sub * 5) / 100;
     const ship = shipping();
-    return { count: list.length, sub, save5, ship, total: sub - save5 + ship };
+    return { count: list.length, sub, save5, ship, total: ship === null ? null : sub - save5 + ship };
   }
   function showTotals() {
     const t = totals();
@@ -69,8 +75,15 @@
     set("t-count", L(`المجموع الفرعي (${t.count} عناصر)`, `Subtotal (${t.count} items)`));
     set("t-sub", riyals(t.sub));
     set("t-save", `-${riyals(t.save5)}`);
-    set("t-ship", t.ship ? riyals(t.ship) : `${riyals(0)} ${L("(مجاني)", "(free)")}`);
-    set("t-total", riyals(t.total));
+    const known = t.ship !== null;
+    set("t-ship", !known ? L("غير محدد", "Not set") : t.ship ? riyals(t.ship) : `${riyals(0)} ${L("(مجاني)", "(free)")}`);
+    set("t-total", known ? riyals(t.total) : L("غير محدد", "Not set"));
+    const cost = document.getElementById("ship");
+    if (cost) {
+      if (known) cost.removeAttribute("aria-invalid");
+      else cost.setAttribute("aria-invalid", "true");
+      set("ship-error", known ? "" : L("اكتب رقمًا من 0 فأكثر، مثل 15 أو 12.50. الرقم 0 يعني شحنًا مجانيًا.", "Enter a number from 0 up, such as 15 or 12.50. 0 means free shipping."));
+    }
   }
 
   // ---------- shared parts ----------
@@ -109,13 +122,16 @@
     const who = trader(i);
     return `<li data-find="${esc(`${who.name} ${who.city} shopper@example.com (+00) 000 - 0000 - 0000`.toLowerCase())}"><label><input type="radio" name="trader" value="${i}" ${i === (state.trader ?? 2) ? "checked" : ""}><span class="q-check"></span><span class="q-photo"></span><strong>${who.name}</strong><small>${who.city}</small></label></li>`;
   };
+  // The first 12 traders show; a chosen one after them opens the rest.
+  const beyond = () => (state.trader ?? 2) >= 12;
+  const moreText = (extra) => (extra ? L("عرض تجار أقل", "Show fewer traders") : L("عرض المزيد من التجار", "Show more traders"));
   const chooseBody = () => `<div class="q-page">${top}
     <section class="k-card q-choose" aria-labelledby="find-h"><h2 id="find-h">${L("ابحث عن تاجر", "Find a trader")}</h2>
     <p class="q-sub">${L("ابحث عن التاجر الذي تريد إنشاء عرض سعر له", "Search for the trader you want to quote")}</p>
     <label class="q-search">${ic("search")}<span class="vf-sr">${L("البحث عن تاجر", "Trader search")}</span><input id="find" type="search" placeholder="${L("ابحث باسم التاجر أو رقم الجوال أو البريد الإلكتروني", "Search by trader name, phone or email")}"></label>
-    <fieldset class="q-grid-box"><legend class="vf-sr">${L("التجار", "Traders")}</legend><ul class="q-traders">${Array.from({ length: 12 }, (_, i) => card(i)).join("")}</ul></fieldset>
+    <fieldset class="q-grid-box"><legend class="vf-sr">${L("التجار", "Traders")}</legend><ul class="q-traders">${Array.from({ length: beyond() ? 16 : 12 }, (_, i) => card(i)).join("")}</ul></fieldset>
     <p class="q-none" id="none" role="status"></p>
-    <button type="button" class="q-btn q-soft q-more" aria-expanded="false"><span>${L("عرض المزيد من التجار", "Show more traders")}</span>${ic("down")}</button></section></div>
+    <button type="button" class="q-btn q-soft q-more" aria-expanded="${beyond()}"><span>${moreText(beyond())}</span>${ic("down")}</button></section></div>
     ${foot(`<button type="button" class="q-btn q-line-btn" disabled aria-describedby="foot-note">${L("إلغاء", "Cancel")}</button>${nextTo("s004")}`, L("الإلغاء غير متاح في المعاينة.", "Cancel is unavailable in this preview."))}`;
 
   // ---------- S004 ----------
@@ -142,9 +158,9 @@
     <section class="k-card q-panel" aria-labelledby="terms-h"><div class="q-panel-head"><div><h2 id="terms-h">${L("تفاصيل العرض", "Quote details")}</h2><p class="q-sub">${L("حدد شروط العرض والمعلومات الأساسية", "Set the terms and basic information")}</p></div></div>
     <div class="q-terms">
       ${field("date", L("تاريخ صلاحية العرض", "Quote valid until"), `<span class="q-input"><input id="date" data-k="date" type="text" dir="ltr" placeholder="DD / MM / YYYY" value="${esc(state.date ?? "04 / 06 / 2024")}">${ic("calendar", "q-end")}</span>`)}
-      ${field("currency", L("العملة", "Currency"), `<span class="q-input"><select id="currency" data-k="currency">${options([["SAR", L("ريال سعودي (SAR)", "Saudi riyal (SAR)")], ["AED", L("درهم إماراتي (AED)", "UAE dirham (AED)")], ["USD", L("دولار أمريكي (USD)", "US dollar (USD)")]], state.currency ?? "SAR")}</select>${ic("down", "q-end")}</span>`)}
+      ${field("currency", L("العملة", "Currency"), `<span class="q-input"><select id="currency" disabled aria-describedby="currency-note"><option value="SAR">${L("ريال سعودي (SAR)", "Saudi riyal (SAR)")}</option></select>${ic("down", "q-end")}</span><p class="vf-note" id="currency-note">${L("غير متاحة: لا توجد أسعار صرف هنا.", "Unavailable: no exchange rates here.")}</p>`, "q-currency")}
       ${field("delivery", L("صلاحية التسليم", "Delivery time"), `<span class="q-input"><select id="delivery" data-k="delivery">${options([["5", L("5 - 7 أيام", "5 to 7 days")], ["10", L("10 - 14 يوم", "10 to 14 days")], ["30", L("خلال 30 يوم", "Within 30 days")]], state.delivery ?? "5")}</select>${ic("down", "q-end")}</span>`)}
-      ${field("ship", L("تكلفة الشحن", "Shipping cost"), `<span class="q-input q-money">${ic("riyal")}<input id="ship" data-k="ship" type="text" inputmode="decimal" value="${esc(state.ship ?? "15.00")}"></span>`)}
+      ${field("ship", L("تكلفة الشحن", "Shipping cost"), `<span class="q-input q-money">${ic("riyal")}<input id="ship" data-k="ship" type="text" inputmode="decimal" aria-describedby="ship-error" value="${esc(state.ship ?? "15.00")}"></span><p class="q-error" id="ship-error" role="status"></p>`)}
       ${field("notes", L("ملاحظات (اختياري)", "Notes (optional)"), `<textarea id="notes" data-k="notes" placeholder="${L("أضف أي ملاحظات أو معلومات إضافية يرغب المشتري بمعرفتها ...", "Add any notes or extra details the buyer should know ...")}">${esc(state.notes ?? "")}</textarea>`, "q-wide")}
       <div class="q-drop q-wide" id="drop"><input id="files" class="vf-sr" type="file" multiple accept=".pdf,.jpg,.jpeg,.png"><label for="files">${ic("upload")}<strong>${L("رفع المرفقات (اختياري)", "Attach files (optional)")}</strong><span>${L("اسحب الملفات هنا أو اضغط للاختيار", "Drag files here or click to choose")}</span><span>${L("ملفات PDF حتى 10MB. JPG, PNG (الحد الأقصى 10 ملفات)", "PDF, JPG, PNG up to 10MB (10 files at most)")}</span></label><ul id="file-list" aria-label="${L("الملفات المختارة", "Chosen files")}"></ul><p class="vf-note" id="file-note" role="status"></p></div>
     </div></section>
@@ -153,13 +169,15 @@
 
   // ---------- S007, the picker over S004 ----------
   const categories = [["all", L("الكل", "All")], ["electronics", L("إلكترونيات", "Electronics")], ["furniture", L("أثاث", "Furniture")], ["clothing", L("ملابس", "Clothing")], ["perfume", L("عطور", "Perfumes")]];
-  const picker = `<div class="q-shade" id="picker" hidden><div class="q-dialog" role="dialog" aria-modal="true" aria-labelledby="pick-h" aria-describedby="pick-sub" tabindex="-1">
-    <div class="q-dialog-head"><div><h2 id="pick-h">${L("إضافة منتج جديد", "Add a product")}</h2><p id="pick-sub">${L("ابحث عن منتج واضفه إلى عرض السعر", "Find a product and add it to the quote")}</p></div><button type="button" class="q-close" data-close aria-label="${L("إغلاق", "Close")}">${ic("close")}</button></div>
+  // Drawn as added, but only samples: they are never stored and never reach the quote.
+  const samples = ["p2", "p4"];
+  const picker = `<div class="q-shade" id="picker" hidden><div class="q-dialog" role="dialog" aria-modal="true" aria-labelledby="pick-h" aria-describedby="pick-sub pick-note" tabindex="-1">
+    <div class="q-dialog-head"><div><h2 id="pick-h">${L("إضافة منتج جديد", "Add a product")}</h2><p id="pick-sub">${L("ابحث عن منتج واضفه إلى عرض السعر", "Find a product and add it to the quote")}</p><p class="vf-note" id="pick-note" hidden></p></div><button type="button" class="q-close" data-close aria-label="${L("إغلاق", "Close")}">${ic("close")}</button></div>
     <div class="q-filters"><label class="q-select">${L("التصنيفات:", "Categories:")} <select id="cat">${options(categories, "all")}</select>${ic("down")}</label>
       <label class="q-search">${ic("search")}<span class="vf-sr">${L("البحث عن منتج", "Product search")}</span><input id="pfind" type="search" placeholder="${L("ابحث باسم المنتج أو SKU أو الباركود ...", "Search by name, SKU or barcode ...")}"></label></div>
     <div class="q-cards-box"><ul class="q-cards">${picks.map((p, i) => `<li data-id="${p.id}" data-cat="${p.category}" data-find="${esc(`${p.name} ${p.sku}`.toLowerCase())}"><div class="q-image"><span class="${p.category === "clothing" ? "tall" : ""}"></span><span class="q-check"></span></div>
       <h3 id="${p.id}-n">${p.name}</h3><p class="q-sku">${num(`SKU: ${p.sku}`)}</p><p class="q-price">${ar ? `<bdi>${p.price}</bdi>${ic("riyal", "", 2)}<span class="vf-sr">ريال</span>` : num(`SAR ${p.price}`)}</p><p class="q-stock">${L(`المخزون: ${p.stock} قطعة`, `Stock: ${p.stock} pieces`)}</p>
-      <button type="button" class="q-pick" aria-pressed="false" aria-describedby="${p.id}-n"></button></li>`).join("")}</ul><p class="q-none" id="pnone" role="status"></p></div>
+      <button type="button" class="q-pick" aria-pressed="false" aria-describedby="${p.id}-n${samples.includes(p.id) ? " pick-note" : ""}"></button></li>`).join("")}</ul><p class="q-none" id="pnone" role="status"></p></div>
     <div class="q-dialog-foot"><p id="picked" role="status"></p><button type="button" class="q-btn q-line-btn" data-close>${L("إلغاء", "Cancel")}</button><button type="button" class="q-btn q-main" id="apply">${L("إضافة المنتجات المحددة", "Add selected products")}</button></div></div></div>`;
 
   Frame.page({
@@ -192,13 +210,13 @@
   if (step === 0) {
     const grid = $(".q-grid-box");
     const more = $(".q-more");
-    let extra = false;
+    let extra = beyond();
     const filter = () => {
       const term = $("#find").value.trim().toLowerCase();
       let found = 0;
       for (const li of all(".q-traders li")) { li.hidden = !li.dataset.find.includes(term); if (!li.hidden) found++; }
       $("#none").textContent = found ? "" : L("لا يوجد تاجر مطابق.", "No matching trader.");
-      grid.classList.toggle("open", extra || term !== "");
+      grid.classList.toggle("open", extra || beyond() || term !== "");
       more.hidden = term !== "";
     };
     $("#find").addEventListener("input", filter);
@@ -206,12 +224,14 @@
     more.addEventListener("click", () => {
       extra = !extra;
       const list = $(".q-traders");
-      if (extra) list.insertAdjacentHTML("beforeend", [12, 13, 14, 15].map(card).join(""));
-      else all("li", list).slice(12).forEach((li) => li.remove());
+      all("li", list).slice(12).forEach((li) => li.remove());
+      // Closing the list never hides the chosen trader.
+      list.insertAdjacentHTML("beforeend", [12, 13, 14, 15].filter((i) => extra || i === state.trader).map(card).join(""));
       more.setAttribute("aria-expanded", String(extra));
-      more.querySelector("span").textContent = extra ? L("عرض تجار أقل", "Show fewer traders") : L("عرض المزيد من التجار", "Show more traders");
+      more.querySelector("span").textContent = moreText(extra);
       filter();
     });
+    filter();
   }
 
   if (step === 1) {
@@ -232,7 +252,7 @@
     holder.addEventListener("change", (event) => {
       const box = event.target.closest(".q-qty");
       // Arabic digits are read too.
-      if (box) set(box, Number(event.target.value.replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))));
+      if (box) set(box, Number(digits(event.target.value)));
     });
 
     // The product picker.
@@ -241,15 +261,17 @@
     const opener = $("#open-picker");
     const behind = [$(".vf-header"), $(".vf-body")];
     let chosenIds = new Set();
+    let marks = [];
     const paint = () => {
       for (const li of all(".q-cards li")) {
-        const on = chosenIds.has(li.dataset.id);
+        const own = chosenIds.has(li.dataset.id);
+        const on = own || marks.includes(li.dataset.id);
         li.classList.toggle("on", on);
         const button = li.querySelector(".q-pick");
-        button.setAttribute("aria-pressed", String(on));
+        button.setAttribute("aria-pressed", String(own));
         button.innerHTML = on ? `${ic("check")}<span>${L("تمت الإضافة", "Added")}</span>` : `<span>${L("إضافة", "Add")}</span>`;
       }
-      const n = chosenIds.size;
+      const n = chosenIds.size + marks.length;
       $("#picked").textContent = L(`${n} منتجات محددة`, `${n} ${n === 1 ? "product" : "products"} selected`);
     };
     const filter = () => {
@@ -260,8 +282,11 @@
       $("#pnone").textContent = found ? "" : L("لا توجد منتجات مطابقة.", "No matching products.");
     };
     const open = () => {
-      // Before anything is added, the two products drawn as chosen are chosen.
-      chosenIds = new Set(state.added || ["p2", "p4"]);
+      chosenIds = new Set(state.added || []);
+      marks = state.added ? [] : samples;
+      const note = $("#pick-note");
+      note.hidden = !marks.length;
+      note.textContent = L("المنتجان المحددان مثالان فقط وليسا في عرض السعر. أول اختيار لك يزيل علامتيهما.", "The two marked products are only samples and are not in the quote. Your first choice clears their marks.");
       $("#pfind").value = "";
       $("#cat").value = "all";
       filter();
@@ -290,9 +315,17 @@
       if (!button) return;
       const { id } = button.closest("li").dataset;
       if (!chosenIds.delete(id)) chosenIds.add(id);
+      if (marks.length) {
+        marks = [];
+        $("#pick-note").textContent = L("أزيلت علامتا المثالين. اختياراتك وحدها تدخل عرض السعر.", "The sample marks are cleared. Only your own choices go into the quote.");
+      }
       paint();
     });
     $("#apply").addEventListener("click", () => {
+      if (marks.length) {
+        $("#picked").textContent = L("اختر منتجًا أولًا.", "Choose a product first.");
+        return;
+      }
       state.added = [...chosenIds];
       save();
       holder.innerHTML = lines();
