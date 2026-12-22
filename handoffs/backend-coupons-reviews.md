@@ -1,35 +1,46 @@
 # Backend piece 19a: coupons and product reviews
 
-- Status: active. Coupons are WRITTEN BUT NEVER RUN on a database. Reviews are designed, not written.
-- Branch: `backend/coupons-reviews`. It holds `backend/base` up to `7557ae04`.
+- Status: paused on the Head's request (23 December, 01:29). Coupons work on the embedded database, one test still to be confirmed. Reviews are a draft that has NEVER RUN.
+- Branch: `backend/coupons-reviews`. It holds `backend/base` up to `88a5486c`.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
-- Updated: 23 December 2026, 01:15
+- Updated: 23 December 2026, 01:30
 
 ## Goal
 Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W039.
 - **Coupons:** a store makes one (percent or amount, start and end, smallest basket, uses in total and per person, all or some products), stops it and sees its use. A check gives the exact discount per line in whole minor units, with the rounding written down and tested. A use is counted once with the order, also when two people take the last one at the same moment.
 - **Reviews:** only a person who received the product, one per product, stars and text, editable for a while. The store answers once. Staff hide one with a reason. The average and the counts per star are exact.
 
+## What has run
+| Check | Result |
+|---|---|
+| `tests/coupons.mjs` | 21 of 22 checks passed on the merged base. The lock check failed: it could not find `get_raw_page`. Fixed in the test, NOT run again |
+| `tests/coupons.test.ts` and `tests/membership.test.ts` | 26 of 26, after the last code change |
+| `tests/permissions.mjs`, `tests/product-management.mjs` | 9 of 9 and 11 of 11, counting the parent test |
+| `npx tsc --noEmit` | 4 errors, all in the field rules of `coupons-reviews-http.ts`. Fixed, NOT run again |
+| Build, two people taking the last use at once, everything about reviews | Never run |
+
 ## Next step, in this order
-1. `git fetch origin && git merge origin/backend/base` (`88a5486c` or newer: it adds the `staff` kind). `lib/membership.ts` may conflict: keep both sides.
-2. Run the coupon tests for the FIRST time: `sh D:/Souqak-Setup/backend/slot.sh timeout 80 node --test --test-timeout=70000 tests/coupons.mjs`. Keep the time limit inside the queue, as here, and run it in the background: the wait was more than seven minutes. Expect mistakes, in the SQL and in the tests.
-3. Then `tests/permissions.mjs`, `tests/product-management.mjs`, and `npx tsc --noEmit` through the queue. The type check has not run either.
-4. Push. Send the FIRST report: piece 5 waits for `use_coupon` and `release_coupon`.
-5. Write `tests/coupons-native.mjs`: two people take the last use at the same moment. Follow `tests/app-database-native.mjs`. It runs only on GitHub.
-6. Write the reviews: SQL in the same migration, `lib/server/reviews.ts`, routes, tests. Push.
-7. Look at the tables that pieces 5, 7, 9 and 14 have pushed and fill the join points that are ready.
-8. Break one check on purpose, see the test fail, put it back. Type check, unit tests, build. Send the last report.
+1. Merge `origin/backend/base`. Through the queue: `tests/coupons.mjs` and `npx tsc --noEmit`. Command: `sh D:/Souqak-Setup/backend/slot.sh timeout 80 node --test --test-timeout=70000 tests/coupons.mjs`. Waits were up to 15 minutes.
+2. When `lib/server/route.ts` is in the base (it is on `backend/sign-in`, bb82dca6): `git apply handoffs/backend-coupons-reviews-draft.patch`, then delete the patch file. Without `route.ts` the new helper cannot be loaded. The patch changes two files:
+   - the migration: the reviews SQL; an own store gate `souqak.may_act_for_store(permission)`, because piece 4 plans to drop the store argument of `may_change_catalog`; plpgsql for functions that a list calls for every row, as the brief asks;
+   - `lib/server/coupons-reviews-http.ts`: built on `route.ts`. `ask` returns its `Result`, and `serve` answers `{ result }`.
+3. Change `lib/server/coupons.ts` and both coupon tests to `Result` and `{ result }`, the form the brief asks for in every route. TODAY THE COUPON ROUTES STILL ANSWER WITHOUT `{ result }`. `send` drops extra numbers, so answer `below_minimum` with `refuse(409, ...)` and its `minimumMinor` and `basketMinor`. The new `serve` looks the person up once; the old one did it again after the body, and a unit test covers that. Decide which stays.
+4. Add the four review names of the patch to `lib/membership.ts`.
+5. Write `lib/server/reviews.ts`, the routes and `tests/reviews.mjs`. Run them.
+6. Write `tests/coupons-native.mjs` for the race, after `tests/app-database-native.mjs`. It runs only on GitHub.
+7. Fill the join points, break one check on purpose, type check, unit tests, build, last report.
 
 ## Files
 | File | State |
 |---|---|
-| `db/migrations/2026-12-24-coupons-reviews.sql` | Coupons complete, reviews missing. Never applied |
+| `db/migrations/2026-12-24-coupons-reviews.sql` | Coupons complete and applied in the tests. Reviews missing, see the patch |
 | `lib/server/coupons-reviews-http.ts` | Shared by both: field rules, `ask`, `serve`, refusal words with their HTTP status |
-| `lib/server/coupons.ts` | Complete |
+| `lib/server/coupons.ts` | Works, still needs the common answer form |
+| `handoffs/backend-coupons-reviews-draft.patch` | Draft of the reviews SQL and the new helper. Never run |
 | `app/api/vendor/coupons/[store]`, `.../[coupon]`, `.../uses`, `app/api/shopper/coupon` | Complete. 404 while `app()` is null |
 | `lib/membership.ts` | Four coupon names added. The review names are still missing |
 | `tests/coupons.test.ts` | 8 of 8 pass |
-| `tests/coupons.mjs`, `tests/fixtures/coupons-reviews.mjs` | Written, never run to the end |
+| `tests/coupons.mjs`, `tests/fixtures/coupons-reviews.mjs` | 21 of 22 checks passed, see above |
 
 ## What the screens show
 | Screen | Fields and states |
@@ -61,7 +72,14 @@ Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W0
 - Creating takes a uuid key and the id is `c-<key>`. The first history line holds the sent fields, and a repeat is compared with it.
 - Refusal words for the store: `stale`, `conflict` (key used for something else), `active` (already started), `inactive` (not running), `ended`. Field words: `taken`, `unknown`, `before_start`. `unconfirmed`: the change may be saved or not, check before trying again.
 
-## Review design (not written)
+## Review design (SQL in the patch, never run)
+Where the patch differs from the design below, the patch is newer:
+- No columns for photos or language. The language follows from the first letter. `photos` is an empty list and `name` is null until pieces 7 and 9 are joined, so `public_name` and `review_photos_ok` do not exist.
+- The list holds reviews with text; the average and the counts hold every rating. Sort: newest, highest, lowest, helpful.
+- `received_purchase` reads piece 5's draft tables `shopper_orders`, `shopper_order_stores` (`received_at`) and `shopper_order_lines` when they exist. Check the names once they are pushed.
+- Extra lists for the store and the staff, so that they can find a review. Refusals: `not_received`, `exists`, `closed`, `hidden`, `answered`, `own`, `stale`, `missing`, `denied`.
+- Open question for Saad: may a member of a store review its own products? Today nothing stops it.
+
 **Tables:** `souqak.reviews`, `souqak.review_votes`, `souqak.review_history`. Products are linked through `souqak.basket_product_identities (product_id, merchant_id)`.
 - One per person and product (unique). Whole stars 1 to 5. Text is optional, because W024 counts ratings and reviews separately. Up to 2000 characters, line breaks allowed, other control characters refused (`text(2000, { lines: true })` exists).
 - The text is kept as written, with its language (`ar` or `en`).
