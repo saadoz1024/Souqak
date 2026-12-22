@@ -17,6 +17,7 @@ The suites that find PostgreSQL only in a Mac folder run on GitHub on every pull
 - `scripts/local-catalog.mjs` lines 23 to 26 load the project's own `pg`, without the fixed folder and the fixed 8.16.3. The lock file pins the version. `docs/operations/hosting.md` line 14 repeats the old version and is corrected too.
 - In the migration list the first 21 positions stay pinned exactly as they are, because recorded positions must never move. Later entries are allowed, but only real migrations, never a second fixture. The check that the applied history equals the list stays.
 - First the suites that guard what piece 1 changes: dashboards, directories, documents, buying and the store look.
+- The first case of `tests/merchant-pilot-db.mjs` moves, unchanged, into its own file. That file goes on `leftOut` with the true reason: it needs the Docker CLI. The other six cases must then run on GitHub, so `merchant-pilot-db.mjs` leaves `leftOut`. Do this with points 3 and 4.
 - More parts if one would pass three minutes. "If a suite then fails for a real reason, report the reason and do not adjust the test to pass."
 
 ## Done so far
@@ -48,7 +49,7 @@ Go on with point 3. One commit per point, pushed each time.
 6. **Checks here**: `node tools/test-db.mjs native --list`, `node --test tools/test-db.test.mjs`, unit tests, type check. Then the report.
 
 ## Waiting on
-- Vice Head: may the first case of `tests/merchant-pilot-db.mjs` move to its own file? It is the only one that needs the Docker CLI. The other six could then run on GitHub, and they cover checkout and stock. Five of them may take up to 240 seconds each, so they would need a part of their own.
+- Vice Head: the smaller points from Quality's review of pull request 174. They come into this part when work goes on. Quality found no blocker at `8fdf0a19`.
 
 ## Approvals given
 None for a pull request, a merge or a release. The Vice Head opens the pull requests.
