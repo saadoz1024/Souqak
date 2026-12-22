@@ -7,7 +7,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-+Cg4+9X1bFOfW4vVVTm0LQY5wwSNxOCI1yLibXpTPAY='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-TkihbKC858OIU+n2bJ9ExfTckuTQR37Y8JK7j+RmnFg='; script-src 'sha256-al9mZjLdpxCvu/BVWHKQeJgjU1kekIDW7HlgaVTMobE='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <title>سوقك | تفاصيل المنتج</title>
 <style>
@@ -649,6 +649,8 @@ body[data-frame="w027"] .frame { min-block-size: 1024px; }
   .share-sheet { padding: 20px 16px; }
   .share-link input { padding-inline: 7px; font-size: 13px; }
 }
+/* The English note is too long to stand beside its heading here: it gets its own row under the buttons. */
+@media (min-width: 1101px) and (max-width: 1279px) { [dir="ltr"] #buy-reason { position: static; margin-block: -16px 16px; } }
 @media (forced-colors: active) {
   .sections [aria-selected="true"] { border-block-end: 5px solid Highlight; }
   /* Focus is a dashed ring, so it never looks like the solid edge of a chosen button. */
