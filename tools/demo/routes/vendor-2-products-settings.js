@@ -1386,22 +1386,28 @@
   });
 
   /* ================= products ================= */
-  const CATS = [["أجهزة الكمبيوتر", "Computers"], ["الإلكترونيات", "Electronics"], ["أجهزة منزلية", "Home appliances"], ["ملابس رجالية", "Men's clothing"], ["ملابس نسائية", "Women's clothing"], ["ألعاب الفيديو", "Video games"], ["مستلزمات الحيوانات الأليفة", "Pet supplies"]];
+  const CATS = [["أجهزة الكمبيوتر", "Computers"], ["الإلكترونيات", "Electronics"], ["أجهزة منزلية", "Home appliances"], ["ملابس رجالية", "Men's clothing"], ["ملابس حريمي", "Women's clothing"], ["ألعاب الفيديو", "Video games"], ["مستلزمات الحيوانات الأليفة", "Pet supplies"], ["الساعات", "Watches"]];
+  /* The product form offers watches; the list page does not know them. */
+  const WATCHES = CATS.length;
+  const categoryOf = (product) => pick(CATS[product.cat - 1]);
   const P_STATUS = { on: ["منشور", "Published"], off: ["غير منشور", "Not published"], out: ["نفد المخزون", "Out of stock"] };
   const moreProducts = [
-    ["ساعة رياضية تجريبية", "Sample sports watch", 320, 2, "12", "on"], ["مصباح مكتب تجريبي", "Sample desk lamp", 85, 3, "40", "on"],
+    ["ساعة رياضية تجريبية", "Sample sports watch", 320, WATCHES, "12", "on"], ["مصباح مكتب تجريبي", "Sample desk lamp", 85, 3, "40", "on"],
     ["قميص قطني تجريبي", "Sample cotton shirt", 60, 4, "25", "off"], ["حقيبة يد تجريبية", "Sample handbag", 140, 5, "07", "on"],
     ["ذراع تحكم تجريبية", "Sample controller", 180, 6, "00", "out"], ["طوق للقطط تجريبي", "Sample cat collar", 25, 7, "90", "on"],
     ["لوحة رسم تجريبية", "Sample drawing tablet", 410, 1, "09", "on"],
-  ].map(([ar, en, price_, cat, stock, status], i) => ({ key: `x${i + 1}`, sku: `DEMO-${201 + i}`, name: [ar, en], price: price_, cat, stock, status, shown: status === "on" }));
+  ].map(([ar, en, price_, cat, stock, status], i) => ({ key: String(847391 - i), sku: `DEMO-${201 + i}`, name: [ar, en], price: price_, cat, stock, status, shown: status === "on" }));
   const store = () => ({ added: [], edits: {}, deleted: [], ...read().products });
   const setStore = (change) => save({ products: { ...store(), ...change } });
+  /* The list page draws the numbers 847392 to 847398. New ones go on from there, and a deleted number is not used again. */
+  const nextKey = () => String(847399 + store().added.length);
   /* The seven rows the list page draws, read once from its own table. */
   let rowTemplate = null;
   let originals = [];
   const readRows = () => {
     const rows = $$("main [data-rows] > tr");
     if (!rows.length) return;
+    $(".filters select[data-filter=cat]")?.add(new Option(pick(CATS[WATCHES - 1]), WATCHES));
     rowTemplate = rows[0].cloneNode(true);
     originals = rows.map((row) => {
       const tags = JSON.parse(row.dataset.tags);
@@ -1425,7 +1431,16 @@
   const removeProducts = (keys) => setStore({ deleted: [...store().deleted, ...keys] });
   const startEdit = (key) => {
     const product = productOf(key);
-    save({ draft: { key, name: productName(product), price: product.price, stock: product.stock, cat: product.cat, status: product.status, options: product.options, dropped: product.dropped } });
+    save({ draft: { key, name: productName(product), price: product.price, stock: product.stock, cat: product.cat, status: product.status, title: product.about, options: product.options, dropped: product.dropped } });
+  };
+  /* A product made with the form never wears another product's picture: a watch gets the watch, the rest an empty box (art/vendor-2.json). */
+  const setPicture = (box, product) => {
+    const kind = product.cat === WATCHES ? "watch" : product.made ? "none" : "";
+    if (!box || !kind) return;
+    const fresh = make("span");
+    fresh.className = box.className;
+    fresh.dataset.picture = kind;
+    box.replaceWith(fresh);
   };
 
   const paging = { page: 1, size: 10 };
@@ -1471,6 +1486,7 @@
       row.dataset.key = product.key;
       row.dataset.name = `${product.name.join(" ")} ${product.sku}`;
       row.dataset.tags = JSON.stringify({ cat: product.cat, status: product.status, stock: product.status !== "out" });
+      setPicture($(".who .pic", row), product);
       const titles = $$(".c-name .cut", row);
       const title = titles.pop();
       titles.forEach((extra_) => extra_.remove());
@@ -1479,8 +1495,8 @@
       title.title = name;
       $("small bdi, small", row).textContent = `SKU: ${product.sku}`;
       $(".c-price bdi", row).textContent = product.price;
-      $(".c-cat .cut", row).textContent = pick(CATS[product.cat - 1]);
-      $(".c-cat .cut", row).title = pick(CATS[product.cat - 1]);
+      $(".c-cat .cut", row).textContent = categoryOf(product);
+      $(".c-cat .cut", row).title = categoryOf(product);
       $(".c-stock bdi", row).textContent = product.stock;
       const pill = $(".c-status .pill", row);
       pill.className = `pill pill-${product.status}`;
@@ -1549,7 +1565,7 @@
       [t("عرض التفاصيل", "View details"), () => { view(key); demo.go("V054"); }],
       [t("تعديل", "Edit"), () => { startEdit(key); demo.go("V057"); }],
       [t("نسخ المنتج", "Duplicate"), () => {
-        const copy = { ...product, key: `n${Date.now()}`, sku: `${product.sku}-2`, name: [`${product.name[0]} (نسخة)`, `${product.name[1]} (copy)`], status: "off", shown: false };
+        const copy = { ...product, key: nextKey(), sku: `${product.sku}-2`, name: [`${product.name[0]} (نسخة)`, `${product.name[1]} (copy)`], status: "off", shown: false };
         setStore({ added: [copy, ...store().added] });
         paging.page = 1;
         drawRows();
@@ -1626,9 +1642,21 @@
     const facts = $$(".facts-2 dd", drawer);
     facts[0].textContent = t(`${product.price} ر.س`, `SAR ${product.price}`);
     facts[1].textContent = product.stock;
-    facts[2].textContent = pick(CATS[product.cat - 1]);
+    facts[2].textContent = categoryOf(product);
     const code = $("header p bdi", drawer);
     if (code) code.textContent = `#${key}`;
+    setPicture($(".p-pic > span", drawer), product);
+    /* The description that was typed. */
+    if (product.about !== undefined) {
+      $(".about", drawer).textContent = product.about || t("لا يوجد وصف بعد.", "No description yet.");
+      $("#read", drawer)?.remove();
+    }
+    /* Nobody has seen or bought a new product yet, in any period. The page's own numbers come first, then these. */
+    if (store().added.some((added) => added.key === key)) {
+      const none = () => $$("[data-stat] bdi", drawer).forEach((number_, index) => { number_.textContent = index === 2 ? "$ 0" : "0"; });
+      none();
+      $("select[data-filter=days]", drawer)?.addEventListener("change", none);
+    }
   });
 
   rule("V055", "button.keep", { to: "V056" });
@@ -1655,19 +1683,20 @@
   const brandField = "main select:has(option[value=example])";
   const draft = () => read().draft ?? {};
   const setDraft = (patch) => save({ draft: { ...draft(), ...patch } });
+  /* The product of the preview card: it stands for whatever the person left empty. */
+  const SAMPLE = { name: both("ساعة رجالية جلد فاخرة", "Luxury leather watch"), price: 849.99, stock: "25", cat: WATCHES };
   const keep = (status) => {
     const d = draft();
-    const name = d.name || t("منتج جديد", "New product");
-    const patch = { price: d.price || 135, stock: d.stock || "20", cat: d.cat || 2, status, shown: status === "on", options: d.options, dropped: d.dropped };
     const state = store();
-    let key = d.key;
-    if (key) {
-      const before = productOf(key);
-      change(key, { ...patch, name: before && pick(before.name) === name ? before.name : [name, name] });
-    } else {
-      key = `n${Date.now()}`;
-      setStore({ added: [{ key, sku: `DEMO-${301 + state.added.length}`, name: [name, name], ...patch }, ...state.added] });
-    }
+    const before = d.key && productOf(d.key);
+    const key = before ? d.key : nextKey();
+    const same = before && (!d.name || pick(before.name) === d.name);
+    const patch = { name: same ? before.name : d.name ? [d.name, d.name] : SAMPLE.name, price: d.price || SAMPLE.price, stock: d.stock || SAMPLE.stock, cat: d.cat || SAMPLE.cat,
+      status, shown: status === "on", options: d.options, dropped: d.dropped };
+    /* A product of the list page keeps its drawn description until somebody types one. */
+    if (d.title || !before || before.about !== undefined) patch.about = d.title ?? "";
+    if (before) change(key, patch);
+    else setStore({ added: [{ key, sku: `DEMO-${301 + state.added.length}`, made: true, ...patch }, ...state.added] });
     save({ target: key, draft: null });
     if (status === "off") flash("حُفظت المسودة في هذا العرض التجريبي.", "Draft saved in this demo.");
   };
@@ -1681,12 +1710,18 @@
     setDraft({ price: number(price.value) || 135, stock: String(Math.trunc(number(quantity.value)) || 0).padStart(2, "0") });
   };
   const notices = { V057: "#notice", V058: "#images-reason, #actions-reason", V061: "#actions-reason", V059: "#note-actions" };
+  /* The first fact of the preview card is the category. */
+  const showCategory = (cat) => {
+    const word = $("main aside dl dd bdi");
+    if (word) word.textContent = categoryOf({ cat: cat || SAMPLE.cat });
+  };
   const draftSteps = (frame) => {
     note(notices[frame], "عرض تجريبي: لا يُرفع أي ملف.", "Demo: no file is uploaded.");
     const d = draft();
-    /* The preview card shows the name the person typed. */
+    /* The preview card shows the name the person typed and the category they chose. */
     const title = $("main aside h3");
     if (d.name && title) title.textContent = d.name;
+    showCategory(d.cat);
     if (d.key) {
       for (const element of $$("main h1, main nav [aria-current=page]")) element.textContent = t("تعديل المنتج", "Edit product");
     }
@@ -1711,11 +1746,11 @@
     keep("off");
   } });
 
+  /* The form's own choice is "watches"; the list's categories are added as c1, c2 and so on. */
+  const chosenCategory = () => (valueOf(categoryField) === "watches" ? WATCHES : Number(valueOf(categoryField).slice(1)) || undefined);
   const basics = () => {
     if (!need(nameField, "اكتب اسم المنتج أولًا.", "Enter the product name first.")) return false;
-    const category = valueOf(categoryField);
-    setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf(brandField),
-      category, cat: category === "watches" ? 2 : Number(category.slice(1)) || draft().cat });
+    setDraft({ name: valueOf(nameField).slice(0, 60), title: valueOf("main textarea").slice(0, 200), brand: valueOf(brandField), cat: chosenCategory() });
     return true;
   };
   rule("V057", "main button", { text: both("التالي", "Next"), to: "V058",
@@ -1742,18 +1777,18 @@
   });
   onEnter("V057", () => {
     const category = $(categoryField);
-    if (category) CATS.forEach((cat, i) => category.add(new Option(pick(cat), `c${i + 1}`)));
+    if (category) CATS.forEach((cat, i) => { if (i + 1 !== WATCHES) category.add(new Option(pick(cat), `c${i + 1}`)); });
     note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the color can be added.");
     draftSteps("V057");
     const d = draft();
     if ($(nameField) && d.name) $(nameField).value = d.name;
     if ($("main textarea") && d.title) $("main textarea").value = d.title;
     if ($(brandField) && d.brand) $(brandField).value = d.brand;
-    if (category && (d.category || d.cat)) category.value = d.category || `c${d.cat}`;
-    /* The preview follows the name while it is typed. */
+    if (category && d.cat) category.value = d.cat === WATCHES ? "watches" : `c${d.cat}`;
+    /* The preview follows the name while it is typed, and the category. */
     const title = $("main aside h3");
-    const sample = t("ساعة رجالية جلد فاخرة", "Luxury leather watch");
-    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || sample; });
+    $(nameField)?.addEventListener("input", (event) => { if (title) title.textContent = event.target.value || pick(SAMPLE.name); });
+    category?.addEventListener("change", () => showCategory(chosenCategory()));
   });
 
   rule("V058", "main button", { text: both("التالي", "Next"), to: "V061" });
