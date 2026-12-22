@@ -1,8 +1,8 @@
 # Backend piece 5: one order record, place an order, simulated payment
 
 - Status: active, 23 December 2026. Built. The tables and functions are in `backend/base` since e82499e6. **After that join `product_is_ordered` changed, and the server part and routes are new: join again.**
-- Branch: `backend/orders`, with `backend/base` e82499e6 merged. Reports go to the Backend Vice Head (thread named in the brief).
-- Migration: `db/migrations/2026-12-24-orders.sql`, SHA-256 with LF line ends `fe76f00ba8119a06b945ce6e6cccac1803f913413317ad3567c7a6824b0d91a9`.
+- Branch: `backend/orders`, with `backend/base` 2bc8e5e1 merged. Reports go to the Backend Vice Head (thread named in the brief).
+- Migration: `db/migrations/2026-12-24-orders.sql`, SHA-256 with LF line ends `f3a23cbe7df2d9438a5fe469fd31b797e912f5d66d8649dd134a8cc4b97939b2`.
 
 ## What pieces 11, 15, 16 and 17 may use
 Everything is in schema `souqak`. The app login has no right on the tables or on the functions of the second table. Use them
@@ -59,10 +59,10 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 ## Checked on 23 December, embedded PostgreSQL
 | Check | Result |
 |---|---|
-| `tests/orders.mjs` | 17 of 17, counting the parent |
-| `permissions`, `stock-reservation`, `app-database`, `shopper-basket`, `product-management`, `addresses`, `applications` | 84 of 84, before the phone rule. `permissions` again after it: pass |
-| 30 migrations on an empty database as the ordinary owner | Pass. The pilot list still needs this file, from the Vice Head |
+| `tests/orders.mjs` (18 with a whole purchase through the routes), `orders.test.ts` (8), `product-management`, `permissions`, `shopper-basket`, `stock-reservation`, and `orders.mjs` again with the real coupon functions of 19a in a copy | 93 of 93, on base 2bc8e5e1 |
+| 30 migrations on an empty database as the ordinary owner | Pass. `db/pilot/migrations.json` still has the old checksum of this migration: the Vice Head changes it |
 | Type check | Pass |
+| Four server rules broken on purpose | All four noticed: `unconfirmed`, store permission, signed out while sending, the review's form |
 | Seven rules broken on purpose in copies | All seven noticed: owner of an order, owner of an attempt, unpaid part hidden, coupon given back, store permission, missing charge, phone hidden from a store |
 | Lists with 20,000 orders in one store and 200 for one person | 20 to 100 ms on this busy PC. A person with 19,800 orders: over a second, because their status is worked out for each |
 
