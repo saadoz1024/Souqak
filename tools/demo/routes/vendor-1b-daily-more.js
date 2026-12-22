@@ -99,7 +99,7 @@
 
   const line = (parent, ar, en) => paint(make("p", t(ar, en), parent), { margin: "0" });
   const missing = (title) => sheet(title, (body) =>
-    line(body, "هذا القسم ليس ضمن الشاشات الـ140 في العرض.", "This section is not part of the 140 screens of the demo."));
+    line(body, "هذا القسم غير مشمول في العرض التجريبي.", "This section is not part of the demo."));
   /* items: [label, what happens] */
   const choose = (title, items) => sheet(title, (body) => {
     for (const [label, run] of items) button(label, body, () => shut(run));
@@ -195,17 +195,10 @@
   /* ---------- tables: row menus, status, pages ---------- */
 
   const statuses = [["s-new", "جديد", "New"], ["s-busy", "قيد التنفيذ", "Processing"], ["s-done", "مكتمل", "Completed"], ["s-off", "ملغى", "Cancelled"]];
-  const paintStatus = (chip, [style, ar, en]) => {
-    chip.classList.remove("s-new", "s-busy", "s-done", "s-off");
-    chip.classList.add(style);
-    chip.textContent = t(ar, en);
-  };
   const orderNo = (element) => demo().label(element).match(/\d+/)?.[0];
-  const setOrder = (row, status) => {
-    paintStatus($("[class*='s-']", row), status);
-    say("تغيّرت حالة الطلب في العرض التجريبي فقط.", "Order status changed in the demo only.");
-  };
-  act(["V010", "V011", "V016"], "main tbody button.kebab", (element) => {
+  /* Kept by order number in the first file, which also puts it back after a redraw or a reload. */
+  const setOrder = (no, status) => window.SouqakVendorOrderStatus(no, status[0]);
+  act(["V010", "V011", "V016", "V053"], "main tbody button.kebab", (element) => {
     const row = element.closest("tr");
     const no = orderNo(element);
     choose(`${t("الطلب", "Order")} #${no}`, [
@@ -213,16 +206,12 @@
         const view = $("button.mini:not(.kebab)", row);
         view.click();
       }],
-      ...statuses.slice(1).map((status) => [`${t("تغيير الحالة إلى", "Change status to")}: ${t(status[1], status[2])}`, () => setOrder(row, status)]),
+      ...statuses.slice(1).map((status) => [`${t("تغيير الحالة إلى", "Change status to")}: ${t(status[1], status[2])}`, () => setOrder(no, status)]),
     ]);
   });
   act("V012", "dialog.drawer .act.change", () => {
     const no = $("dialog.drawer .dr-no").textContent.replace(/\D/g, "");
-    choose(t("تغيير حالة الطلب", "Change order status"), statuses.map((status) => [t(status[1], status[2]), () => {
-      paintStatus($("dialog.drawer .dr-tag"), status);
-      const row = $(`main [data-open="${no}"]`)?.closest("tr");
-      if (row) setOrder(row, status);
-    }]));
+    choose(t("تغيير حالة الطلب", "Change order status"), statuses.map((status) => [t(status[1], status[2]), () => setOrder(no, status)]));
   });
 
   const customerName = (row) => $("b", row)?.textContent ?? "";
@@ -249,7 +238,7 @@
       [t("عرض التفاصيل", "View details"), () => $("[data-open]", row).click()],
       [t("إرسال رسالة", "Send a message"), () => message(name)],
       [t("ملاحظات العميل", "Customer notes"), () => notes(name)],
-      [t("حظر العميل", "Block customer"), () => demo().go("V015")],
+      [t("حظر العميل", "Block customer"), () => { window.SouqakVendorBlockName(name); demo().go("V015"); }],
     ]);
   });
   const addCustomer = (name, city) => {
@@ -262,7 +251,7 @@
     $("small", row).textContent = city;
     const cells = row.cells;
     $("span", cells[1]).textContent = "0";
-    $("span", cells[2]).textContent = t("٠ ر.س", "SAR 0");
+    $("span", cells[2]).textContent = t("0 ر.س", "SAR 0");
     $("span", cells[3]).textContent = "—";
     $("span", cells[4]).className = "chip s-done";
     $("span", cells[4]).textContent = t("نشط", "Active");
@@ -302,7 +291,7 @@
   };
   const lists = ["V010", "V011", "V013", "V016", "V018", "V020", "V030", "V031"];
   act(lists, "main nav button, main .pager button", turn, { text: [/^(Previous|Next|السابق|التالي)$/, /^(Page |الصفحة |صفحة )?\d+$/], see: "#demo-note" });
-  act(lists, "main nav button, main .pager button", (element) => choose(t("عدد النتائج في الصفحة", "Results per page"), [10, 25, 50].map((count) => [String(count), () => {
+  act(lists, "main nav button, main .pager button, main .per-page button", (element) => choose(t("عدد النتائج في الصفحة", "Results per page"), [10, 25, 50].map((count) => [String(count), () => {
     const label = [...element.querySelectorAll("span, b")].find((item) => /\d/.test(item.textContent)) || element;
     if (label === element) {
       const text = [...element.childNodes].find((node) => node.nodeType === 3 && /\d/.test(node.textContent));
@@ -313,7 +302,7 @@
 
   /* ---------- V010 notifications ---------- */
 
-  act("V010", "section.notices button.all", () => sheet(t("الإشعارات", "Notifications"), (body) => {
+  act(["V010", "V053"], "section.notices button.all", () => sheet(t("الإشعارات", "Notifications"), (body) => {
     const list = make("ul", null, body);
     for (const item of $$("section.notices li")) make("li", [...item.querySelectorAll("b, strong, p, span, time")].filter((part) => !part.children.length).map((part) => part.textContent.trim()).filter(Boolean).join(" · ") || item.textContent.trim(), list);
     button(t("تعليم الكل كمقروء", "Mark all as read"), body, () => { keep("noticesRead", true); say("عُلّمت الإشعارات كمقروءة في العرض.", "Notifications marked as read in the demo."); }, true);
@@ -360,7 +349,7 @@
     const [name, code, max] = $$("main form input[type=text]");
     if (!name.value.trim() || !code.value.trim()) {
       (name.value.trim() ? code : name).focus();
-      return say("اكتب اسم الكوبون وكوده أولاً.", "Enter the coupon name and code first.");
+      return say("اكتب اسم الكوبون ورمزه أولاً.", "Enter the coupon name and code first.");
     }
     if (max?.value.trim() && !/^[\d٠-٩]+$/.test(max.value.trim())) {
       max.focus();
@@ -368,7 +357,7 @@
     }
     const all = coupons();
     const coupon = { name: name.value.trim().slice(0, 40), code: code.value.trim().slice(0, 20), on: true };
-    if (all.some((item, index) => item.code === coupon.code && index !== editing)) return say("هذا الكود مستخدم.", "That code is already used.");
+    if (all.some((item, index) => item.code === coupon.code && index !== editing)) return say("هذا الرمز مستخدم.", "That code is already used.");
     if (editing >= 0) all[editing] = { ...all[editing], ...coupon };
     else all.push(coupon);
     editing = -1;
@@ -417,7 +406,7 @@
     }]));
   });
   const bank = () => sheet(t("إعدادات الدفع", "Payment settings"), (body) => {
-    line(body, "بيانات مصرفية وهمية للعرض فقط ولا يمكن تغييرها.", "Made-up bank details for the demo. They cannot be changed.");
+    line(body, "بيانات مصرفية تجريبية ولا يمكن تغييرها.", "Sample bank details for the demo. They cannot be changed.");
     field(body, t("المصرف", "Bank"), { value: t("مصرف تجريبي", "Sample Bank"), readOnly: true });
     field(body, t("رقم الحساب", "Account number"), { value: "•••• 0000", readOnly: true });
   });
@@ -451,7 +440,7 @@
     const value = amountValue();
     if (value >= 100 && value <= 23975) return true;
     $("#amount")?.focus();
-    say("أدخل مبلغاً بين 100 و 23,975 ريال.", "Enter an amount from 100 to 23,975 SAR.");
+    say("أدخل مبلغاً بين 100 و 23,975 ر.س.", "Enter an amount from 100 to 23,975 SAR.");
     return false;
   };
 
@@ -507,6 +496,11 @@
   /* ---------- V030-V034 investment ---------- */
 
   const investorRows = () => $$("main tbody tr");
+  const declined = (status) => {
+    if (!status) return;
+    status.className = "status";
+    status.textContent = t("مرفوض", "Declined");
+  };
   act(["V033", "V034"], "main button", (element) => {
     const column = /^(Type|النوع)/.test(demo().label(element)) ? 1 : /^(Status|الحالة)/.test(demo().label(element)) ? 3 : 2;
     const value = (row) => row.cells[column].lastElementChild.textContent.trim();
@@ -527,10 +521,10 @@
   act("V034", "dialog button", () => {
     const name = $("dialog .identity h3").textContent;
     choose(t("رفض طلب الاستثمار؟", "Decline this investment request?"), [[t("نعم، ارفض", "Yes, decline"), () => {
-      keep("declined", [...store("declined", []), name]);
-      const status = $("dialog .drawer-header .status");
-      status.className = "status";
-      status.textContent = t("مرفوض", "Declined");
+      const at = store("investor", 0);
+      keep("declined", [...new Set([...store("declined", []), at])]);
+      declined($("dialog .drawer-header .status"));
+      declined($(".status", investorRows()[at]));
       say("رُفض الطلب في العرض التجريبي.", "Request declined in the demo.");
     }]]);
   }, { text: words("Decline request", "رفض الطلب") });
@@ -630,25 +624,32 @@
           for (const row of investorRows()) row.hidden = !!word && !row.cells[0].textContent.toLowerCase().includes(word);
         });
       }
-      const chosen = store("investor", null);
-      if (now.frame === "V034" && chosen) {
-        const heading = $("dialog .identity h3");
-        if (heading) heading.textContent = chosen;
-        const mark = $("dialog .identity .avatar");
-        if (mark) mark.textContent = chosen[0];
-      }
-      document.addEventListener("click", (event) => {
-        const row = event.target.closest?.("main tbody tr");
-        if (row && event.target.closest("button")) keep("investor", row.cells[0].lastChild.textContent.trim());
-      }, true);
-      for (const row of investorRows()) {
+      /* The chosen request and the declined ones are kept by row: the names differ by language. */
+      for (const at of store("declined", [])) declined($(".status", investorRows()[at]));
+      const at = store("investor", 0);
+      const row = investorRows()[at];
+      if (now.frame === "V034" && row) {
         const name = row.cells[0].lastChild.textContent.trim();
-        if (store("declined", []).includes(name)) {
-          const status = $(".status", row);
-          status.className = "status";
-          status.textContent = t("مرفوض", "Declined");
+        const heading = $("dialog .identity h3");
+        if (heading) heading.textContent = name;
+        const mark = $("dialog .identity .avatar");
+        if (mark) mark.textContent = name[0];
+        const status = $("dialog .drawer-header .status");
+        const listed = $(".status", row);
+        if (status && listed) {
+          status.className = listed.className;
+          status.textContent = listed.textContent;
+        }
+        /* Type, expected amount and date of the chosen row. */
+        const facts = $$("dialog .facts dd");
+        for (const [fact, column] of [[1, 1], [2, 2], [4, 4]]) {
+          if (facts[fact]) facts[fact].innerHTML = row.cells[column].lastElementChild.innerHTML;
         }
       }
+      document.addEventListener("click", (event) => {
+        const chosen = event.target.closest?.("main tbody tr");
+        if (chosen && event.target.closest("button")) keep("investor", investorRows().indexOf(chosen));
+      }, true);
     }
   }, { once: true });
 })();
