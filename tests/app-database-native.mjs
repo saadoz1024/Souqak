@@ -120,12 +120,12 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
   await t.test("the app's connection keeps its limits, also when it is used again", async () => {
     const limits = async query => {
       const seen = [(await state(query)).pid];
-      for (const name of ["statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout", "search_path"])
+      for (const name of ["statement_timeout", "lock_timeout", "idle_in_transaction_session_timeout", "search_path", "jit"])
         seen.push((await query("SHOW " + name)).rows[0][name]);
       return seen;
     };
     const [pid, ...first] = await db.transaction(null, limits);
-    assert.deepEqual(first, ["5s", "3s", "10s", "pg_catalog,pg_temp"]);
+    assert.deepEqual(first, ["5s", "3s", "10s", "pg_catalog,pg_temp", "off"]);
     assert.deepEqual(await db.transaction(null, limits), [pid, ...first]);
   });
 
