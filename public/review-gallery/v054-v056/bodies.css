@@ -327,6 +327,8 @@ main .empty { background: #fff; }
 .kpis[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .low .kpi { block-size: 82px; }
 .low .kpi .mark { inset-block-start: -29px; inset-inline: auto -13px; }
+/* The pale background sign stays behind the text on narrower cards. */
+.kpi-t { position: relative; z-index: 1; }
 .tone-green .kpi-i { color: #2fb463; background: #f3fef6; }
 .tone-mint .kpi-i { color: #2fb463; background: #d3fcdf; }
 .tone-yellow .kpi-i { color: #e2ac06; background: #fefce8; }
