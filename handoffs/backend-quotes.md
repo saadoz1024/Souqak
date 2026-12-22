@@ -1,7 +1,8 @@
 # Backend piece 6: quotes between vendor and supplier
 
-- Status: active. The design is finished. No code, migration or test is written yet
-- Branch: `backend/quotes`, made from `backend/base` at `ee2dca56`
+- Status: active. The tables, both sides' steps, the lists and the routes are written and tested on the embedded database. Open work is under "Next step"
+- Branch: `backend/quotes`, with `backend/base` merged in up to `7557ae04`
+- Running version: none, not released
 - Reports go to the Backend Vice Head
 - Updated: 23 December 2026
 
@@ -10,120 +11,84 @@ A vendor asks a supplier for a quote with products, quantities and delivery wish
 
 Functions SUP-004, 005, 006, 007, 024 and VEN-030, 059. Screens S003 to S007, V031, V032.
 
-What the function board promises:
-- SUP-004: chosen products belong to this supplier, an empty choice blocks, no contacts are shown.
-- SUP-005: quantity times price gives line and total. A missing price is flagged, never counted as zero.
-- SUP-024: the earlier version is kept and the buyer must review the new one.
-- VEN-059: only the latest unexpired offer can be accepted, and a second conflicting decision is refused.
+## Files and tables in use
+- `db/migrations/2026-12-24-quotes.sql`: schema `sourcing` with `quotes`, `versions`, `lines`, `minimums`, `history`, and eight names in `souqak.permissions`
+- `lib/server/quotes.ts`, seven route files under `app/api/vendor/quotes` and `app/api/supplier/quotes`, eight names in `lib/membership.ts`
+- `lib/server/supplier-quote.ts`: the arithmetic of the preview is now the exported `calculateQuoteLines`. Preview and quotes both use it. The preview behaves as before
+- `tests/quotes.test.ts` (server), `tests/quotes.mjs` (embedded database, through `createDatabase` and the shared app login)
 
-## Files this piece owns
-`lib/server/quotes.ts`, `app/api/vendor/quotes/**`, `app/api/supplier/quotes/**`, `db/migrations/2026-12-24-quotes.sql`, `tests/quotes.test.ts`, `tests/quotes.mjs`, new lines in `lib/membership.ts`, and one small change in `lib/server/supplier-quote.ts` (next section).
+## How it works
+- A quote is a series of versions. Version 0 is what the vendor asked for, versions 1, 2, ... are the supplier's offers. A version without `sent_at` is the private draft of the side that writes it. A trigger refuses any change to a sent version, also by the schema owner, and refuses to send lines that do not add up.
+- States: `draft`, `requested`, `offered`, `accepted`, `declined`. `expired` is worked out when reading. An offer ends when its last day ends in Riyadh.
+- One revision counter per side, raised only by changes that side can see. So a vendor never notices that the supplier is preparing something, and an accept with the old revision is `stale` after a new offer.
+- Each step carries a click key. The same key and content gives the same quote again, other content gives `key_used`. After a lost answer the person can repeat the same click.
+- The database checks everything before its first write, because an answer with a refusal is still committed.
+- Accepting runs `sourcing.create_order`: `souqak.orders` with id `so-<year>-<number>`, taken from the quote's id, and one line in `dashboard.activity`, which the supplier's order list on main reads. That table has forced row security, so the migration adds an insert policy for its owner, for supplier orders only.
+- Vendors know a supplier by its public directory id. The supplier's store id, people's accounts and drafts never reach the other side.
 
-## The calculation
-`createSupplierQuoteCalculator` in `lib/server/supplier-quote.ts` refuses every quote whose source is not `synthetic`, so real quotes cannot go through it as it is. Do not pass `synthetic` for real data. Move its last part (missing price, line totals, sum, overflow) into an exported `calculateQuoteLines(lines)` in the same file, and let both the preview and this piece call it. Its behaviour must not change: a wrong source line is still `invalid` even when an edit replaces it. `tests/supplier-quote.test.ts` and `tests/supplier-quote-preview*.test.ts` must pass unchanged.
+| Side | Step | Permissions |
+|---|---|---|
+| vendor | draft, send, delete (own draft) | `vendor.quote.request` |
+| vendor | accept, decline | `vendor.quote.accept`, `vendor.quote.decline` |
+| supplier | draft, delete (own draft) | `supplier.quote.write` |
+| supplier | send | `supplier.quote.write` and `supplier.quote.send` |
+| supplier | decline | `supplier.quote.decline` |
+| both | read, list | `vendor.quote.read`, `supplier.quote.read` |
 
-Total = sum of lines - discount + shipping, with the same safe-integer check. The database stores the results, and its constraints refuse numbers that do not add up.
-
-## Design
-
-### One quote is a series of versions
-Version 0 is what the vendor asked for. Versions 1, 2, ... are the supplier's offers. A version without `sent_at` is the private draft of the side that writes it. A sent version and its lines never change: a trigger refuses it, also for the schema owner.
-
-A supplier can also start a quote (S003). It then has no version 0.
-
-### Tables, in a schema of their own named `sourcing`
-Row security on, no policies, no grants on tables. Only functions are granted, to `sq_member`.
-
-| Table | Holds |
+## Addresses
+| Address | Does |
 |---|---|
-| `quotes` | id, vendor_id, supplier_id, started_by, state, version (latest sent offer, 0 = none), vendor_revision, supplier_revision, created_at, closed_at, closed_by, order_id (unique, foreign key with supplier_id to `souqak.orders (merchant_id, id)`) |
-| `versions` | quote_id, version, sent_at, notes. Request only: wanted_by, delivery_address. Offer only: valid_until, delivery_days_min and max, attachment_ids, currency, subtotal, discount, shipping, total. One unsent version per quote. A sent offer has every amount and date |
-| `lines` | quote_id, version, position (1 to 100), product_id, option_id, name_ar, name_en, quantity (1 to 1,000,000), unit_price_halalas, total_halalas. Unique per version, product and option (`NULLS NOT DISTINCT`) |
-| `minimums` | product_id, merchant_id, quantity: the minimum order. No row means 1 |
-| `history` | quote_id (no foreign key, it outlives a deleted draft), at, side, store_id, actor, action, version, request_key, fingerprint. Unique per store and key |
+| `/api/vendor/quotes/{store}` and `/api/supplier/quotes/{store}` | GET list (`status`, `month`, `search`, `page`, `size`, with a count per status). POST starts a quote: `{ action: draft or send, key, supplierId, request }` or `{ ..., traderId, offer }` |
+| the same with `/{quote}` | GET one. POST a step: `{ action, key, revision, request or offer }` |
+| `/api/vendor/quotes/{store}/products/{supplier}` | products of a listed supplier (V031, V032) |
+| `/api/supplier/quotes/{store}/products` and `/traders` | the pickers of S004, S007 and S003 |
 
-- Id: `q-<Riyadh year>-<number of at least 5 digits>` from one sequence. The number people see is the id in capitals, as on S006. `lpad` cuts longer numbers, so pad only below 100,000.
-- Amounts are `bigint` from 0 to 9007199254740991. Multiply as `numeric` in the check.
-- Names are copied into the line, so a version stays readable when a product is renamed or deleted.
+- Request: `lines [{ productId, quantity }]`, `wantedBy`, `deliveryAddress`, `notes`.
+- Offer: `lines [{ productId, quantity, unitPriceMinor }]`, `currency`, `discountMinor`, `shippingMinor`, `validUntil`, `deliveryDaysMin`, `deliveryDaysMax`, `notes`.
+- Wrong input: 400 with a code per field, such as `lines.0.quantity: below_minimum`. Conflicts: 409 with `stale` (and `revision`), `sent`, `draft`, `closed`, `no_offer`, `expired`, `partner_inactive`, `key_used`. An unknown COMMIT: 503 `unknown`.
+- All routes answer 404 until `app()` in `lib/server/request.ts` is filled in.
 
-### States
-`draft` (only the side that started it sees it), `requested`, `offered`, `accepted`, `declined`. `expired` is worked out when reading, not stored: the offer ends at midnight after `valid_until` in Riyadh.
-
-### Steps
-| Side | Step | Permissions | Allowed in |
-|---|---|---|---|
-| vendor | draft, send, delete | `vendor.quote.request` | own `draft` |
-| vendor | accept | `vendor.quote.accept` | `offered`, not expired |
-| vendor | decline | `vendor.quote.decline` | `requested`, `offered` |
-| supplier | draft | `supplier.quote.write` | own `draft`, `requested`, `offered` |
-| supplier | send | `supplier.quote.write` and `supplier.quote.send` | the same |
-| supplier | delete | `supplier.quote.write` | own `draft` |
-| supplier | decline | `supplier.quote.decline` | `requested`, `offered` |
-
-Reading needs `vendor.quote.read` or `supplier.quote.read`. All eight names are kind `business`.
-
-- `draft` and `send` both carry the whole form, so what is sent is what the person saw. The only difference: `send` needs every price, the shipping cost, the end date and the delivery time.
-- One revision counter per side, raised by every change that side can see. A shared counter would tell the vendor that the supplier is preparing something.
-- Every step takes a key (uuid). `pg_advisory_xact_lock` on store and key, then look in `history`: the same key and content returns the quote as it is now, other content returns `key_used`.
-- Check everything before the first write. A function that returns an error normally still commits, so a row written before the check would stay.
-- Take the store from `current_setting('souqak.merchant_id', true)`, never as an argument. Lock membership and store `FOR SHARE`, then the quote `FOR UPDATE`.
-
-Outcomes: `ok`, `denied`, `missing`, `invalid` with a code per field (such as `lines.0.quantity`), `stale` with the current revision, `key_used`, `sent`, `closed`, `no_offer`, `expired`, `partner_inactive`.
-
-### Accept, in one transaction
-1. `souqak.orders`: id `so-<year>-<number>`, merchant = supplier, status `pending`, notes from the request.
-2. `dashboard.activity`: area `supplier`, tab `orders`, the same id, status `pending`, Riyadh date, exact quantity and total, `active` true. This is what the supplier order list reads (`ea61c66a`, and `readDashboard` on main). Title: product names joined and cut to 256. Detail: the quote number.
-3. The quote gets `accepted` and the order id.
-
-`dashboard.activity` has forced row security and no insert policy, so even its owner cannot write. Add `CREATE POLICY ... FOR INSERT TO CURRENT_USER WITH CHECK (area = 'supplier' AND tab = 'orders')`. Tried on the embedded database: it works.
-
-### Who and what can be chosen
-- A vendor names a supplier by its public directory id. It must be active and listed in `directory.profiles`. The store id of a supplier is never shown to a vendor.
-- A supplier can start a quote only for a store that has asked them before. Names only, no e-mail or phone.
-- Vendors choose from the supplier's published products. Suppliers choose from all their own products that are not archived, and see their stock (`on_hand - held`).
-- The minimum order is enforced for the vendor's request, not for the supplier's own offer.
-- Names: a supplier from its directory profile. A vendor from `products.store_label`, otherwise the store id, because no real store name is stored. Keep this in one function.
-
-### Server and routes
-Follow `lib/server/products.ts`, with the corrections listed in piece 4's handoff: check input before permission, resolve the session again after reading the body, answer `{ quote }`, import `Query` from `db.ts`. The routes answer 404 until a launcher supplies the database.
-
-| Route | Does |
+## Checked
+| Check | Result |
 |---|---|
-| `/api/vendor/quotes/[store]`, `/api/supplier/quotes/[store]` | list (status, month, search, page, counts per status), create |
-| `.../[store]/[quote]` | read, and every step |
-| `/api/vendor/quotes/[store]/products/[supplier]` | products of a listed supplier, for V031 and V032 |
-| `/api/supplier/quotes/[store]/products`, `.../traders` | the pickers of S007 and S003 |
+| `tests/quotes.mjs`, embedded database | 19 of 19, counting the parent |
+| `tests/quotes.test.ts` | 11 of 11 |
+| `tests/membership.test.ts` | 17 of 17 |
+| The five suites of the quote preview | 39 of 39 |
 
-The totals of a request are only approximate. Work them out when reading, with `calculateQuoteLines`.
-
-## Facts found
-- No older branch has server code for quotes. The old API examples have none either.
-- `tests/fixtures/app-database.mjs` has `customers` and `prepare`, and `tests/app-database.mjs` shows how to run `createDatabase` on the embedded database with the shared login.
-- Until `2026-12-23-permissions.sql` is in `backend/base`, the test setup needs a stand-in: create `souqak.permissions (name, kind)` and drop `memberships_permissions_check`. Never in the migration. Other suites that apply every migration fail on this branch until then.
-- Checked on the embedded PostgreSQL 17.5: Riyadh dates, `NULLS NOT DISTINCT`, `hashtextextended`, `sha256`, advisory locks.
+One change came after that database run: a vendor's old draft cannot be sent to a supplier that left the directory. Its test is written and has not run yet.
 
 ## Next step
-1. Extract `calculateQuoteLines` and run the supplier quote tests.
-2. Write the migration, then `tests/quotes.mjs` for the main path. Push, and send the first report.
-3. Write `lib/server/quotes.ts`, the routes, the membership lines and `tests/quotes.test.ts`.
-4. Prove: the main path, another store refused, a member without permission refused, double click, edit conflict, revise then accept the old version refused, expired refused, second decision refused, nothing left behind when a step fails, the order once in `readDashboard` with exact numbers, a sent version cannot change.
-5. Break one check on purpose, see the test fail, put it back.
-6. Type check, unit tests, embedded suites in parts. Scan, push, last report.
+1. Run `tests/quotes.mjs` again (see the line above) and the type check. Fix what they find.
+2. Break one check on purpose, for example the expiry test in `sourcing.change_quote`, see the test fail, put it back.
+3. Run `tests/permissions.mjs`, `tests/app-database.mjs`, `tests/product-management.mjs`, `node tools/test-db.mjs migrations`, all unit tests and the build. The pilot list check fails until the Vice Head adds this migration.
+4. Join the files of piece 7 once they are in `backend/base` (next section).
+5. Read the code once more as a stranger, scan, push, last report.
+
+The queue `slot.sh` is crowded: one run waited 9 minutes. Put several checks into one place in the queue, and run it in the background.
 
 ## To join
-- Piece 5 (orders) and 11 (fulfilment): the accept step is the one place that creates the supplier order. Link: `sourcing.quotes.order_id`.
-- Piece 7 (files): `attachment_ids` has no link. Refuse attachments with `not_supported` until a file check is supplied. The vendor must then be able to open them.
-- Piece 8 and 13 (messages, notifications): every shared step leaves a line in `sourcing.history`.
-- Piece 10 (options): `option_id` has no link. Refuse it until options exist. SKU comes from there too.
-- Store settings: real store names and cities.
-- Nobody edits the minimum order yet. It belongs on the supplier's product form (S009).
+- Piece 7 (files): offers have no attachments yet, `attachmentIds` answers `not_supported`. Plan: each version is a record of its own for purpose `quote-attachment`, such as `q-2026-00015-v2`. Write the gate `sourcing.quote_files(owner, parent, step)`: the supplier reads always and may add or change while that version is not sent, the vendor reads once it is sent. Attach with `souqak.attach_files` in `save_draft`. Decide how a revised offer keeps the files of the one before: a file has one record only.
+- Piece 5 (orders) and 11 (fulfilment): `sourcing.create_order` is the one place that makes the supplier order. Its lines are `sourcing.lines` of the accepted version, found through `sourcing.quotes.order_id`.
+- Pieces 8 and 13 (messages, notifications): every step both sides can see is in `sourcing.history`.
+- Piece 10 (options): `option_id` is always empty and refused. SKU, shown on S004 and S007, comes from there too.
+- Store settings: no store name is stored. A vendor appears under the label on its products, otherwise under its store id, without a city. Change `sourcing.trader_view` only.
+- Supplier home: its quote list and counters read `dashboard.activity`, where quotes do not appear. They should read `sourcing.list_quotes`.
+- Minimum order: `sourcing.minimums` is read and enforced, but no screen writes it. It belongs on the supplier's product form (S009).
+- Screens: S003 to S007 draw e-mail and phone, which the function board forbids, so they are not served. V032 has no box for delivery wishes, S004 and S005 have none for the discount.
+- About 50 lines of request handling repeat `lib/server/products.ts`. One shared file would serve all pieces.
 
 ## For Saad to decide
 Starting values in brackets.
 - Which stores may a supplier offer to without being asked? (only stores that asked before)
 - May a supplier withdraw or worsen an offer before its end date? (yes)
+- Does accepting hold or reduce the supplier's stock? (no)
 - VAT appears on no quote screen, so nothing about it is stored.
-- Accepting does not hold or reduce the supplier's stock.
 
 ## Not tested
-Nothing has been run for this piece except the small check of the embedded database above.
+- Two people at the very same moment. The embedded database has one connection, so equal clicks ran one after the other. This needs the native PostgreSQL on GitHub.
+- Type check, build, the other database suites and the whole unit test run, for this branch.
+- The routes with a real session.
+
+## Limits
+Embedded database only, through `D:/Souqak-Setup/backend/slot.sh`. No subagents, workflows, browser, pull request, merge or release.
