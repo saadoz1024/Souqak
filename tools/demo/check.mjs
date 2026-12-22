@@ -244,6 +244,63 @@ checks["Start again clears the demo's data and leaves the real app's alone"] = a
   if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
 };
+/* A place on the screen outside a window and not on a control, or nothing when the window fills the screen. */
+const beside = (page, box) => page.evaluate((selector) => {
+  const box = document.querySelector(selector);
+  const edge = box.getBoundingClientRect();
+  const full = box.matches("dialog") && edge.width >= innerWidth;
+  for (let y = innerHeight - 12; y > 0; y -= 24) for (let x = 12; x < innerWidth; x += 24) {
+    const hit = document.elementFromPoint(x, y);
+    const outside = full ? hit === box : x < edge.left || x > edge.right || y < edge.top || y > edge.bottom;
+    if (hit && outside && !hit.closest("a,button,input,select,label,#souqak-demo-guide")) return [x, y];
+  }
+  return null;
+}, box);
+/* Frame, its window, a control behind it, and the frame that this control opens. */
+const WINDOWS = [
+  ...["W002 #account-panel", "W003 #browse-panel", "W004 #confirm", "W005 #search-panel", "W006 #search-panel", "W007 #search-panel",
+    "W008 #cart-panel", "W009 #notice-panel", "W010 #language-panel"].map((item) => [...item.split(" "), ".categories .view-all", "W003"]),
+  ["W027", "#viewer", ".add-basket", "W028"],
+  ["W030", "#share-box", ".add-basket", "W028"],
+  ["V054", ".drawer", "side menu", "V018"],
+];
+/* These two fill the screen, so nothing is beside them. */
+const FULL = ["W027 1440", "W027 390", "V054 390"];
+for (const [lang, width] of [["ar", 1440], ["en", 390]]) for (const how of ["Escape", "a click beside it"]) {
+  checks[`the page behind a window works after ${how} (${lang} ${width})`] = async () => {
+    const wrong = [];
+    const one = async ([frame, box, control, to]) => {
+      if (how !== "Escape" && FULL.includes(`${frame} ${width}`)) return;
+      const { page, context, errors } = await open(frame, lang, { width });
+      try {
+        const shown = page.locator(box).first();
+        expect(await shown.isVisible(), "its window is not open");
+        if (how === "Escape") await page.keyboard.press("Escape");
+        else {
+          const spot = await beside(page, box);
+          expect(spot, "no room beside its window");
+          await page.mouse.click(...spot);
+        }
+        await shown.waitFor({ state: "hidden", timeout: 4000 });
+        await page.waitForTimeout(300);
+        await ready(page);
+        if (control === "side menu") {
+          if (width < 700) await page.locator("#demo-menu").click({ timeout: 3000 });
+          await page.locator(":is(aside,nav) :is(a,button,li)").filter({ hasText: lang === "ar" ? /^\s*الطلبات/ : /^\s*Orders/ }).filter({ visible: true }).first().click({ timeout: 3000 });
+        } else await page.locator(control).filter({ visible: true }).first().click({ timeout: 3000 });
+        await page.waitForFunction((goal) => window.SouqakDemo?.ready && window.SouqakDemo.frame === goal, to, { timeout: 5000 });
+        expect(!errors.length, errors[0]);
+      } catch (error) {
+        wrong.push(`${frame} (now ${(await state(page).catch(() => ({}))).frame}): ${error.message.split("\n")[0]}`);
+      } finally {
+        await context.close();
+      }
+    };
+    const left = [...WINDOWS];
+    await Promise.all([1, 2, 3].map(async () => { while (left.length) await one(left.shift()); }));
+    expect(!wrong.length, wrong.join("; "));
+  };
+}
 // --part=1/3 runs every third check, so that parts can run side by side.
 const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
 const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);

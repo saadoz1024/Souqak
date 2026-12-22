@@ -1853,5 +1853,6 @@
   rule("V060", ".publish-success-actions button", { text: both("إضافة منتج آخر", "Add another product"), to: "V057", run: () => { save({ draft: null }); } });
   onEnter("V060", () => note("#success-notice", "عرض تجريبي ببيانات نموذجية.", "Demo with sample data."));
 
-  demo.routes({ rules, open, enter });
+  /* The page can close the product drawer by itself. The list needs its own set-up, so it is opened anew. */
+  demo.routes({ rules, open, enter, behind: { V054: [".drawer-x", () => demo.go("V056")] } });
 })();
