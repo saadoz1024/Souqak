@@ -23,6 +23,128 @@
       ]
     },
     {
+      "id": "i001",
+      "frames": [
+        "I001"
+      ],
+      "area": "Investor",
+      "title": "Investor portfolio",
+      "titleAr": "محفظة المستثمر",
+      "pr": 0,
+      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/i001/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/i001/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "i002",
+      "frames": [
+        "I002"
+      ],
+      "area": "Investor",
+      "title": "Store comparison",
+      "titleAr": "مقارنة المتاجر",
+      "pr": 0,
+      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/i002/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/i002/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "i003-i004",
+      "frames": [
+        "I003",
+        "I004"
+      ],
+      "area": "Investor",
+      "title": "Store directory and analytics plans",
+      "titleAr": "دليل المتاجر وباقات التحليلات",
+      "pr": 0,
+      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pages": [
+        {
+          "label": "I003 Store directory",
+          "labelAr": "I003 دليل المتاجر",
+          "lang": "ar",
+          "href": "/review-gallery/i003-i004/index.html?frame=i003&lang=ar"
+        },
+        {
+          "label": "I003 Store directory",
+          "labelAr": "I003 دليل المتاجر",
+          "lang": "en",
+          "href": "/review-gallery/i003-i004/index.html?frame=i003&lang=en"
+        },
+        {
+          "label": "I004 Store analytics plans",
+          "labelAr": "I004 باقات تحليلات المتجر",
+          "lang": "ar",
+          "href": "/review-gallery/i003-i004/index.html?frame=i004&lang=ar"
+        },
+        {
+          "label": "I004 Store analytics plans",
+          "labelAr": "I004 باقات تحليلات المتجر",
+          "lang": "en",
+          "href": "/review-gallery/i003-i004/index.html?frame=i004&lang=en"
+        }
+      ]
+    },
+    {
+      "id": "i005",
+      "frames": [
+        "I005"
+      ],
+      "area": "Investor",
+      "title": "Store analytics",
+      "titleAr": "تحليلات المتجر",
+      "pr": 0,
+      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/i005/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/i005/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "i006",
+      "frames": [
+        "I006"
+      ],
+      "area": "Investor",
+      "title": "Investor chats",
+      "titleAr": "محادثات المستثمر",
+      "pr": 0,
+      "commit": "d65b322f9759855d9ca705a86238ea50382eb447",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/i006/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/i006/index.html?lang=en"
+        }
+      ]
+    },
+    {
       "id": "s006",
       "frames": [
         "S006"
@@ -1044,6 +1166,27 @@
       ]
     },
     {
+      "id": "w003",
+      "frames": [
+        "W003"
+      ],
+      "area": "Website",
+      "title": "Category browser",
+      "titleAr": "تصفح الفئات",
+      "pr": 0,
+      "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w003/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w003/index.html?lang=en"
+        }
+      ]
+    },
+    {
       "id": "w004",
       "frames": [
         "W004"
@@ -1140,6 +1283,27 @@
       ]
     },
     {
+      "id": "w008",
+      "frames": [
+        "W008"
+      ],
+      "area": "Website",
+      "title": "Empty cart",
+      "titleAr": "السلة الفارغة",
+      "pr": 0,
+      "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w008/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w008/index.html?lang=en"
+        }
+      ]
+    },
+    {
       "id": "w009",
       "frames": [
         "W009"
@@ -1161,6 +1325,27 @@
       ],
       "adaptations": [
         "Readex Pro font URLs point to the bundled copy of the pinned font files."
+      ]
+    },
+    {
+      "id": "w010",
+      "frames": [
+        "W010"
+      ],
+      "area": "Website",
+      "title": "Language menu",
+      "titleAr": "قائمة اللغات",
+      "pr": 0,
+      "commit": "7fdedb3a25f0704a820783595e55139ae75d2216",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w010/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w010/index.html?lang=en"
+        }
       ]
     },
     {
@@ -1378,6 +1563,27 @@
         {
           "lang": "en",
           "href": "/review-gallery/w028/index.html?lang=en"
+        }
+      ]
+    },
+    {
+      "id": "w031",
+      "frames": [
+        "W031"
+      ],
+      "area": "Website",
+      "title": "Filtered search results",
+      "titleAr": "نتائج البحث مع الفلاتر",
+      "pr": 0,
+      "commit": "c2810666379a272ea9e26d342d7602a51bb6d39d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w031/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w031/index.html?lang=en"
         }
       ]
     },
@@ -1721,16 +1927,42 @@
           "href": "/review-gallery/w050/index.html?lang=en"
         }
       ]
+    },
+    {
+      "id": "w051",
+      "frames": [
+        "W051"
+      ],
+      "area": "Website",
+      "title": "Customer help center",
+      "titleAr": "المساعدة والدعم",
+      "pr": 0,
+      "commit": "c2810666379a272ea9e26d342d7602a51bb6d39d",
+      "pages": [
+        {
+          "lang": "ar",
+          "href": "/review-gallery/w051/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/w051/index.html?lang=en"
+        }
+      ]
     }
   ],
   "omitted": [],
   "files": {
-    "en.html": "52cf99d7ba398f87f45c99bcc15bd3f2269a11a46b31cbbac0e0fd61f59341f1",
+    "en.html": "1915d21c20aed6b8dc274c94b0aa356a56d499f653abbe3e3f1883f5e389e8cd",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
     "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
     "fonts-readex/readex-pro-latin-wght-normal.woff2": "7074eeb987a25349069ed5c784e204904b928f4c878e9c3c88d636c01081ae52",
-    "index.html": "c86117a2d1da40979b05b6e0984e71263b773c9e28d5a16180566a000e9e4e0e",
+    "i001/index.html": "321a1c305df6398508d90a8703588c143e4b8ca6c8db98c0550feb3621427a19",
+    "i002/index.html": "4c7b32b2defb99da86fb3eb54d4a5b840ce58d41ef4fe5568e6bbb07c87dd254",
+    "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
+    "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
+    "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
+    "index.html": "9cd47d821aca2c8df3a52259f737e5f3d0f90344b4c7af06f95e2af0a0fb29d6",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
     "v018-v020/index.html": "d033b6a0743915ecb3f121b876b43772db27229fe9037f6482e7eb4fb35c0e11",
@@ -2181,11 +2413,14 @@
     "v061/product-options.css": "6be4527098d1de02c38e55332f56b60edb89e37486c180253d397dd52340d841",
     "v062/index.html": "5a547f8ef6a5dcad90ac4b5e57c0af72f708bdca0e49535b9e7f9a79f01e21c0",
     "w002/index.html": "df4221628220aa16f153ceabb22c59e6902ddcf59a9070b1556e84d120a0d8ca",
+    "w003/index.html": "b9a0e1eb8b88a64abc8bdebb59d68cbac79935aa3d14fa0c7530d8ef449e1e01",
     "w004/index.html": "1988dd38f3f2e3eb0a5f6a2cdb1b9e0e1b4c7a3f2dfda56ca70a860e5f2f616a",
     "w005/index.html": "8800616b6a1490922c4bcc5b79aa3faa5270c6ea5247b18e7cde0d4c4b8c2c31",
     "w006/index.html": "5606b2772591b31af65f594e91b1b84e1d2273154adf6eb123306a02347cfd6e",
     "w007/index.html": "c48776c17bcf47ee0fcfd79413168fffb41f0792471233af7adcd8fea164dd52",
+    "w008/index.html": "cdbabe472e693e128dfc17baeba616df9e0a92576a8bd566c399ee818a53a5a8",
     "w009/index.html": "c4efbddd4eccd9bb63938e9d3bdfc24b2a9fb64d6be89821eab81cad5fe5200a",
+    "w010/index.html": "0a0d1f6b50bccd6fe1b2d73e6451a5e7445dd7bd1e0b5aa6e8f71e996547c36b",
     "w011-w021/auth.css": "c082ff008199c786a195ad3aa8a7f582566e6c58ce1e0c9631c610c292467ee9",
     "w011-w021/auth.js": "58d645e6052166fa64e6f2dec4ca55dc2b4f6e47ca5a97807a27a54b378dd6f5",
     "w011-w021/frames-account.js": "f52a5c98f6bec833ac755c2440c7b4d5f29b40effbd364d6f7ef564420c9a4f2",
@@ -2200,6 +2435,7 @@
     "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
     "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
     "w028/index.html": "7a09348043f22501c9cbb0bfbe82e2c366d0689df312587d68e5d82d513eed33",
+    "w031/index.html": "687efbe9c09ad87039e6750097aa41fb5e2c7649147eba2d195225a67b6395f3",
     "w032/index.html": "8a4a52d2561fbf0870c4f718200e36399431221a860d2d91c343d9e1ba8ca3df",
     "w035/index.html": "b2a0e4ac69c935477721aefb7a340aebf80df7b31667edacf182a898b2d8166c",
     "w036/index.html": "873dbfab41034f2078ca1bef3572c545d57d6dfab7cafa33a76d448a5451410c",
@@ -2239,6 +2475,7 @@
     "w047-w048/en-completed.html": "03ea043906c1def0093802e5c9c081b76e8e499c5cead03a4afb90ca205e6f22",
     "w047-w048/en-detail.html": "ee6f6dc78f1605688bc80be63e803ae8289a48990f97f0343c9b0ea1e76eab15",
     "w049/index.html": "672870a3275629492f73e42f64bc119f26def3abcdd5fd0be0e7266c2669b475",
-    "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464"
+    "w050/index.html": "a29cb478a3f65de04a09ebc2cd11bfa2d9cb6a07db5efe60391792a57b913464",
+    "w051/index.html": "d7e1a84736b36379a2da1bff71bf4808c73c792a49b001538afd593dddb53dee"
   }
 }

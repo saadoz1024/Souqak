@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-MM9UifqcW7wrd4OHrinTuSuPIv6futj5NFlfgAhjd2M='; script-src 'sha256-IPAea8hbTy5S+RPlcCRl7s9yIEzSCVgC0Qf2K9FrAP4='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>معاينة: تحليلات المتجر</title>
+<style>
+/* vendor frame: start */
+/* Readex Pro comes from the repository's pinned package, so no font files live here.
+   size-adjust brings its widths to the original; both scripts reach the same height, which keeps the line. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut the text in a field to the font's own height, which would take the tops and tails of
+   Arabic letters. The same files with more room above and below; the text stays in place. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root {
+  --font: "Souqak Readex", system-ui, sans-serif;
+  --font-field: "Souqak Readex Field", var(--font);
+  /* Height of the sidebar menu in the original; it differs per page and places Log out. */
+  --menu-h: 1548px;
+  --vf-ink: #0c0a20;
+  --vf-text: #686e7d;
+  --vf-line: #e9ebf0;
+  --vf-box-line: #d1d5de;
+  --vf-soft: #f6f8fa;
+  --vf-page: #f9fafc;
+  --vf-purple: #7444a4;
+  --vf-tint: rgb(116 68 164 / 5%);
+  /* White on the original #ef4261 is 3.74:1; this shade is easier to read. */
+  --vf-badge: #d62a4a;
+  /* The original #e92215 is 4.47:1 on white; this is the nearest passing shade. */
+  --vf-danger: #e61f12;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--vf-page);
+  font-family: var(--font);
+}
+
+.vf-header p,
+.vf-header ul,
+.vf-side p,
+.vf-side ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vf-header {
+  position: relative;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+}
+
+.vf-top,
+.vf-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 39px;
+  border: 1px solid var(--vf-line);
+}
+
+.vf-top {
+  block-size: 60px;
+  border-radius: 12px 12px 0 0;
+}
+
+/* The line above the bar is the top row's own. The bar has no edge there, only the same 1px of room:
+   a transparent edge would show in high contrast and make the line 2px. */
+.vf-bar {
+  block-size: 100px;
+  padding-block-start: 1px;
+  border-block-start: 0;
+}
+
+.vf-links {
+  display: flex;
+  gap: 20px;
+}
+
+.vf-reason {
+  font-size: 12px;
+  /* A word longer than the row breaks instead of making a phone page scroll sideways. */
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* A long top bar line wraps between them instead of squeezing the links or the language button. */
+@media (min-width: 1100px) {
+  .vf-links,
+  .vf-header .vf-lang {
+    flex: none;
+  }
+}
+
+/* Why something is unavailable, next to the controls it speaks for. */
+.vf-note {
+  margin: 0;
+  color: var(--vf-text);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+/* The same under a centred dialog. Put it inside the positioned box around the dialog, after it.
+   The transparent outline shows in high contrast. */
+.vf-dialog-note {
+  position: absolute;
+  inset-block-start: calc(100% + 12px);
+  inset-inline: 0;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: 0 auto;
+  padding: 6px 12px;
+  outline: 1px solid transparent;
+  border-radius: 8px;
+  color: white;
+  background: var(--vf-ink);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-header .vf-lang {
+  gap: 4px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+
+.vf-flag {
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--vf-box-line);
+}
+
+.vf-lang svg {
+  margin-inline-start: 2px;
+}
+
+.vf-logo {
+  inline-size: 172px;
+  block-size: 60px;
+  border-radius: 8px;
+  background: var(--vf-line);
+}
+
+.vf-search {
+  display: flex;
+  flex: 0 1 840px;
+  align-items: center;
+  min-inline-size: 0;
+  block-size: 48px;
+  overflow: hidden;
+  border: 1px solid var(--vf-line);
+  border-radius: 12px;
+}
+
+.vf-header .vf-category {
+  gap: 8px;
+  align-self: stretch;
+  flex: none;
+  min-inline-size: 125px;
+  padding-inline: 8px;
+  margin-inline-end: 13px;
+  color: #4e5663;
+  background: var(--vf-soft);
+  white-space: nowrap;
+}
+
+.vf-search > svg {
+  flex: none;
+}
+
+.vf-search input {
+  flex: 1;
+  min-inline-size: 0;
+  margin-inline: 10px 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 16px/24px var(--font-field);
+  text-overflow: ellipsis;
+}
+
+.vf-search input::placeholder {
+  color: #9fa5b2;
+}
+
+.vf-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.vf-header .vf-action {
+  position: relative;
+  inline-size: 48px;
+  block-size: 48px;
+  border: 1px solid var(--vf-box-line);
+  border-radius: 12px;
+}
+
+.vf-badge {
+  position: absolute;
+  inset-block-start: 3px;
+  /* The top right corner of the icon in both languages. */
+  right: 3px;
+  inline-size: 20px;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-badge);
+}
+
+.vf-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 50%;
+  background: #d1d1d1;
+}
+
+.vf-body {
+  display: flex;
+}
+
+.vf-content {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 24px;
+  padding-inline-end: 40px;
+}
+
+.vf-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 270px;
+  padding: 40px 24px 24px;
+  padding-inline-start: 40px;
+  color: var(--vf-text);
+  background: white;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.vf-side .vf-title {
+  margin-block-end: 24px;
+  color: var(--vf-ink);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.vf-menu {
+  display: flex;
+  flex-direction: column;
+  min-block-size: var(--menu-h);
+}
+
+.vf-side li,
+.vf-side .vf-logout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 12px;
+}
+
+.vf-side ul {
+  display: grid;
+  gap: 8px;
+}
+
+.vf-side li[aria-current] {
+  border-radius: 12px;
+  color: var(--vf-purple);
+  background: var(--vf-tint);
+  font-weight: 500;
+}
+
+.vf-side svg {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+}
+
+/* Every menu icon has an outline, and most a filled shape for the current page. */
+.vf-side li:not([aria-current]) .vf-on,
+.vf-side li[aria-current] .vf-off {
+  display: none;
+}
+
+.vf-side .vf-sprite {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+}
+
+.vf-count {
+  inline-size: 20px;
+  margin-inline-start: auto;
+  border: 1px solid white;
+  border-radius: 50%;
+  color: white;
+  background: var(--vf-purple);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.vf-side .vf-logout {
+  gap: 12px;
+  margin-block-start: auto;
+  color: var(--vf-danger);
+  font-weight: 500;
+}
+
+[dir="ltr"] .vf-logout svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1099px) {
+  .vf-top,
+  .vf-bar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    block-size: auto;
+    padding: 12px 15px;
+  }
+
+  .vf-bar {
+    padding-block-start: 13px;
+  }
+
+  .vf-links {
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+
+  .vf-logo {
+    inline-size: 115px;
+    block-size: 40px;
+  }
+
+  /* The header wraps in markup order, so Tab follows what is on screen. The search takes a row of
+     its own as soon as its whole hint no longer fits between the logo and the buttons. */
+  .vf-search {
+    flex: 1 1 480px;
+  }
+
+  /* 44px to touch. On desktop both keep the size of the original. */
+  .vf-search input {
+    align-self: stretch;
+  }
+
+  .vf-header .vf-lang {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+
+  .vf-side {
+    display: none;
+  }
+
+  .vf-content {
+    padding: 16px;
+  }
+}
+/* Phones: the category button has its own line, so the search line has the full width. */
+@media (max-width: 699px) {
+  .vf-search {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .vf-header .vf-category {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    block-size: 44px;
+    margin: 0;
+    padding-inline: 12px;
+  }
+
+  .vf-search > svg {
+    margin-inline-start: 12px;
+  }
+
+  .vf-search input {
+    block-size: 44px;
+    margin-inline: 8px;
+  }
+}
+/* High contrast drops shadows and backgrounds, so shapes drawn only with them get an outline. */
+@media (forced-colors: active) {
+  button:where(:not(.vf-lang)),
+  .vf-logo,
+  .vf-flag,
+  .vf-avatar,
+  .vf-badge {
+    outline: 1px solid;
+    outline-offset: -1px;
+  }
+
+  .vf-side li[aria-current] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  /* Keyboard focus must beat the plain outlines, whatever selector draws them. */
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: 2px !important;
+  }
+}
+/* vendor frame: end */
+/* shared by the investor pages: start */
+.sprite{position:absolute}
+.vf-header a.vf-lang{display:flex;align-items:center;justify-content:center;gap:4px;color:#1b1b1b;font-weight:500;text-decoration:none}
+.vf-side li.tinted{border-radius:12px;background:var(--vf-tint)}
+:root{--ink:#1f242e;--muted:#686e7d;--hair:#f1f3f7;--line:#e9ebf0;--purple:#7444a4;--link:#4a32e3;--gold:#a27607;--up:#0d7f4a;--ph:#d1d5de;--head:#6b707c}
+body{color:var(--ink);font-size:14px;line-height:20px}
+h1,h2,h3,p,ul,dl,dd,table{margin:0;padding:0}
+ul{list-style:none}
+.vf-content button,.vf-content select,.vf-content input,.vf-content a,dialog button{font:inherit}
+.vf-content button,dialog button{margin:0;padding:0;border:0;color:inherit;background:none;cursor:pointer}
+.vf-content a{color:inherit;text-decoration:none}
+.vf-content :is(button,select,input):disabled{cursor:not-allowed}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+.ic{display:block;flex:none}
+[dir=ltr] .flip{transform:scaleX(-1)}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.gold{color:#eab308}
+.gold-ink{color:var(--gold)}
+/* A transparent outline shows up in high contrast, where backgrounds are dropped. */
+.ph,.avatar,.disc{outline:1px solid transparent;outline-offset:-1px}
+.ph{background:var(--ph)}
+.page-title{font-size:18px;font-weight:600;line-height:28px}
+.lead{margin-block-start:4px;color:var(--muted)}
+.card{position:relative;border-radius:16px;background:#fff}
+.card::after{position:absolute;inset:0;border:1px solid var(--hair);border-radius:inherit;content:"";pointer-events:none}
+.disc{display:grid;flex:none;place-items:center;inline-size:48px;block-size:48px;border-radius:50%;color:var(--purple);background:rgb(116 68 164/5%)}
+.disc.green{color:#2fce65;background:#d3fcdf}.disc.blue{color:#0ea5e9;background:#fdf8f9}.disc.red{color:#d8405f;background:#f0f9ff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{display:flex;gap:8px;min-block-size:82px;padding:17px 16px 15px;overflow:hidden}
+.kpi dl{position:relative;z-index:1;min-inline-size:0;margin-block-start:-1px}
+.kpi dt{color:var(--muted);font-size:12px;line-height:16px}
+.kpi dd{margin-block-start:1px;font-size:20px;font-weight:600;line-height:32px;white-space:nowrap}
+.mark{position:absolute;inset-block-start:-15px;inset-inline-end:0;inline-size:56px;block-size:56px;color:#f8f9fb}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-block-size:60px;padding-inline:16px}
+.bar h2{font-size:16px;font-weight:500;line-height:24px}
+.bar.big h2{font-size:18px}
+.more{flex:none;white-space:nowrap;display:flex;align-items:center;gap:4px;min-block-size:32px;padding-inline:16px;border-radius:8px;color:var(--link);font-size:12px;font-weight:500;line-height:20px}
+.vf-content .more{padding-inline:16px;color:var(--link);font-size:12px;font-weight:500}
+.more[aria-expanded=true] .ic{transform:rotate(-90deg)}
+table{inline-size:100%;border-spacing:0;table-layout:fixed}
+th,td{padding:0 16px;text-align:start;font-weight:400}
+thead th{color:var(--head);font-size:12px;line-height:20px}
+tbody :is(th,td){block-size:56px;border-block-end:1px solid var(--hair)}
+.up{position:relative;inset-block-start:1px;display:inline-flex;vertical-align:middle;align-items:center;gap:8px;color:var(--up);font-size:12px;line-height:16px;white-space:nowrap}
+.up .ic{color:#2fce65}
+.who{display:flex;align-items:center;gap:8px;min-inline-size:0;font-size:12px;line-height:16px}
+.who small{display:block;margin-block-start:2px;color:var(--muted);font-size:12px}
+.who>span:last-child{min-inline-size:0;overflow-wrap:anywhere}
+.avatar{flex:none;inline-size:32px;block-size:32px;border-radius:50%;background:#9aa4f9}
+.fade{position:absolute;inset-inline:1px;inset-block-end:1px;block-size:59px;border-radius:0 0 15px 15px;background:linear-gradient(#fff0,#fff);pointer-events:none}
+.open .fade{display:none}
+.chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.chart-head h2{font-size:16px;font-weight:500;line-height:20px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;line-height:16px}
+.legend li{display:flex;align-items:center;gap:8px}
+.s1{fill:#34d162;stroke:#34d162}.s2{fill:#ff8f85;stroke:#ff8f85}.s3{fill:#7444a4;stroke:#7444a4}
+.legend circle{stroke:none}
+.period{position:relative;display:block;flex:none;inline-size:141px;color:var(--muted)}
+.period select{display:block;inline-size:100%;block-size:42px;margin:0;padding-block:0;padding-inline:40px 32px;border:1px solid var(--line);border-radius:8px;color:inherit;background:#fff;appearance:none;cursor:pointer}
+.vf-content .period select{font:14px/20px var(--font-field)}
+[dir=ltr] .period{inline-size:154px}
+.period .ic{position:absolute;inset-block-start:13px;pointer-events:none}
+.period .ic:first-child{inset-inline-start:16px;color:var(--ink)}
+.period .ic:last-child{inset-inline-end:16px}
+.chart{direction:ltr}
+.chart svg{display:block;inline-size:100%;overflow:visible}
+.chart text{fill:#4e5663;font:500 12px/16px var(--font)}
+.chart .tip-text{fill:var(--ink);font-size:14px}
+.chart .grid{stroke:#eef0f4;stroke-dasharray:4 6}
+.chart .ln{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.chart .pt{fill:#fff;stroke-width:2}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-block-size:48px;padding-inline:20px;border-radius:12px;font-weight:500;line-height:20px}
+.vf-content .btn{font-weight:500}
+.vf-content .btn.main{color:#fff;background:var(--purple)}
+.vf-content .btn.soft{color:var(--purple);background:#f1f3f7}
+.pop{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:12px;color:var(--ink);background:#fff;box-shadow:0 8px 24px rgb(12 10 32/12%);font-size:14px;line-height:20px}
+.pop a{display:flex;align-items:center;gap:8px;min-block-size:44px;padding-inline:12px;border-radius:8px}
+.pop a:hover{background:var(--vf-soft)}
+@media (hover:hover){.btn.main:not(:disabled):hover{background:#633890}.btn.soft:not(:disabled):hover{background:#e9ebf0}.more:hover{background:#f4f3fe}}
+@media (max-width:1099px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:759px){
+.kpis{gap:8px}.kpi{flex-direction:column;padding:12px}.kpi dl{margin:0}.kpi dd{white-space:normal}
+.more,.period select{min-block-size:44px}
+.bar{padding-inline:12px}.vf-content .more{padding-inline:12px}
+.chart-head{flex-wrap:wrap}.chart-head .legend{order:3;inline-size:100%}
+/* Tables become cards: every value keeps its heading. */
+table.rows,.rows tbody{display:block}
+.rows thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+.rows tbody{padding:12px}
+.rows tr{display:block;padding:8px 12px;border:1px solid var(--line);border-radius:12px}
+.rows tr+tr{margin-block-start:8px}
+.rows tbody :is(th,td){display:flex;align-items:center;justify-content:space-between;gap:12px;block-size:auto;min-block-size:36px;padding:4px 0;border:0;text-align:end}
+.rows tbody :is(th,td)[data-label]::before{color:var(--head);font-size:12px;content:attr(data-label)}
+.rows tbody th{text-align:start}
+}
+@media (forced-colors:active){
+.btn,.more,.disc{border:1px solid}
+.vf-content .btn:disabled,.vf-content :disabled{border-color:GrayText;color:GrayText}
+.fade{display:none}
+}
+@media (prefers-reduced-motion:no-preference){.btn,.more{transition:background-color .15s}}
+/* shared by the investor pages: end */
+
+
+.crumbs{color:var(--head);font-size:12px;line-height:16px}
+.crumbs ol{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;margin:0;padding:0;list-style:none}
+.crumbs li+li::before{margin-inline-end:4px;content:"/"}
+.crumbs [aria-current]{color:#4e5663}
+.crumbs a:hover{text-decoration:underline}
+.shop{display:flex;align-items:center;gap:20px;min-block-size:212px;margin-block:20px 16px;padding:20px 20px 20px 32px}
+[dir=ltr] .shop{padding:20px 32px 20px 20px}
+.shop::after{border-color:var(--line)}
+.photo{position:relative;flex:none;inline-size:230px;block-size:172px;border-radius:12px}
+.heart{position:absolute;inset-block-start:8px;inset-inline-start:8px;z-index:1;display:grid;place-items:center;inline-size:32px;block-size:32px}
+.vf-content .heart{border-radius:50%;color:#fff;background:#6b6d73;outline:1px solid transparent}
+.vf-content .heart:focus-visible{outline:2px solid var(--purple)}
+.heart[aria-pressed=true] path{fill:currentColor}
+.info{flex:1;min-inline-size:0}
+.logo{display:block;inline-size:40px;block-size:40px;border:3px solid #fff;border-radius:50%;background:var(--vf-ink);outline:1px solid transparent}
+.info h1{display:flex;align-items:center;gap:6px;margin-block-start:8px;font-size:16px;font-weight:500;line-height:20px}
+.ver{color:#000}
+.place{display:flex;align-items:center;gap:4px;margin-block-start:8px;color:#555463}
+.flag{flex:none;inline-size:16px;block-size:12px;border-radius:1px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-block-start:14px;color:#555463}
+.facts li{display:flex;align-items:center;gap:4px;min-block-size:24px}
+.facts li+li::before{inline-size:1px;block-size:12px;margin-inline-end:8px;border-inline-start:1px solid var(--ph);content:""}
+.facts b{color:var(--ink);font-weight:500}
+.go{display:grid;flex:none;gap:8px;inline-size:192px}
+.go .btn{padding-inline:8px}
+.mid{display:grid;grid-template-columns:444px minmax(0,1fr);gap:16px;margin-block:16px}
+.market{padding:24px 20px;background:linear-gradient(#f1f2fe,#fff 100px)}
+.market h2{font-size:16px;font-weight:500;line-height:20px}
+.box{margin-block-start:12px;overflow:clip;border:1px solid var(--hair);border-radius:12px;background:#fff}
+.box table{margin-block:-1px}
+.box thead th{block-size:44px;background:linear-gradient(#f0f2fb,#f9fafd)}
+.box :is(th,td):nth-child(1){inline-size:40.4%}.box :is(th,td):nth-child(2){inline-size:27.4%}
+.box tbody tr:last-child>*{border:0}
+.market .grow,.goods .grow{padding-inline-start:0}
+.vf-content .report{display:flex;min-block-size:44px;margin-block-start:12px;color:var(--link);background:#f9fafc;outline:1px solid transparent}
+.vf-content .report:focus-visible{outline:2px solid var(--purple)}
+.report .ic{color:var(--purple)}
+.income{padding:20px}
+.income .chart-head{align-items:flex-start}
+.income .chart{margin-block-start:10px}
+.goods{overflow:clip}
+.goods thead th{block-size:32px;background:#f7f9fa}
+.goods th:nth-child(1){inline-size:40.6%}.goods th:nth-child(2){inline-size:14.83%}.goods th:nth-child(3){inline-size:22.33%}
+.goods tbody tr:last-child>*{border:0}
+.goods tr[hidden]{display:none}
+.pic{flex:none;inline-size:48px;block-size:48px;border-radius:4.500px;background:#e5e8ee}
+/* Four figures beside each other cut the longest amount in English near 1100px. */
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1240px){.mid{grid-template-columns:minmax(0,1fr)}.shop{flex-wrap:wrap}}
+@media (max-width:759px){
+.crumbs ol{justify-content:flex-start}.crumbs a{display:inline-flex;align-items:center;min-inline-size:44px;min-block-size:44px}.crumbs li{display:flex;align-items:center}
+.shop,[dir=ltr] .shop{flex-direction:column;align-items:stretch;padding:12px;margin-block-start:8px}
+.photo{inline-size:100%}.go{inline-size:100%}
+.heart{inline-size:44px;block-size:44px}
+.market,.income{padding:16px 12px}.box :is(th,td){padding-inline:10px}.box .grow{padding-inline-start:0}
+.goods th:nth-child(n){inline-size:auto}
+.facts li+li::before{content:none}
+}
+
+[data-frame="i005"]{--menu-h:1084px}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" width="0" height="0"><symbol id="vf-home" viewBox="0 0 20 20"><path d="M1.6 8.5c0-1 .4-1.8 1.2-2.4L8.4 2c1-.7 2.2-.7 3.2 0l5.6 4.1c.8.6 1.2 1.4 1.2 2.4l-.9 6.6c-.3 2.3-1.7 3.4-3.7 3.4H6.2c-2 0-3.4-1.1-3.7-3.4Z" /><path d="M8.400 14.500h3.200" /></symbol><symbol id="vf-box" viewBox="0 0 20 20"><path d="M10 1.5 17.5 4.8v10.4L10 18.7 2.5 15.2V4.8Z" /><path d="M2.5 6 10 9.5 17.5 5.8M10 9.5v9.2M13.7 3.1 6.2 6.9M5 10.7h1.7" /></symbol><symbol id="vf-bag" viewBox="0 0 20 20"><path d="M2.500 6.500h15l-1.100 10c-.2 1.300-.9 2-2.2 2H5.800c-1.3 0-2-.7-2.2-2Z" /><path d="M6 6.500c0-2.9 1.7-4.9 4-4.900s4 2 4 4.9" /></symbol><symbol id="vf-users" viewBox="0 0 20 20"><circle cx="7.5" cy="6.2" r="3.4" /><ellipse cx="7.500" cy="15" rx="6.400" ry="2.900" /><path d="M13 3.400a3 3 0 0 1 0 5.700M15.800 12.300c1.4.5 2.300 1.3 2.3 2.400 0 .9-.7 1.600-1.9 2.100" /></symbol><symbol id="vf-users-on" viewBox="0 0 20 20"><circle cx="7.500" cy="6" r="4" fill="currentColor" stroke="none"/><ellipse cx="7.500" cy="15" rx="7" ry="3.600" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M12.800 2.200a3.900 3.900 0 0 1 0 7.600c1.300-2.300 1.300-5.300 0-7.600ZM15.400 11.700c2.300.3 3.900 1.500 3.900 3.100 0 1.500-1.200 2.500-3 2.900.8-2 .5-4.300-.9-6Z"/></symbol><symbol id="vf-invest" viewBox="0 0 20 20"><path d="M8.500 1.600C14.500 1.900 18.600 5.800 18.600 10.500c0 4.6-3.6 8.100-8.100 8.100-1.3 0-2-.7-2-2Z" /><path d="M2 10.500h16.500M8.500 6C4.700 6.400 2 8.900 2 11.800c0 2.8 2.7 4.800 6.5 4.900" /></symbol><symbol id="vf-factory" viewBox="0 0 20 20"><path d="M1.8 17.5h15.7M4 17.5 5.2 6.5h4.9l1 11M10.6 10.5h2.6L15.8 17M9.6 3.6c.8-1.3 1.8-1.6 2.6-.9s1 1.3 1.8 1 1.4-1.2 2.5-1.3 1.9.4 2 1.1" /></symbol><symbol id="vf-shapes" viewBox="0 0 20 20"><path d="M4.1 2.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM12.2 7.5h3.8l1.8 3-1.8 3h-3.8l-1.8-3ZM4.1 11.6h3.8l1.8 3-1.8 3h-3.8l-1.8-3Z" /></symbol><symbol id="vf-wallet" viewBox="0 0 20 20"><path d="M1.600 7.800C1.600 5 3.100 3.500 5.800 3.500H9M1.600 7.500V15c0 2.2 1.500 3.500 3.8 3.500h9.200c2.3 0 3.9-1.3 3.9-3.5V9.700c0-1.9-1.3-3.200-3.1-3.200H5.500M9 3.800c1.4-1.7 2.9-2.4 4.4-2 1.700.4 2.6 2 2.600 4.700M7.500 3.500v3" /><circle cx="14.5" cy="11.8" r="1.1" /></symbol><symbol id="vf-buy" viewBox="0 0 20 20"><path d="M2 6.500h16M2.6 6.500 3.900 16.500c.2 1.3 1 2 2.3 2h4.800M3.3 14.5h8.200M17.700 6.500v2.3M6 6.500c0-3 1.700-5 4-5s4 2 4 5M15.700 11.500v6.500m-2.3-2.2 2.3 2.3 2.3-2.3" /></symbol><symbol id="vf-gear" viewBox="0 0 20 20"><path d="M7.5 3.5C8.5 2.5 9 1.7 10 1.7s1.5.8 2.5 1.8h2.9c.7 0 1.1.4 1.1 1.1v2.9c1.2 1 2 1.7 2 2.5s-.8 1.5-2 2.5v2.9c0 .7-.4 1.1-1.1 1.1h-2.9c-1 1-1.5 1.8-2.5 1.8s-1.5-.8-2.5-1.8H4.6c-.7 0-1.1-.4-1.1-1.1v-2.9c-1.2-1-2-1.7-2-2.5s.8-1.5 2-2.5V4.6c0-.7.4-1.1 1.1-1.1Z" /><circle cx="10" cy="10" r="2.8" /></symbol></svg>
+<div id="app"></div>
+<noscript>هذه المعاينة تحتاج إلى JavaScript. This preview needs JavaScript.</noscript>
+<template data-for="i005-ar" data-title="معاينة: تحليلات المتجر">
+<header class="vf-header"><div class="vf-top"><ul class="vf-links" aria-label="روابط الموقع"><li>مول</li><li>عضويتنا</li><li>من نحن</li><li>اتصل بنا</li><li>اكواد خصم</li></ul><p class="vf-reason" id="vf-reason">معاينة للمراجعة ببيانات تجريبية: التنقل والبحث والسلة والإشعارات والحساب غير متاحة.</p><a class="vf-lang" href="?lang=en" lang="en" dir="ltr" aria-label="EN, English"><span class="vf-flag"></span><span>EN</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg></a></div><div class="vf-bar"><div class="vf-logo" role="img" aria-label="مكان شعار المتجر"></div><div class="vf-search"><button class="vf-category" type="button" disabled aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg ><span>جميع الفئات</span></button><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" ><circle cx="9.5" cy="9.5" r="8" /><path d="m15.500 15.500 3 3" /></svg><input type="search" disabled aria-label="البحث في المتجر" aria-describedby="vf-reason" placeholder="ابحث عن منتج أو علامة تجارية هنا" /></div><div class="vf-actions"><button class="vf-action" type="button" disabled aria-label="السلة، 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" overflow="visible" width="20" height="20" ><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900" /><path d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z" /><path d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z" /><circle cx="6.4" cy="18.600" r="1.600" /><circle cx="14.100" cy="18.600" r="1.600" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="الإشعارات، 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="20" height="20" ><path d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z" /><path d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="الحساب" aria-describedby="vf-reason" ><span class="vf-avatar"></span></button></div></div></header>
+<div class="vf-body"><nav class="vf-side" aria-labelledby="vf-side-title"><p class="vf-title" id="vf-side-title">لوحة التحكم</p><div class="vf-menu"><ul><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-home"/></svg><span>الرئيسية</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>الطلبات</span><span class="vf-count">8</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-bag"/></svg><span>المنتجات</span></li><li aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users-on"/></svg><span>الموردين</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-invest"/></svg><span>الاستثمار</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-factory"/></svg><span>المصانع</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>المنتجات الرقمية</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-shapes"/></svg><span>الفئات والسمات</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users"/></svg><span>العملاء</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-wallet"/></svg><span>المحفظة</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-buy"/></svg><span>شراء من متاجر اخرى</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-gear"/></svg><span>إعدادات المتجر</span></li></ul><p class="vf-logout"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3" /></svg ><span>تسجيل الخروج</span></p></div></nav>
+<main class="vf-content"><nav class="crumbs" aria-label="مسار الصفحة"><ol><li><a href="../i001/index.html?lang=ar">الصفحة الرئيسية</a></li><li><a href="../i003-i004/index.html?frame=i003&amp;lang=ar">الموردين</a></li><li aria-current="page">المتجر الرسمي لأبل</li></ol></nav>
+<section class="card shop" aria-labelledby="shop"><div class="ph photo"><button class="heart" type="button" aria-pressed="false" aria-label="إضافة المتجر إلى المفضلة"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button></div>
+<div class="info"><span class="logo"></span><h1 id="shop">المتجر الرسمي لأبل<svg class="ic ver" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.500 1.900 3.100-.1.900 3 2.600 1.700-1 3 1 3-2.600 1.700-.9 3-3.100-.1L12 21l-2.500-1.900-3.100.1-.9-3-2.600-1.700 1-3-1-3 2.600-1.700.9-3 3.100.1Z" fill="currentColor" stroke="none"/><path d="m8.800 11.700 2.300 2.300 4.200-4.500" stroke="#fff"/></svg></h1><p class="place"><span class="ph flag"></span>المملكة العربية السعودية - جدة</p>
+<ul class="facts"><li><b>564</b>منتج</li><li><svg class="ic gold" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.700 5.700 6.300.9-4.500 4.400 1.100 6.200L12 17.200Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M12 3v14.200l-5.600 3 1.100-6.200L3 9.600l6.300-.9Z" fill="currentColor" stroke="none"/></svg><b>4.8</b>التقييم</li><li><b>452</b>طلب</li><li>تاجر منذ 3 سنوات</li></ul></div>
+<div class="go"><a class="btn main" href="../i002/index.html?lang=ar"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8v8c0 1.600.9 2.500 2.500 2.500H11m-2-2.300 2.200 2.300L9 20.800M18 16V8c0-1.600-.9-2.500-2.500-2.500H13m2-2.300-2.200 2.300L15 7.800"/><circle cx="6" cy="5.500" r="2.300"/><circle cx="18" cy="18.500" r="2.300"/></svg>قارن بمتجر أخر</a><a class="btn soft" href="../i006/index.html?lang=ar"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/></svg>مراسلة صاحب المتجر</a></div></section>
+<section class="kpis" aria-label="أرقام المتجر">
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 8.500h7c3 2.200 5 5.800 5 8.600 0 2.700-1.700 4.200-4.500 4.200H8c-2.800 0-4.500-1.500-4.500-4.200 0-2.800 2-6.400 5-8.600Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.800 3.400 9.400 7h5.200l1.600-3.600-2.100.8L12 2.700l-2.100 1.500Z" fill="currentColor" stroke="none"/><path d="M13.900 13.500c-.3-.7-1-1-1.900-1-1.100 0-2 .5-2 1.400 0 2 4 .9 4 2.900 0 .9-.9 1.500-2 1.500-1 0-1.800-.4-2.100-1.200M12 11.500v7.800" stroke-width="1.300"/></svg></span><dl><dt>الإيرادات</dt><dd class="gold-ink">رس 128,750</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M16 2h24c8 8 12 18 12 28 0 9-5 14-14 14H16C7 44 2 39 2 30 2 20 7 9 16 2Z" fill="currentColor"/><path d="M33 23c-1-3-3-4-6-4s-6 2-6 5c0 6 12 3 12 9 0 3-3 5-6 5s-6-1-7-4M27 15v27" fill="none" stroke="#fff" stroke-width="3.500"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.500 8.500 10l4 4 6.500-6.500" opacity=".5" stroke-width="2"/><path d="M14.500 7H20v5.500" stroke-width="2"/></svg></span><dl><dt>معدل النمو</dt><dd class="gold-ink"><bdi dir="ltr">+28%</bdi></dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="m2 36 16-15 12 11 18-17M34 14h16v16" fill="none" stroke="currentColor" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 8.500h17l-1.200 10.300c-.2 1.500-1.200 2.400-2.700 2.400H7.400c-1.500 0-2.500-.9-2.700-2.400Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.500 9.500C7.500 5.700 9.200 3.500 12 3.500s4.500 2.200 4.500 6" stroke-width="2"/></svg></span><dl><dt>متوسط قيمة الطلب</dt><dd>رس 245</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M0 28C6 14 16 7 28 7s22 7 28 21c-6 14-16 21-28 21S6 42 0 28Z" fill="currentColor"/><path d="m8 8 44 44" stroke="#fff" stroke-width="5"/><path d="m14 6 41 42" stroke="currentColor" stroke-width="5"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" opacity=".4"/><path d="m8.800 10.500 2.700 3 3.700-4.500" stroke-width="2.200"/></svg></span><dl><dt>معدل الإرجاع</dt><dd class="gold-ink">3.2%</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m18 26 8 9 13-15" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+</section>
+<div class="mid"><section class="card market" aria-labelledby="market"><h2 id="market">مقارنة سريعة مع السوق</h2>
+<div class="box"><table aria-labelledby="market"><thead><tr><th scope="col">المؤشر</th><th scope="col">متجري</th><th scope="col">متوسط السوق</th></tr></thead><tbody><tr><th scope="row">نمو الإيرادات</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td><bdi dir="ltr">+12%</bdi></td></tr><tr><th scope="row">معدل الإرجاع</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td><bdi dir="ltr">5.8%</bdi></td></tr><tr><th scope="row">متوسط قيمة الطلب</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><span>245 رس</span></span></td><td>235 رس</td></tr><tr><th scope="row">معدل إعادة الشراء</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td><bdi dir="ltr">+10%</bdi></td></tr><tr><th scope="row">رضا العملاء</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td><bdi dir="ltr">+20%</bdi></td></tr></tbody></table></div>
+<a class="btn report" href="../i002/index.html?lang=ar"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="4" height="11" rx="2"/><rect x="10" y="3" width="4" height="18" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>عرض تقرير المقارنة بالكامل</a></section>
+<section class="card income" aria-labelledby="income"><div class="chart-head"><h2 id="income">الإيرادات</h2><span class="period"><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17.500" rx="4.500"/><path d="M3.500 9h17M8 2.300V5M16 2.300V5M9 13h1.500v4.500M14 13h2l-1.200 4.500"/></svg><select id="chart-period" aria-label="فترة الرسم البياني"><option value="30">أخر 30 يوم</option><option value="7">أخر 7 أيام</option></select><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div class="chart" id="chart"></div></section></div>
+<section class="card goods" id="goods" aria-labelledby="goods-title"><div class="bar"><h2 id="goods-title">أفضل المنتجات مبيعاً</h2><button class="more" type="button" id="all-goods" aria-expanded="false" aria-controls="goods"><span>عرض الكل</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+<table class="rows" role="table" aria-labelledby="goods-title"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">المنتج</th><th role="columnheader" scope="col">نمو المبيعات</th><th role="columnheader" scope="col">الإيرادات</th><th role="columnheader" scope="col">المرتجعات</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>لوحة مفاتيح ميكانيكية للألعاب HyperX<small><bdi dir="ltr">SKU: sw-987654</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td role="cell" data-label="الإيرادات">36,800 ر.س</td><td role="cell" data-label="المرتجعات">2.3%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>سماعة رأس للألعاب SteelSeries Arctis 7<small><bdi dir="ltr">SKU: sw-654321</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td role="cell" data-label="الإيرادات">40,800 ر.س</td><td role="cell" data-label="المرتجعات">5.1%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>محرك أقراص الحالة الصلبة Samsung 970 EVO Plus 1TB<small><bdi dir="ltr">SKU: sw-445566</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><span>245 رس</span></span></td><td role="cell" data-label="الإيرادات">25,800 ر.س</td><td role="cell" data-label="المرتجعات">2.1%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>معالج Intel Core i9-10900K<small><bdi dir="ltr">SKU: sw-778899</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td role="cell" data-label="الإيرادات">42,800 ر.س</td><td role="cell" data-label="المرتجعات">3.1%</td></tr>
+<tr role="row" data-extra hidden><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>شاشة عرض مقاس 27 بوصة<small><bdi dir="ltr">SKU: sw-112233</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+18%</bdi></span></td><td role="cell" data-label="الإيرادات">21,400 ر.س</td><td role="cell" data-label="المرتجعات">1.9%</td></tr>
+<tr role="row" data-extra hidden><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>فأرة لاسلكية للألعاب<small><bdi dir="ltr">SKU: sw-223344</bdi></small></span></span></th><td role="cell" class="grow" data-label="نمو المبيعات"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+15%</bdi></span></td><td role="cell" data-label="الإيرادات">18,950 ر.س</td><td role="cell" data-label="المرتجعات">2.6%</td></tr>
+</tbody></table></section></main></div>
+</template>
+<template data-for="i005-en" data-title="Preview: store analytics">
+<header class="vf-header"><div class="vf-top"><ul class="vf-links" aria-label="Site links"><li>Mall</li><li>Our membership</li><li>About us</li><li>Contact us</li><li>Discount codes</li></ul><p class="vf-reason" id="vf-reason">Review preview with sample data: navigation, search, cart, notifications and account are unavailable.</p><a class="vf-lang" href="?lang=ar" lang="ar" dir="ltr"><span class="vf-flag"></span><span>العربية</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg></a></div><div class="vf-bar"><div class="vf-logo" role="img" aria-label="Store logo placeholder" ></div><div class="vf-search"><button class="vf-category" type="button" disabled aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" ><path d="m2.5 6.5 7.5 7 7.5-7" /></svg ><span>All categories</span></button><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20" ><circle cx="9.5" cy="9.5" r="8" /><path d="m15.500 15.500 3 3" /></svg><input type="search" disabled aria-label="Search the store" aria-describedby="vf-reason" placeholder="Search for a product or brand" /></div><div class="vf-actions"><button class="vf-action" type="button" disabled aria-label="Cart, 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" overflow="visible" width="20" height="20" ><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M.2.75h1.1c1.100 0 1.800.7 2.100 1.900" /><path d="M3 3c0-.7.500-1.200 1.2-1.200h13.600c.600 0 1.100.5 1.100 1.100V5H3Z" /><path d="M2.300 7h16.600v5.600c0 1.300-1.100 2.4-2.400 2.400H4.700c-1.3 0-2.3-1-2.4-2.3Z" /><circle cx="6.4" cy="18.600" r="1.600" /><circle cx="14.100" cy="18.600" r="1.600" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="Notifications, 0" aria-describedby="vf-reason" ><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="20" height="20" ><path d="M10 .2C6.5.2 4.400 3 4.400 6.400v3.200c0 1.500-.8 2.2-1.600 2.900-.9.800-.9 2.100 0 2.900.6.600 1.600.9 2.6.9h9.200c1 0 2-.3 2.600-.9.900-.8.900-2.1 0-2.900-.8-.7-1.600-1.4-1.600-2.900V6.400C15.600 3 13.500.2 10 .2Z" /><path d="M7.400 18.200h5.2c-.4.900-1.4 1.600-2.6 1.600s-2.2-.7-2.6-1.600Z" /></svg ><span class="vf-badge">0</span></button><button class="vf-action" type="button" disabled aria-label="Account" aria-describedby="vf-reason" ><span class="vf-avatar"></span></button></div></div></header>
+<div class="vf-body"><nav class="vf-side" aria-labelledby="vf-side-title"><p class="vf-title" id="vf-side-title">Dashboard</p><div class="vf-menu"><ul><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-home"/></svg><span>Home</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>Orders</span><span class="vf-count">8</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-bag"/></svg><span>Products</span></li><li aria-current="page"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users-on"/></svg><span>Suppliers</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-invest"/></svg><span>Investment</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-factory"/></svg><span>Factories</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-box"/></svg><span>Digital products</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-shapes"/></svg><span>Categories and attributes</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-users"/></svg><span>Customers</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-wallet"/></svg><span>Wallet</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-buy"/></svg><span>Buy from other stores</span></li><li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#vf-gear"/></svg><span>Store settings</span></li></ul><p class="vf-logout"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M13.800 5.200C12.600 3.200 10.800 2 8.700 2 4.900 2 2 5.6 2 10s2.9 8 6.7 8c2.1 0 3.9-1.2 5.1-3.200M8.500 10H18m-3-3 3 3-3 3" /></svg ><span>Log out</span></p></div></nav>
+<main class="vf-content"><nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="../i001/index.html?lang=en">Home</a></li><li><a href="../i003-i004/index.html?frame=i003&amp;lang=en">Suppliers</a></li><li aria-current="page">Official Apple store</li></ol></nav>
+<section class="card shop" aria-labelledby="shop"><div class="ph photo"><button class="heart" type="button" aria-pressed="false" aria-label="Add the store to favourites"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></svg></button></div>
+<div class="info"><span class="logo"></span><h1 id="shop">Official Apple store<svg class="ic ver" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.500 1.900 3.100-.1.900 3 2.600 1.700-1 3 1 3-2.600 1.700-.9 3-3.100-.1L12 21l-2.500-1.900-3.100.1-.9-3-2.600-1.700 1-3-1-3 2.600-1.700.9-3 3.100.1Z" fill="currentColor" stroke="none"/><path d="m8.800 11.700 2.300 2.300 4.200-4.500" stroke="#fff"/></svg></h1><p class="place"><span class="ph flag"></span>Saudi Arabia - Jeddah</p>
+<ul class="facts"><li><b>564</b>products</li><li><svg class="ic gold" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.700 5.700 6.300.9-4.500 4.400 1.100 6.200L12 17.200Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M12 3v14.200l-5.600 3 1.100-6.200L3 9.600l6.300-.9Z" fill="currentColor" stroke="none"/></svg><b>4.8</b>rating</li><li><b>452</b>orders</li><li>Merchant for 3 years</li></ul></div>
+<div class="go"><a class="btn main" href="../i002/index.html?lang=en"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8v8c0 1.600.9 2.500 2.500 2.500H11m-2-2.300 2.200 2.300L9 20.800M18 16V8c0-1.600-.9-2.500-2.500-2.500H13m2-2.300-2.200 2.300L15 7.800"/><circle cx="6" cy="5.500" r="2.300"/><circle cx="18" cy="18.500" r="2.300"/></svg>Compare with a store</a><a class="btn soft" href="../i006/index.html?lang=en"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/></svg>Message the owner</a></div></section>
+<section class="kpis" aria-label="Store figures">
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.500 8.500h7c3 2.200 5 5.800 5 8.600 0 2.700-1.700 4.200-4.500 4.200H8c-2.800 0-4.500-1.500-4.500-4.200 0-2.800 2-6.400 5-8.600Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.800 3.400 9.400 7h5.200l1.600-3.600-2.100.8L12 2.700l-2.100 1.500Z" fill="currentColor" stroke="none"/><path d="M13.900 13.500c-.3-.7-1-1-1.900-1-1.100 0-2 .5-2 1.400 0 2 4 .9 4 2.900 0 .9-.9 1.500-2 1.500-1 0-1.800-.4-2.100-1.200M12 11.500v7.800" stroke-width="1.300"/></svg></span><dl><dt>Revenue</dt><dd class="gold-ink">128,750 SAR</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M16 2h24c8 8 12 18 12 28 0 9-5 14-14 14H16C7 44 2 39 2 30 2 20 7 9 16 2Z" fill="currentColor"/><path d="M33 23c-1-3-3-4-6-4s-6 2-6 5c0 6 12 3 12 9 0 3-3 5-6 5s-6-1-7-4M27 15v27" fill="none" stroke="#fff" stroke-width="3.500"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15.500 8.500 10l4 4 6.500-6.500" opacity=".5" stroke-width="2"/><path d="M14.500 7H20v5.500" stroke-width="2"/></svg></span><dl><dt>Growth rate</dt><dd class="gold-ink"><bdi dir="ltr">+28%</bdi></dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="m2 36 16-15 12 11 18-17M34 14h16v16" fill="none" stroke="currentColor" stroke-width="6"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 8.500h17l-1.200 10.300c-.2 1.500-1.200 2.400-2.700 2.400H7.400c-1.500 0-2.500-.9-2.700-2.400Z" fill="currentColor" stroke="none" opacity="0.4"/><path d="M7.500 9.500C7.500 5.700 9.200 3.500 12 3.500s4.500 2.200 4.500 6" stroke-width="2"/></svg></span><dl><dt>Average order value</dt><dd>245 SAR</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><path d="M0 28C6 14 16 7 28 7s22 7 28 21c-6 14-16 21-28 21S6 42 0 28Z" fill="currentColor"/><path d="m8 8 44 44" stroke="#fff" stroke-width="5"/><path d="m14 6 41 42" stroke="currentColor" stroke-width="5"/></svg></div>
+<div class="card kpi"><span class="disc "><svg class="ic " viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" opacity=".4"/><path d="m8.800 10.500 2.700 3 3.700-4.500" stroke-width="2.200"/></svg></span><dl><dt>Return rate</dt><dd class="gold-ink">3.2%</dd></dl><svg class="mark" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" fill="currentColor"/><path d="m18 26 8 9 13-15" fill="none" stroke="#fff" stroke-width="6"/></svg></div>
+</section>
+<div class="mid"><section class="card market" aria-labelledby="market"><h2 id="market">Quick comparison with the market</h2>
+<div class="box"><table aria-labelledby="market"><thead><tr><th scope="col">Measure</th><th scope="col">My store</th><th scope="col">Market average</th></tr></thead><tbody><tr><th scope="row">Revenue growth</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td><bdi dir="ltr">+12%</bdi></td></tr><tr><th scope="row">Return rate</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td><bdi dir="ltr">5.8%</bdi></td></tr><tr><th scope="row">Average order value</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><span>245 SAR</span></span></td><td>235 SAR</td></tr><tr><th scope="row">Repurchase rate</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td><bdi dir="ltr">+10%</bdi></td></tr><tr><th scope="row">Customer satisfaction</th><td class="grow"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td><bdi dir="ltr">+20%</bdi></td></tr></tbody></table></div>
+<a class="btn report" href="../i002/index.html?lang=en"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="10" width="4" height="11" rx="2"/><rect x="10" y="3" width="4" height="18" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>View the full comparison report</a></section>
+<section class="card income" aria-labelledby="income"><div class="chart-head"><h2 id="income">Revenue</h2><span class="period"><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17.500" rx="4.500"/><path d="M3.500 9h17M8 2.300V5M16 2.300V5M9 13h1.500v4.500M14 13h2l-1.200 4.500"/></svg><select id="chart-period" aria-label="Period of the chart"><option value="30">Last 30 days</option><option value="7">Last 7 days</option></select><svg class="ic " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></div><div class="chart" id="chart"></div></section></div>
+<section class="card goods" id="goods" aria-labelledby="goods-title"><div class="bar"><h2 id="goods-title">Best selling products</h2><button class="more" type="button" id="all-goods" aria-expanded="false" aria-controls="goods"><span>View all</span><svg class="ic flip" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button></div>
+<table class="rows" role="table" aria-labelledby="goods-title"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Product</th><th role="columnheader" scope="col">Sales growth</th><th role="columnheader" scope="col">Revenue</th><th role="columnheader" scope="col">Returns</th></tr></thead><tbody role="rowgroup">
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>HyperX mechanical gaming keyboard<small><bdi dir="ltr">SKU: sw-987654</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+32%</bdi></span></td><td role="cell" data-label="Revenue">36,800 SAR</td><td role="cell" data-label="Returns">2.3%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>SteelSeries Arctis 7 gaming headset<small><bdi dir="ltr">SKU: sw-654321</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+24%</bdi></span></td><td role="cell" data-label="Revenue">40,800 SAR</td><td role="cell" data-label="Returns">5.1%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>Samsung 970 EVO Plus 1TB solid state drive<small><bdi dir="ltr">SKU: sw-445566</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><span>245 SAR</span></span></td><td role="cell" data-label="Revenue">25,800 SAR</td><td role="cell" data-label="Returns">2.1%</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>Intel Core i9-10900K processor<small><bdi dir="ltr">SKU: sw-778899</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+30%</bdi></span></td><td role="cell" data-label="Revenue">42,800 SAR</td><td role="cell" data-label="Returns">3.1%</td></tr>
+<tr role="row" data-extra hidden><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>27 inch monitor<small><bdi dir="ltr">SKU: sw-112233</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+18%</bdi></span></td><td role="cell" data-label="Revenue">21,400 SAR</td><td role="cell" data-label="Returns">1.9%</td></tr>
+<tr role="row" data-extra hidden><th role="rowheader" scope="row"><span class="who"><span class="ph pic"></span><span>Wireless gaming mouse<small><bdi dir="ltr">SKU: sw-223344</bdi></small></span></span></th><td role="cell" class="grow" data-label="Sales growth"><span class="up"><svg class="ic " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 17 8.300 11.200l4.200 4L21 7.500M15 7h6.200v6" stroke-width="2.200"/></svg><bdi dir="ltr">+15%</bdi></span></td><td role="cell" data-label="Revenue">18,950 SAR</td><td role="cell" data-label="Returns">2.6%</td></tr>
+</tbody></table></section></main></div>
+</template>
+<script>
+const query = new URLSearchParams(location.search);
+const lang = query.get("lang") === "en" ? "en" : "ar";
+const all = [...document.querySelectorAll("template")];
+const wanted = (query.get("frame") || "").toLowerCase();
+const view = all.find((t) => t.dataset.for === wanted + "-" + lang) || all.find((t) => t.dataset.for.endsWith("-" + lang));
+const root = document.documentElement;
+root.lang = lang; root.dir = lang === "ar" ? "rtl" : "ltr"; root.dataset.frame = view.dataset.for.slice(0, -3);
+document.title = view.dataset.title;
+document.getElementById("app").append(view.content.cloneNode(true));
+const $ = (s, from = document) => from.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, parent, text) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; parent.append(e); return e };
+// Line charts, drawn from the numbers of the page.
+// o: series [{cls, name, tone, width, data: [[day, value]]}], ticks, y (top line), step (px per 100), base (end of the area), rows (axis text line), height, smooth, points, from, to, mark
+function drawChart(box, o) {
+  const W = box.clientWidth, x0 = 58, x1 = W - o.end; box.textContent = "";
+  const first = o.ticks[0], last = o.ticks.at(-1);
+  const X = (d) => x0 + (d - first) / (last - first) * (x1 - x0), Y = (v) => o.y + (1000 - v) / 100 * o.step;
+  const svg = el("svg", { height: o.height, viewBox: `0 0 ${W} ${o.height}`, role: "img", "aria-label": o.series.map((s) => s.name + ": " + s.data.map((p) => p[1]).join(", ")).join(". ") }, box);
+  const defs = el("defs", {}, svg);
+  for (let v = 1000; v >= 500; v -= 100) { const y = Y(v); if (v > 500) el("line", { class: "grid", x1: 41, x2: x1, y1: y, y2: y }, svg); el("text", { x: 0, y: (v > 500 ? y : o.zero) + 3 }, svg, v.toLocaleString("en")) }
+  const every = Math.ceil(30 / ((x1 - x0) / (o.ticks.length - 1)));
+  o.ticks.forEach((d, i) => { if (i % every === 0) el("text", { x: X(d), y: o.rows + 4, "text-anchor": "middle" }, svg, d) });
+  o.series.forEach((s, n) => {
+    const p = s.data.map(([d, v]) => [X(d), Y(v)]);
+    let line = "M" + p[0];
+    for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]]; if (!o.smooth) { line += "L" + b; continue } const t = (b[0] - a[0]) * .42, t0 = i === 1 ? [t * .5, (b[1] - a[1]) * .42] : [t, 0], t1 = i === p.length - 1 ? [t * .3, (b[1] - a[1]) * .6] : [t, 0]; line += `C${a[0] + t0[0]} ${a[1] + t0[1]} ${b[0] - t1[0]} ${b[1] - t1[1]} ${b}` }
+    const g = el("linearGradient", { id: "area" + n, x1: 0, x2: 0, y1: 0, y2: 1 }, defs);
+    el("stop", { offset: 0, "stop-color": s.tone[0], "stop-opacity": s.tone[1] }, g); el("stop", { offset: 1, "stop-color": s.tone[0], "stop-opacity": s.tone[2] }, g);
+    const area = line + `L${p.at(-1)[0]} ${o.base}L${p[0][0]} ${o.base}Z`;
+    el("path", { d: area, fill: "#fff" }, svg); el("path", { d: area, fill: `url(#area${n})` }, svg);
+    el("path", { class: "ln " + s.cls, d: line, "stroke-width": s.width }, svg);
+    if (o.points) p.forEach((c, i) => { const dot = el("circle", { class: "pt " + s.cls, cx: c[0], cy: c[1], r: 4 }, svg); el("title", {}, dot, s.name + ": " + s.data[i][1]) });
+  });
+  if (o.mark) { const x = X(o.mark[0]), y = Y(o.mark[1]);
+    el("line", { x1: x, x2: x, y1: y, y2: o.base, stroke: "#d1d5de", "stroke-dasharray": "4 4" }, svg);
+    el("circle", { cx: x, cy: y, r: 14, fill: "#fff" }, svg); el("circle", { cx: x, cy: y, r: 6, fill: "#7444a4" }, svg);
+    const tip = el("g", { class: "tip" }, svg); el("path", { d: `M${x - 34} ${y - 53}h68a8 8 0 0 1 8 8v19a8 8 0 0 1-8 8h-28l-6 5-6-5h-28a8 8 0 0 1-8-8v-19a8 8 0 0 1 8-8Z`, fill: "#fff", stroke: "#e9ebf0" }, tip);
+    el("text", { x, y: y - 30, "text-anchor": "middle", class: "tip-text" }, tip, o.mark[2]) }
+}
+function chart(id, forPeriod) {
+  const box = $("#" + id), pick = $("#" + id + "-period"); if (!box) return;
+  const draw = () => drawChart(box, forPeriod(pick ? pick.value : "30"));
+  let width = 0; new ResizeObserver(() => { if (box.clientWidth !== width) { width = box.clientWidth; draw() } }).observe(box);
+  pick?.addEventListener("change", () => { draw(); const t = $("[data-week]"); if (t) { t.dataset.month ??= t.textContent; t.textContent = pick.value === "7" ? t.dataset.week : t.dataset.month } }); document.fonts.ready.then(draw);
+}
+// "View all": shows the whole list and says so.
+document.addEventListener("click", (e) => { const b = e.target.closest(".more"); if (!b) return; const open = b.getAttribute("aria-expanded") !== "true"; b.setAttribute("aria-expanded", open); const list = document.getElementById(b.getAttribute("aria-controls")); list.classList.toggle("open", open); list.querySelectorAll("[data-extra]").forEach((x) => { x.hidden = !open }) });
+// Row menus open beside their button.
+document.addEventListener("toggle", (e) => { const m = e.target; if (!m.matches?.(".pop") || e.newState !== "open") return; const b = document.querySelector(`[popovertarget="${m.id}"]`).getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight; m.style.left = Math.max(8, Math.min(innerWidth - w - 8, root.dir === "rtl" ? b.left : b.right - w)) + "px"; m.style.top = (b.bottom + h + 12 > innerHeight ? b.top - h - 4 : b.bottom + 4) + "px"; m.querySelector("a,button").focus() }, true);
+
+
+const MONEY = {
+  30: { data: [[1.17, 601], [3.300, 669], [5.200, 650], [8.200, 725], [11.500, 699], [14.400, 780], [17.700, 731], [21.450, 883], [26.850, 573], [30.830, 998]], ticks: Array.from({ length: 15 }, (_, i) => 2 + 2 * i), mark: [2.500, 680, "$680.00"] },
+  7: { data: [[1, 640], [2, 705], [3, 670], [4, 742], [5, 716], [6, 820], [7, 905]], ticks: [1, 2, 3, 4, 5, 6, 7], mark: [2, 705, "$705.00"] },
+};
+chart("chart", (p) => ({ series: [{ cls: "s3", name: lang === "ar" ? "الإيرادات" : "Revenue", width: 2, tone: ["#7444a4", .2, 0], data: MONEY[p].data }], ticks: MONEY[p].ticks, mark: MONEY[p].mark,
+  y: 20, step: 68.6, base: 352, zero: 363, rows: 367, height: 368, end: 8, smooth: true }));
+$(".heart").addEventListener("click", (e) => { const b = e.currentTarget; b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true") });
+
+</script>
+</body>
+</html>
