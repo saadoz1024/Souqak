@@ -1,8 +1,8 @@
 # Backend piece 4: create, edit, unpublish and archive a product
 
-- Status: working. The permission list and step 1, the vendor's list with its routes, are finished and tested. Steps 2 to 6 are open
+- Status: working on the products of a supplier. That part is written, but its tests and the type check HAVE NOT RUN. Do not join this branch before they pass
 - Owner session: backend builder for piece 4. Reports go to the Backend Vice Head
-- Branch: `backend/product-editing`. It contains `backend/base` at `c90d49fe`. The last commit with tested products is `12d71789`, plus a stricter test
+- Branch: `backend/product-editing`, contains `backend/base` at `2bc8e5e1`. The last tested and joined commit is `e74115b6`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -61,8 +61,26 @@ Piece 5 needs the first point.
 - A double click on Create: the caller sends `key`, a UUID, and the id is `p-<key>`. On `unique_violation` return the stored product if it is in this store and `product_view(saved) @> fields`, otherwise the outcome `used` (409). This also covers a key whose draft was deleted, because the identity trigger refuses it.
 - Decided: keep the rule that every write needs an active store. The stock and appearance writes have the same rule.
 
-### Before the listing review: products of a supplier
-The Vice Head wants a proposal first, then the building. A supplier needs its own rights, and its products must stay out of the public shop.
+### Now: products of a supplier, before the listing review
+The Backend Vice Head approved the plan on 23 December. A supplier's published product is for traders only.
+
+Written, not tested:
+- `2026-12-23-product-management.sql`: `souqak.stores.kind`; the trigger `keep_store_kind` (no change while a product is published); the view `souqak.open_shops(id)`, active and kind vendor, the only place with that condition; `public_catalog` on it; the older checkout's two functions rewritten to use it; `souqak.catalog_allowed(store_id, step)`, which picks `vendor.catalog.*` or `supplier.catalog.*` by the kind of the store; four new rights. A forgotten kind is `vendor`, and then a supplier's rights open nothing.
+- `2026-12-24-orders.sql`: only `hold_stock` and `checkout_quote` join `open_shops`. The locking statement in `place_order` stays, it only locks.
+- `2026-12-24-applications.sql`: `create_business` saves the kind and gives suppliers `inventory.read` and `inventory.adjust`.
+- `lib/membership.ts`, `lib/server/products.ts`, `tests/applications.mjs`, and the new `tests/supplier-products.mjs`, which has never run: expect mistakes in the test itself too.
+
+Next, in this order:
+1. Look whether `origin/backend/orders` has a newer `2026-12-24-orders.sql` (piece 5 changed `product_is_ordered` and its comment, not pushed on 23 December at 02:10). If so, merge it and keep the two places above.
+2. Run through the queue, as separate jobs: `tests/supplier-products.mjs`; the type check; `tests/product-management.mjs`, `permissions.mjs`, `applications.mjs`; `orders.mjs`, `checkout-review.mjs`, `stock-reservation.mjs`; `files.mjs`, `people-lists` suites, `sign-in.mjs`, `shopper-basket.mjs`, `inventory.mjs`; the unit tests. Before the merge with orders, products, permissions and checkout passed, and applications failed only in the line that is corrected now.
+3. Take the condition out at each place in a scratch copy and see the test fail. The script is `mutate3.mjs <0|1>` in `C:/Users/saado/AppData/Local/Temp/claude/d34aa1252cba0bbf/58470277-40e3-47f7-ad7f-a4f1e7259d41/scratchpad/copy`. Copy `lib`, `db`, `tests` there again first.
+4. Push and send the commit to the Backend Vice Head and to piece 7 (`mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6`). Piece 7 waits for it. It builds the picture rule in `2026-12-23-shared-files.sql` and its test in `tests/files.mjs`. Never edit that file here.
+
+To say in that report:
+- Join it only together with piece 7's change. With this alone a supplier can publish and the pictures are public.
+- The checksums of three migrations change.
+- Later pieces read `souqak.stores` directly for shoppers and must join `open_shops`: product options `sale_line`, messages `product_subject` and `store_subject`, store settings `store_of_handle`, `live_page` and its function `public_stores`. Found by reading.
+- Traders see no picture of a supplier's product. No piece owns that rule yet, and it should follow piece 6.
 
 ### Step 3: the routes, mostly done
 Both route files use `app()` and `who.member`, and the handler uses `lib/server/route.ts`. The global switch is gone. A lost COMMIT answers `unconfirmed`. Open:
@@ -127,7 +145,7 @@ None. Nobody has approved a grant, a database change on test, or a release.
 ## Limits
 - PGlite only on this PC, which serves the demo. No browser. At most two test files at a time. Keep 4 GB of memory free. Heavy commands go through the shared queue script.
 - Do not edit `package.json`, the lock file, `lib/server/db.ts`, `lib/server/request.ts` or `db/pilot/migrations.json`.
-- No pull request, merge to `backend/base` or main, or release. No subagents, workflows or threads.
+- No pull request, merge to `backend/base` or main, or release. At most two helpers at once, only Sonnet. No workflows or new threads.
 
 ## Not tested or not certain
 - Done meanwhile: broken versions of the permission rules. The tests noticed all 36.
