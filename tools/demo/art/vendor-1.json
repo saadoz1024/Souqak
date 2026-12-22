@@ -10,6 +10,12 @@
     "v001-google": {"frame": "V001", "rect": [1165, 423, 19, 19]},
     "v001-apple": {"frame": "V001", "rect": [1156, 486, 20, 21]},
     "v009-sent": {"frame": "V009", "rect": [662, 386, 116, 180]},
+    "v005-tv": {"frame": "V005", "rect": [962, 308, 28, 28]},
+    "v005-dress": {"frame": "V005", "rect": [962, 395, 28, 28]},
+    "v005-home": {"frame": "V005", "rect": [962, 483, 28, 28]},
+    "v005-ball": {"frame": "V005", "rect": [962, 571, 28, 28]},
+    "v005-brush": {"frame": "V005", "rect": [962, 659, 28, 28]},
+    "v005-food": {"frame": "V005", "rect": [962, 747, 28, 28]},
     "v019-card": {"frame": "V019", "rect": [903, 586, 32, 26]},
     "v018-cash": {"frame": "V018", "rect": [1092, 282, 28, 28]},
     "v018-clock": {"frame": "V018", "rect": [719, 282, 28, 28]},
@@ -87,7 +93,8 @@
     ],
     "V005": [
       {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
-      {"on": "html[lang=\"ar\"] .language > .flag", "art": "v002-flag"}
+      {"on": "html[lang=\"ar\"] .language > .flag", "art": "v002-flag"},
+      {"on": ".choice-icon > svg", "art": ["v005-tv", "v005-dress", "v005-home", "v005-ball", "v005-brush", "v005-food", "v005-food", null], "fit": "contain"}
     ],
     "V006": [
       {"on": ".step-header > .art.brand", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
@@ -113,21 +120,23 @@
     ],
     "V011": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "V012": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
       {"on": ".item > .ph.thumb", "art": "p002", "fit": "43.5px auto", "color": "#f1f3f7", "alt": {"ar": "سماعة رأس", "en": "Headphones"}},
       {"on": ".pay-card > .ph.brand", "art": "v019-card", "fit": "26px auto", "color": "#f1f3f7"}
     ],
     "V013": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".figures .mark", "art": [null, "v013-mark-box", "v013-mark-tick", null]}
     ],
     "V014": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".figures .mark", "art": [null, "v013-mark-box", "v013-mark-tick", null]}
     ],
     "V015": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
@@ -135,7 +144,7 @@
     ],
     "V016": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".who > .ph", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": ".who > .ph", "art": ["p014", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "V017": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
@@ -171,7 +180,8 @@
       {"on": ".action-icon", "art": ["v018-withdraw", "v018-bank", "v018-statement"], "color": "#f2f0f7", "fit": "auto 22px"},
       {"on": ".white-button > svg", "art": "v018-down", "fit": "19px auto"},
       {"on": ".bank-icon", "art": "v019-card", "fit": "26px auto", "color": "#f1f3f7"},
-      {"on": ".panel-balance > svg", "art": "p073@V019"}
+      {"on": "html[lang=\"ar\"] .panel-balance", "art": "v019-banner-ar", "fit": "auto 100%", "at": "end center", "keep": true, "hide": ":scope > svg"},
+      {"on": "html[lang=\"en\"] .panel-balance", "art": "v019-banner-en", "fit": "auto 100%", "at": "end center", "keep": true, "hide": ":scope > svg"}
     ],
     "V020": [
       {"on": ".language > svg:first-child", "art": "flag"},
@@ -233,8 +243,17 @@
     ],
     "V030": [
       {"on": ".vf-avatar", "art": "v026-avatar"},
-      {"on": ".card > .cover", "art": ["p003@V030", "p059@V030", "p051@V030", "p048@V030", "p003@V030", "p059@V030", "p003@V030", "p048@V030", "p051@V030"], "fit": "cover", "keep": true},
-      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge", "fit": "46px auto"},
+      {"on": "[data-demo-supplier=\"0\"] > .cover,[data-demo-supplier=\"4\"] > .cover,[data-demo-supplier=\"6\"] > .cover", "art": "p003@V030", "fit": "cover", "keep": true},
+      {"on": "[data-demo-supplier=\"1\"] > .cover,[data-demo-supplier=\"5\"] > .cover", "art": "p059@V030", "fit": "cover", "keep": true},
+      {"on": "[data-demo-supplier=\"2\"] > .cover,[data-demo-supplier=\"8\"] > .cover", "art": "p051@V030", "fit": "cover", "keep": true},
+      {"on": "[data-demo-supplier=\"3\"] > .cover,[data-demo-supplier=\"7\"] > .cover", "art": "p048@V030", "fit": "cover", "keep": true},
+      {"on": "[data-demo-supplier=\"1\"] .flag", "art": "flag-eg"},
+      {"on": "[data-demo-supplier=\"2\"] .flag", "art": "flag-jo"},
+      {"on": "[data-demo-supplier=\"3\"] .flag,[data-demo-supplier=\"4\"] .flag", "art": "flag-ae"},
+      {"on": "[data-demo-supplier=\"5\"] .flag", "art": "flag-om"},
+      {"on": "[data-demo-supplier=\"6\"] .flag", "art": "flag-kw"},
+      {"on": "[data-demo-supplier]:not([data-demo-supplier=\"0\"]) .logo", "art": "shop-badge", "fit": "46px auto", "keep": true},
+      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge", "fit": "46px auto", "keep": true},
       {"on": ".place > .flag", "art": "v030-flag"}
     ],
     "V031": [
@@ -244,8 +263,22 @@
       {"on": ".good-pic.wide", "art": "p008", "fit": "auto 129px", "keep": true},
       {"on": ".good:nth-child(3n) > .good-pic", "art": "p009", "fit": "auto 140px", "at": "center calc(50% + 5px)", "keep": true},
       {"on": ".good:nth-child(3n + 1) > .good-pic", "art": "p007", "fit": "auto 144px", "at": "center calc(50% + 10px)", "keep": true},
-      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge", "fit": "46px auto"},
+      {"on": "[data-demo-supplier=\"1\"] .flag", "art": "flag-eg"},
+      {"on": "[data-demo-supplier=\"2\"] .flag", "art": "flag-jo"},
+      {"on": "[data-demo-supplier=\"3\"] .flag,[data-demo-supplier=\"4\"] .flag", "art": "flag-ae"},
+      {"on": "[data-demo-supplier=\"5\"] .flag", "art": "flag-om"},
+      {"on": "[data-demo-supplier=\"6\"] .flag", "art": "flag-kw"},
+      {"on": "[data-demo-supplier]:not([data-demo-supplier=\"0\"]) .logo", "art": "shop-badge", "fit": "46px auto", "keep": true},
+      {"on": ".cover > .logo,.hero-t > .logo", "art": "v031-badge", "fit": "46px auto", "keep": true},
       {"on": ".place > .flag", "art": "v030-flag"}
+    ],
+    "V032": [
+      {"on": "[data-demo-supplier=\"1\"] .flag", "art": "flag-eg"},
+      {"on": "[data-demo-supplier=\"2\"] .flag", "art": "flag-jo"},
+      {"on": "[data-demo-supplier=\"3\"] .flag,[data-demo-supplier=\"4\"] .flag", "art": "flag-ae"},
+      {"on": "[data-demo-supplier=\"5\"] .flag", "art": "flag-om"},
+      {"on": "[data-demo-supplier=\"6\"] .flag", "art": "flag-kw"},
+      {"on": "[data-demo-supplier]:not([data-demo-supplier=\"0\"]) .logo", "art": "shop-badge", "fit": "46px auto", "keep": true}
     ]
   }
 }
