@@ -332,6 +332,10 @@
   inline-size: 141px;
 }
 
+:lang(en) .deals .l-choice {
+  inline-size: 158px;
+}
+
 .deals .k-table th { block-size: 52px; padding-block-start: 8px; }
 .deals .k-table td { background: white; }
 .deals th:nth-child(2) { inline-size: 153px; }
@@ -725,10 +729,6 @@
     display: none;
   }
 
-  .marker {
-    left: 34%;
-  }
-
   .w-dialog {
     position: static;
     inline-size: auto;
@@ -777,6 +777,27 @@
   }
 }
 
+@media (max-width: 359px) {
+  .w-card {
+    gap: 10px;
+    padding-inline-end: 10px;
+  }
+
+  .w-card .k-art {
+    inline-size: 48px;
+    block-size: 48px;
+  }
+
+  .w-card p > span {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .w-dots {
+    letter-spacing: 0;
+  }
+}
+
 @media (forced-colors: active) {
   .score-icon,
   .w-art,
@@ -794,6 +815,11 @@
 
   .score-mark {
     display: none;
+  }
+
+  .riyal.riyal.riyal,
+  .arrow.arrow {
+    color: CanvasText;
   }
 
   .curve {

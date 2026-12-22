@@ -31,3 +31,23 @@ main .thread {
     flex: none;
   }
 }
+
+@media (max-width: 359px) {
+  .tabs {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  main .tab {
+    gap: 3px;
+  }
+
+  main .talk-a .btn.main {
+    padding-inline: 11px;
+  }
+}
+
+@media (forced-colors: active) {
+  main .tab {
+    padding-block-end: 8px;
+  }
+}

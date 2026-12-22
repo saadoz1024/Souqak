@@ -37,3 +37,26 @@ main .rowhead .all {
     text-align: start;
   }
 }
+
+/* The line between two facts belongs to the second one, so it never hangs at the end of a row. */
+.facts {
+  clip-path: inset(-4px 0);
+}
+
+.facts li:not(:last-child)::after {
+  content: none;
+}
+
+.facts li + li::before {
+  content: "";
+  position: absolute;
+  inset-block: 3px;
+  inset-inline-start: -13px;
+  border-inline-start: 1px solid #d1d5de;
+}
+
+@media (forced-colors: active) {
+  main .rowhead .all {
+    padding-inline: 8px;
+  }
+}
