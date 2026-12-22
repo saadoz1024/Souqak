@@ -6,7 +6,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-vWQVEB6aAhyFcodbqkLh3plvqfJZD0OJlz0g//b3/G0='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-L/pKA4uZjwSm4qxmy6lo7hSszDRIPL8a7yybmAr8f+k='; script-src 'sha256-MCh6aRRghT9UHk8l8XTjzAIzNdIxYNkpBzpr73Jnt2Q='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light">
 <title>سوقك | الرئيسية</title>
 <style>
@@ -688,6 +688,7 @@ body > svg.sprite { position: absolute; }
 .fade { mask-image: linear-gradient(to right, #0000, #000 134px); }
 [dir="ltr"] .fade { mask-image: linear-gradient(to left, #0000, #000 134px); }
 .rest .fade:hover, .rest .fade:focus-within { mask-image: none; }
+@media (hover: none) { .rest .fade { mask-image: none; } }
 
 .deals { margin: 80px 4px 0; padding: 80px 40px; border-radius: 16px; background: #f9fafc; min-height: 732px; }
 .deals .row-head { min-height: 48px; }
