@@ -112,7 +112,11 @@
       {"on": ".pay.free > .ph.art", "art": "p045@V053#0"}
     ],
     "V054": [
+      {"on": "span.who > span.pic[data-picture=watch]", "art": "p035", "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
+      {"on": "span.who > span.pic[data-picture=none]", "art": null},
       {"on": "span.who > span.pic", "art": ["p002@V054#0", "p002@V054#1", "p002@V054#2", "p002@V054#3", "p002@V054#4", "p002@V054#5", "p002@V054#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": ".p-pic > span[data-picture=watch]", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
+      {"on": ".p-pic > span[data-picture=none]", "art": null},
       {"on": ".p-pic > span", "art": "p037@V054", "alt": {"ar": "حذاء رياضي", "en": "Sports shoe"}}
     ],
     "V055": [
@@ -120,6 +124,8 @@
       {"on": ".product > .thumb", "art": ["p002@V055#0", "p002@V055#1", "p002@V055#2", "p002@V055#3", "p002@V055#4", "p002@V055#5", "p002@V055#6"], "fit": "20px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
     ],
     "V056": [
+      {"on": "span.who > span.pic[data-picture=watch]", "art": "p035", "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
+      {"on": "span.who > span.pic[data-picture=none]", "art": null},
       {"on": "span.who > span.pic", "art": ["p002@V056#0", "p002@V056#1", "p002@V056#2", "p002@V056#3", "p002@V056#4", "p002@V056#5", "p002@V056#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
     ],
     "V057": [
