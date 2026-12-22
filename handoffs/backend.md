@@ -145,6 +145,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## Next steps, in order
 
+0. **In progress 02:05:** `264b67ac` in the backend-base worktree joins `e74115b6` of piece 4 alone (type fix of piece 7 had not arrived). Scan clean, migrations read, `check.sh` running, logs in `D:/Souqak-Setup/backend/join-logs`. Not pushed. Push only when all eight parts pass, then tell piece 4 and piece 5. The change of the files migration up to `b76f2c37` is read, no objection; piece 7 is changing that file again (F3, F7 to F11), so read what is new.
 1. Join with one check: `e74115b6` of piece 4 (`product_is_ordered`) and the small commit of piece 7 that follows `b76f2c37`. **Not `b76f2c37` itself: its type check fails with 3 errors.** Piece 7 sends the number. If it is not there, join piece 4 alone. Read the change of the files migration first, I have not read it. Pin the migrations, full check, scan, push. Report to the Head when the file fault is corrected.
 2. Then what 2 reports, F3 and F7 to F11 of piece 7 (written, not run, the same migration), and the wholesale solution of piece 4. Start nobody else.
 3. The next place after the release follows the order above.
