@@ -150,15 +150,38 @@
   const quantity = () => Number($(".stepper span")?.textContent) || 1;
 
   /* ---------- Cards ---------- */
+  /* Drawn cards word the same product differently. They say what the product page and basket say. */
+  const agree = (card, heading) => {
+    const id = card.dataset.product;
+    if (!ITEMS[id] || id === "macbook") return;
+    const product = make(id);
+    heading.textContent = pick(product.name);
+    const was = card.querySelector(".prices s, .was");
+    if (was) {
+      was.hidden = !product.was;
+      const amount = was.querySelector("bdi");
+      if (was.matches(".was")) amount.textContent = product.was ? priceText(product, product.was) : "";
+      else if (product.was) was.replaceChildren(amount, ` ${product.was.toFixed(2)}`);
+    }
+    const sale = card.querySelector(".sale");
+    if (sale) {
+      sale.hidden = !product.off;
+      sale.style.display = product.off ? "" : "none";
+      setTextIn(sale, "span", t(`خصم ${product.off}%`, `${product.off}% off`));
+    }
+  };
+  const setTextIn = (root, selector, text) => { const element = root.querySelector(selector); if (element) element.textContent = text; };
   /* The product name of a card becomes a link; the picture box is left exactly as it is. */
   const linkCards = (root = document) => {
     const wished = new Set(demo.read().wish || []);
     for (const card of all(".card", root)) {
       const heading = card.querySelector("h3");
+      card.dataset.product = identify(card);
       const heart = card.querySelector(".like, .fav");
       if (heart && wished.has(identify(card))) showHeart(heart, true);
       if (heart) { heart.disabled = false; heart.removeAttribute("aria-describedby"); }
       if (!heading || heading.querySelector("a.demo-product")) continue;
+      agree(card, heading);
       const link = document.createElement("a");
       link.className = "demo-product";
       link.href = demo.address("W022");
@@ -367,6 +390,9 @@
   ];
   const productPage = () => {
     const product = current();
+    /* Says which product the drawn page shows, so that a picture can be chosen for it. */
+    const around = $(".summary")?.parentElement;
+    if (around) around.dataset.product = product.id;
     const share = $("#share-url");
     if (share) share.value = `https://souqak.example/${product.id === "macbook" ? "macbook-2343" : "sample-product"}`;
     /* The MacBook stays as it is drawn. */
@@ -755,6 +781,8 @@
   const basketPage = () => {
     const list = basketLines();
     const seller = $("#basket .seller");
+    /* A basket the person emptied, for example by paying, does not show the drawn sample items again. */
+    if (!list.length && Array.isArray(demo.read().basket)) return location.replace(demo.address("W037"));
     if (!list.length || !seller) return;
     const row = seller.querySelector(".product");
     const holder = seller.parentElement;
@@ -766,8 +794,7 @@
       title.replaceChildren(title.children[0], title.children[1], document.createTextNode(pick(STORES[store])));
       section.querySelector("ul").replaceChildren(...members.map((line) => {
         const item = row.cloneNode(true);
-        const kind = /laptop/i.test(line.words) ? " laptop" : /watch/i.test(line.words) ? " watch" : "";
-        item.querySelector(".photo").className = `photo${kind}`;
+        item.dataset.product = line.id;
         item.querySelector("h3").textContent = pick(line.name);
         item.querySelector(".options")?.remove();
         item.querySelector(".prices strong").textContent = unit(line, line.price);
@@ -793,6 +820,7 @@
     all(".stores > section").slice(1).forEach((section) => section.remove());
     all(".action-note", holder.parentElement).forEach((note) => note.remove());
     const fill = (item, line) => {
+      item.dataset.product = line.id;
       item.querySelector("h3").textContent = pick(line.name);
       item.querySelector(".options")?.remove();
       item.querySelector(".prices strong").textContent = unit(line, line.price);
@@ -961,7 +989,7 @@
       { from: "W001", on: ".tile.watch .cta", run: () => topic("Watches"), to: "W031" },
       { from: "W001", on: ".tile.charger .cta", run: () => topic("Chargers"), to: "W031" },
       { from: "W001", on: ".perfume-banner .cta", run: () => topic("Perfumes"), to: "W031" },
-      { from: "W001", on: ".stores .round, .deals .round, .month .round, .more .round:not(.fav)", run: (arrow) => { turn(arrow); return false; } },
+      { from: "W001", on: ".stores .round:not(.fav), .deals .round:not(.fav), .month .round:not(.fav), .more .round:not(.fav)", run: (arrow) => { turn(arrow); return false; } },
       { from: "W001", on: ".card .add", run: (control) => { addCard(control); return false; } },
       { from: "W001", on: ".card .fav", run: (control) => { favourite(control); return false; } },
       { from: ["W001", "W031", "W033", "W034", ...PRODUCT.filter((frame) => frame !== "W027")], setup: [uncover], on: ".card a.demo-product, .card .card-art .art, .card .shot .ph", run: (element) => openProduct(element.closest(".card")), to: "W022" },
