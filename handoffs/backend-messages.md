@@ -1,96 +1,88 @@
 # Backend piece 8: messages (send, save, read state)
 
-Branch `backend/messages`. Status 23 December 2026: reading and design finished, **no code written yet**. Reports go to the Backend Vice Head.
+- Status: built and tested on embedded PostgreSQL. Not released. Paused by the Head on 23 December until a place is free
+- Branch: `backend/messages`, with `backend/base` at `7557ae04` merged in
+- Reports go to the Backend Vice Head. Rules: `D:/Souqak-Setup/backend/BRIEF.md`
 
-## The job
-`lib/server/messages.ts`, its routes under `app/api/messages`, one migration `db/migrations/2026-12-24-messages.sql`, tests. It must do:
-- a conversation belongs to a subject (product question, order, quote, manufacturing request, support case) and to the two sides that may read it;
-- members of a business see it with the right permission; a person who loses access stops seeing it at once;
-- send once even after a double click; unread counts per person; mark as read;
-- older messages page by page; a short preview for the list; new messages by simple polling, no new service;
-- attachments by file id: keep the id, take the check as a parameter (piece 7 builds files).
+## What works
+- A conversation belongs to one subject and exactly two sides: one asks (a person or a business), the other answers (always a business).
+- Starting creates the conversation and its first message together. The same key sends once; the same key with other words is a `conflict`.
+- Unread numbers, read marks and favourites belong to each person. Reading never goes back.
+- Older messages by 50, conversations by 30. New messages by asking for everything after the last number.
+- Search in the list (name, title, last message) and in one chat, also with Arabic marks and letter forms.
+- "Online" for 45 seconds after the last request, "typing" for 6 seconds.
+- Whoever loses the membership or the permission is refused at the next request. A closed business can read but not send.
 
-## Next steps
-1. `git fetch origin && git merge origin/backend/base`. Look for `2026-12-23-permissions.sql` (piece 4, draft on `backend/permission-list`). If it is not there yet, create a stand-in in the test setup only.
-2. Write the migration, then `tests/messages.mjs`. Then the server file, the routes and `tests/messages.test.ts`.
-3. Run the checks through the shared queue, each command under 100 seconds. Split slow checks into independent parts and run them side by side, but run all of them.
-4. Break one check on purpose, see the test fail, put it back.
-5. Scan for secrets, commit, push. First report when tables and the main path work, last report when complete.
+## Files
+`db/migrations/2026-12-24-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
 
-Work alone: the brief forbids subagents and workflows. `npm ci` is done in this worktree.
+## Addresses
+Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. Closed (404) until `app()` in `lib/server/request.ts` answers.
 
-## What the screens need
-| Screen | What a person sees | Subject |
-|---|---|---|
-| V036, S008, I006 | The chat: search, tabs All / Unread / Favourites with counts, unread badge, last message, "You have 4 unread messages", name, "Online now", "Typing ...", time, search in this chat, attach file / picture / link / other, send | any |
-| W033, W035 | Chat with the manager, chat with the store | `store` |
-| W046, W047, W048 | Contact the manager, chat with store | `order` |
-| V013, V014 | Message customer. A store writes first only about an order | `order` |
-| V031, V032, S015 | Message supplier, message the factory | `directory`, `quote`, `manufacturing` |
-| F003 | Message trader | `manufacturing` |
-| V034, I001, I005 | Message investor, message the store or its owner | `investment` |
-| W051 and page footers | Help and support | `support` |
+| Address | Does |
+|---|---|
+| `GET /api/messages` | List. `show` = `all`, `unread` or `favorite`, `find`, `before` = the `next` of the last page. Has the numbers for the tabs |
+| `GET /api/messages?kind=product&id=cup` | For a button that opens a chat: the other side, the title, the conversation if there is one, `canSend` |
+| `POST /api/messages` | First message: `{ subject: { kind, id }, key, text, files }` |
+| `GET /api/messages/<id>` | Newest page, or `before`, `after`, `find`. Also `canSend`, `online`, `typing` |
+| `POST /api/messages/<id>` | `{ key, text, files }` |
+| `PATCH /api/messages/<id>` | `{ read: 12 }`, `{ favorite: true }`, `{ typing: true }` |
+| `GET /api/messages/unread` | The number in the side menu |
 
-A product question is in the job, but I found no button for it in the gallery.
+- `key` is a UUID that the page makes for each message and keeps when it tries again.
+- 201 sent, 200 already sent, 400 with a code for each field, 403 `denied`, 404 `missing`, 409 `closed` or `conflict`, 503 `unavailable` or `uncertain`. After `uncertain` the page looks first; sending the same key again is safe.
+- Polling: my suggestion is every 4 seconds in an open chat and every 20 to 30 in the side menu. The menu must ask more often than every 45 seconds, otherwise "online" goes out.
 
-## Design
-**Permissions**, in the migration and in `lib/membership.ts`: `business.message.read`, `business.message.send` (business), `shopper.message.read`, `shopper.message.send` (shopper).
-
-**Who is asking.** The person is `souqak.request_user()`, the business is the setting `souqak.merchant_id`. No business means the person writes for themselves. No callable function takes a person or a business.
-
-**Sides.** One side asks (a person or a business), the other answers (always a business). Souqak's support team is a business too: a row in `souqak.stores` with its staff as members. A boolean `by_asker` marks the side.
-
-**Subjects.** One SQL function per kind: `messaging.<kind>_subject(ref text, person text, business text) RETURNS messaging.subject`, a composite of `asker_person, asker_business, answerer, contact, title_ar, title_en`. A small dispatcher finds it by name. No function or no row means "missing". So another piece adds one function and replaces nothing. The check is live at every send.
-- `contact` is `open` (start and continue), `reply` (only an existing conversation continues) or `closed`.
-- `product`: the slug, because shoppers never see product ids. Published is open, unpublished is reply, inactive store is closed.
-- `store`: the store id, for shoppers. Open while the store has a published product.
-- `directory`: the public id in `directory.profiles`, for businesses. Open only while active and listed, so withdrawn consent stops contact.
-
-**Tables** in a new schema `messaging`, row security on, no table grants, functions only:
-- `conversations`: subject kind and id, titles as they were at the start, the sides, `last_number`, `activity` (from a sequence, orders the list and marks its pages). Unique per subject and sides with `NULLS NOT DISTINCT`.
-- `messages`: key `(conversation_id, number)`, side, sender, request key, body up to 4000 characters, time. Unique `(conversation_id, sender, request_key)`.
-- `attachments`: position 1 to 10, a file id or a link, exactly one. Index on the file id.
-- `readers`: per conversation, side and person: `read_number`, `favorite`, `typing_at`.
-- `presence`: person, business or null, `seen_at`.
-
-**Numbers have no gap.** 1, 2, 3 are given while the conversation row is locked. A page that polls "after 57" can therefore never miss a message. A plain sequence could, because a lower number may commit later.
-
-**Functions** for `sq_member` and `sq_shopper`, each answering one jsonb with `outcome`: `start_conversation`, `send_message`, `list_conversations`, `read_conversation`, `mark_conversation` (read up to a number, favourite, typing), `count_unread`. Rules:
-- A send locks the membership row, so a removal and a send have a definite order. The store must be active.
-- Inside the lock, first look for the same key: same words return the saved message, other words are a `conflict`. Then check `closed`, then save.
-- Start creates the conversation and its first message together, and only when contact is `open`. It checks itself that the person asking is on one of the sides.
-- Unread counts only the other side's messages after `read_number`. A mark never goes back.
-- "Not yours" and "does not exist" give the same answer, `missing`.
-- Online: used the messages in the last 45 seconds, written at most every 15. Typing: 6 seconds.
-
-**Server.** `createMessages(resolve, origin, mayAttach?)` in the pattern of `products.ts`. The actor has `merchantId: string | null`.
-- The page names the business it shows in `?business=`. The handler refuses when the session works for another one, so a switch in another tab cannot send from the wrong side.
-- `GET /api/messages` lists, `POST` starts. `/api/messages/<uuid>`: `GET` reads (`before`, `after` or `find`), `POST` does `send`, `read`, `favorite`, `typing`. `/api/messages/unread` is the badge.
-- Field names follow `lib/conversations-contract.ts`: `subject`, `counterparty`, `favorite`, `direction`. A message has one text, as written. Titles and names have Arabic and English.
-- Without `mayAttach` a file is refused. Links are http or https without a user name.
-- The other side's account id, store id and contact details never leave the server.
-
-## Checked in the embedded database
-PGlite 0.3.14 is PostgreSQL 17.5. `UNIQUE NULLS NOT DISTINCT` works with `ON CONFLICT ... DO UPDATE ... WHERE`. This expression folds Arabic marks and letter shapes, like the catalogue search:
+## How another piece adds its subject
+One function in its own migration that runs after mine. Nothing here changes. The contract is at the top of my migration, and `messaging.sample_subject` in `tests/messages.mjs` is a working example.
 ```sql
-btrim(regexp_replace(translate(regexp_replace(lower(normalize(value, NFKD)),
-  '[\u0300-\u036f\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]', '', 'g'), 'ٱىة', 'ايه'), '\s+', ' ', 'g'))
+CREATE FUNCTION messaging.order_subject(ref text, person text, business text) RETURNS messaging.subject ...;
+REVOKE ALL ON FUNCTION messaging.order_subject(text, text, text) FROM PUBLIC;
 ```
+It is called with the side that wants to talk, and at every message with the side that asked. So it must answer for the customer and for the store. My test fails when the `REVOKE` is forgotten.
 
-## Tests to write
-Good path for person to business and business to business; another shopper and another store refused; a member without the permission refused by the server and by the database; access removed between two polls; the same key twice, and with other words; unread per person and per side; marks never go back; paging before and after; closed and reply-only subjects; a failed step leaves no empty conversation; files refused without a check; no direct table access. PGlite has one connection, so two clicks at the same instant need a `-native` file that only GitHub's machine can run.
+Ready: `product` (by slug), `store` (by store id), `directory` (by public id, for businesses).
 
-## To join later
+## To join
 | Piece | What |
 |---|---|
-| 5, 6, 12, 14, 18 | One subject function each: `order`, `quote`, `manufacturing`, `support`, `investment` |
-| 7 files | `mayAttach` on the server. `messaging.file_shared_by(file)` tells piece 7 who shared a file with the person asking. Open it only if the file's owner is among them |
-| 9, 19 | Display names in `messaging.name_of`. Today: directory name, else the store label, and none for a person |
+| 5 orders, 6 quotes, 12 manufacturing, 18 investment | `order`, `quote`, `manufacturing`, `investment` subjects |
+| 7 files | See the next step. A page that opens a message file must name the same business as for messages |
+| 9 profile, 19 store settings | Replace `messaging.name_of(person, business)`. Today: name in the directory, else the label on a published product, and no name for a person. Until then the store sees only "customer" |
 | 13 notifications | A trigger on `messaging.messages` |
-| 17 customers | A blocked customer makes `product` and `store` subjects `closed` |
-| Launcher | The session resolver and `globalThis.souqakMessages`. Routes answer 404 until then |
+| 17 customers | A blocked customer: `contact` = `closed` in `product_subject` and `store_subject` |
+| 19 store link | `store_subject` takes the store id. If pages know only the link, look it up there |
 
-## Known limits
-- Chat with the driver (W046 to W048) is not covered: a driver has no account.
-- No limit on how many messages a person sends per minute.
-- A new member of a business starts with all old messages unread, because memberships have no start date.
+## Next step
+1. When `2026-12-23-shared-files.sql` is in `backend/base`: merge. In my migration, turn the `DO` block around `UPDATE souqak.file_purposes` into the plain `UPDATE`. In `tests/messages.mjs`, remove `skipFiles`. Run the tests again.
+2. Write `tests/messages-native.mjs` for GitHub, in the way of `tests/app-database-native.mjs`: the same key on two connections at once, 20 messages at once without a gap in the numbers, two starts at once, and a removal against a send.
+3. Give the Vice Head the SHA-256 of the migration for `db/pilot/migrations.json`.
+
+## Decisions
+- Support cases and disputes stay in piece 14, by order of the Vice Head. There is no `support` subject here.
+- A shopper may write first to a product or a store, a business to a listed supplier or factory. A store writes first to a person only about a record they share, such as an order.
+- A draft, an unknown record and somebody else's conversation all give the same answer, `missing`.
+- An unpublished product keeps its conversations but starts none. A supplier that takes back its listing closes them.
+- Messages are never changed or deleted, so they are the history.
+- "Attach a link" puts the link in the text. Files are the only attachments.
+- A file waits for the virus scan: the message shows its name and state as piece 7 gives them, never the content.
+
+## Checked
+| Check | Result |
+|---|---|
+| `tests/messages.mjs`, this branch | 16 of 17, counting the parent. The files case is skipped until piece 7 is in |
+| The same with piece 7's draft | 17 of 17 |
+| `tests/messages.test.ts` | 8 of 8 |
+| `tests/permissions.mjs` and `tests/membership.test.ts` | 25 of 25 |
+| `tests/product-management.mjs` and `tests/app-database.mjs` | 19 of 19 |
+| Type check, and three checks broken on purpose | Waiting in the shared queue |
+
+## Not tested, and risks
+- Two clicks at the very same moment. The embedded database has one connection, so this needs step 2 on GitHub. The row lock and a unique key are there for it.
+- The other embedded suites, the build and a page in a browser were not run for this commit.
+- Piece 7's file is still being written. I tested against its unsaved draft of 23 December, about 01:25.
+- Nothing limits how many messages a person sends in a minute.
+- A new member of a business starts with every old message unread, because memberships have no start date.
+- Chat with a driver (W046 to W048) is not possible: a driver has no account.
+- No screen in the gallery has a button for a product question, only for the store.
+- `readJson` in `lib/server/messages.ts` is a copy of the one in `products.ts`, which does not export it.

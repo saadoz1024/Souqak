@@ -17,11 +17,15 @@ export const privateActions: ReadonlySet<string> = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "business.message.read",
+  "business.message.send",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
 export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.basket.own",
+  "shopper.message.read",
+  "shopper.message.send",
 ]);
 
 function validId(id: unknown): boolean {
