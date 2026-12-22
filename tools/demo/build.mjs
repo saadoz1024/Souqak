@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chrome } from "./chrome.mjs";
+import { chrome, chromeFiles } from "./chrome.mjs";
 import { withoutTags } from "./notes.mjs";
 import { words } from "./words.mjs";
 
@@ -180,6 +180,7 @@ writeFileSync(
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
+for (const [name, text] of Object.entries(chromeFiles(gallery))) writeFileSync(join(out, "_flow", name), text);
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
 /* The start pages list every screen, by area, from the manifest. */
 const escape = (text) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
