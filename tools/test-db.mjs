@@ -4,7 +4,7 @@
 //
 // Test files are found by rule, so a new one needs no line added here:
 //   embedded  tests/*.mjs that uses PGlite, the in-process PostgreSQL
-//   native    tests/*-native.mjs, or tests/*.mjs that runs initdb itself
+//   native    tests/*-native.mjs, or tests/*.mjs that runs initdb itself or asks for a folder with pg
 //             (both need PostgreSQL 17 and SOUQAK_PG_BIN)
 // Any other tests/*.mjs file fails the run until it is listed in leftOut with a reason.
 // *.test.mjs files are unit tests and run with the unit tests.
@@ -36,11 +36,6 @@ const leftOut = {
   // Native suites that cannot run on the job's Linux PostgreSQL container as written.
   "catalog-integration.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
   "catalog-upgrade.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "dashboard-repository.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "dashboard-service.mjs": "outside Windows, looks for PostgreSQL only at the macOS arm64 embedded path",
-  "directories.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "directory-legacy.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
-  "directory-reconsent.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
   "document-metadata.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
   "document-repository.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
   "document-service.mjs": "looks for PostgreSQL only at the macOS arm64 embedded path",
@@ -77,7 +72,7 @@ function discover() {
     const source = readFileSync(join("tests", name), "utf8");
     if (name.endsWith("-native.mjs")) found.native.push(`tests/${name}`);
     else if (/@electric-sql\/pglite/.test(source)) found.embedded.push(`tests/${name}`);
-    else if (/\binitdb\b/.test(source)) found.native.push(`tests/${name}`);
+    else if (/\binitdb\b|_PG_DEPS\b/.test(source)) found.native.push(`tests/${name}`);
     else fail(`tests/${name} belongs to no database part. Make it use PGlite or PostgreSQL, `
       + "or list it in leftOut in tools/test-db.mjs with the reason.");
   }
@@ -198,7 +193,9 @@ async function main(args) {
         fail(`SOUQAK_PG_BIN is not a folder: ${bin}`);
         continue;
       }
-      for (const variable of binNames) process.env[variable] = resolve(bin);
+      // The PostgreSQL image sets PGDATA and others, which psql and pg would take over.
+      for (const variable of Object.keys(process.env)) if (/^PG/i.test(variable)) delete process.env[variable];
+      for (const variable of ["SOUQAK_PG_BIN", ...binNames]) process.env[variable] = resolve(bin);
       for (const variable of depsNames) process.env[variable] = resolve(root);
     }
     await runFiles(files);
