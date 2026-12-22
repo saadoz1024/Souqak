@@ -47,3 +47,31 @@
 @media (max-width: 760px) {
   .button.end-button, [dir="ltr"] .button.end-button { width: 100%; }
 }
+
+/* V004 confirmation code */
+.under-card { position: relative; width: 100%; min-width: 0; max-width: 472px; }
+.under-card > .reason { position: absolute; inset: 100% 0 auto; padding-top: 12px; }
+.address { display: flex; align-items: center; justify-content: center; gap: 14px; width: 292px; max-width: 100%; height: 56px; margin: 0 auto 40px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); outline: 1px solid transparent; font-size: 16px; line-height: 24px; }
+.address bdi { min-width: 0; overflow-wrap: anywhere; }
+.edit { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 -14px; color: #9fa5b2; }
+.edit:disabled { cursor: not-allowed; }
+.code { display: flex; justify-content: center; gap: 16px; margin-bottom: 40px; }
+.digit { position: relative; flex: 0 1 72px; min-width: 44px; height: 80px; }
+.digit input { width: 100%; min-width: 0; height: 100%; padding: 0 0 4px; border: 0; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--edge); outline: 1px solid transparent; color: #1f242e; font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; font-size: 32px; font-weight: 600; text-align: center; }
+.digit i { position: absolute; left: calc(50% - 12px); bottom: 15px; width: 24px; height: 2px; background: var(--line); pointer-events: none; }
+.digit input:not(:placeholder-shown) + i { background: var(--edge); }
+.digit.waiting input { box-shadow: inset 0 0 0 1px var(--purple); }
+.digit.waiting i, .digit input:focus + i { background: var(--purple); }
+.digit input:focus { box-shadow: inset 0 0 0 1px var(--purple), 0 0 0 2px var(--purple); outline-color: transparent; }
+.button.resend { color: #1a144f; }
+@media (max-width: 760px) {
+  .under-card > .reason { position: static; padding-top: 12px; }
+  .code { gap: 8px; }
+}
+@media (forced-colors: active) {
+  .digit i { background: CanvasText; }
+  .digit.waiting i { background: Highlight; forced-color-adjust: none; }
+  .digit input:focus { outline: 2px solid Highlight; }
+  .digit.waiting input { outline: 2px solid Highlight; }
+  .edit:disabled { color: GrayText; }
+}
