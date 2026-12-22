@@ -46,7 +46,11 @@
   const menu = (text, to, more = {}) => add("*Vendor", chrome, to, { text, when: inPlace, not: covered, ...more });
   /* Phones may keep the menu behind a toggle. */
   const openMenu = [() => (document.getElementById("demo-menu") || document.querySelector(":is(nav,aside) button[aria-expanded=false]:not(.more)"))?.click()];
-  const side = (text, to, more) => menu(text, to, { setup: openMenu, ...more });
+  /* A breadcrumb with the same words is already on the page; an opened menu would only cover it. */
+  const side = (text, to, more) => {
+    const crumb = (demo) => demo.elements({ on: chrome, text }).some((element) => element.closest("nav.crumbs"));
+    return menu(text, to, { setup: [(demo) => { if (!crumb(demo)) openMenu[0](); }], ...more });
+  };
 
   /* Some pages leave the top links out on a phone. */
   const visibleInPlace = function (demo) {
@@ -199,9 +203,9 @@
   };
   enter.V014 = (demo) => closing(demo, "V013", "V014");
 
-  open.V015 = ["#open"];
+  /* The page opens its own question. */
   add("V015", "#cancel", "V014");
-  add("V015", "#confirm button[data-text='block']", "V013", { run: (el, demo) => demo.save({ blocked: true }) });
+  add("V015", "#confirm button[data-en='Block customer']", "V013", { run: (el, demo) => demo.save({ blocked: true }) });
   enter.V015 = (demo) => {
     const reason = document.getElementById("unavailable");
     if (reason) reason.textContent = demo.t("بيانات تجريبية. لن يُحظر أحد فعلياً.", "Sample data. Nobody is really blocked.");
