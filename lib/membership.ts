@@ -46,6 +46,8 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.application.read",
   "staff.application.review",
   "staff.rights.manage",
+  "staff.listing.review",
+  "staff.listing.manage",
 ]);
 
 function validId(id: unknown): boolean {

@@ -15,6 +15,9 @@ const input = { nameAr: "كوب جملة", nameEn: "Wholesale cup", descriptionA
 const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
   building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
 
+// Each call is a new form, unless a test sends the same key again.
+const create = (who, product, key = randomUUID()) => createProduct(who, product, key);
+
 test("products of a supplier", async t => {
   const app = await embeddedApp(t);
   const { admin, db, auth, a: shopper } = app;
@@ -36,7 +39,7 @@ test("products of a supplier", async t => {
   const setKind = kind => admin("UPDATE souqak.stores SET kind=$1 WHERE id='maker'", [kind]);
 
   // First "maker" is a vendor, and a shopper puts its cup in the basket and looks at the checkout.
-  const made = good(await createProduct(member("maker", "vendor"), input));
+  const made = good(await create(member("maker", "vendor"), input));
   good(await changeProduct(member("maker", "vendor"), made.id, "publish", "1"));
   await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ($1,'maker',9,1)", [made.id]);
   for (const right of ["shopper.stock.reserve", "shopper.stock.release", "shopper.checkout.submit"])
@@ -125,24 +128,29 @@ test("products of a supplier", async t => {
     const maker = member("maker", "supplier");
     const { items, counts } = good(await listProducts(maker));
     assert.deepEqual([items.map(item => item.id), counts.published], [[made.id], 1]);
-    const second = good(await createProduct(maker, { ...input, nameEn: "Second" }));
+    // The answer to Create gets lost. The page sends the same key again and finds the one product.
+    const key = randomUUID();
+    app.loseNextCommit = true;
+    assert.equal((await create(maker, { ...input, nameEn: "Second" }, key)).code, "unconfirmed");
+    const second = good(await create(maker, { ...input, nameEn: "Second" }, key));
+    assert.equal(good(await listProducts(maker, { search: "second" })).total, 1);
     assert.equal(good(await changeProduct(maker, second.id, "edit", "1", { ...input, nameEn: "Changed" })).nameEn, "Changed");
     assert.equal(good(await readProduct(maker, second.id)).history.length, 2);
     good(await changeProduct(maker, second.id, "publish", "2"));
     good(await changeProduct(maker, second.id, "unpublish", "3"));
     good(await changeProduct(maker, second.id, "archive", "4"));
-    const third = good(await createProduct(maker, input));
+    const third = good(await create(maker, input));
     good(await changeProduct(maker, third.id, "delete", "1"));
   });
 
   await t.test("a right opens only a store of its own kind", async () => {
-    const theirs = good(await createProduct(member("stall", "vendor"), input));
+    const theirs = good(await create(member("stall", "vendor"), input));
     for (const [who, id] of [[member("maker", "vendor"), made.id], [member("stall", "supplier"), theirs.id]]) {
       const kept = await admin("SELECT * FROM souqak.products ORDER BY id");
       const { revision: version } = await one("SELECT revision::text FROM souqak.products WHERE id=$1", [id]);
       assert.equal((await listProducts(who)).code, "denied");
       assert.equal((await readProduct(who, id)).code, "denied");
-      assert.equal((await createProduct(who, input)).code, "denied");
+      assert.equal((await create(who, input)).code, "denied");
       for (const step of ["edit", "publish", "unpublish", "archive", "delete"])
         assert.equal((await changeProduct(who, id, step, version, step === "edit" ? input : undefined)).code, "denied", step);
       // Past those functions: the row rules, and the publish function itself.

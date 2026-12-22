@@ -195,7 +195,7 @@ test("from sign-in to a saved product, and a withdrawn right stops the next requ
   const products = createVendorProducts(headers => who.member(headers, "shop-a"), origin);
   const create = cookie => products(new Request(origin + "/api/vendor/products/shop-a", {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json", ...(cookie && { cookie }) },
-    body: JSON.stringify({ product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة", descriptionEn: "Coffee cup",
+    body: JSON.stringify({ key: crypto.randomUUID(), product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة", descriptionEn: "Coffee cup",
       priceMinor: 4500, currency: "SAR" } }),
   }), "shop-a");
   const count = async () => Number((await as(null, "SELECT count(*) AS n FROM souqak.product_history WHERE actor = $1", [owner.id]))[0].n);
