@@ -203,7 +203,7 @@ async function inspect(db) {
 }
 
 test("restricted document transactions survive socket-only restart", async () => {
-  const bin = resolve("../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("../db-"));
   try {
     assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
