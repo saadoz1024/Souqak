@@ -9,6 +9,8 @@ INSERT INTO souqak.permissions (name, kind) VALUES
 ALTER TABLE souqak.products
     ADD COLUMN currency text NOT NULL DEFAULT 'SAR' CHECK (currency = 'SAR'),
     ADD COLUMN archived_at timestamptz,
+    -- For people: "#100001" on the screen. It never changes, so it also orders the vendor's list.
+    ADD COLUMN number bigint GENERATED ALWAYS AS IDENTITY (START WITH 100001) UNIQUE,
     ADD CONSTRAINT products_archived_is_hidden CHECK (archived_at IS NULL OR NOT published);
 
 -- The existing publish function must refuse an archived product, not raise.
@@ -102,19 +104,112 @@ END
 $$;
 REVOKE ALL ON FUNCTION souqak.may_change_catalog(text, text) FROM PUBLIC;
 
--- Cost is left out on purpose.
+-- Cost is left out on purpose. The list calls this for every row, so it is plpgsql:
+-- PostgreSQL plans an SQL function again on every call.
 CREATE FUNCTION souqak.product_view(p souqak.products) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object(
-        'id', p.id, 'slug', p.slug,
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN jsonb_build_object(
+        'id', p.id, 'number', p.number, 'slug', p.slug,
         'status', CASE WHEN p.archived_at IS NOT NULL THEN 'archived'
                        WHEN p.published THEN 'published' ELSE 'draft' END,
         'nameAr', p.name_ar, 'nameEn', p.name_en,
         'descriptionAr', p.description_ar, 'descriptionEn', p.description_en,
+        'category', p.category,
         'priceMinor', p.price_halalas, 'originalPriceMinor', p.original_halalas,
-        'currency', p.currency, 'revision', p.revision::text)
+        'currency', p.currency, 'revision', p.revision::text);
+END
 $$;
 REVOKE ALL ON FUNCTION souqak.product_view(souqak.products) FROM PUBLIC;
+
+-- Text as a search compares it: without case, marks, Arabic spelling variants and Arabic digits.
+-- The shop search in lib/catalog.ts folds the same way.
+CREATE FUNCTION souqak.plain_text(value text) RETURNS text
+LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN btrim(regexp_replace(translate(
+        regexp_replace(lower(normalize(value, NFKD)),
+            '[\u0300-\u036F\u0610-\u061A\u0640\u064B-\u065F\u0670\u200B-\u200F\u061C]', '', 'g'),
+        'ٱىة٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', 'ايه01234567890123456789'), '\s+', ' ', 'g'));
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.plain_text(text) FROM PUBLIC;
+
+-- How many of a product the store has, the number the stock screen shows. No row: never entered.
+-- Whoever counts per size or colour later replaces only this view, with the same two columns.
+CREATE VIEW souqak.product_stock AS
+    SELECT s.product_id, s.on_hand FROM inventory.stock s;
+REVOKE ALL ON souqak.product_stock FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- One page of the vendor's list, newest product first, with the figures above it. The figures and
+-- the categories cover the whole store, whatever was searched for. An archived product appears only
+-- when asked for. STABLE, so that every number comes from the same moment.
+CREATE FUNCTION souqak.list_products(words text, in_category text, in_status text, in_stock text,
+    page_number integer, page_size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    plain text := coalesce(souqak.plain_text(words), '');
+    most integer := least(page_size, 100);
+    sees_stock boolean;
+BEGIN
+    IF NOT souqak.allowed(store, 'vendor.catalog.read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    -- Stock numbers keep the right they have on the stock screen. Without it they stay null.
+    sees_stock := EXISTS (
+        SELECT FROM inventory.entitlements e
+        WHERE e.user_id = souqak.request_user() AND e.merchant_id = store
+          AND inventory.authorized(e.user_id, e.merchant_id, e.membership_version, 'inventory.read'));
+    IF in_stock IS NOT NULL AND NOT sees_stock THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    RETURN (
+        WITH mine AS (
+            SELECT p.id, p.number, p.category, p.name_ar, p.name_en, p.published,
+                p.archived_at IS NOT NULL AS archived,
+                CASE WHEN sees_stock THEN s.on_hand END AS stock
+            FROM souqak.products p LEFT JOIN souqak.product_stock s ON s.product_id = p.id
+            WHERE p.merchant_id = store
+        ), found AS (
+            SELECT m.id, m.number, m.stock FROM mine m
+            WHERE CASE in_status
+                    WHEN 'published' THEN m.published
+                    WHEN 'draft' THEN NOT m.published AND NOT m.archived
+                    WHEN 'archived' THEN m.archived
+                    ELSE in_status IS NULL AND NOT m.archived END
+              AND CASE in_stock
+                    WHEN 'in' THEN m.stock > 0
+                    WHEN 'out' THEN m.stock = 0
+                    ELSE in_stock IS NULL END
+              AND (in_category IS NULL OR m.category = in_category)
+              AND (plain = '' OR position(plain IN souqak.plain_text(m.name_ar)) > 0
+                              OR position(plain IN souqak.plain_text(m.name_en)) > 0)
+        )
+        SELECT jsonb_build_object('outcome', 'ok',
+            'items', (
+                SELECT coalesce(jsonb_agg(souqak.product_view(p) - 'descriptionAr' - 'descriptionEn'
+                    || jsonb_build_object('stock', f.stock) ORDER BY f.number DESC), '[]')
+                FROM (SELECT * FROM found ORDER BY number DESC
+                      LIMIT most OFFSET (page_number - 1)::bigint * most) f
+                JOIN souqak.products p ON p.id = f.id),
+            'total', (SELECT count(*) FROM found),
+            'counts', (
+                SELECT jsonb_build_object(
+                    'all', count(*) FILTER (WHERE NOT m.archived),
+                    'published', count(*) FILTER (WHERE m.published),
+                    'draft', count(*) FILTER (WHERE NOT m.published AND NOT m.archived),
+                    'archived', count(*) FILTER (WHERE m.archived),
+                    'outOfStock', CASE WHEN sees_stock
+                        THEN count(*) FILTER (WHERE m.stock = 0 AND NOT m.archived) END)
+                FROM mine m),
+            'categories', (
+                SELECT coalesce(jsonb_agg(DISTINCT m.category ORDER BY m.category), '[]')
+                FROM mine m WHERE NOT m.archived)));
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.list_products(text,text,text,text,integer,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION souqak.list_products(text,text,text,text,integer,integer) TO sq_member;
 
 CREATE FUNCTION souqak.create_product(owner_id text, new_id text, fields jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
