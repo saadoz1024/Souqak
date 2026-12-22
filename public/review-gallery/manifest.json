@@ -1577,14 +1577,18 @@
         "V053"
       ],
       "area": "Vendor",
-      "title": "Expanded overview: comparison only, not the selected layout",
-      "titleAr": "النظرة العامة الموسّعة: للمقارنة فقط، ليست التخطيط المختار",
-      "pr": 151,
-      "commit": "4d81859b8e997a6cea652fb0ebaf96107674c853",
+      "title": "Store dashboard, large order cards",
+      "titleAr": "لوحة تحكم المتجر، بطاقات طلبات كبيرة",
+      "pr": 167,
+      "commit": "a8c41786c591a5a2e26e7556956234c540f7d148",
       "pages": [
         {
           "lang": "ar",
-          "href": "/review-gallery/v053/index.html"
+          "href": "/review-gallery/v053/index.html?lang=ar"
+        },
+        {
+          "lang": "en",
+          "href": "/review-gallery/v053/index.html?lang=en"
         }
       ]
     },
@@ -2742,7 +2746,7 @@
   ],
   "omitted": [],
   "files": {
-    "en.html": "2559a0e53e21b38a19811dd7abad0f754ed9086bef40af3fc2099068514e6bf2",
+    "en.html": "1733a13af5a9d481ed2269d380abae6f118a775f7b11c7d5211fb5cd1b619117",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
     "f002-f003/bodies.css": "fa663f04c38a05a9bfe7aa93bb324b19e5debb105651a5e4b711d01436fc45dd",
     "f002-f003/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
@@ -2759,7 +2763,7 @@
     "i003-i004/index.html": "e23edc9b32b906f67a8d6183d7bd237687080ac5782febfa1f587e620d55da39",
     "i005/index.html": "cfdfd2132ed9faf7faff05a3774499a1185b0d50af433371e6bed2f1978f412f",
     "i006/index.html": "dc63e384bbbd87d461829b1280de972c927588caa47bec6969ce3db9d3f06cb6",
-    "index.html": "6831bec33b38044fccc5667edd79fff55a67f95a086396011f822b4f25caf2b9",
+    "index.html": "5b771955da3877b9d98f8947ca6694a7aecb26b81d619113800da0571fb057ae",
     "s001/frame.css": "db82ee4a14bb8913ef66a03397967ac3f720f323ffa16f7d588a72018e42d73c",
     "s001/frame.js": "bbd2aed199df554f616c8525184d2f2dc8ebf464e7f54b6dc9a2e88ba0aa4eb6",
     "s001/index.html": "ccba8edde8d785785620fb517afdf6dfaecec77a322899072c25674ed1766b8f",
@@ -3233,9 +3237,7 @@
     "v052/fonts/arabic.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
     "v052/fonts/latin.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
     "v052/index.html": "3f407caf41a5f7907e823ecb4210e5bc4150eb9656c64607fc4d48b64dbd60c6",
-    "v053/index.html": "94a66114dc7d97b3c44bc50245ad7dd0a1cc12b93d66347c338a03dec1d6423d",
-    "v053/screen.css": "fa1cb338a017640402a1d23482ac1aae104ee24f06deea0d317ff43094be8760",
-    "v053/screen.js": "d911fa911a7a540e484f0abaa34c2e7ab5ead995d2bd32c83f9f97e82df1e01f",
+    "v053/index.html": "efab10dac2b52b6b4306d96ca71e54bdcd4f75d8eb10a9bfd5ae3a47cf0488db",
     "v054-v056/bodies.css": "c5fcbdaced4c26a4179aba7abb420ea6dba5062ffe43f38775d33110e434e228",
     "v054-v056/frame.css": "866701cf80241c129d2c554ae7420793bc233f12504116c04e4c62148fd42448",
     "v054-v056/index.html": "b9a00e556625f2c9768d4a7f9a4fdac6d267098b3f76a65fad4faac8d093efeb",
