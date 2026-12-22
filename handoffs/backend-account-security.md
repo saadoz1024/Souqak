@@ -18,13 +18,14 @@
 Screens: V044 is the security settings page. W011 to W015 are sign-in and recovery, W045 the profile. V050 to V052, named in the assignment, are store verification and the investment profile.
 
 ## Split with piece 2 (`backend/sign-in`)
-Proposed to piece 2 on 23 December. No answer yet, so look for one before building the joins.
+Agreed with piece 2 on 23 December, and the Vice Head accepted it.
 - After `auth.signIn` says ok, its route calls `auth.resolve(session)`. An answer means signed in: `{ result: { next: "done" } }`. Null means that a code is still needed: the same cookie, `{ result: { next: "code" } }`.
 - I offer one function, `authFor(headers: Headers): StoredAuth`: its own type with the same answers. Behind it come the history, the notices, the device, the last use and the longer limit. Piece 2 takes it as a parameter and passes `() => auth` until we join.
 - Piece 2 builds the cookie, `app()`, register, confirm, sign in, sign out, recovery, email change and "who am I".
 - I build everything under `app/api/account/security/`.
-- I asked for: `sessionToken(headers)`, `sessionCookie(token | null)`, the caller's network address, `hashPassword`, `passwordMatches` and `validPassword` from `auth.ts`, and the shared file for origin, methods and JSON body. Until they exist, take them as parameters.
-- I asked that every reader of `auth_private.sessions` keeps `s.version = a.version`, that sessions are written only by `create_session`, and that its migration grants its functions by name.
+- Piece 2 is adding `hashPassword`, `passwordMatches` and `validPassword` to `auth.ts` in its first step.
+- I also asked for `sessionToken(headers)`, `sessionCookie(token | null)`, the caller's network address, and the shared file for origin, methods and JSON body. Their names are not confirmed. Take all of them as parameters until they exist.
+- I asked that every reader of `auth_private.sessions` keeps `s.version = a.version` and that sessions are written only by `create_session`. Its migration will grant its functions by name, so my helpers stay closed.
 
 Check when piece 2 has pushed: no route may clear the cookie because `resolve` answers null. That would lose a sign-in that waits for its code.
 
