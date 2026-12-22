@@ -39,3 +39,11 @@
   .kind .dot { border-color: Highlight; background: HighlightText; forced-color-adjust: none; }
   .help-button:disabled { border: 1px solid GrayText; color: GrayText; }
 }
+
+/* V003 account details and the wide cards after it */
+.card.wide { max-width: 644px; }
+.button.end-button { width: 124px; }
+[dir="ltr"] .button.end-button { width: auto; min-width: 124px; margin-left: auto; }
+@media (max-width: 760px) {
+  .button.end-button, [dir="ltr"] .button.end-button { width: 100%; }
+}
