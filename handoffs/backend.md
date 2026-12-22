@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 01:43 Asia/Amman
+- Updated: 2026-12-23 01:45 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -24,6 +24,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 - **Pushed: `e12303c7`.** All eight check parts passed on that exact version: 180 database tests, 494 of 495 unit tests (one older test skips itself), types, 29 migrations. The secret scan found only the invented password `hidden` in `tests/db.test.ts`.
 - It joins piece 1 `2b3f29d0`, sign-in `b68853bd`, notifications `7f69efa6`, address book `1c073063` (without the profile, as its builder asked), applications `e5420a65` and files `6ea68777`. I renamed the notifications migration to `2026-12-23-shared-notifications.sql`, so that pieces before it by name can add their kinds, and gave `sq_app` CONNECT in `db/pilot/roles.sql`.
+- **Local, not pushed: `3af83ea8`**, the test people for Frontend: `openTestPeople({ origin })` in `tests/fixtures/test-people.mjs`. Its own test passed. It goes out with the next join after the full check; then tell Frontend.
 - The first check, on `bedd14df`, failed: joining `lib/membership.ts` line by line had put `shopper.address.own` into the staff list and so closed the address book. Corrected. **After every merge of that file, read the three lists and run `tests/permissions.mjs` first.**
 - `tools/test-db.mjs` now also looks into `tests/fixtures`. The suites of pieces 5, 10, 19b and 20 are found without a change; piece 5 can skip that step.
 
@@ -120,6 +121,15 @@ More from the reports of this night:
 | A person's own businesses and rights: `who.businesses(headers)` | Piece 2 | Built and tested, in `e12303c7`. Frontend is told |
 | Sign-in for pages: cookie, `POST /api/account/sign-in` and `sign-out`, `GET /api/account` | Piece 2 | The same |
 | The vendor's product list (V056): `listProducts` | Piece 4 | In work, first in its list. Join it at once when it is pushed |
+
+## Needs that nobody covered (Frontend's map, 23 December, 01:35)
+
+`D:/Souqak-Setup/app/map/gaps.md` lists 72, each with an owner. Accepted, with these decisions. Give each builder its rows when it is at work; none of them has them yet.
+
+- **Supplier products** (rights, and wholesale products that would show in the public shop): piece 4 leads, piece 14 grants the rights. The second one before any supplier can publish.
+- **Basket:** Frontend writes the web address and clearing the basket. Piece 1 first moves the basket code from one database login for each person to the shared connection. Piece 10 adds the chosen option to the basket table.
+- **Accepted team member into `souqak.memberships`:** piece 14.
+- **Digital products (V021):** no piece. Part "Needs an answer from the owner first" goes to the Head with my next report.
 
 ## Next steps, in order
 
