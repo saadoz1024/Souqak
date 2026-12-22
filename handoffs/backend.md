@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 01:38 Asia/Amman
+- Updated: 2026-12-23 01:43 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,9 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **All 15 builders stop tonight. None starts again before the Head gives places back** (Head, 01:33). Then three come back first.
+3. All 15 builders stopped in the night. **At 01:43 the Head gave three places: 2, 4 and 5 are at work.** No fourth before the Head gives the next place; that one goes to 7, with the fix for the file that changes after sending.
+4. Until the demo release is out: one heavy backend job at a time on this PC, joins included. The number stands in `D:/Souqak-Setup/backend/places`; write 2 there after the release, when the Head agrees.
+5. Nothing goes to main. 174 is merged after the demo release, on the Head's order. Report to the Head once, when one of 2, 4 or 5 is joined.
 
 ## backend/base
 
@@ -63,7 +65,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders, all stopped in the night of 23 December
+## The builders: 2, 4 and 5 at work, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -121,8 +123,8 @@ More from the reports of this night:
 
 ## Next steps, in order
 
-1. Wait for the Head: the merge of 174, and the places for builders. Start nobody before that.
-2. When 2, 4 and 5 are back: each gets `backend/base` and its findings file. The first join after that is the product list of piece 4.
+1. Join what 2, 4 and 5 report, the product list first. After that join tell piece 4, which then sends Frontend the field names. Start nobody else.
+2. Next place: piece 7. Then the order above.
 3. Second group of pull requests: connection, permissions, sign-in, products, files, notifications, address book, applications. Before that: the findings settled, one fresh Sonnet reader for each, up to date with main, secret scan, all four checks green.
 4. A database on this computer now needs `?sslmode=disable` in its address, and `SOUQAK_ORIGIN` is required once a database is set. Tell whoever connects a page.
 
