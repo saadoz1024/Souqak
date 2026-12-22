@@ -1,95 +1,405 @@
 <!doctype html>
+<!--
+  Artwork placeholders (flat neutral boxes until the owner supplies the files):
+  1. Header logo, 173x60.
+  2. Header profile picture, 28x28 circle.
+  3. Account menu profile picture, 64x64 circle.
+  4. Banner phones picture, 699x372, clipped by the banner.
+  5. Seven category pictures, each the size of the visible object, clipped by its card.
+  6. The 4% logo watermark inside each category card is left out.
+-->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-x3GRc2XoDZ8dueyiVPkl9YgpsHelvJmiw357LEpd1Hs='; script-src 'sha256-MS8QSQ1F6IfNDamD+fy1R008QaGkGMUXgOrXcO5as/8='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-leu4j6SlIyy4QqgvRrs9F/drhun4BuM+W2uX00/knNE='; script-src 'sha256-53QNQ21MGBmFV6vFOUr9+FmBtLetisqWlaEWTaYUq4Y='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>سوقك | قائمة الحساب</title>
 <style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
 :root {
-  font-family: Tahoma, Arial, sans-serif;
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
   color: #1f242e;
   background: #fff;
   --ink: #0c0a20;
-  --muted: #555463;
   --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
   --surface: #f1f3f7;
-  --gutter: clamp(16px, 2.78vw, 40px);
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
 }
 * { box-sizing: border-box; }
-body { position: relative; min-height: 100vh; margin: 0; }
+body { position: relative; margin: 0; }
 [hidden] { display: none !important; }
-button, a { font: inherit; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
 :focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
-.review, .store-header {
-  padding-inline: var(--gutter);
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  border-block-end: 1px solid #e9ebf0;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
 }
-.review { min-height: 60px; font-size: .875rem; }
-.review a { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--purple); }
-.store-header { position: relative; z-index: 2; min-height: 100px; background: #fff; }
-.brand { font-size: 1.6rem; color: var(--ink); }
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
 .search {
+  display: flex;
   flex: 0 1 840px;
   min-width: 0;
-  margin: 0;
-  padding: 14px 16px;
-  border: 1px solid #e9ebf0;
+  height: 48px;
   border-radius: 12px;
-  color: var(--muted);
-  background: #f6f8fa;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
 }
-.account { position: relative; }
-#account-trigger {
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
   display: grid;
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 1px solid #d1d5de;
+  border: 1px solid var(--line-strong);
   border-radius: 12px;
-  background: #e9ebf0;
-  cursor: pointer;
+  color: var(--button-icon);
 }
-.avatar {
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
   display: grid;
   place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
   border-radius: 50%;
-  background: #ebf0fe;
-  color: #493264;
-  font-weight: 700;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
 }
-.trigger-avatar { width: 28px; height: 28px; position: relative; }
-.trigger-avatar::before, .trigger-avatar::after {
-  content: "";
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* shared:home start */
+.home { padding: 32px 48px 30px; }
+/* Screen readers get these plain words. The words on the screen carry stretch marks and are hidden from them. */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-start;
+  min-height: 464px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+}
+/* The banner artwork keeps its place on the left, and the text on the right, in both languages. */
+[dir="ltr"] .banner { justify-content: flex-end; }
+.glow { position: absolute; }
+/* Placed and sized to the light that shows around the phones in the original. */
+.glow-tall { left: 288px; top: -30px; width: 189px; height: 641px; background: #bfc8fb; filter: blur(57px); opacity: .93; }
+.glow-base { left: -140px; top: 438px; width: 653px; height: 187px; border-radius: 50%; background: #4a32e3; filter: blur(30px); opacity: .89; }
+.glow-wide { left: -86px; top: 333px; width: 961px; height: 523px; border-radius: 50%; background: #9aa4f9; filter: blur(39px); opacity: .85; }
+.glow-warm { left: 129px; top: 424px; width: 510px; height: 68px; border-radius: 50%; background: #ffa25f; filter: blur(30px); }
+/* The visible phones, not the picture file's transparent box. */
+.phones { position: absolute; left: 50px; top: 93px; width: min(699px, calc(100% - 452px)); height: 372px; border-radius: 48px 48px 0 0; outline: 1px solid transparent; background: var(--placeholder); }
+.banner-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 402px;
+  padding: 48px 48px 0;
+}
+.banner-copy h1 { font-size: 48px; font-weight: 600; line-height: 52.8px; }
+.banner-copy .line { display: block; white-space: nowrap; }
+.banner-copy .accent { color: #bba4ff; }
+/* The stretch marks in the Arabic copy bring each line to the original's length.
+   In the headline the first line ends a little further out and the second a little further in, and both move
+   a hair apart, so that their last letters do not touch. The section heading is also set tighter, as in the original. */
+[dir="rtl"] .banner-copy .line { position: relative; }
+[dir="rtl"] .banner-copy .first { top: -.045em; }
+[dir="rtl"] .banner-copy .second { top: .02em; }
+[dir="rtl"] .categories h2 { transform: scaleX(.97); transform-origin: right; }
+[dir="rtl"] .flame { margin-inline-start: -8.5px; }
+.banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
+.banner-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 24px; }
+.banner-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 167px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--button-glass);
+  color: var(--button-glass-text);
+  font-size: 16px;
+  font-weight: 500;
+}
+.banner-button:focus-visible { outline-color: #fff; }
+/* These notes say why the banner button, and "view all" with the categories, do nothing. They sit in empty space. */
+.banner-copy .banner-note { flex: 1 1 100px; margin-block-start: 0; font-size: 12px; line-height: 18px; text-wrap: balance; }
+.categories-note { margin-inline-start: auto; color: var(--grey); font-size: 12px; line-height: 18px; }
+.dots {
   position: absolute;
-  background: currentColor;
+  left: 644px;
+  top: 450px;
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 55px;
+  height: 28px;
+  border-radius: 100px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000001a;
 }
-.trigger-avatar::before { inset: 5px 10px auto; height: 8px; border-radius: 50%; }
-.trigger-avatar::after { inset: auto 7px 5px; height: 8px; border-radius: 8px 8px 4px 4px; }
-#account-panel {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + 14px);
-  width: min(280px, calc(100vw - 2 * var(--gutter)));
+.dots i { width: 3px; height: 8px; border-radius: 2px; background: #9e9da6; }
+.dots i:nth-child(2) { height: 12px; background: var(--ink); }
+.categories { margin-block-start: 80px; }
+.categories-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.categories h2 { color: var(--ink); font-size: 32px; font-weight: 600; line-height: 36px; }
+.view-all {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--button-link);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 27px;
 }
-#account-panel::before {
-  content: "";
-  position: absolute;
-  inset-block-end: 100%;
-  inset-inline-end: 17px;
-  width: 14px;
-  height: 12px;
-  background: #e9ebf0;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+.view-all span:last-child { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); }
+[dir="ltr"] .view-all svg { transform: scaleX(-1); }
+.category-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; margin-block-start: 24px; }
+.category-grid li {
+  position: relative;
+  overflow: hidden;
+  height: 198px;
+  border-radius: 16px;
+  outline: 1px solid transparent;
+  background: var(--surface);
+  color: #4e5663;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
 }
+.category-grid p { position: relative; z-index: 1; padding: 24.6px 4px 0; }
+/* Three titles sit 8px left of centre in the original. */
+[dir="rtl"] .category-grid .off-centre p { padding-right: 0; padding-left: 0; transform: translateX(-8.4px); }
+[dir="rtl"] .category-grid .kids p { padding-block-start: 12.6px; }
+.category-picture { position: absolute; bottom: 0; outline: 1px solid transparent; background: var(--placeholder); }
+.sweets .category-picture { left: 29.3px; top: 91px; width: 122px; }
+.dairy .category-picture { left: 5.6px; top: 94px; width: 160px; }
+.frozen .category-picture { left: .9px; top: 88px; width: 167px; }
+.produce .category-picture { left: 5.1px; top: 89px; width: 150px; }
+.electronics .category-picture { left: 24.4px; top: 94px; width: 113px; }
+.kids .category-picture { left: 17.7px; top: 97px; width: 138px; }
+.homecare .category-picture { left: 20px; top: 88px; width: 116px; }
+@media (max-width: 1100px) {
+  .home { padding-inline: 16px; }
+  .phones, .glow, .dots { display: none; }
+  .banner-copy { width: 100%; padding: 40px 24px; }
+  .banner-copy .line { white-space: normal; }
+  .category-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .category-grid .category-picture { left: 50%; max-width: 100%; transform: translateX(-50%); }
+}
+@media (max-width: 900px) {
+  .view-all { min-height: 44px; margin-block: -4px; } /* 44px to touch, in the same row height */
+  .categories-note { order: 1; flex-basis: 100%; margin-block: -8px; }
+}
+@media (max-width: 480px) {
+  .banner { min-height: 0; }
+  .banner-copy h1 { font-size: 32px; line-height: 40px; }
+  .banner-copy p { width: 100%; margin-block-start: 24px; }
+  .categories { margin-block-start: 40px; }
+  .categories h2 { font-size: 24px; }
+}
+/* shared:home end */
+
+/* The account menu. */
+#account-panel { position: absolute; z-index: 2; inset-inline-end: 0; top: 62px; width: 280px; }
+.pointer { position: absolute; bottom: 100%; inset-inline-end: 17.4px; width: 14px; height: 12px; fill: var(--line); }
 .card {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--surface);
   box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214;
 }
@@ -97,214 +407,277 @@ button, a { font: inherit; }
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid #e9ebf0;
+  border: 1px solid var(--line);
   border-radius: inherit;
   pointer-events: none;
 }
-.identity {
-  min-height: 176px;
-  background: #fff;
-  box-shadow: 0 3px 8px #0000000d;
-  text-align: center;
-  padding: 24px 16px;
-  overflow-wrap: anywhere;
-}
-/* 1px on, 1px off purple ring, 76px, around the 64px avatar. */
-.ring {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  margin: 0 auto 12px;
-}
+.identity { min-height: 176px; padding: 24px 16px 0; background: #fff; box-shadow: 0 3px 8px #0000000d; text-align: center; overflow-wrap: anywhere; }
+.ring { position: relative; display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto 12px; }
 .ring svg { position: absolute; inset: 0; }
-.ring .avatar { width: 64px; height: 64px; font-size: 1.25rem; }
-.identity h2 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 20px; }
-.identity p { margin: 2px 0 0; font-size: .75rem; line-height: 18px; color: #686e7d; }
-.choices {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 4px;
-  background: #fff;
-  box-shadow: 0 3px 8px #0000000d;
-}
-.choices li + li { position: relative; margin-block-start: 4px; }
+.portrait { width: 64px; height: 64px; outline: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.identity h2 { font-size: 16px; font-weight: 500; line-height: 20px; }
+.identity p { margin-block-start: 2px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.choices { display: grid; gap: 4px; margin-block-start: 4px; padding: 4px; background: #fff; box-shadow: 0 3px 8px #0000000d; }
+.choices li { position: relative; }
 .choices li + li::before {
   content: "";
   position: absolute;
   inset-inline: 0;
-  inset-block-start: -2px;
+  top: -3.5px;
   height: 1px;
-  background: repeating-linear-gradient(90deg, #d1d5de 0 2px, transparent 2px 4px);
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 2px, transparent 2px 4px);
 }
-.choice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 12px;
-  font-size: .875rem;
-  color: var(--muted);
-}
-.choice[data-kind="logout"], .choice[data-kind="logout"] .choice-icon { color: #e22014; }
-.choice-icon { flex: none; color: #686e7d; }
+.choice { display: flex; align-items: center; gap: 12px; min-height: 48px; padding-inline: 12px; color: #555463; font-size: 14px; line-height: 20px; }
+.choice svg { color: var(--grey); }
+.choice.logout, .choice.logout svg { color: var(--button-danger); }
 .count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  border: 1px solid #fff;
-  border-radius: 10px;
-  margin-inline-start: auto;
-  background: var(--purple);
-  color: #fff;
-  font-size: .6875rem;
-  font-weight: 500;
-}
-#shade {
-  position: absolute;
-  z-index: 1;
-  inset: var(--header-end, 160px) 0 0;
-  background: #0c0a2033;
-  backdrop-filter: blur(4px);
-}
-main { padding: 32px calc(var(--gutter) + 8px); }
-.hero {
-  min-height: 464px;
-  padding: clamp(24px, 6vw, 88px);
-  border-radius: 16px;
-  background: var(--ink);
-  color: #fff;
-  display: flex;
-  align-items: center;
-}
-h1 { max-width: 14ch; font-size: clamp(2rem, 5vw, 3.5rem); margin: 0; }
-.categories { margin-block-start: clamp(32px, 7vw, 80px); }
-.categories h2 { margin: 0 0 24px; }
-.category-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  list-style: none;
-  gap: 16px;
-  padding: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-inline-start: auto;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--purple);
+  box-shadow: 0 0 0 1px #fff;
+  color: #fff;
+  padding-block-start: 1px;
+  font-size: 12px;
+  font-weight: 300;
+  transform: translateZ(0);
 }
-.category-grid li {
-  min-height: 144px;
-  padding: 20px 12px;
-  border-radius: 12px;
-  background: var(--surface);
-  text-align: center;
-}
-@media (max-width: 560px) {
-  .store-header { min-height: 72px; }
-  .search { display: none; }
-  .hero { min-height: 280px; }
-  .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Why the actions in the open panel do nothing. */
+#panel-note { position: absolute; inset-inline: 0; top: calc(100% + 12px); width: fit-content; max-width: 100%; margin-inline: auto; padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; line-height: 18px; text-align: center; text-wrap: balance; }
+#shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
+@media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
+  .identity { border-block-end: 1px solid; }
+  .choices li + li::before { border-block-start: 1px dotted; }
 }
 </style>
 </head>
 <body>
-<aside class="review">
-  <div><span data-copy="review">مقارنة محلية · فتح القائمة وإغلاقها لأغراض المعاينة</span><br><span id="availability" data-copy="availability">خيارات الحساب غير متاحة في هذه المقارنة.</span></div>
-  <a id="language" href="?lang=en" lang="en">English</a>
-</aside>
+<div class="frame">
+<!-- shared:header start -->
 <header class="store-header">
-  <strong class="brand" data-copy="brand">سوقك</strong>
-  <p class="search" data-copy="search">ابحث عن منتج أو علامة تجارية هنا</p>
-  <div class="account">
-    <button type="button" id="account-trigger" aria-expanded="false" aria-controls="account-panel" aria-label="قائمة الحساب">
-      <span class="avatar trigger-avatar" aria-hidden="true"></span>
-    </button>
-    <section id="account-panel" aria-labelledby="account-name" aria-describedby="availability" hidden>
-      <div class="card">
-      <div class="identity">
-        <div class="ring">
-          <svg viewBox="0 0 76 76" width="76" height="76" fill="none" aria-hidden="true"><circle cx="38" cy="38" r="37.5" stroke="#7444a4" stroke-dasharray="1 1"/></svg>
-          <div class="avatar" aria-hidden="true" data-copy="initials">س ت</div>
-        </div>
-        <h2 id="account-name" data-copy="name">سارة تجريبية</h2>
-        <p><bdi>shopper@example.invalid</bdi></p>
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
       </div>
-      <ul class="choices">
-        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="6" r="3"/><path d="M4 17v-2a6 6 0 0 1 12 0v2"/></svg><span data-copy="account">حسابي</span></span></li>
-        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="10" height="14" rx="2"/><path d="M8 7h4M8 10h4M8 13h2"/></svg><span data-copy="orders">طلباتي</span><span class="count"><bdi>4</bdi></span></span></li>
-        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="16" height="10" rx="2"/><path d="M2 9h16M5 12h3"/></svg><span data-copy="payment">طريقة الدفع</span></span></li>
-        <li><span class="choice" role="link" aria-disabled="true"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a6 6 0 0 1 12 0v3a4 4 0 0 1-4 4h-2"/><rect x="3" y="9" width="3" height="5" rx="1"/><rect x="14" y="9" width="3" height="5" rx="1"/></svg><span data-copy="support">المساعدة والدعم</span></span></li>
-        <li><span class="choice" role="button" aria-disabled="true" data-kind="logout"><svg class="choice-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v12h5M9 10h8m-3-3 3 3-3 3"/></svg><span data-copy="logout">تسجيل الخروج</span></span></li>
-      </ul>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
       </div>
-    </section>
+    </div>
   </div>
 </header>
-<div id="shade" aria-hidden="true" hidden></div>
-<main>
-  <section class="hero" aria-labelledby="hero-title">
-    <div>
-      <h1 id="hero-title" data-copy="hero">والآن أصبح المستقبل أسرع</h1>
+<!-- shared:header end -->
+<div class="stage">
+<!-- shared:home start -->
+<main class="home" id="page">
+  <section class="banner" aria-labelledby="hero-title">
+    <span class="glow glow-tall"></span><span class="glow glow-base"></span><span class="glow glow-wide"></span><span class="glow glow-warm"></span>
+    <span class="phones"></span>
+    <div class="banner-copy">
+      <h1 id="hero-title"><span class="spoken" data-copy="hero">والآن أصبح المستقبل أسرع</span><span aria-hidden="true" data-copy="hero"><span class="line first">والآن أصبـــــــــــــــــــح</span> <span class="line accent second">المستقبـــــــــــــــــــــــل</span> <span class="line accent third">أســــــــــــــــــــــــــــــــــــــــــــــــــرع</span></span></h1>
+      <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
+      <div class="banner-action">
+      <button type="button" class="banner-button" aria-disabled="true" aria-describedby="banner-note">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
+        <span data-copy="discover">اكتشف المزيد</span>
+      </button>
+      <p class="banner-note" id="banner-note" data-copy="bannerNote">غير متاح في هذه المعاينة.</p>
+      </div>
     </div>
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
   </section>
   <section class="categories" aria-labelledby="categories-title">
-    <h2 id="categories-title" data-copy="categories">تصفّح الأقسام</h2>
+    <div class="categories-head">
+      <h2 id="categories-title"><span class="spoken" data-copy="categoriesName">تصفّح الاقسام</span><span aria-hidden="true" data-copy="categories">تصفّــــح الاقســــــام <span class="flame">🔥</span></span></h2>
+      <p class="categories-note" id="categories-note" data-copy="categoriesNote">عرض الكل وصفحات الأقسام غير متاحة في هذه المعاينة.</p>
+      <span class="view-all" role="link" aria-disabled="true" aria-describedby="categories-note">
+        <span data-copy="viewAll">عرض الكل</span>
+        <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
+      </span>
+    </div>
     <ul class="category-grid">
-      <li data-copy="sweets">الحلويات والتسالي</li><li data-copy="dairy">الألبان</li>
-      <li data-copy="frozen">أطعمة مجمدة</li><li data-copy="produce">فواكه وخضروات</li>
-      <li data-copy="electronics">إلكترونيات</li><li data-copy="kids">رعاية الطفل</li>
-      <li data-copy="home">الرعاية المنزلية</li>
+      <li class="sweets"><p><span class="spoken" data-copy="sweets">الحلويات والتسالي</span><span aria-hidden="true" data-copy="sweets">الحلويـــــــــــــات<br>والتســــــــــالي</span></p><span class="category-picture"></span></li>
+      <li class="dairy"><p><span class="spoken" data-copy="dairy">الألبان</span><span aria-hidden="true" data-copy="dairy">الألبــــــــــــــــان</span></p><span class="category-picture"></span></li>
+      <li class="frozen"><p><span class="spoken" data-copy="frozen">أطعمة مجمدة</span><span aria-hidden="true" data-copy="frozen">أطعــــــــــــــمة<br>مجمـــــــــدة</span></p><span class="category-picture"></span></li>
+      <li class="produce off-centre"><p><span class="spoken" data-copy="produce">فواكه وخضروات</span><span aria-hidden="true" data-copy="produce">فــــــــــــــــواكه<br>وخضـــــــــروات</span></p><span class="category-picture"></span></li>
+      <li class="electronics"><p><span class="spoken" data-copy="electronics">إلكترونيات</span><span aria-hidden="true" data-copy="electronics">إلكتــــــــرونيـــــــات</span></p><span class="category-picture"></span></li>
+      <li class="kids off-centre"><p><span class="spoken" data-copy="kids">رعاية الطفل</span><span aria-hidden="true" data-copy="kids">رعــــــــــــاية<br>الطفـــــــــــل</span></p><span class="category-picture"></span></li>
+      <li class="homecare off-centre"><p><span class="spoken" data-copy="homecare">الرعاية المنزلية</span><span aria-hidden="true" data-copy="homecare">الرعــــــــــــاية<br>المنــــــــزلية</span></p><span class="category-picture"></span></li>
     </ul>
   </section>
 </main>
+<!-- shared:home end -->
+<div id="shade" aria-hidden="true" hidden></div>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<template id="account-template">
+  <section id="account-panel" aria-labelledby="account-name" hidden>
+    <svg class="pointer" viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z"/></svg>
+    <div class="card">
+      <div class="identity">
+        <div class="ring">
+          <svg viewBox="0 0 76 76" width="76" height="76" fill="none" aria-hidden="true"><circle cx="38" cy="38" r="37.5" stroke="#7444a4" stroke-dasharray="1 1"/></svg>
+          <div class="portrait" aria-hidden="true"></div>
+        </div>
+        <h2 id="account-name" data-copy="shopper">متسوق سوقك</h2>
+        <p><bdi>shopper@example.com</bdi></p>
+      </div>
+      <ul class="choices">
+        <li><span class="choice" role="link" aria-disabled="true" aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="6" r="3.2"/><path d="M3.6 17v-.8c0-2.6 2.6-4.3 6.4-4.3s6.4 1.7 6.4 4.3v.8z"/></svg><span data-copy="account">حسابي</span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true" aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.6 3.1h4.6M8.2 3.1h4.5v9M1.6 5.6h3M1.6 8.1h1.2M1.6 10.6v3.9q0 1.6 1.6 1.6h.7M1.6 12.1h11.1M7.1 16.1h5.8M12.7 5.6h2.5q1 0 1.5.9l1.7 3.1v4.9q0 1.6-1.6 1.6h-.7M18.2 11h-2.7V8.2h1.9"/><circle cx="5.5" cy="16.1" r="1.6"/><circle cx="14.5" cy="16.1" r="1.6"/></svg><span data-copy="orders">طلباتي</span><span class="count"><bdi>4</bdi></span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true" aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="M2.5 7.6h15M5.6 11.2h2.9"/></svg><span data-copy="payment">طريقة الدفع</span></span></li>
+        <li><span class="choice" role="link" aria-disabled="true" aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 9.4a8.2 8.2 0 0 1 16.4 0M17.9 12.6a7.8 7.8 0 0 1-7.4 5.4M2 8.4h1q2 0 2 2.4t-2 2.4H2.4q-.9 0-.9-1.8zm16 0h-1q-2 0-2 2.4t2 2.4h.6q.9 0 .9-1.8z"/><path d="M7.6 10.8h.01M10 10.8h.01M12.4 10.8h.01"/></svg><span data-copy="support">المساعدة والدعم</span></span></li>
+        <li><span class="choice logout" role="button" aria-disabled="true" aria-describedby="panel-note"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 17 5v10a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 15v-1.5M2 10h10M9 7l3 3-3 3"/></svg><span data-copy="logout">تسجيل الخروج</span></span></li>
+      </ul>
+    </div>
+    <p id="panel-note" data-copy="panelNote">خيارات هذه القائمة غير متاحة في هذه المعاينة.</p>
+  </section>
+</template>
 <script>
+// shared:base start
 'use strict';
 
-const trigger = document.querySelector('#account-trigger');
-const panel = document.querySelector('#account-panel');
-const shade = document.querySelector('#shade');
-const header = document.querySelector('.store-header');
-const language = document.querySelector('#language');
-
-if (new URLSearchParams(location.search).get('lang') === 'en') {
-  const copy = {
-    review: 'Local comparison · Menu opening and dismissal are reconstructed',
-    brand: 'Souqak', search: 'Search for a product or brand', name: 'Sara Example',
-    initials: 'SE', account: 'My account', orders: 'My orders', payment: 'Payment method',
-    support: 'Help and support', logout: 'Sign out', hero: 'The future just got faster',
-    availability: 'Account options are unavailable in this preview.',
-    categories: 'Browse categories', sweets: 'Sweets and snacks', dairy: 'Dairy',
-    frozen: 'Frozen food', produce: 'Fruit and vegetables', electronics: 'Electronics',
-    kids: 'Child care', home: 'Home care',
-  };
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
   document.documentElement.lang = 'en';
   document.documentElement.dir = 'ltr';
-  document.title = 'Souqak | Account menu';
-  trigger.setAttribute('aria-label', 'Account menu');
-  language.href = '?lang=ar';
-  language.lang = 'ar';
-  language.textContent = 'العربية';
-  for (const element of document.querySelectorAll('[data-copy]')) {
-    element.textContent = copy[element.dataset.copy];
+}
+
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
   }
 }
+
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+// shared:home start
+translate({
+  hero: 'The future just got faster',
+  heroText: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
+  discover: 'Discover more', categories: 'Browse categories 🔥', categoriesName: 'Browse categories', viewAll: 'View all',
+  bannerNote: 'Not available in this preview.',
+  categoriesNote: 'View all and the category pages are not available in this preview.',
+  sweets: 'Sweets and snacks', dairy: 'Dairy', frozen: 'Frozen food', produce: 'Fruit and vegetables',
+  electronics: 'Electronics', kids: 'Child care', homecare: 'Home care',
+});
+// shared:home end
+
+const trigger = document.querySelector('#profile-button');
+const account = document.querySelector('.account');
+account.append(document.querySelector('#account-template').content);
+trigger.setAttribute('aria-expanded', 'false');
+trigger.setAttribute('aria-controls', 'account-panel');
+const panel = document.querySelector('#account-panel');
+const shade = document.querySelector('#shade');
+if (english) document.title = 'Souqak | Account menu';
+translate({
+  shopper: 'Souqak shopper',
+  account: 'My account', orders: 'My orders', payment: 'Payment method',
+  support: 'Help and support', logout: 'Sign out',
+  panelNote: 'Menu items are not available in this preview.',
+}, account);
 
 function displayMenu(open) {
   trigger.setAttribute('aria-expanded', String(open));
   panel.hidden = !open;
   shade.hidden = !open;
+  document.body.dataset.active = open ? 'profile' : '';
 }
-
-new ResizeObserver(() => {
-  shade.style.setProperty('--header-end', (header.offsetTop + header.offsetHeight) + 'px');
-}).observe(header);
 
 trigger.addEventListener('click', () => displayMenu(panel.hidden));
 
 document.addEventListener('click', (event) => {
-  if (!panel.hidden && !event.target.closest('.account')) displayMenu(false);
+  if (panel.hidden || event.target.closest('.account')) return;
+  displayMenu(false);
+  if (!event.target.closest('a, button, input, [tabindex]')) trigger.focus({ preventScroll: true });
 });
 
-document.querySelector('.account').addEventListener('focusout', (event) => {
+account.addEventListener('focusout', (event) => {
   const next = event.relatedTarget;
-  if (next && !event.currentTarget.contains(next)) displayMenu(false);
+  if (next && !account.contains(next)) displayMenu(false);
 });
 
 document.addEventListener('keydown', (event) => {

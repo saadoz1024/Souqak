@@ -1,293 +1,693 @@
 <!doctype html>
+<!--
+  Artwork placeholders (flat neutral boxes until the owner supplies the files):
+  1. Header logo, 173x60.
+  2. Header profile picture, 28x28 circle.
+  3. Banner phones picture, 699x372, clipped by the banner.
+  4. Seven category pictures, clipped by their cards; the card watermark is left out.
+  5. Empty notifications illustration (bell with a cross), 54x56.
+-->
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>إشعار</title>
-    <style>
-      :root {
-        font-family: system-ui, sans-serif;
-        color: #0f1217;
-        background: #f7f7fb;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-      }
-      button {
-        font: inherit;
-        color: inherit;
-      }
-      button:focus-visible {
-        outline: 2px solid #7444a4;
-        outline-offset: 2px;
-      }
-      .preview {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 16px clamp(16px, 2.8vw, 40px);
-        background: #fff;
-        border-block-end: 1px solid #e9ebf0;
-      }
-      .preview button,
-      #close {
-        min-block-size: 44px;
-        min-inline-size: 44px;
-        padding: 0 12px;
-        border: 1px solid #d5d7e0;
-        border-radius: 8px;
-        background: #fff;
-        cursor: pointer;
-      }
-      dialog {
-        position: fixed;
-        inset: 110px 0 auto;
-        inset-inline-end: clamp(16px, 2.8vw, 40px);
-        margin: 0;
-        margin-inline-start: auto;
-        inline-size: min(462px, calc(100% - 32px));
-        max-inline-size: none;
-        max-block-size: calc(100dvh - 126px);
-        padding: 0;
-        border: 1px solid #e9ebf0;
-        border-radius: 12px;
-        box-shadow: 0 10px 28px #0c0a2026;
-      }
-      @media (min-height: 590px) {
-        dialog {
-          overflow: visible;
-        }
-        dialog::before {
-          content: "";
-          position: absolute;
-          inset-block-start: -12px;
-          inset-inline-end: 74px;
-          border-inline: 7px solid transparent;
-          border-block-end: 12px solid #e9ebf0;
-        }
-      }
-      dialog::backdrop {
-        background: linear-gradient(transparent 121px, #0c0a2033 121px);
-      }
-      .heading {
-        min-block-size: 52px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 4px 8px;
-        padding-inline: 16px 8px;
-        border-block-end: 1px solid #e9ebf0;
-      }
-      h1 {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        margin: -1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      h2 {
-        margin: 0;
-        font-size: 16px;
-      }
-      .actions {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      #read {
-        border: 0;
-        padding: 6px 0;
-        background: transparent;
-        color: #626879;
-        font-size: 13px;
-      }
-      #close {
-        border: 0;
-        padding: 0;
-        font-size: 24px;
-      }
-      .categories {
-        display: flex;
-        flex-direction: row-reverse;
-      }
-      .categories > * {
-        display: grid;
-        place-items: center;
-        flex: 1;
-        min-block-size: 56px;
-        margin: 0;
-        border: 0;
-        border-block-end: 1px solid #e9ebf0;
-        background: none;
-        color: #626879;
-        font-size: 14px;
-        font-weight: 600;
-      }
-      .categories .current {
-        color: #7444a4;
-        border-block-end: 2px solid #7444a4;
-        background: linear-gradient(transparent, #9762fc29);
-      }
-      .empty {
-        min-block-size: min(350px, max(144px, calc(100dvh - 260px)));
-        display: grid;
-        align-content: center;
-        justify-items: center;
-        gap: 12px;
-        padding: 16px;
-        text-align: center;
-      }
-      .empty p {
-        margin: 0;
-        color: #626879;
-        font-size: 15px;
-      }
-      .illustration {
-        position: relative;
-        width: 64px;
-        height: 64px;
-      }
-      .bell,
-      .bell-base,
-      .muted {
-        position: absolute;
-      }
-      .bell {
-        left: 12px;
-        top: 10px;
-        width: 34px;
-        height: 34px;
-        border-radius: 20px 20px 7px 7px;
-        background: #9fa5b2;
-      }
-      .bell::before {
-        content: "";
-        position: absolute;
-        inset: -6px 12px auto;
-        height: 8px;
-        border-radius: 8px;
-        background: inherit;
-      }
-      .bell-base {
-        left: 4px;
-        top: 39px;
-        width: 48px;
-        height: 18px;
-        border: 5px solid #f1f3f7;
-        border-radius: 20px;
-        background: #686e7d;
-      }
-      .muted {
-        display: grid;
-        place-items: center;
-        top: 8px;
-        right: 4px;
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
-        background: #f1f3f7;
-        color: #686e7d;
-        font:
-          600 20px/1 system-ui,
-          sans-serif;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1 id="page-title"></h1>
-      <div class="preview">
-        <button id="locale" type="button" lang="en">English</button>
-        <button
-          id="open"
-          type="button"
-          aria-haspopup="dialog"
-          aria-controls="notifications"
-        ></button>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-NxUjQipVbE2nQm8jbqFxe3bSn1uBJuF05yEMzd9ZvIo='; script-src 'sha256-oaduvCzI4oh40L7EtY8CxGyrIDiLCFo6hQVpbSYmsFM='; font-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>سوقك | الإشعارات</title>
+<style>
+/* shared:base start */
+/* Readex Pro comes from the repository's pinned package. Without it the page falls back to system fonts.
+   93.5% brings its Arabic to the line lengths of the original, and 92.5% its Latin letters and digits to the line breaks of the English page.
+   Both faces reach the same height above and below the line, which puts the text on the original's height. */
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 85.4%;
+  descent-override: 34.6%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 84.5%;
+  descent-override: 34.2%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+/* Browsers cut text in a field to the font's own height, which would take the hamza and the dots under letters.
+   The same files with more room above and below: nothing is cut and the text stays on the same line. */
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 92.5%;
+  ascent-override: 137.3%;
+  descent-override: 86.5%;
+  src: url("../fonts-readex/readex-pro-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Souqak Readex Field";
+  font-weight: 160 700;
+  size-adjust: 93.5%;
+  ascent-override: 135.8%;
+  descent-override: 85.6%;
+  src: url("../fonts-readex/readex-pro-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFF;
+}
+:root {
+  font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  color: #1f242e;
+  background: #fff;
+  --ink: #0c0a20;
+  --purple: #7444a4;
+  --grey: #686e7d;
+  --line: #e9ebf0;
+  --line-strong: #d1d5de;
+  --surface: #f1f3f7;
+  --placeholder: #d1d5de;
+  /* Button colours. The original's colour is noted beside each one. */
+  --button-icon: #686e7d;       /* original #686e7d: cart, bell */
+  --button-surface: #f6f8fa;    /* original #f6f8fa: category menu */
+  --button-text: #4e5663;       /* original #4e5663: category menu */
+  --button-glass: #ffffff33;    /* original #ffffff33: banner button */
+  --button-glass-text: #fff;    /* original #ffffff */
+  --button-link: #7444a4;       /* original #7444a4: view all */
+  --button-danger: #e22014;     /* original #e92215: sign out, darkened for contrast */
+  --badge: #d62a4a;             /* original #ef4261: header counts, darkened for contrast */
+}
+* { box-sizing: border-box; }
+body { position: relative; margin: 0; }
+[hidden] { display: none !important; }
+button, input, a { font: inherit; }
+input { font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration: none; }
+button { padding: 0; border: 0; background: none; color: inherit; }
+svg { display: block; flex: none; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+/* The design's own height; the preview note comes after it. */
+.frame { position: relative; min-height: 1024px; overflow-x: clip; }
+.stage { position: relative; }
+.preview-note { padding: 12px 40px; font-size: 12px; line-height: 18px; color: var(--grey); }
+@media (max-width: 760px) {
+  .frame { min-height: 100vh; }
+  .preview-note { padding-inline: 16px; }
+}
+/* shared:base end */
+
+/* shared:header start */
+.top-bar, .main-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 40px;
+  background: #fff;
+  box-shadow: inset 0 -1px var(--line);
+}
+.top-bar { min-height: 60px; gap: 16px; font-size: 14px; line-height: 20px; }
+.top-links { display: flex; flex-wrap: wrap; column-gap: 20px; color: var(--grey); }
+.language {
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: #1b1b1b;
+  font-weight: 500;
+}
+.language svg:last-child { color: #292d32; }
+/* Says which header controls are unavailable, in the empty middle of the bar. */
+.header-note { min-width: 0; color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
+.main-bar { height: 100px; gap: 16px; }
+/* A transparent border or outline is invisible here and becomes a real edge in high contrast. */
+.logo { flex: none; width: 173px; height: 60px; outline: 1px solid transparent; background: var(--placeholder); }
+.search {
+  display: flex;
+  flex: 0 1 840px;
+  min-width: 0;
+  height: 48px;
+  border-radius: 12px;
+  background: #fff;
+  outline: 1px solid transparent;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.category {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 126px;
+  border: 1px solid transparent;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+  background: var(--button-surface);
+  color: var(--button-text);
+  font-size: 14px;
+  line-height: 20px;
+}
+.category svg { color: #434950; }
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  border-radius: 12px;
+}
+.search-field svg { color: #686d73; }
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  color: var(--ink);
+}
+.search-field input::placeholder { color: #6f7585; opacity: 1; } /* original #9fa5b2, 2.47 to 1: too light to read */
+.search-field:focus-within, body[data-active="search"] .search-field, body[data-active="typing"] .search-field {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 1px #4e5663;
+}
+.search-caret {
+  position: absolute;
+  inset-inline-start: 46.6px;
+  inset-block-start: 14.4px;
+  display: none;
+  width: 2px;
+  height: 18px;
+  background: #9fa5b2;
+}
+body[data-active="typing"] .search-caret { display: block; }
+body[data-active="typing"] .search-field input::placeholder { color: transparent; opacity: 0; }
+.actions { display: flex; flex: none; gap: 12px; margin-inline-start: auto; }
+.action {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--button-icon);
+}
+body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-button { background: var(--line); }
+.badge {
+  position: absolute;
+  top: 3px;
+  left: 23px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--badge);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 200;
+  line-height: 17px;
+  transform: translateZ(0); /* grey smoothing: coloured edges made the digit look bold */
+}
+.profile-picture { width: 28px; height: 28px; border: 1px solid transparent; border-radius: 50%; background: var(--placeholder); }
+.account { position: relative; }
+@media (min-width: 1101px) {
+  .actions { margin-inline-start: 0; }
+}
+@media (max-width: 1100px) {
+  .top-bar, .main-bar { padding-inline: 16px; }
+  .main-bar { flex-wrap: wrap; align-content: center; height: auto; min-height: 100px; padding-block: 12px; row-gap: 12px; }
+  .search { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  .top-bar { flex-wrap: wrap; row-gap: 0; }
+  /* Each link can be touched on 44px, padding included; the words stay where they were. */
+  .top-links { flex: 1 1 0; column-gap: 0; margin-inline: -10px; }
+  .top-links span { display: flex; align-items: center; min-width: 44px; min-height: 44px; padding-inline: 10px; }
+  .header-note { order: 1; flex-basis: 100%; padding-block-end: 8px; text-align: start; }
+}
+@media (max-width: 480px) {
+  .top-bar { align-items: flex-start; padding-block: 8px; }
+  .main-bar { column-gap: 8px; }
+  .logo { width: 104px; height: 36px; }
+  .actions { gap: 8px; }
+  .category { width: auto; padding-inline: 12px; white-space: nowrap; }
+  .search-field input { text-overflow: ellipsis; }
+  .search-field input::placeholder { font-size: 12px; }
+  /* The field is read only, so the hidden clear button must not take room from the hint. */
+  .search-field input::-webkit-search-cancel-button { display: none; }
+}
+@media (forced-colors: active) {
+  .top-bar, .main-bar { border-block-end: 1px solid; }
+}
+/* shared:header end */
+
+/* shared:home start */
+.home { padding: 32px 48px 30px; }
+/* Screen readers get these plain words. The words on the screen carry stretch marks and are hidden from them. */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-start;
+  min-height: 464px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: #fff;
+}
+/* The banner artwork keeps its place on the left, and the text on the right, in both languages. */
+[dir="ltr"] .banner { justify-content: flex-end; }
+.glow { position: absolute; }
+/* Placed and sized to the light that shows around the phones in the original. */
+.glow-tall { left: 288px; top: -30px; width: 189px; height: 641px; background: #bfc8fb; filter: blur(57px); opacity: .93; }
+.glow-base { left: -140px; top: 438px; width: 653px; height: 187px; border-radius: 50%; background: #4a32e3; filter: blur(30px); opacity: .89; }
+.glow-wide { left: -86px; top: 333px; width: 961px; height: 523px; border-radius: 50%; background: #9aa4f9; filter: blur(39px); opacity: .85; }
+.glow-warm { left: 129px; top: 424px; width: 510px; height: 68px; border-radius: 50%; background: #ffa25f; filter: blur(30px); }
+/* The visible phones, not the picture file's transparent box. */
+.phones { position: absolute; left: 50px; top: 93px; width: min(699px, calc(100% - 452px)); height: 372px; border-radius: 48px 48px 0 0; outline: 1px solid transparent; background: var(--placeholder); }
+.banner-copy {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 402px;
+  padding: 48px 48px 0;
+}
+.banner-copy h1 { font-size: 48px; font-weight: 600; line-height: 52.8px; }
+.banner-copy .line { display: block; white-space: nowrap; }
+.banner-copy .accent { color: #bba4ff; }
+/* The stretch marks in the Arabic copy bring each line to the original's length.
+   In the headline the first line ends a little further out and the second a little further in, and both move
+   a hair apart, so that their last letters do not touch. The section heading is also set tighter, as in the original. */
+[dir="rtl"] .banner-copy .line { position: relative; }
+[dir="rtl"] .banner-copy .first { top: -.045em; }
+[dir="rtl"] .banner-copy .second { top: .02em; }
+[dir="rtl"] .categories h2 { transform: scaleX(.97); transform-origin: right; }
+[dir="rtl"] .flame { margin-inline-start: -8.5px; }
+.banner-copy p { width: 238px; margin-block-start: 89px; color: #e4e3e5; font-size: 16px; line-height: 24px; }
+.banner-action { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 24px; }
+.banner-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 167px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--button-glass);
+  color: var(--button-glass-text);
+  font-size: 16px;
+  font-weight: 500;
+}
+.banner-button:focus-visible { outline-color: #fff; }
+/* These notes say why the banner button, and "view all" with the categories, do nothing. They sit in empty space. */
+.banner-copy .banner-note { flex: 1 1 100px; margin-block-start: 0; font-size: 12px; line-height: 18px; text-wrap: balance; }
+.categories-note { margin-inline-start: auto; color: var(--grey); font-size: 12px; line-height: 18px; }
+.dots {
+  position: absolute;
+  left: 644px;
+  top: 450px;
+  display: flex;
+  direction: ltr;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 55px;
+  height: 28px;
+  border-radius: 100px;
+  background: #fff;
+  box-shadow: 0 1px 2px #0000001a;
+}
+.dots i { width: 3px; height: 8px; border-radius: 2px; background: #9e9da6; }
+.dots i:nth-child(2) { height: 12px; background: var(--ink); }
+.categories { margin-block-start: 80px; }
+.categories-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.categories h2 { color: var(--ink); font-size: 32px; font-weight: 600; line-height: 36px; }
+.view-all {
+  display: flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--button-link);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 27px;
+}
+.view-all span:last-child { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); }
+[dir="ltr"] .view-all svg { transform: scaleX(-1); }
+.category-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px; margin-block-start: 24px; }
+.category-grid li {
+  position: relative;
+  overflow: hidden;
+  height: 198px;
+  border-radius: 16px;
+  outline: 1px solid transparent;
+  background: var(--surface);
+  color: #4e5663;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.category-grid p { position: relative; z-index: 1; padding: 24.6px 4px 0; }
+/* Three titles sit 8px left of centre in the original. */
+[dir="rtl"] .category-grid .off-centre p { padding-right: 0; padding-left: 0; transform: translateX(-8.4px); }
+[dir="rtl"] .category-grid .kids p { padding-block-start: 12.6px; }
+.category-picture { position: absolute; bottom: 0; outline: 1px solid transparent; background: var(--placeholder); }
+.sweets .category-picture { left: 29.3px; top: 91px; width: 122px; }
+.dairy .category-picture { left: 5.6px; top: 94px; width: 160px; }
+.frozen .category-picture { left: .9px; top: 88px; width: 167px; }
+.produce .category-picture { left: 5.1px; top: 89px; width: 150px; }
+.electronics .category-picture { left: 24.4px; top: 94px; width: 113px; }
+.kids .category-picture { left: 17.7px; top: 97px; width: 138px; }
+.homecare .category-picture { left: 20px; top: 88px; width: 116px; }
+@media (max-width: 1100px) {
+  .home { padding-inline: 16px; }
+  .phones, .glow, .dots { display: none; }
+  .banner-copy { width: 100%; padding: 40px 24px; }
+  .banner-copy .line { white-space: normal; }
+  .category-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); }
+  .category-grid .category-picture { left: 50%; max-width: 100%; transform: translateX(-50%); }
+}
+@media (max-width: 900px) {
+  .view-all { min-height: 44px; margin-block: -4px; } /* 44px to touch, in the same row height */
+  .categories-note { order: 1; flex-basis: 100%; margin-block: -8px; }
+}
+@media (max-width: 480px) {
+  .banner { min-height: 0; }
+  .banner-copy h1 { font-size: 32px; line-height: 40px; }
+  .banner-copy p { width: 100%; margin-block-start: 24px; }
+  .categories { margin-block-start: 40px; }
+  .categories h2 { font-size: 24px; }
+}
+/* shared:home end */
+
+:root {
+  --button-mark-read: #0f1217; /* original #0f1217: mark all as read, unavailable */
+  --button-tab-off: #1f242e;   /* original #1f242e: offers tab, unavailable */
+  --button-close: #1d242d;     /* original #1d242d */
+}
+.actions { position: relative; }
+#notice-panel { position: absolute; z-index: 2; inset-inline-end: 0; top: 62px; width: min(462px, calc(100vw - 32px)); }
+.pointer { position: absolute; bottom: 100%; inset-inline-end: 75px; fill: var(--line); }
+.sheet {
+  position: relative;
+  overflow: hidden;
+  min-height: 460px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214;
+}
+.sheet::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--line); border-radius: inherit; pointer-events: none; }
+.notice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding-inline: 16px; }
+.notice-head h2 { color: #0f1217; font-size: 16px; font-weight: 500; line-height: 20px; }
+.notice-actions { display: flex; align-items: center; gap: 12px; }
+#mark-read { color: var(--button-mark-read); font-size: 12px; line-height: 16px; }
+#notice-close { position: relative; z-index: 1; width: 20px; height: 20px; color: var(--button-close); cursor: pointer; }
+#notice-close::after { content: ""; position: absolute; inset: -12px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; height: 56px; box-shadow: inset 0 -1px var(--line); }
+.tabs > * { display: grid; place-items: center; color: var(--button-tab-off); font-size: 14px; font-weight: 500; line-height: 16px; }
+.tabs .current { color: var(--purple); background: linear-gradient(#9762fc00, #9762fc29); box-shadow: inset 0 -1.5px var(--purple); }
+.tabs .current { outline: 2px solid transparent; outline-offset: -3px; } /* marks the chosen tab in high contrast */
+.tabs button:focus-visible { outline-offset: -2px; }
+.notice-empty { padding-block-start: 128px; text-align: center; }
+.notice-art { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto; }
+.notice-art i { width: 54px; height: 56px; outline: 1px solid transparent; background: var(--placeholder); }
+.notice-empty p { margin-block-start: 12px; color: #6f7585; font-size: 14px; line-height: 20px; } /* original #9fa5b2, darkened for contrast */
+@media (max-width: 480px) {
+  .pointer { inset-inline-end: 73px; }
+  #mark-read { min-height: 44px; }
+}
+/* Why the actions in the open panel do nothing. */
+#panel-note { position: absolute; inset-inline: 0; top: calc(100% + 12px); width: fit-content; max-width: 100%; margin-inline: auto; padding: 6px 12px; outline: 1px solid transparent; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; line-height: 18px; text-align: center; text-wrap: balance; }
+#shade { position: absolute; z-index: 1; inset: -1px 0 0; background: #0c0a2033; backdrop-filter: blur(4px); }
+@media (forced-colors: active) { /* shadows and gradients are removed there, so the lines become borders */
+  .tabs { border-block-end: 1px solid; }
+}
+</style>
+</head>
+<body>
+<div class="frame">
+<!-- shared:header start -->
+<header class="store-header">
+  <div class="top-bar">
+    <nav class="top-links" aria-label="روابط المتجر" data-label="topLinks">
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="mall">مول</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="membership">عضويتنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="about">من نحن</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="contact">اتصل بنا</span>
+      <span role="link" aria-disabled="true" aria-describedby="header-note" data-copy="codes">اكواد خصم</span>
+    </nav>
+    <p class="header-note" id="header-note" data-copy="headerNote">روابط المتجر والفئات والبحث والسلة والإشعارات غير متاحة في المعاينة.</p>
+    <a class="language" id="language" href="?lang=en" lang="en" aria-label="EN English">
+      <svg class="flag" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#0052b4"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#f0f0f0" stroke-width="2.6"/><path d="m2.3 2.3 11.4 11.4m0-11.4L2.3 13.7" stroke="#d80027" stroke-width=".9"/><path d="M8 0v16M0 8h16" stroke="#f0f0f0" stroke-width="4.6"/><path d="M8 0v16M0 8h16" stroke="#d80027" stroke-width="2.6"/></svg>
+      <span id="language-name">EN</span>
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </a>
+  </div>
+  <div class="main-bar">
+    <div class="logo" role="img" aria-label="سوقك" data-label="brand"></div>
+    <div class="search" role="search">
+      <button type="button" class="category" aria-disabled="true" aria-describedby="header-note">
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <span data-copy="allCategories">جميع الفئات</span>
+      </button>
+      <div class="search-field">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11.5" cy="11.5" r="9"/><path d="m18 18 4 4"/></svg>
+        <input type="search" readonly aria-label="البحث" data-label="searchLabel" aria-describedby="header-note" placeholder="ابحث عن منتج أو علامة تجارية هنا" data-placeholder="search">
+        <span class="search-caret" aria-hidden="true"></span>
       </div>
-      <dialog
-        id="notifications"
-        closedby="any"
-        aria-labelledby="title"
-        aria-describedby="empty-message"
-      >
-        <header class="heading">
-          <h2 id="title"></h2>
-          <div class="actions">
-            <button id="read" type="button" disabled></button>
-            <button id="close" type="button" autofocus>×</button>
-          </div>
-        </header>
-        <div class="categories">
-          <p class="current" id="all" aria-current="true"></p>
-          <button id="offers" type="button" disabled></button>
+    </div>
+    <div class="actions">
+      <button type="button" class="action" aria-disabled="true" aria-describedby="header-note" aria-label="السلة، 0" data-label="cart">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z"/><rect x="4" y="8.5" width="17" height="8.2" rx="2.3"/><circle cx="8.2" cy="20.5" r="1.75"/><circle cx="16.2" cy="20.5" r="1.75"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <button type="button" class="action" id="bell-button" aria-disabled="true" aria-describedby="header-note" aria-label="الإشعارات، 0" data-label="bell">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 1.8a6 6 0 0 0-6 6v2.8q0 1-.5 1.9l-1.1 1.8c-.8 1.3-.2 2.7 1.2 3.1 4.2 1.4 8.6 1.4 12.8 0 1.4-.4 2-1.8 1.2-3.1l-1.1-1.8q-.5-.9-.5-1.9V7.8a6 6 0 0 0-6-6zM9.2 19.9h5.6q-.9 1.9-2.8 1.9t-2.8-1.9z"/></svg>
+        <span class="badge" aria-hidden="true">0</span>
+      </button>
+      <div class="account">
+        <button type="button" class="action" id="profile-button" aria-label="قائمة الحساب" data-label="accountMenu">
+          <span class="profile-picture" aria-hidden="true"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+<!-- shared:header end -->
+<div class="stage">
+<!-- shared:home start -->
+<main class="home" id="page">
+  <section class="banner" aria-labelledby="hero-title">
+    <span class="glow glow-tall"></span><span class="glow glow-base"></span><span class="glow glow-wide"></span><span class="glow glow-warm"></span>
+    <span class="phones"></span>
+    <div class="banner-copy">
+      <h1 id="hero-title"><span class="spoken" data-copy="hero">والآن أصبح المستقبل أسرع</span><span aria-hidden="true" data-copy="hero"><span class="line first">والآن أصبـــــــــــــــــــح</span> <span class="line accent second">المستقبـــــــــــــــــــــــل</span> <span class="line accent third">أســــــــــــــــــــــــــــــــــــــــــــــــــرع</span></span></h1>
+      <p data-copy="heroText">آيفون 17 مع معالج A19 Bionic<br>الجديد يعيد تعريف القوة والدقة.</p>
+      <div class="banner-action">
+      <button type="button" class="banner-button" aria-disabled="true" aria-describedby="banner-note">
+        <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12l-.8 11H4.8zM7 8V5a3 3 0 0 1 6 0v3"/></svg>
+        <span data-copy="discover">اكتشف المزيد</span>
+      </button>
+      <p class="banner-note" id="banner-note" data-copy="bannerNote">غير متاح في هذه المعاينة.</p>
+      </div>
+    </div>
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+  </section>
+  <section class="categories" aria-labelledby="categories-title">
+    <div class="categories-head">
+      <h2 id="categories-title"><span class="spoken" data-copy="categoriesName">تصفّح الاقسام</span><span aria-hidden="true" data-copy="categories">تصفّــــح الاقســــــام <span class="flame">🔥</span></span></h2>
+      <p class="categories-note" id="categories-note" data-copy="categoriesNote">عرض الكل وصفحات الأقسام غير متاحة في هذه المعاينة.</p>
+      <span class="view-all" role="link" aria-disabled="true" aria-describedby="categories-note">
+        <span data-copy="viewAll">عرض الكل</span>
+        <span><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4 6 8l4 4"/></svg></span>
+      </span>
+    </div>
+    <ul class="category-grid">
+      <li class="sweets"><p><span class="spoken" data-copy="sweets">الحلويات والتسالي</span><span aria-hidden="true" data-copy="sweets">الحلويـــــــــــــات<br>والتســــــــــالي</span></p><span class="category-picture"></span></li>
+      <li class="dairy"><p><span class="spoken" data-copy="dairy">الألبان</span><span aria-hidden="true" data-copy="dairy">الألبــــــــــــــــان</span></p><span class="category-picture"></span></li>
+      <li class="frozen"><p><span class="spoken" data-copy="frozen">أطعمة مجمدة</span><span aria-hidden="true" data-copy="frozen">أطعــــــــــــــمة<br>مجمـــــــــدة</span></p><span class="category-picture"></span></li>
+      <li class="produce off-centre"><p><span class="spoken" data-copy="produce">فواكه وخضروات</span><span aria-hidden="true" data-copy="produce">فــــــــــــــــواكه<br>وخضـــــــــروات</span></p><span class="category-picture"></span></li>
+      <li class="electronics"><p><span class="spoken" data-copy="electronics">إلكترونيات</span><span aria-hidden="true" data-copy="electronics">إلكتــــــــرونيـــــــات</span></p><span class="category-picture"></span></li>
+      <li class="kids off-centre"><p><span class="spoken" data-copy="kids">رعاية الطفل</span><span aria-hidden="true" data-copy="kids">رعــــــــــــاية<br>الطفـــــــــــل</span></p><span class="category-picture"></span></li>
+      <li class="homecare off-centre"><p><span class="spoken" data-copy="homecare">الرعاية المنزلية</span><span aria-hidden="true" data-copy="homecare">الرعــــــــــــاية<br>المنــــــــزلية</span></p><span class="category-picture"></span></li>
+    </ul>
+  </section>
+</main>
+<!-- shared:home end -->
+<div id="shade" aria-hidden="true" hidden></div>
+</div>
+</div>
+<!-- shared:base start -->
+<footer class="preview-note"><p id="preview-note" data-copy="previewNote">معاينة: الأزرار والروابط غير المتاحة لا تنفّذ شيئًا.</p></footer>
+<!-- shared:base end -->
+<template id="panel-template">
+  <div id="notice-panel" role="dialog" aria-labelledby="notice-title" aria-describedby="notice-empty" hidden>
+    <svg class="pointer" viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z"/></svg>
+    <div class="sheet">
+      <div class="notice-head">
+        <h2 id="notice-title" data-copy="title">إشعار</h2>
+        <div class="notice-actions">
+          <button type="button" id="mark-read" aria-disabled="true" aria-describedby="panel-note" data-copy="read">تحديد الكل كمقروء</button>
+          <button type="button" id="notice-close" aria-label="إغلاق" data-label="close"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.7" y="1.7" width="16.6" height="16.6" rx="4.5"/><path d="m7.4 7.4 5.2 5.2m0-5.2-5.2 5.2"/></svg></button>
         </div>
-        <div class="empty">
-          <div class="illustration" aria-hidden="true">
-            <span class="bell"></span><span class="bell-base"></span
-            ><span class="muted">×</span>
-          </div>
-          <p id="empty-message"></p>
-        </div>
-      </dialog>
-    </main>
-    <script>
-      const dialog = document.querySelector("#notifications");
-      const opener = document.querySelector("#open");
-      const closer = document.querySelector("#close");
-      const locale = document.querySelector("#locale");
-      const labels = {
-        ar: {
-          "page-title": "معاينة الإشعارات",
-          open: "فتح معاينة الإشعارات",
-          title: "إشعار",
-          read: "تحديد الكل كمقروء",
-          all: "الكل",
-          offers: "عروض",
-          "empty-message": "يبدو أن إشعارك فارغ",
-          close: "إغلاق المعاينة",
-        },
-        en: {
-          "page-title": "Notifications preview",
-          open: "Open notifications preview",
-          title: "Notifications",
-          read: "Mark all as read",
-          all: "All",
-          offers: "Offers",
-          "empty-message": "It looks like you have no notifications",
-          close: "Close preview",
-        },
-      };
+      </div>
+      <div class="tabs">
+        <button type="button" aria-disabled="true" aria-describedby="panel-note" data-copy="offers">عروض</button>
+        <p class="current" aria-current="true" data-copy="all">الكل</p>
+      </div>
+      <div class="notice-empty">
+        <span class="notice-art" aria-hidden="true"><i></i></span>
+        <p id="notice-empty" data-copy="empty">يبدو أن إشعارك فارغ</p>
+      </div>
+    </div>
+    <p id="panel-note" data-copy="panelNote">تحديد الكل كمقروء والعروض غير متاحين في هذه المعاينة.</p>
+  </div>
+</template>
+<script>
+// shared:base start
+'use strict';
 
-      function setLanguage(language) {
-        const arabic = language === "ar";
-        document.documentElement.lang = language;
-        document.documentElement.dir = arabic ? "rtl" : "ltr";
-        document.title = labels[language].title;
-        for (const [id, value] of Object.entries(labels[language])) {
-          if (id === "close") closer.setAttribute("aria-label", value);
-          else document.getElementById(id).textContent = value;
-        }
-        locale.lang = arabic ? "en" : "ar";
-        locale.textContent = arabic ? "English" : "العربية";
-      }
+const english = new URLSearchParams(location.search).get('lang') === 'en';
+if (english) {
+  document.documentElement.lang = 'en';
+  document.documentElement.dir = 'ltr';
+}
 
-      setLanguage(
-        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
-      );
-      locale.addEventListener("click", () => setLanguage(locale.lang));
+/* Swaps the Arabic copy for English. Line breaks in English copy are left to the browser. */
+function translate(words, root = document) {
+  if (!english) return;
+  for (const element of root.querySelectorAll('[data-copy]')) {
+    if (element.dataset.copy in words) element.textContent = words[element.dataset.copy];
+  }
+  for (const element of root.querySelectorAll('[data-label]')) {
+    if (element.dataset.label in words) element.setAttribute('aria-label', words[element.dataset.label]);
+  }
+  for (const element of root.querySelectorAll('[data-placeholder]')) {
+    if (element.dataset.placeholder in words) element.placeholder = words[element.dataset.placeholder];
+  }
+}
 
-      // Preview adaptation: the modal owns focus until Close, Escape, or light dismissal.
-      opener.addEventListener("click", () => dialog.showModal());
-      closer.addEventListener("click", () => dialog.close());
-      dialog.addEventListener("close", () => opener.focus());
-    </script>
-  </body>
+translate({ previewNote: 'Preview: unavailable buttons and links do nothing.' });
+// shared:base end
+
+// shared:header start
+translate({
+  topLinks: 'Store links', mall: 'Mall', membership: 'Membership', about: 'About us',
+  contact: 'Contact us', codes: 'Discount codes', brand: 'Souqak', allCategories: 'All categories',
+  searchLabel: 'Search', search: 'Search for a product or brand', cart: 'Cart, 0',
+  bell: 'Notifications, 0', accountMenu: 'Account menu',
+  headerNote: 'Store links, categories, search, cart and notifications are not available in this preview.',
+});
+
+if (english) {
+  const language = document.querySelector('#language');
+  language.href = '?lang=ar';
+  language.lang = 'ar';
+  language.setAttribute('aria-label', 'العربية');
+  language.querySelector('#language-name').textContent = 'العربية';
+  language.querySelector('.flag').setAttribute('hidden', '');
+}
+
+/* Narrow screens show the search under the buttons, so it also comes after them for the keyboard. */
+const narrowHeader = matchMedia('(max-width: 1100px)');
+function placeSearch() {
+  const bar = document.querySelector('.main-bar');
+  const box = bar.querySelector('.search');
+  const focused = box.contains(document.activeElement) ? document.activeElement : null;
+  if (narrowHeader.matches) bar.append(box);
+  else bar.querySelector('.logo').after(box);
+  if (focused) focused.focus({ preventScroll: true });
+}
+narrowHeader.addEventListener('change', placeSearch);
+placeSearch();
+// shared:header end
+
+// shared:home start
+translate({
+  hero: 'The future just got faster',
+  heroText: 'iPhone 17 with the new A19 Bionic chip redefines power and precision.',
+  discover: 'Discover more', categories: 'Browse categories 🔥', categoriesName: 'Browse categories', viewAll: 'View all',
+  bannerNote: 'Not available in this preview.',
+  categoriesNote: 'View all and the category pages are not available in this preview.',
+  sweets: 'Sweets and snacks', dairy: 'Dairy', frozen: 'Frozen food', produce: 'Fruit and vegetables',
+  electronics: 'Electronics', kids: 'Child care', homecare: 'Home care',
+});
+// shared:home end
+
+/* This screen has no account menu, so the shared profile button is unavailable here. */
+const profileButton = document.querySelector('#profile-button');
+profileButton.setAttribute('aria-disabled', 'true');
+profileButton.setAttribute('aria-describedby', 'header-note');
+document.querySelector('#header-note').textContent = english
+  ? 'Store links, categories, search, cart and account are not available in this preview.'
+  : 'روابط المتجر والفئات والبحث والسلة والحساب غير متاحة في المعاينة.';
+
+const bell = document.querySelector('#bell-button');
+const shade = document.querySelector('#shade');
+bell.after(document.querySelector('#panel-template').content);
+const panel = document.querySelector('#notice-panel');
+const closer = document.querySelector('#notice-close');
+if (english) document.title = 'Souqak | Notifications';
+translate({
+  title: 'Notifications', read: 'Mark all as read', close: 'Close', offers: 'Offers', all: 'All',
+  panelNote: 'Mark all as read and Offers are not available in this preview.',
+  empty: 'It looks like you have no notifications',
+}, panel);
+
+/* The shared header marks the bell unavailable; on this screen it opens the panel. */
+bell.removeAttribute('aria-disabled');
+bell.removeAttribute('aria-describedby');
+bell.setAttribute('aria-haspopup', 'dialog');
+bell.setAttribute('aria-controls', 'notice-panel');
+bell.setAttribute('aria-expanded', 'false');
+
+function showPanel(open) {
+  bell.setAttribute('aria-expanded', String(open));
+  panel.hidden = !open;
+  shade.hidden = !open;
+  document.body.dataset.active = open ? 'bell' : '';
+}
+
+function closePanel() {
+  showPanel(false);
+  bell.focus({ preventScroll: true });
+}
+
+bell.addEventListener('click', () => {
+  if (!panel.hidden) return closePanel();
+  showPanel(true);
+  closer.focus({ preventScroll: true });
+});
+
+closer.addEventListener('click', closePanel);
+
+document.addEventListener('click', (event) => {
+  const path = event.composedPath();
+  if (panel.hidden || path.includes(panel) || path.includes(bell)) return;
+  showPanel(false);
+  if (!event.target.closest('a, button, input, [tabindex]')) bell.focus({ preventScroll: true });
+});
+
+document.querySelector('.actions').addEventListener('focusout', (event) => {
+  const next = event.relatedTarget;
+  if (next && !panel.contains(next) && next !== bell) showPanel(false);
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !panel.hidden) closePanel();
+});
+</script>
+</body>
 </html>

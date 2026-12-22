@@ -956,7 +956,7 @@
       "title": "Account menu",
       "titleAr": "قائمة الحساب",
       "pr": 97,
-      "commit": "c7ca287530af2b9b83d3f97ce5465fa59d126bba",
+      "commit": "0564e00d508ec2a1e2333106b2934dda6143a2ea",
       "pages": [
         {
           "lang": "ar",
@@ -966,6 +966,9 @@
           "lang": "en",
           "href": "/review-gallery/w002/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -977,7 +980,7 @@
       "title": "Sign-out confirmation",
       "titleAr": "تأكيد تسجيل الخروج",
       "pr": 117,
-      "commit": "ae11c0aff50e04b4e6a4ac8810915ef3c3e4477d",
+      "commit": "bfa099fc7a6b5f045e0f6c923eddfaad4c2a74df",
       "pages": [
         {
           "lang": "ar",
@@ -987,6 +990,9 @@
           "lang": "en",
           "href": "/review-gallery/w004/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -998,7 +1004,7 @@
       "title": "Empty search",
       "titleAr": "البحث الفارغ",
       "pr": 135,
-      "commit": "4fa49956fa3f426d790c31b25c975fdc5a06e82d",
+      "commit": "8ac2c3ec99bffafc324f19788fbcd8eef08d8d0d",
       "pages": [
         {
           "lang": "ar",
@@ -1008,6 +1014,9 @@
           "lang": "en",
           "href": "/review-gallery/w005/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1019,7 +1028,7 @@
       "title": "Filled search suggestions",
       "titleAr": "اقتراحات البحث",
       "pr": 139,
-      "commit": "19e8c2ad4efb1125699a418d2e41b34baa4f69ec",
+      "commit": "0f3f9e9591315549fbdd192e8ca101e732ab7788",
       "pages": [
         {
           "lang": "ar",
@@ -1029,6 +1038,9 @@
           "lang": "en",
           "href": "/review-gallery/w006/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1040,7 +1052,7 @@
       "title": "Search history",
       "titleAr": "سجل البحث",
       "pr": 150,
-      "commit": "f16ec55cb70280175a21ae6d449c89cfd56ab99d",
+      "commit": "f0fd740f39ab14568c144e45daab9c9eded26cb0",
       "pages": [
         {
           "lang": "ar",
@@ -1050,6 +1062,9 @@
           "lang": "en",
           "href": "/review-gallery/w007/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1061,7 +1076,7 @@
       "title": "Notifications",
       "titleAr": "الإشعارات",
       "pr": 140,
-      "commit": "37aada36ff72fea2ec9c9227436137aaa65cc55d",
+      "commit": "e2be1ff59f5522249cd5eef36bb9b3c63b2d527c",
       "pages": [
         {
           "lang": "ar",
@@ -1071,6 +1086,9 @@
           "lang": "en",
           "href": "/review-gallery/w009/index.html?lang=en"
         }
+      ],
+      "adaptations": [
+        "Readex Pro font URLs point to the bundled copy of the pinned font files."
       ]
     },
     {
@@ -1440,6 +1458,9 @@
   "files": {
     "en.html": "2ebd16ba271aeeb1c1e65e19f213dfdc3b932ca58ec498172c2b88fd443556f6",
     "f001/index.html": "4b408cfee84e20a78e066188be28ece5d5cf2d2b31c62a43d6e50e6955889cc6",
+    "fonts-readex/license.txt": "3c9ee4cebc80a5fbdffbdbee28290ce0d3f359dbf4262fec4f80f6eb81a67ff7",
+    "fonts-readex/readex-pro-arabic-wght-normal.woff2": "b5815b71c48e513b5e65eb281dd53e5d6a556d6dac511a5d2cd00d628850d5c4",
+    "fonts-readex/readex-pro-latin-wght-normal.woff2": "7074eeb987a25349069ed5c784e204904b928f4c878e9c3c88d636c01081ae52",
     "index.html": "587c790daef6fa876bc185cbc12c0a317b7a5bbb8487bf474ce76ca899bd83c1",
     "s006/index.html": "4118d72cafc21893d178bf36ac01e63857ff3c85a6f3f8db87a5bb4e1c0a1d46",
     "v015/index.html": "2b43c740c809dbf4b05c139961a3ae97a799945b5ee1aa6d720147200be5cb6e",
@@ -1880,12 +1901,12 @@
     "v061/en.html": "86e8e3497890efef2e54d79832711bb4d90d0a5167da8ca483e8da082073deae",
     "v061/product-options.css": "6be4527098d1de02c38e55332f56b60edb89e37486c180253d397dd52340d841",
     "v062/index.html": "5a547f8ef6a5dcad90ac4b5e57c0af72f708bdca0e49535b9e7f9a79f01e21c0",
-    "w002/index.html": "03be4fc74d9c9b3e86052782949d63057839f3b5d562ed4ed07ead00f84f1fa7",
-    "w004/index.html": "e1ca19c8c75d848f3e9d8dafe6aee3713b7f97cd34ac9cc3a2b0f8a0e3765423",
-    "w005/index.html": "e2bf0438ddf4c1b6e11f30ce35014953dc4893f301e178e4d289ff8857600dc1",
-    "w006/index.html": "48f7400c55175088b6e8095d3cd88c44aa0655e555ac86a3af27a3c40617e958",
-    "w007/index.html": "c366a5ba93213215a21b18b6eb488d7c3e2fec5df0bb21e970590621001abb13",
-    "w009/index.html": "76d5478c34c13021cadd2cea103f2880c0164fa99a3a87f27d8c4b3fc00da845",
+    "w002/index.html": "df4221628220aa16f153ceabb22c59e6902ddcf59a9070b1556e84d120a0d8ca",
+    "w004/index.html": "1988dd38f3f2e3eb0a5f6a2cdb1b9e0e1b4c7a3f2dfda56ca70a860e5f2f616a",
+    "w005/index.html": "8800616b6a1490922c4bcc5b79aa3faa5270c6ea5247b18e7cde0d4c4b8c2c31",
+    "w006/index.html": "5606b2772591b31af65f594e91b1b84e1d2273154adf6eb123306a02347cfd6e",
+    "w007/index.html": "c48776c17bcf47ee0fcfd79413168fffb41f0792471233af7adcd8fea164dd52",
+    "w009/index.html": "c4efbddd4eccd9bb63938e9d3bdfc24b2a9fb64d6be89821eab81cad5fe5200a",
     "w023/index.html": "a8c015d334cdd62a5f47e5378bc07540fde1e4ef975be8c888bfd7300069699e",
     "w023/specifications.js": "1377ae55cd7bbf11bed21fa72bb8b75c6bd27dda2405239318fa349514a6cad4",
     "w026/index.html": "79b87ee9f1ac0dce20bf15db780848cb4ec0764dd6d0d8509071825de5f12082",
