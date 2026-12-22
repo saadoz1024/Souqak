@@ -196,7 +196,7 @@
       });
       const seen = new Set(read().seen);
       for (const [area, ar, first] of areas) {
-        const list = Object.entries(frames).filter(([, item]) => item.area === area);
+        const list = Object.entries(frames).filter(([, item]) => item.area === area).sort(([a], [b]) => a.localeCompare(b));
         const box = line("details", "", dialog);
         box.open = area === frames[current]?.area;
         line("summary", `${t(ar, area)} · ${list.filter(([frame]) => seen.has(frame)).length}/${list.length}`, box);
@@ -278,8 +278,9 @@
   };
   /* Built React pages must take over their own markup before it is changed. React marks each element that it takes, but
      some are never its own. So it is done when all are marked, or when the number of marks has stopped growing. */
+  const react = !!document.querySelector('script[src*="/_next/"]');
   const hydrated = async () => {
-    if (!document.querySelector('script[src*="/_next/"]')) return;
+    if (!react) return;
     const marked = (element) => Object.keys(element).some((key) => key.startsWith("__reactFiber"));
     const end = performance.now() + 5000;
     for (let before = 0, same = 0; same < 8 && performance.now() < end; ) {
@@ -411,6 +412,8 @@
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";
       };
+      /* The page is drawn already, so its own title need not show until everything has loaded. */
+      if (!react) name();
       if (document.readyState === "complete") run();
       else addEventListener("load", run, { once: true });
     },
