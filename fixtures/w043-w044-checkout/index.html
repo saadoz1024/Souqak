@@ -10,7 +10,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-9q5jyiOxeYgOnI5TuSXPPlIunW9Xui3SO+hJUOjnHQA='; script-src 'sha256-lzwPhaLjHld1haJo+L0O5ymQr8riIA2U/+HiU6pDlUI='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Fvx/OkuOb5sQRo3uMtC5ays0XmLJJETgOeT3o1quQ/c='; script-src 'sha256-lzwPhaLjHld1haJo+L0O5ymQr8riIA2U/+HiU6pDlUI='; font-src 'self' file:; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>لحظة واحدة</title>
@@ -279,7 +279,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .checkout button, .done-page button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 0; border: 0; cursor: default; }
 .checkout input { min-width: 0; margin: 0; font: inherit; font-family: "Souqak Readex Field", Tahoma, Arial, sans-serif; color: #1f242e; }
 
-.checkout { block-size: 864px; overflow: hidden; }
+.checkout { overflow: hidden; }
 .progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; block-size: 96px; margin: 0; padding: 16px 48px 0; list-style: none; box-shadow: inset 0 -1px #e4e3e5; font-size: 14px; line-height: 16px; font-weight: 500; color: #686e7d; }
 .progress li { display: flex; flex-direction: column; align-items: flex-start; }
 .progress .bar { align-self: stretch; block-size: 4px; margin-block: 12px; background: #131826; }
@@ -314,6 +314,7 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .field input.active { border-color: #7444a4; text-align: right; }
 [dir="ltr"] .field input.active { text-align: left; }
 .field .number-input { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font-size: 16px; line-height: 24px; }
+[dir="ltr"] .field .number-input { justify-content: flex-start; }
 .number-input .mask { gap: 4px; }
 .number-input .mask i { inline-size: 4px; block-size: 4px; }
 .keep { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-block-start: 24px; font-size: 14px; line-height: 20px; }
@@ -387,7 +388,6 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
 .done-page .track { min-inline-size: 102px; background: var(--button-track); color: var(--button-track-text); }
 
 @media (max-width: 1100px) {
-  .checkout { block-size: auto; }
   .columns { grid-template-columns: minmax(0, 1fr); }
   .payment, .side { padding: 24px 16px; }
   .progress { padding-inline: 16px; }
