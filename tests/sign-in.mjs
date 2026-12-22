@@ -39,21 +39,24 @@ const fresh = () => randomBytes(24).toString("hex");
 const address = () => fresh() + "@example.invalid";
 const withCookie = cookie => new Headers(cookie ? { cookie } : {});
 
-/** A browser: it keeps the cookie that an answer sets, and sends our origin. */
+/** A browser: it keeps the cookies that an answer sets, and sends our origin. */
 function browser() {
   let cookie = "";
+  let device = "";
   return {
     get cookie() { return cookie; },
+    get device() { return device; },
     get headers() { return withCookie(cookie); },
     async send(route, body, headers = {}) {
       const method = route === "whoAmI" ? "GET" : "POST";
       const response = await routes[route](new Request(origin + "/api/account", {
         method,
         headers: { host: "shop.example", ...(method === "POST" && { origin, "content-type": "application/json" }),
-          ...(cookie && { cookie }), ...headers },
+          ...((cookie || device) && { cookie: [device, cookie].filter(Boolean).join("; ") }), ...headers },
         body: method === "POST" && body !== undefined ? JSON.stringify(body) : undefined,
       }));
-      const set = response.headers.get("set-cookie");
+      const [set = null, second] = response.headers.getSetCookie();
+      if (second) device = second.split(";")[0];
       if (set) cookie = set.includes("Max-Age=0") ? "" : set.split(";")[0];
       return { status: response.status, set, retry: response.headers.get("retry-after"), body: await response.json() };
     },
@@ -65,7 +68,7 @@ async function person() {
   const email = address();
   const password = fresh();
   assert.ok((await auth.register(email, password)).ok);
-  assert.ok((await auth.confirm(codes.at(-1))).ok);
+  assert.ok((await auth.confirm(codes.at(-1), password)).ok);
   return { email, password };
 }
 
@@ -259,6 +262,39 @@ test("tries are limited against the clock, per account and per network address",
   assert.equal((await browser().send("signIn", known, from("192.0.2.1"))).status, 429);
   assert.equal((await browser().send("signIn", known, { "x-forwarded-for": "192.0.2.1" })).status, 200, "another header is not read");
   assert.equal((await browser().send("signIn", known, from("192.0.2.2"))).status, 200);
+});
+
+test("strangers cannot keep an owner out by using up the tries", async () => {
+  const from = caller => ({ "x-caller": caller });
+  const known = await person();
+  const home = browser();
+  time += limits.windowMs;
+  const wrong = () => ({ ...known, password: fresh() });
+  for (let i = 0; i < limits.attempts; i++)
+    assert.equal((await browser().send("signIn", wrong(), from("192.0.2.66"))).status, 401);
+  assert.equal((await browser().send("signIn", wrong(), from("192.0.2.66"))).status, 429);
+  assert.equal((await home.send("signIn", known, from("192.0.2.1"))).status, 200, "one stranger, and the owner elsewhere");
+  assert.match(home.device, /^__Host-souqak-device=[a-f0-9]{32}\.[a-f0-9]{64}$/);
+  await home.send("signOut");
+
+  // Many networks together fill the account's own limit. The short password keeps this from hashing.
+  for (let i = 0; i < limits.accountAttempts; i++)
+    await browser().send("signIn", { ...known, password: "short" }, from("198.51.100." + i));
+  assert.equal((await browser().send("signIn", known, from("192.0.2.2"))).status, 429, "a new browser has to wait");
+  assert.equal((await home.send("signIn", known, from("192.0.2.2"))).status, 200, "a known one does not");
+
+  // What a browser shows is good for one account and one password only, and nobody can make it up.
+  const other = await signedIn();
+  for (const cookie of [other.browser.device, home.device.slice(0, -1) + (home.device.endsWith("0") ? "1" : "0"),
+    "__Host-souqak-device=" + "0".repeat(32) + "." + "0".repeat(64), "__Host-souqak-device=x"])
+    assert.equal((await browser().send("signIn", known, { ...from("192.0.2.3"), cookie })).status, 429, cookie);
+
+  // It has its own small limit, wherever it is.
+  time += limits.windowMs;
+  for (let i = 0; i < limits.attempts; i++)
+    assert.equal((await home.send("signIn", wrong(), from("203.0.113." + i))).status, 401);
+  assert.equal((await home.send("signIn", known, from("203.0.113.99"))).status, 429);
+  assert.equal((await browser().send("signIn", known, from("192.0.2.4"))).status, 200);
 });
 
 test("a request from another site, another host or by another method changes nothing", async () => {

@@ -2,13 +2,14 @@
 //
 // Settings: SOUQAK_DATABASE_URL opens the routes (see db.ts). SOUQAK_ORIGIN is then needed too: the
 // address people use, such as https://www.example.com. SOUQAK_ADDRESS_HEADER names the one header in
-// which our own proxy writes the caller's network address. Without it tries are limited per account only.
+// which our own proxy writes the caller's network address. Without it callers cannot be told
+// apart, so set it wherever other people can reach the app.
 import { isIP } from "node:net";
 import { privateActions, type Membership } from "../membership.ts";
 import { createPostgresAccountStore } from "./account-store.ts";
 import { createStoredAuth, type StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
-import { sessionCookie, type SessionCookie } from "./session-cookie.ts";
+import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
 export type Person = Readonly<{
@@ -42,7 +43,9 @@ export type App = Readonly<{ who: Who; guest: Query; origin: string }>;
 
 /** What the account routes need besides. */
 export type Accounts = App & Readonly<{
-  cookie: SessionCookie;
+  cookie: Cookie;
+  /** Whether this browser has signed in to the account before. */
+  device: Cookie;
   /** The rules of signing in, for the request with these headers. */
   authFor(headers: Headers): StoredAuth;
   /** The caller's network address, or undefined when no setting names its header. */
@@ -115,6 +118,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     origin,
     guest: (sql, values) => database.query(null, sql, values),
     cookie,
+    device: deviceCookie(origin),
     authFor,
     address: headers => addressHeader ? networkOf(headers.get(addressHeader)) : undefined,
     async keepEmail(accountId, email) {

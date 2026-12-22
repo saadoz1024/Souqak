@@ -28,7 +28,7 @@ function fixture(onDelivery: () => unknown = () => {}) {
     const password = fresh();
     assert.ok((await auth.register(email, password)).ok);
     const confirmation = proof;
-    assert.ok((await auth.confirm(confirmation)).ok);
+    assert.ok((await auth.confirm(confirmation, password)).ok);
     const session = (await login(email, password));
     return { email, password, session, confirmation };
   }
@@ -50,7 +50,7 @@ test("only the new contact receives proof, then identity survives and all old ac
   assert.ok(!(await auth.signIn(next, password)).ok);
   assert.ok((await auth.requestRecovery(email)).ok);
   const recovery = proof();
-  assert.ok(!(await auth.confirm(code)).ok && !(await auth.reset(code, fresh())).ok);
+  assert.ok(!(await auth.confirm(code, password)).ok && !(await auth.reset(code, fresh())).ok);
   assert.ok(!(await auth.confirmContactChange(session, recovery)).ok);
   assert.ok(!(await auth.confirmContactChange(other.session, code)).ok);
   assert.ok(!(await auth.confirmContactChange(second, code)).ok);
@@ -62,7 +62,7 @@ test("only the new contact receives proof, then identity survives and all old ac
   assert.ok(principal.accountId === id);
   assert.deepEqual(Object.keys(principal).sort(), ["accountId", "expiresAt"]);
   assert.ok(!(await auth.confirmContactChange(current, code)).ok);
-  assert.ok(!(await auth.reset(recovery, fresh())).ok && !(await auth.confirm(confirmation)).ok);
+  assert.ok(!(await auth.reset(recovery, fresh())).ok && !(await auth.confirm(confirmation, password)).ok);
   (await auth.requestRecovery(email));
   assert.ok(proof() === recovery);
   (await auth.requestRecovery(next));
