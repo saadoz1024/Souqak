@@ -5,7 +5,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-7S5Ig7Thee8RonTMvDWiZOhJwzFkl8xwdwsHDDUodMQ='; script-src 'sha256-OtgHOmA2dGwbQ4C2sDsnpuW89N1rtKQS3AAf+nlELIs='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-X10AASEgMHEZP1qtB2bFHAifT+r3QgKITwgiCZC79Xg='; script-src 'sha256-OtgHOmA2dGwbQ4C2sDsnpuW89N1rtKQS3AAf+nlELIs='; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>معاينة تأكيد الإضافة إلى السلة</title>
@@ -244,6 +244,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .top-bar, .main-bar { border-block-end: 1px solid; }
 }
 /* shared:header end */
+/* High contrast keeps an icon's own colour, which is dim on a dark page. */
+@media (forced-colors: active) { .language svg:last-child, .category svg, .search-field svg { color: CanvasText; } }
 /* This screen only. */
 /* Button colours. The original's colour is noted beside each one. */
 :root {

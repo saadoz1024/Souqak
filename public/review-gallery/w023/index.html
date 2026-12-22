@@ -4,7 +4,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-lTXqd5cNnsrIgaMac4ndlFt/uDKvl9MdMO9abVsOUcM='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-vpcoaLT2mhxKPIzM5FEdQigqOE3NcFyMTKTok1SfVmg='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>المواصفات</title>
@@ -243,6 +243,8 @@ body[data-active="profile"] #profile-button, body[data-active="bell"] #bell-butt
   .top-bar, .main-bar { border-block-end: 1px solid; }
 }
 /* shared:header end */
+/* High contrast keeps an icon's own colour, which is dim on a dark page. */
+@media (forced-colors: active) { .language svg:last-child, .category svg, .search-field svg { color: CanvasText; } }
 /* shared:product start */
 :root {
   --line: #e9ebf0; --soft: #f1f3f7; --muted: #686e7d; --ink: #0c0a20; --accent: #7444a4;
