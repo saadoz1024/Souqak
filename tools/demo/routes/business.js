@@ -178,10 +178,9 @@
     { from: "F001", on: "[aria-labelledby='requests-title'] .panel-heading button", to: "F002" },
     /* From the overview the request opens over the factory's list of requests. */
     {
-      from: "F001", on: "#request-rows button", to: "F003",
+      from: "F001", on: "#request-rows [data-view]", to: "F003",
       run: (element, demo) => {
-        const [id, who, product, quantity, , date] = [...element.closest("tr, li").querySelectorAll("bdi")].map(plain);
-        demo.save({ openRequest: { id, who, product, quantity, date } });
+        demo.save({ openRequest: element.closest("tr").dataset.key });
         demo.go("F002");
         return false;
       },
@@ -551,12 +550,12 @@
   /* What is known about a request that was made in the demo: by a form of the factory, or by the supplier in S016 to S018. */
   const requestFacts = (demo, { product, trader, quantity, due, made, draft, files }) => {
     const name = demo.t("المنتج", "Product"), date = [demo.t("تاريخ الطلب", "Request date"), longDate(demo, made)];
-    if (!draft) return { who: traderName(demo, trader), product, quantity, spec: [demo.t("حسب الطلب", "As requested")], lines: [[name, product], [demo.t("مطلوب بحلول", "Wanted by"), longDate(demo, due)], date], files: [] };
+    if (!draft) return { who: traderName(demo, trader), face: trader, product, quantity: number(quantity).toLocaleString("en-US"), spec: [demo.t("حسب الطلب", "As requested")], lines: [[name, product], [demo.t("مطلوب بحلول", "Wanted by"), longDate(demo, due)], date], files: [] };
     const chosen = (key, first = 0) => demo.t(...CHOICES[key][draft[key] ?? first]);
     const size = [demo.t("المقاس", "Size"), chosen("size")], color = [demo.t("اللون", "Colour"), chosen("color")];
     const typed = draft.quantity ?? "500";
     return {
-      who: demo.t("مورد تجريبي", "Sample supplier"), product: chosen("type"),
+      who: demo.t("مورد تجريبي", "Sample supplier"), face: 5, product: chosen("type"),
       quantity: number(typed) ? number(typed).toLocaleString("en-US") : typed || "-",
       spec: [size, color].map((pair) => pair.join(": ")),
       lines: [[name, chosen("type")], size, color, [demo.t("نوع القماش", "Fabric"), chosen("fabric")], [demo.t("الطباعة", "Printing"), chosen("print")],
@@ -572,7 +571,7 @@
   const requestRow = (demo, request) => {
     const first = document.querySelector("main tbody tr:not([data-souqak-new])");
     if (!first) return;
-    const { who, product, quantity, spec } = requestFacts(demo, request);
+    const { who, face, product, quantity, spec } = requestFacts(demo, request);
     const row = first.cloneNode(true);
     row.dataset.souqakNew = "1";
     row.dataset.key = request.id;
@@ -584,10 +583,11 @@
     const cell = (name) => row.querySelector(name);
     cell("[data-souqak-sent]")?.remove();
     cell(".c-no bdi").textContent = `#${request.id}`;
+    cell(".c-who .pic").dataset.souqakFace = face;
     cell(".c-who .who > span:last-child").replaceChildren(who);
     /* The picture is the sample product's. */
     cell(".c-item .pic").remove();
-    cell(".c-item .who > span:last-child").replaceChildren(product);
+    cell(".c-item .who > span:last-child").replaceChildren(h("bdi", { text: product }));
     cell(".c-spec .spec").replaceChildren(...spec.map((text) => h("span", { text })));
     const pill = cell(".c-state .pill");
     pill.className = "pill pill-new";
@@ -597,31 +597,213 @@
     relabel(row, `#${first.dataset.key}`, `#${request.id}`);
     first.parentElement.prepend(row);
   };
-  /* The overview F001 draws its list twice: a table, and cards for phones. */
+  /* ---------- the factory's overview F001 ---------- */
+  /* The gallery's page is a reduced one. Its content is drawn here as in the design. The page's policy (CSP) allows no style
+     tag, so the rules go into a sheet made here. They reach only into #factory-home, never into the header or the menu. */
+  const HOME = `
+    .intro:has(+ #factory-home) h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+    #factory-home { color: #1f242e; font-size: 14px; line-height: 20px; }
+    #factory-home :is(.panel, .metrics > div) { border-color: #f1f3f7; border-radius: 16px; }
+    #factory-home h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
+    #factory-home .mark { inline-size: 48px; block-size: 48px; border-radius: 50%; color: #7444a4; background: rgb(116 68 164 / 5%); }
+    #factory-home .metrics > div { min-block-size: 82px; padding: 15px; padding-inline-start: 71px; }
+    #factory-home .metrics .mark { inset-block-start: 16px; inset-inline-start: 15px; }
+    #factory-home dt { color: #686e7d; font-size: 12px; line-height: 16px; }
+    #factory-home dd { margin-block-start: 2px; color: #966c04; font-size: 20px; font-weight: 600; line-height: 32px; }
+    #factory-home .metrics > :nth-child(3) dd { color: #1f242e; }
+    #factory-home .quick h2 { margin-block-end: 12px; font-size: 18px; }
+    #factory-home .actions button { gap: 12px; border: 0; border-radius: 12px; color: #1f242e; background: #f9fafc; font-weight: 500; }
+    #factory-home .panel-heading button { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; color: #4a32e3; background: none; font-weight: 500; }
+    #factory-home .revenue .panel-heading button { border: 1px solid #8d93a2; border-radius: 8px; color: #686e7d; font-weight: 400; }
+    #factory-home button:hover { background: rgb(116 68 164 / 8%); }
+    #factory-home :is(table, small) { font-size: 12px; line-height: 16px; }
+    #factory-home small { color: #686e7d; }
+    #factory-home thead { color: #686e7d; background: #f9fafc; }
+    #factory-home thead th { block-size: 44px; padding: 0 16px; font-size: 14px; font-weight: 400; }
+    #factory-home tbody :is(th, td) { block-size: 56px; padding: 6px 16px; }
+    #factory-home tbody tr { border-color: #f1f3f7; }
+    #factory-home tbody th { font-size: 14px; font-weight: 600; }
+    #factory-home thead .c-no { inline-size: 12.7%; }
+    #factory-home thead .c-who { inline-size: 21.7%; }
+    #factory-home thead .c-spec { inline-size: 17.9%; }
+    #factory-home thead .c-qty { inline-size: 11.8%; }
+    #factory-home thead .c-state { inline-size: 14.2%; }
+    #factory-home thead .c-date { inline-size: 13%; }
+    #factory-home #product-rows thead th { block-size: 32px; }
+    #factory-home #product-rows tbody :is(th, td) { block-size: 64px; font-size: 14px; }
+    #factory-home #product-rows tbody th { font-size: 12px; font-weight: 400; }
+    #factory-home thead .c-item { inline-size: 36.8%; }
+    #factory-home thead .c-count { inline-size: 25.1%; }
+    #factory-home .who { display: flex; align-items: center; gap: 8px; text-align: start; }
+    #factory-home .who > :last-child, #factory-home .c-spec > span { display: grid; gap: 2px; min-inline-size: 0; }
+    #factory-home .pic { flex: none; inline-size: 48px; block-size: 48px; border-radius: 5px; background: #d1d5de; }
+    #factory-home .pic.round { inline-size: 32px; block-size: 32px; border-radius: 50%; }
+    #factory-home .pill { display: inline-block; padding: 7px 15px; border: 1px solid #abf0c6; border-radius: 16px; color: #0c7a47; background: #ecfdf3; white-space: nowrap; }
+    #factory-home .pill-new { border-color: #dfe4ea; color: #5f6a7b; background: #f8fafc; }
+    #factory-home .pill-busy { color: #b8450c; }
+    #factory-home .acts, #factory-home .rise { display: flex; align-items: center; gap: 8px; }
+    #factory-home .rise { color: #0c7a47; font-size: 12px; }
+    #factory-home .act { display: grid; place-items: center; min-inline-size: 28px; min-block-size: 28px; padding: 0; border: 1px solid #8d93a2; border-radius: 8px; color: #7444a4; background: #fff; }
+    #factory-home .dots { color: #1f242e; }
+    #factory-home .dots path { stroke-width: 2.5; }
+    #factory-home .notice-list li { display: flex; align-items: center; gap: 8px; padding: 11px; border: 1px solid #e9ebf0; border-radius: 12px; background: none; }
+    #factory-home .notice-list .mark { inline-size: 40px; block-size: 40px; }
+    #factory-home .notice-list strong { font-weight: 500; }
+    #factory-home .notice-list li > :last-child { flex: none; margin-inline-start: auto; align-self: end; font-size: 11px; }
+    #factory-home .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; margin: 16px 20px 4px; color: #4e5663; font-size: 12px; line-height: 16px; }
+    #factory-home .levels { display: grid; align-content: space-between; margin-block: -8px; }
+    #factory-home .line { position: relative; block-size: 242px; }
+    #factory-home .line > svg { position: absolute; inline-size: 100%; block-size: 100%; }
+    #factory-home .days { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; text-align: center; }
+    #factory-home .point { position: absolute; inset-block-end: 0; border-inline-start: 1px dashed #b9bfca; }
+    #factory-home .point i { position: absolute; inset-block-start: -10px; inset-inline-start: -10px; box-sizing: border-box; inline-size: 20px; block-size: 20px; border: 5px solid #fff; border-radius: 50%; background: #7444a4; box-shadow: 0 1px 6px rgb(31 36 46 / 25%); }
+    #factory-home .point b { position: absolute; inset-block-end: calc(100% + 16px); padding: 7px 11px; border: 1px solid #e9ebf0; border-radius: 8px; color: #1f242e; background: #fff; box-shadow: 0 4px 12px rgb(31 36 46 / 10%); font-size: 14px; font-weight: 500; line-height: 20px; white-space: nowrap; transform: translateX(-50%); }
+    @media (max-width: 800px) {
+      #factory-home .metrics > :last-child { grid-column: 1 / -1; }
+      #factory-home :is(table, tbody, tr) { display: grid; }
+      #factory-home thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+      #factory-home tbody { gap: 12px; padding: 12px; }
+      #factory-home tbody tr, #factory-home tbody tr:last-child { gap: 4px; padding: 11px 15px; border: 1px solid #e9ebf0; border-radius: 12px; }
+      #factory-home tbody :is(th, td), #factory-home #product-rows tbody :is(th, td) { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; inline-size: auto; block-size: auto; min-block-size: 32px; padding: 0; }
+      #factory-home tbody [data-l]::before { content: attr(data-l); flex: none; color: #686e7d; font-size: 12px; font-weight: 400; }
+      #factory-home .act { min-inline-size: 44px; min-block-size: 44px; }
+    }`;
+  const draw = (tag, props, ...children) => {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(props)) element.setAttribute(name, value);
+    element.append(...children);
+    return element;
+  };
+  /* Lucide shapes (ISC licence), like the icons of F002. */
+  const ICONS = {
+    eye: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+    dots: "M12 4.500v1M12 11.500v1M12 18.500v1", left: "m15 18-6-6 6-6", right: "m9 18 6-6-6-6", down: "m6 9 6 6 6-6", rise: "M16 7h6v6M22 7l-8.500 8.500-5-5L2 17",
+    calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
+    file: "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2zM14 2v6h6M16 13H8M16 17H8",
+    box: "M11 21.730a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.730l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.730zM12 22V12M3.290 7 12 12l8.710-5",
+    check: "M20 6 9 17l-5-5",
+  };
+  const icon = (name, size = 18) => draw("svg", { viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, draw("path", { d: ICONS[name] }));
+
+  /* The requests of the factory's list F002, in its order. Both pages write them the same way. */
+  const REQUESTS = [
+    ["847392", 0, ["نجران", "Najran"], ["كحلي", "Navy"], "24,500", "new", ["15 نوفمبر 2024", "15 November 2024"]],
+    ["958673", 1, ["حائل", "Hail"], ["رمادي", "Grey"], "350", "busy", ["18 نوفمبر 2024", "18 November 2024"]],
+    ["957382", 2, ["تبوك", "Tabuk"], ["أحمر", "Red"], "200", "done", ["27 أكتوبر 2024", "27 October 2024"]],
+    ["295873", 3, ["المدينة المنورة", "Madinah"], ["أبيض", "White"], "180", "done", ["03 ديسمبر 2024", "03 December 2024"]],
+    ["104958", 1, ["مكة المكرمة", "Makkah"], ["أخضر", "Green"], "320", "busy", ["18 نوفمبر 2024", "18 November 2024"]],
+    ["385769", 4, ["القصيم", "Qassim"], ["أسود", "Black"], "270", "stop", ["22 ديسمبر 2024", "22 December 2024"]],
+    ["284759", 3, ["المنطقة الشرقية", "Eastern Province"], ["أزرق", "Blue"], "270", "done", ["03 ديسمبر 2024", "03 December 2024"]],
+  ];
+  const PILLS = { new: ["new", STATES.new], busy: ["busy", STATES.working], done: ["on", STATES.done], stop: ["on", STATES.cancelled] };
+  const stateOf = (row) => JSON.parse(row.dataset.tags).status;
+  const PRODUCTS = [
+    [["لوحة مفاتيح ميكانيكية للألعاب HyperX", "HyperX mechanical gaming keyboard"], "sw-987654", 8, 220],
+    [["سماعة رأس للألعاب SteelSeries Arctis 7", "SteelSeries Arctis 7 gaming headset"], "sw-654321", 4, 230],
+    [["محرك أقراص الحالة الصلبة Samsung 970 EVO Plus 1TB", "Samsung 970 EVO Plus 1TB solid state drive"], "sw-445566", 5, 320],
+    [["معالج Intel Core i9-10900K", "Intel Core i9-10900K processor"], "sw-778899", 3, 440],
+  ];
+  const REQUEST_COLUMNS = [["c-no", "رقم الطلب", "Request no."], ["c-who", "التاجر", "Trader"], ["c-spec", "المواصفات", "Specifications"], ["c-qty", "الكمية", "Quantity"], ["c-state", "الحالة", "Status"], ["c-date", "تاريخ الطلب", "Request date"], ["c-act", "الإجراءات", "Actions"]];
+  const PRODUCT_COLUMNS = [["c-item", "المنتج", "Product"], ["c-count", "عدد الطلبات", "Requests"], ["c-count", "القطع المطلوبة", "Pieces requested"], ["c-rise", "الإيرادات", "Revenue"]];
+  /* The line goes through these turning points: part of the width, and riyals. The marked one is the fourth. */
+  const REVENUE = [
+    { name: ["آخر 30 يوم", "Last 30 days"], points: [[0, 590], [0.08, 645], [0.14, 630], [0.247, 680], [0.35, 660], [0.446, 770], [0.56, 735], [0.684, 870], [0.866, 617], [1, 965]] },
+    { name: ["الثلاثون يومًا السابقة", "Previous 30 days"], points: [[0, 560], [0.09, 610], [0.16, 585], [0.247, 640], [0.36, 600], [0.47, 700], [0.6, 655], [0.72, 780], [0.88, 640], [1, 720]] },
+  ];
+
+  /* The roles stay when the rows become cards on phones. */
+  const homeRow = (demo, columns, cells, props = {}) => h("tr", { role: "row", ...props }, ...cells.map((content, i) =>
+    h(i ? "td" : "th", { role: i ? "cell" : "rowheader", class: columns[i][0], "data-l": demo.t(columns[i][1], columns[i][2]) }, ...[].concat(content))));
+  const homeTable = (demo, title, columns, rows) => h("table", { role: "table", "aria-labelledby": title },
+    h("thead", { role: "rowgroup" }, h("tr", { role: "row" }, ...columns.map(([name, ar, en]) => h("th", { role: "columnheader", scope: "col", class: name, text: demo.t(ar, en) })))),
+    h("tbody", { role: "rowgroup" }, ...rows));
+  const withPicture = (picture, first, second) => h("span", { class: "who" }, picture, h("span", {}, h("bdi", { text: first }), second && h("small", {}, h("bdi", { text: second }))));
+  const requestCells = (demo, { id, face, who, city, spec, quantity, status, date }) => {
+    const [tone, [ar, en]] = PILLS[status];
+    const act = (name, label, props) => { const made = h("button", { type: "button", class: `act ${name}`, "aria-label": label, ...props }); made.append(icon(name)); return made; };
+    return homeRow(demo, REQUEST_COLUMNS, [
+      h("bdi", { text: `#${id}` }),
+      withPicture(h("span", { class: "pic round", "data-souqak-face": face }), who, city),
+      h("span", {}, ...spec.map((text) => h("bdi", { text }))),
+      h("bdi", { text: quantity }),
+      h("span", { class: `pill pill-${tone}`, text: demo.t(ar, en) }),
+      h("span", { text: date }),
+      h("span", { class: "acts" }, act("eye", demo.t(`عرض تفاصيل الطلب #${id}`, `View request #${id}`), { "data-view": "" }), act("dots", demo.t(`المزيد للطلب #${id}`, `More for request #${id}`))),
+    ], { "data-key": id, "data-tags": JSON.stringify({ status }) });
+  };
+  /* A request made in the demo stands first, as in F002. */
   const overviewRow = (demo, request) => {
-    const { who, product, quantity } = requestFacts(demo, request);
-    const date = new Date(request.made).toLocaleDateString(demo.lang, { dateStyle: "medium", timeZone: "UTC" });
-    for (const first of document.querySelectorAll("#request-rows tbody tr:first-child, #request-rows .mobile-rows li:first-child")) {
-      const row = first.cloneNode(true);
-      [request.id, who, product, number(quantity) ? number(quantity).toLocaleString(demo.lang) : quantity, demo.t("جديد", "New"), date]
-        .forEach((text, i) => { row.querySelectorAll("bdi")[i].textContent = text; });
-      first.before(row);
-    }
+    const { product, spec, ...facts } = requestFacts(demo, request);
+    document.querySelector("#request-rows tbody")?.prepend(requestCells(demo, { ...facts, id: request.id, spec: [product, spec.join(" · ")], status: "new", date: longDate(demo, request.made) }));
+  };
+  const drawRevenue = (demo, { name, points }) => {
+    const heading = document.querySelector("[aria-labelledby='revenue-title'] .panel-heading");
+    const values = points.map(([, value]) => value), [x, marked] = points[3], price = money(demo, `${marked}.00`), period = demo.t(...name);
+    const y = (value) => (1000 - value) / 5;
+    const curve = points.slice(1).reduce((path, [right, value], i) => {
+      const left = points[i][0], half = (left + right) * 50;
+      return `${path}C${half} ${y(points[i][1])} ${half} ${y(value)} ${right * 100} ${y(value)}`;
+    }, `M0 ${y(values[0])}`);
+    heading.querySelector("button").replaceChildren(icon("calendar"), h("span", { text: period }), icon("down", 16));
+    document.querySelector("#factory-home .chart")?.remove();
+    heading.after(h("div", { class: "chart", dir: "ltr", role: "img", "aria-label": demo.t(
+      `رسم خطي للإيرادات، ${period}: أدنى قيمة ${Math.min(...values)} وأعلى قيمة ${Math.max(...values)}، والقيمة المحددة ${price}.`,
+      `Line chart of revenue, ${period.toLowerCase()}: lowest ${Math.min(...values)}, highest ${Math.max(...values)}, marked value ${price}.`) },
+    h("div", { class: "levels" }, ...["1,000", "900", "800", "700", "600", "500"].map((text) => h("span", { text }))),
+    h("div", { class: "line" },
+      draw("svg", { viewBox: "0 0 100 100", preserveAspectRatio: "none" },
+        draw("defs", {}, draw("linearGradient", { id: "souqak-fade", x1: 0, y1: 0, x2: 0, y2: 1 }, draw("stop", { offset: 0, "stop-color": "#7444a4", "stop-opacity": ".24" }), draw("stop", { offset: 1, "stop-color": "#7444a4", "stop-opacity": 0 }))),
+        draw("path", { d: [0, 20, 40, 60, 80, 100].map((level) => `M0 ${level}H100`).join(""), stroke: "#e1e5ec", "stroke-dasharray": "6 6", "vector-effect": "non-scaling-stroke" }),
+        draw("path", { d: `${curve}V100H0Z`, fill: "url(#souqak-fade)" }),
+        draw("path", { d: curve, fill: "none", stroke: "#7444a4", "stroke-width": 2, "vector-effect": "non-scaling-stroke" })),
+      h("span", { class: "point", style: { left: `${x * 100}%`, top: `${y(marked)}%` } }, h("b", { dir: demo.t("rtl", "ltr"), text: price }), h("i"))),
+    h("div", { class: "days" }, ...Array.from({ length: 15 }, (_, i) => h("span", { text: String(2 * i + 2) })))));
+  };
+  const drawHome = (demo) => {
+    const home = document.querySelector("main .content");
+    if (!home) return;
+    home.id = "factory-home";
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(HOME);
+    document.adoptedStyleSheets.push(sheet);
+    /* New is the figure of F002, and the total is the sum of the other three. */
+    home.querySelectorAll("#metrics dd").forEach((item, i) => { item.textContent = ["320", "173", "124", "23", "128,750"][i]; });
+    for (const more of home.querySelectorAll("[data-copy='all']")) more.append(icon(demo.t("left", "right"), 16));
+    document.getElementById("request-rows").replaceChildren(homeTable(demo, "requests-title", REQUEST_COLUMNS, REQUESTS.map(([id, face, city, colour, quantity, status, date]) => requestCells(demo, {
+      id, face, who: traderName(demo, face), city: demo.t(...city), quantity, status, date: demo.t(...date),
+      spec: [demo.t("المقاسات: S/M/L/XL", "Sizes: S/M/L/XL"), demo.t(`اللون: ${colour[0]}`, `Colour: ${colour[1]}`)],
+    }))));
+    document.getElementById("product-rows").replaceChildren(homeTable(demo, "products-title", PRODUCT_COLUMNS, PRODUCTS.map(([name, sku, count, wanted]) => {
+      const rise = h("span", { class: "rise" }, h("bdi", { text: "+32%" }));
+      rise.prepend(icon("rise"));
+      return homeRow(demo, PRODUCT_COLUMNS, [withPicture(h("span", { class: "pic" }), demo.t(...name), `SKU: ${sku}`), h("span", { text: demo.t(`${count} طلبات`, `${count} requests`) }), h("span", { text: pieces(demo, wanted) }), rise]);
+    })));
+    document.getElementById("notices").replaceChildren(...[
+      ["file", `طلب تصنيع جديد من ${traderName(demo, 0)}`, `New manufacturing request from ${traderName(demo, 0)}`, "24,500 قطعة باللون الكحلي بانتظار مراجعتك", "24,500 navy pieces are waiting for your review"],
+      ["box", "بدأ تصنيع الطلب #958673", "Production of request #958673 has started", "تم تجهيز الخامات وبدء مرحلة الإنتاج اليوم", "The materials are ready and production started today"],
+      ["check", "عرض سعر جديد جاهز", "A new quote is ready", "عرض السعر للطلب #847392 جاهز للإرسال", "The quote for request #847392 is ready to send"],
+      ["rise", "ضغط التصنيع هذا الأسبوع", "Production load this week", "طلبات الهوديز ارتفعت بنسبة 28% مقارنة بالأسبوع الماضي", "Hoodie requests are up 28% on last week"],
+    ].map(([name, ar, en, arMore, enMore]) => {
+      const mark = h("span", { class: "mark", "aria-hidden": "true" });
+      mark.append(icon(name));
+      return h("li", {}, mark, h("div", {}, h("strong", { text: demo.t(ar, en) }), h("small", { text: demo.t(arMore, enMore) })), h("small", { text: demo.t("منذ 5 دقائق", "5 minutes ago") }));
+    }));
+    for (const old of home.querySelectorAll(".plot, .plot-days, [data-copy='chartNote']")) old.remove();
+    drawRevenue(demo, REVENUE[0]);
   };
 
   const sentLine = (demo, price) => h("small", { "data-souqak-sent": "1", text: demo.t(`أُرسل عرض: ${price} ر.س للقطعة`, `Quote sent: SAR ${price} per piece`), style: { display: "block", color: "#21764b", fontWeight: "600" } });
   /* What was done with a request shows in the factory's list and on its overview. */
   const showRequests = (demo) => {
     const { sent = {}, refused = {} } = kept(demo);
-    for (const row of document.querySelectorAll("main tbody tr, main .mobile-rows li")) {
-      const first = row.querySelector("bdi");
-      const id = plain(first).replace("#", "");
+    for (const row of document.querySelectorAll("main tr[data-key]")) {
+      const id = row.dataset.key;
       row.querySelector("[data-souqak-sent]")?.remove();
-      if (sent[id]) first.closest("td, th, dd").append(sentLine(demo, sent[id]));
+      if (sent[id]) row.querySelector(".c-no").append(sentLine(demo, sent[id]));
       if (!refused[id]) continue;
-      row.querySelector(".pill, .status").textContent = demo.t("ملغى", "Cancelled");
-      if (!row.dataset.tags) continue;
-      row.querySelector(".pill").className = "pill pill-on";
+      const pill = row.querySelector(".pill");
+      pill.className = "pill pill-on";
+      pill.textContent = demo.t("ملغى", "Cancelled");
       row.dataset.tags = JSON.stringify({ ...JSON.parse(row.dataset.tags), status: "stop" });
     }
     /* The list may be filtered by status. */
@@ -661,8 +843,6 @@
     least.textContent = demo.t("10 قطع", "10 pieces");
     total.textContent = number(quantity) ? pieces(demo, quantity) : quantity;
     if (notes) { note.textContent = notes; note.dir = "auto"; note.style.whiteSpace = "pre-line"; } else note.parentElement.remove();
-    /* The overview says nothing about files, so its requests keep the samples. */
-    if (!files) return;
     const list = drawer.querySelector(".files"), title = drawer.querySelector(".files-h h3"), sample = list.firstElementChild;
     title.textContent = demo.t(`الملفات المرفقة (${files.length})`, `Attached files (${files.length})`);
     list.hidden = !files.length;
@@ -743,27 +923,26 @@
     demo.save({ biz: { ...kept(demo), finished: null, picture: null, files: [] } });
   };
 
-  /* The page's own drawer, filled in with the request that was chosen. "asked" is what the overview says about it. */
-  const openDrawer = (demo, id, back = 1, asked = null) => {
+  /* The page's own drawer, filled in with the request that was chosen. */
+  const openDrawer = (demo, id, back = 1) => {
     overList(demo, back === 1 ? "F002" : "F001", "F003", ".shade", ".drawer-x", back);
     const title = document.querySelector(".drawer header p bdi");
     if (!title) return;
     title.textContent = `#${id}`;
     const request = madeRequest(demo, id);
     if (request) ownFacts(demo, requestFacts(demo, request));
-    else if (asked) ownFacts(demo, { ...asked, lines: [[demo.t("المنتج", "Product"), asked.product], [demo.t("تاريخ الطلب", "Request date"), asked.date]] });
     showDrawer(demo);
     clearGuide(".drawer footer");
   };
-  /* A request of the overview opens over the factory's list. The list has no row for the overview's samples, so the
-     first of its own rows, a new request too, opens the drawer. */
+  /* A request of the overview opens over the factory's list, from its row there. */
   const openAsked = (demo) => {
     const { openRequest } = demo.read();
     if (!openRequest) return;
     demo.save({ openRequest: null });
-    const row = document.querySelector(`tr[data-key="${CSS.escape(openRequest.id)}"]`) || document.querySelector("main tbody tr:not([data-souqak-new])");
-    row?.querySelector("[data-view]").click();
-    openDrawer(demo, openRequest.id, 2, openRequest);
+    const row = document.querySelector(`tr[data-key="${CSS.escape(openRequest)}"]`);
+    if (!row) return;
+    row.querySelector("[data-view]").click();
+    openDrawer(demo, openRequest, 2);
   };
 
   /* ---------- investor quote requests ---------- */
@@ -814,7 +993,7 @@
   ];
   /* Filters the list of the page. A page without a list says so. */
   const searchPage = (demo, words) => {
-    const items = [...document.querySelectorAll("main tbody tr, main li.card, main .q-traders > li, main #shops > *, main li.person, main li:has(> button.person), main .alerts li, main #request-rows li, main #product-rows li, main #notices li")];
+    const items = [...document.querySelectorAll("main tbody tr, main li.card, main .q-traders > li, main #shops > *, main li.person, main li:has(> button.person), main .alerts li, main #notices li")];
     const wanted = words.trim().toLowerCase();
     if (!items.length) { if (wanted) say(demo, "لا توجد قائمة في هذه الصفحة للبحث فيها.", "There is no list on this page to search."); return; }
     let found = 0;
@@ -1021,25 +1200,21 @@
     { from: "S017", on: ".files button.tool:not(.remove)", see: "#souqak-say", run: (element, demo) => { sampleFile(demo, "design-file", [element.getAttribute("aria-label")]); return false; } },
 
     opens("F001", "#actions button:nth-child(1)", (element, demo) => newRequest(demo)),
-    opens("F001", "#actions button:nth-child(3)", (element, demo) => quoteFor(demo, [...document.querySelectorAll("#request-rows tbody tr th bdi")].map(plain))),
+    opens("F001", "#actions button:nth-child(3)", (element, demo) => quoteFor(demo, [...document.querySelectorAll("#request-rows tr[data-key]")].filter((row) => ["new", "busy"].includes(stateOf(row))).map((row) => row.dataset.key))),
     opens("F001", "#actions button:nth-child(4)", (element, demo) => summary(demo, demo.t("تقرير المصنع", "Factory report"), "factory-report",
       [...document.querySelectorAll("#metrics > div")].map((card) => [card.querySelector("dt").lastChild.textContent, plain(card.querySelector("dd"))]))),
     opens("F001", "[aria-labelledby='products-title'] .panel-heading button", (element, demo) => panel(demo, demo.t("أكثر المنتجات طلباً", "Most requested products"), listOf([...document.querySelectorAll("#product-rows tbody tr")].map((row) => [...row.cells].map(plain).join(" · "))))),
     opens("F001", "[aria-labelledby='notice-title'] .panel-heading button", (element, demo) => panel(demo, demo.t("الإشعارات", "Notifications"), listOf([...document.querySelectorAll("#notices li")].map(plain)))),
-    opens("F001", "[aria-labelledby='revenue-title'] .panel-heading button", (element, demo) => choose(demo, demo.t("فترة الإيرادات", "Revenue period"), demo.t("المنحنى توضيحي في كل الفترات.", "The trend line is illustrative for every period."),
-      [["هذا الشهر", "This month"], ["الشهر الماضي", "Last month"]].map(([ar, en]) => [demo.t(ar, en), () => {
-        element.textContent = demo.t(ar, en);
-        document.querySelector("[data-copy='chartNote']").textContent = demo.t(`منحنى توضيحي: ${ar}.`, `Illustrative trend: ${en.toLowerCase()}.`);
-        shut();
-      }]))),
+    opens("F001", "[aria-labelledby='revenue-title'] .panel-heading button", (element, demo) => choose(demo, demo.t("فترة الإيرادات", "Revenue period"), demo.t("أرقام تجريبية.", "Sample figures."),
+      REVENUE.map((period) => [demo.t(...period.name), () => { drawRevenue(demo, period); shut(); }]))),
     opens("F002", ".head-a button.btn.main", (element, demo) => newRequest(demo)),
-    opens("F002", "button.act.dots", (element, demo) => {
-      const id = element.closest("tr").dataset.key;
+    opens(["F001", "F002"], "button.act.dots", (element, demo) => {
+      const row = element.closest("tr"), id = row.dataset.key;
       choose(demo, demo.t(`الطلب #${id}`, `Request #${id}`), demo.t("خيارات الطلب", "Request options"), [
-        [demo.t("عرض الطلب", "View request"), () => shut(() => element.closest("tr").querySelector("[data-view]").click())],
+        [demo.t("عرض الطلب", "View request"), () => shut(() => row.querySelector("[data-view]").click())],
         [demo.t("إنشاء عرض سعر", "Create a quote"), () => quoteFor(demo, [], id)],
         [demo.t("مراسلة التاجر", "Message the trader"), () => messageFor(demo, id)],
-        ...(JSON.parse(element.closest("tr").dataset.tags).status === "stop" ? [] : [[demo.t("رفض الطلب", "Reject request"), () => requestReject(demo, id)]]),
+        ...(stateOf(row) === "stop" ? [] : [[demo.t("رفض الطلب", "Reject request"), () => requestReject(demo, id)]]),
       ]);
     }),
     opens("F003", ".drawer footer .btn.all", (element, demo) => quoteFor(demo, [], drawerId())),
@@ -1173,7 +1348,12 @@
 
   /* A page that changes its own language in place would leave the demo in the old one. */
   const wholeLanguage = (demo) => {
-    document.getElementById("language")?.addEventListener("click", () => demo.go(demo.frame, demo.lang === "ar" ? "en" : "ar"));
+    const own = document.getElementById("language");
+    if (!own) return;
+    /* A copy leaves the page's own listener behind, which would first draw the old content again. */
+    const copy = own.cloneNode(true);
+    copy.addEventListener("click", () => demo.go(demo.frame, demo.lang === "ar" ? "en" : "ar"));
+    own.replaceWith(copy);
   };
 
   /* Escape or a click beside a drawer goes back to its list, like the close button. */
@@ -1231,6 +1411,7 @@
     F001: (demo) => {
       /* The page draws its own texts again when its language changes, so this follows the language first. */
       wholeLanguage(demo);
+      drawHome(demo);
       note(demo, "fixture-note", "بيانات تجريبية. لا يُرسل أي شيء.", "Sample data. Nothing is sent.");
       note(demo, "action-note", "إجراءات تجريبية.", "Sample actions.");
     },
