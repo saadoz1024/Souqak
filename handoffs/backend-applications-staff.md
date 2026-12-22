@@ -1,7 +1,9 @@
 # Backend piece 14: store application, staff review, support and disputes
 
-- Status: active. Applications, staff review, staff rights and setup progress are built and tested. Support, disputes and the listing review are not started.
-- Branch: `backend/applications-staff`, with `backend/base` 88a5486c merged in
+- Status: running again since 23 December, 02:31. `backend/base` ca576d50 is merged in (`3b7d69b0`).
+- **Findings F1 to F9 are corrected and tested** (step 1 of the Vice Head's list). Support and disputes: the SQL loads, but has no server code, routes or tests.
+- Order of work: 1 findings (done), 2 routes on `lib/server/route.ts` and staff routes for product approval, 3 accepted team members into `souqak.memberships`, 4 support and disputes, 5 rows in `D:/Souqak-Setup/app/map/gaps.md`.
+- Branch: `backend/applications-staff`
 - Updated: 2026-12-23
 - Reports to the Backend Vice Head. The backend brief holds the rules: one builder, no subagents, no workflows, also when the session has them switched on.
 - Running version: none. Every route answers 404 until signing in with stored accounts is joined.
@@ -12,19 +14,31 @@
 - Approving creates the business and the owner's membership exactly once. **Built.**
 - Setup progress for the vendor home page. **Built.**
 - Staff rights are given and withdrawn with a history line. **Built.**
-- A customer or a business opens a support case. Staff answer and close it. **Not started.**
-- A dispute about an order holds both sides' words and the staff decision. No money moves. **Not started.**
+- A customer or a business opens a support case. Staff answer and close it. **SQL written, never run.**
+- A dispute about an order holds both sides' words and the staff decision. No money moves. **SQL written, never run.**
 - Staff approve a product before it is published, as a setting that starts off (OPS-002). **Not started, do it last.**
 
 Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 
 ## Next step
-1. When the Vice Head says that `lib/server/route.ts` is in `backend/base`: merge, then take `stop`, `readJson`, `send` and `failed` from it, and remove `readJson`, `reply` and the origin checks from `lib/server/service.ts`. `serve`, `ask` and the field checks stay on top. In `ask`, a lost COMMIT answer is `unconfirmed`, not `unavailable` (`isCommitUnknown` in `lib/server/db.ts`), and only the error's code is logged.
-2. Add support and disputes to the SAME migration, then `lib/server/support.ts`, its routes and tests.
-3. Files: when piece 7 is in the base as `2026-12-23-shared-files.sql`, join it as described below.
-4. Listing review: thin staff routes over piece 4's functions.
-5. Break checks on purpose. Two are proven: without the `own` test in `decide_application`, and without the line in `open_application`, the right tests fail. Three were prepared but the queue took too long, so they did NOT run: the right in `change_staff` (`beyond`), the staff right in `decide_application`, and `repeated`. Do it in a copy inside the worktree (`.mut/<n>` with `lib`, `db/migrations`, `tests/fixtures` and the test), never in the real file.
-6. Last report, under 200 words.
+1. Routes on `lib/server/route.ts`: take `stop`, `readJson`, `send` and `failed` from it and remove the copies in `lib/server/service.ts`. Log only the error's code. Then staff routes for `souqak.waiting_listings`, `souqak.decide_listing`, `souqak.set_listing_review`; check the refusal reason on the server (without one the database raises). The approval stays OFF. No right for staff to see pictures of waiting products (new access, waits for Saad).
+2. An accepted team member must reach `souqak.memberships`.
+3. Support and disputes: `lib/server/support.ts`, routes, `tests/support.mjs`, `tests/support.test.ts`, as planned below. `order_customer` still answers null.
+4. Files of piece 7 are in the base: the gate for `application-document` and `application-picture`, `hand_over_files` on approval (documents to `store-document`, record `documents`), and the routes' `FileCheck`.
+
+## What the findings changed
+- F1: `change_staff` answers `last` (409) when a change would leave a right that nobody who may give rights holds.
+- F2: `refuse` also from status `more`.
+- F3: without the review right, `steps.documents` is a number and `look` lines have no note.
+- F4: a lost COMMIT answer is `unconfirmed`.
+- F5: `listStaff` and `changeStaff` carry `version` per person; `changeStaff` needs it ("0" for somebody new). Routes take `version`.
+- F6: the setup step `documents` also counts `store-document` files at record `documents`.
+- F7: `sent_steps` keeps what was sent; staff see only that.
+- F8: decisions are always in the history; only `save` and `look` are limited to 100. A save that changes nothing leaves no line. No limit on saves yet.
+- F9: the next page takes `after` and `afterAt` (the last row's id and `sentAt`).
+- F10 holds, no code: a migration that adds a business name after the first approval must also give it to existing owners (`owner` in `team_private.state`).
+- F11 does not hold now: this handoff describes the code.
+- F12 holds and is open: no test with two real connections. No PostgreSQL server may run on this PC.
 
 ## What is built
 | File | Holds |
@@ -52,9 +66,17 @@ How it works, where the code does not say it:
 - Listing review (OPS-002): piece 4 owns `staff.listing.review`, `staff.listing.manage`, `souqak.waiting_listings(after_id, most)`, `souqak.decide_listing(product_id, revision, approve, reason)` and `souqak.set_listing_review(is_on)`. I own the staff routes. I asked piece 4 for the answer `own` for a member of the product's store, and for the same outcomes as mine.
 
 ## Design of support and disputes (mine, not yet reviewed)
-Add to `service_private`, and allow `case` in the check on `history.about`:
-- `cases`: one table for support and disputes. Customer, store, order id, topic, status, outcome, assignee, revision.
-- `case_messages` (side, author, key, words, file ids) and `case_closings`, which only grows, so earlier decisions stay.
+Written in the migration:
+- `cases`: one table for both. A case is open while `outcome` is null. `waiting_since` says since when somebody waits for Souqak, for the 24 hours.
+- `case_messages`: side, author, key, words, files. It only grows. A message raises the version, so nobody decides without having read it.
+- No table for closings, unlike the first plan: each decision and its words are a line in `history`, so earlier ones stay.
+- `order_customer(order_id, store)` answers null for now. Piece 5 replaces it with `CREATE OR REPLACE`, as it does with `souqak.product_is_ordered`. Its migration runs after this one. In its tables: `shopper_orders.account_id`, joined with `shopper_order_stores`. The owner of that answer should also say whether an unpaid order counts.
+
+Planned, not written:
+- `lib/server/support.ts`: checks `shopperPermits`, `permits` or `staffPermits`, then `ask`. The person acts for a store when a store is given. A new outcome `reused` (409, the key was used for another message) must be added to `statuses` in `service.ts`.
+- Routes, with kind `support` or `dispute`: `app/api/cases/[kind]`, `app/api/business/[store]/cases/[kind]`, `app/api/staff/cases/[kind]`, each also with `/[case]`.
+- Files of a message: refused as `not_supported` until piece 7. Its purpose list has none for a case, so this migration must add one.
+- Tests: the good path of both kinds; another customer, store and a member without the right; staff who take part (`own`); an earlier assignee; double click and a reused key; `stale` after a new message; reopening; nothing left after a failed step. In the test, replace `order_customer` with an invented one.
 
 Permissions, also in `lib/membership.ts`:
 - Shopper: `shopper.support.own`, `shopper.dispute.own`.
@@ -70,15 +92,17 @@ Rules:
 - The customer and store of an order come from piece 5 as a check function. Without it no dispute can be opened.
 
 ## Checked
-Last run on 23 December, with `backend/base` 88a5486c merged in:
+23 December, on the findings commit:
 
 | What | Result |
 |---|---|
-| Embedded database: `tests/applications.mjs`, `tests/permissions.mjs`, `tests/product-management.mjs` | 37 passed, 0 failed |
-| Unit tests: `tests/applications.test.ts`, `tests/membership.test.ts`, `tests/products.test.ts` | 28 passed, 0 failed |
+| Embedded database and units: `applications.mjs`, `applications.test.ts`, `permissions.mjs`, `product-management.mjs`, `files.mjs`, `listing-review.mjs` | 74 passed in the last combined run |
+| `membership`, `products`, `route`, `applications` unit tests | 37 passed |
 | Type check | Clean |
+| Each correction F1 to F9 removed in a copy | its test fails |
 
 ## Not tested
+- Everything about support and disputes: the migration was not loaded, and types, unit and database tests did not run after the change.
 - Two people at the same moment. The embedded database has one connection, so locks were read, not run.
 - The routes with a real session, and any screen.
 

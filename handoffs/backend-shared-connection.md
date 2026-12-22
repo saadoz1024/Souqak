@@ -52,7 +52,7 @@ An item that is no longer for sale has `null` names, image and prices and can on
 
 # Backend: the older server files on the one database connection
 
-Branch `backend/shared-connection`, `backend/base` `ff63e4d7` merged in. Status 23 December: group 1 is complete: the basket works, the other shopper files have no caller in the app. Groups 2 and 3 wait for the Backend Vice Head's word. Reports go to them. Shared rules: `D:/Souqak-Setup/backend/BRIEF.md`.
+Branch `backend/shared-connection`, `backend/base` `ff63e4d7` merged in. Status 23 December: groups 1, 2 and 3 are complete. The Vice Head started groups 2 and 3. Reports go to them. Shared rules: `D:/Souqak-Setup/backend/BRIEF.md`.
 
 ## Done: basket
 - `lib/server/shopper-basket.ts`: the four functions of the contract above, on the same rules as the older `createShopperBasket`.
@@ -102,8 +102,23 @@ No page or route of the real app reaches them (searched `app`, `lib`, `tools`), 
 
 `shopper-read-transaction.ts` needed no change either. If `stock-reservation.ts` gets a caller on the app's database, its last `catch` must first pass on an `isCommitUnknown` error.
 
+## Group 2: team place, dashboards, directories
+- `lib/server/account-scope.ts`: one transaction of a person for a business, on the app's database or on their own login (same statements and order as before).
+- `createDashboardService` and `createDirectoryService` take either as `connect`. `createOwnTeamReader(db)` in `team-repository.ts` is their `readTeam`: only the person's own place (`souqak.my_team_place`).
+- Migration `2026-12-24-shared-connection.sql`: the rights for dashboard, directory and document details, and that function. `db/pilot/migrations.json` needs its digest (Vice Head's file); `test-db.mjs migrations` fails until then.
+- No page or route of the app calls these services yet, and they still ask the older session and selection (`actor.resolveSelection`).
+- Measured: a dashboard with 3,000 rows in about 0.3 s on the embedded database. No change to the row rule.
+- Not run: the older `dashboard-*.mjs` and `directories*.mjs` suites need a native PostgreSQL.
+
+## Group 3: stock and documents
+- `createInventory` and `createDocumentService` take the app's database as `connect`, or a login per person as before. `createOwnTeamReader(db)` is their `readTeam`.
+- A stock count whose COMMIT gets no answer now leaves `createInventory` as `isCommitUnknown`, not "unavailable". A login per person behaves as before. `merchant-inventory.ts` (the local HTTP wrapper) was not changed.
+- `document-service.ts` compares `souqak.shopper_id()` on the app's database and `session_user` on a login. `createPostgresDocumentMetadataRead` takes the database too.
+- `stock-reservation.ts` was left alone: no caller.
+- No page or route of the app calls these services yet.
+
 ## Next step
-Wait for the Backend Vice Head: groups 2 and 3 start only on their word.
+All three groups are done. Wait for the Backend Vice Head.
 
 ## Found while reading, not tested
 - Helper `account-scope.ts`: `db.transaction({ personId, businessId }, work, { readOnly })` on the app's database. On a login per person: BEGIN, setting, work, last word, release. The last word is ROLLBACK for dashboards and directories, COMMIT for stock and documents: the old unit tests assert exactly this order. A failed last word discards the connection.

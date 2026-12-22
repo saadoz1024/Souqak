@@ -1,10 +1,11 @@
 // What applications, staff review and support share: answers, text checks, and the checks a
 // route makes before any work. Server only.
 import type { App } from "./request.ts";
-import type { Query } from "./db.ts";
+import { isCommitUnknown, type Query } from "./db.ts";
 
 const statuses = {
-  denied: 403, own: 403, beyond: 403, missing: 404, stale: 409, closed: 409, taken: 409, unavailable: 503,
+  denied: 403, own: 403, beyond: 403, missing: 404, stale: 409, closed: 409, taken: 409, last: 409,
+  unavailable: 503, unconfirmed: 503,
 } as const;
 export type Failure = keyof typeof statuses;
 
@@ -21,8 +22,8 @@ export const invalid = (errors: Errors) => ({ ok: false, code: "invalid", errors
 
 type Answer = Record<string, unknown>;
 
-/** Runs one database function. It names the outcome itself; any other failure is "unavailable".
- * That can also mean a lost reply after saving, so the person reloads before trying again. */
+/** Runs one database function. It names the outcome itself; any other failure is "unavailable", or
+ * "unconfirmed" when nobody knows whether it was saved: look before trying again. */
 export async function ask<T>(query: Query, call: string, values: unknown[], pick: (answer: Answer) => T):
   Promise<Result<T>> {
   try {
@@ -35,8 +36,8 @@ export async function ask<T>(query: Query, call: string, values: unknown[], pick
       ok: false, code: answer.outcome as Failure,
       ...(typeof answer.revision === "string" && { revision: answer.revision }),
     };
-  } catch {
-    return refuse("unavailable");
+  } catch (error) {
+    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
 }
 
