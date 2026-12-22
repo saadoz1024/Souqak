@@ -528,6 +528,7 @@
     row.cells[0].querySelector("bdi").textContent = `#${quote.id}`;
     const person = row.cells[1].querySelector(".k-person > span:last-child");
     person.replaceChildren(traderName(demo, quote.trader));
+    row.cells[1].querySelector(".k-avatar").dataset.souqakFace = quote.trader % 6;
     row.cells[2].textContent = money(demo, quote.total.toLocaleString("en-US"));
     setBadge(demo, row, demo.t("بانتظار الرد", "Awaiting reply"), "k-orange");
     row.cells[4].textContent = longDate(demo, today());
