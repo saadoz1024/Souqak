@@ -667,7 +667,8 @@
   font-size: 14px !important;
 }
 
-@media (max-width: 1240px) {
+/* Three figures side by side need 1280px: below that the change lay over the riyal sign. */
+@media (max-width: 1279px) {
   .scores {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -844,7 +845,7 @@
 }
 
 /* The English note under the table needs its own row a little earlier than the frame turns narrow. */
-@media (max-width: 1199px) {
+@media (max-width: 1239px) {
   :lang(en) .deals .l-foot {
     flex-wrap: wrap;
     align-items: center;

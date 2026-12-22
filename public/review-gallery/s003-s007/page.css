@@ -1328,3 +1328,48 @@
     margin-block-start: 9px;
   }
 }
+
+/* S007: the chosen mark is 16px, and the lower edge of a chosen card stays clear above the pale last row, as drawn. */
+@media (min-width: 900px) {
+  .q-cards li.on .q-check {
+    inline-size: 16px;
+    block-size: 16px;
+    border-width: 5px;
+    inset-block-start: 10px;
+    inset-inline: auto 12px;
+  }
+
+  .q-cards li.on {
+    position: relative;
+    overflow: visible;
+  }
+
+  .q-cards li.on .q-image {
+    block-size: 157px;
+    margin: 0;
+    border-radius: 14px 14px 8px 8px;
+  }
+
+  .q-cards li.on .q-image > span:first-child {
+    block-size: 157px;
+  }
+
+  .q-cards li.on::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset-inline: -2px;
+    inset-block-end: -2px;
+    block-size: 16px;
+    border-block-end: 2px solid var(--purple);
+    border-radius: 0 0 16px 16px;
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .q-cards li.on::after {
+    display: none;
+  }
+}

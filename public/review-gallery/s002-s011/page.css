@@ -515,6 +515,23 @@
   }
 }
 
+/* The English note beside the page buttons gets its own row, before it runs under "Previous". */
+@media (max-width: 1239px) {
+  :lang(en) .l-foot {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  :lang(en) .l-result {
+    flex: 1 0 100%;
+  }
+
+  :lang(en) .l-result .vf-note {
+    position: static;
+    white-space: normal;
+  }
+}
+
 /* The fixed columns need the full page of the original. Below 1440 all columns share the width,
    and while the list itself is narrower than 905px each row is a card. */
 #rows {
