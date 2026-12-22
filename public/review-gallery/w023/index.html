@@ -4,7 +4,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-q7bWyRcQbj/C64WthRGrdXRzwlLffCiyY3QwRkBoHd4='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-lTXqd5cNnsrIgaMac4ndlFt/uDKvl9MdMO9abVsOUcM='; script-src 'self'; font-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <title>المواصفات</title>
@@ -489,6 +489,15 @@ th { font-weight: 500; color: var(--muted); }
 .answer svg { order: -1; inline-size: 14px; block-size: 14px; }
 .show-all { margin-block-start: 24px; background: var(--button-show); color: var(--button-show-text); }
 @media (max-width: 540px) { .contents { padding: 20px 12px; } th, td { padding: 8px 10px; font-size: 14px; } }
+/* A long word widens its own tab instead of breaking. Below this width the shared rule does the same. */
+@media (min-width: 541px) {
+  .sections { grid-template-columns: repeat(5, minmax(min-content, 1fr)); }
+  .sections li { overflow-wrap: normal; }
+}
+/* High contrast: an empty heart, because nothing has been saved. */
+@media (forced-colors: active) { .fav .i { color: Canvas; stroke: GrayText; stroke-width: 1.5; } }
+/* High contrast keeps an icon's own colour, which is almost black here. */
+@media (forced-colors: active) { .fact > .i { color: CanvasText; } }
 /* The Arabic newsletter hint is 131px wide and must fit beside its button on the narrowest phones. */
 @media (max-width: 359px) {
   .field input { padding-inline: 10px; }
