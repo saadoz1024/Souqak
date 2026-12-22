@@ -1103,6 +1103,20 @@
       W007: [".search-field"],
       W035: ["#open-locations"],
     },
+    /* The window of each frame, and the frame that shows when the page closes it by itself. */
+    behind: {
+      W002: ["#account-panel", "W001"],
+      W003: ["#browse-panel", "W001"],
+      W004: ["#confirm", "W001"],
+      W005: ["#search-panel", "W001"],
+      W006: ["#search-panel", "W001"],
+      W007: ["#search-panel", "W001"],
+      W008: ["#cart-panel", "W001"],
+      W009: ["#notice-panel", "W001"],
+      W010: ["#language-panel", "W001"],
+      W027: [".viewer-close", "W022"],
+      W030: ["#share-close", "W022"],
+    },
     enter: {
       W003: () => hide("#browse-note"),
       W005: () => searchBox("W005"),
