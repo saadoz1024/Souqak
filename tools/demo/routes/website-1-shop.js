@@ -161,14 +161,35 @@
     clearTimeout(timer);
     timer = setTimeout(() => { note.hidden = true; }, 3500);
   };
+  /* Only the MacBook page draws a size and a colour. The basket has one row per product, so two different choices share the name without either. */
+  const COLOURS = { silver: ["فضي", "Silver"], midnight: ["منتصف الليل", "Midnight"], sky: ["أزرق سماوي", "Sky blue"], star: ["ضوء النجوم", "Starlight"] };
+  const choice = () => ({ size: "256", colour: "silver", ...demo.read().choice });
+  const PLAIN = ["ماك بوك إير 13 بوصة من آبل بشريحة M4", "Apple MacBook Air 13-inch with M4 chip"];
+  const chosenName = ({ size, colour } = choice()) => [`${PLAIN[0]}، ${size} جيجابايت، ${COLOURS[colour][0]}`, `${PLAIN[1]}, ${size} GB, ${COLOURS[colour][1]}`];
+  const chooserButtons = () => all(".summary .choice, main .options .option");
+  const valueOf = (button) => {
+    const dot = button.querySelector(".dot");
+    return dot ? { colour: Object.keys(COLOURS).find((id) => dot.classList.contains(`dot-${id}`)) } : { size: button.textContent.match(/\d+/)[0] };
+  };
+  const showChoice = () => {
+    const now = choice();
+    for (const button of chooserButtons()) {
+      const [[key, value]] = Object.entries(valueOf(button));
+      button.setAttribute("aria-pressed", String(now[key] === value));
+    }
+  };
+  const choose = (button) => { demo.save({ choice: { ...choice(), ...valueOf(button) } }); showChoice(); };
   const add = (id, qty = 1) => {
     const basket = items().map((item) => ({ ...item }));
     const found = basket.find((item) => item.id === id);
-    if (found) found.qty += qty;
-    else {
+    const [ar, en] = id === "macbook" ? chosenName() : [];
+    if (found) {
+      found.qty += qty;
+      if (en && found.name?.en !== en) found.name = { ar: PLAIN[0], en: PLAIN[1] };
+    } else {
       /* The shape the basket and checkout pages read: the name in both languages and the price in US dollars. */
       const product = make(id);
-      basket.push({ id, qty, name: { ar: product.name[0], en: product.name[1] }, price: Math.round((product.price / 3.75) * 100) / 100 });
+      basket.push({ id, qty, name: { ar: ar || product.name[0], en: en || product.name[1] }, price: Math.round((product.price / 3.75) * 100) / 100 });
     }
     demo.save({ basket });
     paint();
@@ -481,7 +502,7 @@
     const share = $("#share-url");
     if (share) share.value = `https://souqak.example/${product.id === "macbook" ? "macbook-2343" : "sample-product"}`;
     /* The MacBook stays as it is drawn. */
-    if (product.id === "macbook") return;
+    if (product.id === "macbook") { showChoice(); return; }
     const name = pick(product.name);
     setText(".summary .title", name);
     onePicture(product);
@@ -591,7 +612,13 @@
     for (const around of all("main, #added .item")) around.dataset.product = product.id;
     /* The box says the same price as the product page, for the MacBook too. */
     setText("#added .item-price", ownPrice(product));
-    if (product.id === "macbook") return;
+    if (product.id === "macbook") {
+      showChoice();
+      const { size, colour } = choice();
+      /* The design's own words name 256 GB in silver. */
+      if (size !== "256" || colour !== "silver") setText("#added .item-name", pick(chosenName()));
+      return;
+    }
     const name = pick(product.name);
     onePicture(product);
     pose($("#added .shot .ph"), product);
@@ -1002,10 +1029,7 @@
       { from: ["W022", "W024", "W025", "W029"], on: "#share", to: "W030" },
       { from: "W030", on: "#share-close", back: true, to: "W022" },
       { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step", run: (button) => { step(button); return false; } },
-      { from: except(PRODUCT, "W027", "W030"), on: ".summary .choice", run: (button) => {
-        for (const other of button.parentElement.children) other.setAttribute("aria-pressed", String(other === button));
-        return false;
-      } },
+      { from: except(PRODUCT, "W027", "W030"), on: ".summary .choice", run: (button) => { choose(button); return false; } },
       { from: except(PRODUCT, "W027", "W030"), on: ".add-basket", run: () => { add(current().id, quantity()); }, to: "W028" },
       { from: except(PRODUCT, "W027", "W030"), on: ".buy-now", run: () => { add(current().id, quantity()); }, to: "W039" },
       { from: except(PRODUCT, "W027", "W030"), on: ".shop .browse", to: () => openStore(current().store) },
@@ -1035,10 +1059,7 @@
       /* Basket feedback */
       { from: "W028", on: "#added .go", to: cartFrame },
       { from: "W028", on: "#stay, #dismiss", back: true, to: "W022" },
-      { from: "W028", on: "main .options .option", setup: [uncover], run: (button) => {
-        for (const other of button.parentElement.children) other.setAttribute("aria-pressed", String(other === button));
-        return false;
-      }, see: 'main .options .option[aria-pressed="true"]' },
+      { from: "W028", on: "main .options .option", setup: [uncover], run: (button) => { choose(button); return false; }, see: 'main .options .option[aria-pressed="true"]' },
       { from: "W028", on: "main .stepper .step", setup: [uncover], run: (button) => { step(button); return false; }, see: "main .stepper span" },
       { from: "W028", on: "main .tools .round", text: word("أضف إلى المفضلة", "Add to favourites"), setup: [uncover], run: (control) => { favourite(control, current().id); say(control.getAttribute("aria-pressed") === "true" ? t("أُضيف إلى المفضلة", "Added to favourites") : t("أُزيل من المفضلة", "Removed from favourites")); return false; } },
       { from: "W028", on: "main .tools .round", text: word("مشاركة", "Share"), setup: [uncover], run: () => { share(t("مشاركة المنتج", "Share the product"), "https://souqak.example/sample-product"); return false; }, see: "#demo-box" },
