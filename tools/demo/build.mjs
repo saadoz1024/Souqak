@@ -57,6 +57,10 @@ const policy = (text) =>
       if (at < 0) rules.push(`${name} 'self'`);
       else if (!rules[at].includes("'self'")) rules[at] = `${rules[at].replace(" 'none'", "")} 'self'`;
     }
+    // A page may also name its own list for script and style tags; that list wins over the general one.
+    rules.forEach((rule, at) => {
+      if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
+    });
     return `${start}${rules.join("; ")}"`;
   });
 const tags = `<link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
