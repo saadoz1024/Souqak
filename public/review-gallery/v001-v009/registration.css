@@ -153,7 +153,7 @@
 .file.first { min-height: 74px; }
 .paper { position: relative; flex: none; width: 33px; height: 36px; margin-inline-end: 15px; color: #9fa5b2; }
 .paper svg { position: absolute; top: 0; right: -3px; stroke-width: 1.2; }
-.paper b { position: absolute; left: 0; bottom: 6px; width: 22px; height: 12px; border-radius: 3px; background: #d76a85; color: #fff; font-size: 9px; font-weight: 600; line-height: 12px; text-align: center; direction: ltr; }
+.paper b { position: absolute; left: 0; bottom: 6px; width: 22px; height: 12px; border-radius: 3px; background: #c2496a; color: #fff; font-size: 9px; font-weight: 600; line-height: 12px; text-align: center; direction: ltr; }
 .file-body { flex: 1; min-width: 0; font-size: 14px; line-height: 20px; }
 .file-body p { display: flex; flex-wrap: wrap; column-gap: 5px; }
 .file-body strong { font-weight: 500; overflow-wrap: anywhere; }
