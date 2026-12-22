@@ -319,7 +319,7 @@ DECLARE
         WHERE p.kind = 'business' AND split_part(p.name, '.', 1) IN (a.kind, 'business') ORDER BY p.name);
 BEGIN
     -- Active at once: an owner cannot add a product to an inactive store.
-    INSERT INTO souqak.stores (id, active, kind) VALUES (a.link, true, a.kind);
+    INSERT INTO souqak.stores (id, active, kind, label) VALUES (a.link, true, a.kind, a.steps->'store'->>'name');
     INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
     VALUES (a.person, a.link, true, rights);
     -- The shape lib/server/team.ts reads. The right to invite exists only there.

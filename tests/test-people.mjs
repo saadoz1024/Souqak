@@ -47,7 +47,7 @@ test("each test person signs in through the app's routes and sees only their own
     if (name === "vendor") {
       const [status, first] = await list("test-one");
       assert.deepEqual([status, first.items.length, first.total], [200, 10, 11]);
-      assert.deepEqual(first.counts, { all: 11, published: 10, draft: 1, archived: 1, outOfStock: 2 });
+      assert.deepEqual(first.counts, { all: 11, published: 10, waiting: 0, draft: 1, archived: 1, outOfStock: 2 });
       assert.equal((await list("test-one", "?stock=in"))[1].total, 8);
     }
     if (name === "twoStores") assert.deepEqual([(await list("test-two"))[1].total, (await list("test-three"))[0]], [0, 200]);

@@ -83,8 +83,10 @@ test("store applications and their review", async t => {
     const product = good(await createProduct(owner, {
       nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب تجريبي", descriptionEn: "Fictional cup",
       priceMinor: 1200, currency: "SAR",
-    }));
+    }, crypto.randomUUID()));
     assert.equal(good(await changeProduct(owner, product.id, "publish", "1")).status, "published");
+    assert.deepEqual(await app.one("SELECT store_label FROM souqak.public_catalog WHERE slug=$1", [product.slug]),
+      { store_label: answers.store.name }, "shoppers read the store's name, not its id");
 
     // The team record is one the team code accepts, and its owner may invite somebody.
     const { payload } = await app.one("SELECT payload FROM team_private.state WHERE merchant_id='test-shop'");

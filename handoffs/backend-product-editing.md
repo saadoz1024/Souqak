@@ -1,8 +1,8 @@
 # Backend piece 4: create, edit, unpublish and archive a product
 
-- Status: working on the products of a supplier. That part is written, but its tests and the type check HAVE NOT RUN. Do not join this branch before they pass
+- Status: everything on the list is built. See "Tests" for what has run on the last commit
 - Owner session: backend builder for piece 4. Reports go to the Backend Vice Head
-- Branch: `backend/product-editing`, contains `backend/base` at `2bc8e5e1`. The last tested and joined commit is `e74115b6`
+- Branch: `backend/product-editing`, contains `backend/base` at `e8e8509b`. `f7a6a4b7` holds the supplier part alone
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -52,70 +52,39 @@ Why it is built this way:
 - Piece 10 replaces only the view `souqak.product_stock` (`product_id`, `on_hand`) when stock is counted per option.
 - `souqak.plain_text(value text)` is the function piece 10 planned under the same name, here in `plpgsql`. Piece 10 must drop its own `CREATE FUNCTION`.
 
-### Step 2: `product_is_ordered` and the rest of the SQL
-Piece 5 needs the first point.
-- Done: `souqak.product_is_ordered(product_id text) RETURNS boolean`, used by `change_product` and `keep_ordered_products`. Piece 5 replaces only this function. Open stock holds no longer block deleting a draft.
-- Make `souqak.shopper_allowed` and `souqak.staff_allowed` `plpgsql` as well. The row rules of the other pieces call them for every row. They are in `2026-12-23-permissions.sql`, which is already joined, so tell the Vice Head that its checksum changes.
-- The store comes from `current_setting('souqak.merchant_id', true)`. Drop the `owner_id` arguments and both `set_config` calls: `may_change_catalog(permission)`, `create_product(new_id, fields)`, `change_product(target_id, expected, step, fields)`, `read_product(target_id)`, the last one STABLE.
-- History uses the names of the API. Compare `product_view` (now `plpgsql`, with `category` and `number`) before and after with a FULL JOIN, without `id` and `revision`. Use typed `souqak.products%ROWTYPE` variables, because NEW and OLD cannot be passed directly. Creating goes from null, deleting goes to null. A change outside the view still leaves a line, with empty changes. `read_product` also returns `historyTotal`, because it sends only the newest 100 lines.
-- A double click on Create: the caller sends `key`, a UUID, and the id is `p-<key>`. On `unique_violation` return the stored product if it is in this store and `product_view(saved) @> fields`, otherwise the outcome `used` (409). This also covers a key whose draft was deleted, because the identity trigger refuses it.
-- Decided: keep the rule that every write needs an active store. The stock and appearance writes have the same rule.
+### Products of a supplier (done)
+- `souqak.stores.kind`; it cannot change while a product is published. `souqak.stores.label` is the store's name for people. An approved application fills both, and a store's first product takes over the name.
+- `souqak.open_shops(id)`: active stores of kind vendor, the only place with that condition. Everything for shoppers and guests joins it.
+- `souqak.catalog_allowed(store, step)`: picks `vendor.catalog.*` or `supplier.catalog.*` by the kind. `may_change_products(store, step)` also locks. `may_change_catalog(store, permission)` stays for the other pieces, with the full name of their permission.
+- `souqak.publish_product` locks the store first, because a member may call it directly.
+- Join only together with piece 7's supplier pictures, otherwise a published supplier picture is public.
+- Product options, messages and store settings read `souqak.stores` for shoppers and must join `open_shops`. Product options also needs `catalog_allowed`.
+- Pictures and stock of suppliers for traders (V031) belong to piece 6. Decided by the Backend Vice Head.
 
-### Now: products of a supplier, before the listing review
-The Backend Vice Head approved the plan on 23 December. A supplier's published product is for traders only.
+### The routes: what changed for Frontend
+- Create: `POST { key, product }`. `key` is a UUID that the page makes once for its form. The same key with the same words answers the stored product, anything else answers `used` (409). After `unconfirmed` send the same key again.
+- One product: `{ product, history, historyTotal }`. `history` has the newest 100 lines. `changes` uses the names of the product, such as `{ priceMinor: { from, to } }`. `actor` is null when Souqak decided.
+- New field code `line_break`. A missing `action`, `product` or `key` answers `required`.
+- New status `waiting`, new field `refusal`, new number `counts.waiting`, new conflict `waiting`.
+- In the database: `create_product(key, fields)`, `change_product(id, revision, step, fields)`, `read_product(id)`. The store comes from the request. No function sets it.
 
-Written, not tested:
-- `2026-12-23-product-management.sql`: `souqak.stores.kind`; the trigger `keep_store_kind` (no change while a product is published); the view `souqak.open_shops(id)`, active and kind vendor, the only place with that condition; `public_catalog` on it; the older checkout's two functions rewritten to use it; `souqak.catalog_allowed(store_id, step)`, which picks `vendor.catalog.*` or `supplier.catalog.*` by the kind of the store; four new rights. A forgotten kind is `vendor`, and then a supplier's rights open nothing.
-- `2026-12-24-orders.sql`: only `hold_stock` and `checkout_quote` join `open_shops`. The locking statement in `place_order` stays, it only locks.
-- `2026-12-24-applications.sql`: `create_business` saves the kind and gives suppliers `inventory.read` and `inventory.adjust`.
-- `lib/membership.ts`, `lib/server/products.ts`, `tests/applications.mjs`, and the new `tests/supplier-products.mjs`, which has never run: expect mistakes in the test itself too.
+### Souqak's approval before publishing (done, starts switched off)
+- Vendor side and the switch's table: `2026-12-23-product-management.sql`. Staff side: `2026-12-24-listing-review.sql`. Rights: `staff.listing.review`, `staff.listing.manage`.
+- While it is on: publish makes a product `waiting`. New words for a published product make it wait again, a new price does not. Editing a waiting product needs the publish right. Unpublish takes it back.
+- A trigger refuses every other way into the shop, also for the database owner.
+- `waiting_listings(after_id, most)` answers `{ outcome, isOn, products }`: each has all fields of the product, `storeId`, `sentAt`, `own`. After a product that was deleted the list starts again, so staff screens should skip ids they have already.
+- `decide_listing(id, revision, approve, reason)` answers `ok` with `product`, `denied`, `missing`, `own`, `stale` with `revision`, or `closed`. A refusal without a reason raises error 23514. The staff route must check it first.
+- `set_listing_review(is_on)` answers `ok` with `isOn`, or `denied`.
+- `review_again(product_id)`, only for functions of the migration owner: whoever changes the pictures or options of a published product calls it.
+- Turned off again, a waiting product keeps waiting until its vendor publishes it or staff decide.
+- Store settings counts new products by the history action `publish`. With the approval on the action is `approve`, so it must look at both.
 
-Next, in this order:
-1. Look whether `origin/backend/orders` has a newer `2026-12-24-orders.sql` (piece 5 changed `product_is_ordered` and its comment, not pushed on 23 December at 02:10). If so, merge it and keep the two places above.
-2. Run through the queue, as separate jobs: `tests/supplier-products.mjs`; the type check; `tests/product-management.mjs`, `permissions.mjs`, `applications.mjs`; `orders.mjs`, `checkout-review.mjs`, `stock-reservation.mjs`; `files.mjs`, `people-lists` suites, `sign-in.mjs`, `shopper-basket.mjs`, `inventory.mjs`; the unit tests. Before the merge with orders, products, permissions and checkout passed, and applications failed only in the line that is corrected now.
-3. Take the condition out at each place in a scratch copy and see the test fail. The script is `mutate3.mjs <0|1>` in `C:/Users/saado/AppData/Local/Temp/claude/d34aa1252cba0bbf/58470277-40e3-47f7-ad7f-a4f1e7259d41/scratchpad/copy`. Copy `lib`, `db`, `tests` there again first.
-4. Push and send the commit to the Backend Vice Head and to piece 7 (`mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6`). Piece 7 waits for it. It builds the picture rule in `2026-12-23-shared-files.sql` and its test in `tests/files.mjs`. Never edit that file here.
+### Tests that ran on the last commit
+- Type check, all embedded database tests (253) and the unit tests (515, one old test skipped). `tests/test-people.mjs` ran again after its expected counts got `waiting`.
+- 31 broken versions of the rules: nine for supplier products, 20 for the double click, history and approval, two for the store lock. The tests noticed all.
 
-To say in that report:
-- Join it only together with piece 7's change. With this alone a supplier can publish and the pictures are public.
-- The checksums of three migrations change.
-- Later pieces read `souqak.stores` directly for shoppers and must join `open_shops`: product options `sale_line`, messages `product_subject` and `store_subject`, store settings `store_of_handle`, `live_page` and its function `public_stores`. Found by reading.
-- Traders see no picture of a supplier's product. No piece owns that rule yet, and it should follow piece 6.
-
-### Step 3: the routes, mostly done
-Both route files use `app()` and `who.member`, and the handler uses `lib/server/route.ts`. The global switch is gone. A lost COMMIT answers `unconfirmed`. Open:
-- Answer `{ product, history, historyTotal }` after step 2. A line break gets its own code `line_break`. A missing `action` or `product` gets `required`. Write `\uFFFD` instead of the raw character.
-- `tests/sign-in.mjs` of piece 2 calls `createVendorProducts(headers => ...)`. The second argument `store` is new and may be ignored.
-
-### Step 4: the store's name for a first product
-Today a first product shows shoppers the store id, because no store name is stored: `souqak.stores` has only `id` and `active`. Look first whether the store settings piece stores a name by now, and use that.
-
-### Tests that belong to steps 1 to 4
-- Run through the real `createDatabase` on PGlite. Piece 5 has written the needed fixture: `tests/fixtures/embedded-app.mjs` on `backend/orders`. Use it once it is in the base. `customers` and `prepare` come from `tests/fixtures/app-database.mjs`.
-- Read the catalogue through `readPublicSnapshot` without a person, by search and by direct link (VEN-049).
-- Add: an edit of a published product shows at once and stays published; two edits sent together, one wins; the same create twice makes one product; an ordered product keeps its order row after archiving (VEN-050); a draft with an abandoned hold can be deleted; `unknown` after a lost COMMIT; the two new names in the list of `tests/membership.test.ts`.
-- Break each new rule once on purpose and see a test fail.
-
-### Step 5: the report
-Under 200 words with `t3_thread_send` to the Backend Vice Head, and as the last message. Contents: see "To report".
-
-### Step 6, last: Souqak's approval before a product is published, as a setting
-Start value: off, published at once as today. Test both ways. This is the Vice Head's proposal. Change it when the code says otherwise, and tell piece 14.
-- When it is on, "publish" puts the product in the state `waiting`, invisible in the shop. Staff approve it, or refuse it with a reason that the vendor can read.
-- New words or pictures on a published product send it back to `waiting`, otherwise the approval could be avoided. Price and stock do not.
-- Switching it on does not hide what is already published.
-- Staff names: `staff.listing.review` (see waiting products, decide) and `staff.listing.manage` (the switch). Functions: `souqak.waiting_listings(after_id, most)`, `souqak.decide_listing(product_id, revision, approve, reason)`, `souqak.set_listing_review(is_on)`. This piece owns the tables and functions, piece 14 owns the staff routes on top.
-- One migration of its own is fine: `2026-12-24-listing-review.sql`.
-- This piece adds both staff names to `souqak.permissions` and to `staffActions`. `tests/permissions.mjs` compares the two.
-- The switch leaves a history line too. Whoever may turn it off can publish for their own store without a second person.
-
-Piece 14 asked for the following on 23 December, and it fits. Tell piece 14 only if a name or an answer becomes different.
-- `decide_listing` answers `ok`, `denied`, `missing`, `own`, `stale` (with `revision`) or `closed` (it no longer waits for a decision). `own` means the person has an active membership in the product's store: nobody decides on a product of a store they belong to, and nothing changes.
-- `waiting_listings` gives for each product `id`, `revision`, `storeId`, `nameAr`, `nameEn`, `sentAt` and `own` (true or false, by the same test). `souqak.products` does not know when a product was sent, so that time needs a place.
-- The same decision by the same person on the same revision answers `ok` again and leaves one history line. A decision raises the revision, so look for the repeat before answering `stale`.
-- A refusal without a reason is refused by a CHECK in the database too, not only on the server.
-- Lock the person's row in `souqak.staff` with `FOR SHARE`, and only then ask `staff_allowed`. A withdrawal updates the same row, so it waits. The row lock does this, not the table lock that `change_staff` takes: `SHARE ROW EXCLUSIVE` does not wait for `FOR SHARE`.
-- The pattern, with the order of the checks, is `service_private.staff_may` and `service_private.decide_application` in `2026-12-24-applications.sql` on `backend/applications-staff`.
+### Tests that are still missing
+- The catalogue through `readPublicSnapshot`. The tests read the same view by SQL.
 
 ## Permissions of this piece
 | Permission | Allows |
@@ -152,12 +121,12 @@ None. Nobody has approved a grant, a database change on test, or a release.
 - Two saves at the very same moment. The embedded database has one connection. This needs a case that runs on GitHub's PostgreSQL, and those checks run only for a pull request to main.
 - All native PostgreSQL suites, and everything in a browser.
 - The routes in a running app. A test signs in and creates a product through the handler, nobody has opened the address itself.
-- The full unit suite and the production build since the merge with `7557ae04`. Both passed before it (459 of 460 unit tests, one old test skipped). On the merged tree the database tests (112 of 112) and the type check passed.
+- The production build since the merges of 23 December.
 - The list with a real PostgreSQL server.
 - A new product on the storefront. It has no picture, and `uncategorized` is not in `lib/labels.ts`.
 
 ## To report
-- No real store name is stored: `souqak.stores` has only `id` and `active`. A new product copies `store_label` from another product, otherwise shoppers see the store id.
+- A store from before the applications has no name (`souqak.stores.label` is null), so its first product shows shoppers the store id.
 - Category, brand and pictures are refused. Until piece 10 a new product carries `uncategorized` and `unbranded`.
 - V059 also has size, weight, shipping cost and search engine fields. No later piece lists them, so someone must own them. SKU appears only per option (V061), which is piece 10.
 - The screens have one name and one description box. This needs both languages.

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { Member } from "./request.ts";
@@ -12,7 +11,10 @@ export type Product = {
   /** For people, "#100001" on the screen. */
   number: number;
   slug: string;
-  status: "draft" | "published" | "archived";
+  /** `waiting`: sent to Souqak and not in the shop yet. Only while Souqak approves products first. */
+  status: "draft" | "waiting" | "published" | "archived";
+  /** Why Souqak refused it, until it is sent again. */
+  refusal: string | null;
   nameAr: string;
   nameEn: string;
   descriptionAr: string;
@@ -37,14 +39,26 @@ export type ProductList = {
   size: number;
   /** The whole store, whatever was searched for. `all` leaves out archived products, and
    * `outOfStock` is null when the person may not see stock. */
-  counts: { all: number; published: number; draft: number; archived: number; outOfStock: number | null };
+  counts: { all: number; published: number; waiting: number; draft: number; archived: number; outOfStock: number | null };
   /** The categories in use, for the choice on the screen. */
   categories: string[];
 };
 
-export type FieldError = "required" | "invalid" | "too_long" | "below_price" | "not_supported";
+/** One change. `changes` has the names of `Product`: { nameEn: { from, to } }. */
+export type HistoryLine = {
+  /** Null when Souqak decided. */
+  actor: string | null;
+  action: "create" | Action | "send" | "approve" | "refuse";
+  revision: string;
+  at: string;
+  changes: Record<string, { from: unknown; to: unknown }>;
+};
 
-type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "bought" | "unavailable"
+export type FieldError = "required" | "invalid" | "too_long" | "below_price" | "not_supported"
+  // The shop shows a text in one line only.
+  | "line_break";
+
+type Failure = "denied" | "missing" | "stale" | "archived" | "published" | "draft" | "waiting" | "bought" | "used" | "unavailable"
   // Saved or not, nobody knows: look before trying again.
   | "unconfirmed";
 
@@ -53,7 +67,7 @@ export type Result<T> =
   | { ok: false; code: "invalid"; errors: Record<string, FieldError> }
   | { ok: false; code: Failure; revision?: string };
 
-const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "archived", "published", "draft", "bought"]);
+const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "archived", "published", "draft", "waiting", "bought", "used"]);
 const actions = {
   edit: "write",
   publish: "publish",
@@ -77,11 +91,13 @@ function isRevision(value: unknown): value is string {
 // The public catalogue hides text with control characters, line breaks included.
 const unprintable = /[\p{Cc}\p{Cs}\uFFFD]/u;
 
+const keyPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 const oneOf = (...names: string[]) => (value: string): FieldError | null => names.includes(value) ? null : "invalid";
 const listFields: Readonly<Record<string, (value: string) => FieldError | null>> = {
   search: value => unprintable.test(value) ? "invalid" : value.length > 200 ? "too_long" : null,
   category: value => isId(value) ? null : "invalid",
-  status: oneOf("published", "draft", "archived"),
+  status: oneOf("published", "waiting", "draft", "archived"),
   stock: oneOf("in", "out"),
   page: value => /^[1-9][0-9]{0,5}$/.test(value) ? null : "invalid",
   size: value => /^([1-9][0-9]?|100)$/.test(value) ? null : "invalid",
@@ -115,6 +131,7 @@ function isMinor(value: unknown): value is number {
 /** Product options, categories, brands and pictures are later pieces, so their fields are refused. */
 export function validateProduct(input: unknown):
   { fields: Record<string, string | number> } | { errors: Record<string, FieldError> } {
+  if (input === undefined) return { errors: { product: "required" } };
   if (!input || typeof input !== "object" || Array.isArray(input)) return { errors: { product: "invalid" } };
   const given = new Map(Object.entries(input));
   const errors: [string, FieldError][] = [];
@@ -125,7 +142,8 @@ export function validateProduct(input: unknown):
     const raw = given.get(key);
     const value = typeof raw === "string" ? raw.trim() : raw;
     if (value === undefined || value === "") errors.push([key, "required"]);
-    else if (typeof value !== "string" || unprintable.test(value)) errors.push([key, "invalid"]);
+    else if (typeof value !== "string" || unprintable.test(value.replace(/[\r\n]/g, ""))) errors.push([key, "invalid"]);
+    else if (/[\r\n]/.test(value)) errors.push([key, "line_break"]);
     else if (value.length > limit) errors.push([key, "too_long"]);
     else fields[key] = value;
   }
@@ -177,12 +195,16 @@ async function call<T>(actor: Actor, sql: string, params: unknown[],
   }
 }
 
-export async function createProduct(actor: Actor, input: unknown): Promise<Result<Product>> {
+/** `key` is a UUID that the page makes once for its form. Sent again with the same words it answers the
+ * product that is already there. `used` means that something else was made with it. */
+export async function createProduct(actor: Actor, input: unknown, key: unknown): Promise<Result<Product>> {
   if (!may(actor, "write")) return refuse("denied");
   const checked = validateProduct(input);
-  if ("errors" in checked) return invalid(checked.errors);
-  return call(actor, "SELECT souqak.create_product($1,$2,$3::jsonb) AS answer",
-    [actor.merchantId, `p-${randomUUID()}`, JSON.stringify(checked.fields)],
+  const errors: Record<string, FieldError> = "errors" in checked ? checked.errors : {};
+  if (typeof key !== "string" || !keyPattern.test(key)) errors.key = key === undefined ? "required" : "invalid";
+  if ("errors" in checked || errors.key) return invalid(errors);
+  return call(actor, "SELECT souqak.create_product($1::uuid,$2::jsonb) AS answer",
+    [key, JSON.stringify(checked.fields)],
     answer => answer.product as Product);
 }
 
@@ -200,18 +222,22 @@ export async function listProducts(actor: Actor, input: unknown = {}): Promise<R
       ({ items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
 
+/** `product` is null for a deleted draft. `history` has the newest 100 lines of `historyTotal`. */
 export async function readProduct(actor: Actor, id: unknown):
-  Promise<Result<{ product: Product | null; history: unknown[] }>> {
+  Promise<Result<{ product: Product | null; history: HistoryLine[]; historyTotal: number }>> {
   if (!may(actor, "read")) return refuse("denied");
   if (!isId(id)) return refuse("missing");
-  return call(actor, "SELECT souqak.read_product($1,$2) AS answer", [actor.merchantId, id],
-    answer => ({ product: answer.product as Product | null, history: answer.history as unknown[] }));
+  return call(actor, "SELECT souqak.read_product($1) AS answer", [id],
+    ({ product, history, historyTotal }) =>
+      ({ product, history, historyTotal }) as { product: Product | null; history: HistoryLine[]; historyTotal: number });
 }
 
-/** Edit, publish, unpublish, archive or delete. `revision` is the version the person was looking at.
+/** Edit, publish, unpublish, archive or delete. While Souqak approves products first, publish makes
+ * the product `waiting`, and so do new words for a published one. Unpublish takes it back. `revision` is the version the person was looking at.
  * Editing a published product also needs publish, which the database checks against the stored status. */
 export async function changeProduct(actor: Actor, id: unknown, action: unknown, revision: unknown,
   input?: unknown): Promise<Result<Product | null>> {
+  if (action === undefined) return invalid({ action: "required" });
   if (typeof action !== "string" || !Object.hasOwn(actions, action)) return invalid({ action: "invalid" });
   if (!may(actor, actions[action as Action])) return refuse("denied");
   if (!isId(id)) return refuse("missing");
@@ -222,8 +248,8 @@ export async function changeProduct(actor: Actor, id: unknown, action: unknown, 
     if ("errors" in checked) return invalid(checked.errors);
     fields = JSON.stringify(checked.fields);
   } else if (input !== undefined) return invalid({ product: "not_supported" });
-  return call(actor, "SELECT souqak.change_product($1,$2,$3::bigint,$4,$5::jsonb) AS answer",
-    [actor.merchantId, id, revision, action, fields],
+  return call(actor, "SELECT souqak.change_product($1,$2::bigint,$3,$4::jsonb) AS answer",
+    [id, revision, action, fields],
     answer => (answer.product ?? null) as Product | null);
 }
 
@@ -257,11 +283,11 @@ export function createVendorProducts(
       if (Object.keys(search).length) return send(unsupported(Object.keys(search)));
       if (!input) return send(await readProduct(actor, id));
 
-      const expected = id === undefined ? ["product"] : ["action", "revision", "product"];
+      const expected = id === undefined ? ["key", "product"] : ["action", "revision", "product"];
       const extra = Object.keys(input).filter(key => !expected.includes(key));
       if (extra.length) return send(unsupported(extra));
       return id === undefined
-        ? send(await createProduct(actor, input.product), 201)
+        ? send(await createProduct(actor, input.product, input.key), 201)
         : send(await changeProduct(actor, id, input.action, input.revision, input.product));
     } catch (error) {
       return failed(error);
