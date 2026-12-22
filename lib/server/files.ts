@@ -64,6 +64,7 @@ const isId = (value: string | null) =>
   value === null || (value.length <= 128 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value));
 
 const invalid = (errors: Record<string, string>) => send({ ok: false, code: "invalid", errors });
+const busy = () => refuse(503, "busy", undefined, { "Retry-After": "10" });
 const signedOut = () => refuse(401, "signed_out");
 const missing = () => refuse(404, "missing");
 
@@ -197,11 +198,13 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
     if ("errors" in given) return invalid(given.errors!);
     const { click, name, size } = given;
     const release = reserve(person.accountId, size);
-    if (!release) return refuse(503, "busy", undefined, { "Retry-After": "10" });
+    if (!release) return busy();
     try {
       const key = randomUUID();
       const begun = await ask(person.query, "SELECT souqak.begin_upload($1,$2,$3,$4,$5,$6) AS answer",
         [key, click, ...place, size]);
+      // The database counts the uploads of all servers together.
+      if (begun.outcome === "busy") return busy();
       // Refused, or this click has saved its file already.
       if (begun.outcome !== "ok" || begun.file) return send(resultOf(begun, ({ file }) => file), 201);
 
