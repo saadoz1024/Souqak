@@ -33,7 +33,7 @@
   /* ---------- Header and side menu, matched by what they say ---------- */
 
   const chrome =
-    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, .vf-logout";
+    ":is(header,nav,aside,.side) :is(li:not(:has(a,button,li)),a,button):not([aria-expanded]), aside.sidebar p, aside.sidebar span.logout, .vf-logout";
   /* The words alone; icons, spaces and the menu's own "unavailable" line may surround them. */
   const words = (...names) =>
     new RegExp(`^[^\\p{L}\\p{N}]*(?:${names.join("|")})[^\\p{L}\\p{N}]*(?:(?:Unavailable in this preview|غير متاحة في هذه المعاينة)\\.?)?$`, "u");
@@ -90,6 +90,11 @@
   side(words("Appearance", "المظهر", "تخصيص المظهر"), "V045");
   side(words("Sign out", "Log out", "تسجيل الخروج"), "W004", { run: (el, demo) => demo.save({ signedIn: true }) });
 
+  /* V021 draws its header search, categories and tools as plain text. */
+  add("V021", "header .store .category", "W003");
+  add("V021", "header .store .search", "W031");
+  add("V021", "header .store .tools", (el, demo) => (demo.read().basket?.length ? "W036" : "W008"));
+
   /* The logo goes to the home page. */
   add("*Vendor", ".vf-logo, span.brand, p.brand, div.brand, button.brand, strong.logo, span.logo, div.logo, strong[class*='fixture_logo'], .store-tools > strong, .navigation > strong",
     "W001", { when: inPlace, not: covered });
@@ -116,24 +121,98 @@
 
   /* ---------- V010 overview and V053 ---------- */
 
-  add("V010", "button.setup-btn", "V050");
-  add("V010", "button.primary.view", "W033");
-  add("V010", "button.tile", "V057", { text: words("Add a product", "إضافة منتج") });
-  add("V010", "button.tile", "V048", { text: words("Edit store details", "تعديل بيانات المتجر") });
-  add("V010", "button.tile", "V051", { text: words("Upload documents", "رفع المستندات") });
-  add("V010", "button.tile", "V037", { text: words("Set up shipping", "إعداد الشحن") });
+  /* V053 is the same dashboard with large order cards. */
+  const dashboards = ["V010", "V053"];
+  add(dashboards, "button.setup-btn", "V050");
+  add(dashboards, "button.primary.view", "W033");
+  add(dashboards, "button.tile", "V057", { text: words("Add a product", "إضافة منتج") });
+  add(dashboards, "button.tile", "V048", { text: words("Edit store details", "تعديل بيانات المتجر") });
+  add(dashboards, "button.tile", "V051", { text: words("Upload documents", "رفع المستندات") });
+  add(dashboards, "button.tile", "V037", { text: words("Set up shipping", "إعداد الشحن") });
+  add("V053", "section.latest button.all", "V011");
   add("V010", "section.latest button.all", "V053",
     { run: (el, demo) => visit(demo, "V053") });
-  add("V010", "button.mini:not(.kebab)", "V012", {
+  const carryOrder = {
     run: (el, demo) => {
       const row = el.closest("tr");
       const no = demo.label(el).match(/\d+/)?.[0];
-      demo.save({ vendorOrder: { no, name: row?.cells[1]?.textContent.trim() } });
+      demo.save({ vendorOrder: {
+        no, name: row?.cells[1]?.textContent.trim(), price: row?.cells[2]?.textContent.trim(),
+        status: [...(row?.querySelector(".chip")?.classList ?? [])].find((name) => name.startsWith("s-")),
+      } });
     },
-  });
+  };
+  /* The cancelled order first, so that walk.mjs sees the status arrive in the drawer. */
+  add(dashboards, "button.mini:not(.kebab)", "V012", { ...carryOrder, text: /1940/, see: "dialog.drawer[open] .dr-tag.s-off" });
+  add(dashboards, "button.mini:not(.kebab)", "V012", carryOrder);
   add("V053", "#demo-back", "V010");
 
   /* ---------- Orders and customers: list, drawer, dialog ---------- */
+
+  /* A changed status is kept by order number. The pages redraw rows and drawers from their own data. */
+  const STATUS = { "s-new": ["جديد", "New"], "s-busy": ["قيد التنفيذ", "Processing"], "s-done": ["مكتمل", "Completed"], "s-off": ["ملغى", "Cancelled"] };
+  const paintChip = (demo, chip, style) => {
+    if (!chip || !STATUS[style]) return;
+    /* The design draws the drawer tag of a new order in green. */
+    const colour = style === "s-new" && chip.classList.contains("dr-tag") ? "s-done" : style;
+    const [ar, en] = STATUS[style];
+    if (chip.classList.contains(colour) && chip.textContent === demo.t(ar, en)) return;
+    chip.classList.remove("s-new", "s-busy", "s-done", "s-off");
+    chip.classList.add(colour);
+    chip.textContent = demo.t(ar, en);
+  };
+  const digits = (text) => text?.match(/\d+/)?.[0];
+  const paintOrders = (demo) => {
+    const kept = demo.read().orderStatus ?? {};
+    for (const row of document.querySelectorAll("main tbody tr")) {
+      const no = row.querySelector("[data-open]")?.dataset.open || digits(row.cells[0]?.textContent);
+      paintChip(demo, row.querySelector(".chip"), kept[no]);
+    }
+    const drawer = document.querySelector("dialog.drawer[open]");
+    if (!drawer) return;
+    const no = digits(drawer.querySelector(".dr-no, dl .num")?.textContent);
+    paintChip(demo, drawer.querySelector(".dr-tag, dl .chip"), kept[no]);
+  };
+  const keepStatus = (demo, no, style) => {
+    demo.save({ orderStatus: { ...demo.read().orderStatus, [no]: style } });
+    paintOrders(demo);
+    say(demo, "تغيّرت حالة الطلب في العرض التجريبي فقط.", "Order status changed in the demo only.");
+  };
+  window.SouqakVendorOrderStatus = (no, style) => keepStatus(SouqakDemo, no, style);
+  const orderPage = (demo) => {
+    paintOrders(demo);
+    /* After the page's own click has drawn a drawer. */
+    document.addEventListener("click", () => setTimeout(() => paintOrders(demo), 0), true);
+  };
+
+  /* A customer is the same one in both languages: by the number in a sample name. */
+  const customerKey = (name) => {
+    const text = name.trim();
+    const sample = text.match(/^(?:Sample customer|عميل تجريبي) (\d+)$/);
+    return sample ? `#${sample[1]}` : text;
+  };
+  window.SouqakVendorBlockName = (name) => SouqakDemo.save({ blocking: customerKey(name) });
+  const paintBlocked = (demo) => {
+    const blocked = demo.read().blockedCustomers ?? [];
+    const mark = (chip, ar, en) => {
+      if (!chip) return;
+      chip.classList.remove("s-done");
+      chip.classList.add("s-off");
+      chip.textContent = demo.t(ar, en);
+    };
+    for (const row of document.querySelectorAll("main tbody tr")) {
+      const name = row.querySelector("b")?.textContent;
+      if (name && blocked.includes(customerKey(name))) mark(row.querySelector(".chip"), "محظور", "Blocked");
+    }
+    const drawer = document.querySelector("dialog.drawer[open]");
+    const name = drawer?.querySelector(".dr-name")?.textContent;
+    if (name && blocked.includes(customerKey(name))) mark(drawer.querySelector(".dr-tag"), "عميل محظور", "Blocked customer");
+  };
+  const customerPage = (demo) => {
+    /* The route that adds the demo's own customer rows runs after this step. */
+    setTimeout(() => paintBlocked(demo), 0);
+    document.addEventListener("click", () => setTimeout(() => paintBlocked(demo), 0), true);
+  };
 
   /* The page opens its own drawer for the chosen row; the demo gives it its frame and a place in history. */
   const opened = (frame) => (el, demo) => {
@@ -160,33 +239,51 @@
     });
   };
 
+  /* For walk.mjs: a kept status is put back into a freshly drawn drawer. */
+  add("V011", 'main [data-open="958673"]', "V012", {
+    after: true, run: opened("V012"), see: "dialog.drawer[open] .dr-tag.s-off",
+    setup: [(demo) => demo.save({ orderStatus: { 958673: "s-off" } })],
+  });
   add("V011", "main [data-open]", "V012", { after: true, run: opened("V012") });
   add("V012", "dialog.drawer .x", "V011", { native: true });
-  const setStatus = (demo, style, ar, en) => {
-    const tag = document.querySelector("dialog.drawer .dr-tag");
-    const no = document.querySelector("dialog.drawer .dr-no")?.textContent.replace(/\D/g, "");
-    const cell = document.querySelector(`main [data-open="${no}"]`)?.closest("tr")?.querySelector("[class*='s-']");
-    for (const item of [tag, cell]) {
-      if (!item) continue;
-      item.classList.remove("s-new", "s-busy", "s-done", "s-off");
-      item.classList.add(style);
-      item.textContent = demo.t(ar, en);
-    }
-    say(demo, "تغيّرت حالة الطلب في العرض التجريبي فقط.", "Order status changed in the demo only.");
+  const setStatus = (demo, style) => {
+    keepStatus(demo, digits(document.querySelector("dialog.drawer .dr-no")?.textContent), style);
     return false;
   };
-  add("V012", "dialog.drawer .act.primary", undefined, { run: (el, demo) => setStatus(demo, "s-busy", "قيد التنفيذ", "Processing"), see: ".dr-tag.s-busy" });
-  add("V012", "dialog.drawer .act.reject", undefined, { run: (el, demo) => setStatus(demo, "s-off", "ملغى", "Cancelled"), see: ".dr-tag.s-off" });
-  enter.V011 = (demo) => closing(demo, "V011", "V012");
+  add("V012", "dialog.drawer .act.primary", undefined, { run: (el, demo) => setStatus(demo, "s-busy"), see: ".dr-tag.s-busy" });
+  add("V012", "dialog.drawer .act.reject", undefined, { run: (el, demo) => setStatus(demo, "s-off"), see: ".dr-tag.s-off" });
+  /* The order chosen on the overview is not in this list: the drawer takes its number, name, status and price. */
+  const chosenOrder = (demo) => {
+    const chosen = demo.read().vendorOrder;
+    const drawer = document.querySelector("dialog.drawer");
+    if (!chosen?.no || !drawer) return;
+    const set = (selector, text) => {
+      const item = drawer.querySelector(selector);
+      if (item && text) item.textContent = text;
+    };
+    set(".dr-no", `#${chosen.no}`);
+    set(".dr-name", chosen.name);
+    /* The demo's row carries only one price: no savings and free shipping. */
+    set(".sums .sub dd", chosen.price);
+    set(".sums .total dd", chosen.price);
+    if (chosen.price) drawer.querySelector(".sums .save")?.setAttribute("hidden", "");
+    paintChip(demo, drawer.querySelector(".dr-tag"), demo.read().orderStatus?.[chosen.no] ?? chosen.status);
+  };
+  enter.V010 = (demo) => {
+    demo.save({ vendorOrder: null });
+    orderPage(demo);
+  };
+  enter.V016 = orderPage;
+  enter.V053 = orderPage;
+  enter.V011 = (demo) => {
+    demo.save({ vendorOrder: null });
+    closing(demo, "V011", "V012");
+    orderPage(demo);
+  };
   enter.V012 = (demo) => {
     closing(demo, "V011", "V012");
-    const chosen = demo.read().vendorOrder;
-    if (!chosen?.no) return;
-    const no = document.querySelector("dialog.drawer .dr-no");
-    const name = document.querySelector("dialog.drawer .dr-name");
-    if (no) no.textContent = `#${chosen.no}`;
-    if (name && chosen.name) name.textContent = chosen.name;
-    demo.save({ vendorOrder: null });
+    chosenOrder(demo);
+    orderPage(demo);
   };
 
   add("V013", "main [data-open]", "V014", { after: true, run: opened("V014") });
@@ -194,18 +291,30 @@
   add("V014", "dialog.drawer .x", "V013", { native: true });
   add("V014", "dialog.drawer .all-orders", "V011");
   add("V014", "dialog.drawer .act.primary", "V036");
-  add("V014", "dialog.drawer .act.block", "V015");
+  add("V014", "dialog.drawer .act.block", "V015",
+    { run: () => { window.SouqakVendorBlockName(document.querySelector("dialog.drawer .dr-name").textContent); } });
   enter.V013 = (demo) => {
     closing(demo, "V013", "V014");
+    customerPage(demo);
     if (!demo.read().blocked) return;
     say(demo, "حُظر العميل في العرض التجريبي فقط.", "Customer blocked in the demo only.");
     demo.save({ blocked: false });
   };
-  enter.V014 = (demo) => closing(demo, "V013", "V014");
+  enter.V014 = (demo) => {
+    closing(demo, "V013", "V014");
+    customerPage(demo);
+  };
 
   /* The page opens its own question. */
   add("V015", "#cancel", "V014");
-  add("V015", "#confirm button[data-en='Block customer']", "V013", { run: (el, demo) => demo.save({ blocked: true }) });
+  add("V015", "#confirm button[data-en='Block customer']", "V013", {
+    see: "main tbody tr:nth-child(3) .chip.s-off",
+    run: (el, demo) => {
+      /* Opened by itself, the question is about the customer the drawer of the design shows. */
+      const name = demo.read().blocking ?? "#3";
+      demo.save({ blocked: true, blocking: null, blockedCustomers: [...new Set([...(demo.read().blockedCustomers ?? []), name])] });
+    },
+  });
   enter.V015 = (demo) => {
     const reason = document.getElementById("unavailable");
     if (reason) reason.textContent = demo.t("بيانات تجريبية. لن يُحظر أحد فعلياً.", "Sample data. Nobody is really blocked.");
@@ -255,6 +364,10 @@
   /* ---------- V033-V034 investment ---------- */
 
   add(["V033", "V034"], "button", "V052", { text: words("Improve investment profile", "تحسين ملفك الاستثماري"), when: inPlace });
+  /* For walk.mjs: a declined request still says so when it is opened again. */
+  add("V033", "main tbody tr:nth-child(2) button", "V034", {
+    setup: [(demo) => demo.save({ declined: [1] })], see: "dialog[open] .drawer-header .status:not(.new):not(.review)",
+  });
   add("V033", "main table button, table button", "V034", { text: words("View", "عرض") });
   add("V034", "dialog button.close", "V033", { native: true });
   enter.V034 = (demo) =>
@@ -332,7 +445,7 @@
     }, true);
     phoneMenu(demo);
     for (const note of document.querySelectorAll("header p")) {
-      if (/navigation|التنقل/.test(note.textContent)) note.textContent = demo.t("معاينة ببيانات تجريبية. البحث غير متاح.", "Preview with sample data. Search is unavailable.");
+      if (/navigation|التنقل/.test(note.textContent)) note.hidden = true;
     }
     /* A closed drawer of another page gives the header and menu back. */
     for (const dialog of document.querySelectorAll("dialog")) dialog.addEventListener("close", () => { demo.frame = demo.frame; });

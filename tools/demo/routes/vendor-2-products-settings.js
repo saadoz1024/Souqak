@@ -12,6 +12,9 @@
   const read = () => demo.read();
   const save = (change) => demo.save(change);
 
+  /* Some pages build their lists with innerHTML, so typed names lose the characters that could start markup. */
+  const clean = (text) => String(text).replace(/[<>&"`]/g, "").replace(/\s+/g, " ").trim();
+
   /* ---------- small building blocks ---------- */
   const make = (tag, text, parent, style) => {
     const element = document.createElement(tag);
@@ -165,7 +168,7 @@
     }
     const key = from.id || from.getAttribute("aria-label") || from.textContent.trim().slice(0, 30);
     if (!many) $$(":scope > li", list).filter((item) => item.dataset.for === key).forEach((item) => item.remove());
-    if (list.children.length >= 8) { say("الحد الأقصى ٨ ملفات تجريبية.", "Eight sample files at most."); return; }
+    if (list.children.length >= 8) { say("الحد الأقصى 8 ملفات تجريبية.", "Eight sample files at most."); return; }
     const row = make("li", null, list, { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px", padding: "8px 12px", border: "1px solid #dddce3", borderRadius: "10px", background: "#fff", textAlign: "start" });
     row.dataset.for = key;
     const title = many && list.children.length > 1 ? name.replace(".", `-${list.children.length}.`) : name;
@@ -313,11 +316,11 @@
   /* More sample entries, so that search, filters and pages have something to work on. [category, attribute, value, tag, state] */
   const extra = [
     [["دفاتر الرسم", "Sketchbooks"], ["اللمسة", "Finish"], ["مطفي، لامع", "Matte, gloss"], ["جديد", "New arrival"], "published"],
-    [["أقلام التخطيط", "Fineliners"], ["سماكة الرأس", "Tip size"], ["٠٫٣، ٠٫٥ مم", "0.3, 0.5 mm"], ["دقيق", "Fine"], "published"],
+    [["أقلام التخطيط", "Fineliners"], ["سماكة الرأس", "Tip size"], ["0.3، 0.5 مم", "0.3, 0.5 mm"], ["دقيق", "Fine"], "published"],
     [["حقائب القماش", "Canvas bags"], ["الإغلاق", "Closure"], ["سحاب، زر", "Zip, button"], ["يومي", "Everyday"], "draft"],
-    [["أحواض النباتات", "Plant pots"], ["القطر", "Diameter"], ["١٢، ١٨ سم", "12, 18 cm"], ["منزل", "Home"], "published"],
+    [["أحواض النباتات", "Plant pots"], ["القطر", "Diameter"], ["12، 18 سم", "12, 18 cm"], ["منزل", "Home"], "published"],
     [["شموع معطرة", "Scented candles"], ["الرائحة", "Scent"], ["لافندر، ليمون", "Lavender, lemon"], ["هدية", "Gift"], "out"],
-    [["ملصقات", "Stickers"], ["الشكل", "Shape"], ["دائري، مربع", "Round, square"], ["ملوّن", "Colourful"], "published"],
+    [["ملصقات", "Stickers"], ["الشكل", "Shape"], ["دائري، مربع", "Round, square"], ["ملوّن", "Colorful"], "published"],
     [["أكياس التغليف", "Gift wrap"], ["النمط", "Pattern"], ["سادة، منقط", "Plain, dotted"], ["مناسبات", "Occasions"], "draft"],
     [["حوامل الهاتف", "Phone stands"], ["المادة", "Build"], ["معدن، خشب", "Metal, wood"], ["مكتب", "Desk"], "published"],
   ];
@@ -598,6 +601,10 @@
   const connected = () => {
     const carrier = read().carrier;
     if (!carrier) return;
+    /* A carrier that was removed or turned off before is shown again, switched on. */
+    const state = companyState();
+    const off = Object.fromEntries(Object.entries(state.off).filter(([key]) => key !== carrier[1]));
+    save({ companies: { off, removed: state.removed.filter((key) => key !== carrier[1]) } });
     const shipped = read().shipped ?? [];
     if (!shipped.some((item) => item[1] === carrier[1])) save({ shipped: [...shipped, carrier] });
   };
@@ -663,7 +670,8 @@
     note("#action-note, #preview-note", "بيانات تجريبية.", "Sample data.");
     /* The page's own list, so search and filters include these changes. */
     if (typeof companies === "undefined") return;
-    for (const name of read().shipped ?? []) {
+    for (const typed of read().shipped ?? []) {
+      const name = typed.map(clean);
       companies.push({ mark: name[1].slice(0, 2).toUpperCase(), color: "#4b2a76", name, status: "active", on: true, has: [true, true, true], age: ["الآن", "Just now"], date: ["اليوم", "Today"], fresh: true });
     }
     const state = companyState();
@@ -708,17 +716,18 @@
   });
 
   rule("V040", "button", { text: both("حفظ وإضافة الشركة", "Save and add company"), to: "V042",
-    setup: [fill("main input[autocomplete=off]", "Sample carrier")],
+    /* The typed markup must stay plain text on the carrier list. */
+    setup: [fill("main input[autocomplete=off]", "<img src=x onerror=console.error('typed')>Sample carrier")],
     run: () => {
       const first = $("main input");
-      if (!first.value.trim()) {
+      const name = clean(first.value).slice(0, 60);
+      if (!name) {
         say("اكتب اسم شركة الشحن أولًا.", "Enter the shipping company name first.");
         first.focus();
         return false;
       }
       const invalid = $$("main input").find((element) => !element.checkValidity());
       if (invalid) { invalid.reportValidity(); return false; }
-      const name = first.value.trim().slice(0, 60);
       save({ carrier: [name, name] });
       connected();
     },
@@ -960,32 +969,38 @@
     editable();
     const font = $("main select");
     if (font && font.options.length === 1) for (const name of ["Readex Pro", "Tajawal"]) font.add(new Option(name));
-    note("#review-note", "جرّب اللون والخط. بيانات تجريبية.", "Try the colour and font size. Sample data.");
+    note("#review-note", "جرّب اللون والخط. بيانات تجريبية.", "Try the color and font size. Sample data.");
     remember();
-    addLink("souqak-d-themes", "اختيار الثيم", "Choose a theme");
+    addLink("souqak-d-themes", "اختيار القالب", "Choose a theme");
   });
 
   rule("V046", "main button", { text: both("عرض المتجر", "View store"), to: "W033" });
-  rule("V046", "main button", { text: [/^Preview /, /^معاينة /], to: "V047" });
-  rule("V046", "main button", { text: [/^Activate /, /^تفعيل /], see: "#souqak-d-say", run: (button) => {
-    const theme = button.closest("li")?.querySelector("h3")?.textContent;
-    save({ theme: [demo.lang, theme] });
+  /* Themes are kept by their place in the list, so both languages show the same one. */
+  const themeAt = (button) => $$("main ul.themes > li").indexOf(button.closest("li"));
+  const showTheme = () => {
     const current = $("#current-title")?.parentElement.querySelector("p");
-    if (current) current.textContent = theme;
-    say("فُعّل الثيم في هذا العرض التجريبي.", "Theme activated in this demo.");
+    const name = $$("main ul.themes h3")[read().theme]?.textContent;
+    if (current && name) current.textContent = name;
+  };
+  rule("V046", "main button", { text: [/^Preview /, /^معاينة /], to: "V047", run: (button) => { save({ preview: themeAt(button) }); } });
+  rule("V046", "main button", { text: [/^Activate /, /^تفعيل /], see: "#souqak-d-say", run: (button) => {
+    save({ theme: themeAt(button) });
+    showTheme();
+    say("فُعّل القالب في هذا العرض التجريبي.", "Theme activated in this demo.");
   } });
   rule("V046", "#souqak-d-colors", { to: "V045" });
   onEnter("V046", () => {
     note("#review-note", "بيانات تجريبية.", "Sample data.");
-    const [language, theme] = read().theme ?? [];
-    const current = $("#current-title")?.parentElement.querySelector("p");
-    if (current && theme && language === demo.lang) current.textContent = theme;
-    addLink("souqak-d-colors", "الألوان والخطوط", "Colours and fonts");
+    showTheme();
+    addLink("souqak-d-colors", "الألوان والخطوط", "Colors and fonts");
   });
 
   rule("V047", "button.back", { to: "V046" });
   rule("V047", "button.view", { to: "W033" });
-  rule("V047", "button.save", { to: "V046", run: () => { flash("حُفظ الثيم في هذا العرض التجريبي.", "Theme saved in this demo."); } });
+  rule("V047", "button.save", { to: "V046", run: () => {
+    save({ theme: read().preview ?? 0 });
+    flash("حُفظ القالب في هذا العرض التجريبي.", "Theme saved in this demo.");
+  } });
   onEnter("V047", () => { note("#r-save, #r-view, #r-back", "", ""); for (const item of $$("#r-save, #r-view, #r-back")) item.hidden = true; });
 
   /* ================= store settings ================= */
@@ -1198,7 +1213,7 @@
   } });
   rule("V051", "main button", { text: [/انقر للتصفح/, /click to browse/], see: "main ul li:nth-child(3)", run: (button) => {
     const list = $("main ul");
-    if (list.children.length >= 8) { say("الحد الأقصى ٨ ملفات تجريبية.", "Eight sample files at most."); return; }
+    if (list.children.length >= 8) { say("الحد الأقصى 8 ملفات تجريبية.", "Eight sample files at most."); return; }
     const row = $("li:last-child", list)?.cloneNode(true) ?? make("li");
     const name = `sample-document-${list.children.length + 1}.pdf`;
     if (!row.firstChild) make("strong", name, row);
@@ -1288,7 +1303,7 @@
   });
 
   /* ================= products ================= */
-  const CATS = [["أجهزة الكمبيوتر", "Computers"], ["الإلكترونيات", "Electronics"], ["أجهزة منزلية", "Home appliances"], ["ملابس رجالية", "Men's clothing"], ["ملابس حريمي", "Women's clothing"], ["ألعاب الفيديو", "Video games"], ["مستلزمات الحيوانات الأليفة", "Pet supplies"]];
+  const CATS = [["أجهزة الكمبيوتر", "Computers"], ["الإلكترونيات", "Electronics"], ["أجهزة منزلية", "Home appliances"], ["ملابس رجالية", "Men's clothing"], ["ملابس نسائية", "Women's clothing"], ["ألعاب الفيديو", "Video games"], ["مستلزمات الحيوانات الأليفة", "Pet supplies"]];
   const P_STATUS = { on: ["منشور", "Published"], off: ["غير منشور", "Not published"], out: ["نفد المخزون", "Out of stock"] };
   const moreProducts = [
     ["ساعة رياضية تجريبية", "Sample sports watch", 320, 2, "12", "on"], ["مصباح مكتب تجريبي", "Sample desk lamp", 85, 3, "40", "on"],
@@ -1327,7 +1342,7 @@
   const removeProducts = (keys) => setStore({ deleted: [...store().deleted, ...keys] });
   const startEdit = (key) => {
     const product = productOf(key);
-    save({ draft: { key, name: productName(product), price: product.price, stock: product.stock, cat: product.cat, status: product.status } });
+    save({ draft: { key, name: productName(product), price: product.price, stock: product.stock, cat: product.cat, status: product.status, options: product.options, dropped: product.dropped } });
   };
 
   const paging = { page: 1, size: 10 };
@@ -1342,7 +1357,7 @@
     for (const row of rows) row.style.display = "";
     matchingRows.forEach((row, index) => { if (index < from || index >= from + paging.size) row.style.display = "none"; });
     const last = Math.min(from + paging.size, matchingRows.length);
-    $("p", pager).textContent = t(`عرض ${matchingRows.length ? from + 1 : 0} إلى ${last} من ${matchingRows.length} نتيجة`, `Showing ${matchingRows.length ? from + 1 : 0} to ${last} of ${matchingRows.length} results`);
+    $("p", pager).textContent = t(`عرض ${matchingRows.length ? from + 1 : 0} إلى ${last} من ${matchingRows.length} ${matchingRows.length >= 3 && matchingRows.length <= 10 ? "نتائج" : "نتيجة"}`, `Showing ${matchingRows.length ? from + 1 : 0} to ${last} of ${matchingRows.length} ${matchingRows.length === 1 ? "result" : "results"}`);
     const nav = $("nav", pager);
     const steps = $$("button.step", nav);
     $$("button.num, .dots", nav).forEach((element) => element.remove());
@@ -1470,7 +1485,9 @@
     const keys = $$("main [data-rows] [data-one]:checked").map(keyOf);
     if (!keys.length) { say("اختر منتجًا واحدًا على الأقل أولًا.", "Select at least one product first."); return; }
     if (button.dataset.bulk === "del") {
-      askDelete(t(`حذف ${keys.length} منتجات؟`, `Delete ${keys.length} products?`), () => {
+      const n = keys.length;
+      const many = n === 1 ? "حذف منتج واحد؟" : n === 2 ? "حذف منتجين؟" : `حذف ${n} ${n <= 10 ? "منتجات" : "منتجًا"}؟`;
+      askDelete(t(many, `Delete ${n} ${n === 1 ? "product" : "products"}?`), () => {
         removeProducts(keys);
         $("#all").checked = false;
         drawRows();
@@ -1524,7 +1541,7 @@
     badge.className = `badge badge-${product.status}`;
     badge.textContent = pick(P_STATUS[product.status]);
     const facts = $$(".facts-2 dd", drawer);
-    facts[0].textContent = t(`${product.price} ر.س`, `${product.price} SAR`);
+    facts[0].textContent = t(`${product.price} ر.س`, `SAR ${product.price}`);
     facts[1].textContent = product.stock;
     facts[2].textContent = pick(CATS[product.cat - 1]);
     const code = $("header p bdi", drawer);
@@ -1539,6 +1556,13 @@
   } });
   onEnter("V055", () => {
     note("#review-note", "بيانات تجريبية.", "Sample data.");
+    /* The drawn list behind the dialog carries a test name; show a normal one. */
+    for (const [long, normal] of [["حذاء رياضي تجريبي باسم طويل جدًا لاختبار التفاف السطر", "حذاء رياضي تجريبي"], ["Sample running shoe with a very long name to test line wrapping", "Sample running shoe"]]) {
+      swap(long, normal);
+      for (const element of $$("[title], [aria-label]")) {
+        for (const name of ["title", "aria-label"]) if (element.getAttribute(name)?.includes(long)) element.setAttribute(name, element.getAttribute(name).replace(long, normal));
+      }
+    }
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") demo.go("V056"); }, true);
   });
 
@@ -1551,7 +1575,7 @@
   const keep = (status) => {
     const d = draft();
     const name = d.name || t("منتج جديد", "New product");
-    const patch = { price: d.price || 135, stock: d.stock || "20", cat: d.cat || 2, status, shown: status === "on" };
+    const patch = { price: d.price || 135, stock: d.stock || "20", cat: d.cat || 2, status, shown: status === "on", options: d.options, dropped: d.dropped };
     const state = store();
     let key = d.key;
     if (key) {
@@ -1595,7 +1619,7 @@
         button.after(line);
       }
       line.dataset.count = Number(line.dataset.count) + 1;
-      line.textContent = t(`في سلة المعاينة: ${line.dataset.count} (لا يُطلب شيء)`, `In the preview basket: ${line.dataset.count} (nothing is ordered)`);
+      line.textContent = t(`في السلة التجريبية: ${line.dataset.count} (لا يُطلب شيء)`, `In the demo basket: ${line.dataset.count} (nothing is ordered)`);
     } });
   }
   const saveDraft = both("حفظ كمسودة", "Save as draft");
@@ -1623,7 +1647,7 @@
     setup: [fill("main select[data-label=color]", "black")],
     run: () => {
       const color = $("main select[data-label=color]");
-      if (!color.value) { say("اختر اللون أولًا.", "Choose a colour first."); color.focus(); return; }
+      if (!color.value) { say("اختر اللون أولًا.", "Choose a color first."); color.focus(); return; }
       const line = make("p");
       line.className = "souqak-d-spec";
       line.textContent = `${t("اللون", "Color")}: ${color.selectedOptions[0].textContent}`;
@@ -1636,7 +1660,7 @@
   onEnter("V057", () => {
     const category = $(categoryField);
     if (category) CATS.forEach((cat, i) => category.add(new Option(pick(cat), `c${i + 1}`)));
-    note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the colour can be added.");
+    note("#specs-reason", "عرض تجريبي: يمكن إضافة اللون فقط.", "Demo: only the color can be added.");
     draftSteps("V057");
     const d = draft();
     if ($(nameField) && d.name) $(nameField).value = d.name;
@@ -1664,8 +1688,9 @@
   rule("V061", "main button", { text: both("إنشاء سمة جديدة", "Create a new option"), to: "V062", run: () => { readPrice(); } });
   rule("V061", "button.op-delete", { see: "main", run: (button) => {
     const row = button.closest("tr");
-    /* A removed option of the person's own stays removed. */
-    if (row.dataset.option) save({ options: (read().options ?? []).filter((option) => option !== row.dataset.option) });
+    /* A removed option stays removed on this product, whether the page drew it or the person made it. */
+    if (row.dataset.option) setDraft({ options: (draft().options ?? []).filter((option) => option !== row.dataset.option) });
+    else setDraft({ dropped: [...(draft().dropped ?? []), row.dataset.drawn] });
     row.remove();
   } });
   onEnter("V061", () => {
@@ -1674,17 +1699,21 @@
     const d = draft();
     for (const why of $$("#price-reason")) why.hidden = true;
     note("#stock-reason", "عرض تجريبي: سهم الحد الأدنى غير متاح.", "Demo: the minimum order arrow is unavailable.");
-    note("#options-reason", "عرض تجريبي: يمكنك إنشاء سمة جديدة. المقاس واللون ثابتان.", "Demo: you can create a new option. Size and colour are fixed.");
-    note("#table-reason", "عرض تجريبي: يمكنك تعديل الصفوف وحذفها. اختيار اللون ثابت.", "Demo: rows can be edited and removed. The colour choice is fixed.");
+    note("#options-reason", "عرض تجريبي: يمكنك إنشاء سمة جديدة. المقاس واللون ثابتان.", "Demo: you can create a new option. Size and color are fixed.");
+    note("#table-reason", "عرض تجريبي: يمكنك تعديل الصفوف وحذفها. اختيار اللون ثابت.", "Demo: rows can be edited and removed. The color choice is fixed.");
     if ($(priceField) && d.price) $(priceField).value = Number(d.price).toFixed(2);
     if ($("#qty") && d.stock) $("#qty").value = String(Number(d.stock));
     const toggle = $("main input[role=switch]");
     toggle?.addEventListener("change", () => {
       for (const part of $$(":scope > :not(header)", toggle.closest("section"))) part.style.display = toggle.checked ? "" : "none";
     });
-    const first = $("main tbody tr");
+    const first = $("main tbody tr")?.cloneNode(true);
     if (!first) return;
-    for (const [index, option] of (read().options ?? []).entries()) {
+    $$("main tbody tr").forEach((row, index) => {
+      row.dataset.drawn = String(index);
+      if (d.dropped?.includes(row.dataset.drawn)) row.remove();
+    });
+    for (const [index, option] of (d.options ?? []).entries()) {
       const row = first.cloneNode(true);
       row.dataset.option = option;
       const name = $("th span", row);
@@ -1727,7 +1756,7 @@
       if (!need("#attribute", "اكتب اسم السمة أولًا.", "Enter the attribute name first.")) return false;
       const options = $$("ul.values li span").map((item) => item.textContent);
       if (!options.length) { say("أضف قيمة واحدة على الأقل.", "Add at least one value."); return false; }
-      save({ options: options.slice(0, 6) });
+      setDraft({ options: [...new Set([...(draft().options ?? []), ...options])].slice(0, 6) });
       flash("أُنشئت الخيارات في هذا العرض التجريبي.", "Options created in this demo.");
     },
   });
