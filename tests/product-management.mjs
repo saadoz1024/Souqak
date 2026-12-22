@@ -198,7 +198,22 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
 
     await assert.rejects(as("owner", "UPDATE souqak.products SET name_en='x'"), /permission denied/);
     await assert.rejects(as("owner", "SELECT * FROM souqak.product_history"), /permission denied/);
-    await assert.rejects(as("owner", "SELECT souqak.may_change_catalog('shop-a','x')"), /permission denied/);
+    for (const gate of ["may_change_catalog", "may_change_products"])
+      await assert.rejects(as("owner", `SELECT souqak.${gate}('shop-a','x')`), /permission denied/);
+  });
+
+  await t.test("the gate for writes also serves the rights of other pieces", async () => {
+    // Their functions run as the migration owner. Here the app asks directly, and only for this test.
+    await db.exec(`GRANT EXECUTE ON FUNCTION souqak.may_change_catalog(text,text) TO sq_member;
+      INSERT INTO souqak.permissions VALUES ('vendor.example.write','business');
+      UPDATE souqak.memberships SET permissions = permissions || '{vendor.example.write}' WHERE user_id='collector';`);
+    const may = async (name, store, right) => (await as(name,
+      "SELECT souqak.may_change_catalog($1,$2) AS yes", [store, right])).rows[0].yes;
+    assert.equal(await may("collector", "shop-d", "vendor.example.write"), true);
+    assert.equal(await may("collector", "shop-c", "vendor.example.write"), false);
+    assert.equal(await may("keeper", "shop-c", "vendor.example.write"), false);
+    await db.exec(`REVOKE EXECUTE ON FUNCTION souqak.may_change_catalog(text,text) FROM sq_member;
+      UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.example.write') WHERE user_id='collector'`);
   });
 
   await t.test("revoked membership and inactive store stop writes", async () => {

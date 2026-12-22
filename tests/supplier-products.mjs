@@ -39,7 +39,7 @@ test("products of a supplier", async t => {
   const made = good(await createProduct(member("maker", "vendor"), input));
   good(await changeProduct(member("maker", "vendor"), made.id, "publish", "1"));
   await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ($1,'maker',9,1)", [made.id]);
-  for (const right of ["shopper.stock.reserve", "shopper.checkout.submit"])
+  for (const right of ["shopper.stock.reserve", "shopper.stock.release", "shopper.checkout.submit"])
     await admin("INSERT INTO inventory.basket_stock_entitlements VALUES ($1,'maker',$2)", [shopper.id, right]);
   const basket = createShopperBasket(auth, () => true, db.forAccount());
   async function put() {
@@ -114,7 +114,7 @@ test("products of a supplier", async t => {
 
   await t.test("the older checkout neither holds nor sells it", async () => {
     assert.equal(await submit(), "unavailable", "the hold is from before");
-    await db.query({ personId: shopper.id }, "SELECT souqak.release_basket_stock($1,'maker',$2)", [shopper.id, oldHold]);
+    assert.equal(await ask("SELECT souqak.release_basket_stock($1,'maker',$2) AS answer", [shopper.id, oldHold]), "released");
     assert.equal(await reserve(randomUUID()), "unavailable");
     assert.deepEqual(await one("SELECT on_hand::int, held::int FROM inventory.stock WHERE product_id=$1", [made.id]),
       { on_hand: 9, held: 0 });

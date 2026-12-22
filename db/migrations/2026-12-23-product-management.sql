@@ -177,8 +177,9 @@ CREATE TRIGGER keep_ordered_products BEFORE DELETE ON souqak.products
     FOR EACH ROW EXECUTE FUNCTION souqak.keep_ordered_products();
 
 -- Writes lock the membership, so that a revocation and the write have a definite order.
--- Identity stays in souqak.catalog_allowed: the caller picks a store, never a person.
-CREATE FUNCTION souqak.may_change_catalog(owner_id text, step text) RETURNS boolean
+-- Identity stays in souqak.allowed: the caller picks a store, never a person.
+-- Other pieces ask it too, each with the full name of its own permission.
+CREATE FUNCTION souqak.may_change_catalog(owner_id text, permission text) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     PERFORM set_config('souqak.merchant_id', owner_id, true);
@@ -187,10 +188,21 @@ BEGIN
     JOIN souqak.stores s ON s.id = m.merchant_id
     WHERE i.user_id = souqak.request_user() AND m.merchant_id = owner_id AND s.active
     FOR SHARE OF m, s;
-    RETURN FOUND AND souqak.catalog_allowed(owner_id, step);
+    RETURN FOUND AND souqak.allowed(owner_id, permission);
 END
 $$;
 REVOKE ALL ON FUNCTION souqak.may_change_catalog(text, text) FROM PUBLIC;
+
+-- The same for a step with the products. The kind of the store is looked at again once it is locked.
+CREATE FUNCTION souqak.may_change_products(owner_id text, step text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN souqak.may_change_catalog(owner_id,
+            (SELECT s.kind || '.catalog.' || step FROM souqak.stores s WHERE s.id = owner_id))
+        AND souqak.catalog_allowed(owner_id, step);
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.may_change_products(text, text) FROM PUBLIC;
 
 -- Cost is left out on purpose. The list calls this for every row, so it is plpgsql:
 -- PostgreSQL plans an SQL function again on every call.
@@ -304,7 +316,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved souqak.products%ROWTYPE;
 BEGIN
-    IF NOT souqak.may_change_catalog(owner_id, 'write') THEN
+    IF NOT souqak.may_change_products(owner_id, 'write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- Category, brand, rating, cost and pictures belong to later pieces. The catalogue
@@ -337,7 +349,7 @@ BEGIN
         WHEN 'unpublish' THEN 'publish'
         WHEN 'archive' THEN 'archive'
         WHEN 'delete' THEN 'archive' END;
-    IF required IS NULL OR NOT souqak.may_change_catalog(owner_id, required) THEN
+    IF required IS NULL OR NOT souqak.may_change_products(owner_id, required) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
 
@@ -382,7 +394,7 @@ BEGIN
         WHERE p.id = target_id RETURNING * INTO saved;
     ELSE
         -- Changing what shoppers already see is publishing too.
-        IF saved.published AND NOT souqak.may_change_catalog(owner_id, 'publish') THEN
+        IF saved.published AND NOT souqak.may_change_products(owner_id, 'publish') THEN
             RETURN jsonb_build_object('outcome', 'denied');
         END IF;
         UPDATE souqak.products p SET
