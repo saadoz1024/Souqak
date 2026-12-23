@@ -38,8 +38,7 @@ test("opening hours in Riyadh, also past midnight", () => {
 });
 
 test("wrong page input names each field", async () => {
-  assert.deepEqual(await errors({ theme: "red", colour: "x", fonts: { ar: "cairo", en: "inter" } }),
-    { colour: "not_supported", theme: "invalid", "fonts.ar": "invalid" });
+  assert.deepEqual(await errors({ theme: "blue", colour: "x" }), { colour: "not_supported", theme: "not_supported" });
   assert.deepEqual(await errors({ profile: { handle: "My Shop", name: { ar: " ", en: "" }, logoFileId: "../x",
     description: { ar: "x".repeat(1001) }, contact: { phone: "123", email: "nobody" } } }), {
     "profile.handle": "invalid", "profile.name": "required", "profile.logoFileId": "invalid",
@@ -51,17 +50,6 @@ test("wrong page input names each field", async () => {
   assert.deepEqual(await errors(null), { page: "required" });
   assert.deepEqual(await errors([]), { page: "invalid" });
   assert.deepEqual(await errors(JSON.parse('{"__proto__":{}}')), Object.fromEntries([["__proto__", "not_supported"]]));
-});
-
-test("a menu entry leads to a known kind and never to an address", async () => {
-  const menu = (to: unknown) => errors({ menu: [{ label: { ar: "أ" }, to }] });
-  assert.deepEqual(await menu("https://example.invalid"), { "menu.0.to": "invalid" });
-  assert.deepEqual(await menu({ kind: "url", id: "https://example.invalid" }),
-    { "menu.0.to.id": "not_supported", "menu.0.to.kind": "invalid" });
-  assert.deepEqual(await menu({ kind: "product", id: "javascript:x" }), { "menu.0.to.id": "invalid" });
-  assert.deepEqual(await menu({ kind: "category" }), { "menu.0.to.id": "required" });
-  assert.deepEqual(await menu({ kind: "home", id: "x" }), { "menu.0.to.id": "not_supported" });
-  assert.deepEqual(await errors({ menu: Array(13).fill({ label: { ar: "أ" }, to: { kind: "home" } }) }), { menu: "too_many" });
 });
 
 test("hours are in order and never overlap", async () => {
@@ -109,10 +97,10 @@ test("versions, keys and buttons are checked before the database is asked", asyn
 
 test("database trouble is never reported as saved or as not saved", async () => {
   const failing = (error: unknown) => ({ ...member(), query: async () => { throw error; } });
-  const code = async (error: unknown) => (await savePage(failing(error), "1", { theme: "blue" }) as { code: string }).code;
+  const code = async (error: unknown) => (await savePage(failing(error), "1", { profile: { handle: "cedar" } }) as { code: string }).code;
   assert.equal(await code(Error("server detail")), "unavailable");
   assert.equal(await code(Object.assign(Error(), { code: "COMMIT_UNKNOWN" })), "unconfirmed");
-  assert.equal((await savePage(member({ outcome: "strange" }), "1", { theme: "blue" }) as { code: string }).code, "unavailable");
+  assert.equal((await savePage(member({ outcome: "strange" }), "1", { profile: { handle: "cedar" } }) as { code: string }).code, "unavailable");
 });
 
 test("the addresses are closed to other sites, other stores and strange requests", async () => {

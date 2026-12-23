@@ -123,8 +123,8 @@ test("store applications and their review", async t => {
       [version, product.id])).outcome, "ok");
     assert.equal((await asked("SELECT on_hand FROM inventory.read_stock('sara','test-shop',$1,$2)",
       [version, product.id])).on_hand, "5");
-    assert.equal((await asked("SELECT outcome FROM appearance_private.access_draft('sara','test-shop',$1,1,'{}')",
-      [version])).outcome, "ok");
+    assert.deepEqual((await asked("SELECT souqak.save_site_page('test-shop','home',0,'{}',NULL,false) AS answer")).answer,
+      { outcome: "ok", revision: "1" });
   });
 
   await t.test("a new vendor starts with a page draft that nobody else sees, other kinds without one", async () => {

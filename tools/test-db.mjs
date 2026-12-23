@@ -43,7 +43,7 @@ const notRun = {
   "catalog-navigation.cjs": "browser check, needs Chrome",
 };
 
-const needsBuild = ["merchant-appearance-smoke.mjs", "merchant-handover-http.mjs", "merchant-stock-rehearsal.mjs"];
+const needsBuild = ["merchant-handover-http.mjs", "merchant-stock-rehearsal.mjs"];
 
 // Each older native suite reads its own variable names; all mean the same two folders.
 const binNames = [
@@ -51,7 +51,7 @@ const binNames = [
   "SOUQAK_ORDER_READ_PG_BIN", "SOUQAK_WEB062_PG_BIN", "SOUQAK_REHEARSAL_PG_BIN", "SOUQAK_ACC011_PG_BIN",
 ];
 const depsNames = [
-  "SOUQAK_CHECKOUT_PG_DEPS", "SOUQAK_AFTERCARE_PG_DEPS", "SOUQAK_APPEARANCE_PG_DEPS",
+  "SOUQAK_CHECKOUT_PG_DEPS", "SOUQAK_AFTERCARE_PG_DEPS",
   "SOUQAK_DASHBOARD_PG_DEPS", "SOUQAK_REHEARSAL_PG_DEPS",
 ];
 

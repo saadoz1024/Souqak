@@ -168,10 +168,6 @@ test("row rules follow the person named by the app login", async t => {
       ["SELECT outcome FROM inventory.adjust_stock($1,$2,$3,'shop-a-cup','999','1'::jsonb)", scope]),
     "inventory.lock_basket_stock_permission": outcome(() =>
       ["SELECT souqak.reserve_basket_stock($1,'shop-a','shop-a-cup','shop-a-cup',999,1,$2) AS outcome", [a.id, randomUUID()]]),
-    "appearance_private.access_draft": outcome(() =>
-      ["SELECT outcome FROM appearance_private.access_draft($1,$2,$3,NULL,NULL)", scope]),
-    "appearance_private.publish_draft": outcome(() =>
-      ["SELECT outcome FROM appearance_private.publish_draft($1,$2,$3,999)", scope]),
   };
   async function opened(identity) {
     const names = [];
@@ -179,23 +175,20 @@ test("row rules follow the person named by the app login", async t => {
     return names;
   }
 
-  await t.test("the seven rewritten gates open for the right person only", async () => {
+  await t.test("the five rewritten gates that are still in use open for the right person only", async () => {
     const all = Object.keys(gates);
     const stock = "inventory.lock_basket_stock_permission";
-    assert.equal(all.length, 7);
+    assert.equal(all.length, 5);
     assert.deepEqual(await opened(asA), all);
     assert.deepEqual(await opened(asB), [], "wrong person");
     assert.deepEqual(await opened({ ...asB, businessId: "shop-a" }), [], "wrong person in the right business");
     assert.deepEqual(await opened(null), [], "no person");
 
-    // Three gates take the business as an argument and never read the active one. That is how they
-    // were before this change. They still refuse a business where the person has no right.
-    assert.deepEqual(await opened({ ...asA, businessId: "shop-b" }),
-      [stock, "appearance_private.access_draft", "appearance_private.publish_draft"], "wrong active business");
+    // This gate takes the business as an argument and never reads the active one. That is how it
+    // was before this change. It still refuses a business where the person has no right.
+    assert.deepEqual(await opened({ ...asA, businessId: "shop-b" }), [stock], "wrong active business");
     for (const [sql, values] of [
       ["SELECT outcome FROM inventory.adjust_stock($1,'shop-b',$2,'shop-b-cup','999','1'::jsonb)", [a.id, "shop-b-v1"]],
-      ["SELECT outcome FROM appearance_private.access_draft($1,'shop-b',$2,NULL,NULL)", [a.id, "shop-b-v1"]],
-      ["SELECT outcome FROM appearance_private.publish_draft($1,'shop-b',$2,999)", [a.id, "shop-b-v1"]],
       ["SELECT souqak.reserve_basket_stock($1,'shop-b','shop-b-cup','shop-b-cup',999,1,$2) AS outcome", [a.id, randomUUID()]],
     ]) for (const businessId of ["shop-a", "shop-b"])
       assert.deepEqual(await rows({ personId: a.id, businessId }, sql, values), [{ outcome: "denied" }], sql);
@@ -208,6 +201,12 @@ test("row rules follow the person named by the app login", async t => {
     await admin("UPDATE souqak.memberships SET active=true WHERE user_id=$1", [a.id]);
     await admin("INSERT INTO inventory.basket_stock_entitlements VALUES ($1,'shop-a','shopper.stock.reserve')", [a.id]);
     assert.deepEqual(await opened(asA), all);
+  });
+
+  await t.test("the older editor of the pilot is closed", async () => {
+    for (const sql of ["SELECT outcome FROM appearance_private.access_draft($1,$2,$3,NULL,NULL)",
+      "SELECT outcome FROM appearance_private.publish_draft($1,$2,$3,999)"])
+      await assert.rejects(rows(asA, sql, scope), { code: "42501" }, sql);
   });
 
   await t.test("a login outside sq_app cannot become a person through the setting", async () => {
