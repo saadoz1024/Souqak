@@ -106,7 +106,7 @@
   ],
   [
     "2026-12-23-shared-notifications.sql",
-    "23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d"
+    "7f1c3ec41fb8b12b49767dee23e821cc800cfe453806b1b2ef31db82516de910"
   ],
   [
     "2026-12-24-account-security.sql",
@@ -119,6 +119,10 @@
   [
     "2026-12-24-listing-review.sql",
     "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
+  ],
+  [
+    "2026-12-24-messages.sql",
+    "4cbea84f7f902b5aeef84cbeaed21fcc3d7d5e35f914b3f272316cf7e79ec647"
   ],
   [
     "2026-12-24-orders.sql",
