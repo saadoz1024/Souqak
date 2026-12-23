@@ -1345,6 +1345,30 @@ BEGIN
 END
 $$;
 
+-- What a list of products shows beside each one: the name of its store in both languages, and whether it
+-- is sold out, as in public_product: yes or no, never a number. In one pass, because sale_line for each
+-- combination is slow for a whole list. Only products that are for sale to the public.
+CREATE FUNCTION souqak.public_labels(slugs text[])
+RETURNS TABLE (slug text, store_ar text, store_en text, sold_out boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    WITH shown AS MATERIALIZED (
+        SELECT p.id, p.slug, p.merchant_id, coalesce(st.on_hand - st.held, 0) AS free
+        FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+        LEFT JOIN inventory.stock st ON st.product_id = p.id AND st.merchant_id = p.merchant_id
+        WHERE p.published AND p.slug = ANY($1)
+    ), named AS MATERIALIZED (
+        SELECT m.merchant_id, n.name_ar, n.name_en FROM (SELECT DISTINCT w.merchant_id FROM shown w) m
+        CROSS JOIN LATERAL souqak.order_store_name(m.merchant_id) n
+    ), offered AS (
+        SELECT c.product_id, max(CASE WHEN o.stock_per_option THEN coalesce(c.on_hand - c.held, 0) ELSE w.free END) AS free
+        FROM shown w JOIN souqak.product_combinations c ON c.product_id = w.id AND c.retired_at IS NULL
+        CROSS JOIN souqak.option_settings o
+        GROUP BY c.product_id
+    )
+    SELECT w.slug, n.name_ar, n.name_en, coalesce(f.free, w.free) < 1
+    FROM shown w JOIN named n ON n.merchant_id = w.merchant_id LEFT JOIN offered f ON f.product_id = w.id
+$$;
+
 -- What the filters of the search page count: for each published product what it can be found by.
 -- Only published attributes. "choices" is one entry per combination on offer, or one for a product
 -- without options, each with the attribute:value pairs that it has.
@@ -1541,8 +1565,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
                 'name', jsonb_build_object('ar', s.name_ar, 'en', s.name_en),
                 'description', jsonb_build_object('ar', s.description_ar, 'en', s.description_en),
                 'category', s.category, 'brand', s.brand, 'priceHalalas', s.price, 'originalHalalas', s.original,
-                'image', '/design/' || s.slug || '.webp', 'rating', s.rating, 'store', s.store_label)
-                ORDER BY s.place), '[]') FROM shown s),
+                'image', '/design/' || s.slug || '.webp', 'rating', s.rating, 'store', s.store_label,
+                'storeAr', n.store_ar, 'storeEn', n.store_en, 'soldOut', n.sold_out)
+                ORDER BY s.place), '[]')
+            FROM shown s JOIN souqak.public_labels(ARRAY(SELECT x.slug FROM shown x)) n ON n.slug = s.slug),
         'total', (SELECT total FROM shape), 'pages', (SELECT pages FROM shape),
         'page', (SELECT least(a.page, s.pages) FROM asked a, shape s),
         'nothing', NOT EXISTS (SELECT FROM found),
@@ -1580,7 +1606,7 @@ BEGIN
             'read_term', 'list_terms', 'has_options', 'combination_label', 'sale_line', 'move_option_stock',
             'require_option_on_hold', 'keep_stock_setting', 'keep_catalog_facts', 'product_options_view',
             'open_product_details', 'shopper_part', 'close_product_details', 'count_option_stock', 'specification_lines', 'warning_lines',
-            'save_product_details', 'search_catalog', 'public_product', 'public_filter_facts', 'public_categories', 'save_product_options',
+            'save_product_details', 'search_catalog', 'public_product', 'public_labels', 'public_filter_facts', 'public_categories', 'save_product_options',
             'set_option_stock', 'read_product_options'])
     LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', made);
@@ -1590,7 +1616,7 @@ $$;
 GRANT EXECUTE ON FUNCTION souqak.change_term(text,bigint,text,jsonb), souqak.read_term(text), souqak.list_terms(jsonb),
     souqak.save_product_options(text,bigint,jsonb), souqak.set_option_stock(text,jsonb),
     souqak.read_product_options(text), souqak.save_product_details(text,bigint,jsonb) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.search_catalog(jsonb), souqak.public_product(text), souqak.public_filter_facts(),
+GRANT EXECUTE ON FUNCTION souqak.search_catalog(jsonb), souqak.public_product(text), souqak.public_labels(text[]), souqak.public_filter_facts(),
     souqak.public_categories(text) TO sq_guest, sq_shopper;
 
 COMMIT;

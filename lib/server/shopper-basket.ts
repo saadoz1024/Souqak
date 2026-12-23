@@ -243,7 +243,10 @@ export type Listing = Selection & {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** The word on the product. People read `storeAr` or `storeEn`. */
   storeName: string;
+  storeAr: string;
+  storeEn: string;
   image: string;
   priceMinor: number;
   originalPriceMinor: number;
@@ -268,14 +271,16 @@ export type BasketAnswer<T> = Result<T, Code>;
 type Errors = Record<string, FieldError>;
 
 const listingColumns = `p.name_ar, p.name_en, p.store_label, p.image, p.price_halalas::text AS price,
-  greatest(p.original_halalas, p.price_halalas)::text AS original`;
+  greatest(p.original_halalas, p.price_halalas)::text AS original,
+  n.store_ar, n.store_en`;
 
 function listing(row: Record<string, unknown>) {
   const money = (value: unknown) => value == null ? null : Number(value);
   return {
     slug: row.slug as string, productId: row.product_id as string, merchantId: row.merchant_id as string,
     nameAr: (row.name_ar ?? null) as string | null, nameEn: (row.name_en ?? null) as string | null,
-    storeName: (row.store_label ?? null) as string | null, image: (row.image ?? null) as string | null,
+    storeName: (row.store_label ?? null) as string | null, storeAr: (row.store_ar ?? null) as string | null,
+    storeEn: (row.store_en ?? null) as string | null, image: (row.image ?? null) as string | null,
     priceMinor: money(row.price), originalPriceMinor: money(row.original),
   };
 }
@@ -291,6 +296,7 @@ async function readFull(query: Query, id: string): Promise<Basket> {
     LEFT JOIN souqak.shopper_items i USING (account_id)
     LEFT JOIN souqak.shopper_catalog c USING (slug, product_id, merchant_id)
     LEFT JOIN souqak.public_catalog p ON p.slug = c.slug
+    LEFT JOIN souqak.public_labels(ARRAY(SELECT s.slug FROM souqak.shopper_items s WHERE s.account_id = $1)) n ON n.slug = p.slug
     LEFT JOIN souqak.shopper_basket_availability() a ON a.slug = i.slug AND i.option_id IS NULL
     LEFT JOIN souqak.shopper_basket_option_lines() o ON o.slug = i.slug AND o.option_id = i.option_id
     WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C", i.option_id COLLATE "C"`, [id]);
@@ -440,6 +446,7 @@ export async function basketListings(person: BasketPerson, slugs: unknown):
     const rows = await query(`
       SELECT c.slug, c.product_id, c.merchant_id, ${listingColumns}
       FROM souqak.shopper_catalog c JOIN souqak.public_catalog p USING (slug)
+      JOIN souqak.public_labels($1::text[]) n USING (slug)
       WHERE c.slug = ANY($1::text[]) ORDER BY c.slug COLLATE "C"`, [slugs]);
     return { listings: rows.map(row => listing(row) as Listing) };
   });
