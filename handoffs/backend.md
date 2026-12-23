@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, 05:45
+- Updated: 2026-12-23, 05:55, before a fresh start
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -73,11 +73,30 @@ State at 05:45, 23 December.
 - **Found in 16 while reading:** its migration copies sales from before it and then alters the same tables; with paid orders in the database PostgreSQL may refuse that. Test `tests/money-earlier-sales.mjs` and the correction `SET CONSTRAINTS ALL IMMEDIATE` are tried in the scratch worktree `backend-order-try`. Then: both into `backend/frontend-needs`, pin, check the parts again that hold migrations.
 - At work: 11, and 18 (thread and worktree of 17, branch `backend/investors`). 15 waits for 11.
 - Free places: 19a and 16 are finished.
+- The test of the earlier sales: files `late1` (as it is) and `late2` (corrected) in the folder `fn` below the temporary folder, or run `node --test tests/money-earlier-sales.mjs` in `backend-order-try` again: the test file is there, not committed. 16 has no fault with unpaid orders: a part leaves `unpaid` only when it is paid.
+- The restart stops what waits in the queue. Look at the `.exit` files first and run only the missing parts again.
 
 Part 1 differs from the base on purpose: `shopperActions` and `staffActions` are empty, the pilot runner's look at `auth_private` and two tests of the accounts come with part 3.
 11 must keep `is_ticked` and `may_order_from`; stock held by accepted quotes needs sell or release. Supplier orders must reach `completed`, or 16 never releases their money.
 Left from 19a: `coupon_uses.order_id` is not checked against orders.
 Scratch, may be removed when nothing is open (junction `node_modules` first, with `rmdir`): worktree `backend-order-try`.
+
+### Orders of the Head, 23 December, about 05:50, after my report (none is started)
+
+1. **Pull request 180** stays as it is (`6abff852`). No push unless Code Review or Quality finds a fault, no merge.
+2. **Three switches**, one for each point, off unless set, checked on the server, with a test for off. They stay closed until Saad's own yes:
+   (1) public store page with rating, number of followers, reviews and buyer photos; (2) number sold and counting visits; (3) a store seeing and exporting names and cities of customers. None of them exists yet. For (3) also write down which fields leave, and whether each export is recorded.
+3. **Own reviews:** a member of a store may not review its products, also not through another store of the same owner if that can be told. Saad may change it later.
+4. "Verified buyer" stays unused. Buyer photos wait for the same storage and scanner conditions as other files.
+5. `D:/Souqak-Setup/backend/plans/values-for-saad.md`: a short list of the starting values: value, what it means for a person, where it is changed. The IBAN field of V049 goes on it: never take a full IBAN.
+6. **Limit on coupon tries now**, in the check route AND in the checkout's review.
+7. Parts 2 to 16: no pull request. Go on with 11, 15, 16, 18. Report once when a piece blocks, or when everything except Saad's own piece 2 is joined.
+
+My plan for them: 3 and 6 go to the thread of 19a (idle, knows the code) after the next push. The switches I build myself on a branch from the new base. What I read for that:
+- Pattern: `messagesOpen(env)` in `lib/server/messages.ts` and `createMessages(who, origin, open = false)`, 503 `messages_closed` before anybody is identified, test in `tests/messages.test.ts`.
+- (1) routes: `stores/[[...path]]`, `stores/[store]/followers`, `reviews/[product]` (GET as a guest and as a signed-in person), `content/[[...path]]` area `home` (its items carry store cards; help and search are Souqak's own texts). Also `GET /api/files/{id}`: `open(guest)` in `lib/server/files.ts` opens every public purpose, so `review-picture` and `store-picture` must stay shut while (1) is off, and product pictures must stay open. Pages can call `publicStore`, `publicStores`, `publicBranches`, `publicArrivals`, `publicHome`, `storeFollowers`, `listReviews` directly, so a check in the route alone is not enough. To look at too: the review average in `public_catalog.rating` and `storeAr`, `storeEn`, which come from the published page.
+- (2) routes: `catalog/sold`, `catalog/visits`; code in `visits.ts` and `reports.ts`.
+- (3) routes: `vendor/customers/[store]`, `.../[customer]`, `.../export`, and `vendor/reports/[store]/orders-export`, which also carries the customer's name. Each export is written into `souqak.export_log` (who, store, what, number of rows) by `log_export` in the same function, for customers, orders and supplier orders. Still to check: the exact columns in `exports.ts`, and whether a store's own orders (piece 5) show the name for delivery, which is another matter.
 
 Next: 1. finish and push the join, 176, tell Frontend. 2. Report of 11, then start 15 (`orders/piece-15.md`). 3. Report of 18. 4. Findings of Quality on 180: corrections go into the base first, then part 1 is cut again.
 
