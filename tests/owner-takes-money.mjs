@@ -127,6 +127,11 @@ test("only the owner takes money out", async t => {
     assert.ok((await readWallet(clerk)).ok);
     for (const [what, run] of Object.entries(wallet(clerk))) assert.equal(why(await run()), "denied", what);
     good(await wallet(maker).account());
+    // The owner is not closed out: also another account later, with nobody else able to.
+    assert.equal(why(await wallet(clerk).account("1")), "denied");
+    const { destination } = good(await readWallet(maker));
+    good(await saveDestination(maker, confirm(maker), { ...bank, revision: destination.revision, lastFour: "7755" }));
+    assert.equal(good(await readWallet(maker)).destination.lastFour, "7755");
     good(await wallet(maker).withdraw());
   });
 
