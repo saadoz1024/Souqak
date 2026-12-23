@@ -107,7 +107,7 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
   const b = loginB();
   const aid = auth.resolve(a).accountId;
   const bid = auth.resolve(b).accountId;
-  await admin.query("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper");
+  await admin.query("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN");
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
     await admin.query(await readFile(new URL(file, migrations), "utf8"));

@@ -31,7 +31,7 @@ test("M1 offline shopper contract", async t => {
   const bid = auth.resolve(b).accountId;
   await db.exec(`
     CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
-    CREATE ROLE sq_shopper; CREATE ROLE shopper_a IN ROLE sq_shopper;
+    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE shopper_a IN ROLE sq_shopper;
     CREATE ROLE shopper_b IN ROLE sq_shopper;`);
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of (await readdir(migrations)).filter(f => f.endsWith(".sql")).sort())
@@ -154,7 +154,7 @@ test("M1 catalog identity regressions", async t => {
   t.after(() => db.close());
   await db.exec(`
     CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
-    CREATE ROLE sq_shopper; CREATE ROLE shopper_a IN ROLE sq_shopper;
+    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE shopper_a IN ROLE sq_shopper;
     CREATE ROLE shopper_b IN ROLE sq_shopper;`);
   const migrations = new URL("../db/migrations/", import.meta.url);
   const files = (await readdir(migrations)).filter(file => file.endsWith(".sql")).sort();
