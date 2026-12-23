@@ -262,6 +262,7 @@ export default async function check({ origin, people, as }) {
     await h.add.click();
     await h.type(`Held ${width}`);
     await h.form.locator('[name="phone"]').focus();
+    await page.waitForTimeout(900);
     await held();
     await page.waitForTimeout(1200);
     assert.equal((await book(who)).filter(({ fullAddress }) => fullAddress === `Held ${width}`).length, 1);
