@@ -109,8 +109,12 @@
     "23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d"
   ],
   [
+    "2026-12-24-account-security.sql",
+    "c5e0caa739d1c210d526a6faf9873583d320bbb22fc13449b82129ac748210d8"
+  ],
+  [
     "2026-12-24-applications.sql",
-    "246f8d29d455fc4405bf51a13d5e627aa6e4da14c8d2deb6b17a2dc451a5e809"
+    "d46d8a49005bbf5ebc8bc0b715672981ecaed86352df9d79979eb21305608522"
   ],
   [
     "2026-12-24-listing-review.sql",
@@ -126,7 +130,7 @@
   ],
   [
     "2026-12-24-product-options.sql",
-    "ea421a6e50bb88957f7a6fc7e6ae4bc7530cd94cd3c1dff002715c2a6bb540e5"
+    "b423030ef575d2472d2073f8083dda0cf24f56844a2f8c99dd1b8c125d85eba9"
   ],
   [
     "2026-12-24-quotes.sql",
@@ -147,6 +151,10 @@
   [
     "2026-12-24-sign-in.sql",
     "275557d3f7281404ab16f2a69dca6fe5dc187fba12aba7c969b21d9fbdbc93fc"
+  ],
+  [
+    "2026-12-24-store-settings.sql",
+    "a04aaf52638f1d9c89ffa1da3e8a851b6b984db3f70868a431cf26373c796061"
   ],
   [
     "2026-12-25-notices.sql",

@@ -338,6 +338,8 @@ test("store page", async t => {
     assert.ok(published);
     assert.equal((await name("shop-a")).name_en, published);
     assert.equal((await name("shop-new")).name_en, "shop-new", "nothing published");
+    await db.exec("UPDATE souqak.stores SET label = 'Approved name' WHERE id = 'shop-new'");
+    assert.equal((await name("shop-new")).name_en, "Approved name", "the name from the application, until a page is published");
     const quote = async (service, city) => (await db.query("SELECT * FROM souqak.delivery_quote('shop-a',$1,$2::jsonb)",
       [service, city && JSON.stringify({ country: "SA", city })])).rows.map(row => Number(row.price_minor));
     assert.deepEqual(await quote("standard", "Jeddah"), [0], "no zones: as before");

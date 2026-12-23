@@ -146,9 +146,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
             'vendor', 'wishlist', 'www']) THEN 'taken'
         WHEN h.merchant_id = owner_id THEN NULL
         WHEN h.merchant_id IS NOT NULL THEN 'taken'
+        -- The id of another store, or the link another applicant waits for: approval would need it.
+        WHEN wanted <> owner_id AND (EXISTS (SELECT FROM souqak.stores s WHERE s.id = wanted)
+            OR EXISTS (SELECT FROM service_private.applications a
+                       WHERE a.link = wanted AND a.status IN ('submitted', 'more'))) THEN 'taken'
         WHEN (SELECT count(*) FROM souqak.store_handles mine WHERE mine.merchant_id = owner_id) >= 5
             THEN 'too_many' END
     FROM (SELECT) one LEFT JOIN souqak.store_handles h ON h.handle = wanted
+$$;
+
+-- An applicant cannot ask for a link that a store has taken, or for one of the site's own paths.
+ALTER FUNCTION service_private.link_used(text, text) RENAME TO link_used_without_handles;
+CREATE FUNCTION service_private.link_used(wanted text, application text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT service_private.link_used_without_handles(wanted, application)
+        OR souqak.handle_refusal(NULL, wanted) IS NOT NULL
 $$;
 
 -- The page lives in the draft that the look already has. Its parts: theme, heading, sections and
@@ -1247,7 +1259,8 @@ BEGIN
             coalesce(nullif(named->>'en', ''), named->>'ar');
         RETURN;
     END IF;
-    label := coalesce((SELECT p.store_label FROM souqak.products p
+    label := coalesce((SELECT s.label FROM souqak.stores s WHERE s.id = store),
+        (SELECT p.store_label FROM souqak.products p
         WHERE p.merchant_id = store AND p.published ORDER BY p.id LIMIT 1), store);
     RETURN QUERY SELECT label, label;
 END
@@ -1310,7 +1323,7 @@ REVOKE ALL ON souqak.setting_history, souqak.store_handles, souqak.store_locatio
 REVOKE ALL ON FUNCTION souqak.search_text(text), souqak.may_change_store(text,text),
     souqak.add_setting_line(text,text,text,text,bigint,jsonb), souqak.setting_lines(text,text),
     souqak.stamp_setting(), souqak.record_setting(), souqak.record_page(), souqak.handle_refusal(text,text),
-    appearance_private.older_parts(jsonb), souqak.save_store_page(text,bigint,jsonb),
+    service_private.link_used(text,text), appearance_private.older_parts(jsonb), souqak.save_store_page(text,bigint,jsonb),
     souqak.go_live(text,bigint,text), souqak.publish_store_page(text,bigint),
     souqak.restore_store_page(text,bigint,bigint), souqak.read_store_page(text),
     souqak.begin_store_page(text,jsonb), souqak.setting_rule(text),
