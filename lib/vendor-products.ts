@@ -77,9 +77,10 @@ export async function changeOne(store: string, { id, revision }: Pick<ListedProd
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: change, revision }),
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
-    // The connection broke: the server may have saved it.
+    // The connection broke or nothing came for too long: the server may have saved it.
     return "unconfirmed";
   }
   if (response.ok) return null;

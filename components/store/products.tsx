@@ -42,12 +42,18 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dialog = useRef<HTMLDialogElement>(null);
   const top = useRef<HTMLHeadingElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
   // Saves that are still on their way: their results are shown together.
   const running = useRef(0);
   // After a save the product may leave the list, and the keyboard's place with it.
   const returning = useRef(false);
   // The list may be old, because an answer was lost. `ended` means that the session is over.
   const [old, setOld] = useState<"unconfirmed" | "ended" | null>(null);
+  const ended = useRef(false);
+  // Products that a save took out of this list. Saves at the same time count together.
+  const taken = useRef(new Set<string>());
+  // Only the newest of several quick choices opens its list.
+  const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { items, counts, total, page, size } = list;
   const seesStock = counts.outOfStock !== null;
@@ -67,36 +73,53 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
     setOld(null);
+    ended.current = false;
+    taken.current.clear();
     if (!returning.current) return;
     returning.current = false;
-    if (!document.activeElement || document.activeElement === document.body) top.current?.focus({ preventScroll: true });
+    // The button that reads the list again is still here, and goes with the next drawing.
+    const at = document.activeElement;
+    if (!at || at === document.body || at === again.current) top.current?.focus({ preventScroll: true });
   }, [list]);
   useEffect(() => {
     if (old !== "unconfirmed") return;
-    addEventListener("online", readAgain);
-    return () => removeEventListener("online", readAgain);
+    const back = () => void readAgain();
+    addEventListener("online", back);
+    return () => removeEventListener("online", back);
   }, [old]);
 
-  const offline = () => {
-    if (navigator.onLine) return false;
-    setMessage([t("لا يوجد اتصال بالإنترنت. حاول مرة أخرى عند عودته.", "There is no internet connection. Try again when it is back.")]);
-    return true;
-  };
+  const noConnection = t("تعذّر الوصول إلى سوقك. تحقق من اتصالك ثم حاول مرة أخرى.", "Souqak cannot be reached. Check your connection, then try again.");
+  const say = (line: string) => setMessage(now => [...now.filter(other => other !== line), line]);
   /** Next opens the browser's own error page when a list cannot be fetched, so the way there is tried first. */
-  async function readAgain() {
-    if (await fetch("/design/logo.svg", { method: "HEAD", cache: "no-store" }).then(({ ok }) => ok, () => false)) start(() => router.refresh());
+  const reachable = () => fetch("/design/logo.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) }).then(({ ok }) => ok, () => false);
+  async function readAgain(asked = false) {
+    if (!await reachable()) return asked && say(noConnection);
+    // The button leaves with the message about the old list.
+    if (asked) returning.current = true;
+    setMessage(now => now.filter(line => line !== noConnection));
+    start(() => router.refresh());
   }
 
   function go(change: Partial<ListAddress>, replace = false) {
     clearTimeout(timer.current);
-    if (offline()) return;
-    const next = { ...chosen, search: words.trim(), page: "1", ...change };
-    sent.current = next.search;
-    start(() => {
+    const next = { ...chosen, search: words.trim(), page: "1", ...change }, mine = ++turn.current;
+    start(async () => {
       choose(next);
-      router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }), { scroll: false });
+      const way = await reachable();
+      if (mine !== turn.current) return;
+      if (!way) return say(noConnection);
+      setMessage(now => now.filter(line => line !== noConnection));
+      sent.current = next.search;
+      // After an await React needs to be told again that this belongs to the transition.
+      start(() => router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }), { scroll: false }));
     });
   }
+  const toPage = (n: number) => ({
+    href: listAddress(store, address, { page: String(n) }),
+    scroll: false,
+    // Not called for a new tab or window.
+    onNavigate: (event: { preventDefault: () => void }) => { event.preventDefault(); go({ page: String(n) }); },
+  });
   function type(value: string) {
     setWords(value);
     clearTimeout(timer.current);
@@ -124,7 +147,11 @@ export function Products({ lang, store, storeName, open, address, list, pictures
       // Once the session is over every other request would be refused too.
       const refusal = lost === "ended" ? "signed_out" : await changeOne(store, product, change);
       moving.current.delete(product.id);
-      if (!refusal) { saved++; continue; }
+      if (!refusal) {
+        saved++;
+        if (change === "delete" || address.status) taken.current.add(product.id);
+        continue;
+      }
       kept.add(product.id);
       if (refusal === "signed_out") lost = "ended";
       else refused.push(`${name(product)}: ${refusalWords(refusal, lang)}`);
@@ -142,10 +169,17 @@ export function Products({ lang, store, storeName, open, address, list, pictures
       ...refused, ...before,
     ]);
     // Reading the list now would lose this message, or the whole page.
-    if (lost) return setOld(now => now === "ended" ? now : lost);
+    if (lost === "ended") ended.current = true;
+    if (lost || ended.current) return setOld(now => ended.current ? "ended" : lost ?? now);
+    if (!await reachable()) {
+      say(noConnection);
+      return setOld(now => now ?? "unconfirmed");
+    }
+    // Another save may have found the session over meanwhile.
+    if (ended.current) return;
     returning.current = true;
     // Nothing is left of the last page. The server would send us to the one before, but without the message.
-    const emptied = page > 1 && saved === items.length && (change === "delete" || !!address.status);
+    const emptied = page > 1 && page === pages && items.every(({ id }) => taken.current.has(id));
     start(() => emptied ? router.replace(listAddress(store, address, { page: String(page - 1) }), { scroll: false }) : router.refresh());
   }
 
@@ -177,7 +211,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   const statuses: Shown[] = ["published", "draft", ...(seesStock ? ["out" as const] : []),
     ...(counts.waiting || chosen.status === "waiting" ? ["waiting" as const] : []),
     ...(counts.archived || chosen.status === "archived" ? ["archived" as const] : [])];
-  const allTicked = items.length > 0 && picked.length === items.length;
+  const allTicked = picked.length === items.length;
   const soon = t("غير متاح بعد", "Not available yet");
   // In a closed store the server allows hiding and nothing else.
   const closed = open ? undefined : "closed-note";
@@ -239,11 +273,12 @@ export function Products({ lang, store, storeName, open, address, list, pictures
       </form>
 
       <section className={waiting ? css.panel + " " + css.waiting : css.panel} aria-label={t("قائمة المنتجات", "Product list")} aria-busy={waiting}>
-        <div className={css.bar}>
+        {/* Nothing to choose without products. */}
+        {items.length > 0 && <div className={css.bar}>
           {(rights.publish || rights.delete) && (
             <>
               <label className={css.tick}>
-                <input type="checkbox" checked={allTicked} disabled={!items.length}
+                <input type="checkbox" checked={allTicked}
                   ref={box => { if (box) box.indeterminate = picked.length > 0 && !allTicked; }}
                   onChange={event => tick(items.map(({ id }) => id), event.target.checked)} />
                 <span>{t("اختر الكل", "Select all")}</span>
@@ -256,8 +291,8 @@ export function Products({ lang, store, storeName, open, address, list, pictures
               </div>
             </>
           )}
-          {items.length > 0 && <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>}
-        </div>
+          <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>
+        </div>}
 
         {items.length > 0 ? (
           <table className={css.list} role="table" aria-label={t("المنتجات", "Products")}>
@@ -321,12 +356,13 @@ export function Products({ lang, store, storeName, open, address, list, pictures
       </section>
 
       <div className={css.messageBox} role="status">
-        {message.length > 0 && (
+        {(message.length > 0 || old) && (
           <div className={css.message}>
-            <ul>{message.map((line, i) => <li key={i}>{line}</li>)}</ul>
-            {old === "unconfirmed" && <button type="button" className={css.again} onClick={() => void readAgain()}>{t("حدّث القائمة", "Load the list again")}</button>}
+            <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
+            {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
             {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page }))}>{t("تسجيل الدخول", "Sign in")}</a>}
-            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
+            {/* As long as the list is old, the way to read it again stays. */}
+            {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
           </div>
         )}
       </div>
@@ -336,12 +372,12 @@ export function Products({ lang, store, storeName, open, address, list, pictures
           `Showing ${(page - 1) * size + 1} to ${(page - 1) * size + items.length} of ${total} results`) : t("0 نتيجة", "0 results")}</p>
         {pages > 1 && (
           <nav aria-label={t("الصفحات", "Pages")}>
-            <Step to={page - 1} pages={pages} href={n => listAddress(store, address, { page: String(n) })}>
+            <Step to={page - 1} pages={pages} link={toPage}>
               {lang === "ar" ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}<span>{t("السابق", "Previous")}</span></Step>
             {pageNumbers(page, pages).map((n, i) => !n ? <span key={"dots" + i} aria-hidden="true">....</span>
-              : <Link key={n} className={css.num} scroll={false} href={listAddress(store, address, { page: String(n) })}
+              : <Link key={n} className={css.num} {...toPage(n)}
                 aria-current={n === page ? "page" : undefined} aria-label={t("صفحة ", "Page ") + n}>{n}</Link>)}
-            <Step to={page + 1} pages={pages} href={n => listAddress(store, address, { page: String(n) })}>
+            <Step to={page + 1} pages={pages} link={toPage}>
               <span>{t("التالي", "Next")}</span>{lang === "ar" ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</Step>
           </nav>
         )}
@@ -375,9 +411,9 @@ function Pick({ label, value, options, change }: {
   );
 }
 
-function Step({ to, pages, href, children }: { to: number; pages: number; href: (page: number) => string; children: React.ReactNode }) {
+function Step({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
   return to < 1 || to > pages ? <a className={css.step} role="link" aria-disabled="true">{children}</a>
-    : <Link className={css.step} href={href(to)} scroll={false}>{children}</Link>;
+    : <Link className={css.step} {...link(to)}>{children}</Link>;
 }
 
 /** In place of the list. */
