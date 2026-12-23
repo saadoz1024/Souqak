@@ -184,15 +184,76 @@ test("strangers can neither use up a recovery nor take the owner's code away", a
   for (let i = 0; i < limits.attempts; i++) assert.deepEqual(await ask("192.0.2.66"), { ok: true });
   assert.deepEqual(await ask("192.0.2.66"), { ok: false, retryAfterMs: limits.windowMs });
   assert.deepEqual(await ask("192.0.2.1"), { ok: true }, "the owner may still ask");
-  // One code of the registration, then five for one quarter of an hour. Every one of them works.
-  assert.equal(codes.length, 1 + limits.attempts);
+  // One code of the registration, then a few for one quarter of an hour. Every one of them works.
+  assert.equal(codes.length, 1 + limits.recoveryMails);
   time += limits.recoveryMs - 1;
   assert.ok((await auth.reset(codes[1], fresh())).ok, "the owner's own code, sent first");
   for (const code of codes.slice(1)) assert.ok(!(await auth.reset(code, fresh())).ok, "all have ended");
   time += 1;
   await ask("192.0.2.1");
-  assert.equal(codes.length, 2 + limits.attempts);
+  assert.equal(codes.length, 2 + limits.recoveryMails);
   assert.ok((await auth.reset(codes.at(-1), fresh())).ok);
+});
+
+test("a day of strangers' requests leaves the owner a working link and a readable mailbox", async t => {
+  const { query } = await own(t);
+  let time = 1_000;
+  const { auth, codes, email } = await enrolled(query, () => time);
+  // Sixty networks in one minute, more than the old limit for all callers together.
+  for (let n = 1; n <= 60; n++) assert.deepEqual(await auth.requestRecovery(email, "198.51.100." + n), { ok: true });
+  assert.deepEqual(await auth.requestRecovery(email, "192.0.2.1"), { ok: true }, "the owner may ask");
+  // Every ten minutes one of them asks again. At each moment some link in the mailbox works.
+  const step = 600_000;
+  const { recovering } = createPostgresAccountStore(query);
+  for (const end = time + limits.recoveryDayMs; time < end; time += step) {
+    await auth.requestRecovery(email, "198.51.100." + (1 + time % 60));
+    // The newest one is good for the longest time.
+    assert.ok(await recovering(createHash("sha256").update(codes.at(-1)).digest("hex"), time), "no working link at " + time);
+  }
+  assert.ok(codes.length - 1 <= 20, `${codes.length - 1} mails in a day`);
+  await auth.requestRecovery(email, "192.0.2.1");
+  assert.ok((await auth.reset(codes.at(-1), fresh(), "192.0.2.1")).ok, "also when the next day begins");
+});
+
+test("a new password opens this browser for the owner while strangers use up the tries", async t => {
+  const { query } = await own(t);
+  const { auth, codes, email, password } = await enrolled(query);
+  const old = await auth.signIn(email, password, "192.0.2.1");
+  const flood = async () => {
+    for (let n = 0; n < limits.accountAttempts; n++)
+      await auth.signIn(email, "x", "198.51.100." + (1 + Math.floor(n / limits.attempts)));
+  };
+  await flood();
+  assert.ok((await auth.signIn(email, password, "192.0.2.2")).retryAfterMs, "a new browser is kept out");
+  await auth.requestRecovery(email, "192.0.2.2");
+
+  // Holding the link gives nothing until the password was changed.
+  const next = fresh();
+  for (const refused of [await auth.reset(codes[1], "short", "192.0.2.2"), await auth.reset(fresh(), next, "192.0.2.2")])
+    assert.deepEqual(refused, { ok: false });
+  assert.ok(await auth.resolve(old.session));
+  const changed = await auth.reset(codes[1], next, "192.0.2.2");
+  assert.deepEqual(Object.keys(changed), ["ok", "device"]);
+  const again = await auth.signIn(email, next, "192.0.2.2", changed.device);
+  assert.ok(again.ok, "the owner is in although the tries are used up");
+  assert.deepEqual(await auth.reset(codes[1], fresh(), "192.0.2.2"), { ok: false }, "used once, and no second mark");
+
+  // Every session and every browser from before has ended.
+  assert.equal(await auth.resolve(old.session), null);
+  assert.ok((await auth.signIn(email, next, "192.0.2.1", old.device)).retryAfterMs, "the old mark is worth nothing");
+});
+
+test("the mark of a new password holds for its own account only", async t => {
+  const { query } = await own(t);
+  const { auth, codes, email } = await enrolled(query);
+  const other = address(), secret = fresh();
+  await auth.register(other, secret);
+  await auth.confirm(codes.at(-1), secret);
+  await auth.requestRecovery(email);
+  const { device } = await auth.reset(codes.at(-1), fresh());
+  for (let n = 0; n < limits.accountAttempts; n++)
+    await auth.signIn(other, "x", "198.51.100." + (1 + Math.floor(n / limits.attempts)));
+  assert.ok((await auth.signIn(other, secret, "192.0.2.2", device)).retryAfterMs);
 });
 
 test("the step that uses a code checks its time once more", async t => {

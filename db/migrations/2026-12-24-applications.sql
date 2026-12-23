@@ -28,6 +28,9 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('staff.application.review', 'staff'),
     ('staff.rights.manage', 'staff');
 
+-- The day a store opened, for the profiles people see. A store from before this file has none.
+ALTER TABLE souqak.stores ADD COLUMN opened_at timestamptz;
+
 CREATE SCHEMA service_private;
 REVOKE ALL ON SCHEMA service_private FROM PUBLIC;
 
@@ -456,7 +459,8 @@ DECLARE
         WHERE p.kind = 'business' AND split_part(p.name, '.', 1) IN (a.kind, 'business') ORDER BY p.name);
 BEGIN
     -- Active at once: an owner cannot add a product to an inactive store.
-    INSERT INTO souqak.stores (id, active, kind, label) VALUES (a.link, true, a.kind, a.steps->'store'->>'name');
+    INSERT INTO souqak.stores (id, active, kind, label, opened_at)
+    VALUES (a.link, true, a.kind, a.steps->'store'->>'name', clock_timestamp());
     INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
     VALUES (a.person, a.link, true, rights);
     -- The files become the store's, after the membership: only a member's files can move.
@@ -556,10 +560,11 @@ CREATE FUNCTION service_private.copy_team() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text;
+    grant_before jsonb;
     grant_now jsonb;
 BEGIN
-    FOR person, grant_now IN
-        SELECT coalesce(n.member->>0, o.member->>0), n.member->1
+    FOR person, grant_before, grant_now IN
+        SELECT coalesce(n.member->>0, o.member->>0), o.member->1, n.member->1
         FROM jsonb_array_elements(OLD.payload->'members') AS o(member)
         FULL JOIN jsonb_array_elements(NEW.payload->'members') AS n(member) ON n.member->>0 = o.member->>0
         WHERE o.member->1 IS DISTINCT FROM n.member->1
@@ -575,6 +580,19 @@ BEGIN
             FROM souqak.identities i, souqak.stores s
             WHERE i.user_id = person AND s.id = NEW.merchant_id
             ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
+        END IF;
+        -- The stock screen keeps its own rows, tied to the membership version. The right to
+        -- change stock gives them, and they go with it or with the member. Rows from before that right
+        -- had a name stay. No team right names the dashboard or appearance rows.
+        IF grant_now IS NULL OR grant_before->'permissions' ? 'vendor.stock.write'
+            OR grant_now->'permissions' ? 'vendor.stock.write' THEN
+            DELETE FROM inventory.entitlements e WHERE e.user_id = person AND e.merchant_id = NEW.merchant_id;
+        END IF;
+        IF grant_now->'permissions' ? 'vendor.stock.write' THEN
+            INSERT INTO inventory.entitlements (user_id, merchant_id, membership_version, capability)
+            SELECT m.user_id, m.merchant_id, grant_now->>'membershipVersion', c.capability
+            FROM souqak.memberships m, (VALUES ('inventory.read'), ('inventory.adjust')) AS c(capability)
+            WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id AND m.active;
         END IF;
     END LOOP;
     RETURN NULL;
@@ -683,7 +701,8 @@ BEGIN
     END IF;
     -- A store from before the applications has none.
     SELECT a.steps INTO entered FROM service_private.applications a WHERE a.store_id = owner_id;
-    RETURN jsonb_build_object('outcome', 'ok', 'steps', jsonb_build_object(
+    RETURN jsonb_build_object('outcome', 'ok',
+        'openedAt', (SELECT service_private.utc(s.opened_at) FROM souqak.stores s WHERE s.id = owner_id), 'steps', jsonb_build_object(
         'product', EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = owner_id AND p.published),
         'details', entered ? 'store',
         -- Sent with the application, or added to the store since (piece 7, record 'documents').
