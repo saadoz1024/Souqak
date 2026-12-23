@@ -81,6 +81,26 @@ async function startServer(t) {
   return { auth, a, b, db: createDatabase(pool), admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }
 
+test("two checks of one person at the same moment cannot both pass the limit", { timeout: 120_000 }, async t => {
+  const { a, db, admin } = await startServer(t);
+  await admin(`UPDATE souqak.coupon_try_settings SET wrong_codes=1;
+    INSERT INTO souqak.shopper_baskets (account_id) VALUES ('${a.id}');
+    INSERT INTO souqak.shopper_items (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection)
+    VALUES ('${a.id}','shop-a-cup',1,false,'shop-a-cup','shop-a',false)`);
+  const check = async (query, code) =>
+    (await query("SELECT souqak.check_coupon($1,'{}'::jsonb) AS answer", [code])).rows[0].answer.outcome;
+
+  let second, waited = true;
+  const first = await db.transaction({ personId: a.id }, async query => {
+    const answer = await check(query, "GUESS1");
+    second = db.transaction({ personId: a.id }, other => check(other, "GUESS2")).finally(() => { waited = false; });
+    await delay(500);
+    assert.ok(waited, "the second check waits for the first");
+    return answer;
+  });
+  assert.deepEqual([first, await second], ["unknown", "too_many"]);
+});
+
 test("the last use of a coupon goes to one of two orders", { timeout: 120_000 }, async t => {
   const { a, b, db, admin } = await startServer(t);
   // What the orders piece does: its own function, run by the owner, calls ours inside its transaction.
