@@ -1,41 +1,29 @@
-// What the coupon and review routes share: reading the input, asking the database, answering. Server only.
-import { isCommitUnknown, type Query } from "./db.ts";
+// What the coupon and review routes share: reading the fields, asking the database, answering. Server only.
+import type { Query } from "./db.ts";
+import { failed, readJson, refuse, send, stop, type Result } from "./route.ts";
 
 export type FieldError =
   "required" | "invalid" | "too_long" | "not_supported" | "before_start" | "taken" | "unknown";
 export type Fields = Record<string, FieldError>;
 
-// Every way to say no. The screens translate the word, the number is the HTTP status.
-const refusals = {
-  invalid: 400, denied: 403, missing: 404, unknown: 404,
-  // Somebody else was first, or it is not possible in this state.
-  stale: 409, conflict: 409, active: 409, inactive: 409,
+// Every word a database function or a check may say. `send` gives each its HTTP status.
+const refusals = new Set([
+  "invalid", "denied", "missing", "stale", "conflict", "active", "inactive", "ended",
   // Why a code gives this basket nothing.
-  not_started: 409, ended: 409, stopped: 409, used_up: 409, used_by_you: 409,
-  below_minimum: 409, not_applicable: 409,
-  unavailable: 503,
-  // The change may be saved or not. The person checks before trying again.
-  unconfirmed: 503,
-} as const;
+  "unknown", "not_started", "stopped", "used_up", "used_by_you", "below_minimum", "not_applicable",
+  "unavailable", "unconfirmed",
+]);
 
-/** The checks on the server and the functions in the database all answer in this shape. */
-export type Answer<T = object> =
-  | { outcome: "ok" } & T
-  | { outcome: keyof typeof refusals; fields?: Fields };
+export const invalid = (errors: Fields) => ({ ok: false, code: "invalid", errors }) as const;
+export const no = <Code extends string>(code: Code) => ({ ok: false, code }) as const;
 
-/** Runs one database function that returns `answer`. */
-export async function ask<T>(query: Query, sql: string, values: unknown[]): Promise<Answer<T>> {
-  try {
-    const { rows } = await query(sql, values);
-    const answer = rows[0]?.answer as Answer<T> | undefined;
-    if (answer && (answer.outcome === "ok" || Object.hasOwn(refusals, answer.outcome))) return answer;
-    console.error("Coupons and reviews: unexpected database answer");
-    return { outcome: "unavailable" };
-  } catch (error) {
-    // The code only. A database message can quote what a person wrote.
-    console.error("Coupons and reviews: database error", (error as { code?: unknown } | null)?.code);
-    return { outcome: isCommitUnknown(error) ? "unconfirmed" : "unavailable" };
-  }
+/** Runs one database function that returns `answer`. An error of the database itself goes on to the route. */
+export async function ask<T, Code extends string>(query: Query, sql: string, values: unknown[]): Promise<Result<T, Code>> {
+  const { rows } = await query(sql, values);
+  const { outcome, fields, ...rest } = rows[0]!.answer as Record<string, unknown>;
+  if (outcome === "ok") return { ok: true, value: rest as T };
+  if (!refusals.has(outcome as string)) throw Error("Unexpected database answer");
+  return fields ? invalid(fields as Fields) : { ok: false, code: outcome as Code, ...rest };
 }
 
 /** Cleans one field, or says what is wrong with it. */
@@ -105,67 +93,28 @@ export const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 export const revision = matching(/^[1-9][0-9]{0,17}$/);
 export const pages = { page: optional(wholeText(1, 100_000)), size: optional(wholeText(1, 100)) };
 
-const headers = { "Cache-Control": "no-store" };
-const bodyLimit = 65536;
-
-export const refuse = (status: number, extra?: Record<string, string>) =>
-  new Response(null, { status, headers: { ...headers, ...extra } });
-
-function reply({ outcome, ...rest }: Answer, created: boolean) {
-  return outcome === "ok"
-    ? Response.json(rest, { status: created ? 201 : 200, headers })
-    : Response.json({ error: outcome, ...rest }, { status: refusals[outcome], headers });
-}
-
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-/** The checks before the work, in the order of docs/CODE-STYLE.md. `work` reads the fields and checks the
- * permission. `resolve` finds the person, or null when nobody is signed in. `origin` comes from the settings. */
+/** The checks before the work. `resolve` finds the person, or null when nobody is signed in. `work` reads the
+ * fields and checks the permission. `origin` comes from the settings. */
 export async function serve<P>(request: Request, origin: string, methods: readonly string[],
   resolve: (headers: Headers) => Promise<P | null>,
-  work: (person: P, input: Record<string, unknown>) => Promise<Answer>, { created = false } = {}): Promise<Response> {
-  if (!methods.includes(request.method)) return refuse(405, { Allow: methods.join(", ") });
-  const write = request.method !== "GET";
-  const sent = request.headers.get("origin");
-  if (request.headers.get("host") !== new URL(origin).host || ((write || sent !== null) && sent !== origin))
-    return refuse(403);
+  work: (person: P, input: Record<string, unknown>) => Promise<Result<unknown> | Response>,
+  { created = false } = {}): Promise<Response> {
+  const stopped = stop(request, origin, methods);
+  if (stopped) return stopped;
   try {
-    const person = await resolve(request.headers);
-    if (!person) return refuse(401);
+    let person = await resolve(request.headers);
+    if (!person) return refuse(401, "signed_out");
+    const reads = request.method === "GET";
     const { searchParams } = new URL(request.url);
-    if (!write) return reply(await work(person, Object.fromEntries(searchParams)), false);
-    if (searchParams.size) return refuse(400);
-    if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-      return refuse(415);
-    const input = await readJson(request);
-    if (!input) return refuse(400);
+    if (!reads && searchParams.size) return refuse(400, "invalid");
+    const input = reads ? Object.fromEntries(searchParams) : await readJson(request);
+    if (input instanceof Response) return input;
     // The session can end while a slow body is still arriving, so the person is looked up again.
-    const still = await resolve(request.headers);
-    return still ? reply(await work(still, input), created) : refuse(401);
-  } catch {
-    return refuse(503);
+    if (!reads) person = await resolve(request.headers);
+    if (!person) return refuse(401, "signed_out");
+    const result = await work(person, input);
+    return result instanceof Response ? result : send(result, created && !reads ? 201 : 200);
+  } catch (error) {
+    return failed(error);
   }
 }

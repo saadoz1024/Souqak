@@ -71,8 +71,8 @@ test("each wrong field has its own answer", () => {
 
 test("wrong input and a missing permission never reach the database", async () => {
   const { value, calls } = member();
-  const refused = async (answer: Promise<{ outcome: string }>, outcome: string) =>
-    assert.equal((await answer).outcome, outcome);
+  const refused = async (answer: Promise<{ ok: boolean; code?: string }>, code: string) =>
+    assert.equal((await answer).code, code);
   await refused(createCoupon(value, { coupon: input }), "invalid");
   await refused(createCoupon(value, { key: "1", coupon: input }), "invalid");
   await refused(createCoupon(value, { key }), "invalid");
@@ -113,8 +113,9 @@ test("the handler refuses the wrong address, person, store and body", async () =
   assert.deepEqual(asked, []);
   assert.equal((await createVendorCoupons(async () => null, origin)(request({}), "shop-a")).status, 401);
   assert.equal((await handle(request({}, { "content-type": "text/plain" }), "shop-a")).status, 415);
-  for (const body of ["{", "[]", "null", JSON.stringify({ coupon: "x".repeat(70000) })])
+  for (const body of ["{", "[]", "null"])
     assert.equal((await handle(request(body), "shop-a")).status, 400, body.slice(0, 5));
+  assert.equal((await handle(request(JSON.stringify({ coupon: "x".repeat(70000) })), "shop-a")).status, 413);
   assert.equal((await handle(request({}, {}, { path: "/api/vendor/coupons/shop-a?store=shop-b" }), "shop-a")).status, 400);
   const extra = await handle(request({ key, coupon: input, merchantId: "shop-b" }), "shop-a");
   assert.equal(extra.status, 400);
@@ -122,7 +123,7 @@ test("the handler refuses the wrong address, person, store and body", async () =
 
   const created = await handle(request({ key, coupon: input }), "shop-a");
   assert.deepEqual([created.status, created.headers.get("cache-control"), await created.json()],
-    [201, "no-store", { coupon: { id: "c-1" } }]);
+    [201, "no-store", { result: { coupon: { id: "c-1" } } }]);
   assert.equal((await handle(request({ action: "stop", revision: "1" }), "shop-a", "c-1")).status, 200);
   assert.deepEqual(new Set(asked), new Set(["shop-a"]));
   assert.equal((await createVendorCouponUses(async () => value, origin)(request({}), "shop-a")).status, 405);

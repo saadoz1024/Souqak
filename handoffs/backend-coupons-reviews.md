@@ -1,54 +1,33 @@
 # Backend piece 19a: coupons and product reviews
 
-- Status: paused on the Head's request (23 December, 01:29). Coupons work on the embedded database, one test still to be confirmed. Reviews are a draft that has NEVER RUN.
-- Branch: `backend/coupons-reviews`. It holds `backend/base` up to `88a5486c`.
+- Status: active. Coupons proven on base 7ad9c6a2. Reviews: the SQL is in the migration; server part, routes and tests not written yet.
+- Branch: `backend/coupons-reviews`, `backend/base` 7ad9c6a2 merged.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
-- Updated: 23 December 2026, 01:30
+- Updated: 23 December 2026
 
 ## Goal
 Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W039.
 - **Coupons:** a store makes one (percent or amount, start and end, smallest basket, uses in total and per person, all or some products), stops it and sees its use. A check gives the exact discount per line in whole minor units, with the rounding written down and tested. A use is counted once with the order, also when two people take the last one at the same moment.
 - **Reviews:** only a person who received the product, one per product, stars and text, editable for a while. The store answers once. Staff hide one with a reason. The average and the counts per star are exact.
 
-## What has run
+## What has run (base 7ad9c6a2)
 | Check | Result |
 |---|---|
-| `tests/coupons.mjs` | 21 of 22 checks passed on the merged base. The lock check failed: it could not find `get_raw_page`. Fixed in the test, NOT run again |
-| `tests/coupons.test.ts` and `tests/membership.test.ts` | 26 of 26, after the last code change |
-| `tests/permissions.mjs`, `tests/product-management.mjs` | 9 of 9 and 11 of 11, counting the parent test |
-| `npx tsc --noEmit` | 4 errors, all in the field rules of `coupons-reviews-http.ts`. Fixed, NOT run again |
+| `tests/coupons.mjs` (with options) | 23 of 23, counting the parent test |
+| `coupons.test.ts`, `membership.test.ts` | Pass |
+| `tests/orders.mjs` with the real coupon functions, `tests/permissions.mjs` | 27 of 27 |
+| `npx tsc --noEmit` | Clean |
 | Build, two people taking the last use at once, everything about reviews | Never run |
 
-## Next step, in this order
-1. Merge `origin/backend/base`. Through the queue: `tests/coupons.mjs` and `npx tsc --noEmit`. Command: `sh D:/Souqak-Setup/backend/slot.sh timeout 80 node --test --test-timeout=70000 tests/coupons.mjs`. Waits were up to 15 minutes.
-2. When `lib/server/route.ts` is in the base (it is on `backend/sign-in`, bb82dca6): `git apply handoffs/backend-coupons-reviews-draft.patch`, then delete the patch file. Without `route.ts` the new helper cannot be loaded. The patch changes two files:
-   - the migration: the reviews SQL; an own store gate `souqak.may_act_for_store(permission)`, because piece 4 plans to drop the store argument of `may_change_catalog`; plpgsql for functions that a list calls for every row, as the brief asks;
-   - `lib/server/coupons-reviews-http.ts`: built on `route.ts`. `ask` returns its `Result`, and `serve` answers `{ result }`.
-3. Change `lib/server/coupons.ts` and both coupon tests to `Result` and `{ result }`, the form the brief asks for in every route. TODAY THE COUPON ROUTES STILL ANSWER WITHOUT `{ result }`. `send` drops extra numbers, so answer `below_minimum` with `refuse(409, ...)` and its `minimumMinor` and `basketMinor`. The new `serve` looks the person up once; the old one did it again after the body, and a unit test covers that. Decide which stays.
-4. Add the four review names of the patch to `lib/membership.ts`.
-5. Write `lib/server/reviews.ts`, the routes and `tests/reviews.mjs`. Run them.
-6. Write `tests/coupons-native.mjs` for the race, after `tests/app-database-native.mjs`. It runs only on GitHub.
-7. Fill the join points, break one check on purpose, type check, unit tests, build, last report.
+## Changed after the merge
+- Coupon routes answer `{ result }` / `{ error }` through `lib/server/route.ts`. An unknown code is now 409 `unknown`, not 404.
+- `souqak.utc_text` belongs to the people lists: mine is `souqak.review_time`.
+- The check prices a line with `souqak.sale_line`, as the order does. A line with a chosen option is named `slug:optionId`.
 
-## Files
-| File | State |
-|---|---|
-| `db/migrations/2026-12-24-coupons-reviews.sql` | Coupons complete and applied in the tests. Reviews missing, see the patch |
-| `lib/server/coupons-reviews-http.ts` | Shared by both: field rules, `ask`, `serve`, refusal words with their HTTP status |
-| `lib/server/coupons.ts` | Works, still needs the common answer form |
-| `handoffs/backend-coupons-reviews-draft.patch` | Draft of the reviews SQL and the new helper. Never run |
-| `app/api/vendor/coupons/[store]`, `.../[coupon]`, `.../uses`, `app/api/shopper/coupon` | Complete. 404 while `app()` is null |
-| `lib/membership.ts` | Four coupon names added. The review names are still missing |
-| `tests/coupons.test.ts` | 8 of 8 pass |
-| `tests/coupons.mjs`, `tests/fixtures/coupons-reviews.mjs` | 21 of 22 checks passed, see above |
-
-## What the screens show
-| Screen | Fields and states |
-|---|---|
-| V016 | Form: name, code, type (amount or percent), maximum uses, start date, end date, save. Search box. Rows are orders: number, customer, price, code with value (`$GKT$ - 20%` or none), price after, status. Numbered pages, total, 10 per page |
-| W024, W029 | Average out of 5.0, number of reviews and number of ratings (two numbers), count for each star. Filter by star, sort by newest. Each review: name, picture or initials, stars, date, "Verified buyer", colour and size bought, text, buyer photos, helpful and not helpful with counts (one choice), show all |
-| W036, W039 | Only "you can apply a promo code in the next step". W036 has a tick for each line |
-| W042 | The code box itself: "Code applied", "You got 20% off". So a check must return the kind and the value |
+## Next step
+1. `lib/server/reviews.ts`, routes, `tests/reviews.mjs`. Check `received_purchase` against piece 5's tables (option label, `received_at`).
+2. The store rating function for 19b (average and counts), the notices (`handoffs/backend-notifications.md`), buyer photos through piece 7 with our own gate.
+3. `tests/coupons-native.mjs` for the race. Fill the join points, break one check on purpose, type check, unit tests, build, last report.
 
 ## Contract with piece 5 (unchanged, now exact)
 - `souqak.use_coupon(order_id text, code text, lines jsonb) returns jsonb`, called inside their transaction from their SECURITY DEFINER function. Not granted to the app login.

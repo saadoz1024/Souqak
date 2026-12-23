@@ -5,9 +5,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { pageinspect } from "@electric-sql/pglite/contrib/pageinspect";
-import {
-  changeCoupon, checkCoupon, createCoupon, listCoupons, listCouponUses, readCoupon,
-} from "../lib/server/coupons.ts";
+import * as server from "../lib/server/coupons.ts";
 import { open } from "./fixtures/coupons-reviews.mjs";
 
 const all = ["vendor.coupon.read", "vendor.coupon.write", "vendor.coupon.publish"];
@@ -15,6 +13,16 @@ const people = {
   owner: { "shop-a": all }, writer: { "shop-a": ["vendor.coupon.read", "vendor.coupon.write"] },
   reader: { "shop-a": ["vendor.coupon.read"] }, other: { "shop-b": all }, sara: {}, omar: {},
 };
+// The server's `Result` in the words of the database, so one check reads both alike.
+const flat = call => async (...args) => {
+  const result = await call(...args);
+  if (result.ok) return { outcome: "ok", ...result.value };
+  const { ok, code, errors, ...rest } = result;
+  return { outcome: code, ...(errors && { fields: errors }), ...rest };
+};
+const [changeCoupon, checkCoupon, createCoupon, listCoupons, listCouponUses, readCoupon] = [
+  server.changeCoupon, server.checkCoupon, server.createCoupon, server.listCoupons, server.listCouponUses,
+  server.readCoupon].map(flat);
 // Runs today, whenever today is.
 const form = {
   name: "عرض الربيع", code: "SPRING", kind: "percent", value: 20, currency: "SAR",
@@ -504,6 +512,20 @@ test("coupons", async t => {
     assert.deepEqual(same.lines.map(l => l.discountMinor), answer.lines.map(l => l.discountMinor), "the order gets what the check said");
     assert.deepEqual((await check({ code: "NOW", items: ["p-2", "not-in-the-basket"] })).lines, [{ line: "p-2", discountMinor: 200 }]);
     assert.equal((await check({ code: "NOW" }, "omar")).discountMinor, 200, "each person's own basket");
+
+    // A chosen option has its own price, and two options of one product are two lines.
+    const [small, large] = ["v-00000000-0000-4000-8000-00000000000a", "v-00000000-0000-4000-8000-00000000000b"];
+    for (const [id, price, position] of [[small, 500, 1], [large, 700, 2]])
+      await admin(`INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key,
+        price_halalas, original_halalas, currency, on_hand, position)
+        VALUES ($1,'p-4','shop-a',$1,$2,$2,'SAR',9,$3)`, [id, price, position]);
+    await admin(`INSERT INTO souqak.shopper_items
+      (account_id, slug, option_id, quantity, saved, product_id, merchant_id, legacy_selection)
+      VALUES ('omar','p-4',$1,1,false,'p-4','shop-a',false), ('omar','p-4',$2,2,false,'p-4','shop-a',false)`,
+      [small, large]);
+    const chosen = await check({ code: "NOW", items: ["p-4"] }, "omar");
+    assert.deepEqual([chosen.discountMinor, chosen.lines], [380,
+      [{ line: "p-4:" + small, discountMinor: 100 }, { line: "p-4:" + large, discountMinor: 280 }]]);
 
     // The price of today, and nothing for a product that has left the shop.
     await admin("UPDATE souqak.products SET price_halalas=1000 WHERE id='p-1'");

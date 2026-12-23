@@ -7,7 +7,11 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.coupon.read', 'business'),
     ('vendor.coupon.write', 'business'),
     ('vendor.coupon.publish', 'business'),
-    ('shopper.coupon.use', 'shopper');
+    ('vendor.review.answer', 'business'),
+    ('shopper.coupon.use', 'shopper'),
+    ('shopper.review.write', 'shopper'),
+    ('shopper.review.vote', 'shopper'),
+    ('staff.review.hide', 'staff');
 
 CREATE TABLE souqak.coupons (
     id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
@@ -93,14 +97,33 @@ ALTER TABLE souqak.coupon_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON souqak.coupons, souqak.coupon_products, souqak.coupon_uses, souqak.coupon_history
     FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 
-CREATE FUNCTION souqak.riyadh_day(moment timestamptz) RETURNS date
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT (moment AT TIME ZONE 'Asia/Riyadh')::date
+-- The store is the one the server named for this request. The lock gives a change and a right that is
+-- withdrawn at the same moment a clear order.
+CREATE FUNCTION souqak.may_act_for_store(permission text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+BEGIN
+    PERFORM FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
+    WHERE m.user_id = souqak.request_user() AND m.merchant_id = store AND s.active
+    FOR SHARE OF m, s;
+    RETURN FOUND AND souqak.allowed(store, permission);
+END
 $$;
 
-CREATE FUNCTION souqak.utc_text(moment timestamptz) RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+-- The functions that a list calls for every row are plpgsql, which keeps its plan between calls.
+CREATE FUNCTION souqak.riyadh_day(moment timestamptz) RETURNS date
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (moment AT TIME ZONE 'Asia/Riyadh')::date;
+END
+$$;
+
+CREATE FUNCTION souqak.review_time(moment timestamptz) RETURNS text
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+END
 $$;
 
 -- One spelling for a code, whoever types it: Arabic digits, wide letters, small letters, and the
@@ -291,28 +314,34 @@ $$;
 
 -- What the store can edit.
 CREATE FUNCTION souqak.coupon_fields(c souqak.coupons) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object('name', c.name, 'code', c.code, 'kind', c.kind, 'value', c.value,
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN jsonb_build_object('name', c.name, 'code', c.code, 'kind', c.kind, 'value', c.value,
         'currency', c.currency, 'startsOn', c.starts_on, 'endsOn', c.ends_on,
         'minimumMinor', c.minimum_minor, 'useLimit', c.use_limit, 'personLimit', c.person_limit,
         'products', CASE WHEN NOT c.every_product THEN (
             SELECT coalesce(jsonb_agg(p.product_id ORDER BY p.product_id COLLATE "C"), '[]')
-            FROM souqak.coupon_products p WHERE p.coupon_id = c.id) END)
+            FROM souqak.coupon_products p WHERE p.coupon_id = c.id) END);
+END
 $$;
 
 CREATE FUNCTION souqak.coupon_view(c souqak.coupons) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT souqak.coupon_fields(c) || jsonb_build_object('id', c.id, 'revision', c.revision::text,
-        'used', u.times, 'discountedMinor', u.total, 'status', CASE
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    today date := souqak.riyadh_day(clock_timestamp());
+    times bigint;
+    total numeric;
+BEGIN
+    SELECT count(*), coalesce(sum(x.discount_minor), 0) INTO times, total
+    FROM souqak.coupon_uses x WHERE x.coupon_id = c.id AND x.released_at IS NULL;
+    RETURN souqak.coupon_fields(c) || jsonb_build_object('id', c.id, 'revision', c.revision::text,
+        'used', times, 'discountedMinor', total, 'status', CASE
             WHEN c.state <> 'active' THEN c.state
-            WHEN d.today < c.starts_on THEN 'scheduled'
-            WHEN d.today > c.ends_on THEN 'ended'
-            WHEN c.use_limit <= u.times THEN 'used_up'
-            ELSE 'running' END)
-    FROM (SELECT souqak.riyadh_day(clock_timestamp()) AS today) d
-    CROSS JOIN (
-        SELECT count(*) AS times, coalesce(sum(x.discount_minor), 0) AS total
-        FROM souqak.coupon_uses x WHERE x.coupon_id = c.id AND x.released_at IS NULL) u
+            WHEN today < c.starts_on THEN 'scheduled'
+            WHEN today > c.ends_on THEN 'ended'
+            WHEN c.use_limit <= times THEN 'used_up'
+            ELSE 'running' END);
+END
 $$;
 
 -- The two fields that only the database can judge. Null when both are fine.
@@ -338,7 +367,7 @@ DECLARE
     wrong jsonb;
     saved souqak.coupons%ROWTYPE;
 BEGIN
-    IF NOT souqak.may_change_catalog(store, 'vendor.coupon.write') THEN
+    IF NOT souqak.may_act_for_store('vendor.coupon.write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     wrong := souqak.coupon_errors(store, given);
@@ -386,7 +415,7 @@ DECLARE
     changed jsonb := '{}';
     wrong jsonb;
 BEGIN
-    IF required IS NULL OR NOT souqak.may_change_catalog(store, required) THEN
+    IF required IS NULL OR NOT souqak.may_act_for_store(required) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- The row lock makes a second editor wait, then see the new version. It also waits for an
@@ -416,7 +445,7 @@ BEGIN
         WHERE c.id = target_id RETURNING * INTO saved;
     ELSE
         -- Changing what shoppers can use now is publishing too.
-        IF saved.state = 'active' AND NOT souqak.may_change_catalog(store, 'vendor.coupon.publish') THEN
+        IF saved.state = 'active' AND NOT souqak.may_act_for_store('vendor.coupon.publish') THEN
             RETURN jsonb_build_object('outcome', 'denied');
         END IF;
         wrong := souqak.coupon_errors(store, given);
@@ -489,7 +518,7 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('outcome', 'ok', 'coupon', souqak.coupon_view(saved), 'history', (
         SELECT jsonb_agg(jsonb_build_object('actor', h.actor, 'action', h.action,
-            'revision', h.revision::text, 'at', souqak.utc_text(h.at), 'changes', h.changes) ORDER BY h.id DESC)
+            'revision', h.revision::text, 'at', souqak.review_time(h.at), 'changes', h.changes) ORDER BY h.id DESC)
         FROM (SELECT * FROM souqak.coupon_history x WHERE x.coupon_id = target_id
               ORDER BY x.id DESC LIMIT 100) h));
 END
@@ -518,21 +547,29 @@ BEGIN
             'uses', (SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'orderId', s.order_id, 'couponId', s.coupon_id, 'code', s.code, 'kind', s.kind, 'value', s.value,
                 'currency', s.currency, 'beforeMinor', s.before_minor, 'discountMinor', s.discount_minor,
-                'afterMinor', s.before_minor - s.discount_minor, 'usedAt', souqak.utc_text(s.used_at),
+                'afterMinor', s.before_minor - s.discount_minor, 'usedAt', souqak.review_time(s.used_at),
                 'released', s.released_at IS NOT NULL) ORDER BY s.id DESC), '[]') FROM shown s)));
 END
 $$;
 
--- The person's own basket at today's selling price, all of it or only the ticked slugs. This is the
--- one place that knows a price for the check. When an option gets its own price, change it here.
+-- The person's own basket at today's selling price, all of it or only the ticked slugs, priced as the
+-- order prices it: souqak.sale_line knows the price of a chosen option. A line is named by its slug,
+-- and by "slug:option" when an option was chosen, because one product can be in the basket twice.
+-- plpgsql, because the options come in a migration that runs after this one.
 CREATE FUNCTION souqak.coupon_basket(picked text[]) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT coalesce(jsonb_agg(jsonb_build_object('line', i.slug, 'productId', i.product_id,
-        'amountMinor', c.price_halalas * i.quantity) ORDER BY i.product_id COLLATE "C"), '[]')
-    FROM souqak.shopper_items i
-    JOIN souqak.shopper_catalog c USING (slug, product_id, merchant_id)
-    WHERE i.account_id = souqak.request_user() AND i.quantity IS NOT NULL
-      AND (picked IS NULL OR i.slug = ANY (picked))
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('line', concat_ws(':', i.slug, i.option_id),
+            'productId', i.product_id, 'amountMinor', goods.price_halalas * i.quantity)
+            ORDER BY i.product_id COLLATE "C", i.option_id COLLATE "C"), '[]')
+        FROM souqak.shopper_items i
+        JOIN (souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id)
+            ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
+        CROSS JOIN LATERAL souqak.sale_line(p.id, i.option_id) goods
+        WHERE i.account_id = souqak.request_user() AND i.quantity IS NOT NULL
+          AND (picked IS NULL OR i.slug = ANY (picked)) AND goods.state NOT IN ('gone', 'choose'));
+END
 $$;
 
 CREATE FUNCTION souqak.check_coupon(typed text, picked text[]) RETURNS jsonb
@@ -561,7 +598,7 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION souqak.riyadh_day(timestamptz), souqak.utc_text(timestamptz), souqak.coupon_code(text),
+REVOKE ALL ON FUNCTION souqak.may_act_for_store(text), souqak.riyadh_day(timestamptz), souqak.review_time(timestamptz), souqak.coupon_code(text),
     souqak.coupon_shares(text,bigint,bigint[]), souqak.weigh_coupons(text[],text,jsonb,timestamptz),
     souqak.coupon_refusal(text[],text,jsonb,timestamptz), souqak.coupon_answer(jsonb,jsonb),
     souqak.use_coupon_at(text,text,jsonb,timestamptz), souqak.use_coupon(text,text,jsonb),
@@ -574,5 +611,417 @@ GRANT EXECUTE ON FUNCTION souqak.create_coupon(uuid,jsonb), souqak.change_coupon
     souqak.list_coupons(text,text,integer,integer), souqak.read_coupon(text),
     souqak.list_coupon_uses(text,text,integer,integer) TO sq_member;
 GRANT EXECUTE ON FUNCTION souqak.check_coupon(text,text[]) TO sq_shopper;
+
+---------------------------------------------------------------------------------------------------
+-- Reviews: one for each person and product, by somebody who received it.
+
+CREATE TABLE souqak.reviews (
+    id text PRIMARY KEY DEFAULT 'r-' || gen_random_uuid(),
+    product_id text NOT NULL,
+    merchant_id text NOT NULL,
+    person_id text NOT NULL REFERENCES souqak.identities,
+    -- The purchase it rests on and what was chosen, copied from the order. No link: the orders have
+    -- their own migration.
+    order_id text NOT NULL,
+    option_ar text,
+    option_en text,
+    stars integer NOT NULL CHECK (stars BETWEEN 1 AND 5),
+    -- As it was written, in one language. Empty when the person gave stars only.
+    body text CHECK (btrim(body) <> '' AND length(body) <= 2000),
+    written_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    edited_at timestamptz,
+    -- The store answers once.
+    answer text CHECK (btrim(answer) <> '' AND length(answer) <= 2000),
+    answered_at timestamptz,
+    -- Filled while Souqak's staff hide the review. Only they and the author see the reason.
+    hidden_reason text CHECK (btrim(hidden_reason) <> '' AND length(hidden_reason) <= 500),
+    revision bigint NOT NULL DEFAULT 1 CHECK (revision > 0),
+    UNIQUE (person_id, product_id),
+    FOREIGN KEY (product_id, merchant_id)
+        REFERENCES souqak.basket_product_identities (product_id, merchant_id),
+    CHECK ((answer IS NULL) = (answered_at IS NULL))
+);
+CREATE INDEX reviews_shown ON souqak.reviews (product_id, written_at DESC, id) INCLUDE (stars)
+    WHERE hidden_reason IS NULL;
+CREATE INDEX reviews_by_store ON souqak.reviews (merchant_id, written_at DESC, id);
+
+CREATE TABLE souqak.review_votes (
+    review_id text REFERENCES souqak.reviews,
+    person_id text REFERENCES souqak.identities,
+    helpful boolean NOT NULL,
+    PRIMARY KEY (review_id, person_id)
+);
+
+CREATE TABLE souqak.review_history (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    review_id text NOT NULL REFERENCES souqak.reviews,
+    actor text NOT NULL,
+    action text NOT NULL CHECK (action IN ('write', 'edit', 'answer', 'hide', 'show')),
+    revision bigint NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    changes jsonb NOT NULL DEFAULT '{}'
+);
+CREATE INDEX review_history_by_review ON souqak.review_history (review_id, id);
+
+ALTER TABLE souqak.reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.review_votes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.review_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.reviews, souqak.review_votes, souqak.review_history
+    FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- How long an author may change a review. Not decided by the owner yet.
+CREATE FUNCTION souqak.review_edit_period() RETURNS interval
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT interval '30 days'
+$$;
+
+-- The latest order in which this person received this product, or nothing. The orders have their own
+-- migration, which runs after this one, so their tables are looked up when this is called.
+CREATE FUNCTION souqak.received_purchase(person text, product text)
+RETURNS TABLE (order_id text, option_ar text, option_en text)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF to_regclass('souqak.shopper_order_lines') IS NOT NULL THEN
+        RETURN QUERY SELECT l.order_id, l.option_ar, l.option_en
+        FROM souqak.shopper_orders o
+        JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+        JOIN souqak.shopper_order_lines l ON l.order_id = s.order_id AND l.merchant_id = s.merchant_id
+        WHERE o.account_id = person AND l.product_id = product AND s.received_at IS NOT NULL
+        ORDER BY s.received_at DESC, l.order_id, l.line LIMIT 1;
+    END IF;
+END
+$$;
+
+-- The language of the first letter, as dir="auto" decides it in a browser.
+CREATE FUNCTION souqak.text_language(words text) RETURNS text
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN CASE WHEN substring(words FROM '[A-Za-z\u00C0-\u024F\u0600-\u06FF]') ~ '[\u0600-\u06FF]' THEN 'ar'
+        WHEN words IS NOT NULL THEN 'en' END;
+END
+$$;
+
+-- One review as everybody may see it, with the reader's own vote. Never who wrote it.
+CREATE FUNCTION souqak.review_view(r souqak.reviews, reader text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    helped bigint;
+    others bigint;
+    own_vote boolean;
+BEGIN
+    SELECT count(*) FILTER (WHERE v.helpful), count(*) FILTER (WHERE NOT v.helpful),
+        bool_or(v.helpful) FILTER (WHERE v.person_id = reader)
+    INTO helped, others, own_vote FROM souqak.review_votes v WHERE v.review_id = r.id;
+    RETURN jsonb_build_object('id', r.id, 'stars', r.stars, 'text', r.body,
+        'language', souqak.text_language(r.body), 'optionAr', r.option_ar, 'optionEn', r.option_en,
+        'writtenAt', souqak.review_time(r.written_at), 'editedAt', souqak.review_time(r.edited_at),
+        'answer', CASE WHEN r.answer IS NOT NULL THEN jsonb_build_object('text', r.answer,
+            'language', souqak.text_language(r.answer), 'at', souqak.review_time(r.answered_at)) END,
+        'helpful', helped, 'notHelpful', others, 'vote', own_vote, 'revision', r.revision::text,
+        -- People have no public name yet, so the screen says "Verified buyer". Photos wait for the files.
+        'name', NULL, 'photos', '[]'::jsonb);
+END
+$$;
+
+CREATE FUNCTION souqak.own_review(r souqak.reviews) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN souqak.review_view(r, r.person_id) || jsonb_build_object('hiddenReason', r.hidden_reason,
+        'editableUntil', souqak.review_time(r.written_at + souqak.review_edit_period()));
+END
+$$;
+
+-- For everybody. The average and the counts are those of the whole product, whatever is filtered.
+-- They count every rating. The list holds the ones with text.
+CREATE FUNCTION souqak.list_reviews(product_slug text, wanted integer, sort text, page integer, size integer)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    product text := (SELECT c.product_id FROM souqak.shopper_catalog c WHERE c.slug = product_slug);
+    mine souqak.reviews%ROWTYPE;
+BEGIN
+    IF product IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    SELECT * INTO mine FROM souqak.reviews r WHERE r.person_id = person AND r.product_id = product;
+    RETURN (
+        WITH found AS (
+            SELECT r, row_number() OVER (ORDER BY CASE sort
+                WHEN 'highest' THEN -r.stars
+                WHEN 'lowest' THEN r.stars
+                WHEN 'helpful' THEN -(SELECT count(*) FROM souqak.review_votes v
+                    WHERE v.review_id = r.id AND v.helpful) END, r.written_at DESC, r.id) AS place
+            FROM souqak.reviews r
+            WHERE r.product_id = product AND r.hidden_reason IS NULL AND r.body IS NOT NULL
+              AND (wanted IS NULL OR r.stars = wanted)
+        ), shown AS (
+            SELECT * FROM found f ORDER BY f.place LIMIT size OFFSET (page - 1)::bigint * size
+        )
+        SELECT jsonb_build_object('outcome', 'ok',
+            'average', round(avg(r.stars), 1), 'ratings', count(*), 'reviews', count(r.body),
+            'stars', jsonb_build_object('1', count(*) FILTER (WHERE r.stars = 1),
+                '2', count(*) FILTER (WHERE r.stars = 2), '3', count(*) FILTER (WHERE r.stars = 3),
+                '4', count(*) FILTER (WHERE r.stars = 4), '5', count(*) FILTER (WHERE r.stars = 5)),
+            'page', page, 'size', size, 'total', (SELECT count(*) FROM found),
+            'list', (SELECT coalesce(jsonb_agg(souqak.review_view(s.r, person) ORDER BY s.place), '[]') FROM shown s),
+            'mine', CASE WHEN person IS NOT NULL THEN jsonb_build_object(
+                'review', CASE WHEN mine.id IS NOT NULL THEN souqak.own_review(mine) END,
+                'mayWrite', mine.id IS NULL
+                    AND EXISTS (SELECT FROM souqak.received_purchase(person, product))) END)
+        FROM souqak.reviews r WHERE r.product_id = product AND r.hidden_reason IS NULL);
+END
+$$;
+
+CREATE FUNCTION souqak.write_review(product_slug text, given_stars integer, words text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    product record;
+    bought record;
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.review.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT c.product_id, c.merchant_id INTO product FROM souqak.shopper_catalog c WHERE c.slug = product_slug;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    SELECT * INTO bought FROM souqak.received_purchase(person, product.product_id);
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'not_received');
+    END IF;
+    INSERT INTO souqak.reviews (product_id, merchant_id, person_id, order_id, option_ar, option_en, stars, body)
+    VALUES (product.product_id, product.merchant_id, person,
+        bought.order_id, bought.option_ar, bought.option_en, given_stars, words)
+    ON CONFLICT (person_id, product_id) DO NOTHING RETURNING * INTO saved;
+    IF FOUND THEN
+        INSERT INTO souqak.review_history (review_id, actor, action, revision)
+        VALUES (saved.id, person, 'write', saved.revision);
+    ELSE
+        -- A double click gets the review it made. Anything else is an edit, and that needs the version.
+        SELECT * INTO saved FROM souqak.reviews r
+        WHERE r.person_id = person AND r.product_id = product.product_id;
+        IF (saved.stars, saved.body) IS DISTINCT FROM (given_stars, words) THEN
+            RETURN jsonb_build_object('outcome', 'exists');
+        END IF;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.own_review(saved));
+END
+$$;
+
+CREATE FUNCTION souqak.edit_review(target_id text, expected bigint, given_stars integer, words text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    before souqak.reviews%ROWTYPE;
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.review.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO before FROM souqak.reviews r WHERE r.id = target_id AND r.person_id = person FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    ELSIF before.revision IS DISTINCT FROM expected THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', before.revision::text);
+    ELSIF before.hidden_reason IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'hidden');
+    ELSIF clock_timestamp() >= before.written_at + souqak.review_edit_period() THEN
+        RETURN jsonb_build_object('outcome', 'closed');
+    ELSIF (before.stars, before.body) IS NOT DISTINCT FROM (given_stars, words) THEN
+        RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.own_review(before));
+    END IF;
+    UPDATE souqak.reviews r SET stars = given_stars, body = words, edited_at = clock_timestamp(),
+        revision = r.revision + 1
+    WHERE r.id = target_id RETURNING * INTO saved;
+    INSERT INTO souqak.review_history (review_id, actor, action, revision, changes)
+    SELECT target_id, person, 'edit', saved.revision,
+        jsonb_object_agg(c.field, jsonb_build_object('from', c.was, 'to', c.becomes))
+    FROM (VALUES ('stars', to_jsonb(before.stars), to_jsonb(saved.stars)),
+                 ('text', to_jsonb(before.body), to_jsonb(saved.body))) AS c(field, was, becomes)
+    WHERE c.was IS DISTINCT FROM c.becomes;
+    RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.own_review(saved));
+END
+$$;
+
+-- One choice for each person, which can change. Null takes it back.
+CREATE FUNCTION souqak.vote_on_review(target_id text, choice boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    target souqak.reviews%ROWTYPE;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.review.vote') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO target FROM souqak.reviews r WHERE r.id = target_id AND r.hidden_reason IS NULL;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    ELSIF target.person_id = person THEN
+        RETURN jsonb_build_object('outcome', 'own');
+    ELSIF choice IS NULL THEN
+        DELETE FROM souqak.review_votes v WHERE v.review_id = target_id AND v.person_id = person;
+    ELSE
+        INSERT INTO souqak.review_votes (review_id, person_id, helpful) VALUES (target_id, person, choice)
+        ON CONFLICT (review_id, person_id) DO UPDATE SET helpful = EXCLUDED.helpful;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.review_view(target, person));
+END
+$$;
+
+CREATE FUNCTION souqak.answer_review(target_id text, expected bigint, words text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    IF NOT souqak.may_act_for_store('vendor.review.answer') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO saved FROM souqak.reviews r WHERE r.id = target_id
+      AND r.merchant_id = current_setting('souqak.merchant_id', true) AND r.hidden_reason IS NULL FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    ELSIF saved.answer = words THEN
+        -- A double click.
+        RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.review_view(saved, NULL));
+    ELSIF saved.answer IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'answered');
+    ELSIF saved.revision IS DISTINCT FROM expected THEN
+        -- The author changed the text that this is an answer to.
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+    END IF;
+    UPDATE souqak.reviews r SET answer = words, answered_at = clock_timestamp(), revision = r.revision + 1
+    WHERE r.id = target_id RETURNING * INTO saved;
+    INSERT INTO souqak.review_history (review_id, actor, action, revision, changes)
+    VALUES (target_id, souqak.request_user(), 'answer', saved.revision, jsonb_build_object('answer', words));
+    RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.review_view(saved, NULL));
+END
+$$;
+
+-- With a reason the review is hidden, without one it is shown again.
+CREATE FUNCTION souqak.hide_review(target_id text, expected bigint, reason text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    -- The lock gives this and a withdrawal of the right a clear order.
+    PERFORM FROM souqak.staff s WHERE s.user_id = souqak.request_user() FOR SHARE;
+    IF NOT souqak.staff_allowed('staff.review.hide') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO saved FROM souqak.reviews r WHERE r.id = target_id FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    IF saved.hidden_reason IS DISTINCT FROM reason THEN
+        IF saved.revision IS DISTINCT FROM expected THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+        END IF;
+        UPDATE souqak.reviews r SET hidden_reason = reason, revision = r.revision + 1
+        WHERE r.id = target_id RETURNING * INTO saved;
+        INSERT INTO souqak.review_history (review_id, actor, action, revision, changes)
+        VALUES (target_id, souqak.request_user(), CASE WHEN reason IS NULL THEN 'show' ELSE 'hide' END,
+            saved.revision, jsonb_strip_nulls(jsonb_build_object('reason', reason)));
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'review',
+        souqak.review_view(saved, NULL) || jsonb_build_object('hiddenReason', saved.hidden_reason));
+END
+$$;
+
+-- Newest first: for a store its own without the hidden ones, for the staff (no store) all of them.
+CREATE FUNCTION souqak.review_page(store text, state text, page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        WITH found AS (
+            SELECT r, row_number() OVER (ORDER BY r.written_at DESC, r.id) AS place FROM souqak.reviews r
+            WHERE (store IS NULL OR (r.merchant_id = store AND r.hidden_reason IS NULL)) AND CASE state
+                WHEN 'waiting' THEN r.answer IS NULL AND r.body IS NOT NULL
+                WHEN 'answered' THEN r.answer IS NOT NULL
+                WHEN 'hidden' THEN r.hidden_reason IS NOT NULL
+                ELSE true END
+        ), shown AS (
+            SELECT * FROM found f ORDER BY f.place LIMIT size OFFSET (page - 1)::bigint * size
+        )
+        SELECT jsonb_build_object('outcome', 'ok', 'page', page, 'size', size,
+            'total', (SELECT count(*) FROM found),
+            'reviews', coalesce(jsonb_agg(souqak.review_view(s.r, NULL) || jsonb_build_object(
+                'product', jsonb_build_object('slug', p.slug, 'nameAr', p.name_ar, 'nameEn', p.name_en),
+                'hiddenReason', (s.r).hidden_reason) ORDER BY s.place), '[]'))
+        FROM shown s JOIN souqak.products p ON p.id = (s.r).product_id);
+END
+$$;
+
+CREATE FUNCTION souqak.list_store_reviews(state text, page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+BEGIN
+    IF NOT souqak.allowed(store, 'vendor.review.answer') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    RETURN souqak.review_page(store, state, page, size);
+END
+$$;
+
+CREATE FUNCTION souqak.list_all_reviews(state text, page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT souqak.staff_allowed('staff.review.hide') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    RETURN souqak.review_page(NULL, state, page, size);
+END
+$$;
+
+CREATE FUNCTION souqak.read_review(target_id text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    IF NOT souqak.staff_allowed('staff.review.hide') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO saved FROM souqak.reviews r WHERE r.id = target_id;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok',
+        'review', souqak.review_view(saved, NULL) || jsonb_build_object('hiddenReason', saved.hidden_reason),
+        'history', (SELECT jsonb_agg(jsonb_build_object('actor', h.actor, 'action', h.action,
+            'revision', h.revision::text, 'at', souqak.review_time(h.at), 'changes', h.changes) ORDER BY h.id DESC)
+            FROM souqak.review_history h WHERE h.review_id = target_id));
+END
+$$;
+
+-- The product cards show the average of the reviews. A product without one keeps the rating it has.
+-- Only this column is rewritten, so that what another migration changes in the view stays.
+DO $$
+DECLARE
+    before text := pg_get_viewdef('souqak.public_catalog'::regclass);
+BEGIN
+    IF array_length(string_to_array(before, 'p.rating'), 1) IS DISTINCT FROM 2 THEN
+        RAISE EXCEPTION 'Unexpected rating in souqak.public_catalog';
+    END IF;
+    EXECUTE 'CREATE OR REPLACE VIEW souqak.public_catalog WITH (security_barrier = true) AS '
+        || replace(before, 'p.rating', 'coalesce((SELECT round(avg(r.stars), 1) FROM souqak.reviews r '
+        || 'WHERE r.product_id = p.id AND r.hidden_reason IS NULL), p.rating) AS rating');
+END
+$$;
+
+REVOKE ALL ON FUNCTION souqak.review_edit_period(), souqak.received_purchase(text,text), souqak.text_language(text),
+    souqak.review_view(souqak.reviews,text), souqak.own_review(souqak.reviews),
+    souqak.list_reviews(text,integer,text,integer,integer), souqak.write_review(text,integer,text),
+    souqak.edit_review(text,bigint,integer,text), souqak.vote_on_review(text,boolean),
+    souqak.answer_review(text,bigint,text), souqak.hide_review(text,bigint,text),
+    souqak.review_page(text,text,integer,integer), souqak.list_store_reviews(text,integer,integer),
+    souqak.list_all_reviews(text,integer,integer), souqak.read_review(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION souqak.list_reviews(text,integer,text,integer,integer) TO sq_guest;
+GRANT EXECUTE ON FUNCTION souqak.write_review(text,integer,text), souqak.edit_review(text,bigint,integer,text),
+    souqak.vote_on_review(text,boolean) TO sq_shopper;
+GRANT EXECUTE ON FUNCTION souqak.answer_review(text,bigint,text), souqak.list_store_reviews(text,integer,integer),
+    souqak.hide_review(text,bigint,text), souqak.list_all_reviews(text,integer,integer),
+    souqak.read_review(text) TO sq_member;
 
 COMMIT;
