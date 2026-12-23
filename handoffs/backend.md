@@ -65,6 +65,9 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, about 06:30.** 176 is all green on `512ae6b3` (= base `33732a4e`). Piece 15 is complete (`e33e8909`), read in full and joined locally on `backend/next-join` in `backend-order-try`. My corrections there: `receive_return` locks the order's part first (two returns received at once could give back a halala too much), `return` in `subjectChecks`, a race test in `tests/returns-native.mjs` that only 176 can run. Full check running, logs `D:/Souqak-Setup/backend/logs-returns`. Then: push base and 176, tell Frontend and Quality, then **the one report to the Head**.
+For the Head from 15: new access, a store sees the buyer's photos of returned goods once a scan passed (no scanner yet). For Saad: 7 days, delivery not refunded, who pays the way back, which goods cannot come back, damaged pieces are refunded, refused pieces cannot be asked for again; an approved return that never arrives holds the store's money without a time limit.
+
 **This paragraph wins over the steps below. Updated about 06:05.**
 - **`backend/base` = `33732a4e`, pushed**: `5430ad5c` plus one native test and 19a's handoff. 176 on `12bc1c39` failed in `database-native (1)`, only `people-lists-native.mjs`: since 18 an investor may watch only a store that agreed, and the test had no agreement. Only its setup is corrected. It cannot run on this PC; 176 runs it as `512ae6b3`, **look at the result**. After a rule changes, search the native suites too.
 - 19a is complete, last report `e65a0fbe`. For Saad also: an accepted code stays usable for a day during a block.
