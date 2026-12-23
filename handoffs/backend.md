@@ -91,6 +91,20 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 - Answers: 409 taken, stale, last_owner, expired; 403 beyond, own.
 - Waybill: filters `product` and `stage=ready_to_ship` on the store's order list. Affiliate: `rate` 5 to 30, figures, no payout. Services and booking behind a switch that is off. Coupon without an end: noted, not promised.
 
+**FIRST for the next session: enquiries closed while messages are off** (GitHub & Deployment, order of the Head; they do not merge part 23 without it). Not started, only read.
+- `sendEnquiry` in `lib/server/investor.ts` does not ask `SOUQAK_MESSAGES`. Let it ask `messagesOpen(process.env)` from `lib/server/messages.ts` before anything else and answer 503 `messages_closed` (add that code to `statuses` in `lib/server/route.ts`). My reading: only sending is closed; reading, declining and withdrawing old ones stay. Look whether the import makes a circle.
+- Test: refused for every value but "1", the function and the route, and the database never asked. `tests/investors.mjs` then needs the switch on.
+- Twice: a new cut `save/exact3-23-investors`, one commit on `origin/save/exact2-22-returns`, nothing overwritten; and the same change in `backend/base`. Send GitHub & Deployment (mcp:launch:c298d865136f354bc7eec9d4cab561d82822a2220a73825624ba3e60cc14c511) the exact commit; Code Review reads it first.
+
+**Staff, design read against the code (new migration, sorts after 2027-01-01)**
+- `team_private.state` stays the source of memberships: its triggers `copy_team` (nobody gives a right they do not hold) and `tell_team` go on. New functions write its payload: revision + 1 and one more event `{action, merchantId, actor, target, at}`, because the length of `events` must equal the revision. A new `membershipVersion` with each change.
+- New table `team_private.people`: id, store, account or null, name, email, email_key (sha256 of the address after `normalizeEmail`), phone, role, permissions, state invited|active|inactive, what it starts as, invited_by, expires_at, joined_at, revision, key. Unique in a store: email_key, account, key. A trigger on the team record adds a line for members who have none (the owner: name and phone from the approved application, email null; tell Design Review that the owner's email can be null).
+- Stop takes the person out of the team record and keeps the rights in `people`; start puts them back and answers `beyond` when the giver no longer holds them. Changing the role sets the rights of that role.
+- Accepting: the giver is the inviter. `copy_team` finds the giver only in `pending`; teach it one line: `giver := CASE WHEN step ? 'inviter' THEN step->>'inviter' WHEN ...`. Only an account with this confirmed email (`auth_private.accounts`, `confirm_digest IS NULL`). New shopper right, for example `shopper.invitation.own`.
+- `vendor.team.invite` becomes a name in `souqak.permissions`: `tests/permissions.mjs` lists it as `serverOnly`, `tests/applications.mjs` line 162 expects it only in the team record.
+- New codes `last_owner`, `expired` in `lib/server/service.ts`.
+- Locks always in this order: `may_change_store`, the team record, the person. Native test: two changes at once, stop against accept.
+
 **Later questions for Saad, sent to the Head:** a plan chosen before the approval starts on the day of the approval; whether small changes of a public profile may stay visible without a new yes.
 
 **Older, ninth session:**
