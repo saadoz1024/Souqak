@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, about 04:35, before a fresh start
+- Updated: 2026-12-23, about 04:40
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 19a, 11, 16 and 6** (options in quotes, messages about a quote), all Sonnet 5.6 Medium. One place is free: 12 is complete. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
+3. **At work now: 19a, 11, 16, 17 and 6** (options in quotes, messages about a quote), all Sonnet 5.6 Medium. No place is free. 12 is complete. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11, 15, 16, 17 and 18: `D:/Souqak-Setup/backend/orders/`.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -54,7 +54,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Command | What it does |
 |---|---|
 | `SLOT_FIRST=0 sh check.sh <worktree> <log folder>` | All checks of a join in eight parts, side by side through the queue, 2 to 5 minutes. Run it in the background and do not touch the worktree meanwhile |
-| `slot.sh` | The queue: two heavy jobs at once, first come first served. `SLOT_FIRST=0` goes first, only for joins. Since 04:30 a running job shows a sign of life in `beats/`, and the place of a killed job opens after a minute (tested in a separate folder; the old file is `slot-before-beats.sh`). Jobs that started with the old file still hold for 8 minutes |
+| `slot.sh` | The queue: two heavy jobs at once, first come first served. `SLOT_FIRST=0` goes first, only for joins. Since 04:30 a running job shows a sign of life in `beats/`, and the place of a killed job opens after a minute (tested in a separate folder and seen with real jobs on both places at 04:32; the old file is `slot-before-beats.sh`). Jobs that started with the old file still hold for 8 minutes |
 | `sh state.sh` | Every backend worktree with unsaved and unpushed work, 25 seconds |
 | `sh scan.sh <worktree> <from> <to>` | Looks for secrets in the added lines |
 | `node pin-migrations.mjs` | Rewrites the entries of the pilot list that are not on main. Run it after each join |
@@ -65,7 +65,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Now
 
 1. Full check of the local commit: `SLOT_FIRST=0 sh D:/Souqak-Setup/backend/check.sh C:/Users/saado/.t3/worktrees/Souqak/backend-base D:/Souqak-Setup/backend/logs-join9`, in the background. Then push to `backend/base`, merge the base into `backend-pr174` and push (starts 176), tell Frontend (manufacturing: `handoffs/backend-manufacturing.md`; F001 and F002 read `list_offers`).
-2. Wait for the first reports of 11 and 16 (15 and 17 build on them), 19a and 6. Then the orders for 15, 17 and 18, as files in `orders/`. The free place: 15 as soon as 11 and 16 have their tables.
+2. Wait for the reports of 11, 16, 17, 19a and 6. The orders for 15 and 18 are written and NOT started: 15 takes the first place that opens once 11 and 16 are in the base, 18 after 17. Join for 17: one line in `place_order` (piece 11 changes it) for blocked customers.
 3. The report to the Head went out at 04:30 (13 complete, 14 joined, database 13 of 19, eight questions for Saad). After the push of 12: complete 14, joined 15, database 14 of 19.
 
 Left over after the joins, nobody owns it yet:
@@ -132,6 +132,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | `bfdf68dd`, joined in `7ad9c6a2`. Complete | none | Nothing. `SOUQAK_TWO_STEP_KEY` is set nowhere |
 | 11 Ship and track | `mcp:launch:5dedba5461207540e2947f03d9c603eaeb1e43b6e6eee865f7f9a0f5766fa41e` | none | `backend/fulfilment`, started 04:19 | `orders/piece-11.md` |
 | 16 Money | `mcp:launch:3f3ec1989309529ac69b23c2e46472fec00ff3fb503650b92b58553c951533b8` | none | `backend/money`, started 04:19 | `orders/piece-16.md` |
+| 17 Customers, figures | `mcp:launch:be957e661e755140c1a13556288ec3a3a1f12e987e1dd6fe898a78161b5a36a3` | none | `backend/reports`, started 04:38 | `orders/piece-17.md` |
 
 **Question to settle before registration opens:** the screens show a code of five digits and passwords from 8 characters, `auth.ts` uses codes of 64 characters and passwords from 12. Sent to the Head at 02:22 with piece 2's recommendation: the code as a link in the mail, passwords from 12 characters, and a confirmation step on the screens. If digits must stay, 8. Reasons at the end of `findings/sign-in.md`. It is on Saad's list (Head, 02:31). Registration stays closed until Saad's own answer.
 
