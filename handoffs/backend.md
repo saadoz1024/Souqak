@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, after the push of `d0ee6f04`
+- Updated: 2026-12-23, about 03:50, five builders at work
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 6 and 10. Three places are free: 20, 8 and 19b come next and are NOT started yet; their model is already set to Sonnet 5.6 Medium.** 1, 3, 4, 5, 7, 9, 13 and 14 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
+3. **At work now: 6, 10, 20, 8 and 19b (the last three started about 03:36). No place is free.** 1, 3, 4, 5, 7, 9, 13 and 14 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,7 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `d0ee6f04`**, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. 176 runs it as `92499d73`, just started: write the result down. **Not told yet: 6, 10, 20, 8, 19b, Frontend.**
+- **Pushed: `d0ee6f04`**, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. All six checks green on 176 as `92499d73`. Told: 6, 10, 20, 8, 19b, Frontend.
 - Before it `dafc74f9`, all nine check parts passed (990 passed, 1 skipped). New: upgrade of an old pilot database (`29ced3a4`), routes of options and categories, faster filter facts (`5bc67345`). All six checks green on 176 as `bc8e1c77`, with the new native upgrade suite.
 - Before it `7fe5c8ac`, all nine check parts passed on that exact version (980 passed, 1 skipped), scan clean. New: followed stores, search words, interests, favourite factories and supplier products (`0313ef85`). Piece 9 is complete. Told: 6, 10, Frontend. 3, 13 and 14 merge it by themselves. Its run on 176 was replaced by the next push; both native parts were green.
 - Before it `66490777`, all nine check parts passed on that exact version (975 passed, 1 skipped), scan clean. New: saved products, favourite suppliers, watchlist (`03647458`), product details and guest reads (`95cc68c2`), files of applications and cases (`82ac7702`). Told: 9, 10, 14, Frontend; 3 and 13 merge it by themselves.
@@ -88,7 +88,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 6 and 10 at work, 20, 8 and 19b next, 1, 3, 4, 5, 7, 9, 13 and 14 complete, 2 waits, all others stopped
+## The builders: 6, 10, 20, 8 and 19b at work, 1, 3, 4, 5, 7, 9, 13 and 14 complete, 2 waits, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -177,7 +177,7 @@ Conditions before accounts open to the public, none blocks the pages. First the 
 | A. Strangers can keep a new browser out | I, **the Head said yes with three conditions** | Built in `f9f2cb48`, joined, three deliberate breaks noticed. At most 3 recovery mails in 15 minutes; after 10 requests in a day one link at a time that lives 2 hours, so about 15 to 20 mails a day at worst and always a working link. Recovery stays closed. The proposal was: `reset` in `auth.ts` also gives the browser the device mark, so the recovery mail is the way out. No table, mail or screen. Alternative: a separate mail link. The limit of 50 stays |
 | B. `SOUQAK_ADDRESS_HEADER` was in no file under `deploy/` | I | **Built, not pushed**, with D: worktree `backend-proxy-frames`, branch `backend/proxy-and-frames` from main. `Caddyfile.example` replaces `X-Souqak-Address`, `compose.yaml` names it. `tests/web-edge.mjs` passes here with a real Caddy 2.11.9 (`D:/Souqak-Setup/backend/caddy/caddy.exe`, set `SOUQAK_CADDY`); with "+" in the file it fails, as it should |
 | C. Search reads the whole list | Piece 10, after its present list, told | Contract with Frontend before any code or change to W031. 5,000 invented products |
-| D. No other site may show the app in a frame | I | Built with B: `next.config.ts`, tested on the built app: page, refused answer, missing page, picture, gallery page. Neither the app, the gallery nor the demo uses a frame (searched) |
+| D. No other site may show the app in a frame | I | **Corrected 23 December:** only `X-Frame-Options: DENY`. A `Content-Security-Policy` in `next.config.ts` made Next drop the stricter one that a route writes itself (customer test page; later also `sandbox` of uploaded files). `web-edge.mjs` now checks that and failed on the old build. Built with B: `next.config.ts`, tested on the built app: page, refused answer, missing page, picture, gallery page. Neither the app, the gallery nor the demo uses a frame (searched) |
 
 **Next for B and D:** break D once on purpose, unit tests and runner tests (`tools/test-db.mjs` and `pr-checks.yml` changed), push, open the pull request to main, watch it, send the exact head to Quality, ask the Head before any merge. Say in it that the page headers of the customer test route were not looked at, or look first (`lib/customer-test/view.ts` sets its own policy, also with `frame-ancestors 'none'`).
 
@@ -186,18 +186,13 @@ B and D are one pull request: to the Head before any merge, exact head to Qualit
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. **First thing now: start 20, 8 and 19b** with `t3_thread_send`, `freshContext: true` (thread ids in the table). Each: read `AGENTS.md`, the brief, its own handoff; merge `origin/backend/base` (`d0ee6f04` or newer), read the three lists in `lib/membership.ts`, use `lib/server/route.ts`; its "Next step"; Sonnet 5.6 Medium, no workflows, at most two helpers; leave `db/pilot/migrations.json` alone. A test that makes its own roles now needs `CREATE ROLE sq_accounts NOLOGIN`.
-   - 20: `reset` in `auth.ts` now also returns `device`, and the recovery limits changed; its own limit per account must not lock an owner out (see "Agreed between the pieces" and `findings/sign-in.md`); notices through `souqak.notify`.
-   - 8: files (piece 7) are in the base now; make the list fast first (5,000 conversations over 3 seconds; look at how piece 13 did it); no `support` subject; readers of stores join `souqak.open_shops`; its notice as a trigger like `2026-12-25-notices.sql`.
-   - 19b: the file gate (piece 7) and `souqak.open_shops`; `souqak.stores.opened_at` exists; `begin_store_page` in the approval of piece 14; the missing profile fields are in piece 14's handoff.
-   Then tell 6, 10 and Frontend about the new base (new for Frontend: notices of orders, applications, support and team; `openedAt` in the setup answer; routes of categories, options, filters).
+2. Done: 20, 8 and 19b are started with their points, everybody is told about `d0ee6f04`. Wait for their reports.
 3. **At work, wait for their reports, then read, join together, check once, push, start 176:**
    - 6: see its row in the table.
    - 10: speed of `public_filter_facts` before its route opens, server files and routes, `option_id` in the basket (then adapts piece 9's `set_saved`, `list_saved`), stock holds.
    - 6, first report `7a69b1b1`: points 1 to 8 work. Its migration also replaces `souqak.product_files` of piece 7 (only 'read' wider) and adds `vendor.quote.request` to the readers of product pictures: **read this closely** at the join.
    - Per-size stock (`set_option_stock`) asks `vendor.stock.write`, which no supplier can hold: piece 10.
-   - Found for this: an owner from before the right `vendor.stock.write` had a name does not hold it, so they cannot count stock per size or colour, while an owner approved today can. Prove it with a test before sending it.
-   - The Head wants, for question 6 on Saad's list, one real example of what an owner approved earlier could not do.
+   - **Proven for question 6** (`findings/older-owner-try.mjs` and `.log`, real approval function, embedded database): two vendors, one approved before the options migration, one after. Both add a product. The older one is refused the category list and counting stock per size, on the server and in the database; the newer one may do both. Missing for the older one: `vendor.stock.write` and the four `vendor.taxonomy.*`, 13 rights against 18.
 4. **Next report to the Head** (when a piece is complete or something needs the Head): the joins since `738e205a`; 176's result; the finding of piece 3; the line "pieces complete: N of 21, database parts: N of 19", counted by the same list as before: see "Pull requests". For Saad: what "Verified" means for a store; who may send offers to shoppers (W009); payment notices cannot be switched off (V035); quiet hours start off, 22:00 to 07:00; stock per option; each store its own category tree; a repeated SKU is refused; 500 saved per list; favourites are per person and business; new rights do not reach owners who were approved earlier.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
 6. Piece 13 started at 02:52 with part 2 (Sonnet 5.6 Medium). No place is free. Next in the order: 20.
