@@ -316,7 +316,7 @@ checks["the guide's list is closed and plain, Close stays in view, a tap beside 
 };
 checks["the demo opens and moves with browser storage blocked"] = async () => {
   const setup = () => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
-  for (const frame of ["W001", "V001", "V010", "S001", "F001", "I001"]) {
+  for (const frame of ["W001", "V002", "V010", "S001", "F001", "I001"]) {
     const { page, context } = await open(frame, "en", { width: 1440, setup });
     const now = await state(page);
     expect(now.frame === frame && now.guide, `${frame} opened as ${now.frame}`);
@@ -340,7 +340,11 @@ checks["Start again clears the demo's data and leaves the real app's alone"] = a
   const { page, context } = await open("W001", "en");
   await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); window.SouqakDemo.save({ basket: 1 }); });
   await page.locator("#souqak-demo-guide > button").click();
-  await Promise.all([page.waitForURL("**/demo-app/w001/index.html?lang=en&demo=W001"), page.getByRole("button", { name: "Start again" }).click()]);
+  /* It ends on the address where it began: only a page without this mark is the new one. */
+  await page.evaluate(() => { window.before = true; });
+  await page.getByRole("button", { name: "Start again" }).click();
+  await page.waitForFunction(() => !window.before && window.SouqakDemo?.ready, null, { timeout: 8000 });
+  expect(page.url().endsWith("/demo-app/w001/index.html?lang=en&demo=W001"), `Start again opened ${page.url()}`);
   const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), sessionStorage.getItem("souqak-demo")]);
   if (kept[0] !== "keep" || kept[1] !== null || kept[2] !== null) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
