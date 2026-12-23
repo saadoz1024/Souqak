@@ -150,18 +150,19 @@ export type SetupStep = { name: "product" | "details" | "documents" | "shipping"
 
 /** What is left to do before a new store can sell. A step nobody can answer for is "unknown", never done. */
 export async function readSetup(member: Member, shipping?: ShippingCheck):
-  Promise<Result<{ steps: SetupStep[]; done: number }>> {
+  Promise<Result<{ openedAt: string | null; steps: SetupStep[]; done: number }>> {
   if (!permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
     "vendor.setup.read", member.merchantId)) return refuse("denied");
   const found = await ask(member.query, "service_private.setup_progress($1)", [member.merchantId],
-    answer => answer.steps as Record<string, boolean | null>);
+    answer => answer as unknown as { openedAt: string | null; steps: Record<string, boolean | null> });
   if (!found.ok) return found;
-  const known: Record<string, boolean | null> = { ...found.value, shipping: await shipping?.(member) ?? null };
+  const known: Record<string, boolean | null> = { ...found.value.steps, shipping: await shipping?.(member) ?? null };
   const steps = (["product", "details", "documents", "shipping"] as const).map((name): SetupStep => {
     const state = known[name] ?? null;
     return { name, state: state === null ? "unknown" : state ? "done" : "open" };
   });
-  return { ok: true, value: { steps, done: steps.filter(step => step.state === "done").length } };
+  const done = steps.filter(step => step.state === "done").length;
+  return { ok: true, value: { openedAt: found.value.openedAt, steps, done } };
 }
 
 export function setup(app: App | null, request: Request, store: string, shipping?: ShippingCheck) {

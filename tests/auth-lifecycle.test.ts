@@ -121,7 +121,7 @@ test("operation budgets are independent and blocked retries do not extend them",
     (await auth.register(email, password)), (await auth.confirm(fresh(), password)), (await auth.reset(fresh(), fresh())), (await auth.reset(inbox.at(-1)!, fresh()))]) {
     assert.ok(!result.ok && result.retryAfterMs === 1);
   }
-  assert.equal(inbox.length, limits.attempts + 1);
+  assert.equal(inbox.length, limits.recoveryMails + 1);
   advance(1);
   (await login());
 });
