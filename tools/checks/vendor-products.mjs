@@ -355,6 +355,42 @@ export default async function check({ origin, people, as }) {
     await as(null, "DELETE FROM souqak.products WHERE id LIKE 'end-%'");
     await as(null, "UPDATE souqak.products SET published = true, revision = revision + 1 WHERE id = ANY($1) AND NOT published", [shown]);
   });
+  await step("the second of two hides is saved while the list of the first is on its way", async () => {
+    const { context, page, rows } = await lastPage(2);
+    await page.goto(origin + list + "&status=published", { waitUntil: "networkidle" });
+    // Page 2 of the published ones keeps exactly two.
+    const { total } = await page.evaluate(async () => (await (await fetch("/api/vendor/products/test-one?status=published")).json()).result);
+    for (let n = total; n < 12; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج أخير','End ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`end-${++made}`]);
+    if (total > 12) await as(null, "UPDATE souqak.products SET published = false WHERE id IN (SELECT id FROM souqak.products WHERE id LIKE 'end-%' AND published LIMIT $1)", [total - 12]);
+    await page.goto(origin + list + "&status=published&page=2", { waitUntil: "networkidle" });
+    assert.equal(await rows.count(), 2);
+    // The first list still has the second product, and arrives after the second one is saved.
+    const [read, saved] = [Promise.withResolvers(), Promise.withResolvers()];
+    let saves = 0, lists = 0;
+    await page.route("**/api/vendor/products/**", async route => {
+      if (!saves++) return route.continue();
+      await read.promise;
+      await route.fulfill({ response: await route.fetch() });
+      saved.resolve();
+    });
+    await page.route(url => url.pathname === "/vendor/products", async route => {
+      if (lists++) return route.continue();
+      const response = await route.fetch();
+      read.resolve();
+      await saved.promise;
+      await new Promise(done => setTimeout(done, 200));
+      await route.fulfill({ response });
+    });
+    const names = await rows.getByRole("switch").evaluateAll(all => all.map(e => e.getAttribute("aria-label")));
+    for (const name of names) await page.getByRole("switch", { name, exact: true }).press("Space");
+    await page.waitForURL(url => !url.search.includes("page="));
+    await until(() => rows.count(), 10);
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "Products", "the keyboard keeps its place");
+    await context.close();
+    await as(null, "DELETE FROM souqak.products WHERE id LIKE 'end-%'");
+    await as(null, "UPDATE souqak.products SET published = true, revision = revision + 1 WHERE id = ANY($1) AND NOT published", [shown]);
+  });
   await step("Back wins over a choice that still tests the connection", async () => {
     const { context, page } = await open("vendor", "en", 1440, list);
     await page.locator("main select").nth(1).selectOption("published");

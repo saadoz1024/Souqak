@@ -343,12 +343,14 @@ export default async function check({ origin, people, as }) {
     await show(false);
     try {
       await page.reload({ waitUntil: "networkidle" });
-      await until("the page knows one of them", () => lines(page).count(), 1);
+      await until("both stay to be seen", () => lines(page).count(), 2);
+      assert.equal(await page.getByRole("region", { name: "No longer for sale" }).getByTestId("basket-line").count(), 1);
       await plus(page).click();
       await page.waitForTimeout(700);
     } finally { await show(true); }
     await page.reload({ waitUntil: "networkidle" });
     await until("both are there", () => lines(page).count(), 2);
+    assert.equal(await page.getByRole("region", { name: "No longer for sale" }).count(), 0, "and both are for sale");
     // An explicit clear takes everything.
     await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).click();

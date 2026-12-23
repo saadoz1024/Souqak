@@ -122,3 +122,7 @@ test("the new status is told only when the server names one that the list knows"
   for (const answer of [Response.json({}), Response.json(null), new Response("<html>")])
     assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => answer, () => assert.fail("no status")), "unconfirmed");
 });
+
+test("the same name twice in the address is no choice, in the browser as on the server", () => {
+  assert.deepEqual(readAddress(new URLSearchParams("search=a&search=b&status=draft")), { ...none, status: "draft" });
+});
