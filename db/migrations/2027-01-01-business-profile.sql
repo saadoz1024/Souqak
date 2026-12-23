@@ -101,7 +101,9 @@ $$;
 CREATE TRIGGER begin_draft AFTER INSERT ON souqak.stores
     FOR EACH ROW WHEN (NEW.kind IN ('supplier', 'factory')) EXECUTE FUNCTION directory.begin_draft();
 
--- Businesses from before this file. A profile that the database owner entered goes on under its own id.
+-- Businesses from before this file. A profile that the database owner entered goes on under its own id, but nobody
+-- sees it until the owner of the business has agreed to it. An old yes was not theirs.
+UPDATE directory.profiles SET listed = false WHERE listed;
 INSERT INTO directory.drafts (merchant_id, kind, public_id, fields)
 SELECT s.id, s.kind, coalesce(p.item->>'id', gen_random_uuid()::text),
     CASE WHEN directory.draft_ok(s.kind, p.item - 'id' - 'rating') THEN p.item - 'id' - 'rating'
@@ -209,8 +211,9 @@ BEGIN
     END IF;
     content := jsonb_build_object('products', '[]'::jsonb) || saved.fields
         || jsonb_build_object('id', coalesce(shown.item->>'id', saved.public_id));
+    -- An old rating never goes on: the owner did not see it, and nobody gave it.
     IF saved.kind = 'supplier' THEN
-        content := content || jsonb_build_object('rating', shown.item->'rating');
+        content := content || '{"rating":null}';
     END IF;
     IF NOT coalesce(shown.listed AND shown.profile = content, false) THEN
         INSERT INTO directory.profiles AS p (merchant_id, kind, profile, active) VALUES (owner_id, saved.kind, content, true)

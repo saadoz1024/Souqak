@@ -159,6 +159,12 @@ test("suppliers and factories in the directory", async t => {
     assert.deepEqual(await bad({ name: { ...both("a", "b"), id: "x" }, category: both("a", "x".repeat(101)) }),
       { name: "invalid", category: "too_long" });
     assert.deepEqual(await bad({ products: [both("كوب", "")] }), { products: "invalid" });
+    // Text that nobody can see, and marks that turn a name around.
+    for (const text of ["\u200B", "\u2060 \uFEFF", "Cedar\u202Eylppus", "\u2066Cedar", "Ce\u0000dar"]) {
+      assert.deepEqual(await bad({ name: both("مورد", text), city: both(text, "Riyadh") }), { name: "invalid", city: "invalid" },
+        JSON.stringify(text));
+      assert.deepEqual(await bad({ products: [both("كوب", text)] }), { products: "invalid" }, JSON.stringify(text));
+    }
     assert.deepEqual(await bad({ products: Array(21).fill(both("a", "b")) }), { products: "too_large" });
     assert.deepEqual([await bad({}), await bad(undefined), await bad([])],
       [{ profile: "required" }, { profile: "required" }, { profile: "invalid" }]);
@@ -233,7 +239,7 @@ test("suppliers and factories in the directory", async t => {
   });
 });
 
-test("the migration keeps a profile that the database owner entered", async t => {
+test("the migration keeps an old profile, but hides it until the owner agrees, and drops its rating", async t => {
   const app = await openDatabase({ until: "2027-01-01-business-profile.sql" });
   t.after(() => app.close());
   const { db, one } = app;
@@ -245,5 +251,14 @@ test("the migration keeps a profile that the database owner entered", async t =>
   const draft = async id => one("SELECT public_id, fields FROM directory.drafts WHERE merchant_id=$1", [id]);
   assert.deepEqual(await draft("old-maker"), { public_id: "cedar", fields: supplierFields });
   assert.deepEqual((await draft("old-plant")).fields, { name: both("", "Plant") });
-  assert.deepEqual((await one("SELECT listed, item->'rating' AS rating FROM directory.profiles")), { listed: true, rating: 4 });
+  assert.deepEqual((await one("SELECT listed FROM directory.profiles")), { listed: false });
+
+  await app.addPerson("owner");
+  await db.query("INSERT INTO souqak.memberships (user_id,merchant_id,active,permissions) VALUES ('owner','old-maker',true,$1)",
+    [["supplier.profile.read", "supplier.profile.list"]]);
+  const owner = await app.member("owner", "old-maker");
+  const mine = good(await readProfile(owner, "supplier"));
+  assert.deepEqual([mine.listed, mine.missing, mine.publicId], [false, [], "cedar"]);
+  assert.equal(good(await listProfile(owner, "supplier", mine.revision)).listed, true);
+  assert.deepEqual((await one("SELECT listed, item->'rating' AS rating FROM directory.profiles")), { listed: true, rating: null });
 });

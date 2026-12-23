@@ -31,13 +31,16 @@ const may = (member: Member, permission: string) =>
 const picked = (answer: Record<string, unknown>) => answer.profile as BusinessProfile;
 
 const most = 100;
+// Control characters, half a character, and marks that turn the text around them.
+const unusable = /[\p{Cc}\p{Cs}\p{Bidi_Control}\uFFFD]/u;
+const visible = /[^\s\p{Cf}]/u;
 /** Both languages. While writing, one may be empty, but not both: null takes the field out. */
 const label = (value: unknown, full: boolean): Label | null => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const { ar, en, ...rest } = value as Record<string, unknown>;
   if (typeof ar !== "string" || typeof en !== "string" || Object.keys(rest).length) return null;
   const clean = { ar: ar.trim(), en: en.trim() };
-  if (/[\p{Cc}\p{Cs}\uFFFD]/u.test(clean.ar + clean.en)) return null;
+  if ([clean.ar, clean.en].some(text => text && (unusable.test(text) || !visible.test(text)))) return null;
   return (full ? clean.ar && clean.en : clean.ar || clean.en) ? clean : null;
 };
 const tooLong = ({ ar, en }: Label) => ar.length > most || en.length > most;
