@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { catalogEntries, publicCatalogSql } from "../lib/database-contract.ts";
+import { createPublicOptions, readOptions, saveOptions } from "../lib/server/product-options.ts";
 import { changeProduct } from "../lib/server/products.ts";
+import { changeTerm, createTerm, listTerms, readTerm } from "../lib/server/taxonomy.ts";
 import { errors, form, people, shops, value } from "./fixtures/product-options.mjs";
 
 // What the app may call. Everything else of this piece is closed to every app role.
@@ -430,6 +432,42 @@ test("product options, combinations and stock", async t => {
     await db.query("DELETE FROM souqak.products WHERE id=$1", [id]);
     assert.equal(await count("souqak.combination_values"), before);
     assert.equal(await count(`souqak.product_details WHERE product_id='${id}'`), 0);
+  });
+
+  await t.test("what the server sends is what the database takes", async () => {
+    const actor = { accountId: "owner", merchantId: "shop-a",
+      memberships: [{ userId: "owner", merchantId: "shop-a", active: true, permissions: people.owner[1] }],
+      query: (sql, values) => as("owner", sql, values) };
+    const good = answer => { assert.equal(answer.ok, true, JSON.stringify(answer)); return answer.value; };
+    const length = { kind: "attribute", nameAr: "الطول", nameEn: "Length", values: [{ nameAr: "قصير", nameEn: "Short" }] };
+    const key = randomUUID();
+    const made = good(await createTerm(actor, length, key));
+    // A second click finds the same term, for an attribute and for a brand.
+    assert.equal(good(await createTerm(actor, length, key)).id, made.id);
+    const brandKey = randomUUID(), brand = { kind: "brand", nameAr: "خيط", nameEn: "Thread", website: "https://example.com" };
+    const thread = good(await createTerm(actor, brand, brandKey));
+    assert.equal(good(await createTerm(actor, brand, brandKey)).id, thread.id);
+    assert.equal(good(await changeTerm(actor, made.id, "publish", made.revision)).status, "published");
+    assert.equal(good(await readTerm(actor, made.id)).history.length, 2);
+    assert.ok(good(await listTerms(actor, { kind: "attribute", q: "leng", from: "2000-01-01" })).total === 1);
+    const id = await product();
+    const sold = good(await saveOptions(actor, id, "options", "0", { options: [made.id],
+      combinations: [{ valueIds: [made.values[0].id], priceMinor: 100, onHand: 2, stockRevision: "1" }] }));
+    good(await saveOptions(actor, id, "stock", undefined,
+      [{ id: sold.combinations[0].id, onHand: 4, stockRevision: sold.combinations[0].stockRevision }]));
+    const full = good(await saveOptions(actor, id, "details", "1", { brandId: thread.id, tagIds: [], weightGrams: 5,
+      warnings: [{ titleAr: "أ", titleEn: "a", textAr: "ب", textEn: "b" }],
+      specifications: [{ attributeId: made.id, valueId: made.values[0].id },
+        { labelAr: "أ", labelEn: "a", textAr: "ب", textEn: "b" }] }));
+    assert.equal(full.warnings.length, 1);
+    assert.equal(good(await readOptions(actor, id)).product.combinations[0].onHand, 4);
+    const guest = createPublicOptions((sql, values) => as(null, sql, values, ""), "http://127.0.0.1:3000");
+    const visit = async (read, address) => (await guest(new Request("http://127.0.0.1:3000/api/x",
+      { headers: { host: "127.0.0.1:3000" } }), read, address)).json();
+    assert.equal((await visit("product", id)).result.brand, null);
+    const listed = (await visit("filters")).result.products.find(found => found.slug === id);
+    assert.deepEqual(listed.choices, [{ soldOut: false, pairs: ["length:short"] }]);
+    assert.ok((await visit("categories", "shop-a")).result.length);
   });
 
   await t.test("the app calls a few functions and reaches no table", async () => {

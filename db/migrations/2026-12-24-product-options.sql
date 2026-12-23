@@ -1350,21 +1350,42 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
             FROM souqak.catalog_terms t JOIN souqak.attribute_values v ON v.attribute_id = t.id
             JOIN souqak.open_shops s ON s.id = t.merchant_id
             WHERE t.published AND t.kind = 'attribute'),
-        'products', (SELECT coalesce(jsonb_agg(jsonb_build_object('slug', p.slug, 'choices', (
-                SELECT coalesce(jsonb_agg(jsonb_build_object('soldOut', choice.sold, 'pairs', (
-                    SELECT coalesce(jsonb_agg(DISTINCT t.slug || ':' || v.slug), '[]')
-                    FROM (SELECT l.value_id FROM souqak.combination_values l WHERE l.combination_id = choice.id
-                          UNION SELECT f.value_id FROM souqak.product_specifications f
-                          WHERE f.product_id = p.id AND f.value_id IS NOT NULL) AS had
-                    JOIN souqak.attribute_values v ON v.id = had.value_id
-                    JOIN souqak.catalog_terms t ON t.id = v.attribute_id AND t.published))), '[]')
-                FROM (
-                    SELECT c.id, (SELECT l.state FROM souqak.sale_line(p.id, c.id) l) <> 'ok' AS sold
-                    FROM souqak.product_combinations c WHERE c.product_id = p.id AND c.retired_at IS NULL
-                    UNION ALL
-                    SELECT NULL, (SELECT l.state FROM souqak.sale_line(p.id, NULL) l) <> 'ok'
-                    WHERE NOT souqak.has_options(p.id)) AS choice)) ORDER BY p.slug), '[]')
-            FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id WHERE p.published))
+        -- In one pass, because sale_line for each combination takes seconds in a large shop. The rule for
+        -- "soldOut" is the same: no free piece, or no stock number.
+        'products', (
+            WITH shown AS (
+                SELECT p.id, p.slug, st.on_hand - st.held AS free
+                FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+                LEFT JOIN inventory.stock st ON st.product_id = p.id AND st.merchant_id = p.merchant_id
+                WHERE p.published
+            ), choice AS (
+                SELECT w.id AS product_id, c.id, coalesce(CASE WHEN o.stock_per_option THEN c.on_hand - c.held
+                    ELSE w.free END, 0) < 1 AS sold
+                FROM shown w JOIN souqak.product_combinations c ON c.product_id = w.id AND c.retired_at IS NULL
+                CROSS JOIN souqak.option_settings o
+                UNION ALL
+                SELECT w.id, '', coalesce(w.free, 0) < 1 FROM shown w WHERE NOT EXISTS (
+                    SELECT FROM souqak.product_combinations c WHERE c.product_id = w.id AND c.retired_at IS NULL)
+            ), had AS (
+                SELECT c.product_id, c.id, l.value_id
+                FROM choice c JOIN souqak.combination_values l ON l.combination_id = c.id
+                UNION
+                SELECT c.product_id, c.id, f.value_id
+                FROM choice c JOIN souqak.product_specifications f ON f.product_id = c.product_id
+                WHERE f.value_id IS NOT NULL
+            ), paired AS (
+                SELECT h.product_id, h.id, jsonb_agg(t.slug || ':' || v.slug) AS pairs
+                FROM had h JOIN souqak.attribute_values v ON v.id = h.value_id
+                JOIN souqak.catalog_terms t ON t.id = v.attribute_id AND t.published
+                GROUP BY h.product_id, h.id
+            ), listed AS (
+                SELECT c.product_id, jsonb_agg(jsonb_build_object('soldOut', c.sold,
+                    'pairs', coalesce(g.pairs, '[]'))) AS choices
+                FROM choice c LEFT JOIN paired g ON g.product_id = c.product_id AND g.id = c.id
+                GROUP BY c.product_id
+            )
+            SELECT coalesce(jsonb_agg(jsonb_build_object('slug', w.slug, 'choices', l.choices) ORDER BY w.slug), '[]')
+            FROM shown w JOIN listed l ON l.product_id = w.id))
 $$;
 
 -- The published categories of one store. One under a hidden category is hidden too.

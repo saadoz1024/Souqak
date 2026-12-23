@@ -136,12 +136,6 @@ $$;
 -- By name: a replaced function keeps the rights it had.
 REVOKE ALL ON FUNCTION auth_private.taken(text, bigint), auth_private.unconfirmed(text, bigint),
     auth_private.recovering(text, bigint) FROM PUBLIC;
-DO $$
-BEGIN
-    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'sq_accounts') THEN
-        GRANT EXECUTE ON FUNCTION auth_private.taken(text, bigint), auth_private.unconfirmed(text, bigint),
-            auth_private.recovering(text, bigint) TO sq_accounts;
-    END IF;
-END
-$$;
+GRANT EXECUTE ON FUNCTION auth_private.taken(text, bigint), auth_private.unconfirmed(text, bigint),
+    auth_private.recovering(text, bigint) TO sq_accounts;
 COMMIT;
