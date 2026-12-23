@@ -756,6 +756,42 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual([await inShop(id), place], [1, "No, keep this"], "[still there, where the keyboard is]");
     await context.close();
   });
+  // On a page that was loaded in full, and on one that the browser drew by itself.
+  for (const key of ["Enter", "Space"]) for (const held of [false, true]) await step(`gap key ${key} ${held ? "held" : "twice"}: the question opens on the safe answer and nothing is deleted`, async () => {
+    const id = `gap-key-${key.toLowerCase()}-${held}`, { context, page, dialog, ask, yes } = await ready(id);
+    for (const drawn of [false, true]) {
+      if (drawn) {
+        await page.locator("main select").nth(1).selectOption("published");
+        await page.getByText("Nothing matches.").waitFor();
+        await page.goBack();
+        const tick = page.getByRole("checkbox", { name: new RegExp(id) });
+        await tick.waitFor();
+        await tick.setChecked(true);
+        await page.waitForTimeout(900);
+      }
+      for (const gap of held ? [35] : [60, 300]) {
+        await ask.focus();
+        for (let n = 0; n < (held ? 25 : 2); n++) { await page.keyboard.down(key); if (!held) await page.keyboard.up(key); await page.waitForTimeout(gap); }
+        if (held) await page.keyboard.up(key);
+        await page.waitForTimeout(400);
+        assert.equal(await inShop(id), 1, `deleted, ${gap} ms`);
+        if (await dialog.count()) {
+          assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "No, keep this");
+          await page.keyboard.press("Escape");
+          await dialog.waitFor({ state: "hidden" });
+        }
+        await page.waitForTimeout(900);
+      }
+    }
+    // On purpose, the same key does delete.
+    await ask.focus();
+    await page.keyboard.press(key);
+    await yes.focus();
+    await page.waitForTimeout(900);
+    await page.keyboard.press(key);
+    await until(() => inShop(id), 0);
+    await context.close();
+  });
   await step("gap message: the second press on No does not close the message", async () => {
     await make("gap-msg-a");
     await make("gap-msg-b", true);
