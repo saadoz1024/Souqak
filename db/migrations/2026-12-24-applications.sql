@@ -28,6 +28,9 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('staff.application.review', 'staff'),
     ('staff.rights.manage', 'staff');
 
+-- The day a store opened, for the profiles people see. A store from before this file has none.
+ALTER TABLE souqak.stores ADD COLUMN opened_at timestamptz;
+
 CREATE SCHEMA service_private;
 REVOKE ALL ON SCHEMA service_private FROM PUBLIC;
 
@@ -456,7 +459,8 @@ DECLARE
         WHERE p.kind = 'business' AND split_part(p.name, '.', 1) IN (a.kind, 'business') ORDER BY p.name);
 BEGIN
     -- Active at once: an owner cannot add a product to an inactive store.
-    INSERT INTO souqak.stores (id, active, kind, label) VALUES (a.link, true, a.kind, a.steps->'store'->>'name');
+    INSERT INTO souqak.stores (id, active, kind, label, opened_at)
+    VALUES (a.link, true, a.kind, a.steps->'store'->>'name', clock_timestamp());
     INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
     VALUES (a.person, a.link, true, rights);
     -- The files become the store's, after the membership: only a member's files can move.
@@ -692,7 +696,8 @@ BEGIN
     END IF;
     -- A store from before the applications has none.
     SELECT a.steps INTO entered FROM service_private.applications a WHERE a.store_id = owner_id;
-    RETURN jsonb_build_object('outcome', 'ok', 'steps', jsonb_build_object(
+    RETURN jsonb_build_object('outcome', 'ok',
+        'openedAt', (SELECT service_private.utc(s.opened_at) FROM souqak.stores s WHERE s.id = owner_id), 'steps', jsonb_build_object(
         'product', EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = owner_id AND p.published),
         'details', entered ? 'store',
         -- Sent with the application, or added to the store since (piece 7, record 'documents').

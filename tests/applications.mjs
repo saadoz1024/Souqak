@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { readApplication, readSetup, saveApplication, sendApplication, startApplication } from "../lib/server/applications.ts";
 import { decideListing, listWaiting, setListingReview } from "../lib/server/listings.ts";
-import { changeProduct, createProduct } from "../lib/server/products.ts";
+import { changeProduct, createProduct, listProducts } from "../lib/server/products.ts";
 import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
 } from "../lib/server/staff.ts";
@@ -142,6 +142,29 @@ test("store applications and their review", async t => {
       assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), ["vendor", "supplier"].includes(kind) ? 2 : 0);
       assert.equal((await app.one("SELECT kind FROM souqak.stores WHERE id=$1", [link])).kind, kind);
     }
+  });
+
+  await t.test("a new supplier lists, adds, publishes and counts its own products, outside the shop", async () => {
+    const { person, application, link } = await sent("supplier", "test-trader");
+    good(await decideApplication(reviewer, application.id, application.revision, "approve"));
+    const owner = await app.member(person.accountId, link);
+    const made = good(await createProduct(owner, {
+      nameAr: "كرتون", nameEn: "Carton", descriptionAr: "كرتون تجريبي", descriptionEn: "Fictional carton",
+      priceMinor: 5000, currency: "SAR",
+    }, randomUUID()));
+    assert.equal(good(await changeProduct(owner, made.id, "publish", "1")).status, "published");
+    assert.equal(await count("souqak.public_catalog", `slug='${made.slug}'`), 0, "traders only");
+
+    const { membershipVersion: version } = await app.one(
+      "SELECT membership_version AS \"membershipVersion\" FROM inventory.entitlements WHERE merchant_id=$1 LIMIT 1", [link]);
+    const { rows: [counted] } = await owner.query("SELECT outcome FROM inventory.adjust_stock($1,$2,$3,$4,'0','7')",
+      [person.accountId, link, version, made.id]);
+    assert.equal(counted.outcome, "ok");
+    assert.deepEqual(good(await listProducts(owner, { stock: "in" })).items.map(p => [p.id, p.stock]), [[made.id, 7]]);
+
+    // Open: stock per size or colour asks for vendor.stock.write, which no supplier can hold (piece 10).
+    const { rows: [options] } = await owner.query("SELECT souqak.set_option_stock($1,'[]') AS answer", [made.id]);
+    assert.equal(options.answer.outcome, "denied");
   });
 
   await t.test("a double click does everything once", async () => {
@@ -462,6 +485,8 @@ test("store applications and their review", async t => {
     // A store from before the applications: nobody can say, so nothing counts as done.
     await db.exec("INSERT INTO souqak.stores VALUES ('old-shop',true); INSERT INTO souqak.memberships VALUES ('omar','old-shop',true,'{vendor.setup.read}'),('sara','old-shop',true,'{vendor.catalog.read}')");
     now = good(await readSetup(await app.member("omar", "old-shop")));
+    assert.equal(now.openedAt, null, "nobody knows when it opened");
+    assert.ok(Date.parse(good(await readSetup(owner)).openedAt) > 0);
     assert.deepEqual([states(now), now.done], [{ product: "open", details: "unknown", documents: "unknown", shipping: "unknown" }, 0]);
     assert.equal(why(await readSetup(await app.member("sara", "old-shop"))), "denied");
     assert.equal(why(await readSetup(await app.member("sara", "old-shop", ["vendor.setup.read"]))), "denied");
