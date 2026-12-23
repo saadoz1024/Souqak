@@ -173,10 +173,12 @@ export const backfills = [
     "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id <> 'drill-vendor-owner'", 0],
   ["and still can",
     "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id = 'drill-vendor-owner'", 1],
-  ["the old owner may see and manage the team, and nobody else", `SELECT count(*) FROM souqak.memberships
-    WHERE permissions && '{vendor.team.read,vendor.team.manage}' AND (user_id <> 'drill-vendor-owner' OR NOT permissions @> '{vendor.team.read,vendor.team.manage}')`, 0],
-  ["one owner got both rights",
-    "SELECT count(*) FROM souqak.memberships WHERE permissions @> '{vendor.team.read,vendor.team.manage}'", 1],
+  // The two fictional stores of the pilot have an owner in their record too.
+  ["only recorded owners may see and manage a team", `SELECT count(*) FROM souqak.memberships m
+    WHERE m.permissions && '{vendor.team.read,vendor.team.manage}' AND NOT EXISTS (SELECT FROM team_private.store_owners o
+      WHERE o.merchant_id = m.merchant_id AND o.account_id = m.user_id AND m.permissions @> '{vendor.team.read,vendor.team.manage}')`, 0],
+  ["and the old owner is one of them", `SELECT count(*) FROM souqak.memberships
+    WHERE merchant_id = 'drill-vendor' AND user_id = 'drill-vendor-owner' AND permissions @> '{vendor.team.read,vendor.team.manage}'`, 1],
   ["no constraint is left unchecked", "SELECT count(*) FROM pg_constraint WHERE NOT convalidated", 0],
   ["the ledger balances", "SELECT coalesce(sum(amount_minor), 0) FROM money.entries", 0],
 ];
