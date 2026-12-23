@@ -65,14 +65,25 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, about 07:35. This part wins over everything below. A fresh session reads only this part and "Limits".**
+**Newest, 23 December, about 08:00. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
-- **`backend/base` = `5c4ede70`, pushed**, all nine check parts green (logs `logs-switches-4`, `logs-app-only`), scan clean. 176 runs it as `57910a25`, **result open**. On `91f0d6a4` only `database-native (2)` failed: a test expected the missing role `sq_accounts` first, now `sq_app` stops earlier. The test proves both stops.
-- **Switches, the three red parts:** all were tests, no fault. The old login was given an empty list in the team record; the base copies a CHANGE of that record to the membership. So a manager who changes a member of the team also changes what that person's old login may do; on main the two records were apart. 180 needs no change: Quality compared 2,048 reads, no difference from main.
-- **Direct access: done.** 47 grants moved to `sq_app`. `tests/old-logins.mjs` compares all rights with the 21 files of main and names six exceptions. The app holds no function that no server code uses (`product_pictures` lost its right).
-- **Code Review passed 180** (`96ddd0e3`), all GitHub checks green. Functional is open. Do not merge.
-- **Investors: built**, `31a2969e` on `backend/investor-weeks`, worktree `backend-next` (`node_modules` is a junction), NOT pushed. Full check in `logs-investor-weeks`. Then scan from `5c4ede70`, push base, 176, send Frontend the commit: `days` became `weeks`, new reason `too_few_orders`. Known limit: two different periods can still give away one WEEK with few orders, and a cancellation in a past week changes its total.
-- **Next:** late payment (order 4 below), then parts 2 and following.
+**State**
+- **180 = `96ddd0e3`: PASS from Code, Functional and Quality, all checks green. Leave it unchanged; the Head merges it.**
+- **`backend/base` = `bd1d7cc7`, pushed.** Holds the three switches, the direct access, and files 01, 02, 03 and the role files exactly as in 180. 176 was all green on `57910a25` (base `5c4ede70`, the direct access). It runs `bd1d7cc7` as `3b89cb6c`, **result open**; the only difference is a comment in file 01 and its pin.
+- **Base against main:** Quality's comparison on the base: 2,048 reads, 0 different, no right lost (`D:/Souqak-Setup/backend/own-docs/out-base.txt`). New for old logins: `staff_allowed`, `shopper_allowed`, `catalog_allowed` (yes or no about the person; the row rules of products ask the last one) and two new columns of the person's own basket lines, `saved_at` and `option_id`, through the rights on the whole table that main gives.
+- **Real causes of the red parts** (not the old files 01 and 03: the switches branch already had the new ones). db3: a test did not know the new field `store` of `open_file`. db4: `account-store.mjs` made `sq_app` after the migrations. db1: my test put an empty list of rights into the team record, and the base copies a CHANGE of that record to the membership. On main the two are apart, so in the base a manager's change of a member also changes what that person's old login may do. Meant so, but name it to the Head.
+- **Direct access:** 47 grants moved to `sq_app`; `tests/old-logins.mjs` reads all rights and names six exceptions with their reasons.
+
+**Built, local, NOT pushed**, branch `backend/late-payment`, worktree `backend-order-try`, on `bd1d7cc7`:
+1. `4553b353` investors: whole weeks that are over, 10 orders (`investor_settings.least_orders`, in `values-for-saad.md`), never a single day. Its full check ran as `31a2969e` in worktree `backend-next`: eight parts green, `runner` was open (`logs-investor-weeks`). Known limits: two different periods can still give away one WEEK with few orders; a cancellation in a past week changes its total; the total less the shown products can point to a hidden product.
+2. `e2f7782c` late payment: `souqak.late_payments`, `/api/staff/money/late` (GET with `state`, `page`, `size`; POST `orderId`, `revision`). Types and the suites orders, money, money-routes, wrong-account and old-logins passed, **full check not run**. The buyer is only told "conflict"; no page says yet that the money comes back.
+
+**Next, in order**
+1. Full check of `backend/late-payment`: `sh D:/Souqak-Setup/backend/check.sh <worktree> D:/Souqak-Setup/backend/logs-late-payment` in the background (it covers the investors too). Scan from `bd1d7cc7`, fast-forward the base, push, merge into `backend/two-at-once` (worktree `backend-pr174`), push, look at 176.
+2. Tell Frontend the commit: `days` became `weeks: [{from,to,...}]`, months have `from` and `to`, reason `too_few_orders`, the new staff route.
+3. Parts 2 and following, locally. Then the browser round.
+
+**Branches.** All commits of these are in the base, so they are finished and no longer used: `backend/coupons-reviews`, `backend/fulfilment`, `backend/investors`, `backend/money`, `backend/returns`. Still used: `backend/base`, `backend/two-at-once` (176) and `app/basket` (Frontend's, takes files 01 and 03 by merging the base). Delete no branch. The worktree `backend-next` with `backend/investor-weeks` is not needed after step 1; its `node_modules` is a junction, take that away first with `rmdir`.
 
 **Older, about 07:10.**
 
