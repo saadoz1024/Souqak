@@ -12,7 +12,7 @@ import { errors, form, people, shops, value } from "./fixtures/product-options.m
 const open = ["save_product_details(text,bigint,jsonb)", "change_term(text,bigint,text,jsonb)", "read_term(text)", "list_terms(jsonb)",
   "save_product_options(text,bigint,jsonb)", "set_option_stock(text,jsonb)", "read_product_options(text)"];
 // What a visitor without an account may call, too.
-const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)"];
+const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)", "search_catalog(jsonb)"];
 
 test("product options, combinations and stock", async t => {
   const shop = await shops(t);
@@ -147,8 +147,8 @@ test("product options, combinations and stock", async t => {
     await assert.rejects(reserve(id), { code: "23514" });
     const goods = await row("SELECT held::int, revision::int FROM inventory.stock WHERE product_id=$1", [id]);
     assert.deepEqual(goods, { held: 0, revision: 1 });
-    // The column that the orders piece adds is already read.
-    await db.exec("BEGIN; ALTER TABLE inventory.basket_stock_holds ADD COLUMN option_id text");
+    // A hold that names its combination is taken.
+    await db.exec("BEGIN");
     const hold = option => db.query(`INSERT INTO inventory.basket_stock_holds (account_id, request_key, product_id, merchant_id,
       slug, basket_revision, quantity, option_id) VALUES ('shopper',gen_random_uuid(),$1,'shop-a',$1,1,1,$2)`, [id, option]);
     await hold(made.combinations[0].id);
@@ -334,6 +334,14 @@ test("product options, combinations and stock", async t => {
       description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
       VALUES ('p-trade','shop-s','p-trade',true,'x','x','x','x','fashion','Plain',1,1,0,'Shop',0)`);
     assert.equal((await saleLine("p-trade")).state, "gone");
+    // A supplier counts with a right of its own; the vendor's name opens nothing there.
+    for (const [who, permissions] of [["trader", ["supplier.stock.write"]], ["wrong", ["vendor.stock.write"]]]) {
+      await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [who]);
+      await db.query("INSERT INTO souqak.memberships VALUES ($1,'shop-s',true,$2)", [who, permissions]);
+    }
+    const count = who => ask(who, "set_option_stock($1,$2::jsonb)", ["p-trade", "[]"], "shop-s");
+    assert.notEqual((await count("trader")).outcome, "denied");
+    assert.equal((await count("wrong")).outcome, "denied");
     const id = await product();
     await saved(id, "0", sizes(line([s], 5000, { onHand: 3 }), line([m], 5000, { onHand: 4 })));
     assert.equal(Number((await row("SELECT on_hand FROM souqak.product_stock WHERE product_id=$1", [id])).on_hand), 7);
@@ -476,7 +484,8 @@ test("product options, combinations and stock", async t => {
       WHERE has_function_privilege(role, name, 'EXECUTE') ORDER BY name, role`, [shop.made]);
     assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(), [
       ...open.map(name => "sq_member souqak." + name),
-      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name])].sort());
+      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name]),
+      "sq_shopper souqak.shopper_basket_option_lines()"].sort());
     const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_specifications", "product_warnings", "product_options",
       "product_combinations", "combination_values", "catalog_history", "option_settings"];
     const reach = await db.query(`SELECT t, role FROM unnest($1::text[]) AS t,

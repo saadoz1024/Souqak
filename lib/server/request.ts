@@ -4,13 +4,15 @@
 // address people use, such as https://www.example.com. SOUQAK_ADDRESS_HEADER names the one header in
 // which our own proxy writes the caller's network address. Needed with an https origin,
 // because without it callers cannot be told apart.
+// SOUQAK_TWO_STEP_KEY allows two-step sign-in (see security.ts).
 import { isIP } from "node:net";
 import { privateActions, type Membership } from "../membership.ts";
-import { createPostgresAccountStore } from "./account-store.ts";
-import { createStoredAuth, type StoredAuth } from "./auth.ts";
+import type { StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
+import { createAccountSecurity, type AccountSecurity } from "./security.ts";
 import { rememberEmail } from "./profile.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
+import { readTwoStepKey } from "./two-step.ts";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
 export type Person = Readonly<{
@@ -28,7 +30,8 @@ export type Member = Person & Readonly<{ merchantId: string; memberships: readon
 export type Staff = Person & Readonly<{ granted: readonly string[] }>;
 
 /** A store the person is an active member of. `active` says whether the store itself is open. */
-export type Business = Readonly<{ id: string; active: boolean; permissions: readonly string[] }>;
+export type Business = Readonly<{ id: string; name: Readonly<{ ar: string; en: string }>; active: boolean;
+  permissions: readonly string[] }>;
 
 /** Each answers null when nobody is signed in. None checks a permission: that is the caller's job. */
 export type Who = Readonly<{
@@ -49,6 +52,8 @@ export type Accounts = App & Readonly<{
   device: Cookie;
   /** The rules of signing in, for the request with these headers. */
   authFor(headers: Headers): StoredAuth;
+  /** Password change, two-step sign-in and own sessions. */
+  security: AccountSecurity;
   /** The caller's network address, or undefined when no setting names its header. */
   address(headers: Headers): string | undefined;
   /** Hands the profile the typed address of a person who has just signed in. Never throws. */
@@ -57,7 +62,7 @@ export type Accounts = App & Readonly<{
 
 export type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
 type Parts = Readonly<{
-  auth: StoredAuth;
+  security: AccountSecurity;
   /** The profile's own function. It accepts an address only when its hash belongs to the person. */
   rememberEmail?: (person: Person, email: string) => Promise<unknown>;
 }>;
@@ -100,7 +105,8 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
   const origin = checkedOrigin(settings.origin);
   const { addressHeader } = settings;
   const cookie = sessionCookie(origin);
-  const authFor = () => parts.auth;
+  const { security } = parts;
+  const authFor = (headers: Headers) => security.authFor(headers);
   // Asking who somebody is changes nothing, so a lost connection there is never "saved or not".
   const reading = { readOnly: true };
 
@@ -115,7 +121,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
 
   async function accountOf(headers: Headers) {
     const session = cookie.read(headers);
-    return session ? (await authFor().resolve(session))?.accountId : undefined;
+    return session ? (await authFor(headers).resolve(session))?.accountId : undefined;
   }
 
   // Read again for every request, so that a withdrawn right stops at once.
@@ -123,6 +129,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     const { rows } = await database.query({ personId: accountId }, "SELECT * FROM souqak.my_memberships()", [], reading);
     return rows.map(row => ({
       id: String(row.merchant_id),
+      name: { ar: String(row.name_ar), en: String(row.name_en) },
       active: row.store_active === true,
       // During a release the database can already know a newer name. Here it opens nothing yet, and
       // permits() would refuse the whole membership because of it.
@@ -136,6 +143,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     cookie,
     device: deviceCookie(origin),
     authFor,
+    security,
     address: headers => addressHeader ? networkOf(headers.get(addressHeader)) : undefined,
     async keepEmail(accountId, email) {
       try {
@@ -179,12 +187,11 @@ export async function accounts(): Promise<Accounts | null> {
   if (!database) return null;
   if (shared.souqakAccounts?.database !== database) {
     const settings = readSettings(process.env);
-    const store = createPostgresAccountStore((sql, values) => database.query(null, sql, values),
-      (sql, values) => database.query(null, sql, values, { readOnly: true }));
     // No mail company is connected yet, so a code cannot leave the app.
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
-      { auth: createStoredAuth(Date.now, noMailbox, store, noMailbox), rememberEmail }) };
+      { security: createAccountSecurity({ database, key: readTwoStepKey(process.env.SOUQAK_TWO_STEP_KEY),
+        deliver: noMailbox, contactInbox: noMailbox }), rememberEmail }) };
   }
   return shared.souqakAccounts.accounts;
 }

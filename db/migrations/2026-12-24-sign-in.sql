@@ -6,10 +6,11 @@ BEGIN;
 
 -- Active memberships only: a withdrawn one is gone with the next request.
 CREATE FUNCTION souqak.my_memberships()
-RETURNS TABLE (merchant_id text, store_active boolean, permissions text[])
+RETURNS TABLE (merchant_id text, store_active boolean, permissions text[], name_ar text, name_en text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT m.merchant_id, s.active, m.permissions
+    SELECT m.merchant_id, s.active, m.permissions, n.name_ar, n.name_en
     FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
+    CROSS JOIN LATERAL souqak.order_store_name(s.id) n
     WHERE m.user_id = souqak.request_user() AND m.active
     ORDER BY m.merchant_id COLLATE "C"
 $$;

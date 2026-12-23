@@ -311,6 +311,21 @@ END
 $$;
 REVOKE ALL ON FUNCTION souqak.may_change_products(text, text) FROM PUBLIC;
 
+-- Hiding a product is the one change that a closed store may still make: it shows nobody anything.
+-- souqak.allowed refuses the right to publish in a closed store, so this reads the membership itself.
+CREATE FUNCTION souqak.may_hide_products(owner_id text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM 1 FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
+    WHERE m.user_id = souqak.request_user() AND m.active AND m.merchant_id = owner_id
+      AND m.merchant_id = current_setting('souqak.merchant_id', true)
+      AND s.kind IN ('vendor', 'supplier') AND s.kind || '.catalog.publish' = ANY (m.permissions)
+    FOR SHARE OF m, s;
+    RETURN FOUND;
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.may_hide_products(text) FROM PUBLIC;
+
 -- Text as a search compares it: without case, marks, Arabic spelling variants and Arabic digits.
 -- The shop search in lib/catalog.ts folds the same way.
 CREATE FUNCTION souqak.plain_text(value text) RETURNS text
@@ -377,6 +392,10 @@ BEGIN
                               OR position(plain IN souqak.plain_text(m.name_en)) > 0)
         )
         SELECT jsonb_build_object('outcome', 'ok',
+            'store', (
+                SELECT jsonb_build_object('id', s.id, 'active', s.active,
+                    'name', jsonb_build_object('ar', n.name_ar, 'en', n.name_en))
+                FROM souqak.stores s, souqak.order_store_name(s.id) n WHERE s.id = store),
             'items', (
                 SELECT coalesce(jsonb_agg(souqak.product_view(p) - 'descriptionAr' - 'descriptionEn'
                     || jsonb_build_object('stock', f.stock) ORDER BY f.number DESC), '[]')
@@ -453,7 +472,8 @@ BEGIN
         WHEN 'unpublish' THEN 'publish'
         WHEN 'archive' THEN 'archive'
         WHEN 'delete' THEN 'archive' END;
-    IF required IS NULL OR NOT souqak.may_change_products(owner_id, required) THEN
+    IF required IS NULL OR NOT (CASE step WHEN 'unpublish' THEN souqak.may_hide_products(owner_id)
+            ELSE souqak.may_change_products(owner_id, required) END) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
 
