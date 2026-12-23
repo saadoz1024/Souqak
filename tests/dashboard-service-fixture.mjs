@@ -15,7 +15,7 @@ async function checked(path, digest) {
 }
 
 export async function runDarwin(pg, work) {
-  const bin = resolve("node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("db-"));
   const socket = join(host, ".s.PGSQL.5432");
   const data = join(host, "data");
