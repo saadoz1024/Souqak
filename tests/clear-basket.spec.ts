@@ -138,3 +138,30 @@ test("a double click on Clear basket does not confirm it", async ({ page }) => {
   await confirm.click();
   await expect(modal.getByTestId("cart-item")).toHaveCount(0);
 });
+
+test("a double click on Clear demo data does not confirm it", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("souqak.demo.v1"))
+      localStorage.setItem(
+        "souqak.demo.v1",
+        JSON.stringify({ items: { iphone: 1 }, saved: ["watch"] }),
+      );
+  });
+  await page.goto("/privacy");
+  const start = page.getByTestId("clear-device");
+  const confirm = page.getByTestId("confirm-clear");
+  await start.click();
+  await confirm.click({ trial: true });
+  const answer = (await confirm.boundingBox())!;
+  await page.getByTestId("cancel-clear").click();
+  await start.click({ trial: true });
+  await page.waitForTimeout(900);
+  await start.click();
+  await page.waitForTimeout(150);
+  await page.mouse.click(answer.x + answer.width / 2, answer.y + answer.height / 2);
+  await page.waitForTimeout(500);
+  await expect(confirm).toBeVisible();
+  await page.waitForTimeout(500);
+  await confirm.click();
+  await expect(page.getByTestId("cleared")).toBeVisible();
+});

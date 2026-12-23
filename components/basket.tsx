@@ -721,12 +721,14 @@ export function DevicePrivacy({
   const note = useRef<HTMLParagraphElement>(null);
   const confirming = status === "confirm" || status === "working";
   const hasData = !!basket.count || !!basket.saved.length || basket.error;
+  const question = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => confirming ? guard(question.current!) : undefined, [confirming]);
   useEffect(() => {
     if (status === "confirm") cancel.current?.focus();
     if (status === "cleared" || status === "failed") note.current?.focus();
   }, [status]);
   return (
-    <div className="devicePrivacy">
+    <div className="devicePrivacy" ref={question}>
       <p data-testid="notice">
         {ar
           ? "يمكن لكل من يستخدم هذا المتصفح رؤية السلة والمفضلة."
