@@ -1,5 +1,5 @@
 // Quotes between a vendor and a supplier. Server only.
-// The states and the tables are described in db/migrations/2026-12-24-quotes.sql.
+// The states and the tables are described in db/migrations/2026-12-24-19-quotes.sql.
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { Member } from "./request.ts";

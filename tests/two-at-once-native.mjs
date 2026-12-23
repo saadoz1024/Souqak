@@ -218,7 +218,7 @@ test("two people at the same moment", { timeout: 120_000 }, async t => {
   const papers = async record => (await admin("SELECT id, revision::int FROM souqak.files WHERE parent_id=$1 ORDER BY position",
     [record])).map(row => [row.id, row.revision]);
 
-  // No piece sends a record with files yet, so this one follows the contract in 2026-12-23-shared-files.sql.
+  // No piece sends a record with files yet, so this one follows the contract in 2026-12-24-12-shared-files.sql.
   await admin(`SET ROLE sq_owner;
     CREATE TABLE souqak.test_records (id text PRIMARY KEY, person text, sent boolean NOT NULL DEFAULT false);
     CREATE FUNCTION souqak.test_record_files(store_id text, parent text, step text) RETURNS boolean LANGUAGE plpgsql

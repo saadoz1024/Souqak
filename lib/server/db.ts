@@ -1,7 +1,7 @@
 // The app's one database connection. Server only.
 //
 // SOUQAK_DATABASE_URL names a limited login that belongs to sq_app (see
-// db/migrations/2026-12-22-app-connection.sql). Without it appDatabase() is null and
+// db/migrations/2026-12-24-01-app-connection.sql). Without it appDatabase() is null and
 // the app keeps its sample data and closed routes. The connection is encrypted and the
 // server's certificate is checked. A database on this computer needs ?sslmode=disable.
 //
