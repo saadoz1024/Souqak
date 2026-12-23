@@ -151,5 +151,9 @@
   [
     "2026-12-24-17-product-options.sql",
     "052ea802946d24caef5c4034bc55647a2a7991a1d02e5b4f504372a077808405"
+  ],
+  [
+    "2026-12-24-18-options-in-orders.sql",
+    "5dd440edfc92ad235f35f9d3104d6951bf8fe3c648be0ad3ad8be4a947b43781"
   ]
 ]
