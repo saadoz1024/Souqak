@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { permits, shopperPermits, staffPermits, type Membership, type Session } from "../lib/membership.ts";
+import { permits, shopperPermits, staffActions, staffPermits, type Membership, type Session } from "../lib/membership.ts";
 
 const session: Session = { userId: "user-a", merchantId: "merchant-a" };
 const read = "vendor.catalog.read";
@@ -103,9 +103,24 @@ test("membership fields require a boolean and a list of known strings", () => {
   }
 });
 
-test("no shopper or staff name exists yet, so both checks refuse everything", () => {
-  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "souqak.unknown.read", "toString", ""]) {
-    assert.equal(shopperPermits("user-a", action), false, action);
-    assert.equal(staffPermits([action], action), false, action);
+test("a shopper name needs only a valid account, and never counts as a store grant", () => {
+  const own = "shopper.basket.own";
+  assert.equal(shopperPermits("user-a", own), true);
+  for (const action of [read, "vendor.team.invite", "shopper.basket", "shopper.*", "Shopper.basket.own", "toString", "", null])
+    assert.equal(shopperPermits("user-a", action as string), false, String(action));
+  for (const account of ["", "A", "a b", "a\n", 1, null, undefined, {}])
+    assert.equal(shopperPermits(account as string, own), false, String(account));
+  assert.equal(permits(session, [{ ...member, permissions: [own] }], own, "merchant-a"), false);
+});
+
+test("a staff name must be known and granted, and no other name counts as one", () => {
+  // The list is still empty: the first staff name brings this loop to life.
+  for (const action of staffActions) {
+    assert.equal(staffPermits([action], action), true, action);
+    for (const granted of [[], [read], action, null, undefined])
+      assert.equal(staffPermits(granted as string[], action), false, action);
+    assert.equal(permits(session, [{ ...member, permissions: [action] }], action, "merchant-a"), false, action);
   }
+  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "souqak.unknown.read", "toString", ""])
+    assert.equal(staffPermits([action], action), false, action);
 });

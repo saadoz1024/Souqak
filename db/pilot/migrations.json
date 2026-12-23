@@ -95,5 +95,9 @@
   [
     "2026-12-24-03-shared-connection.sql",
     "2ec1fb66df7de3042c4a9ac3ca54992e5b005db339fde643ac80f96f7896e4d0"
+  ],
+  [
+    "2026-12-24-04-shared-notifications.sql",
+    "5176754f37960dd4dfdc88389f4d388d06bd749a605b2da76e2f1edc88501414"
   ]
 ]
