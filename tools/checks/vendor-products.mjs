@@ -70,6 +70,8 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual(await page.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src)), [], "no broken picture");
     if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main a,main button,main select,main label")].filter(e => e.checkVisibility())
       .map(e => [e.textContent.trim().slice(0, 20) || e.firstElementChild?.getAttribute("aria-label"), e.getBoundingClientRect()]).filter(([, b]) => b.width < 43.5 || b.height < 43.5).map(([n, b]) => `${n} ${Math.round(b.width)}x${Math.round(b.height)}`)), [], "44 px to touch");
+    // While a new list arrives Next takes the title away for up to 0.1 s and puts it back.
+    await page.waitForFunction(() => document.title);
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id + ": " + v.nodes[0].target), []);
     assert.deepEqual(errors, []);
   }
@@ -137,6 +139,9 @@ export default async function check({ origin, people, as }) {
     await page.waitForURL(url => !url.search.includes("stock"));
 
     // The second page, and Back to the first.
+    // The way there has only just come back with the longer list. The page takes no press on what appeared a moment ago when it
+    // follows another press within 0.8 s: it was meant for what lay there before.
+    await page.waitForTimeout(900);
     await main.getByRole("link", { name: ar ? "صفحة 2" : "Page 2" }).click();
     await page.waitForFunction(() => document.querySelectorAll("main tbody tr").length < 10);
     await page.goBack();
