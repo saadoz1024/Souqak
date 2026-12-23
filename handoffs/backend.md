@@ -77,6 +77,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 **Next**
 1. PASS on 15e10a22 and 6897da73: bring `backend/base` into each branch or merge both in `backend-base` (only `db/pilot/migrations.json` can collide: `pin-migrations.mjs`), full check and native suites, push, send Design Review both commits (promised).
 2. Small piece, promised to Design Review: the list of invitations also returns ended ones with `expired: true`, only for the account with that confirmed address.
+   In the same piece, asked by Design Review: `store.name` in `GET /api/account/invitations` is `souqak.stores.label` and may be null. Look whether `souqak.order_store_name` fits (it gives Arabic and English), and make the type `string | null` if it can stay empty. Their page shows "a store on Souqak" for null today.
+   The shapes for services, affiliates and booking as Design Review has them: `D:/Souqak-Setup/plan/five-screens/plan.md`. Read it before point 3.
 3. Services, affiliates, booking, speed. Agree on the shape with Design Review first. No payout, no message, behind a switch that is off; who confirms a booking, who pays commission and when, who may list a model: open with Saad.
 
 Run the native suites BEFORE Code Review when a migration changes old rows. A native result counts by its line `exit N`, never by the end of a pipe.
