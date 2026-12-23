@@ -29,6 +29,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, first }:
   const [refused, setRefused] = useState<Refused | null>(account && !first ? "unavailable" : null);
   const jobs = useRef<Job[]>([]);
   const working = useRef(false);
+  const adding = useRef(new Map<string, Promise<boolean>>());
 
   function accept(basket: Basket) {
     // An answer that was asked for earlier may arrive later.
@@ -101,12 +102,21 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, first }:
   }
 
   const forget = () => setRefused(null);
+  /** A double click adds one: the second click gets the answer of the first. */
+  function once(slug: string, work: () => Promise<boolean>): Promise<boolean> {
+    const running = adding.current.get(slug);
+    if (running) return running;
+    const answer = work();
+    adding.current.set(slug, answer);
+    void Promise.allSettled([answer, new Promise(done => setTimeout(done, 600))]).then(() => adding.current.delete(slug));
+    return answer;
+  }
   if (!account) {
     const lines = deviceLines(device.items, products, pictures, slug => stores.find(store => store.slug === slug)?.[lang] ?? slug);
     return {
       account, device, lines, items: device.items, saved: device.saved, count: device.count, loaded: device.loaded || device.error,
       refused: device.error ? "device" as const : null, forget,
-      add: async (slug: string) => { device.add(slug, 1); return true; },
+      add: (slug: string) => once(slug, async () => { device.add(slug, 1); return true; }),
       set: (slug: string, quantity: number | null) => device.quantity(slug, quantity ?? 0),
       toggle: (slug: string) => device.toggle(slug),
       clear: async () => await device.prepareBasketClear()() === "cleared",
@@ -131,7 +141,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, first }:
   return {
     account, device, lines, items, saved: [...saved], loaded: stored !== null, refused, forget,
     count: sums(lines).count + added.reduce((sum, slug) => sum + items[slug]!, 0),
-    add: async (slug: string) => await save({ type: "quantity", slug, quantity: Math.min(99, (items[slug] ?? 0) + 1) }) === null,
+    add: (slug: string) => once(slug, async () => await save({ type: "quantity", slug, quantity: Math.min(99, (items[slug] ?? 0) + 1) }) === null),
     set: (slug: string, quantity: number | null) => void save({ type: "quantity", slug, quantity }),
     toggle: (slug: string) => void save({ type: "save", slug, saved: !saved.has(slug) }),
     clear: async () => await save({ type: "clear" }) === null,

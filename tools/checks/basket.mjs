@@ -1,0 +1,323 @@
+// The basket (W036, W037, W038) in a real browser, signed in and as a guest, on the embedded database.
+//   npm run build && node tools/app-local.mjs 3150 tools/checks/basket.mjs
+// With SOUQAK_SHOTS=<folder> it also keeps pictures there, beside the approved pages.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
+
+const out = process.env.SOUQAK_SHOTS;
+const api = "/api/shopper/basket";
+// Each has a basket of their own, and works with products that nobody else touches here.
+// The numbers are the pieces in stock: see tests/fixtures/test-people.mjs.
+const runs = [
+  { who: "shopper", lang: "ar", width: 1440, one: 1, two: 2, none: 4 },
+  { who: "vendor", lang: "en", width: 1440, one: 5, two: 6, none: 8 },
+  { who: "twoStores", lang: "ar", width: 390, one: 9, two: 3, none: 4 },
+  { who: "closedStore", lang: "en", width: 390, one: 10, two: 7, none: 8 },
+];
+
+/** Texts with their place and look, to compare with the approved page. */
+const texts = () => [...document.querySelectorAll("main h1,main h2,main h3,main dt,main dd,main strong,main s,main button,main p,dialog[open] h2,dialog[open] p,dialog[open] button")].filter(e => e.checkVisibility()).map(e => {
+  const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return { words: e.textContent.trim().replace(/\s+/g, " "), x: Math.round(b.x), y: Math.round(b.y + scrollY), w: Math.round(b.width), size: s.fontSize, weight: s.fontWeight, color: s.color };
+}).filter(({ words, w }) => words && w > 1);
+
+export default async function check({ origin, people, as }) {
+  if (out) mkdirSync(out, { recursive: true });
+  const [gallery, browser] = [await serve(), await launch()];
+  const failures = [];
+  const cookies = new Map();
+
+  async function step(name, work) {
+    try { await work(); console.log("ok   " + name); } catch (error) {
+      failures.push(name);
+      console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 8).join("\n     ")}\n     ${error.stack.match(/basket\.mjs:\d+/g)?.join(" ")}`);
+    }
+  }
+  async function device({ who, lang, width }) {
+    const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
+    await context.addCookies([...(who ? cookies.get(who) : []), { name: "souqak-lang", value: lang, url: origin }]);
+    context.setDefaultTimeout(15000);
+    return context;
+  }
+  async function open(context, address = "/basket") {
+    const page = await context.newPage(), errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
+    await page.goto(origin + address, { waitUntil: "networkidle" });
+    await settle(page);
+    return { page, errors };
+  }
+  const shot = (page, name, fullPage = true) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage });
+  async function healthy(page, errors, width) {
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
+    assert.deepEqual(await page.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src)), [], "no broken picture");
+    if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main button,main label,main a,dialog[open] button")].filter(e => e.checkVisibility() && !e.closest("h3"))
+      .map(e => [e.textContent.trim().slice(0, 20) || e.getAttribute("aria-label") || e.firstElementChild?.getAttribute("aria-label"), e.getBoundingClientRect()]).filter(([, b]) => b.width < 43.5 || b.height < 43.5).map(([n, b]) => `${n} ${Math.round(b.width)}x${Math.round(b.height)}`)), [], "44 px to touch");
+    assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id + ": " + v.nodes[0].target), []);
+    assert.deepEqual(errors, []);
+  }
+  /** The basket as the server has it: { slug: quantity }. */
+  const stored = page => page.evaluate(async address => {
+    const { result } = await (await fetch(address)).json();
+    return Object.fromEntries(result.items.filter(item => item.quantity !== null).map(item => [item.slug, item.quantity]));
+  }, api);
+  /** Changes it behind the page's back, as another device would. */
+  const elsewhere = (page, ...changes) => page.evaluate(async ([address, list]) => {
+    for (const change of list) {
+      const { result: { revision } } = await (await fetch(address)).json();
+      const answer = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }) });
+      if (!answer.ok) throw Error(await answer.text());
+    }
+  }, [api, changes]);
+  const put = (slug, quantity) => ({ type: "quantity", slug, quantity });
+  const slugOf = n => `test-one-product-${n}`;
+  const until = async (what, read, wanted) => {
+    let last;
+    for (let n = 0; n < 50; n++) {
+      last = await read();
+      try { assert.deepEqual(last, wanted); return; } catch { await new Promise(done => setTimeout(done, 100)); }
+    }
+    assert.deepEqual(last, wanted, what);
+  };
+
+  /** What a page of one language offers to press. */
+  function hands(page, lang) {
+    const w = (ar, en) => lang === "ar" ? ar : en;
+    const line = n => page.getByTestId("basket-line").filter({ has: page.getByRole("heading", { name: typeof n === "string" ? n : w(`منتج تجريبي ${n}`, `Test product ${n}`), exact: true }) });
+    const press = (at, ar, en) => at.getByRole("button", { name: w(ar, en), exact: true }).click();
+    return {
+      w, line, dialog: page.getByRole("dialog"),
+      plus: n => press(line(n), "زيادة الكمية", "Increase quantity"),
+      minus: n => press(line(n), "تقليل الكمية", "Decrease quantity"),
+      out: n => press(line(n), "إزالة من السلة", "Remove from the basket"),
+      quantity: async n => Number((await line(n).getByRole("status").innerText()).match(/\d+/)[0]),
+      total: async () => (await page.locator("main dl > div").last().locator("dd").innerText()).trim(),
+      clear: () => press(page.locator("main"), "مسح الكل", "Clear all"),
+      add: page.getByTestId("product-card").getByRole("button", { name: w("أضف إلى السلة", "Add to basket") }),
+      empty: page.getByRole("heading", { name: w("لا توجد منتجات بعد", "No products yet") }),
+    };
+  }
+  const find = ({ lang }, n) => "/search?q=" + encodeURIComponent(lang === "ar" ? `منتج تجريبي ${n}` : `Test product ${n}`);
+
+  // Five tries a minute for each person: sign in once and share the cookie.
+  await Promise.all(runs.map(async ({ who }) => {
+    const context = await browser.newContext(), page = await context.newPage();
+    await page.goto(origin + "/sign-in?next=%2Fbasket", { waitUntil: "networkidle" });
+    await page.fill("#email", people[who].email);
+    await page.fill("#password", people[who].password);
+    await page.press("#password", "Enter");
+    await page.waitForURL(origin + "/basket");
+    cookies.set(who, (await context.cookies()).filter(({ name }) => name !== "souqak-lang"));
+    await context.close();
+  }));
+
+  async function compare(page, frame, { lang, width }) {
+    if (!out) return;
+    const { page: approved } = await openFrame(browser, gallery.origin, frame, lang, width);
+    await approved.screenshot({ path: `${out}/${frame}-${lang}-${width}-approved.png`, fullPage: frame !== "W038" });
+    const left = await page.evaluate(texts);
+    for (const text of await approved.evaluate(texts)) {
+      const at = left.findIndex(({ words }) => words === text.words);
+      if (at < 0) { console.log(`     ${frame} ${lang} ${width} only approved: ${text.words.slice(0, 80)}`); continue; }
+      const [mine] = left.splice(at, 1);
+      const other = Object.keys(text).filter(key => typeof text[key] === "number" ? Math.abs(text[key] - mine[key]) > 2 : text[key] !== mine[key]);
+      if (other.length) console.log(`     ${frame} ${lang} ${width} differs: ${text.words.slice(0, 50)} ${other.map(key => `${key} ${text[key]}>${mine[key]}`).join(", ")}`);
+    }
+    await approved.close();
+  }
+
+  await Promise.all(runs.map(async run => {
+    const { who, lang, width, one, two, none } = run, tag = `${lang} ${width}`, file = `${lang}-${width}`;
+    const context = await device(run);
+
+    await step(`look ${tag}`, async () => {
+      const { page, errors } = await open(context), { w, line, dialog, empty } = hands(page, lang);
+      await empty.waitFor();
+      await shot(page, `W037-${file}-built`);
+      await healthy(page, errors, width);
+      await compare(page, "W037", run);
+      await elsewhere(page, put("chair", 1), put("sweater", 2), put("perfume", 1), put(slugOf(two), 1), put(slugOf(none), 1));
+      await page.reload({ waitUntil: "networkidle" });
+      await settle(page);
+      assert.equal(await page.getByTestId("basket-line").count(), 5);
+      await line(none).getByText(w("نفد من المخزون الآن.", "Out of stock now.")).waitFor();
+      await shot(page, `W036-${file}-built`);
+      await healthy(page, errors, width);
+      await compare(page, "W036", run);
+      const chair = page.getByTestId("basket-line").filter({ has: page.locator('a[href="/?product=chair"]') });
+      await chair.getByRole("button").last().click();
+      await dialog.waitFor();
+      await shot(page, `W038-${file}-built`, false);
+      await healthy(page, errors, width);
+      await compare(page, "W038", run);
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal((await stored(page)).chair, 1, "Escape removes nothing");
+      await elsewhere(page, { type: "clear" });
+      await page.close();
+    });
+
+    await step(`work ${tag}`, async () => {
+      const { page: shop, errors: shopErrors } = await open(context, find(run, two)), there = hands(shop, lang);
+      assert.equal(await there.add.count() >= 1, true, "the product is found");
+      await there.add.first().dblclick();
+      await until("a double click on Add adds one", () => stored(shop), { [slugOf(two)]: 1 });
+      await shop.waitForTimeout(900);
+      assert.deepEqual(await stored(shop), { [slugOf(two)]: 1 }, "and it stays one");
+      await there.add.first().click();
+      await until("a later click adds another", () => stored(shop), { [slugOf(two)]: 2 });
+
+      const { page, errors } = await open(context), h = hands(page, lang);
+      assert.equal(await h.quantity(two), 2);
+      const cost = n => (n * two * 10).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
+      assert.equal(await h.total(), cost(2));
+      for (let n = 0; n < 3; n++) await h.plus(two);
+      await until("three quick clicks on plus add three", () => stored(page), { [slugOf(two)]: 5 });
+      assert.equal(await h.total(), cost(5));
+      await h.line(two).getByText(h.w("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose.")).waitFor();
+      for (let n = 0; n < 4; n++) await h.minus(two);
+      await until("minus", () => stored(page), { [slugOf(two)]: 1 });
+      await h.out(two);
+      await h.dialog.getByRole("button", { name: h.w("لا، احتفظ بهذا", "No, keep this"), exact: true }).click();
+      assert.deepEqual(await stored(page), { [slugOf(two)]: 1 }, "keeping it removes nothing");
+
+      // The last one in stock.
+      await elsewhere(page, put(slugOf(one), 1));
+      await page.reload({ waitUntil: "networkidle" });
+      const few = h.line(one).getByText(h.w("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose."));
+      const stock = one === 10 ? 2 : 1;
+      if (stock === 2) await h.plus(one);
+      await until("the last one", () => stored(page), { [slugOf(one)]: stock, [slugOf(two)]: 1 });
+      assert.equal(await few.count(), 0, "the last one can be had");
+      await h.plus(one);
+      await few.waitFor();
+      await shot(page, `last-${file}`);
+
+      // Another person buys everything, and the price changes, while the page is open.
+      await as(null, "UPDATE inventory.stock SET on_hand = 0, revision = revision + 1 WHERE product_id = $1", [slugOf(one)]);
+      await as(null, "UPDATE souqak.products SET price_halalas = 12345, original_halalas = 20000 WHERE id = $1", [slugOf(two)]);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await h.line(two).getByText("123.45 SAR").waitFor();
+      await h.line(one).getByText(h.w("نفد من المخزون الآن.", "Out of stock now.")).waitFor();
+      await shot(page, `price-${file}`);
+      await healthy(page, errors, width);
+
+      // Not for sale any more: it can only leave.
+      await as(null, "UPDATE souqak.products SET published = false WHERE id = $1", [slugOf(one)]);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      const gone = page.getByTestId("basket-line").filter({ hasText: h.w("منتج لم يعد معروضًا", "A product no longer for sale") });
+      await gone.waitFor();
+      assert.equal(await h.total(), "123.45 SAR", "it costs nothing");
+      await shot(page, `gone-${file}`);
+      await healthy(page, errors, width);
+      await gone.getByRole("button", { name: h.w("إزالة", "Remove"), exact: true }).click();
+      await h.dialog.getByRole("button", { name: h.w("إزالة", "Remove"), exact: true }).click();
+      await until("removed", () => stored(page), { [slugOf(two)]: 1 });
+
+      // Two tabs. The other one changes the basket, and this one has not been looked at since.
+      await elsewhere(shop, put(slugOf(two), 4));
+      await h.plus(two);
+      await page.getByRole("alert").getByText(h.w("تغيّرت سلتك في مكان آخر. هذه هي السلة الآن، حاول مرة أخرى.", "Your basket changed elsewhere. This is how it is now. Try again.")).waitFor();
+      await until("the newest basket shows", () => h.quantity(two), 4);
+      assert.deepEqual(await stored(page), { [slugOf(two)]: 4 }, "nothing was overwritten");
+      await shot(page, `tabs-${file}`);
+      await h.plus(two);
+      await until("trying again works", () => stored(page), { [slugOf(two)]: 5 });
+      assert.deepEqual(errors.splice(0).filter(text => !/409/.test(text)), []);
+
+      // The answer is lost, after the server has saved the change.
+      await page.route("**" + api, async route => {
+        if (route.request().method() !== "POST") return route.continue();
+        await route.fetch();
+        await route.abort();
+      }, { times: 1 });
+      await h.plus(two);
+      await page.getByRole("alert").getByText(h.w("انقطع الاتصال", "The connection broke")).waitFor();
+      await until("what was saved shows", () => h.quantity(two), 6);
+
+      // Leaving out of the payment, then emptying it.
+      await h.line(two).locator("label").click();
+      await until("nothing chosen costs nothing", () => h.total(), "0.00 SAR");
+      await h.clear();
+      await h.dialog.getByRole("button", { name: h.w("مسح الكل", "Clear all"), exact: true }).click();
+      await h.empty.waitFor();
+      assert.deepEqual(await stored(page), {});
+      await shot(page, `emptied-${file}`);
+      assert.deepEqual(shopErrors, []);
+      await shop.close();
+      await page.close();
+    });
+
+    await step(`guest ${tag}`, async () => {
+      const own = await device({ lang, width });
+      const { page: shop } = await open(own, "/search?q=" + (lang === "ar" ? encodeURIComponent("كرسي استرخاء") : "lounge")), there = hands(shop, lang);
+      await there.add.first().dblclick();
+      await shop.waitForTimeout(900);
+      const { page, errors } = await open(own), h = hands(page, lang);
+      const lines = page.getByTestId("basket-line"), count = async () => Number((await lines.first().getByRole("status").innerText()).match(/\d+/)[0]);
+      await lines.first().waitFor();
+      assert.equal(await lines.count(), 1);
+      assert.equal(await count(), 1, "a double click on Add adds one");
+      const up = tab => tab.getByTestId("basket-line").first().getByRole("button", { name: h.w("زيادة الكمية", "Increase quantity") }).click();
+      await up(page);
+      await until("plus", count, 2);
+      await shot(page, `guest-${file}`);
+      await healthy(page, errors, width);
+
+      const { page: second } = await open(own);
+      await up(second);
+      await until("the other tab follows", count, 3);
+      await second.close();
+      await page.reload({ waitUntil: "networkidle" });
+      await until("still there after loading again", count, 3);
+
+      // Signing in with it: nothing joins the account before the person has seen it.
+      await own.addCookies(cookies.get(who));
+      await page.reload({ waitUntil: "networkidle" });
+      const box = page.getByRole("region", { name: h.w("منتجات اخترتها على هذا الجهاز", "Products chosen on this device") });
+      await box.waitFor();
+      assert.deepEqual(await stored(page), {});
+      await shot(page, `join-${file}`);
+      await healthy(page, errors, width);
+      await box.getByRole("button", { name: h.w("أضفها إلى سلتي", "Add them to my basket") }).dblclick();
+      await box.waitFor({ state: "hidden" });
+      await until("joined once", () => stored(page), { chair: 3 });
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await box.count(), 0, "the device holds nothing any more");
+      await elsewhere(page, { type: "clear" });
+
+      // The session ends while the page is open.
+      await elsewhere(page, put("chair", 1));
+      await page.reload({ waitUntil: "networkidle" });
+      await own.clearCookies({ name: cookies.get(who)[0].name });
+      await up(page);
+      await page.getByRole("alert").getByRole("link", { name: h.w("تسجيل الدخول", "Sign in") }).waitFor();
+      await shot(page, `ended-${file}`);
+      await own.close();
+    });
+    await context.close();
+  }));
+
+  await step("a guest removes and empties", async () => {
+    const own = await device({ lang: "en", width: 1440 });
+    const { page: shop } = await open(own, "/search?q=lounge");
+    await hands(shop, "en").add.first().click();
+    const { page } = await open(own), h = hands(page, "en");
+    await page.getByTestId("basket-line").getByRole("button", { name: "Remove from the basket" }).click();
+    await h.dialog.getByRole("button", { name: "Remove", exact: true }).click();
+    await h.empty.waitFor();
+    await shop.waitForTimeout(700);
+    await hands(shop, "en").add.first().click();
+    await page.getByTestId("basket-line").first().waitFor();
+    await h.clear();
+    await h.dialog.getByRole("button", { name: "Clear all", exact: true }).click();
+    await h.empty.waitFor();
+    await own.close();
+  });
+
+  await browser.close();
+  gallery.close();
+  if (failures.length) throw Error(`${failures.length} failed: ${failures.join(", ")}`);
+}
