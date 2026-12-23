@@ -141,11 +141,20 @@ export default async function check({ origin, people, as }) {
       });
       await step("the figures follow the period", async () => {
         const { page, panel, read, close } = await open("en", 1440, 2);
-        const asked = page.waitForRequest(/products\/test-one-product-2\?days=7$/);
-        await panel.getByRole("combobox", { name: "Period" }).click();
-        await page.getByRole("option", { name: "Last 7 days" }).click();
-        await asked; await read();
+        const period = panel.getByRole("combobox", { name: "Period" }), options = page.getByRole("option");
+        const choose = (days, work) => Promise.all([page.waitForRequest(request => request.url().endsWith("products/test-one-product-2?days=" + days)), work()]).then(read);
+        await choose(7, async () => {
+          await period.click();
+          if (out) await page.screenshot({ path: `${out}/waybill-period-en-1440.png` });
+          await page.getByRole("option", { name: "Last 7 days" }).click();
+        });
         assert.match(await panel.innerText(), /Orders\s*2/);
+        await period.click();
+        await page.keyboard.press("Escape");
+        await options.first().waitFor({ state: "detached" });
+        assert.ok(await panel.isVisible(), "Escape closes the list and not the panel");
+        await choose(90, async () => { await period.press("Enter"); await page.keyboard.press("End"); await page.keyboard.press("Enter"); });
+        assert.match(await period.innerText(), /Last 90 days/);
         await close();
       });
       await step("delete only when hidden, and it asks first", async () => {

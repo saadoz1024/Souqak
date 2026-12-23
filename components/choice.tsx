@@ -349,7 +349,8 @@ export function Choice({
               );
             })}
           </div>,
-          trigger.current?.closest("header,main") ?? document.body,
+          // An open dialog lets nothing outside itself be seen or pressed.
+          trigger.current?.closest("dialog,header,main") ?? document.body,
         )}
     </>
   );
