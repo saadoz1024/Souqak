@@ -11,6 +11,10 @@ const writes = ["POST", "PUT", "PATCH", "DELETE"];
 
 // Routes that act for nobody signed in here. Each needs its reason.
 const others = {
+  "account/recovery": "nobody is signed in: the person has forgotten the password",
+  "account/recovery/reset": "the code in the mail names the account, not the browser's session",
+  "account/register": "nobody is signed in yet, the account does not exist",
+  "account/register/confirm": "the code in the mail names the account, not the browser's session",
   "account/security/code": "the second step of signing in, nobody is signed in yet",
   "account/sign-in": "nobody is signed in yet",
   "account/sign-out": "ends whichever session the browser has",

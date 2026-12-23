@@ -299,13 +299,20 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     yield* sendThen(() => deliver(email, purpose, code), () => keep({ digest: digest(code), expiresAt }));
   }
 
-  // Counts one use in every bucket, in this order, and stops at the first full one.
-  function* spend(time: number, windowMs: number, ...buckets: [string | false | undefined, number][]): Step<Failure | undefined> {
-    for (const [key, limit] of buckets) {
+  // Counts one use in every bucket, or in none when one of them is full. The wait is then the longest of the full
+  // ones, so that whoever waits that long really gets through.
+  function* spend(time: number, ...buckets: [string | false | undefined, limit: number, windowMs: number][]): Step<Failure | undefined> {
+    const counted: string[] = [];
+    let longest: number | undefined;
+    for (const [key, limit, windowMs] of buckets) {
       if (!key) continue;
       const retryAfterMs = yield* wait(store.throttle(key, limit, windowMs, time));
-      if (retryAfterMs !== undefined) return { ok: false, retryAfterMs };
+      if (retryAfterMs === undefined) counted.push(key);
+      else longest = Math.max(longest ?? 0, retryAfterMs);
     }
+    if (longest === undefined) return undefined;
+    if (counted.length) yield* wait(store.giveBack(counted));
+    return { ok: false, retryAfterMs: longest };
   }
 
   // The ticket of a registration with a short code: 64 random characters and the key of its address, which the
@@ -325,9 +332,9 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     if (!recipient || !validPassword(password)) return { ok: false };
     // Counted and refused before the account is looked up, so the answer is the same for a taken address.
     const caller = network(from);
-    const full = yield* spend(seen, limits.confirmationMs,
-      [caller && "confirmationMailsFrom:" + key + ":" + caller, limits.confirmationMailsFrom],
-      ["confirmationMails:" + key, limits.confirmationMails]);
+    const full = yield* spend(seen,
+      [caller && "confirmationMailsFrom:" + key + ":" + caller, limits.confirmationMailsFrom, limits.confirmationMs],
+      ["confirmationMails:" + key, limits.confirmationMails, limits.confirmationMs]);
     if (full) return full;
     const existing = yield* wait(store.byEmail(key, seen));
     const credentials = yield* derive(hash, password);
@@ -359,10 +366,10 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     if (blocked) return blocked;
     if (short) {
       const address = ticket.slice(64), caller = network(from);
-      const spent = (yield* spend(seen, limits.confirmationMs, ["shortCode:" + digest(ticket), limits.shortCodeTries]))
-        ?? (yield* spend(seen, limits.shortCodeDayMs,
-          [caller && "shortCodeDayFrom:" + address + ":" + caller, limits.shortCodeDayTriesFrom],
-          ["shortCodeDay:" + address, limits.shortCodeDayTries]));
+      const spent = yield* spend(seen,
+        ["shortCode:" + digest(ticket), limits.shortCodeTries, limits.confirmationMs],
+        [caller && "shortCodeDayFrom:" + address + ":" + caller, limits.shortCodeDayTriesFrom, limits.shortCodeDayMs],
+        ["shortCodeDay:" + address, limits.shortCodeDayTries, limits.shortCodeDayMs]);
       if (spent) return spent;
     }
     if (!proof || !found) return { ok: false };

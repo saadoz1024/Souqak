@@ -171,8 +171,8 @@ test("short codes: only with the ticket of the same registration, and only a few
 });
 
 test("short codes: a limit for one address and day, over all registrations, and a smaller one for each caller", async () => {
-  const { email, password } = person(), day = () => time += limits.shortCodeDayMs + 1;
-  let ticket, right;
+  const { email, password } = person();
+  let ticket, right, stoppedAll;
   const again = async () => {
     time += limits.confirmationMs + 1;
     ({ result: { ticket } } = await send(short, register, { email, password }));
@@ -200,14 +200,19 @@ test("short codes: a limit for one address and day, over all registrations, and 
     assert.equal((await guess(wrong())).status, 401, `together, try ${n}`);
   }
   await again();
-  assert.equal((await guess(right)).status, 429, "the right code comes too late");
+  for (let n = 0; n <= limits.shortCodeDayTriesFrom; n++) {
+    if (n % 4 === 3) time += limits.windowMs + 1;
+    if (n % 9 === 8) await again();
+    stoppedAll = await guess(right, "192.0.2.3");
+    assert.equal(stoppedAll.status, 429, "the right code comes too late");
+  }
 
   // The ticket names the address that is counted. With another address in it, it fits no code.
   ticket = ticket.slice(0, 64) + "0".repeat(64);
   assert.equal((await guess(right)).status, 401, "a changed ticket");
-  day();
+  time += stoppedAll.retryAfterMs;
   await again();
-  assert.equal((await guess(right)).status, 200, "the next day");
+  assert.equal((await guess(right, "192.0.2.3")).status, 200, "after the wait, also for a caller who had tried too often");
 });
 
 test("the mails are used up: 429 with the wait, the same with and without an account", async () => {
@@ -233,11 +238,28 @@ test("the mails are used up: 429 with the wait, the same with and without an acc
       if (n === 6) time += limits.windowMs + 1;
       assert.equal((await both(`192.0.2.${20 + n}`)).mails, 1, `mail ${n}`);
     }
-    const full = await both("192.0.2.99");
-    assert.deepEqual([full.status, full.retryAfterMs, full.mails], [429, limits.confirmationMs - limits.windowMs - 1, 0]);
+    // More tries than one caller's share: they cost that caller nothing, and the wait that is said is the true one.
+    let full;
+    for (let n = 0; n <= limits.confirmationMailsFrom; n++) {
+      full = await both("192.0.2.99");
+      assert.deepEqual([full.status, full.retryAfterMs, full.mails], [429, limits.confirmationMs - limits.windowMs - 1, 0]);
+    }
     assert.equal(mailsTo(fresh).length, limits.confirmationMails);
     time += full.retryAfterMs;
-    assert.equal((await both("192.0.2.99")).mails, 1, "after the wait");
+    for (let n = 0; n < limits.confirmationMailsFrom; n++)
+      assert.equal((await both("192.0.2.99")).mails, 1, "after the wait, with the whole share");
+
+    // Both are full and end at different times: the later one is said.
+    time += limits.confirmationMs;
+    const early = { taken: person().email };
+    const one = from => send(parts, register, { email: early.taken, password: "a long password" }, { from });
+    assert.equal((await one("192.0.2.50")).mails, 1);
+    time += 10 * limits.windowMs;
+    for (let n = 0; n < limits.confirmationMailsFrom; n++) assert.equal((await one("192.0.2.51")).mails, 1);
+    for (let n = 0; n < limits.confirmationMails - limits.confirmationMailsFrom - 1; n++)
+      assert.equal((await one(`192.0.2.${60 + n}`)).mails, 1);
+    assert.equal((await one("192.0.2.51")).retryAfterMs, limits.confirmationMs, "the share ends after the total");
+    assert.equal((await one("192.0.2.50")).retryAfterMs, limits.confirmationMs - 10 * limits.windowMs, "only the total is full");
   }
 });
 
@@ -259,6 +281,22 @@ test("a forgotten password: always the long code, once, and every session ends",
   assert.equal((await send(short, resetPassword, { code, password })).status, 401, "once");
   assert.equal((await send(short, signIn, who)).status, 401);
   assert.deepEqual((await send(short, signIn, { email: who.email, password })).result, { next: "done" });
+});
+
+test("a browser in which somebody else is signed in: nothing of that person changes", async () => {
+  const other = await registered(), cookie = (await send(long, signIn, other)).cookies[0].split(";")[0];
+  const here = { headers: { cookie } }, who = person();
+  const add = async (step, body) => {
+    const done = await send(long, step, body, here);
+    assert.equal(done.status, 200, step.name);
+    assert.ok(!done.cookies.some(one => one.startsWith(cookie.split("=")[0] + "=")), "the session cookie stays");
+  };
+  await add(register, who);
+  await add(confirmRegistration, { code: codeIn(mailsTo(who.email)[0]), password: who.password });
+  await add(requestRecovery, { email: who.email });
+  await add(resetPassword, { code: codeIn(mailsTo(who.email).at(-1)), password: "a completely new one" });
+  assert.ok(await long.who.person(new Headers({ cookie })), "still signed in");
+  assert.deepEqual((await send(long, signIn, other)).result, { next: "done" }, "with the same password");
 });
 
 test("a longer or shorter password by the setting, and nobody is locked out by a change of it", async () => {
