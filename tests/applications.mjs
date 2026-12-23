@@ -726,6 +726,13 @@ test("store applications and their review", async t => {
     await db.query("UPDATE souqak.memberships SET active=false WHERE user_id=$1", [manager]);
     await assert.rejects(change(manager, worker, both), /Team unavailable/);
 
+    // The database owner corrects the record by hand: no person acts, so the last one is not blamed.
+    await db.query(`UPDATE team_private.state SET payload = jsonb_set(payload, '{members}', (
+        SELECT jsonb_agg(CASE WHEN m->>0 = $1 THEN jsonb_set(m, '{1,permissions}', $2::jsonb) ELSE m END)
+        FROM jsonb_array_elements(payload->'members') m)) WHERE merchant_id = 'test-shop'`,
+    [worker, JSON.stringify(both)]);
+    assert.deepEqual(await held(worker), both);
+
     // Another store: this manager is not in its team, and the rights in their own store count for nothing there.
     const { rows: [far] } = await db.query(`SELECT s.merchant_id AS id, payload->'members'->0->>0 AS owner
       FROM team_private.state s WHERE merchant_id <> 'test-shop' LIMIT 1`);
