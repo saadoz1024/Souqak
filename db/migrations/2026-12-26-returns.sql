@@ -613,6 +613,26 @@ BEGIN
 END
 $$;
 
+-- For investors: of the pieces sold in those Riyadh days, the percent that came back. NULL when
+-- nothing was sold: there is nothing to compare with.
+CREATE OR REPLACE FUNCTION souqak.investor_return_percent(store text, first_day date, last_day date)
+RETURNS numeric
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (
+        SELECT round(100.0 * sum(coalesce(b.pieces, 0)) / nullif(sum(l.quantity), 0), 1)
+        FROM souqak.shopper_order_stores s
+        JOIN souqak.shopper_order_lines l ON l.order_id = s.order_id AND l.merchant_id = s.merchant_id
+        LEFT JOIN LATERAL (
+            SELECT sum(x.good + x.damaged) AS pieces FROM souqak.returns r
+            JOIN souqak.return_lines x ON x.return_id = r.id
+            WHERE r.order_id = l.order_id AND r.merchant_id = l.merchant_id AND x.line = l.line
+              AND r.status = 'closed') b ON true
+        WHERE s.merchant_id = store AND s.status NOT IN ('unpaid', 'cancelled')
+          AND s.placed_at >= souqak.riyadh_start(first_day) AND s.placed_at < souqak.riyadh_start(last_day + 1));
+END
+$$;
+
 ---------------------------------------------------------------------------------------------------
 -- Who may call what.
 
