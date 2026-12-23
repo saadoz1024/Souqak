@@ -159,6 +159,54 @@
     go(current, other);
   };
 
+  /* The second press of a double click or double tap does not count: not on a button with words, not on whatever takes that
+     button's place, and not on the page that it opened. Quick presses that are meant still count: plus, minus, arrows, hearts,
+     switches, fields, next and previous, and a button that sorts. On a new page only a heart, a plus, a minus or an arrow counts
+     right after another one. A press by the keyboard or by a script is never a double click. */
+  const PRESS = "souqak-demo-press";
+  const opened = `${Date.now()} ${Math.random()}`;
+  const pressable = (target) => target.closest(`${CONTROLS},[tabindex]`) ?? target;
+  const MANY = "input,select,textarea,label,summary,[role=switch],[role=checkbox],[role=radio],[role=tab],[role=slider],[aria-pressed],[aria-expanded]";
+  const spoken = (control) => {
+    const named = (control.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => (id && document.getElementById(id)?.textContent) || "").join(" ").trim();
+    return named || label(control);
+  };
+  const repeats = (control) => {
+    if (control.matches(MANY)) return true;
+    const name = spoken(control);
+    if (/basket|cart|سلة/i.test(name)) return false;
+    return !/\p{L}{2}/u.test(control.textContent) || /^(next|previous|التالي|السابق|sort by|star rating|ترتيب حسب|نجمة التقييم)/i.test(name);
+  };
+  const quick = (control) => control.matches("button") && !/\p{L}{2}/u.test(control.textContent)
+    && /favourites|quantity|^(next|previous)|المفضلة|الكمية|التالي|السابق/i.test(spoken(control));
+  let pressed = null;
+  const twice = (event) => {
+    if (!event.isTrusted || !event.detail || event.button > 0 || !(event.target instanceof Element) || !outside(event.target)) return;
+    const control = pressable(event.target);
+    /* A press on a label is followed at once by one on its field. */
+    if (pressed && control.matches("input") && [...(control.labels ?? [])].some((own) => own.contains(pressed))) return;
+    let before = {};
+    try { before = JSON.parse(sessionStorage.getItem(PRESS)) || {}; } catch { /* nothing kept */ }
+    const now = { at: Date.now(), page: opened, x: event.clientX, y: event.clientY, quick: quick(control) };
+    const after = now.at - before.at;
+    const near = Math.hypot(now.x - before.x, now.y - before.y) < 30;
+    const again = near && (before.page !== opened ? after < 600 && !(before.quick && now.quick)
+      : after < 500 && (leaving || (control === pressed ? !repeats(control) : !control.matches(MANY) && !repeats(control))));
+    if (!again) {
+      /* A press that does not count is not kept, so the wait does not start again. */
+      try { sessionStorage.setItem(PRESS, JSON.stringify(now)); } catch { /* nothing kept */ }
+      pressed = control;
+      return;
+    }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  /* A key between two presses, such as Escape on a window, means that both were meant. */
+  const meant = (event) => {
+    if (!event.isTrusted) return;
+    try { sessionStorage.removeItem(PRESS); } catch { /* nothing kept */ }
+  };
+
   /* Demo guide: five starting points and every screen. */
   const areas = [["Website", "الموقع", "W001"], ["Vendor", "البائع", "V010"], ["Supplier", "المورد", "S001"], ["Factory", "المصنع", "F001"], ["Investor", "المستثمر", "I001"]];
   const guide = () => {
@@ -495,6 +543,9 @@
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";
       };
+      /* From the start: the second tap of a double tap may land before the new page has loaded. */
+      addEventListener("click", twice, true);
+      addEventListener("keydown", meant, true);
       /* The page is drawn already, so its own title need not show until everything has loaded. */
       if (!react) name();
       /* Hiding only sets an attribute, which React leaves alone, so it need not wait either. A note that is written later is
