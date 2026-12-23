@@ -100,9 +100,20 @@ test("a change sends the version and every refusal has its own words", async () 
   assert.equal(await said(503, { error: "unavailable" }), "failed");
   assert.equal(await changeOne("s", one, "delete", async () => new Response("<html>", { status: 502 })), "unconfirmed");
   assert.equal(await changeOne("s", one, "delete", async () => { throw TypeError("offline"); }), "unconfirmed");
+  assert.equal(await said(502, null), "unconfirmed");
   const all: Refusal[] = ["denied", "missing", "stale", "bought", "unconfirmed", "signed_out", "failed"];
   for (const lang of ["ar", "en"] as const) {
     assert.equal(new Set(all.map(refusal => refusalWords(refusal, lang))).size, all.length);
     for (const refusal of all) assert.equal(arabic.test(refusalWords(refusal, lang)), lang === "ar");
   }
+});
+
+test("the new status is told only when the server names one that the list knows", async () => {
+  const told = async (body: unknown) => {
+    const heard: string[] = [];
+    assert.equal(await changeOne("s", { id: "a", revision: "7" }, "unpublish", async () => Response.json(body), status => heard.push(status)), null, "it is saved in any case");
+    return heard;
+  };
+  for (const status of ["draft", "waiting", "published", "archived"]) assert.deepEqual(await told({ result: { status } }), [status]);
+  for (const body of [{ result: { status: "sold" } }, { result: {} }, { result: null }, {}, null]) assert.deepEqual(await told(body), []);
 });

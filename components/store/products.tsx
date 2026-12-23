@@ -7,7 +7,7 @@ import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
-import { can, categoryName, changeOne, listAddress, pageSizes, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
+import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
 import css from "./products.module.css";
 
@@ -72,13 +72,22 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   useEffect(() => {
     // Back, Forward or leaving the page wins over a choice that is still testing the connection.
     const stop = () => { clearTimeout(timer.current); turn.current++; };
-    addEventListener("popstate", stop);
-    return () => { removeEventListener("popstate", stop); stop(); };
+    // Words that were typed but never sent are in no address, so the box is set from the new one.
+    const moved = () => {
+      stop();
+      sent.current = readAddress(new URLSearchParams(location.search)).search;
+      setWords(sent.current);
+    };
+    addEventListener("popstate", moved);
+    return () => { removeEventListener("popstate", moved); stop(); };
   }, []);
   useEffect(() => {
     // The last page may be gone, and the server showed the one before. Never while another list is on its way.
-    if (waiting || (new URLSearchParams(location.search).get("page") ?? "1") === address.page) return;
-    history.replaceState(null, "", listAddress(store, address, { page: address.page }));
+    if (waiting) return;
+    // Through the router: with history.replaceState Next still knew the old address, so Back showed the wrong list
+    // and the next save jumped to the top.
+    if ((new URLSearchParams(location.search).get("page") ?? "1") !== address.page)
+      router.replace(listAddress(store, address, { page: address.page }), { scroll: false });
   }, [list, waiting]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
@@ -149,7 +158,9 @@ export function Products({ lang, store, storeName, open, address, list, pictures
     const list = products.filter(({ id }) => !(id in saving) && !moving.current.has(id));
     if (!list.length) {
       // Saved, but the list is old: without the new list nothing more can be changed here.
-      if (old) say(old === "ended" ? refusalWords("signed_out", lang) : t("هذا التغيير محفوظ. حدّث القائمة قبل تغييره مرة أخرى.", "This change is saved. Load the list again before you change it once more."));
+      // One that is still on its way is not saved yet.
+      if (old === "ended") say(refusalWords("signed_out", lang));
+      else if (old && products.some(({ id }) => !moving.current.has(id))) say(t("هذا التغيير محفوظ. حدّث القائمة قبل تغييره مرة أخرى.", "This change is saved. Load the list again before you change it once more."));
       return;
     }
     for (const { id } of list) moving.current.add(id);
