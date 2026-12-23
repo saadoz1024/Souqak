@@ -235,5 +235,9 @@
   [
     "2027-01-03-owner-team-rights.sql",
     "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
+  ],
+  [
+    "2027-01-08-ended-invitations.sql",
+    "30ddad5f60135ff68a5d90bd2b47aa2d4228f66321ab3385dc624327c5aa61e1"
   ]
 ]

@@ -41,7 +41,9 @@ export type TeamList = {
   roles: { key: Role; permissions: string[] }[];
   may: { invite: boolean; manage: boolean };
 };
-export type Invitation = { id: string; store: { id: string; name: string }; role: Role; permissions: string[]; expiresAt: string };
+export type Invitation = { id: string; store: { id: string; name: string }; role: Role; permissions: string[]; expiresAt: string;
+  /** Ended by time. Somebody in the store can renew it. */
+  expired: boolean };
 
 const may = (member: Member, permission: string) =>
   permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, permission, member.merchantId);
@@ -137,7 +139,7 @@ export async function teamRoute(request: Request, store: string, id?: string, op
 
 const own = "shopper.invitation.own";
 
-/** Only those for the address that this account has confirmed. */
+/** Only those for the address that this account has confirmed. The ended ones come last. */
 export async function listInvitations(who: Person): Promise<Result<{ invitations: Invitation[] }>> {
   if (!shopperPermits(who.accountId, own)) return refuse("denied");
   return ask(who.query, "service_private.own_invitations()", [],
