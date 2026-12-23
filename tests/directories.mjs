@@ -93,7 +93,7 @@ async function seed(db, first, second) {
 }
 
 test("native persistent directories with explicit consent and live authority", async () => {
-  const bin = resolve("node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("db-"));
   assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
   execFileSync(join(bin, "initdb"), ["-D", join(host, "data"), "-U", "fixture",

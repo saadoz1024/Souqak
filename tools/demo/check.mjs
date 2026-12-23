@@ -1,0 +1,362 @@
+// Browser checks for the demo's base (flow.js), one for each fault that was found. walk.mjs checks the route rules.
+//   PW_ROOT=<folder with playwright> node tools/demo/check.mjs <folder that holds demo-app>
+import http from "node:http";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { extname, join, resolve } from "node:path";
+
+const root = resolve(process.argv[2] ?? "public");
+let chromium;
+for (const place of [process.env.PW_ROOT, process.cwd()].filter(Boolean)) {
+  for (const name of ["playwright-core", "playwright", "@playwright/test"]) {
+    try { chromium ??= createRequire(join(resolve(place), "x.js"))(name).chromium; } catch { /* try the next */ }
+  }
+}
+if (!chromium) throw Error("Set PW_ROOT to a folder whose node_modules has playwright");
+const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
+const server = http.createServer((request, response) => {
+  const file = resolve(root, `.${decodeURIComponent(request.url.split("?")[0])}`);
+  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) return response.writeHead(404).end();
+  response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+
+const ready = (page) => page.waitForFunction(() => window.SouqakDemo?.ready, null, { timeout: 8000 });
+/* A page on one frame. `rules` is extra route code for this check only; the built files are not changed. */
+async function open(frame, lang, { width = 390, rules, setup, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 700 : 900 }, ...more });
+  if (setup) await context.addInitScript(setup);
+  const page = await context.newPage();
+  if (rules) {
+    await page.route("**/_flow/flow.js", async (route) => {
+      const body = (await (await route.fetch()).text()).replace("window.SouqakDemo.start();", () => `${rules}\nwindow.SouqakDemo.start();`);
+      await route.fulfill({ body, contentType: "text/javascript" });
+    });
+  }
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`${origin}/demo-app/en.html`);
+  await ready(page);
+  await page.goto(origin + (await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang])));
+  await ready(page);
+  await page.waitForTimeout(300);
+  return { page, errors, context };
+}
+const state = (page) => page.evaluate(() => ({
+  frame: window.SouqakDemo.frame,
+  lang: window.SouqakDemo.lang,
+  guide: document.querySelector("#souqak-demo-guide > button")?.textContent,
+}));
+/* The controls the guide button sits on, with the page as it stands. */
+const covered = (page) => page.evaluate(() => {
+  const own = document.querySelector("#souqak-demo-guide > button");
+  const g = own.getBoundingClientRect();
+  return [...document.querySelectorAll("a[href],button,input,select,textarea,summary")].filter((element) => {
+    if (element === own) return false;
+    const box = element.getBoundingClientRect();
+    const x = (Math.max(box.left, g.left) + Math.min(box.right, g.right)) / 2;
+    const y = (Math.max(box.top, g.top) + Math.min(box.bottom, g.bottom)) / 2;
+    return box.width && box.right > g.left && box.left < g.right && box.bottom > g.top && box.top < g.bottom && document.elementFromPoint(x, y) === own;
+  }).map((element) => window.SouqakDemo.label(element).slice(0, 30));
+});
+const atEnd = async (page) => {
+  await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
+  await page.waitForTimeout(150);
+  return covered(page);
+};
+const expect = (ok, why) => { if (!ok) throw Error(why); };
+
+const checks = {
+  "the guide button leaves the last controls of a page free": async () => {
+    for (const [frame, lang, width] of [["S003", "ar", 390], ["F003", "en", 320], ["S005", "en", 390], ["V039", "ar", 1440], ["V040", "en", 1440]]) {
+      const { page, context } = await open(frame, lang, { width });
+      const found = await atEnd(page);
+      expect(!found.length, `${frame} ${lang} ${width}: covers ${found.join(", ")}`);
+      await context.close();
+    }
+  },
+  "it moves above a control that stays on screen": async () => {
+    for (const [frame, lang] of [["S007", "ar"], ["S007", "en"]]) {
+      const { page, context } = await open(frame, lang);
+      await page.waitForTimeout(400);
+      const found = await covered(page);
+      expect(!found.length, `${frame} ${lang}: covers ${found.join(", ")}`);
+      await context.close();
+    }
+  },
+  "a page that already leaves room gets no second room": async () => {
+    const { page, context } = await open("S003", "ar", { rules: 'SouqakDemo.routes({ enter: { S003: () => { document.querySelector("main").style.paddingBlockEnd = "72px"; } } });' });
+    const extra = await page.evaluate(() => document.body.style.marginBlockEnd);
+    expect(!extra, `body got ${extra} on top of the page's own room`);
+    await context.close();
+  },
+  "built React pages take over before the demo changes them": async () => {
+    const frames = ["V027", "V035", "V041", "V045", "V049", "V055"];
+    const rules = `SouqakDemo.routes({ enter: Object.fromEntries(${JSON.stringify(frames)}.map((frame) => [frame, () => document.querySelectorAll("main *").forEach((part) => { if (part.childElementCount > 1) part.prepend(document.createElement("i")); })])) });`;
+    for (const frame of frames) {
+      for (let round = 0; round < 5; round++) {
+        const { errors, context } = await open(frame, "ar", { width: 1440, rules });
+        expect(!errors.length, `${frame}: ${errors[0]?.slice(0, 90)}`);
+        await context.close();
+      }
+    }
+  },
+  "a gallery link without frame= keeps the frame and the guide": async () => {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open("S015", lang, { width: 1440 });
+      await page.getByRole("link", { name: lang === "ar" ? "مراسلة المصنع" : "Message the factory" }).click();
+      await ready(page);
+      const now = await state(page);
+      expect(now.frame === "S008" && now.lang === lang && now.guide, `opened ${now.frame || "no frame"} ${now.lang}`);
+      await page.goto(`${origin}/demo-app/w046/${lang}-shipped.html`);
+      await ready(page);
+      expect((await state(page)).frame === "W046", `${lang} order tab has no frame`);
+      await context.close();
+    }
+  },
+  "a page that changes its own language takes the demo with it": async () => {
+    const { page, context } = await open("F001", "ar", { width: 1440 });
+    await page.getByRole("button", { name: "English" }).click();
+    await page.waitForTimeout(400);
+    const now = await state(page);
+    expect(now.frame === "F001" && now.lang === "en" && now.guide === "Demo guide", JSON.stringify(now));
+    await page.getByRole("button", { name: "العربية" }).click();
+    await page.waitForTimeout(400);
+    expect((await state(page)).lang === "ar", "did not return to Arabic");
+    await context.close();
+  },
+  "a frame changed without a new page is followed, also with Back": async () => {
+    const { page, context } = await open("V001", "ar", { width: 1440 });
+    await page.locator('a[href*="frame=v002"]').first().click();
+    await page.waitForTimeout(400);
+    expect((await state(page)).frame === "V002", `shows ${(await state(page)).frame} on the second step`);
+    await page.goBack();
+    await page.waitForTimeout(400);
+    expect((await state(page)).frame === "V001", "Back did not return to V001");
+    await context.close();
+  },
+  "the guide is closed after Back, gives focus back, and no rule reaches into it": async () => {
+    const { page, context } = await open("W001", "en", { rules: 'SouqakDemo.routes({ rules: [{ from: "*", on: "button", to: "W002" }] });' });
+    const button = page.locator("#souqak-demo-guide > button");
+    await button.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    expect((await state(page)).frame === "W001", "a rule took over the guide's button");
+    expect(await button.evaluate((element) => document.activeElement === element), "focus did not return");
+    await button.click();
+    await page.locator("#souqak-demo-guide dialog a").first().click();
+    await ready(page);
+    await page.goBack();
+    await ready(page);
+    expect(!(await page.locator("#souqak-demo-guide dialog[open]").count()), "still open after Back");
+    await context.close();
+  },
+};
+
+checks["hidden stays hidden where a page gives it a display of its own"] = async () => {
+  const { page, context } = await open("W045", "en");
+  const shown = await page.evaluate(() => {
+    const note = document.body.appendChild(document.createElement("p"));
+    note.style.display = "block";
+    note.hidden = true;
+    return getComputedStyle(note).display;
+  });
+  expect(shown === "none", `a hidden note is drawn as ${shown}`);
+  await context.close();
+};
+checks["two files that set up one frame both run"] = async () => {
+  const one = (mark) => `SouqakDemo.routes({ open: { W001: [() => { window.opened = (window.opened || "") + "${mark}"; }] }, enter: { W001: () => { window.entered = (window.entered || "") + "${mark}"; } } });`;
+  const { page, context } = await open("W001", "en", { rules: one("a") + one("b") });
+  const ran = await page.evaluate(() => `${window.opened} ${window.entered}`);
+  expect(ran === "ab ab", `ran ${ran}`);
+  await context.close();
+};
+
+checks["on desktop the guide button covers no control"] = async () => {
+  for (const frame of ["V018", "V020", "W022", "W031", "V044", "S007"]) {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { width: 1440 });
+      await page.waitForTimeout(300);
+      const first = await covered(page);
+      const last = await atEnd(page);
+      await page.waitForTimeout(200);
+      expect(!first.length && !last.length, `${frame} ${lang}: covers ${[...first, ...await covered(page)].join(", ")}`);
+      await context.close();
+    }
+  }
+};
+checks["Enter and Space work a control that is not a button or link"] = async () => {
+  for (const key of ["Enter", " "]) {
+    const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }] });' });
+    await page.locator("h1[tabindex], h2[tabindex]").first().focus();
+    await page.keyboard.press(key);
+    await page.waitForFunction(() => window.SouqakDemo?.ready && window.SouqakDemo.frame === "W002", null, { timeout: 4000 })
+      .catch(() => { throw Error(`${key === " " ? "Space" : key} did nothing`); });
+    await context.close();
+  }
+};
+checks["the guide works with the keyboard in both languages"] = async () => {
+  for (const [lang, close, side] of [["ar", "إغلاق", "rtl"], ["en", "Close", "ltr"]]) {
+    const { page, context } = await open("W001", lang, { width: 1440 });
+    const button = page.locator("#souqak-demo-guide > button");
+    const inside = () => page.evaluate(() => !!document.activeElement.closest("#souqak-demo-guide dialog"));
+    await button.focus();
+    await page.keyboard.press("Enter");
+    expect(await inside(), `${lang}: focus did not enter the guide`);
+    expect(await page.locator("#souqak-demo-guide").getAttribute("dir") === side, `${lang}: wrong direction`);
+    expect(await page.getByRole("dialog").getByRole("button", { name: close }).count(), `${lang}: no ${close}`);
+    await page.keyboard.press("Escape");
+    expect(await button.evaluate((element) => document.activeElement === element), `${lang}: focus did not return`);
+    await page.keyboard.press(" ");
+    expect(await page.locator("#souqak-demo-guide dialog[open]").count(), `${lang}: Space did not open it`);
+    await context.close();
+  }
+};
+checks["the demo opens and moves with browser storage blocked"] = async () => {
+  const setup = () => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
+  for (const frame of ["W001", "V001", "V010", "S001", "F001", "I001"]) {
+    const { page, context } = await open(frame, "en", { width: 1440, setup });
+    const now = await state(page);
+    expect(now.frame === frame && now.guide, `${frame} opened as ${now.frame}`);
+    await page.locator("#souqak-demo-guide > button").click();
+    await page.locator("#souqak-demo-guide dialog a[aria-current]").click();
+    await ready(page);
+    await context.close();
+  }
+};
+
+checks["a route that fails on its page leaves the demo working"] = async () => {
+  const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }], enter: { W001: () => document.querySelector("#gone").remove() } });' });
+  expect((await state(page)).guide, "no guide");
+  await page.locator("h1[tabindex], h2[tabindex]").first().click();
+  await page.waitForFunction(() => window.SouqakDemo?.ready && window.SouqakDemo.frame === "W002", null, { timeout: 4000 });
+  await context.close();
+};
+
+let failed = 0;
+checks["Start again clears the demo's data and leaves the real app's alone"] = async () => {
+  const { page, context } = await open("W001", "en");
+  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); });
+  await page.locator("#souqak-demo-guide > button").click();
+  await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
+  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), JSON.parse(sessionStorage.getItem("souqak-demo") || "{}").seen?.length ?? 0]);
+  if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
+  await context.close();
+};
+/* A place on the screen outside a window and not on a control, or nothing when the window fills the screen. */
+const beside = (page, box) => page.evaluate((selector) => {
+  const box = document.querySelector(selector);
+  const edge = box.getBoundingClientRect();
+  const full = box.matches("dialog") && edge.width >= innerWidth;
+  for (let y = innerHeight - 12; y > 0; y -= 24) for (let x = 12; x < innerWidth; x += 24) {
+    const hit = document.elementFromPoint(x, y);
+    const outside = full ? hit === box : x < edge.left || x > edge.right || y < edge.top || y > edge.bottom;
+    if (hit && outside && !hit.closest("a,button,input,select,label,#souqak-demo-guide")) return [x, y];
+  }
+  return null;
+}, box);
+/* Frame, its window, a control behind it, and the frame that this control opens. */
+const WINDOWS = [
+  ...["W002 #account-panel", "W003 #browse-panel", "W004 #confirm", "W005 #search-panel", "W006 #search-panel", "W007 #search-panel",
+    "W008 #cart-panel", "W009 #notice-panel", "W010 #language-panel"].map((item) => [...item.split(" "), ".categories .view-all", "W003"]),
+  ["W027", "#viewer", ".add-basket", "W028"],
+  ["W030", "#share-box", ".add-basket", "W028"],
+  ["V054", ".drawer", "side menu", "V011"],
+];
+/* These two fill the screen, so nothing is beside them. */
+const FULL = ["W027 1440", "W027 390", "V054 390"];
+for (const [lang, width] of [["ar", 1440], ["en", 390]]) for (const how of ["Escape", "a click beside it"]) {
+  checks[`the page behind a window works after ${how} (${lang} ${width})`] = async () => {
+    const wrong = [];
+    const one = async ([frame, box, control, to]) => {
+      if (how !== "Escape" && FULL.includes(`${frame} ${width}`)) return;
+      const { page, context, errors } = await open(frame, lang, { width });
+      try {
+        const shown = page.locator(box).first();
+        expect(await shown.isVisible(), "its window is not open");
+        if (how === "Escape") await page.keyboard.press("Escape");
+        else {
+          const spot = await beside(page, box);
+          expect(spot, "no room beside its window");
+          await page.mouse.click(...spot);
+        }
+        await shown.waitFor({ state: "hidden", timeout: 4000 });
+        await page.waitForTimeout(300);
+        await ready(page);
+        if (control === "side menu") {
+          if (width < 700) await page.locator("#demo-menu").click({ timeout: 3000 });
+          await page.locator(":is(aside,nav) :is(a,button,li)").filter({ hasText: lang === "ar" ? /^\s*الطلبات/ : /^\s*Orders/ }).filter({ visible: true }).first().click({ timeout: 3000 });
+        } else await page.locator(control).filter({ visible: true }).first().click({ timeout: 3000 });
+        await page.waitForFunction((goal) => window.SouqakDemo?.ready && window.SouqakDemo.frame === goal, to, { timeout: 5000 });
+        expect(!errors.length, errors[0]);
+      } catch (error) {
+        wrong.push(`${frame} (now ${(await state(page).catch(() => ({}))).frame}): ${error.message.split("\n")[0]}`);
+      } finally {
+        await context.close();
+      }
+    };
+    const left = [...WINDOWS];
+    await Promise.all([1, 2, 3].map(async () => { while (left.length) await one(left.shift()); }));
+    expect(!wrong.length, wrong.join("; "));
+  };
+}
+/* The same two on the way that a person takes: put in the basket, and publish. Both windows lie over a page that is left with them. */
+const press = (page, on, text) => page.locator(on).filter({ hasText: text }).filter({ visible: true }).first().click({ timeout: 4000 });
+const at = (page, frame, lang) => page.waitForFunction(([goal, own]) => window.SouqakDemo?.ready && window.SouqakDemo.frame === goal && window.SouqakDemo.lang === own && document.documentElement.lang.startsWith(own), [frame, lang], { timeout: 6000 });
+for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
+  checks[`the basket box closed by the page returns to the product (${lang} ${width})`] = async () => {
+    for (const how of ["Escape", "beside"]) {
+      const { page, context, errors } = await open("W022", lang, { width });
+      await press(page, ".add-basket", /./);
+      await at(page, "W028", lang);
+      await page.waitForTimeout(300);
+      if (how === "Escape") await page.keyboard.press("Escape");
+      else await page.mouse.click(...(await beside(page, "#added")));
+      await at(page, "W022", lang).catch(() => { throw Error(`${how}: did not return to the product`); });
+      await press(page, ".add-basket", /./);
+      await at(page, "W028", lang);
+      expect(!errors.length, errors[0]);
+      await context.close();
+    }
+  };
+  checks[`the published box closed by the page opens the product list (${lang} ${width})`] = async () => {
+    for (const how of ["Escape", "beside"]) {
+      const { page, context, errors } = await open("V057", lang, { width });
+      await page.evaluate(() => window.SouqakDemo.go("V059"));
+      await at(page, "V059", lang);
+      await press(page, "main button", lang === "ar" ? "نشر المنتج" : "Publish product");
+      await at(page, "V060", lang);
+      await page.waitForTimeout(300);
+      if (how === "beside") {
+        /* The design does not close this box with a click beside it. It must stay open and usable. */
+        await page.mouse.click(...(await beside(page, "#success")));
+        await page.waitForTimeout(300);
+        expect(await page.locator("#success").isVisible() && (await state(page)).frame === "V060", "a click beside it left a half-closed box");
+        await page.locator("#close").click({ timeout: 3000 });
+      } else await page.keyboard.press("Escape");
+      await at(page, "V056", lang).catch(() => { throw Error(`${how}: did not open the product list`); });
+      if (width < 700) await page.locator("#demo-menu").click({ timeout: 3000 });
+      await press(page, ":is(aside,nav) :is(a,button,li)", lang === "ar" ? /^\s*الطلبات/ : /^\s*Orders/);
+      await at(page, "V011", lang);
+      expect(!errors.length, errors[0]);
+      await context.close();
+    }
+  };
+}
+// --part=1/3 runs every third check, so that parts can run side by side.
+const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+for (const [name, check] of mine) {
+  try {
+    await check();
+    console.log(`PASS ${name}`);
+  } catch (error) {
+    failed++;
+    console.log(`FAIL ${name} | ${error.message.split("\n")[0]}`);
+  }
+}
+await browser.close();
+server.close();
+console.log(`${mine.length - failed} passed, ${failed} failed`);
+process.exitCode = failed ? 1 : 0;

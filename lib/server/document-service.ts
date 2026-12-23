@@ -1,19 +1,19 @@
 import { permits, type Membership } from "../membership.ts";
+import { inAccountScope, type AccountSource } from "./account-scope.ts";
 import type { createActorResolver } from "./actor.ts";
 import { createDocumentReader, type Transaction } from "./document-repository.ts";
 import type { Parent } from "./documents.ts";
 
 type Authority = Pick<ReturnType<typeof createActorResolver>, "resolveSelection">;
-type Lease = {
-  query(sql: string, args: (string | number | null | string[])[]): Promise<{
-    rows: Record<string, unknown>[]; rowCount: number | null;
-  }>;
-  release(discard: boolean): void | Promise<void>;
-};
+type Query = (sql: string, args: (string | number | null | string[])[]) => Promise<{
+  rows: Record<string, unknown>[]; rowCount: number | null;
+}>;
 
 const denied = Symbol("denied");
-const scope = `
-  SELECT current_user = session_user AND session_user::text = $1
+// On a login of the person the login's name is the account. On the app's one login the database
+// must name the person itself.
+const scope = (person: "session_user::text" | "souqak.shopper_id()") => `
+  SELECT current_user = session_user AND ${person} = $1
     AND NOT rolsuper AND NOT rolbypassrls
     AND current_setting('transaction_read_only') = 'on'
     AND row_security_active('document_private.metadata')
@@ -24,7 +24,7 @@ const scope = `
   FROM pg_catalog.pg_roles WHERE rolname=current_user`;
 
 /** Inject the same live versioned team source as J2 and an exclusive idle
- * non-owner lease authenticated as the account UUID. Destroy discarded leases.
+ * non-owner lease authenticated as the account UUID, or the app's database. Destroy discarded leases.
  * readTeam must perform a new trusted TEAM repository read for the selected
  * merchant on every call. Never accept request authority or a cached substitute.
  * Use separate connections for TEAM, document reads and processing.
@@ -36,8 +36,8 @@ const scope = `
  * J1/J2 synchronously. Independent authorities have no atomic response boundary.
  */
 export function createDocumentService(actor: Authority, memberships: () => readonly Membership[],
-  connect: (accountId: string) => Promise<Lease>,
-  readTeam: (merchantId: string) => Promise<{ memberships: readonly Membership[] }>) {
+  connect: AccountSource<Query>,
+  readTeam: (merchantId: string, accountId: string) => Promise<{ memberships: readonly Membership[] }>) {
   if (typeof readTeam !== "function") throw new Error("Durable team reader required");
   async function find(session: string, generation: unknown, input: Parent, id: string | null) {
     try {
@@ -61,47 +61,32 @@ export function createDocumentService(actor: Authority, memberships: () => reado
         return member && "membershipVersion" in member && member.membershipVersion === membershipVersion
           && permits(principal, rows, document, merchantId) && permits(principal, rows, container, merchantId);
       }
-      if (!current() || !authorized((await readTeam(merchantId)).memberships) || !current()) return [];
+      if (!current() || !authorized((await readTeam(merchantId, accountId)).memberships) || !current()) return [];
 
-      const transaction: Transaction = async work => {
-        const db = await connect(accountId);
-        let discard = true;
-        let committing = false;
-        async function verify(ids: string[]) {
-          if (!current()) throw denied;
-          const result = await db.query(scope, [accountId, merchantId, document, container, ids]);
-          if (result.rows.length !== 1 || result.rows[0]?.ok !== true || !current()) throw denied;
-        }
-        try {
-          await db.query("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY", []);
-          try {
-            await db.query("SELECT set_config('souqak.merchant_id',$1,true)", [merchantId]);
-            await verify([]);
-            const result = await work(async (sql, args) => {
-              const response = await db.query(sql, args);
-              const rows = response.rows.map(({ id, mediaType, bytes }) => {
-                if (typeof id !== "string" || typeof mediaType !== "string" || typeof bytes !== "number")
-                  throw new Error("Invalid reference");
-                return { id, mediaType, bytes };
-              });
-              // A fresh snapshot catches withdrawal, expiry, link and grant loss.
-              await verify(rows.map(row => row.id));
-              return { rows, rowCount: response.rowCount };
-            });
+      const check = scope(typeof connect === "function" ? "session_user::text" : "souqak.shopper_id()");
+      const transaction: Transaction = work => inAccountScope(connect,
+        { accountId, merchantId, readOnly: true, end: "COMMIT" },
+        async query => {
+          async function verify(ids: string[]) {
             if (!current()) throw denied;
-            committing = true;
-            await db.query("COMMIT", []);
-            discard = false;
-            return result;
-          } catch (error) {
-            await db.query("ROLLBACK", []);
-            discard = committing;
-            throw error;
+            const result = await query(check, [accountId, merchantId, document, container, ids]);
+            if (result.rows.length !== 1 || result.rows[0]?.ok !== true || !current()) throw denied;
           }
-        } finally {
-          await db.release(discard);
-        }
-      };
+          await verify([]);
+          const result = await work(async (sql, args) => {
+            const response = await query(sql, args);
+            const rows = response.rows.map(({ id, mediaType, bytes }) => {
+              if (typeof id !== "string" || typeof mediaType !== "string" || typeof bytes !== "number")
+                throw new Error("Invalid reference");
+              return { id, mediaType, bytes };
+            });
+            // A fresh snapshot catches withdrawal, expiry, link and grant loss.
+            await verify(rows.map(row => row.id));
+            return { rows, rowCount: response.rowCount };
+          });
+          if (!current()) throw denied;
+          return result;
+        });
 
       const reader = createDocumentReader(transaction, merchantId);
       async function load() {
@@ -114,7 +99,7 @@ export function createDocumentService(actor: Authority, memberships: () => reado
       const checked = await load();
       if (checked.length !== rows.length || checked.some((row, i) =>
         row.id !== rows[i]?.id || row.bytes !== rows[i]?.bytes || row.mediaType !== rows[i]?.mediaType)) return [];
-      const fresh = await readTeam(merchantId);
+      const fresh = await readTeam(merchantId, accountId);
       return authorized(fresh.memberships) && current() ? checked : [];
     } catch (error) {
       if (error === denied) return [];
