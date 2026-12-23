@@ -1,13 +1,16 @@
 // Options, combinations and their stock on embedded PostgreSQL. Run with: node --test tests/product-options.mjs
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { catalogEntries, publicCatalogSql } from "../lib/database-contract.ts";
 import { changeProduct } from "../lib/server/products.ts";
 import { errors, form, people, shops, value } from "./fixtures/product-options.mjs";
 
 // What the app may call. Everything else of this piece is closed to every app role.
-const open = ["change_term(text,bigint,text,jsonb)", "read_term(text)", "list_terms(jsonb)",
+const open = ["save_product_details(text,bigint,jsonb)", "change_term(text,bigint,text,jsonb)", "read_term(text)", "list_terms(jsonb)",
   "save_product_options(text,bigint,jsonb)", "set_option_stock(text,jsonb)", "read_product_options(text)"];
+// What a visitor without an account may call, too.
+const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)"];
 
 test("product options, combinations and stock", async t => {
   const shop = await shops(t);
@@ -21,6 +24,11 @@ test("product options, combinations and stock", async t => {
     ({ valueIds, sku: null, priceMinor, originalPriceMinor: priceMinor, pictureId: null, ...more });
   const both = combinations => ({ options: [size.id, colour.id], combinations });
   const sizes = (...combinations) => ({ options: [size.id], combinations });
+  async function details(id, revision, fields, person = "owner") {
+    const answer = await ask(person, "save_product_details($1,$2::bigint,$3::jsonb)", [id, revision, JSON.stringify(fields)]);
+    assert.equal(answer.outcome, "ok", JSON.stringify(answer));
+    return answer.product;
+  }
   const read = (person, id, store) => ask(person, "read_product_options($1)", [id], store);
   const setStock = (person, id, lines, store) => ask(person, "set_option_stock($1,$2::jsonb)", [id, JSON.stringify(lines)], store);
   async function saved(id, revision, fields, person = "owner") {
@@ -45,7 +53,9 @@ test("product options, combinations and stock", async t => {
     const id = await product();
     const before = [await facts(id), await catalog(id)];
     assert.deepEqual(await read("reader", id), { outcome: "ok", history: [], product: {
-      productId: id, stockPerOption: true, options: [], combinations: [], revision: "0" } });
+      productId: id, stockPerOption: true, options: [], combinations: [], categoryId: null, brandId: null, sku: null,
+      tagIds: [], weightGrams: null, lengthMm: null, widthMm: null, heightMm: null, specifications: [], warnings: null,
+      revision: "0" } });
     // No stock number: it cannot be reserved today, so it is sold out here too.
     assert.deepEqual(await saleLine(id), { state: "sold_out", merchant_id: "shop-a", slug: id, price_halalas: 5000,
       original_halalas: 5000, currency: "SAR", sku: null, picture_id: null, label_ar: null, label_en: null, available: null });
@@ -327,23 +337,90 @@ test("product options, combinations and stock", async t => {
     assert.equal(Number((await row("SELECT on_hand FROM souqak.product_stock WHERE product_id=$1", [id])).on_hand), 7);
   });
 
-  await t.test("while Souqak approves, new words or prices of options wait again, stock does not", async () => {
+  await t.test("while Souqak approves, new words wait again, numbers do not", async () => {
     const id = await product();
     const made = await saved(id, "0", sizes(line([s], 5000, { onHand: 3 })));
     const cut = await term("attribute", ["التفصيل", "Tailoring"], { values: [value("ض", "Slim")] });
+    const brand = await term("brand", ["نسيج", "Weave"]);
     const worn = await product();
     await saved(worn, "0", { options: [cut.id], combinations: [line([cut.values[0].id])] });
+    const branded = await product();
+    await details(branded, "0", { brandId: brand.id });
+    const added = await product();
+    const first = await saved(added, "0", sizes(line([s])));
     await db.exec("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (true,'test')");
     const state = async which => { const p = await facts(which); return [p.published, p.waiting]; };
-    const counted = await saved(id, made.revision, sizes(line([s], 5000,
-      { onHand: 9, stockRevision: made.combinations[0].stockRevision })));
+    const counted = await saved(id, made.revision, sizes(line([s], 5500, { sku: "NEW-SKU", onHand: 9,
+      stockRevision: made.combinations[0].stockRevision })));
+    assert.equal(counted.combinations[0].priceMinor, 5500);
+    await details(id, counted.revision, { sku: "BASE", weightGrams: 400, lengthMm: 10 });
     assert.deepEqual(await state(id), [true, false]);
-    await saved(id, counted.revision, sizes(line([s], 5500)));
-    assert.deepEqual(await state(id), [false, true]);
+    await saved(added, first.revision, sizes(line([s]), line([m])));
+    assert.deepEqual(await state(added), [false, true]);
     const renamed = form("attribute", ["التفصيل", "Tailoring"], { values: [{ ...value("ض", "Narrow"), id: cut.values[0].id }] });
     assert.equal((await change("owner", cut.id, cut.revision, "edit", renamed)).outcome, "ok");
     assert.deepEqual(await state(worn), [false, true]);
+    assert.equal((await change("owner", brand.id, brand.revision, "edit", form("brand", ["غزل", "Spin"]))).outcome, "ok");
+    assert.deepEqual(await state(branded), [false, true]);
     await db.exec("INSERT INTO souqak.listing_review_switch (is_on, actor) VALUES (false,'test')");
+  });
+
+  await t.test("a picture is one of the product's own, or of the term's own store", async () => {
+    const file = async (store, parent) => {
+      const id = "f-" + randomUUID();
+      await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes,
+        sha256, storage_key, uploaded_by, upload_key) VALUES ($1,$2,'product-picture',$3,1,'a.png','image/png',1,
+        repeat('a',64),gen_random_uuid(),'owner',gen_random_uuid())`, [id, store, parent]);
+      return id;
+    };
+    const id = await product();
+    const own = await file("shop-a", id);
+    const elsewhere = await file("shop-a", await product());
+    const foreign = await file("shop-b", id);
+    for (const pictureId of [elsewhere, foreign]) {
+      assert.deepEqual(errors(await options("owner", id, "0", sizes(line([s], 5000, { pictureId })))),
+        { "combinations.0.pictureId": "missing" });
+    }
+    assert.equal((await saved(id, "0", sizes(line([s], 5000, { pictureId: own })))).combinations[0].pictureId, own);
+    for (const field of ["pictureId", "bannerId"]) {
+      assert.deepEqual(errors(await change("owner", newId(), null, "create", form("brand", "Loom " + field, { [field]: foreign }))),
+        { [field]: "missing" });
+    }
+    assert.equal((await term("brand", "Loom", { pictureId: own, bannerId: elsewhere })).pictureId, own);
+  });
+
+  await t.test("details of a product without options, and what guests read", async () => {
+    const category = await term("category", ["رجال", "Men"]);
+    const tag = await term("tag", ["صيفي", "Summer"]);
+    const id = await product();
+    const saved1 = await details(id, "0", { categoryId: category.id, tagIds: [tag.id], sku: "ONE-1", weightGrams: 400,
+      lengthMm: 100, widthMm: 50, heightMm: 20, warnings: [], specifications: [
+        { attributeId: size.id, valueId: m },
+        { labelAr: "قطن", labelEn: "Cotton", yes: true, groupAr: "الخامة", groupEn: "Material" }] });
+    assert.deepEqual([saved1.revision, saved1.sku, saved1.weightGrams, saved1.tagIds, saved1.warnings,
+      saved1.specifications.map(x => x.textEn ?? x.yes)], ["1", "ONE-1", 400, [tag.id], [], ["M", true]]);
+    assert.equal((await facts(id)).category, category.slug);
+    // Only what is sent changes, and the same words again change nothing.
+    assert.equal((await details(id, "1", { sku: "ONE-1" })).revision, "1");
+    assert.deepEqual(errors(await ask("owner", "save_product_details($1,$2::bigint,$3::jsonb)",
+      [await product(), "0", JSON.stringify({ sku: "one-1" })])), { sku: "taken" });
+    const guest = async which => (await as(null, "SELECT souqak.public_product($1) AS answer", [which], "")).rows[0].answer;
+    const seen = await guest(id);
+    assert.deepEqual([seen.soldOut, seen.brand, seen.categories.map(c => c.nameEn), seen.tags.map(x => x.nameEn),
+      seen.warnings], [true, null, ["Men"], ["Summer"], []]);
+    assert.ok(!JSON.stringify(seen).includes("onHand"));
+    assert.equal(await guest(await product("draft")), null);
+    assert.equal(await guest("p-trade"), null);
+    const found = (await as(null, "SELECT souqak.public_filter_facts() AS answer", [], "")).rows[0].answer;
+    assert.deepEqual(found.products.find(x => x.slug === id).choices, [{ soldOut: true, pairs: ["size:m"] }]);
+    assert.ok(!found.products.some(x => x.slug === "p-trade"));
+    const tree = (await as(null, "SELECT souqak.public_categories($1) AS answer", ["shop-a"], "")).rows[0].answer;
+    assert.ok(tree.some(c => c.id === category.id));
+    // Used terms and values stay, and taking a category back writes the neutral word.
+    assert.equal((await change("owner", category.id, category.revision, "delete", null)).outcome, "in_use");
+    await details(id, "1", { categoryId: null, warnings: null });
+    assert.equal((await facts(id)).category, "uncategorized");
+    assert.equal((await read("owner", id)).product.warnings, null);
   });
 
   await t.test("a deleted draft takes its options along", async () => {
@@ -359,9 +436,10 @@ test("product options, combinations and stock", async t => {
     const { rows } = await db.query(`SELECT name, role FROM unnest($1::text[]) AS name,
       unnest(ARRAY['public','sq_guest','sq_shopper','sq_accounts','sq_publish','sq_member']) AS role
       WHERE has_function_privilege(role, name, 'EXECUTE') ORDER BY name, role`, [shop.made]);
-    assert.deepEqual(rows.map(found => `${found.role} ${found.name}`), open.map(name => "sq_member souqak." + name).sort(
-      (a, b) => a < b ? -1 : 1));
-    const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_options",
+    assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(), [
+      ...open.map(name => "sq_member souqak." + name),
+      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name])].sort());
+    const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_specifications", "product_warnings", "product_options",
       "product_combinations", "combination_values", "catalog_history", "option_settings"];
     const reach = await db.query(`SELECT t, role FROM unnest($1::text[]) AS t,
       unnest(ARRAY['public','app_login','sq_guest','sq_shopper','sq_accounts','sq_publish','sq_member']) AS role
