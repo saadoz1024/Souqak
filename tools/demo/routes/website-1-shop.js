@@ -127,13 +127,24 @@
     Object.assign(box.style, { display: "grid", placeItems: "center", padding: "16px", boxSizing: "border-box", color: "#43414f", fontSize: "16px", lineHeight: "24px", textAlign: "center" });
   };
   /* The product of this page. Each history entry remembers its own, so that Back shows what was there. */
+  let shown;
   const remembered = (key, fallback) => {
     const value = history.state?.[key] ?? demo.read()[key] ?? fallback;
     history.replaceState({ ...history.state, [key]: value }, "");
     demo.save({ [key]: value });
+    if (key === "product") shown = value;
     return value;
   };
-  const current = () => make(demo.read().product);
+  /* The product that the page shows is the one that goes into the basket, whatever was opened after it. */
+  const current = () => make(shown ?? demo.read().product);
+  /* Back and Forward may stay on this page, or bring it back from the browser's memory as it was. */
+  const sameProduct = () => {
+    if (!shown) return;
+    const wanted = history.state?.product ?? shown;
+    demo.save({ product: wanted });
+    if (wanted !== shown) location.reload();
+  };
+  addEventListener("popstate", sameProduct);
   const openProduct = (card) => {
     const product = identify(card);
     demo.save({ product });
@@ -550,7 +561,7 @@
     paint();
   };
   addEventListener("load", () => { header(); fillPage(); }, { once: true });
-  addEventListener("pageshow", (event) => { if (event.persisted) paint(); });
+  addEventListener("pageshow", (event) => { if (event.persisted) { sameProduct(); paint(); } });
 
   /* ---------- Product pages ---------- */
   const lines = (parent, ...texts) => { parent.replaceChildren(); for (const text of texts) node("p", text, parent); };
@@ -1327,6 +1338,14 @@
       W030: ["#share-close", "W022"],
     },
     enter: {
+      /* The design has this button in English on the Arabic page too. */
+      W008: () => {
+        if (lang !== "ar") return;
+        const button = $("#cart-panel .keep");
+        button.textContent = "تابع الاستكشاف";
+        button.removeAttribute("lang");
+        button.removeAttribute("dir");
+      },
       W003: () => hide("#browse-note"),
       W005: () => searchBox("W005"),
       W006: () => searchBox("W006"),
@@ -1342,8 +1361,8 @@
           if (row) row.href = demo.address(back, lang);
         }
       },
-      /* This screen says that the product was added, so it is. */
-      W029: () => keep(current().id),
+      /* This screen says that the product was added, so it is, unless the heart was already pressed again. */
+      W029: () => keep(current().id, $("#save").getAttribute("aria-pressed") !== "false"),
       W032: () => {
         const query = demo.read().query;
         if (query) setText("main.empty h1", t(`لا توجد نتائج لـ "${query}"`, `No results for "${query}"`));
