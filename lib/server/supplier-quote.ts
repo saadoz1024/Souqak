@@ -23,11 +23,13 @@ type CurrentQuote = Readonly<{
 }>;
 
 type Edit = { quantity?: number; unitPriceHalalas?: number };
-type PricedLine = { id: string; quantity: number; unitPriceHalalas: number };
+type QuoteLine = { id: string; quantity: number; unitPriceHalalas?: number | null };
+type PricedLine = QuoteLine & { unitPriceHalalas: number };
 type CalculatedLine = PricedLine & { lineTotalHalalas: number };
-type Result =
-  | { status: "denied" | "invalid" | "missing-price" | "overflow" }
+type Calculation =
+  | { status: "missing-price" | "overflow" }
   | { status: "calculated"; lines: CalculatedLine[]; totalHalalas: number };
+type Result = Calculation | { status: "denied" | "invalid" };
 
 function isId(value: unknown): value is string {
   return typeof value === "string" && /^\S+$/.test(value);
@@ -115,6 +117,23 @@ function readEdits(input: unknown): Map<string, Edit> | null {
   return edits;
 }
 
+/** The one calculation of quote lines. A missing price is reported, never counted as zero. */
+export function calculateQuoteLines(source: readonly QuoteLine[]): Calculation {
+  const priced = source.filter((line): line is PricedLine => line.unitPriceHalalas != null);
+  // An incomplete quote must report its missing price regardless of line order.
+  if (priced.length !== source.length) return { status: "missing-price" };
+
+  const lines: CalculatedLine[] = [];
+  let totalHalalas = 0;
+  for (const { id, quantity, unitPriceHalalas } of priced) {
+    const lineTotalHalalas = quantity * unitPriceHalalas;
+    totalHalalas += lineTotalHalalas;
+    if (!Number.isSafeInteger(lineTotalHalalas) || !Number.isSafeInteger(totalHalalas)) return { status: "overflow" };
+    lines.push({ id, quantity, unitPriceHalalas, lineTotalHalalas });
+  }
+  return { status: "calculated", lines, totalHalalas };
+}
+
 /** Server composition only. Read a fresh, coherent snapshot of the session's intended
  * quote, current supplier grant and synthetic source lines on every call. The reader
  * takes no request values. Keep it synchronous so evaluation uses that snapshot. */
@@ -133,28 +152,19 @@ export function createSupplierQuoteCalculator(readCurrent: () => CurrentQuote | 
           || (edit.unitPriceHalalas !== undefined && line.unitPriceEditable !== true)) return { status: "denied" };
       }
 
-      const pricedLines: PricedLine[] = [];
+      const lines: QuoteLine[] = [];
       for (const [id, line] of source) {
         if (!isQuantity(line.quantity)
           || (line.unitPriceHalalas != null && !isHalalas(line.unitPriceHalalas))) return { status: "invalid" };
 
         const edit = edits.get(id);
-        const quantity = edit?.quantity ?? line.quantity;
-        const unitPriceHalalas = edit?.unitPriceHalalas ?? line.unitPriceHalalas;
-        if (unitPriceHalalas != null) pricedLines.push({ id, quantity, unitPriceHalalas });
+        lines.push({
+          id,
+          quantity: edit?.quantity ?? line.quantity,
+          unitPriceHalalas: edit?.unitPriceHalalas ?? line.unitPriceHalalas,
+        });
       }
-      // An incomplete quote must report its missing price regardless of line order.
-      if (pricedLines.length !== source.size) return { status: "missing-price" };
-
-      const lines: CalculatedLine[] = [];
-      let totalHalalas = 0;
-      for (const { id, quantity, unitPriceHalalas } of pricedLines) {
-        const lineTotalHalalas = quantity * unitPriceHalalas;
-        totalHalalas += lineTotalHalalas;
-        if (!Number.isSafeInteger(lineTotalHalalas) || !Number.isSafeInteger(totalHalalas)) return { status: "overflow" };
-        lines.push({ id, quantity, unitPriceHalalas, lineTotalHalalas });
-      }
-      return { status: "calculated", lines, totalHalalas };
+      return calculateQuoteLines(lines);
     } catch {
       return { status: "denied" };
     }
