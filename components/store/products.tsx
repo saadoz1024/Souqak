@@ -118,6 +118,8 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
       ? t(`${countProducts(rest, lang)} في المتجر أو في الأرشيف. أخفِ المنتج أولًا ثم احذفه.`, `${countProducts(rest, lang)} in the store or archived. Hide a product first, then delete it.`)
       : change === "publish" ? t(`لا يحتاج إلى نشر: ${countProducts(rest, lang)}`, `Nothing to publish: ${countProducts(rest, lang)}`)
         : t(`مخفي من قبل: ${countProducts(rest, lang)}`, `Already hidden: ${countProducts(rest, lang)}`)];
+    // Already as asked: without its tick the next button cannot catch it by surprise.
+    if (change !== "delete") tick(picked.filter(product => !fit.includes(product)).map(({ id }) => id), false);
     if (!fit.length) return setMessage(why);
     if (change !== "delete") return void save(change, fit, why);
     setMessage(why);

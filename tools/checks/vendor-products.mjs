@@ -15,7 +15,7 @@ const texts = () => [...document.querySelectorAll("h1,h1+p,nav[aria-labelledby] 
   return { words: (e.placeholder || (e.tagName === "SELECT" ? "<select>" : e.textContent)).trim(), x: Math.round(b.x), y: Math.round(b.y + scrollY), w: Math.round(b.width), size: s.fontSize, weight: s.fontWeight, color: s.color };
 }).filter(({ words, w }) => words && w > 1);
 
-export default async function check({ origin, people }) {
+export default async function check({ origin, people, as }) {
   if (out) mkdirSync(out, { recursive: true });
   const [gallery, browser] = [await serve(), await launch()];
   const failures = [];
@@ -48,7 +48,7 @@ export default async function check({ origin, people }) {
   }
   const shot = (page, name) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   async function step(name, work) {
-    try { await work(); console.log("ok   " + name); } catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 6).join("\n     ")); }
+    try { await work(); console.log("ok   " + name); } catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 6).join("\n     ") + "\n     " + error.stack.match(/vendor-products\.mjs:\d+/g)?.[0]); }
   }
   async function healthy(page, errors, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
@@ -92,6 +92,8 @@ export default async function check({ origin, people }) {
 
   // Working with it. These change products, so they run one after the other.
   for (const [lang, width] of [["ar", 390], ["en", 1440]]) await step(`work ${lang} ${width}`, async () => {
+    // The run before deleted one. Without a new one there is no second page.
+    if (lang === "en") await as(null, `INSERT INTO souqak.products VALUES ('spare','test-one','spare',false,'منتج إضافي','Spare product','وصف','Text','home','brand',1000,1000,4,'store',1)`);
     const { context, page, errors } = await open("vendor", lang, width, list);
     const ar = lang === "ar", main = page.locator("main"), rows = main.locator("tbody tr"), message = main.locator('div[role="status"]');
     const button = (a, e) => main.getByRole("button", { name: ar ? a : e, exact: true });
@@ -145,24 +147,27 @@ export default async function check({ origin, people }) {
     await message.getByText(ar ? "لا يحتاج إلى نشر: منتج واحد" : "Nothing to publish: 1 product").waitFor();
     await settled();
     assert.equal(await toggle.isChecked(), true);
+    assert.equal(await main.locator("tbody input:not([role]):checked").count(), 0, "no tick is left for the next button");
 
     // Somebody else changes it meanwhile: nothing is overwritten and the page says so.
+    // Each language takes a product that no other step has changed.
+    const shared = ar ? 5 : 3;
     const other = await context.newPage();
     await other.goto(origin + list, { waitUntil: "networkidle" });
-    await other.getByRole("switch").nth(3).click();
+    await other.locator("main tbody tr").filter({ has: other.getByText(ar ? `منتج تجريبي ${shared}` : `Test product ${shared}`, { exact: true }) }).getByRole("switch").click();
     await other.locator('main div[role="status"] li').first().waitFor();
-    await rows.nth(3).getByRole("switch").click();
+    await product(shared).getByRole("switch").click();
     await message.getByText(ar ? /غيّره شخص آخر قبلك/ : /Somebody else changed it first/).waitFor();
     await settled();
-    assert.equal(await rows.nth(3).getByRole("switch").isChecked(), false);
+    assert.equal(await product(shared).getByRole("switch").isChecked(), false);
     await other.close();
 
     // No connection: the switch goes back and nothing is claimed.
     await page.route("**/api/vendor/products/**", route => route.abort());
-    await product(8).getByRole("switch").click();
+    await product(10).getByRole("switch").click();
     await message.getByText(ar ? /انقطع الاتصال/ : /The connection broke/).waitFor();
     await settled();
-    assert.equal(await product(8).getByRole("switch").isChecked(), true);
+    assert.equal(await product(10).getByRole("switch").isChecked(), true);
     await page.unroute("**/api/vendor/products/**");
     errors.splice(0); // the browser logs the broken request itself
 

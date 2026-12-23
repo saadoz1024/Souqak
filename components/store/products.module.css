@@ -22,7 +22,7 @@
 .soft { opacity: .45; }
 .round { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: 50%; color: var(--purple); background: var(--tint); }
 .figureText { position: relative; z-index: 1; display: grid; gap: 2px; min-inline-size: 0; }
-.figureText > span { color: #1f242e; font-size: 12px; }
+.figureText > span { color: var(--grey); font-size: 12px; line-height: 16px; }
 .figureText b { font-size: 20px; font-weight: 600; line-height: 32px; }
 .green .round { color: #2fb463; background: #f3fef6; }
 .yellow .round { color: #e2ac06; background: #fefce8; }

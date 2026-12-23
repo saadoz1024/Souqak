@@ -3,7 +3,7 @@
 //   node tools/app-local.mjs [port] [--dev] [check.mjs]
 //
 // Without --dev it needs a finished `npm run build`. The database lives in memory and ends with the
-// process. A check file runs in this process as `default({ origin, people })`, because the passwords
+// process. A check file runs in this process as `default({ origin, people, as })`, because the passwords
 // of the test people exist only here. It ends the app when it is done.
 import { copyFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -49,7 +49,7 @@ async function stop() {
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people });
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;
