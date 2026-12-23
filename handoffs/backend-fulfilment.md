@@ -1,7 +1,7 @@
 # Backend piece 11: accept, decline, ship and track an order
 
 - Status: complete, pushed and reported to the Backend Vice Head.
-- Branch: `backend/fulfilment`, with `backend/base` cd75d3dd merged. Reports go to the Backend Vice Head.
+- Branch: `backend/fulfilment`, with `backend/base` 803967f7 merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 
 ## Goal
@@ -60,14 +60,15 @@ declined or shipped: none exists, because nothing is released yet.
   dashboards should read the lists here (17, 21).
 - Members who already exist do not get the new permission names; only new owners do.
 
-## Checked, embedded PostgreSQL, with base cd75d3dd
+## Checked, embedded PostgreSQL, with base 803967f7
 | Check | Result |
 |---|---|
-| `fulfilment` | 11 of 11 |
-| `quotes`, `orders`, `product-options-orders`, `notices` | 59 of 59 |
-| `permissions`, `reports`, `coupons`, `reviews`, `shared-basket`, `checkout-review` | 76 of 76 |
-| `tests/*.test.ts`, `*.test.mjs`, `e7` | 647 pass, 1 skipped, 0 fail |
+| `fulfilment`, `money`, `money-earlier-sales`, `reports`, `quotes`, side by side | 76 of 76 |
+| `completed` not passed on, on purpose | the wholesale test fails; restored |
 | Type check | Clean |
+
+Run before this merge (base cd75d3dd), not again: `orders`, `product-options-orders`, `notices`, `permissions`,
+`coupons`, `reviews`, `shared-basket`, `checkout-review`, unit tests (647 pass, 1 skipped).
 
 `checkout_quote` and `checkout_deliveries` of base are unchanged since this migration replaced them.
 Not run: the other database suites, the pilot migration and runner suites on a real PostgreSQL (the file is not pinned
