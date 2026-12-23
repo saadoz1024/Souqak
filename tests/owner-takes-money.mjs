@@ -145,11 +145,11 @@ test("only the owner takes money out", async t => {
       const asked = async () => (await one("SELECT count(*)::int AS n FROM money.withdrawals")).n;
       const { payload } = await one("SELECT payload FROM team_private.state WHERE merchant_id = $1", [store]);
       const before = [await account(), await asked()];
-      const closedFor = async reason => {
-        for (const name of [first, second]) {
+      const closedFor = async (reason, names = [first, second]) => {
+        for (const name of names) {
           const who = await app.member(people[name], store);
           assert.equal(good(await readWallet(who)).withdrawClosed, reason, name);
-          for (const [what, run] of Object.entries(wallet(who))) assert.equal(why(await run()), "owner_unclear", `${reason} ${name} ${what}`);
+          for (const [what, run] of Object.entries(wallet(who))) assert.equal(why(await run()), reason, `${reason} ${name} ${what}`);
         }
       };
       await db.query(`INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions) VALUES ($1,$2,true,$3)
@@ -160,6 +160,11 @@ test("only the owner takes money out", async t => {
       await closedFor("several_owners");
       await record({ ...payload, members: members.map(([id, grant]) => [id, { ...grant, owner: false }]) });
       await closedFor("no_owner");
+      await record({ ...payload, members: members.map(([id, grant]) => [id, { ...grant, owner: id === people[first] }]) });
+      const active = on => db.query("UPDATE souqak.memberships SET active = $3 WHERE user_id = $1 AND merchant_id = $2", [people[first], store, on]);
+      await active(false);
+      await closedFor("owner_not_active", [second]);
+      await active(true);
       assert.deepEqual([await account(), await asked()], before, "nothing moved");
 
       await record(payload);

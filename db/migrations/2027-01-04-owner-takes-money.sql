@@ -6,7 +6,7 @@
 --   SET search_path = pg_catalog, pg_temp AS $$ SELECT '{}'::text[] $$;
 --
 -- While the one owner of a store is not clear (team_private.store_owners), for example because its record names several,
--- nobody withdraws and nobody changes the account until somebody settles who it is. The wallet says why.
+-- nobody withdraws and nobody changes the account until somebody settles who it is. The answer and the wallet say why.
 --
 -- Nobody's rights are changed here: who holds one of these from before keeps it, without any use.
 BEGIN;
@@ -45,12 +45,12 @@ BEGIN
 END
 $$;
 
--- The answer to somebody whom that gate turned away. The exact reason is in the wallet.
+-- The answer to somebody whom that gate turned away: denied, or why the one owner is not clear.
 CREATE FUNCTION money.withdraw_refusal() RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT jsonb_build_object('outcome', CASE
-        WHEN money.withdraw_closed(current_setting('souqak.merchant_id', true)) NOT IN ('no_right', 'owner_only')
-            THEN 'owner_unclear' ELSE 'denied' END)
+    SELECT jsonb_build_object('outcome', CASE WHEN c.reason IN ('no_right', 'owner_only') THEN 'denied'
+        ELSE coalesce(c.reason, 'denied') END)
+    FROM (SELECT money.withdraw_closed(current_setting('souqak.merchant_id', true)) AS reason) c
 $$;
 
 DO $$

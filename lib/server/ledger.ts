@@ -18,14 +18,14 @@ export type FieldError =
 type Failure = "denied" | "missing" | "stale" | "conflict" | "no_destination" | "too_long"
   | "unavailable" | "unconfirmed"
   // Nobody withdraws or changes the bank account until it is settled who the one owner of the store is.
-  | "owner_unclear";
+  | "several_owners" | "no_owner" | "no_record" | "owner_not_active";
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Record<string, FieldError> }
   | { ok: false; code: Failure; revision?: string };
 
 const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "conflict", "no_destination", "too_long",
-  "owner_unclear"]);
+  "several_owners", "no_owner", "no_record", "owner_not_active"]);
 
 export const invalid = (errors: Record<string, FieldError>) => ({ ok: false, code: "invalid", errors }) as const;
 export const refuse = (code: Failure) => ({ ok: false, code }) as const;
