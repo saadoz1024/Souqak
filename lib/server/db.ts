@@ -2,7 +2,8 @@
 //
 // SOUQAK_DATABASE_URL names a limited login that belongs to sq_app (see
 // db/migrations/2026-12-22-app-connection.sql). Without it appDatabase() is null and
-// the app keeps its sample data and closed routes.
+// the app keeps its sample data and closed routes. The connection is encrypted and the
+// server's certificate is checked. A database on this computer needs ?sslmode=disable.
 //
 // Every request runs in one transaction that names the person and the active business.
 // The row rules in the database read exactly those two settings. The person must come
@@ -31,12 +32,13 @@ type Client = {
   query(config: { text: string; values?: unknown[]; queryMode?: "extended" }):
     Promise<Result & { command?: string }>;
   release(destroy?: boolean): void;
-  on(event: "error", handler: () => void): unknown;
-  removeListener(event: "error", handler: () => void): unknown;
+  /** "I" when no transaction is open. Pools in tests may leave it out. */
+  getTransactionStatus?(): string | null;
 };
-export type Pool = {
+type Listening = { on(event: "error", handler: () => void): unknown };
+export type Pool = Listening & {
   connect(): Promise<Client>;
-  on(event: "error", handler: () => void): unknown;
+  on(event: "connect", handler: (client: Listening) => void): unknown;
   end(): Promise<void>;
 };
 
@@ -60,13 +62,17 @@ const id = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // Ending a transaction inside work would drop the person for whatever runs next.
 const transactionControl = /^\s*(?:BEGIN|START|COMMIT|END|ABORT|ROLLBACK(?!\s+TO\b))\b/i;
 
-// Never the owner's login: only a member of sq_app that cannot bypass or own the rules.
+// Never the owner's login: only a member of sq_app that belongs to nothing else, and that cannot
+// bypass or own the rules. USAGE for sq_app, because whoever creates a role is a member of it too.
 const identify = `
   SELECT set_config('souqak.person_id', $1, true), set_config('souqak.merchant_id', $2, true),
     (current_user = session_user AND NOT r.rolsuper AND NOT r.rolbypassrls AND NOT r.rolcreaterole
       AND NOT r.rolcreatedb AND NOT r.rolreplication
       AND EXISTS (SELECT FROM pg_catalog.pg_roles a
-                  WHERE a.rolname = 'sq_app' AND pg_has_role(session_user, a.oid, 'MEMBER'))
+                  WHERE a.rolname = 'sq_app' AND pg_has_role(session_user, a.oid, 'USAGE'))
+      AND NOT EXISTS (SELECT FROM pg_catalog.pg_roles o
+                      WHERE o.oid <> r.oid AND pg_has_role(session_user, o.oid, 'MEMBER')
+                        AND o.rolname NOT IN ('sq_app', 'sq_guest', 'sq_member', 'sq_shopper', 'sq_accounts'))
       AND NOT EXISTS (SELECT FROM pg_catalog.pg_namespace n
                       WHERE n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
                         AND pg_has_role(session_user, n.nspowner, 'MEMBER'))
@@ -79,9 +85,14 @@ function checked(value: string | null | undefined) {
   return value;
 }
 
+const ignore = () => {};
+
 export function createDatabase(pool: Pool, limitMs: number = transactionMs, endMs: number = endingMs): Database {
   // An idle connection that drops is replaced by the pool. Never log the raw error.
   pool.on("error", () => console.warn("Database connection lost"));
+  // The pool listens only while a connection is idle. Unheard, a shutdown message would stop the
+  // process, so every connection is heard for its whole life. The next statement reports the loss.
+  pool.on("connect", client => client.on("error", ignore));
   let closing: Promise<void> | undefined;
 
   async function transaction<T>(identity: Identity | null, work: (query: Query) => Promise<T>,
@@ -105,23 +116,23 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs, endM
     // A connection goes back to the pool only after a confirmed, clean end.
     let destroy = true;
     let unanswered = false;
-    const ignore = () => {};
     try {
-      const connecting = pool.connect();
+      // connect() can also throw at once, for example when a certificate file is missing.
+      const connecting = (async () => pool.connect())();
       try {
         client = await unlessCancelled(connecting);
       } catch (error) {
         // The connection may still arrive after the caller has gone.
         connecting.then(late => late.release(), ignore);
         if (signal.aborted) throw error;
-        // A connection error can quote the server address or login. Do not pass it on.
+        // A connection error can quote the server address or login. Only its code is safe to log.
+        console.error("Database unavailable:", (error as { code?: unknown } | null)?.code
+          ?? "no code (no answer in time, or a server without encryption)");
         throw Error("Database unavailable");
       }
       const connection = client;
-      // While leased, a killed connection reports here. Unheard, it would stop the process.
-      connection.on("error", ignore);
       const run = (text: string, values: unknown[] = []) =>
-        // The extended protocol runs one statement only, so values cannot smuggle in a second.
+        // The extended protocol runs one statement only, so the text cannot carry a second one.
         connection.query({ text, values, queryMode: "extended" });
       const finish = (text: string) => within(endMs, run(text));
       try {
@@ -129,15 +140,32 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs, endM
           + (options.readOnly ? " READ ONLY" : "")));
         const bound = await unlessCancelled(run(identify, [person, business]));
         if (bound.rows[0]?.limited !== true) throw Error("Database login is not allowed");
-        const query: Query = async (sql, values) => {
+        const started: Promise<unknown>[] = [];
+        let unsent = false;
+        const send: Query = async (sql, values) => {
           // A query left running after the transaction must never reach the next person.
           if (!open || signal.aborted) throw Error("Transaction is over");
           if (transactionControl.test(sql)) throw Error("Transaction control is not allowed");
-          const { rows, rowCount } = await run(sql, values);
+          const { rows, rowCount } = await run(sql, values).catch(error => {
+            // The server remembers its own failures until COMMIT. It never saw this one.
+            if (!error?.severity) unsent = true;
+            throw error;
+          });
           return { rows, rowCount };
+        };
+        const query: Query = (sql, values) => {
+          const answer = send(sql, values);
+          // This also hears a failure that work never waits for. Unheard, it would stop the process.
+          started.push(answer.then(ignore, ignore));
+          return answer;
         };
         const result = await unlessCancelled((async () => work(query))());
         open = false;
+        // What work started without waiting for it still belongs to this transaction.
+        await unlessCancelled(Promise.all(started));
+        if (unsent) throw Error("Transaction failed");
+        // A comment can hide a COMMIT from the pattern above, but not from the driver.
+        if (connection.getTransactionStatus?.() === "I") throw Error("Transaction control is not allowed");
         // An abort cannot interrupt COMMIT: the caller must learn what happened.
         const end = await finish("COMMIT").catch(error => {
           // Only the server's own ERROR proves that nothing was saved. Codes in class 08 are about
@@ -170,11 +198,7 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs, endM
     } finally {
       open = false;
       signal.removeEventListener("abort", onAbort);
-      if (client) {
-        client.release(destroy);
-        // A destroyed client may still emit while closing, so it keeps the listener.
-        if (!destroy) client.removeListener("error", ignore);
-      }
+      client?.release(destroy);
     }
   }
 
@@ -185,7 +209,12 @@ export function createDatabase(pool: Pool, limitMs: number = transactionMs, endM
     forAccount: (options?: Options) => <T>(account: string,
       work: (query: (sql: string, values: unknown[]) => Promise<Result["rows"]>) => Promise<T>) =>
       transaction({ personId: account },
-        query => work(async (sql, values) => (await query(sql, values)).rows), options),
+        query => work((sql, values) => {
+          const rows = query(sql, values).then(result => result.rows);
+          // A promise of its own, so its failure must be heard as well.
+          rows.catch(ignore);
+          return rows;
+        }), options),
     close: () => closing ??= pool.end(),
   });
 }
@@ -226,10 +255,16 @@ export function appDatabase(): Promise<Database | null> {
 }
 
 async function connect(connectionString: string) {
+  // Whatever the address says wins over the settings below, so it may only say how to encrypt.
+  // A bare ?ssl is refused as well: the driver reads it as no encryption.
+  if (!URL.canParse(connectionString)
+    || [...new URL(connectionString).searchParams.keys()].some(name => !/^ssl[a-z]+$/.test(name)))
+    throw Error("SOUQAK_DATABASE_URL must be an address whose only parameters are ssl ones, such as sslmode");
   // Loaded only when a connection is configured.
   const { default: pg } = await import("pg");
   return createDatabase(new pg.Pool({
     connectionString,
+    ssl: true,
     max: 10,
     connectionTimeoutMillis: 3_000,
     idleTimeoutMillis: 10_000,
@@ -239,6 +274,8 @@ async function connect(connectionString: string) {
     statement_timeout: 5_000,
     lock_timeout: 3_000,
     idle_in_transaction_session_timeout: 10_000,
-    options: "-c search_path=pg_catalog,pg_temp",
+    // PostgreSQL may compile a query before it runs it. For our short queries that took most of the time:
+    // a checkout review 380 ms with it, 4 ms without (PostgreSQL 17.12, 23 December 2026).
+    options: "-c search_path=pg_catalog,pg_temp -c jit=off",
   }));
 }

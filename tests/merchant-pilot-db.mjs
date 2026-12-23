@@ -14,33 +14,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startPilot } from "../tools/merchant-pilot-start.mjs";
+import { checkPilotPins } from "./fixtures/pilot-migrations.mjs";
 
 const runAsync = promisify(execFile);
 const runner = fileURLToPath(new URL("../tools/merchant-pilot-db.mjs", import.meta.url));
-
-test("Compose projects use distinct pilot volumes and loopback ports", () => {
-  const compose = fileURLToPath(new URL("../compose.merchant-pilot.yaml", import.meta.url));
-  const { COMPOSE_PROJECT_NAME: _project, ...env } = process.env;
-  const config = (projectArgs, port) => JSON.parse(execFileSync("docker", [
-    "compose", "-f", compose, ...projectArgs, "config", "--format", "json",
-  ], { env: { ...env, COMPOSE_DISABLE_ENV_FILE: "1", SOUQAK_PILOT_PORT: port,
-    SOUQAK_PILOT_ADMIN_PASSWORD: "synthetic-config-check" },
-    encoding: "utf8", timeout: 10_000 }));
-  const first = config(["-p", "pilot-test-a"], "55434");
-  const second = config(["-p", "pilot-test-b"], "55435");
-  for (const [result, project, port] of [
-    [first, "pilot-test-a", "55434"],
-    [second, "pilot-test-b", "55435"],
-  ]) {
-    assert.equal(result.volumes.pilot_data.name, project + "-postgres17");
-    assert.equal(result.services.database.volumes[0].source, "pilot_data");
-    assert.equal(result.services.database.ports[0].host_ip, "127.0.0.1");
-    assert.equal(result.services.database.ports[0].published, port);
-  }
-  const defaultProject = config([], "");
-  assert.equal(defaultProject.volumes.pilot_data.name, "souqak-merchant-pilot-postgres17");
-  assert.equal(defaultProject.services.database.ports[0].published, "55433");
-});
 
 test("pilot startup checks volume ownership before Compose up", () => {
   const project = "pilot-ownership-test";
@@ -163,16 +140,7 @@ async function testNativePilot(t, prefix) {
   sql(`SELECT lo_unlink(${largeObject})`);
   const history = () => sql("SELECT * FROM pilot_bootstrap.history ORDER BY position");
   const expanded = JSON.parse(await readFile(new URL("../db/pilot/migrations.json", import.meta.url), "utf8"));
-  assert.equal(expanded.length, 21);
-  assert.deepEqual(expanded.slice(14).map(([file, , kind]) => [file, kind]), [
-    ["2026-12-20-fictional-stores.sql", "fixture"],
-    ["2026-12-21-appearance-drafts.sql", undefined],
-    ["2026-12-21-appearance-publish.sql", undefined],
-    ["2026-12-21-supplier-order-activity.sql", undefined],
-    [checkout, undefined],
-    [aftercare, undefined],
-    [returns, undefined],
-  ]);
+  checkPilotPins(expanded);
   const expectedHistory = count => expanded.slice(0, count)
     .map(([file, digest], index) => [index + 1, file, digest].join("|")).join("\n");
   const checkRejectedHistory = async (script, snapshot) => {

@@ -68,22 +68,28 @@ CREATE TRIGGER check_permission_names AFTER INSERT OR UPDATE OF permissions ON s
     FOR EACH ROW EXECUTE FUNCTION souqak.check_permission_names('staff');
 
 -- True for a known person and a shopper name. It says nothing about who owns a record.
+-- Row rules ask this and the next one for every row, so both are plpgsql: PostgreSQL plans an SQL
+-- function again on every call.
 CREATE FUNCTION souqak.shopper_allowed(permission text) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT souqak.request_user() IS NOT NULL AND EXISTS (
-        SELECT FROM souqak.permissions p WHERE p.name = permission AND p.kind = 'shopper')
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN souqak.request_user() IS NOT NULL AND EXISTS (
+        SELECT FROM souqak.permissions p WHERE p.name = permission AND p.kind = 'shopper');
+END
 $$;
 REVOKE ALL ON FUNCTION souqak.shopper_allowed(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.shopper_allowed(text) TO sq_shopper;
 
 -- True for an active staff member who holds this staff name.
 CREATE FUNCTION souqak.staff_allowed(permission text) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT EXISTS (
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (
         SELECT FROM souqak.staff s
         JOIN souqak.permissions p ON p.name = ANY(s.permissions)
         WHERE s.user_id = souqak.request_user() AND s.active
-          AND p.name = permission AND p.kind = 'staff')
+          AND p.name = permission AND p.kind = 'staff');
+END
 $$;
 REVOKE ALL ON FUNCTION souqak.staff_allowed(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.staff_allowed(text) TO sq_member;
