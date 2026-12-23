@@ -65,7 +65,11 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-State at 05:55, 23 December, after the fresh start.
+State at 05:57, 23 December, before the next fresh start.
+
+**Next, in order:** (1) When 11 reports its corrected commit (`b747c704` or newer; its report on `c1bf3d31` is the old one), read only `git diff c1bf3d31..<new>` without the merge of the base: `completed` goes to `souqak.orders` once, tested with `money.wholesale_received`. (2) In worktree `backend-order-try`, branch `backend/access-switches`: merge 11, read the three lists in `lib/membership.ts`, run `tests/permissions.mjs`, `pin-migrations.mjs`, commit, full check in the background, scan, fast-forward `backend/base`, push, merge into `backend/two-at-once` (worktree `backend-pr174`) and push. (3) Tell Frontend (switch codes were announced; new: the routes of 11), 18, 19a. (4) Start 15 on the new base with `orders/piece-15.md`, Sonnet 5.6 Medium. (5) Read and join 19a, then 18.
+Not built, no owner yet: a notice to a vendor when a wholesale order is accepted, declined or shipped; search does not use `souqak.delivery_days` yet.
+176 on `dcfde592`: the five test jobs are green, `all-checks` was still pending at 05:57.
 
 - **`backend/base` = `803967f7`, pushed**, all nine check parts passed (1,305 passed, 1 skipped), scan clean. New: piece 16, `storeAr`, `storeEn`, `soldOut`, the corrected money migration. 176 runs it as `dcfde592`. Told: Frontend, 11, 18.
 - **Next push of the base:** branch `backend/access-switches` at `159522c2`, local, worktree `backend-order-try`: the three switches of the Head (`lib/server/access-switches.ts`: `SOUQAK_PUBLIC_STORES`, `SOUQAK_PUBLIC_SALES`, `SOUQAK_CUSTOMER_LISTS`), off unless "1", asked in the functions too. Types and the touched suites passed. Then join 11 on top, pin, full check, scan, push, 176, tell Frontend, 18, 19a.
