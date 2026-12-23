@@ -1,6 +1,7 @@
 // New access that stays closed on every server until its owner says yes. Server only.
 //
-//   SOUQAK_PUBLIC_STORES=1    guests and shoppers: store pages with rating, number of followers, reviews, buyer photos
+//   SOUQAK_PUBLIC_STORES=1    guests and shoppers: store pages with rating, number of followers, reviews, buyer photos,
+//                             and whether a store takes investors
 //   SOUQAK_PUBLIC_SALES=1     everybody: the number sold, and counting visits
 //   SOUQAK_CUSTOMER_LISTS=1   a store: sees and exports the names and cities of its customers
 //
