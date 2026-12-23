@@ -713,7 +713,7 @@ export default async function check({ origin, people, as }) {
     await page.waitForTimeout(60);
     await page.mouse.click(x, y);
     await page.waitForTimeout(900);
-    await wasDouble(page).catch(async error => { await context.close(); throw error; });
+    await wasDouble(page, await join(page).count() === 0).catch(async error => { await context.close(); throw error; });
     assert.deepEqual([await stored("shopper"), await box(page).count()], [{ chair: 2 }, 1]);
     // And on purpose it joins.
     await join(page).click();
@@ -744,34 +744,70 @@ export default async function check({ origin, people, as }) {
     await context.close();
   });
 
+  /** From now on every click that the page takes, with its product. */
+  const heard = page => page.evaluate(() => { window.pressed = []; document.addEventListener("click", ({ target }) => window.pressed.push([target.closest("button,a,label")?.getAttribute("aria-label") ?? target.closest("button,a,label")?.tagName ?? target.tagName, target.closest("li")?.querySelector("h3")?.id].join(" of "))); });
   // A notice above the products comes with a refused press and leaves with the next good one, and the products move under the pointer.
-  for (const width of [1440, 390]) await step(`gap notice ${width}: a double click on + while a notice comes or goes presses that button only`, async () => {
-    await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
-    const context = await device("closedStore", "en", width), page = await open(context), wrong = [];
-    await timed(page);
-    await page.evaluate(() => { window.pressed = []; document.addEventListener("click", ({ target }) => window.pressed.push(target.closest("button,a,label")?.getAttribute("aria-label") ?? target.tagName)); });
+  for (const width of [1440, 390]) for (const count of [2, 4]) await step(`gap notice ${width}: ${count} quick presses on + while a notice comes or goes press that button only`, async () => {
+    const context = await device("closedStore", "en", width), wrong = [];
     for (const way of ["comes", "goes"]) for (const gap of [200, 400]) await patient(async () => {
-      const notice = () => alert(page).locator("p").count();
-      if (way === "comes" && await notice()) { await plus(page).click(); await until("no notice", notice, 0); }
-      if (way === "goes" && !await notice()) { await page.route("**" + api, route => route.abort(), { times: 1 }); await plus(page).click(); await until("a notice", notice, 1); }
-      await page.waitForTimeout(1000);
-      if (way === "comes") await page.route("**" + api, route => route.abort(), { times: 1 });
-      const at = await middle(plus(page));
-      await page.evaluate(() => { window.pressed.length = 0; });
-      await page.mouse.click(at.x, at.y);
-      await page.waitForTimeout(gap);
-      const now = await middle(plus(page)), moved = Math.round(now.y - at.y);
-      await page.mouse.click(at.x, at.y);
-      await page.waitForTimeout(700);
-      await wasDouble(page);
-      const pressed = await page.evaluate(() => window.pressed);
-      console.log(`     ${way}, ${gap} ms: moved ${moved}, pressed ${pressed.join(", ")}`);
-      if (moved && pressed.length > 1) wrong.push(`${way} ${gap}`);
-      if (!moved) wrong.push(`${way} ${gap}: nothing moved`);
+      await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
+      const page = await open(context), notice = () => alert(page).locator("p").count();
+      try {
+        if (way === "goes") { await page.route("**" + api, route => route.abort(), { times: 1 }); await plus(page).click(); await until("a notice", notice, 1); }
+        await page.waitForTimeout(1000);
+        if (way === "comes") await page.route("**" + api, route => route.abort(), { times: 1 });
+        const at = await middle(plus(page));
+        await timed(page);
+        await heard(page);
+        await page.mouse.click(at.x, at.y);
+        let moved = 0;
+        for (let n = 1; n < count; n++) {
+          await page.waitForTimeout(gap);
+          if (n === 1) moved = Math.round((await middle(plus(page))).y - at.y);
+          await page.mouse.click(at.x, at.y);
+        }
+        await page.waitForTimeout(700);
+        const pressed = await page.evaluate(() => window.pressed), other = pressed.filter(x => x !== pressed[0]);
+        await wasDouble(page, other.length, count);
+        console.log(`     ${way}, ${gap} ms: moved ${moved}, pressed ${pressed.join(", ")}`);
+        if (other.length) wrong.push(`${way} ${gap}`);
+        if (!moved) wrong.push(`${way} ${gap}: nothing moved`);
+      } finally { await page.close(); }
     });
     assert.deepEqual(wrong, []);
     await context.close();
   });
+  // The next product comes to exactly the same place, so a third press would be the second one on ITS button.
+  for (const gap of [150, 250, 400]) await step(`gap burst ${gap}: four quick presses while a row goes reach no other product`, () => patient(async () => {
+    await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
+    const context = await device("closedStore"), page = await open(context);
+    try {
+      const first = (await lines(page).first().locator('a[href^="/?product="]').first().getAttribute("href")).split("=")[1];
+      await put("closedStore", first, null);
+      let free;
+      const gate = new Promise(done => { free = done; });
+      await page.route("**" + api, async route => { await gate; await route.continue(); }, { times: 1 });
+      await focus(page);
+      const at = await middle(lines(page).first().getByRole("checkbox"));
+      await page.waitForTimeout(900);
+      await timed(page);
+      await heard(page);
+      await page.mouse.click(at.x, at.y);
+      free();
+      await until("the row left", () => lines(page).count(), 2);
+      for (let n = 0; n < 3; n++) { if (n) await page.waitForTimeout(gap); await page.mouse.click(at.x, at.y); }
+      await page.waitForTimeout(500);
+      const pressed = await page.evaluate(() => window.pressed), other = pressed.filter(x => !x.endsWith(first));
+      await wasDouble(page, other.length, 4);
+      console.log(`     pressed ${pressed.join(", ")}`);
+      assert.deepEqual(other, [], "a press reached the next product");
+      // After a pause it is a press on purpose.
+      await page.waitForTimeout(900);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(200);
+      assert.ok((await page.evaluate(() => window.pressed)).some(x => !x.endsWith(first)), "a press on purpose counts");
+    } finally { await context.close(); }
+  }));
 
   await step("keyboard: its place is kept after Remove, Clear all, Add and at 99", async () => {
     await as(null, "UPDATE inventory.stock SET on_hand = 500 WHERE product_id = 'chair'");

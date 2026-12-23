@@ -4,7 +4,8 @@
 // after the START of the press before it, wherever that one was. The times are the browser's own times of the presses, so a
 // slow page that hands them over late changes nothing.
 // Where things only move, that is a rule for the pointer, and only for what moved: a key stays with its own button. There the
-// press before counts only at the same place: a double click does not travel, and a press somewhere else was aimed.
+// press before counts only at the same place: a double click does not travel, and a press somewhere else was aimed. Quick
+// presses that began before the move stay with the button they began on until there is a pause, however many they are.
 // Every question of the shop and the vendor's list opens here.
 
 /** Longer than the slowest double click that is usual (0.5 s). */
@@ -44,8 +45,10 @@ let painted = -Infinity, turn = 0;
 let settled = -Infinity, move = 0, first: Element | null = null;
 /** A finger does not hit the same point twice. */
 const near = 40;
-/** Whether the newest press of a pointer repeats the one before it at the same place, on another button. */
-let repeats = false, spot = { x: -Infinity, y: 0, on: null as Element | null };
+/** The quick presses at one place: where the newest one was, the button they belong to, and when that was last pressed. */
+let spot = { x: -Infinity, y: 0, on: null as Element | null, began: -Infinity };
+/** Whether the newest press of a pointer goes on with them, but on another button. */
+let repeats = false;
 /** Until when no pointer counts. */
 let held = 0;
 
@@ -60,8 +63,8 @@ if (typeof document !== "undefined") {
     pointer = press(event.timeStamp);
     const { x, y } = event, on = (event.target as Element).closest("button, a, label");
     // Twice the same button means the same.
-    repeats = Math.hypot(x - spot.x, y - spot.y) < near && !(on && on === spot.on);
-    spot = { x, y, on };
+    repeats = !alone(pointer) && Math.hypot(x - spot.x, y - spot.y) < near && !(on && on === spot.on);
+    spot = repeats ? { ...spot, x, y } : { x, y, on, began: pointer.began };
   }, true);
   addEventListener("keydown", event => {
     // Only these two press a button.
@@ -80,7 +83,7 @@ if (typeof document !== "undefined") {
   addEventListener("click", event => {
     const { count, by } = made(event), pointed = count > 0 || !!by, press = pointed ? pointer : key;
     const shifted = pointed && (!first?.isConnected || first.contains(event.target as Node) || !!(first.compareDocumentPosition(event.target as Node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    if (press && (!reaches(painted, press) || shifted && (press.began < settled || repeats && !reaches(settled, press)) || pointed && press.began < held)) swallow(event);
+    if (press && (!reaches(painted, press) || shifted && (press.began < settled || repeats && spot.began < settled) || pointed && press.began < held)) swallow(event);
   }, true);
 }
 

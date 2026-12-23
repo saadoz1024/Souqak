@@ -1079,6 +1079,8 @@ export default async function check({ origin, people, as }) {
     await as(null, "INSERT INTO souqak.products SELECT $1 || n, 'test-one', $1 || n, n <= $2::int, $1 || n, $1 || n, 'وصف', 'Text', 'home', 'brand', 1000, 1000, 4, 'store', 1 FROM generate_series(1, 12) n", [own, live]);
     return visit(lang, own);
   }
+  /** Every try begins with the products as they were, also when the one before it came too late and changed one. */
+  const fresh = (own, live) => as(null, "UPDATE souqak.products SET published = substr(id, length($1) + 1)::int <= $2::int WHERE starts_with(id, $1)", [own, live]);
   async function visit(lang, own) {
     const { context, page } = await open("vendor", lang, 1440, list + "&search=" + own), sent = [];
     await page.addInitScript(middles);
@@ -1097,6 +1099,7 @@ export default async function check({ origin, people, as }) {
     await show(first);
     const places = await covered(first.page, first.cross, ["switch", ...(lang === "ar" ? ["tick"] : ["page link"])]);
     await Promise.all(places.flatMap(place => [120, 350].map(gap => [place, gap])).map(([{ kind, windows, width, y, at }, gap]) => patient(async () => {
+      await fresh(own, 6);
       const visitor = await visit(lang, own), { context, page, sent, ticks, cross } = visitor;
       await show(visitor);
       await page.setViewportSize({ width, height: 844 });
@@ -1109,8 +1112,8 @@ export default async function check({ origin, people, as }) {
       await page.waitForTimeout(gap);
       assert.equal(await cross.count(), 0, "the first press closes the message");
       await page.mouse.click(...at);
-      await wasDouble(page).catch(async error => { await context.close(); throw error; });
       await page.waitForTimeout(1300);
+      await wasDouble(page, sent.length || page.url() !== url || await ticks() !== before).catch(async error => { await context.close(); throw error; });
       if (sent.length || page.url() !== url || await ticks() !== before) wrong.push(`${kind} at ${width}, ${gap} ms`);
       if (gap === 120) console.log(`     over a ${kind}: ${windows} windows, pressed at ${width}`);
       await context.close();
@@ -1133,6 +1136,7 @@ export default async function check({ origin, people, as }) {
     await show(first);
     const places = await covered(first.page, button(first.page), []);
     await Promise.all(places.flatMap(place => [120, 250, 400, 650].map(gap => [place, gap])).map(([{ kind, windows, width, y, at }, gap]) => patient(async () => {
+      await fresh(own, 0);
       const visitor = await visit(lang, own), { context, page, sent, ticks } = visitor, load = button(page);
       await show(visitor);
       await page.setViewportSize({ width, height: 844 });
@@ -1145,8 +1149,8 @@ export default async function check({ origin, people, as }) {
       await page.waitForTimeout(gap);
       const gone = !await load.count();
       await page.mouse.click(...at);
-      await wasDouble(page).catch(async error => { await context.close(); throw error; });
       await page.waitForTimeout(1300);
+      await wasDouble(page, sent.length || page.url() !== url || await ticks() !== before).catch(async error => { await context.close(); throw error; });
       if (sent.length || page.url() !== url || await ticks() !== before) wrong.push(`${kind} at ${width}, ${gap} ms`);
       console.log(`     over a ${kind}: ${windows} windows, pressed at ${width}, ${gap} ms, the button had ${gone ? "gone" : "not gone"}`);
       await load.waitFor({ state: "detached" });
@@ -1161,6 +1165,7 @@ export default async function check({ origin, people, as }) {
     const { context, page, sent, again, ticks } = await over("en", "room-c-", 0), wrong = [];
     await page.route("**/search?**", route => route.fulfill({ status: 204 }));
     for (const [n, value] of [[0, null], [1, "draft"], [2, null], ["header", null]]) for (const gap of [50, 200]) await patient(async () => {
+      await fresh("room-c-", 0);
       await again();
       const box = n === "header" ? page.locator("header select") : page.locator("main select").nth(n);
       const other = value ?? await box.evaluate(e => [...e.options].find(o => o.value !== e.value).value);
@@ -1175,7 +1180,7 @@ export default async function check({ origin, people, as }) {
       await page.waitForTimeout(gap);
       await page.mouse.click(...at);
       await page.waitForTimeout(500);
-      await wasDouble(page);
+      await wasDouble(page, sent.length || await ticks() !== before);
       if (sent.length || await ticks() !== before) wrong.push(`${n}, ${gap} ms`);
     });
     assert.deepEqual(wrong, []);
