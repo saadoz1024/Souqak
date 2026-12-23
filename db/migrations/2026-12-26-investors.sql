@@ -891,7 +891,7 @@ GRANT EXECUTE ON FUNCTION souqak.read_investor_consent(), souqak.set_investor_co
     souqak.investor_stores(jsonb), souqak.investor_store(text, jsonb), souqak.investor_compare(jsonb),
     souqak.investor_export(jsonb), souqak.send_enquiry(text, uuid, jsonb),
     souqak.list_enquiries(boolean, jsonb), souqak.step_enquiry(uuid, text, text), souqak.read_enquiry(text)
-    TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.takes_investors(text) TO sq_guest, sq_member, sq_shopper;
+    TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.takes_investors(text) TO sq_app;
 
 COMMIT;

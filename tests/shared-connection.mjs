@@ -106,6 +106,48 @@ test("team place, dashboard and directory on the app's database", async t => {
   });
 });
 
+test("an older personal login stays refused where only the app's connection may read", async t => {
+  const { admin, db, a } = await business(t);
+  // This login gets everything that a person can hold in shop-a, so only the missing right refuses it.
+  const names = ["vendor.catalog.read", "supplier.order.read", "supplier.document.read"];
+  for (const id of ["legacy", a.id]) {
+    await admin(`INSERT INTO souqak.memberships VALUES ($1,'shop-a',true,$2) ON CONFLICT (user_id, merchant_id)
+      DO UPDATE SET permissions = excluded.permissions`, [id, names]);
+    for (const tab of ["home", "orders"])
+      await admin("INSERT INTO dashboard.entitlements VALUES ($1,'shop-a','vendor',$2) ON CONFLICT DO NOTHING", [id, tab]);
+    await admin("INSERT INTO directory.entitlements VALUES ($1,'shop-a','vendor.suppliers.read')", [id]);
+  }
+  // The team record names the same rights: a change of it is copied to souqak.memberships.
+  await admin(`UPDATE team_private.state SET payload = jsonb_set(payload, '{members}', (payload->'members') ||
+    jsonb_build_array(jsonb_build_array('legacy', jsonb_build_object('permissions', $1::jsonb,
+      'membershipVersion', 'shop-a-v1')))) WHERE merchant_id='shop-a'`, [JSON.stringify(names)]);
+  await admin("INSERT INTO souqak.orders (id, merchant_id, status) VALUES ('o1','shop-a','new')");
+  await admin("INSERT INTO souqak.documents (id, merchant_id, order_id) VALUES ('d1','shop-a','o1')");
+  await admin(`INSERT INTO document_private.metadata (document_id, merchant_id, order_id, media_type, bytes,
+    expires_at, retain_until) VALUES ('d1','shop-a','o1','application/pdf',10,
+    date_trunc('milliseconds', now()) + interval '1 day', date_trunc('milliseconds', now()) + interval '2 days')`);
+  await admin("UPDATE document_private.metadata SET scan='clean', complete=true");
+  const reads = {
+    dashboard: "SELECT count(*)::int AS n FROM dashboard.activity",
+    gate: "SELECT dashboard.reader('shop-a','vendor','orders') AS n",
+    directory: "SELECT directory.snapshot(souqak.shopper_id(),'shop-a','vendor.suppliers.read') AS n",
+    documents: "SELECT count(document_id)::int AS n FROM document_private.metadata",
+    "document ids": "SELECT count(id)::int AS n FROM document_private.bound_ids",
+    team: "SELECT souqak.my_team_place('shop-a') AS n",
+  };
+  // The login itself works: with its store chosen it reads what it could always read.
+  await admin("SELECT set_config('souqak.merchant_id','shop-a',false)");
+  assert.deepEqual(await admin("SELECT souqak.shopper_id() AS id", [], "legacy_login"), [{ id: "legacy" }]);
+  assert.deepEqual(await admin("SELECT id FROM souqak.documents", [], "legacy_login"), [{ id: "d1" }]);
+  for (const [what, sql] of Object.entries(reads))
+    await assert.rejects(admin(sql, [], "legacy_login"), { code: "42501" }, what);
+  await admin("RESET souqak.merchant_id");
+  for (const [what, sql] of Object.entries(reads)) {
+    const { rows: [{ n }] } = await db.query({ personId: a.id, businessId: "shop-a" }, sql, [], { readOnly: true });
+    assert.ok(n, `the app reads ${what}`);
+  }
+});
+
 test("stock and documents on the app's database", async t => {
   const app = await business(t);
   const { admin, db, a, b, readTeam, claim, permissions } = app;

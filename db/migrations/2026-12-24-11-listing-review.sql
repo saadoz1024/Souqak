@@ -109,6 +109,6 @@ $$;
 REVOKE ALL ON FUNCTION souqak.may_review_listings(text), souqak.works_for(text), souqak.waiting_listings(text,integer),
     souqak.decide_listing(text,bigint,boolean,text), souqak.set_listing_review(boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.waiting_listings(text,integer), souqak.decide_listing(text,bigint,boolean,text),
-    souqak.set_listing_review(boolean) TO sq_member;
+    souqak.set_listing_review(boolean) TO sq_app;
 
 COMMIT;

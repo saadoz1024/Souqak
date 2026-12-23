@@ -54,7 +54,7 @@ const paramsOf = route => ({
 test("a page opened for one account never writes for another", async t => {
   // Closed switches answer before anybody is identified. Open, the routes have to ask.
   const switches = ["SOUQAK_PUBLIC_STORES", "SOUQAK_PUBLIC_SALES", "SOUQAK_CUSTOMER_LISTS", "SOUQAK_MESSAGES",
-    "SOUQAK_SIMULATED_PAYMENT"];
+    "SOUQAK_SIMULATED_PAYMENT", "SOUQAK_INVESTOR_FIGURES", "SOUQAK_RETURN_PHOTOS", "SOUQAK_SUPPLIER_PICTURES"];
   for (const name of switches) process.env[name] = "1";
   t.after(() => { for (const name of switches) delete process.env[name]; });
   const { people, as, close } = await openTestPeople({ origin });

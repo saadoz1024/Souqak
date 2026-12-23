@@ -550,10 +550,8 @@ test("coupons", async t => {
     const callable = async role => (await admin(`SELECT p.proname AS name FROM pg_proc p
       WHERE p.pronamespace = 'souqak'::regnamespace AND p.proname ~ 'coupon|riyadh|utc' AND p.proname <> 'place_test_order'
         AND has_function_privilege($1, p.oid, 'EXECUTE') ORDER BY 1`, [role])).map(row => row.name);
-    assert.deepEqual(await callable("outsider"), []);
-    assert.deepEqual(await callable("sq_guest"), []);
-    assert.deepEqual(await callable("sq_shopper"), ["check_coupon"]);
-    assert.deepEqual(await callable("sq_member"),
-      ["change_coupon", "create_coupon", "list_coupon_uses", "list_coupons", "read_coupon"]);
+    for (const role of ["outsider", "sq_guest", "sq_shopper", "sq_member"]) assert.deepEqual(await callable(role), [], role);
+    assert.deepEqual(await callable("sq_app"),
+      ["change_coupon", "check_coupon", "create_coupon", "list_coupon_uses", "list_coupons", "read_coupon"]);
   });
 });

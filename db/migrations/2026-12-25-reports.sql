@@ -931,12 +931,12 @@ REVOKE ALL ON FUNCTION souqak.keep_store_customer(), souqak.returned_units(text,
 GRANT EXECUTE ON FUNCTION souqak.report_store_figures(jsonb), souqak.report_best_sellers(jsonb),
     souqak.report_product(text,jsonb), souqak.report_customers(jsonb),
     souqak.report_customer(uuid,integer,integer), souqak.set_customer_block(uuid,boolean,text,bigint)
-    TO sq_member;
+    TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.report_supplier_figures(jsonb), souqak.report_factory_figures(jsonb),
     souqak.export_customers(jsonb), souqak.export_store_orders(jsonb),
-    souqak.export_supplier_orders(jsonb) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.shopper_totals() TO sq_shopper;
+    souqak.export_supplier_orders(jsonb) TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.shopper_totals() TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.units_sold(text[]), souqak.count_visit(text,text)
-    TO sq_guest, sq_shopper, sq_member;
+    TO sq_app;
 
 COMMIT;

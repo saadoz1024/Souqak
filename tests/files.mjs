@@ -63,6 +63,8 @@ test("files in the database", async t => {
     if (begun.outcome !== "ok" || begun.file) return begun;
     return as(name, "finish_upload($1,$2,$3,$4,$5,$6,$7)", [key, click, store, purpose, parent, `f-${randomUUID()}`, content]);
   }
+  // No server code asks this yet, so the app holds no right to it. The owner of the database asks here.
+  const pictures = async slug => (await db.query("SELECT souqak.product_pictures($1) AS answer", [slug])).rows[0].answer;
   const open = async (name, id) => (await as(name, "open_file($1)", [id])).outcome;
   async function scanner(call, values) {
     await db.exec("SET SESSION AUTHORIZATION scan_login");
@@ -94,9 +96,11 @@ test("files in the database", async t => {
     const waiting = await as("owner", "open_file($1)", [main.id]);
     const { name, bytes, scan: state } = waiting.file;
     assert.deepEqual([waiting.outcome, name, bytes, state], ["waiting", "cup.png", 1000, "waiting"]);
-    assert.deepEqual(Object.keys(waiting).sort(), ["file", "outcome", "permissions", "public"], "no way to the content");
+    // "store" is the owner, which only the server reads. It sends "file" alone (tests/files.test.ts).
+    assert.deepEqual(Object.keys(waiting).sort(), ["file", "outcome", "permissions", "public", "store"], "no way to the content");
+    assert.ok(!("store" in waiting.file));
     assert.equal(await open(null, main.id), "missing", "guests do not even see the name");
-    assert.deepEqual(await as(null, "product_pictures('cup')"), []);
+    assert.deepEqual(await pictures("cup"), []);
 
     const bad = (await upload("owner", "cup")).file;
     assert.equal(await scan(bad.id, "refused"), true);
@@ -107,7 +111,7 @@ test("files in the database", async t => {
     for (const name of ["other", null]) assert.equal(await open(name, bad.id), "missing", String(name));
     assert.equal(await scan(bad.id, "clean"), false, "a refusal is final");
     assert.equal(await open("owner", bad.id), "refused");
-    assert.deepEqual(await as(null, "product_pictures('cup')"), []);
+    assert.deepEqual(await pictures("cup"), []);
     assert.equal((await as("owner", "delete_file($1,1)", [bad.id])).outcome, "ok");
 
     assert.equal(await scan(main.id), true);
@@ -169,10 +173,10 @@ test("files in the database", async t => {
   });
 
   await t.test("a picture is public only while its product is published", async () => {
-    assert.deepEqual(await as(null, "product_pictures('cup')"), []);
+    assert.deepEqual(await pictures("cup"), []);
     await db.exec("UPDATE souqak.products SET published=true WHERE id='cup'");
     assert.equal(await open(null, main.id), "ok");
-    assert.deepEqual((await as(null, "product_pictures('cup')")).map(p => p.id), [main.id]);
+    assert.deepEqual((await pictures("cup")).map(p => p.id), [main.id]);
     assert.equal((await upload("writer", "cup")).outcome, "denied", "changing a published product needs publish");
     await db.exec("UPDATE souqak.products SET published=false WHERE id='cup'");
     assert.equal(await open(null, main.id), "missing");
@@ -201,8 +205,8 @@ test("files in the database", async t => {
     assert.equal(await seen("misfit", "shop-s"), "missing");
     for (const name of [null, "applicant", "owner"]) {
       assert.equal(await open(name, file.id), "missing", String(name));
-      assert.deepEqual(await as(name, "product_pictures('bolt')"), [], String(name));
     }
+    assert.deepEqual(await pictures("bolt"), []);
     await db.exec("DELETE FROM souqak.products WHERE id='bolt'; DELETE FROM souqak.file_leftovers");
   });
 
@@ -416,16 +420,12 @@ test("files in the database", async t => {
 
   await t.test("the app can call these functions of the files and no others", async () => {
     const { rows } = await db.query(`SELECT p.proname AS name, r.role
-      FROM pg_proc p CROSS JOIN unnest(ARRAY['sq_guest','sq_member','sq_shopper','sq_publish','sq_accounts','public']) AS r(role)
+      FROM pg_proc p CROSS JOIN unnest(ARRAY['app_login','sq_guest','sq_member','sq_shopper','sq_publish','sq_accounts','public']) AS r(role)
       WHERE p.pronamespace = 'souqak'::regnamespace AND p.proname = ANY($1) AND has_function_privilege(r.role, p.oid, 'EXECUTE')
       ORDER BY name, role`, [[...await declared()]]);
-    const callers = {};
-    for (const { name, role } of rows) (callers[name] ??= []).push(role);
-    const signedIn = ["sq_member", "sq_shopper"];
-    const everyone = ["sq_guest", ...signedIn];
-    assert.deepEqual(callers, { arrange_files: signedIn, begin_upload: signedIn, delete_file: signedIn,
-      file_cleaned: signedIn, file_limits: signedIn, finish_upload: signedIn, next_file_cleaning: signedIn,
-      open_file: everyone, product_pictures: everyone, read_files: signedIn, replace_file: signedIn });
+    assert.deepEqual(rows.map(row => `${row.role} ${row.name}`), ["arrange_files", "begin_upload", "delete_file",
+      "file_cleaned", "file_limits", "finish_upload", "next_file_cleaning", "open_file", "read_files", "replace_file"]
+      .map(name => "app_login " + name));
   });
 
   await t.test("another piece joins with one function and one line", async () => {

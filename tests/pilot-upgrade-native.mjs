@@ -189,7 +189,7 @@ test("the runner refuses a role with too many rights, and a database upgraded wi
     assert.throws(() => pilot.run(), /upgraded without the role sq_accounts/);
   });
 
-test("a missing role stops the accounts migration instead of being skipped", { timeout: 240_000 }, async t => {
+test("a missing role stops its migration instead of being skipped", { timeout: 240_000 }, async t => {
   const pilot = await startPilot(t);
   const main = await mainTree(pilot.root);
   pilot.run(main, "--initialize");
@@ -197,6 +197,9 @@ test("a missing role stops the accounts migration instead of being skipped", { t
   const all = dirname(dirname(main));
   await cp(join(repo, "db/migrations"), join(all, "db/migrations"), { recursive: true });
   await cp(join(repo, "db/pilot/migrations.json"), join(all, "db/pilot/migrations.json"));
+  // The shared connection needs sq_app first, the accounts need sq_accounts after it.
+  assert.throws(() => pilot.run(main), /role "sq_app" does not exist/);
+  pilot.sql("CREATE ROLE sq_app NOLOGIN");
   assert.throws(() => pilot.run(main), /role "sq_accounts" does not exist/);
   assert.equal(pilot.sql("SELECT count(*) FROM pilot_bootstrap.history"), String(released));
 });

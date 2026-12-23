@@ -253,7 +253,7 @@ test("a failure is not reported as saved, and a lost answer is not reported as f
 
 test("who may not read learns nothing, and nobody gets content before its scan", async () => {
   const file = { id, name: "a.pdf", mediaType: "application/pdf", bytes: 5, scan: "waiting" };
-  const waiting = { outcome: "waiting", public: false, file, permissions: ["business.document.read"] };
+  const waiting = { outcome: "waiting", public: false, file, store: "shop-a", permissions: ["business.document.read"] };
   const get = (answers: Answers, options = {}) => files(answers, options).file(request("GET", null, {}, "?as=shop-a"), id);
   assert.deepEqual(await said(await get({ open_file: waiting }, { permissions: ["business.document.read"] })),
     [409, { error: "waiting", file }]);

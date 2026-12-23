@@ -677,7 +677,7 @@ test("store applications and their review", async t => {
     assert.deepEqual(await owners(), before, "nobody else changes");
   });
 
-  await t.test("no app role reaches the tables, and each function has its role", async () => {
+  await t.test("no app role reaches the tables, and only the app calls the functions", async () => {
     const { rows: tables } = await db.query(`SELECT c.oid::regclass::text AS name, c.relrowsecurity AS rules FROM pg_class c
       WHERE c.relnamespace='service_private'::regnamespace AND c.relkind='r'`);
     const roles = ["sq_guest", "sq_member", "sq_publish", "sq_shopper", "sq_accounts", "app_login"];
@@ -692,15 +692,10 @@ test("store applications and their review", async t => {
         (WHERE has_function_privilege(role, p.oid, 'EXECUTE')) AS roles
       FROM pg_proc p, unnest($1::text[]) AS role WHERE p.pronamespace='service_private'::regnamespace GROUP BY p.oid`, [roles]);
     const open = Object.fromEntries(rows.filter(row => row.roles).map(row => [row.name, row.roles.join(" ")]));
-    const [shopper, member] = ["app_login sq_shopper", "app_login sq_member"];
-    assert.deepEqual(open, {
-      own_application: shopper, start_application: shopper, save_application: shopper, send_application: shopper,
-      list_applications: member, open_application: member, decide_application: member,
-      list_staff: member, change_staff: member, setup_progress: member,
-      list_cases: member, open_assigned_case: member, answer_case: member, change_case: member,
-      ...Object.fromEntries(["open_case", "own_cases", "read_case", "write_case"]
-        .map(name => [name, "app_login sq_member sq_shopper"])),
-    });
+    assert.deepEqual(open, Object.fromEntries(["own_application", "start_application", "save_application",
+      "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff",
+      "setup_progress", "list_cases", "open_assigned_case", "answer_case", "change_case",
+      "open_case", "own_cases", "read_case", "write_case"].map(name => [name, "app_login"])));
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])
       await assert.rejects(app.person("reviewer").query(sql), { code: "42501" }, sql);

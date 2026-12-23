@@ -88,6 +88,8 @@ export async function sendTakesInvestors(guest: Query, store: unknown): Promise<
 const sorts = ["name", "newest", "sales", "growth"];
 
 export async function investorStores(actor: Actor, input: Record<string, unknown>): Promise<Result<StoreList>> {
+  const off = closed("investors");
+  if (off) return off;
   if (!may(actor, "investor.store.read")) return refuse("denied");
   const paging = readPaging(input);
   const errors: [string, FieldError][] = "errors" in paging ? Object.entries(paging.errors) : [];
@@ -113,6 +115,8 @@ export async function investorStores(actor: Actor, input: Record<string, unknown
 
 export async function investorStore(actor: Actor, id: unknown,
   input: Record<string, unknown>): Promise<Result<StoreView>> {
+  const off = closed("investors");
+  if (off) return off;
   if (!may(actor, "investor.store.read")) return refuse("denied");
   if (!storeId(id)) return refuse("missing");
   const checked = readPeriod(input);
@@ -135,6 +139,8 @@ function readComparison(input: Record<string, unknown>):
 }
 
 export async function compareStores(actor: Actor, input: Record<string, unknown>): Promise<Result<Comparison>> {
+  const off = closed("investors");
+  if (off) return off;
   if (!may(actor, "investor.compare")) return refuse("denied");
   const checked = readComparison(input);
   if ("errors" in checked) return invalid(checked.errors);
@@ -191,6 +197,8 @@ export function reportCsv(found: Comparison, language: Language): string {
 export type Report = { filename: string; csv: string };
 
 export async function exportReport(actor: Actor, input: Record<string, unknown>): Promise<Result<Report>> {
+  const off = closed("investors");
+  if (off) return off;
   if (!may(actor, "investor.report.export")) return refuse("denied");
   const { language = "ar", ...rest } = input;
   if (language !== "ar" && language !== "en") return invalid({ language: "invalid" });

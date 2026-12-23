@@ -799,6 +799,6 @@ REVOKE ALL ON FUNCTION souqak.list_notifications(text, text, text, timestamptz, 
 GRANT EXECUTE ON FUNCTION souqak.list_notifications(text, text, text, timestamptz, uuid, integer),
     souqak.count_notifications(text), souqak.mark_notifications(text, uuid[], uuid, text),
     souqak.open_notification(uuid, text), souqak.read_notification_settings(),
-    souqak.change_notification_settings(bigint, jsonb) TO sq_shopper;
+    souqak.change_notification_settings(bigint, jsonb) TO sq_app;
 
 COMMIT;

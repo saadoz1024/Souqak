@@ -1,4 +1,4 @@
-// Three kinds of new access are off on every server until its owner says yes: lib/server/access-switches.ts.
+// Six kinds of new access are off on every server until its owner says yes: lib/server/access-switches.ts.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { closed, isOpen, type Switch } from "../lib/server/access-switches.ts";
@@ -7,15 +7,18 @@ import { createCustomer, createCustomerList, listCustomers, readCustomer, setBlo
 import { createCustomerExport, createOrderExport, exportCustomers, exportStoreOrders,
   exportSupplierOrders } from "../lib/server/exports.ts";
 import { createFiles } from "../lib/server/files.ts";
-import { sendTakesInvestors, takesInvestors } from "../lib/server/investor.ts";
+import { compareStores, createComparison, createInvestorStore, createInvestorStores, createReportExport, exportReport,
+  investorStore, investorStores, sendTakesInvestors, takesInvestors } from "../lib/server/investor.ts";
 import { sendFollowers, storeFollowers } from "../lib/server/lists.ts";
 import type { Actor } from "../lib/server/reports.ts";
-import type { App, Person } from "../lib/server/request.ts";
+import type { App, Member, Person } from "../lib/server/request.ts";
+import { changeStoreReturn, listStoreReturns, readReturn, readStoreReturn } from "../lib/server/returns.ts";
 import { changeReview, createProductReviews, createShopperReview, listReviews, writeReview } from "../lib/server/reviews.ts";
 import { createPublicStores, publicArrivals, publicBranches, publicStore, publicStores } from "../lib/server/store-settings.ts";
 import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 
-const names = { stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS" } as const;
+const names = { stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS",
+  investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES" } as const;
 const origin = "http://127.0.0.1:3000";
 const offValues = [undefined, "", "0", "true", "yes", " 1"];
 
@@ -166,4 +169,82 @@ test("a store neither sees nor exports its customers, and a supplier still expor
   assert.equal((await exportSupplierOrders(store, {})).ok, true, "traders are businesses");
   set(t, "customers", "1");
   assert.equal((await exportCustomers(store, {})).ok, true);
+});
+
+test("an investor sees no figure of any store, also not in the file", async t => {
+  const { query, asked } = database({ list: { stores: [] } });
+  const investor = { ...member(query), memberships: [{ userId: "user-a", merchantId: "shop-a", active: true,
+    permissions: ["investor.store.read", "investor.compare", "investor.report.export"] }] } as unknown as Actor;
+  const two = { stores: "cedar,maple", days: "30" };
+  for (const value of offValues) {
+    set(t, "investors", value);
+    for (const answer of [investorStores(investor, {}), investorStore(investor, "cedar", {}), compareStores(investor, two),
+      exportReport(investor, two)])
+      assert.deepEqual(await answer, { ok: false, code: "investors_closed" }, String(value));
+    for (const answer of [createInvestorStores(() => investor, origin)(request()),
+      createInvestorStore(() => investor, origin)(request(), "cedar"),
+      createComparison(() => investor, origin)(request("GET", undefined, "?stores=cedar,maple&days=30")),
+      createReportExport(() => investor, origin)(request("POST", two))])
+      assert.deepEqual(await said(answer), [503, "investors_closed"], String(value));
+  }
+  assert.deepEqual(asked, []);
+  set(t, "investors", "1");
+  assert.equal((await investorStores(investor, {})).ok, true);
+});
+
+test("a store learns how many photos a return has, and gets none of them", async t => {
+  const id = "ret-00000000-0000-4000-8000-000000000003";
+  const photo = { id: "f-00000000-0000-4000-8000-000000000004", name: "home.jpg" };
+  const one = { id, words: "Cracked", pictures: [photo] };
+  const single = database({ result: one }).query;
+  const store = (query: Actor["query"]) => ({ ...member(query), memberships: [{ userId: "user-a", merchantId: "shop-a", active: true,
+    permissions: ["vendor.return.read", "vendor.return.decide", "vendor.return.receive"] }] }) as unknown as Member;
+  const all = store(database({ result: { returns: [one], total: 1 } }).query);
+  const seen = () => Promise.all([readStoreReturn(store(single), id),
+    changeStoreReturn(store(single), id, { action: "approve", revision: "1" }),
+    changeStoreReturn(store(single), id, { action: "receive", revision: "2", lines: [{ line: 1, good: 1, damaged: 0 }] })]);
+  for (const value of offValues) {
+    set(t, "returnPhotos", value);
+    const without = { id, words: "Cracked", pictures: [], hiddenPictures: 1 };
+    for (const answer of await seen()) assert.deepEqual(answer, { ok: true, value: without }, String(value));
+    assert.deepEqual(await listStoreReturns(all, {}), { ok: true, value: { returns: [without], total: 1 } });
+    assert.deepEqual(await readReturn(person(single), id), { ok: true, value: one }, "the buyer always sees the own photos");
+  }
+  set(t, "returnPhotos", "1");
+  for (const answer of await seen()) assert.deepEqual(answer, { ok: true, value: one });
+  assert.deepEqual(await listStoreReturns(all, {}), { ok: true, value: { returns: [one], total: 1 } });
+});
+
+test("photos of returned goods and pictures of another supplier open for a store only with their switch", async t => {
+  const id = "f-00000000-0000-4000-8000-000000000005";
+  const names = ["vendor.return.read", "vendor.quote.request", "vendor.catalog.read"];
+  const files = (purpose: string, owner: string | null, open = false) => {
+    const { query } = database({ public: open, store: owner, storageKey: "k", sha256: "s", permissions: [...names, "shopper.return.request"],
+      file: { id, purpose, name: "a.png", mediaType: "image/png" }, files: [{ id }], history: [],
+      ownerKind: owner ? "store" : "person", readPermissions: names, writePermissions: names });
+    const own = { ...person(query), merchantId: "shop-a",
+      memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions: names }] };
+    const services = { store: { get: async () => ({ bytes: 1, stream: new Blob(["x"]).stream() }) } };
+    const parts = { guest: query, origin, who: { person: async () => person(query), member: async () => own, staff: async () => null } };
+    const { file, box } = createFiles(parts as unknown as App, services as unknown as Parameters<typeof createFiles>[1]);
+    return {
+      one: async (search = "?as=shop-a") => (await file(request("GET", undefined, search), id)).status,
+      all: async (search = "?as=shop-a") => (await box(request("GET", undefined, search), owner, purpose, "record-1")).status };
+  };
+  const photos = files("return-picture", null);
+  const theirs = files("product-picture", "maker");
+  const mine = files("product-picture", "shop-a");
+  for (const value of offValues) {
+    set(t, "returnPhotos", value);
+    set(t, "supplierPictures", value);
+    for (const closedOne of [photos, theirs])
+      assert.deepEqual([await closedOne.one(), await closedOne.all()], [404, 404], String(value));
+    assert.deepEqual([await mine.one(), await mine.all()], [200, 200], "the own products");
+    assert.equal(await photos.one(""), 200, "the buyer, who asks without a store");
+    assert.equal(await files("product-picture", "maker", true).one(), 200, "what everybody sees in the shop");
+  }
+  set(t, "returnPhotos", "1");
+  assert.deepEqual([await photos.one(), await photos.all(), await theirs.one()], [200, 200, 404], "one never opens the other");
+  set(t, "supplierPictures", "1");
+  assert.deepEqual([await theirs.one(), await theirs.all()], [200, 200]);
 });
