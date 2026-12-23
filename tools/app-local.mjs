@@ -5,14 +5,18 @@
 // Without --dev it needs a finished `npm run build`. The database lives in memory and ends with the
 // process. A check file runs in this process as `default({ origin, people, as })`, because the passwords
 // of the test people exist only here. It ends the app when it is done.
+// SOUQAK_TEST_UPLOADS=1 puts the simulated storage and virus scanner in front of the app, so that documents
+// can be sent. Without it uploads are closed, as in the real app.
 import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
+import { Readable } from "node:stream";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
+import { openTestUploads } from "../tests/fixtures/test-uploads.mjs";
 import { addApplicants } from "../tests/fixtures/vendor-applicants.mjs";
 
 const { values: { dev = false }, positionals } =
@@ -28,7 +32,8 @@ process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
 const { people, as, addPerson, database, close } = await openTestPeople({ origin });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
-await addApplicants({ as, addPerson, database });
+const applicants = await addApplicants({ as, addPerson, database });
+const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
 // SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
 const pictures = process.env.SOUQAK_PICTURES === "ready" ? [] : await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));
@@ -38,7 +43,16 @@ const { default: next } = await import("next");
 const app = next({ dev, hostname, port, webpack: true });
 await app.prepare();
 const handle = app.getRequestHandler();
-const server = createServer((request, response) => void handle(request, response));
+async function answer(request, response) {
+  if (!uploads || !/^\/api\/(files|applications)\//.test(request.url)) return handle(request, response);
+  const headers = new Headers(Object.entries(request.headers).filter(([, value]) => typeof value === "string"));
+  const hasBody = !["GET", "HEAD"].includes(request.method);
+  const found = await uploads.answer(new Request(origin + request.url, { method: request.method, headers, ...(hasBody && { body: Readable.toWeb(request), duplex: "half" }) }));
+  if (!found) return handle(request, response);
+  response.writeHead(found.status, Object.fromEntries(found.headers));
+  response.end(Buffer.from(await found.arrayBuffer()));
+}
+const server = createServer((request, response) => void answer(request, response).catch(error => { console.error(error); response.destroy(); }));
 await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done));
 console.log("Ready: " + origin);
 
@@ -46,11 +60,12 @@ async function stop() {
   server.closeAllConnections();
   await new Promise(done => server.close(done));
   await app.close();
+  await uploads?.close();
   await close();
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as });
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, applicants, uploads });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

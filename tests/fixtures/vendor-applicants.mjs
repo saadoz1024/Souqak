@@ -1,5 +1,6 @@
 // One invented person for each state of a vendor's application, made by the same server functions that the
 // app uses. They join the people of test-people.mjs. For tests and local screen checks.
+import { randomUUID } from "node:crypto";
 import { readApplication, saveApplication, sendApplication, startApplication } from "../../lib/server/applications.ts";
 import { decideApplication } from "../../lib/server/staff.ts";
 
@@ -24,6 +25,20 @@ const good = result => {
   return result.value;
 };
 
+/** One document, as the server saves it once the content is stored. There is no content here, only the file's name. */
+async function addDocument({ query }, name) {
+  const keys = [randomUUID(), randomUUID()], place = [null, "application-document", null];
+  const ask = async (sql, values) => {
+    const { answer } = (await query(sql, values)).rows[0];
+    if (answer.outcome !== "ok") throw Error("Test document: " + JSON.stringify(answer));
+    return answer;
+  };
+  await ask("SELECT souqak.begin_upload($1,$2,$3,$4,$5,1000) AS answer", [...keys, ...place]);
+  const { file } = await ask("SELECT souqak.finish_upload($1,$2,$3,$4,$5,$6,$7::jsonb) AS answer", [...keys, ...place, "f-" + randomUUID(),
+    JSON.stringify({ name, mediaType: "application/pdf", width: null, height: null, bytes: 1000, sha256: "a".repeat(64) })]);
+  return file.id;
+}
+
 /** `addPerson`, `as` and `database` come from openTestPeople. Answers what a test needs to change a state later. */
 export async function addApplicants({ as, addPerson, database }) {
   const reach = accountId => ({ accountId, query: (sql, values) => database.query({ personId: accountId }, sql, values),
@@ -41,6 +56,7 @@ export async function addApplicants({ as, addPerson, database }) {
     for (const [step, value] of Object.entries({ ...steps, store: { ...steps.store, link } }))
       mine = good(await saveApplication(person, mine.id, mine.revision, step, value));
     if (state === "draft") continue;
+    mine = good(await saveApplication(person, mine.id, mine.revision, "documents", [await addDocument(person, "licence.pdf")]));
     mine = good(await sendApplication(person, mine.id, mine.revision));
     if (state === "submitted") continue;
     good(await decideApplication(staff, mine.id, mine.revision, state, { ask: reasons.more, refuse: reasons.refused }[state]));
