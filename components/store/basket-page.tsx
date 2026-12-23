@@ -184,7 +184,6 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
                   <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")} ({countItems(count, lang)})</dt><dd><bdi dir="ltr">{price(total + saving)}</bdi></dd></div>
                   {saving > 0 && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(saving)}</bdi></dd></div>}
                   <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
-                  {!nothing && <div className={css.row}><dt>{t("الضرائب", "Tax")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>}
                   <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")}</dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
                 </dl>
                 <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
