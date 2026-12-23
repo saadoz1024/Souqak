@@ -84,6 +84,7 @@ test("messages between two sides about one subject", async t => {
     accountId: name, merchantId: business, query: (sql, values) => as(name, business, sql, values),
     memberships: [{ userId: name, merchantId: business, active: true, permissions: [read, send] }],
   });
+  const dana = () => member("dana", "shop-b");
   const [noura, sami, amal, badr] = [person("noura"), person("sami"), member("amal", "shop-a"), member("badr", "shop-a")];
 
   const about = (kind, id, text) => ({ subject: { kind, id }, key: randomUUID(), text });
@@ -447,6 +448,31 @@ test("messages between two sides about one subject", async t => {
       assert.equal(await refusal(lookUp(sami, { kind, id })), "missing");
       assert.equal(await refusal(startConversation(sami, about(kind, id, "Hi"))), "missing");
     }
+  });
+
+  await t.test("a supplier and one factory write about their manufacturing request", async () => {
+    await db.exec(`INSERT INTO souqak.stores (id, active, kind) VALUES ('trader', true, 'supplier'), ('plant', true, 'factory'), ('rival', true, 'factory');
+      INSERT INTO souqak.identities (user_id) VALUES ('tariq'), ('fadi'), ('rami');
+      INSERT INTO souqak.memberships VALUES ('tariq','trader',true,'{business.message.read,business.message.send}'),
+        ('fadi','plant',true,'{business.message.read,business.message.send}'), ('rami','rival',true,'{business.message.read,business.message.send}')`);
+    const { rows: [request] } = await db.query(`INSERT INTO manufacturing.requests (merchant_id, status, sent_at, factories, category, product_type, quantity, packaging, speed)
+      VALUES ('trader','sent',now(),'{plant}',$1,$1,100,'none','fast') RETURNING id`, [label("Shirt")]);
+    const copy = async factory => (await db.query(
+      "INSERT INTO manufacturing.offers (request_id, factory_id, factory) VALUES ($1,$2,'{}') RETURNING id", [request.id, factory])).rows[0].id;
+    const [id, other] = [await copy("plant"), await copy("rival")];
+    const [tariq, fadi, rami] = [member("tariq", "trader"), member("fadi", "plant"), member("rami", "rival")];
+    const subject = { kind: "manufacturing", id };
+    assert.equal(await refusal(startConversation(fadi, about("manufacturing", id, "Hello"))), "missing", "The supplier did not show its name");
+    assert.equal(await refusal(lookUp(fadi, subject)), "missing");
+    const { conversation } = await good(startConversation(tariq, about("manufacturing", id, "Which fabric?")));
+    await good(sendMessage(fadi, conversation, words("Cotton")));
+    assert.equal(await refusal(readConversation(rami, conversation)), "missing");
+    for (const stranger of [rami, dana()]) assert.equal(await refusal(lookUp(stranger, subject)), "missing");
+    await db.query("UPDATE manufacturing.requests SET requester = '{}' WHERE id = $1", [request.id]);
+    await good(startConversation(rami, about("manufacturing", other, "We can do it")));
+    await db.query("UPDATE manufacturing.offers SET status = 'closed' WHERE id = $1", [id]);
+    assert.equal(await refusal(sendMessage(fadi, conversation, words("Still there?"))), "closed");
+    assert.equal((await good(readConversation(tariq, conversation))).messages.length, 2, "Both may still read");
   });
 
   await t.test("nothing stays behind when a step fails", async () => {
