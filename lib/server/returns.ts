@@ -2,6 +2,7 @@
 // buyer works only on an own order, a store only on its own returns. Stock, money and notices move in
 // db/migrations/2026-12-26-returns.sql, in the transaction of the step. The refund is SIMULATED.
 import { permits, shopperPermits } from "../membership.ts";
+import { isOpen } from "./access-switches.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { createFulfilmentDoor } from "./fulfilment.ts";
 import { isKey, isRevision, record, unexpected, wrong, type Errors, type FieldError } from "./own-records.ts";
@@ -118,6 +119,14 @@ export async function readReturn(person: Buyer, id: unknown): Promise<Answer> {
   return ask(person.query, "SELECT souqak.read_return($1) AS answer", [id]);
 }
 
+/** What a store gets. Without the photos while that is closed, but it learns how many there are. */
+function forStore(answer: Answer): Answer {
+  if (!answer.ok || isOpen("returnPhotos")) return answer;
+  const hide = (one: Row) => ({ ...one, pictures: [], hiddenPictures: (one.pictures as unknown[]).length });
+  const value = answer.value as Row;
+  return { ok: true, value: Array.isArray(value.returns) ? { ...value, returns: value.returns.map(hide) } : hide(value) };
+}
+
 export async function listStoreReturns(member: Member, input: Row): Promise<Answer> {
   if (!may(member, "vendor.return.read")) return refuse("denied");
   const errors: [string, FieldError][] = unexpected(input, ["status", "page", "size"]);
@@ -131,13 +140,14 @@ export async function listStoreReturns(member: Member, input: Row): Promise<Answ
   const size = number("size", 10, 50);
   const status = input.status ?? null;
   if (status !== null && !(returnStates as readonly unknown[]).includes(status)) errors.push(["status", "invalid"]);
-  return found(errors) ?? ask(member.query, "SELECT souqak.list_store_returns($1,$2,$3) AS answer", [status, page, size]);
+  return found(errors)
+    ?? forStore(await ask(member.query, "SELECT souqak.list_store_returns($1,$2,$3) AS answer", [status, page, size]));
 }
 
 export async function readStoreReturn(member: Member, id: unknown): Promise<Answer> {
   if (!may(member, "vendor.return.read")) return refuse("denied");
   if (!isReturn(id)) return refuse("missing");
-  return ask(member.query, "SELECT souqak.read_store_return($1) AS answer", [id]);
+  return forStore(await ask(member.query, "SELECT souqak.read_store_return($1) AS answer", [id]));
 }
 
 // Which fields each step of a store takes besides action and revision.
@@ -155,14 +165,14 @@ export async function changeStoreReturn(member: Member, id: unknown, input: Row)
   if (step === "receive") {
     const lines = readLines(input.lines, ["good", "damaged"], 0);
     if (!lines) errors.push(["lines", wrong(input.lines)]);
-    return found(errors) ?? ask(member.query, "SELECT souqak.receive_return($1,$2,$3::jsonb) AS answer",
-      [id, revision, JSON.stringify(lines)]);
+    return found(errors) ?? forStore(await ask(member.query, "SELECT souqak.receive_return($1,$2,$3::jsonb) AS answer",
+      [id, revision, JSON.stringify(lines)]));
   }
   const reason = step === "refuse" && typeof input.reason === "string" ? input.reason.trim() : "";
   if (step === "refuse" && !reason) errors.push(["reason", "required"]);
   else if (reason.length > 500) errors.push(["reason", "too_long"]);
-  return found(errors) ?? ask(member.query, "SELECT souqak.decide_return($1,$2,$3,$4) AS answer",
-    [id, revision, step === "approve", reason || null]);
+  return found(errors) ?? forStore(await ask(member.query, "SELECT souqak.decide_return($1,$2,$3,$4) AS answer",
+    [id, revision, step === "approve", reason || null]));
 }
 
 /** The same way in as for fulfilment, whose list of refusals does not know `too_late`. */

@@ -72,6 +72,12 @@ const withSwitch = (opened: Answer): Answer => opened.public && storePictures.ha
   ? { ...opened, public: false, permissions: (opened.permissions as string[]).filter(name => !shopperActions.has(name)) }
   : opened;
 
+/** Whether a store asks for pictures that are still closed to it. `owner` is the store they belong to. */
+const closedTo = (person: Asking, purpose: string, owner: unknown) => "merchantId" in person
+  // The buyer asks without a store, so this never closes their own photos.
+  && ((purpose === "return-picture" && !isOpen("returnPhotos"))
+    || (purpose === "product-picture" && owner !== person.merchantId && !isOpen("supplierPictures")));
+
 const invalid = (errors: Record<string, string>) => send({ ok: false, code: "invalid", errors });
 const busy = () => refuse(503, "busy", undefined, { "Retry-After": "10" });
 const signedOut = () => refuse(401, "signed_out");
@@ -296,7 +302,7 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
     const { method, headers } = request;
     return forPerson(request, record === null ? ["GET", "POST"] : ["GET", "POST", "PUT"], store, async person => {
       const rule = await ask<Rule | null>(person.query, "SELECT souqak.file_limits($1) AS answer", [purpose]);
-      if (!rule || (rule.ownerKind === "store") !== (store !== null)) return missing();
+      if (!rule || (rule.ownerKind === "store") !== (store !== null) || closedTo(person, purpose, store)) return missing();
       const { ownerKind: _, readPermissions, writePermissions, ...limits } = rule;
       if (!await holds(person, method === "GET" && record !== null ? readPermissions : writePermissions, headers))
         return refuse(403, "denied");
@@ -326,7 +332,7 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
       if (method === "GET") {
         const opened = await open(person.query);
         // "missing" in both cases, so that the answer never tells that a file exists.
-        if (opened.outcome === "missing"
+        if (opened.outcome === "missing" || (!opened.public && closedTo(person, opened.file!.purpose, opened.store))
           || !(opened.public || await holds(person, opened.permissions as string[], headers))) return missing();
         return opened.outcome === "ok" ? show(request, opened) : refuse(409, opened.outcome, { file: opened.file });
       }

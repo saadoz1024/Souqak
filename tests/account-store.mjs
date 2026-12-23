@@ -20,12 +20,11 @@ const address = () => fresh() + "@example.invalid";
 async function migrated() {
   const db = new PGlite();
   await db.exec(`CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish;
-    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE outsider`);
+    CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE sq_app NOLOGIN; CREATE ROLE outsider`);
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
-  await db.exec(`CREATE ROLE sq_app NOLOGIN;
-    GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
+  await db.exec(`GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     CREATE ROLE app IN ROLE sq_app`);
   const copy = await db.dumpDataDir("none");
   await db.close();

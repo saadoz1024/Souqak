@@ -11,6 +11,7 @@ import { embeddedApp } from "./fixtures/embedded-app.mjs";
 void PGlite;
 // The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
 process.env.SOUQAK_PUBLIC_STORES = "1";
+process.env.SOUQAK_INVESTOR_FIGURES = "1";
 const storeRights = ["vendor.investment.read", "vendor.investment.answer", "vendor.investment.consent",
   "business.message.read", "business.message.send"];
 const investorRights = ["investor.store.read", "investor.compare", "investor.enquiry.write",

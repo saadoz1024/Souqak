@@ -568,6 +568,11 @@ test("quotes", async t => {
       return file.id;
     };
     const [sheet, robe] = [await pictured("sheet"), await pictured("robe")];
+    const pictures = async (who, ...of) => (await listProducts(who, ...of, new URLSearchParams())).value.products.map(p => p.pictureId);
+    assert.deepEqual(await pictures(buyer, "vendor", "north-mill"), [null, null], "closed: no name of a file");
+    assert.ok((await pictures(maker, "supplier", null)).includes(sheet), "the supplier always sees its own");
+    process.env.SOUQAK_SUPPLIER_PICTURES = "1";
+    t.after(() => { delete process.env.SOUQAK_SUPPLIER_PICTURES; });
     const shown = (await listProducts(buyer, "vendor", "north-mill", new URLSearchParams())).value.products;
     assert.deepEqual(shown.map(product => [product.id, product.stock, product.pictureId]),
       [["sheet", "available", sheet], ["towel", "unknown", null]]);

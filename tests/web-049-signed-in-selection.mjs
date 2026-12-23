@@ -36,7 +36,7 @@ test("WEB-049 signed-in seller grouping fixture", async t => {
   assert.notEqual(account, otherAccount);
 
   await db.exec(`
-    CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
+    CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN;
     CREATE ROLE shopper_a IN ROLE sq_shopper;
     CREATE ROLE shopper_b IN ROLE sq_shopper;`);

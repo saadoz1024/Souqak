@@ -94,7 +94,9 @@ test("files in the database", async t => {
     const waiting = await as("owner", "open_file($1)", [main.id]);
     const { name, bytes, scan: state } = waiting.file;
     assert.deepEqual([waiting.outcome, name, bytes, state], ["waiting", "cup.png", 1000, "waiting"]);
-    assert.deepEqual(Object.keys(waiting).sort(), ["file", "outcome", "permissions", "public"], "no way to the content");
+    // "store" is the owner, which only the server reads. It sends "file" alone (tests/files.test.ts).
+    assert.deepEqual(Object.keys(waiting).sort(), ["file", "outcome", "permissions", "public", "store"], "no way to the content");
+    assert.ok(!("store" in waiting.file));
     assert.equal(await open(null, main.id), "missing", "guests do not even see the name");
     assert.deepEqual(await as(null, "product_pictures('cup')"), []);
 
