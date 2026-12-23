@@ -10,9 +10,6 @@ const old = [
   "vendor.catalog.read", "vendor.catalog.publish", "supplier.order.read", "supplier.document.read",
   "investor.metrics.read", "factory.request.read", "factory.attachment.read",
 ];
-// Asked only of the team record on the server. Whoever adds it to the table removes it here.
-const serverOnly = ["vendor.team.invite"];
-
 test("permission names", async t => {
   const db = new PGlite();
   t.after(() => db.close());
@@ -88,7 +85,7 @@ test("permission names", async t => {
   });
 
   await t.test("every name is both on the server and in the table", async () => {
-    assert.deepEqual([...privateActions].sort(), [...await names("business"), ...serverOnly].sort());
+    assert.deepEqual([...privateActions].sort(), await names("business"));
     assert.deepEqual([...shopperActions].sort(), await names("shopper"));
     assert.deepEqual([...staffActions].sort(), await names("staff"));
   });

@@ -227,5 +227,9 @@
   [
     "2027-01-01-business-profile.sql",
     "b291458d46ecb84510871c93fb0c3d62bd5ec1731ff71159fbe3b8a5a365be66"
+  ],
+  [
+    "2027-01-02-team-people.sql",
+    "e7d903187d7baa9cdacd77be8cbdb669bcf6deea15c449964dcf93f50b59d870"
   ]
 ]

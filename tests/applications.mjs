@@ -159,7 +159,7 @@ test("store applications and their review", async t => {
       assert.deepEqual(permissions, names, kind);
       const { member } = await app.one("SELECT payload->'members'->0 AS member FROM team_private.state WHERE merchant_id=$1", [link]);
       assert.deepEqual([member[0], member[1].owner, member[1].manage], [person.accountId, true, true]);
-      assert.deepEqual(member[1].permissions, [...names, "vendor.team.invite"].sort());
+      assert.deepEqual(member[1].permissions, [...new Set([...names, "vendor.team.invite"])].sort());
       assert.equal(await count("dashboard.entitlements", `merchant_id='${link}' AND area='${kind}' AND tab='home'`), 1);
       assert.equal(await count("inventory.entitlements", `merchant_id='${link}'`), ["vendor", "supplier"].includes(kind) ? 2 : 0);
       assert.equal((await app.one("SELECT kind FROM souqak.stores WHERE id=$1", [link])).kind, kind);
@@ -707,7 +707,7 @@ test("store applications and their review", async t => {
     const code = await team.issueInvitation("sara", newcomer, grant);
     assert.equal(await held(), undefined, "an invitation alone gives nothing");
     assert.equal(await team.acceptInvitation(newcomer, code), true);
-    assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.read"] });
+    assert.deepEqual(await held(), { active: true, permissions: grant.permissions });
     assert.equal((await app.member(newcomer, "test-shop")).memberships.length, 1);
 
     // Stock rows follow the right to change stock, at the version the team record holds now.
@@ -826,7 +826,8 @@ test("store applications and their review", async t => {
       "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff",
       "setup_progress", "read_opening", "open_store", "list_cases", "open_assigned_case", "answer_case", "change_case",
       "open_case", "own_cases", "read_case", "write_case", "read_business_profile", "save_business_profile",
-      "list_business_profile", "list_partners", "read_partner"].map(name => [name, "app_login"])));
+      "list_business_profile", "list_partners", "read_partner",
+      "list_team", "add_person", "change_person", "own_invitations", "accept_invitation"].map(name => [name, "app_login"])));
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])
       await assert.rejects(app.person("reviewer").query(sql), { code: "42501" }, sql);
