@@ -79,7 +79,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 | Commit | Branch, worktree | What | Tests so far |
 |---|---|---|---|
-| ca6503a3 | `backend/keep-draft`, `backend-site-pages` | `keep: true` on `save`. Migration `2026-12-29-keep-draft.sql` | site-pages 21 of 21. Full check: eight of nine parts green, part `runner` was still running. Result: `logs-keep-2.txt` in the tools folder. Native suites not run |
+| ca6503a3 | `backend/keep-draft`, `backend-site-pages` | `keep: true` on `save`. Migration `2026-12-29-keep-draft.sql` | site-pages 21 of 21. Full check: all nine parts green, 1410 passed, 0 failed, 1 skipped. Native suites not run |
 | b28da140 | `backend/opening`, `backend-opening` | Stock of a product without options. Migration `2026-12-30-product-stock.sql` | product-options 20 of 20, six neighbours green. Full check not run |
 | a70c8a13 | the same | Nothing is sent or approved while a document is missing. Migration `2026-12-31-required-documents.sql` | applications 30 of 30 and 7 of 7, notices 4 of 4 (run before the last edit of the server file), types. Full check not run |
 
@@ -90,7 +90,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 **A helper is at work** (database points 1 and 2): worktree `backend-database`, branch `backend/database-drills` from 23f2f4ef. Order: every migration on an empty PostgreSQL 17 and on filled tables; `tests/backup-restore-native.mjs` and `docs/operations/backup-restore.md`. At the last look two new files, no commit. If its report is not in this session, read its commits and `handoffs/backend-database-drills.md` there. If neither exists, start a new "sonnet" helper with the same order.
 
 **Left, in order**
-1. Result of the `keep` check, answer of Code Review. Full check and native suites of a70c8a13. Then normal merge into `backend/base`, full check there, push, tell Vendor Dashboard (`keep`), Supplier officer and Frontend (stock).
+1. Answer of Code Review. Native suites. Full check and native suites of a70c8a13. Then normal merge into `backend/base`, full check there, push, tell Vendor Dashboard (`keep`), Supplier officer and Frontend (stock).
 2. **Opening a store** (Head, front of the backend part), new migration `2026-12-31-store-opening.sql`, not started. The design, read against the code:
    - `souqak.stores.is_open boolean NOT NULL DEFAULT true`. Approval (`create_business`) sets it false for a vendor and leaves `opened_at` empty until the opening. So stores in tests, and stores from before, count as open; only approval makes a store, and a test must prove that such a store is closed. Say this to the Head.
    - The view `souqak.open_shops` also asks `is_open`. Every reader for guests and shoppers goes through it: products, store page, website, basket, orders. `souqak.investor_listed` reads `stores` directly and needs it too. Publishing and saving go on as before.
