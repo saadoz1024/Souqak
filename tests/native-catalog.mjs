@@ -87,13 +87,14 @@ async function visible(reader) {
   return { all, revision: snapshot.revision };
 }
 
-test("native guest login, restart, saturation and revocation", async () => {
+test("native guest login, restart, saturation and revocation", async t => {
   const bootstrap = await checked("./e6/bootstrap.sql",
     "27cf1b4edb85de825acb71a035b15791f800ad5c5773c4d5bc365232b1352da8");
   const migration = await checked("../db/migrations/2026-12-12-merchant-boundaries.sql",
     "58a38fd288deddf222e0de2f596a0124ee7b6531efe117827a6f347a95fdef42");
   const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("../db-"));
+  t.after(() => rm(host, { recursive: true, force: true, maxRetries: 3 }));
   assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
   execFileSync(join(bin, "initdb"), ["-D", join(host, "data"), "-U", "fixture",
     "--auth-local=trust", "--auth-host=reject", "--no-locale", "-E", "UTF8"],
@@ -154,5 +155,4 @@ test("native guest login, restart, saturation and revocation", async () => {
     await reader.close();
   }
   await assert.rejects(reader.read(), unavailable);
-  await rm(host, { recursive: true });
 });

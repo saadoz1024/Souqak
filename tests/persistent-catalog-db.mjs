@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -45,11 +45,12 @@ async function guestRead(db, count) {
   return { all, revision: view.revision };
 }
 
-test("guest catalog survives disk reopen and respects store deactivation", async () => {
+test("guest catalog survives disk reopen and respects store deactivation", async t => {
   const migration = await sqlFile("../db/migrations/2026-12-12-merchant-boundaries.sql");
   const hash = createHash("sha256").update(migration).digest("hex");
   assert.equal(hash, "58a38fd288deddf222e0de2f596a0124ee7b6531efe117827a6f347a95fdef42");
   const dir = await mkdtemp(join(tmpdir(), "catalog-"));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 3 }));
   console.log(dir, hash);
   // PGlite initializes a new cluster in template1. Reconnect to postgres
   // before bootstrap so the supplied owner grant applies unchanged.
