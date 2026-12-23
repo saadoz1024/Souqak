@@ -1,13 +1,26 @@
 # Backend piece 19a: coupons and product reviews
 
-- Status: complete and joined into `backend/base` (4f4802a8). The pilot list has the migration's line. Nothing left to build in this piece.
-- Branch: `backend/coupons-reviews`, at `backend/base` 4f53a10d.
+**Closed since 23 December 2026:** Reading and writing reviews, votes and buyer photos answer 503 `stores_closed` until the server has `SOUQAK_PUBLIC_STORES=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
+
+- Status: coupon-try limit and own-review rule built and pushed on the branch, NOT joined: the Vice Head joins and pins the pilot list.
+- Branch: `backend/coupons-reviews`, `backend/base` c230ebd3 merged.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
 - Updated: 23 December 2026
-- Migration: `db/migrations/2026-12-24-coupons-reviews.sql`, SHA-256 with LF line ends `16a3b2150e20e519fc996e3a7ca0d387803ac081842d4452d947db537b90b59d`.
+- Migration: `db/migrations/2026-12-24-15-coupons-reviews.sql`, changed in place. Two more lines each in `2026-12-24-16-orders.sql` (`review_checkout`) and `2026-12-24-18-options-in-orders.sql` (`place_order`), so their pilot-list sums change too.
 
 ## Goal
 Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W039.
+
+## Limit on coupon tries (added 23 December)
+- 10 different unknown codes in 15 minutes per person (`souqak.coupon_try_settings`), one count for `check_coupon`, the checkout review and `place_order`. Table `souqak.coupon_tries`.
+- Only the answer `unknown` counts; the same code once; not with an empty basket; not text that cannot be a code.
+- Then `too_many` with `retryAfterMs` for every code. `/api/shopper/coupon`: 429 and `Retry-After`. In the review it is `coupon.outcome`, the answer stays 200 and `review` null; without a code the basket works.
+- A code that gave a discount is remembered for a day and is never blocked.
+- The gate is inside `souqak.use_coupon`, so `checkout_quote` needs no change. **Whoever replaces `checkout_quote` keeps `coupon := souqak.use_coupon(new_id, choice->>'coupon', ...)`.** Whoever replaces `review_checkout` or `place_order` keeps `souqak.lock_coupon_tries()` before the rolled-back block and `souqak.note_coupon_try(...)` after it.
+
+## Own reviews (added 23 December)
+- An active member of the store, or of another store with the same owner (the team record's `owner` flag), gets `own` for write, edit, vote and photo changes; `mine.mayWrite` is false. A store without a team record counts by its members only.
+- Somebody who left may again. Votes cast before joining stay.
 
 ## What has run (base 88da0d74)
 | Check | Result |
@@ -49,10 +62,10 @@ All answer `{ result }` or `{ error }`; 404 `missing` without a database.
 ## Settings for Saad (the builder's choices, none is his decision)
 - 30 days to edit; stars without text allowed; the store's answer is final; up to 5 photos; both coupon limits optional.
 - Should a buyer's name show on a review? Today: "Verified buyer".
-- May a member of a store review its own products? Today nothing stops it.
+- The coupon limit: 10 wrong codes in 15 minutes; an accepted code stays usable for a day.
 
 ## Known gaps
-- A code can be guessed (the Vice Head listed it for before registration opens).
+- The limit is per account: many accounts still guess many codes (registration is closed).
 - V016 has no box for the discount value, smallest basket, per-person limit or products, and no start or stop button. No screen writes a review or shows the store's answer.
 - Not tested: the native race, the routes in a running app, real photo upload (the tests insert the file rows).
 

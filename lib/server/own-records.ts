@@ -1,5 +1,6 @@
 // What the address book, the profile and the saved lists share: one signed-in person, one database
 // call per request, and the same answers over HTTP.
+import type { Closed } from "./access-switches.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import type { Person } from "./request.ts";
 import { failed, readJson, refuse as refused, send, stop } from "./route.ts";
@@ -14,7 +15,7 @@ export type Errors = Record<string, FieldError>;
 // The answers of the database functions and of this server. `unconfirmed`: maybe saved, maybe not, so the
 // person must look again before trying again.
 const failures = ["denied", "missing", "stale", "used", "full", "too_many", "unconfirmed", "unavailable"] as const;
-export type Failure = typeof failures[number];
+export type Failure = typeof failures[number] | Closed;
 
 export type Result<T> =
   | { ok: true; value: T }

@@ -1,6 +1,7 @@
 // Souqak's own content: the home page, the help topics and how to reach Souqak. Server only.
 // Tables and database checks: db/migrations/2026-12-24-22-store-settings.sql.
 import { staffPermits } from "../membership.ts";
+import { isOpen } from "./access-switches.ts";
 import type { Query } from "./db.ts";
 import type { Staff, Who } from "./request.ts";
 import { refuse as refuseRequest, send } from "./route.ts";
@@ -94,14 +95,16 @@ export async function stepContent(staff: Staff, kind: ContentKind, id: unknown, 
 
 // ---------------------------------------------------------------- What everybody may see
 
-/** The items by slot, in order. Product cards are the public ones of this moment. */
+/** The items by slot, in order. Product cards are the public ones of this moment. An item that shows a store
+ * is left out until store pages are open. */
 export async function publicHome(guest: Query): Promise<Result<Fields>> {
   const found = await call(guest, "SELECT souqak.public_home() AS answer", [], answer => answer.items as Fields[]);
   if (!found.ok) return found;
-  const cards = await productCards(guest, [...new Set(found.value.flatMap(item => item.products as string[]))]);
+  const items = found.value.filter(item => item.store === null || isOpen("stores"));
+  const cards = await productCards(guest, [...new Set(items.flatMap(item => item.products as string[]))]);
   const bySlug = new Map(cards.map(card => [card.slug, card]));
   const slotted: Record<string, Fields[]> = {};
-  for (const { slot, ...item } of found.value) {
+  for (const { slot, ...item } of items) {
     const store = item.store as Fields | null;
     (slotted[slot as string] ??= []).push({
       ...item, eyebrow: shown(item.eyebrow), title: shown(item.title), text: shown(item.text), button: shown(item.button),

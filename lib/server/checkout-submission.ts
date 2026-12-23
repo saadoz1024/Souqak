@@ -36,7 +36,7 @@ export type Review = Unknown<Amounts> & {
   lines: (Unknown<Omit<Line, "line" | "slug" | "productId" | "quantity">>
     & Pick<Line, "line" | "slug" | "productId" | "quantity"> & {
       merchantId: string;
-      availability: "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable";
+      availability: "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable" | "choose";
     })[];
 };
 

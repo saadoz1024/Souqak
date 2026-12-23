@@ -8,6 +8,9 @@ import {
 } from "../lib/server/lists.ts";
 import { start } from "./fixtures/people-lists.mjs";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const label = text => ({ ar: text, en: text });
 const supplier = id => ({ id, name: label(id), city: label("City"), products: [], category: label("Food"),
   rating: 4, minimumHalalas: 100 });

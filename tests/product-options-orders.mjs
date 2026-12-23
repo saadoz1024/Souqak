@@ -131,6 +131,33 @@ test("a product with options is bought one combination at a time", async t => {
     await clearBasket(person, (await read()).revision);
   });
 
+  await t.test("options that come after the product was put in the basket: choose, and nothing to pay", async () => {
+    const without = "UPDATE souqak.product_combinations SET retired_at=";
+    await admin(`${without}now()`);
+    await admin("UPDATE inventory.stock SET on_hand=9 WHERE product_id='shop-a-cup'");
+    assert.equal((await put(null, 2)).ok, true);
+    assert.equal((await put(null, 1, "shop-b-cup")).ok, true);
+    const words = async () => {
+      const basket = await read(), { review: seen } = await review();
+      const order = seen.lines.map(l => [l.slug, l.availability]).sort();
+      assert.deepEqual(basket.items.map(i => [i.slug, i.availability]), order, "basket and order say the same");
+      return { basket, seen, word: basket.items[0].availability };
+    };
+    const first = await words();
+    assert.deepEqual([first.word, first.basket.count, first.seen.review !== null], ["sufficient", 3, true]);
+
+    await admin(`${without}NULL`);
+    const now = await words();
+    const other = now.basket.items[1];
+    assert.deepEqual([now.word, now.basket.count, now.basket.itemsMinor, now.seen.review],
+      ["choose", 1, other.priceMinor, null]);
+    await admin("UPDATE inventory.stock SET on_hand=0 WHERE product_id='shop-a-cup'");
+    assert.equal((await words()).word, "choose", "whatever the stock of the product itself is");
+    assert.equal((await put(null, 1)).code, "choose_option");
+    assert.equal((await put(null, null)).ok, true, "it can be taken out");
+    await clearBasket(person, (await read()).revision);
+  });
+
   await t.test("a retired combination can only be taken out", async () => {
     await put(small, 1);
     await admin("UPDATE souqak.product_combinations SET retired_at=now() WHERE id=$1", [small]);

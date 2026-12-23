@@ -1,6 +1,7 @@
 // The customers of one store, from its own orders. Server only.
 // The id of a customer belongs to this store alone. A store never gets the account's id, a phone,
-// an email or a picture: see db/migrations/2026-12-25-reports.sql.
+// an email or a picture: see db/migrations/2026-12-25-reports.sql. Closed until SOUQAK_CUSTOMER_LISTS is on.
+import { closed } from "./access-switches.ts";
 import { call, createRoute, invalid, refuse, text, unexpected, wrong, isRevision, type Errors,
   type FieldError, type Result, type Route } from "./own-records.ts";
 import { may, readPaging, readSearch, type Actor } from "./reports.ts";
@@ -69,6 +70,8 @@ export function readFilter(input: Record<string, unknown>):
 }
 
 export async function listCustomers(actor: Actor, input: Record<string, unknown>): Promise<Result<CustomerList>> {
+  const off = closed("customers");
+  if (off) return off;
   if (!may(actor, "vendor.customer.read")) return refuse("denied");
   const filter = readFilter(input);
   const paging = readPaging(input);
@@ -80,6 +83,8 @@ export async function listCustomers(actor: Actor, input: Record<string, unknown>
 
 export async function readCustomer(actor: Actor, id: unknown,
   input: Record<string, unknown>): Promise<Result<CustomerDetail>> {
+  const off = closed("customers");
+  if (off) return off;
   if (!may(actor, "vendor.customer.read")) return refuse("denied");
   if (!isCustomerId(id)) return refuse("missing");
   const paging = readPaging(input);
@@ -90,6 +95,8 @@ export async function readCustomer(actor: Actor, id: unknown,
 
 /** `{ action: "block", reason, revision }` or `{ action: "unblock", revision }`. */
 export async function setBlock(actor: Actor, id: unknown, input: Record<string, unknown>): Promise<Result<Blocked>> {
+  const off = closed("customers");
+  if (off) return off;
   if (!may(actor, "vendor.customer.block")) return refuse("denied");
   if (!isCustomerId(id)) return refuse("missing");
   const blocked = input.action === "block";
