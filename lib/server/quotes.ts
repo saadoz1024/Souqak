@@ -3,6 +3,7 @@
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { Member } from "./request.ts";
+import { failed, readJson, refuse as answerRefusal, send, stop, type Result as Answered } from "./route.ts";
 import { calculateQuoteLines } from "./supplier-quote.ts";
 
 type Side = "vendor" | "supplier";
@@ -28,33 +29,16 @@ type FieldError = "required" | "invalid" | "not_supported" | "not_found" | "dupl
   | "too_many" | "too_large" | "below_minimum" | "above_subtotal" | "in_past";
 type Errors = Map<string, FieldError>;
 
-const refusals = {
-  denied: 403,
-  missing: 404,
-  // Somebody changed the quote since this person loaded it. `revision` names the current state.
-  stale: 409,
-  // The vendor's request was sent, so it cannot be edited or deleted any more.
-  sent: 409,
-  // Still a draft, so there is nothing to decline.
-  draft: 409,
-  // Accepted or declined.
-  closed: 409,
-  no_offer: 409,
-  expired: 409,
-  // The other store is closed, or the supplier left the directory before the request was sent.
-  partner_inactive: 409,
-  // The same click key came with different content.
-  key_used: 409,
-  unavailable: 503,
-  // Saved or not, nobody knows. The person looks first, and may then repeat the same click key.
-  unconfirmed: 503,
-} as const;
-type Refusal = keyof typeof refusals;
+/** route.ts answers 403 for denied, 404 for missing, 503 for unavailable and unconfirmed, and 409 for
+ * every other code. `stale` carries the revision of the current state. `sent` is a request that can no
+ * longer be edited, `draft` has nothing to decline yet, `closed` was accepted or declined,
+ * `partner_inactive` is a closed store or a supplier that left the directory, and `key_used` is the same
+ * click key with different content. */
+const refusals = ["denied", "missing", "stale", "sent", "draft", "closed", "no_offer", "expired",
+  "partner_inactive", "key_used", "unavailable", "unconfirmed"] as const;
+type Refusal = typeof refusals[number];
 
-type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: "invalid"; fields: Record<string, FieldError> }
-  | { ok: false; code: Refusal; revision?: string };
+type Result<T> = Answered<T, Refusal>;
 
 /** In a request the prices are the ones on the supplier's page that day: a guide, not an offer. */
 type Line = {
@@ -249,7 +233,7 @@ function present(stored: unknown): Quote | null {
 const refuse = (code: Refusal) => ({ ok: false, code }) as const;
 // fromEntries makes own properties, so no field name can reach the prototype.
 const invalid = (errors: Errors) =>
-  ({ ok: false, code: "invalid", fields: Object.fromEntries(errors) }) as const;
+  ({ ok: false, code: "invalid", errors: Object.fromEntries(errors) }) as const;
 const may = (member: Member, needed: readonly string[]) => needed.every(right =>
   permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, right, member.merchantId));
 
@@ -266,8 +250,8 @@ async function ask<T>(member: Member, call: string, values: unknown[],
   const outcome = answer?.outcome;
   if (!answer || typeof outcome !== "string") return refuse("unavailable");
   if (outcome === "ok") return { ok: true, value: pick(answer) };
-  if (outcome === "invalid") return { ok: false, code: outcome, fields: answer.fields as Record<string, FieldError> };
-  if (!Object.hasOwn(refusals, outcome)) return refuse("unavailable");
+  if (outcome === "invalid") return { ok: false, code: outcome, errors: answer.fields as Record<string, FieldError> };
+  if (!(refusals as readonly string[]).includes(outcome)) return refuse("unavailable");
   return {
     ok: false, code: outcome as Refusal,
     ...(typeof answer.revision === "string" && { revision: answer.revision }),
@@ -347,72 +331,29 @@ export const listProducts = (member: Member, side: Side, supplierId: string | nu
 export const listTraders = (member: Member, params: URLSearchParams): Shown =>
   list(member, "supplier.quote.write", params, ["search"], "sourcing.list_traders($1::jsonb)", []);
 
-const headers = { "Cache-Control": "no-store" };
-const bodyLimit = 65536;
-
-async function readJson(request: Request): Promise<object | "not_json" | "too_large"> {
-  const reader = request.body?.getReader();
-  if (!reader) return "not_json";
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return "too_large";
-      }
-      chunks.push(value);
-    }
-    const input: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return isObject(input) ? input : "not_json";
-  } catch {
-    return "not_json";
-  }
-}
-
-function reply(result: Result<Record<string, unknown>>, status = 200) {
-  if (result.ok) return Response.json({ result: result.value }, { status, headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.fields }, { status: 400, headers });
-  return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
-    { status: refusals[result.code], headers });
-}
-
 /** `resolve` answers who is asking, from the checked session. `origin` comes from the settings,
  * never from a request header. */
 export function createQuotes(resolve: (headers: Headers) => Promise<Member | null>, origin: string) {
-  const { host } = new URL(origin);
-
   async function serve(request: Request, store: string, show: (member: Member, params: URLSearchParams) => Shown,
     change?: (member: Member, input: object) => Shown, saved?: number): Promise<Response> {
-    const failure = (status: number, error: string, extra?: Record<string, string>) =>
-      Response.json({ error }, { status, headers: { ...headers, ...extra } });
-    const write = request.method === "POST" && change !== undefined;
-    if (!write && request.method !== "GET") return failure(405, "method", { Allow: change ? "GET, POST" : "GET" });
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403, "denied");
-
+    const stopped = stop(request, origin, change ? ["GET", "POST"] : ["GET"]);
+    if (stopped) return stopped;
     try {
       const member = await resolve(request.headers);
-      if (!member) return failure(401, "signed_out");
-      if (member.merchantId !== store) return failure(403, "denied");
+      if (!member) return answerRefusal(401, "signed_out");
+      if (member.merchantId !== store) return answerRefusal(403, "denied");
       const params = new URL(request.url).searchParams;
-      if (!write) return reply(await show(member, params));
-      if (params.size) return failure(400, "invalid");
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415, "not_json");
+      if (request.method === "GET" || !change) return send(await show(member, params));
+      if (params.size) return answerRefusal(400, "invalid");
       const input = await readJson(request);
-      if (typeof input === "string") return failure(input === "too_large" ? 413 : 400, input);
+      if (input instanceof Response) return input;
       // A slow upload gives time to sign out or to lose a permission.
       const current = await resolve(request.headers);
-      if (!current) return failure(401, "signed_out");
-      if (current.accountId !== member.accountId || current.merchantId !== store) return failure(403, "denied");
-      return reply(await change(current, input), saved);
-    } catch {
-      return failure(503, "unavailable");
+      if (!current) return answerRefusal(401, "signed_out");
+      if (current.accountId !== member.accountId || current.merchantId !== store) return answerRefusal(403, "denied");
+      return send(await change(current, input), saved);
+    } catch (error) {
+      return failed(error);
     }
   }
 

@@ -35,7 +35,7 @@ function member(permissions = all, answer: unknown = { outcome: "ok", quote: nul
   };
   return { who, calls };
 }
-type Answer = { ok: boolean; code?: string; fields?: Record<string, string>; value?: Record<string, unknown> };
+type Answer = { ok: boolean; code?: string; errors?: Record<string, string>; value?: Record<string, unknown> };
 const ask = async (side: "vendor" | "supplier", input: object, id: string | null = null) =>
   await changeQuote(member().who, side, id, { key, ...(id && { revision: "1" }), ...input }) as Answer;
 /** The content as the database receives it. */
@@ -58,7 +58,7 @@ test("each wrong field of a request has its own answer", async () => {
     },
   });
   assert.deepEqual([wrong.ok, wrong.code], [false, "invalid"]);
-  assert.deepEqual(wrong.fields, {
+  assert.deepEqual(wrong.errors, {
     colour: "not_supported", supplierId: "invalid", discountMinor: "not_supported",
     "lines.0.quantity": "invalid", "lines.1.productId": "duplicate", "lines.2.productId": "required",
     "lines.2.quantity": "invalid", "lines.3": "invalid", "lines.4.unitPriceMinor": "not_supported",
@@ -66,19 +66,19 @@ test("each wrong field of a request has its own answer", async () => {
     wantedBy: "invalid", deliveryAddress: "too_long", notes: "invalid",
   });
   for (const lines of [undefined, null, []])
-    assert.deepEqual((await ask("vendor", { action: "draft", supplierId: "mill", request: { lines } })).fields,
+    assert.deepEqual((await ask("vendor", { action: "draft", supplierId: "mill", request: { lines } })).errors,
       { lines: "required" });
   const many = Array.from({ length: 101 }, (_, index) => ({ productId: "p" + index, quantity: 1 }));
-  assert.deepEqual((await ask("vendor", { action: "send", supplierId: "mill", request: { lines: many } })).fields,
+  assert.deepEqual((await ask("vendor", { action: "send", supplierId: "mill", request: { lines: many } })).errors,
     { lines: "too_many" });
   const sneaky = await changeQuote(member().who, "vendor", null, JSON.parse('{"__proto__":1}')) as Answer;
-  assert.ok(Object.hasOwn(sneaky.fields!, "__proto__"));
+  assert.ok(Object.hasOwn(sneaky.errors!, "__proto__"));
 });
 
 test("sending an offer needs every price and term, a draft may wait with them", async () => {
   const lines = [{ productId: "cup", quantity: 2, unitPriceMinor: 150 }, { productId: "plate", quantity: 1, unitPriceMinor: "" }];
   const missing = await ask("supplier", { action: "send", traderId: "shop-b", offer: { lines } });
-  assert.deepEqual(missing.fields, {
+  assert.deepEqual(missing.errors, {
     "lines.1.unitPriceMinor": "required", currency: "required", shippingMinor: "required",
     validUntil: "required", deliveryDaysMin: "required", deliveryDaysMax: "required",
   });
@@ -89,7 +89,7 @@ test("sending an offer needs every price and term, a draft may wait with them", 
   const wrong = await ask("supplier", { action: "draft", traderId: "shop-b", offer: {
     ...offer, currency: "USD", discountMinor: 301, shippingMinor: -1, deliveryDaysMin: 8, attachmentIds: ["a"],
   } });
-  assert.deepEqual(wrong.fields, {
+  assert.deepEqual(wrong.errors, {
     attachmentIds: "not_supported", currency: "invalid", shippingMinor: "invalid",
     deliveryDaysMax: "below_minimum", discountMinor: "above_subtotal",
   });
@@ -103,10 +103,10 @@ test("totals come from the one calculation and stay whole", async () => {
   assert.deepEqual(sent.lines.map((line: { totalMinor: number }) => line.totalMinor), [300, 0]);
   assert.deepEqual([sent.subtotalMinor, sent.discountMinor, sent.shippingMinor, sent.totalMinor], [300, 50, 1000, 1250]);
   const huge = { productId: "cup", quantity: 2, unitPriceMinor: Number.MAX_SAFE_INTEGER };
-  assert.deepEqual((await ask("supplier", { action: "send", traderId: "shop-b", offer: { ...offer, lines: [huge] } })).fields,
+  assert.deepEqual((await ask("supplier", { action: "send", traderId: "shop-b", offer: { ...offer, lines: [huge] } })).errors,
     { lines: "too_large" });
   assert.deepEqual((await ask("supplier", { action: "send", traderId: "shop-b",
-    offer: { ...offer, lines: [{ ...huge, quantity: 1 }], shippingMinor: 1 } })).fields, { shippingMinor: "too_large" });
+    offer: { ...offer, lines: [{ ...huge, quantity: 1 }], shippingMinor: 1 } })).errors, { shippingMinor: "too_large" });
 });
 
 test("a request shows guide totals without storing any", async () => {
@@ -158,11 +158,11 @@ test("each step has its own permission, asked before the database", async () => 
 test("a step that a side does not have, a wrong key and stray content are refused", async () => {
   const id = "q-2026-00001";
   for (const [side, action] of [["supplier", "accept"], ["vendor", "constructor"], ["vendor", undefined]] as const)
-    assert.equal((await ask(side, { action }, id)).fields?.action, action ? "invalid" : "required");
-  assert.equal((await ask("vendor", { action: "accept", supplierId: "mill" })).fields?.action, "invalid", "a new quote");
-  assert.deepEqual((await ask("vendor", { action: "accept", key: "1", revision: "0", request }, id)).fields,
+    assert.equal((await ask(side, { action }, id)).errors?.action, action ? "invalid" : "required");
+  assert.equal((await ask("vendor", { action: "accept", supplierId: "mill" })).errors?.action, "invalid", "a new quote");
+  assert.deepEqual((await ask("vendor", { action: "accept", key: "1", revision: "0", request }, id)).errors,
     { key: "invalid", revision: "invalid", request: "not_supported" });
-  assert.deepEqual((await ask("vendor", { action: "send", supplierId: "mill", offer })).fields,
+  assert.deepEqual((await ask("vendor", { action: "send", supplierId: "mill", offer })).errors,
     { offer: "not_supported", request: "required" });
   assert.equal((await ask("vendor", { action: "accept" }, "Q 1")).code, "missing");
 });
@@ -180,7 +180,7 @@ test("the answer of the database becomes a clear answer, without its detail", as
   assert.deepEqual(stale, { ok: false, code: "stale", revision: "4" });
   const refused = { outcome: "invalid", fields: { "lines.0.quantity": "below_minimum" } };
   assert.deepEqual(await changeQuote(member(all, refused).who, "vendor", null, { key, action: "send", supplierId: "mill", request }),
-    { ok: false, code: "invalid", fields: refused.fields });
+    { ok: false, code: "invalid", errors: refused.fields });
   const secret = Error("Failing row contains (secret)");
   assert.deepEqual(await changeQuote(member(all, secret).who, "vendor", "q-2026-00001", accept), { ok: false, code: "unavailable" });
   const lost = Object.assign(Error("lost"), { code: "COMMIT_UNKNOWN" });
@@ -196,8 +196,8 @@ test("list filters are checked and passed on", async () => {
     { page: 2, size: 20, status: ["offered", "expired"], month: "2026-12", search: "Mill" }]);
   const wrong = await listQuotes(who, "vendor",
     new URLSearchParams("status=offered,new&month=2026-13&page=0&size=51&sort=id")) as Answer;
-  assert.deepEqual(wrong.fields, { sort: "not_supported", status: "invalid", month: "invalid", page: "invalid", size: "invalid" });
-  assert.deepEqual((await listTraders(who, new URLSearchParams("category=home")) as Answer).fields, { category: "not_supported" });
+  assert.deepEqual(wrong.errors, { sort: "not_supported", status: "invalid", month: "invalid", page: "invalid", size: "invalid" });
+  assert.deepEqual((await listTraders(who, new URLSearchParams("category=home")) as Answer).errors, { category: "not_supported" });
   assert.equal(calls.length, 1);
 });
 

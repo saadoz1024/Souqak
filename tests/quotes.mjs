@@ -337,7 +337,7 @@ test("quotes", async t => {
     assert.equal(await code(step(maker, "supplier", await seen(maker, "supplier", quote.id), "send", { offer: offer() })), "partner_inactive");
     await admin("UPDATE souqak.stores SET active = (id <> 'store-m')");
     assert.equal(await code(step(buyer, "vendor", quote, "accept")), "partner_inactive");
-    assert.deepEqual((await step(buyer, "vendor", null, "send", { supplierId: "north-mill", request: request() })).fields,
+    assert.deepEqual((await step(buyer, "vendor", null, "send", { supplierId: "north-mill", request: request() })).errors,
       { supplierId: "not_found" });
     await admin("UPDATE souqak.stores SET active = true");
 
@@ -392,10 +392,10 @@ test("quotes", async t => {
     const before = await everything();
     const wrong = await step(buyer, "vendor", null, "send", { supplierId: "north-mill", request: request({ wantedBy: day(-1),
       lines: [{ productId: "towel", quantity: 9 }, { productId: "robe", quantity: 1 }, { productId: "rug", quantity: 1 }, { productId: "none", quantity: 1 }] }) });
-    assert.deepEqual(wrong.fields, { wantedBy: "in_past", "lines.0.quantity": "below_minimum",
+    assert.deepEqual(wrong.errors, { wantedBy: "in_past", "lines.0.quantity": "below_minimum",
       "lines.1.productId": "not_found", "lines.2.productId": "not_found", "lines.3.productId": "not_found" });
     for (const supplierId of ["store-m", "quiet-mill", "nobody"])
-      assert.deepEqual((await step(buyer, "vendor", null, "send", { supplierId, request: request() })).fields, { supplierId: "not_found" });
+      assert.deepEqual((await step(buyer, "vendor", null, "send", { supplierId, request: request() })).errors, { supplierId: "not_found" });
     assert.deepEqual(await everything(), before);
 
     // A draft may wait with the minimum and the date. The supplier may offer less, and what it does not show.
@@ -405,7 +405,7 @@ test("quotes", async t => {
     const quote = await offered(await asked(), { discountMinor: 0, lines: [{ productId: "robe", quantity: 1, unitPriceMinor: 0 }] });
     assert.equal(quote.offers[0].totalMinor, 5000);
     const bad = await step(maker, "supplier", quote, "send", { offer: offer({ validUntil: day(-1), lines: [{ productId: "rug", quantity: 1, unitPriceMinor: 297 }] }) });
-    assert.deepEqual(bad.fields, { validUntil: "in_past", "lines.0.productId": "not_found" });
+    assert.deepEqual(bad.errors, { validUntil: "in_past", "lines.0.productId": "not_found" });
   });
 
   await t.test("a version keeps its product names after the product changed or went", async () => {
@@ -418,13 +418,13 @@ test("quotes", async t => {
     await admin("DELETE FROM souqak.products WHERE id = 'brief'");
     assert.deepEqual((await seen(maker, "supplier", quote.id)).request.lines, quote.request.lines);
     assert.deepEqual((await step(maker, "supplier", await seen(maker, "supplier", quote.id), "send",
-      { offer: offer({ discountMinor: 0, lines: [{ productId: "brief", quantity: 1, unitPriceMinor: 5 }] }) })).fields,
+      { offer: offer({ discountMinor: 0, lines: [{ productId: "brief", quantity: 1, unitPriceMinor: 5 }] }) })).errors,
     { "lines.0.productId": "not_found" });
   });
 
   await t.test("a supplier starts a quote only for a store that asked before", async () => {
     const start = (action, traderId) => step(maker, "supplier", null, action, { traderId, offer: offer() });
-    assert.deepEqual((await start("send", "shop-b")).fields, { traderId: "not_found" });
+    assert.deepEqual((await start("send", "shop-b")).errors, { traderId: "not_found" });
     const traders = async search => (await listTraders(maker, new URLSearchParams(search))).value;
     assert.deepEqual((await traders("")).traders.map(trader => trader.id), ["shop-a"]);
     // A request that was never sent is private, so it does not count.
