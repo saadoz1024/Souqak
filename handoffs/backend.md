@@ -65,7 +65,37 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, fourteenth session. This part wins over everything below.**
+**Newest, 23 December, fifteenth session. STOPPED by Saad's order to all sessions (seen in the Head's thread). This part wins over everything below.** Start nothing until Saad says go on.
+
+| Piece | State |
+|---|---|
+| Services | **92f7e303, bbf2a74b** on `backend/services` (worktree `backend-services`). `2027-01-06-services.sql`, `lib/server/services.ts`, switch `SOUQAK_SERVICES`. Reading only |
+| Affiliates | **4acea620**, same branch. `2027-01-07-affiliates.sql`, `lib/server/affiliates.ts`, switch `SOUQAK_AFFILIATES`. Keeps the percentage only (5 to 30); figures are zeros with `counting: false`, `link` is null because no public address opens a store |
+| Ended invitations, promised to Design Review | **7d654ea6** on `backend/invitations` (worktree `backend-invitations`). `2027-01-08-ended-invitations.sql`: `expired` per invitation, `store.name` is never null |
+| Booking | **df27f5d5** on `backend/booking` (worktree `backend-booking`, contains `backend/services`). `2027-01-09-booking.sql`, `lib/server/bookings.ts`, switch `SOUQAK_BOOKING`. Asking for a time works; confirm and cancel answer 409 `undecided` |
+| Money rule 15e10a22, waybill 6897da73 | Unchanged, now pushed too. No answer from Code Review seen, and none on the three corrected tests in `backend/base` |
+
+All five branches are pushed. Not joined: `backend/base` is still 1bc8b5bf. **None of the new pieces is with Code Review yet.**
+
+**Checked:** own tests of each piece, types, migrations, switches, wrong-account, gitleaks and scan green. 15 deliberate breaks, all caught (`logs-breaks-*`). `tests/services-native.mjs` 5 of 5 on a real PostgreSQL: one time asked for by two at once, a double click, two commissions at once.
+**Full check on 4acea620** (`logs-services-full-1`): 8 of 9 parts green. db4 failed only on the list in `tests/applications.mjs` of functions that the app may call; the new names were added (bbf2a74b, df27f5d5) and that file is 30 of 30. The nine parts were NOT run again on the final commits.
+**Not run:** full check on invitations and booking, `migrations-native`, `pilot-upgrade-native` and the other native suites on any of them, the real Mailpit, speed.
+
+**Shapes:** services and affiliates agreed with Design Review unchanged. The booking shape and the invitation fields were sent, no answer read yet. Design Review has the texts (thread messages of 23 December).
+
+**Next, when Saad says go on**
+1. Read the answers of Code Review (money, waybill, three tests) and of Design Review (booking). Send Code Review the four new pieces, with the changed list in `tests/applications.mjs` named.
+2. Join in `backend-base`: money, waybill, services, invitations, booking, and main from part 14 on. `lib/membership.ts`, `access-switches.ts`, `tests/applications.mjs` and `db/pilot/migrations.json` may collide (`pin-migrations.mjs`). Full check, native suites, push, tell Frontend, Design Review, GitHub & Deployment.
+3. The one report on services and affiliates, the real Mailpit once, then speed (measure first).
+
+**For the Head and Saad**
+- Owners of stores that exist already get none of the new rights (`vendor.service.read`, `vendor.affiliate.*`, `vendor.booking.*`); new owners do, no staff role does. Giving them is an access change that needs Saad's yes, like 2027-01-03.
+- Open: who enters providers and times; who is a marketer and does each get an own link (the picture has one per store); who confirms a booking and what cancelling means; who pays commission and when. A waiting request holds its time until that is decided.
+
+**Tools:** `node D:/Souqak-Setup/backend/breaks.mjs <worktree> <breaks.json> <new log folder>` tries deliberate breaks in copies. The copies (`logs-breaks-*/copies`) are ours and may go, but each holds a junction to the shared `node_modules`: remove the junction first, never delete through it.
+
+**Older: 23 December, fourteenth session.**
+
 
 | Piece | State |
 |---|---|
