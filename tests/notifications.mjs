@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
+import { createNotifications } from "../lib/server/notifications.ts";
 
 const members = {
   owner: ["shop-a", true, ["vendor.catalog.read", "supplier.order.read"]],
@@ -346,4 +347,49 @@ test("notifications", async t => {
     assert.equal(await shipped(chooser, "switched-off"), 0);
     assert.equal((await settings("reader")).revision, "0", "another person's settings did not change");
   });
+
+
+  await t.test("the routes work against the real database functions", async () => {
+    const caller = await fresh("caller");
+    await shipped(caller, "ord-261223-abcdefgh");
+    await tell({ person: caller, kind: "account.password.changed", subject: caller });
+    const person = { accountId: caller, query: async (sql, values) => {
+      await db.exec("SET SESSION AUTHORIZATION app_login");
+      try {
+        return await db.transaction(async tx => {
+          await tx.query("SELECT set_config('souqak.person_id',$1,true)", [caller]);
+          return tx.query(sql, values);
+        });
+      } finally {
+        await db.exec("SET SESSION AUTHORIZATION postgres");
+      }
+    } };
+    const origin = "http://127.0.0.1:3000";
+    const handle = createNotifications({ person: async () => person, member: async () => null }, origin);
+    const send = async (route, path, body, noticeId) => {
+      const response = await handle(new Request(origin + "/api/notifications" + path, {
+        method: body ? "POST" : "GET",
+        headers: { host: "127.0.0.1:3000", ...(body && { origin, "content-type": "application/json" }) },
+        ...(body && { body: JSON.stringify(body) }),
+      }), route, noticeId);
+      return { status: response.status, ...await response.json() };
+    };
+    const first = (await send("list", "?size=1&since=2026-01-01&topic=security")).result;
+    assert.equal(first.items.length, 1);
+    const [notice, order] = (await send("list", "")).result.items;
+    assert.deepEqual((await send("list", `?before=${notice.id}&state=unread`)).result.items.map(item => item.id),
+      [order.id]);
+    assert.deepEqual((await send("open", `/${notice.id}`, null, notice.id)).result, { type: "account", id: caller });
+    // The order behind this notice does not exist.
+    assert.equal((await send("open", `/${order.id}`, null, order.id)).status, 404);
+    assert.deepEqual((await send("read", "/read", { ids: [notice.id] })).result, { marked: 1, unread: 1 });
+    assert.deepEqual((await send("read", "/read", { through: notice.id, topic: "orders" })).result,
+      { marked: 1, unread: 0 });
+    assert.deepEqual((await send("unread", "/unread")).result, { unread: 0 });
+    const changes = { revision: "0", quiet: true, quietFrom: "23:00", choices: { "shop.order.shipped": { push: false } } };
+    assert.equal((await send("settings", "/settings", changes)).result.quietFrom, "23:00");
+    assert.deepEqual(await send("settings", "/settings", changes), { status: 409, error: "stale", revision: "1" });
+    assert.equal((await send("settings", "/settings")).result.revision, "1");
+  });
+
 });
