@@ -166,6 +166,19 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 - **Accepted team member into `souqak.memberships`:** piece 14.
 - **Digital products (V021):** a new piece after the release (Head, 23 December).
 
+## Four points from Quality's review, order of the Head, 23 December
+
+Conditions before accounts open to the public, none blocks the pages. First the present round, then these. The regular report with the counts and the questions for Saad went to the Head together with the answer.
+
+| Point | Who | State |
+|---|---|---|
+| A. Strangers can keep a new browser out | Piece 2, **only after the Head's answer** | Proposal sent: `reset` in `auth.ts` also gives the browser the device mark, so the recovery mail is the way out. No table, mail or screen. Alternative: a separate mail link. The limit of 50 stays |
+| B. `SOUQAK_ADDRESS_HEADER` is in no file under `deploy/` | I | `Caddyfile.example` writes one own header with the caller's address and replaces what the caller sent, `compose.yaml` names it. Test with a real Caddy on GitHub and a forged header. Prepare only, no server is changed |
+| C. Search reads the whole list | Piece 10, after its present list, told | Contract with Frontend before any code or change to W031. 5,000 invented products |
+| D. No other site may show the app in a frame | I | `frame-ancestors 'none'` in `next.config.ts` with a test. I found no `<iframe` in `app`, `lib`, `components`, `public` |
+
+B and D are one pull request: to the Head before any merge, exact head to Quality directly (Quality is free for our pull requests).
+
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
