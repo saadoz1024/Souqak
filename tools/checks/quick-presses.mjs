@@ -10,13 +10,14 @@ export const watch = context => context.addInitScript(() => {
     const open = !!document.querySelector("dialog[open]");
     if (!open) opened = null; else opened ??= Date.now();
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["open"] });
-  addEventListener("pointerdown", ({ target, clientX: x, clientY: y }) => {
+  addEventListener("pointerdown", ({ target }) => {
     const now = Date.now(), button = target.closest?.("dialog[open] button");
-    const second = before && now - before.now < 480 && Math.hypot(x - before.x, y - before.y) < 38;
+    // The start of the press before it, wherever that one was. The page asks for 0.8 s.
+    const second = before && now - before < 700;
     window.quick.all++;
     // 0.7 s: well before the page lets a pointer through, so that a slow moment of this PC is no fault.
     if (button && opened !== null && now - opened >= 700 && !second) window.quick.good.push([now, button.textContent.trim()]);
-    before = { now, x, y };
+    before = now;
   }, true);
 });
 

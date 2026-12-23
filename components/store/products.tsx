@@ -9,7 +9,7 @@ import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
-import { hold, openQuestion, pause } from "./question";
+import { changed, hold, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -63,6 +63,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { items, counts, total, page, size } = list;
+  const rows = items.map(({ id }) => id).join(), drawn = useRef(rows);
   const seesStock = counts.outOfStock !== null;
   const pages = Math.max(1, Math.ceil(total / size));
   const picked = items.filter(({ id }) => ticked.has(id));
@@ -101,10 +102,12 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     setOld(null);
     ended.current = false;
     setSaved({});
+    // Another row may lie under the pointer now: the second press of a double click must not change that one.
+    if (drawn.current !== rows) changed();
+    drawn.current = rows;
     if (!returning.current) return;
     returning.current = false;
-    // Another row may lie under the pointer now: the second press of a double click must not change that one.
-    if (pressed.current.rows !== items.map(({ id }) => id).join()) hold(pause - (performance.now() - pressed.current.at));
+    if (pressed.current.rows !== rows) hold(pause - (performance.now() - pressed.current.at));
     // The button that reads the list again is still here, and goes with the next drawing.
     const at = document.activeElement;
     if (!at || at === document.body || at === again.current) top.current?.focus({ preventScroll: true });
@@ -172,7 +175,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
       else if (old && products.some(({ id }) => !moving.current.has(id))) say(t("هذا التغيير محفوظ. حدّث القائمة قبل تغييره مرة أخرى.", "This change is saved. Load the list again before you change it once more."));
       return;
     }
-    pressed.current = { at: performance.now(), rows: items.map(({ id }) => id).join() };
+    pressed.current = { at: performance.now(), rows };
     for (const { id } of list) moving.current.add(id);
     if (!running.current++) setMessage([]);
     setSaving(now => ({ ...now, ...Object.fromEntries(list.map(({ id }) => [id, change === "publish"])) }));

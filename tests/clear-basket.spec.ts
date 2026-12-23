@@ -36,10 +36,16 @@ for (const lang of ["ar", "en"]) {
       await cancel.press("Escape");
       await expect(clear).toBeFocused();
       await expect(modal.getByTestId("cart-item")).toHaveCount(1);
+      // Quick second presses do not count.
+      const read = () => page.waitForTimeout(900);
+      await read();
       await clear.press("Enter");
+      await read();
       await cancel.press("Enter");
       await expect(clear).toBeFocused();
+      await read();
       await clear.press("Enter");
+      await read();
       await modal
         .getByRole("button", {
           name: ar ? "تأكيد مسح السلة" : "Confirm clear basket",
@@ -92,4 +98,43 @@ test("a stale confirmation cannot clear an item added in another tab", async ({
   ).toBeFocused();
   await expect(modal.getByTestId("cart-item")).toHaveCount(2);
   await expect(other.getByTestId("cart")).toHaveAttribute("data-count", "2");
+});
+
+test("a double click on Clear basket does not confirm it", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("souqak.demo.v1"))
+      localStorage.setItem(
+        "souqak.demo.v1",
+        JSON.stringify({ items: { iphone: 1 }, saved: [] }),
+      );
+  });
+  await page.goto("/?product=iphone");
+  await page.getByTestId("language").click();
+  await page.getByTestId("cart").click();
+  const modal = page.getByRole("dialog");
+  const clear = modal.getByRole("button", { name: "Clear basket", exact: true });
+  const confirm = modal.getByRole("button", { name: "Confirm clear basket" });
+  const cancel = modal.getByRole("button", { name: "Cancel", exact: true });
+  // Where both lie on top of each other.
+  await clear.click();
+  await confirm.click({ trial: true });
+  const answer = (await confirm.boundingBox())!;
+  await cancel.click();
+  await clear.click({ trial: true });
+  const start = (await clear.boundingBox())!;
+  const x = Math.min(start.x + start.width, answer.x + answer.width) - 8;
+  const y = Math.max(start.y, answer.y) + 8;
+  for (const gap of [60, 300]) {
+    await page.waitForTimeout(900);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(gap);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(400);
+    await expect(modal.getByTestId("cart-item")).toHaveCount(1);
+    await expect(confirm).toBeVisible();
+    await cancel.click();
+  }
+  await clear.click();
+  await confirm.click();
+  await expect(modal.getByTestId("cart-item")).toHaveCount(0);
 });

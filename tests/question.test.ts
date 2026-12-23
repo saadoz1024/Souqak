@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answers, hold, pause, pressed, type Press } from "../components/store/question.ts";
+import { answers, hold, pause, reaches, type Press } from "../components/store/question.ts";
 
 test("a pause only ever ends later, never earlier", async t => {
   const dataset: Record<string, string> = {}, held = () => "hold" in dataset;
@@ -32,39 +32,39 @@ test("a pause only ever ends later, never earlier", async t => {
   assert.equal(held(), false);
 });
 
-test("only a press that began on the open question answers it", () => {
-  const shown = 10_000, press = (began: number, more: Partial<Press> = {}): Press => ({ began, key: null, x: 0, y: 0, end: null, repeated: false, spent: false, ...more });
-  const mouse = (began: number, more: Partial<Press> = {}, count = 1, at = began + 80, by = "mouse") => answers(shown, { count, by, at }, press(began, more), null);
+const shown = 10_000, press = (began: number, before = -Infinity): Press => ({ began, before });
+
+test("only a press that began on the open question, and no quick one, answers it", () => {
+  const mouse = (began: number, before?: number, count = 1, at = began + 80, by = "mouse") => answers(shown, { count, by, at }, press(began, before), null);
   assert.equal(mouse(shown + pause), true);
-  assert.equal(mouse(shown - 1, {}, 1, shown + 9000), false, "held since before it was shown");
+  assert.equal(mouse(shown - 1, undefined, 1, shown + 9000), false, "held since before it was shown");
   assert.equal(mouse(shown + pause - 1), false, "too soon to have been read");
-  assert.equal(mouse(shown + 5000, {}, 2), false, "the browser counts a double click");
-  assert.equal(mouse(shown + 5000, { repeated: true }), false);
-  assert.equal(mouse(shown + 5000, { spent: true }), false);
+  const later = shown + 5000;
+  assert.deepEqual([mouse(later, later - pause + 1), mouse(later, later - pause)], [false, true], "the press before it, wherever that was");
+  assert.equal(mouse(later, undefined, 2), false, "the browser counts a double click");
   // A slow page hands the click over long after the press. It never passes as the click of an aid.
-  for (const by of ["mouse", "touch", ""]) assert.equal(mouse(shown - 50, {}, 1, shown + 9000, by), false);
-  assert.equal(mouse(shown - 50, {}, 0, shown + 9000, "touch"), false);
+  for (const by of ["mouse", "touch", ""]) assert.equal(mouse(shown - 50, undefined, 1, shown + 9000, by), false);
+  assert.equal(mouse(shown - 50, undefined, 0, shown + 9000, "touch"), false);
   assert.equal(answers(shown, { count: 1, by: "touch", at: shown + 9000 }, null, null), false, "a finger without a press");
   assert.equal(answers(Infinity, { count: 1, by: "mouse", at: shown }, press(shown), null), false, "not painted yet");
 
-  const typed = (began: number, more: Partial<Press> = {}, at = began) => answers(shown, { count: 0, by: "", at }, null, press(began, { key: "Enter", ...more }));
+  const typed = (began: number, before?: number, at = began) => answers(shown, { count: 0, by: "", at }, null, press(began, before));
   assert.equal(typed(shown + 1), true, "the keyboard chooses its button first");
-  assert.equal(typed(shown - 1, {}, shown + 5000), false, "Enter held since before");
-  assert.equal(typed(shown + 1, { spent: true }), false, "Enter held clicks again and again");
-  assert.equal(typed(shown - 500, { key: " ", end: shown + 3000 }, shown + 3001), false, "Space held since before");
+  assert.equal(typed(shown + 1, shown - 100), false, "the second of two quick ones");
+  assert.equal(typed(shown - 1, undefined, shown + 5000), false, "held since before");
+  assert.equal(typed(-Infinity, -Infinity, shown + 5000), false, "held since before the page had the keyboard");
 
-  // A screen reader or voice control presses nothing.
+  // A screen reader or voice control presses nothing, and no press from before speaks against it.
   const aid = (at: number, before: Press | null = null) => answers(shown, { count: 0, by: "", at }, before, null);
-  assert.deepEqual([aid(shown + pause - 1), aid(shown + pause), aid(shown + pause, press(shown - 50))], [false, true, true]);
+  assert.deepEqual([aid(shown + pause - 1), aid(shown + pause), aid(shown + pause, press(shown + pause - 5))], [false, true, true]);
   assert.equal(answers(Infinity, { count: 0, by: "", at: shown }, null, null), false);
 });
 
-test("a quick second press belongs to the first one", () => {
-  const one = pressed(null, { began: 1000, key: null, x: 100, y: 100 });
-  assert.equal(one.repeated, false);
-  const at = (began: number, x: number, key: string | null = null) => pressed(one, { began, key, x, y: 100 }).repeated;
-  assert.deepEqual([at(1300, 110), at(1499, 100), at(1500, 100), at(1300, 180), at(1300, 100, "Enter")], [true, true, false, false, false]);
-  const enter = pressed(null, { began: 1000, key: "Enter", x: 0, y: 0 });
-  assert.deepEqual(["Enter", "Tab"].map(key => pressed(enter, { began: 1300, key, x: 0, y: 0 }).repeated), [true, false]);
-  assert.equal(pressed(pressed(one, { began: 1400, key: null, x: 100, y: 100 }), { began: 1800, key: null, x: 100, y: 100 }).repeated, true, "and so does the third");
+test("after another change only the first moment counts, so quick presses on + still work", () => {
+  assert.equal(reaches(shown, press(shown - 1)), false, "it began on what was there before");
+  assert.equal(reaches(shown, press(shown + 200, shown - 100)), false, "the second press of a double click");
+  assert.equal(reaches(shown, press(shown + 200)), true, "a press of its own");
+  assert.equal(reaches(shown, press(shown + pause, shown + pause - 100)), true, "later quick presses are fine");
+  assert.equal(reaches(-Infinity, press(5, 1)), true, "nothing has changed yet");
+  assert.equal(reaches(Infinity, press(shown)), false, "not painted yet");
 });

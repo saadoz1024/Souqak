@@ -8,7 +8,7 @@ import { countItems, payable, readListings, refusedWords, shortWords, sums, type
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
-import { hold, openQuestion } from "./question";
+import { changed, openQuestion } from "./question";
 import { useShopBasket, type ShopBasket } from "./shop-basket";
 import css from "./basket-page.module.css";
 
@@ -33,6 +33,8 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Line | "all" | null>(null);
   const [said, setSaid] = useState("");
+  /** Takes out everything, but only the basket that the question was opened for. */
+  const clear = useRef<() => Promise<boolean>>(null);
   const title = useRef<HTMLHeadingElement>(null);
 
   const sold = basket.lines.filter(line => line.priceMinor !== null);
@@ -41,6 +43,12 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   const { count, total, saving } = sums(sold.filter(line => !left.has(line.key)));
   // A basket that nobody could read has no sum. Zero would be a lie.
   const sum = (minor: number) => basket.loaded ? <bdi dir="ltr">{price(minor)}</bdi> : <><span aria-hidden="true">–</span><span className="spoken">{t("غير معروف الآن", "Not known just now")}</span></>;
+  // Rows have moved, so another one may lie under the pointer now.
+  const rows = [...sold, ...gone].map(({ key }) => key).join(), drawn = useRef(rows);
+  useLayoutEffect(() => {
+    if (drawn.current !== rows) changed();
+    drawn.current = rows;
+  }, [rows]);
   const nothing = basket.loaded && !basket.lines.length;
   const choose = (lines: Line[], on: boolean) => setLeft(before => {
     const next = new Set(before);
@@ -97,7 +105,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
     setAsking(null);
     top();
     // Only what is saved is said. If it was not, the page says why.
-    if (what === "all") { if (await basket.clear()) setSaid(t("السلة فارغة الآن.", "The basket is empty now.")); }
+    if (what === "all") { if (await clear.current!()) setSaid(t("السلة فارغة الآن.", "The basket is empty now.")); }
     else if (what && await basket.set(what, null)) { choose([what], true); setSaid(t("أُزيل من السلة: ", "Removed from the basket: ") + name(what)); }
   }
 
@@ -155,7 +163,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
           <div className={css.cart}>
             <div className={css["cart-head"]}>
               <h1 ref={title} tabIndex={-1}>{t("عرباتك", "Your basket")}{basket.loaded && ` (${countItems(basket.count, lang)})`}</h1>
-              {basket.lines.length > 0 && <button type="button" className={css.clear} onClick={() => setAsking("all")}>{t("مسح الكل", "Clear all")}</button>}
+              {basket.lines.length > 0 && <button type="button" className={css.clear} onClick={() => { clear.current = basket.prepareClear(); setAsking("all"); }}>{t("مسح الكل", "Clear all")}</button>}
             </div>
             <p className="spoken" role="status">{said}</p>
             <div role="alert">{problem && (
@@ -308,9 +316,10 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
   useLayoutEffect(() => {
     const before = shown.current;
     shown.current = step;
-    if (!before || before === step) return;
-    hold();
-    if (step && document.activeElement === document.body) top();
+    if (before === step) return;
+    // It arrives when the shop has answered, and pushes the basket down.
+    changed(!!before);
+    if (before && step && document.activeElement === document.body) top();
   }, [step]);
   if (hidden || !slugs.length || !listings && !failed) return null;
   if (!listings?.length) return (

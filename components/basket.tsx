@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import {
   applyEdit,
@@ -7,6 +7,7 @@ import {
   type Edit,
 } from "../lib/device-journal";
 import { hiddenItems, restore, total, visibleDevice, type Device } from "../lib/basket";
+import { guard } from "./store/question";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { readProtectedEstimate, type EstimateLine } from "../lib/protected-basket-estimate";
@@ -384,7 +385,10 @@ function ClearBasket({ basket, lang }: { basket: Basket; lang: Locale }) {
   const start = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
+  const question = useRef<HTMLDivElement>(null);
 
+  // "Confirm" comes in the place of "Clear basket".
+  useLayoutEffect(() => confirm && guard(question.current!), [confirm]);
   useEffect(() => {
     if (confirm) cancel.current?.focus();
     else if (result) feedback.current?.focus();
@@ -397,6 +401,7 @@ function ClearBasket({ basket, lang }: { basket: Basket; lang: Locale }) {
 
   return (
     <div
+      ref={question}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !confirm || working) return;
         event.preventDefault();
