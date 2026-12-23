@@ -15,8 +15,14 @@ export const limits = Object.freeze({
   confirmationMs: 3_600_000,
   // Mails to one address in that time, from everybody together. More would only fill a stranger's mailbox.
   confirmationMails: 10,
+  // The share of one network address in them, so that one stranger cannot use up all of them.
+  confirmationMailsFrom: 3,
   // For one registration with a short code. Whoever has used them up registers again.
   shortCodeTries: 10,
+  // For one address in a day, over all its registrations: from everybody together, and from one network address.
+  shortCodeDayTries: 50,
+  shortCodeDayTriesFrom: 10,
+  shortCodeDayMs: 86_400_000,
   recoveryMs: 900_000,
   // Mails to one address in that time.
   recoveryMails: 3,
@@ -293,6 +299,20 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     yield* sendThen(() => deliver(email, purpose, code), () => keep({ digest: digest(code), expiresAt }));
   }
 
+  // Counts one use in every bucket, in this order, and stops at the first full one.
+  function* spend(time: number, windowMs: number, ...buckets: [string | false | undefined, number][]): Step<Failure | undefined> {
+    for (const [key, limit] of buckets) {
+      if (!key) continue;
+      const retryAfterMs = yield* wait(store.throttle(key, limit, windowMs, time));
+      if (retryAfterMs !== undefined) return { ok: false, retryAfterMs };
+    }
+  }
+
+  // The ticket of a registration with a short code: 64 random characters and the key of its address, which the
+  // tries are counted for. The proof is made of all of it, so a ticket with another address never fits a code.
+  const newTicket = (key: string) => randomBytes(32).toString("hex") + key;
+  const isTicket = (ticket: string) => typeof ticket === "string" && /^[a-f0-9]{128}$/.test(ticket);
+
   // Bound to the ticket, so that a code of one registration says nothing about any other.
   const shortProof = (ticket: string, code: string) => digest(ticket + ":" + code);
 
@@ -303,22 +323,25 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const blocked = yield* throttle("register", seen, key, from, network(from));
     if (blocked) return blocked;
     if (!recipient || !validPassword(password)) return { ok: false };
+    // Counted and refused before the account is looked up, so the answer is the same for a taken address.
+    const caller = network(from);
+    const full = yield* spend(seen, limits.confirmationMs,
+      [caller && "confirmationMailsFrom:" + key + ":" + caller, limits.confirmationMailsFrom],
+      ["confirmationMails:" + key, limits.confirmationMails]);
+    if (full) return full;
     const existing = yield* wait(store.byEmail(key, seen));
     const credentials = yield* derive(hash, password);
-    // Counted for a taken address too, which tells nothing.
-    const enough = (yield* wait(store.throttle("confirmationMails:" + key, limits.confirmationMails,
-      limits.confirmationMs, seen))) !== undefined;
     const claim = function* (proof: { digest: string; expiresAt: number }): Step<void> {
       yield* wait(store.claim(key, randomUUID(), credentials, proof, seen));
     };
     const expiresAt = at + limits.confirmationMs;
     if (digits === undefined) {
-      if (!existing && !enough) yield* issue(recipient, "confirmation", expiresAt, claim);
+      if (!existing) yield* issue(recipient, "confirmation", expiresAt, claim);
       return { ok: true };
     }
     // Given for a taken address too.
-    const ticket = randomBytes(32).toString("hex");
-    if (!existing && !enough) {
+    const ticket = newTicket(key);
+    if (!existing) {
       const code = String(randomInt(10 ** digits)).padStart(digits, "0");
       yield* sendThen(() => deliver(recipient, "confirmation", code),
         () => claim({ digest: shortProof(ticket, code), expiresAt }));
@@ -328,16 +351,19 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
 
   function* confirm(code: string, password: string, from?: string, ticket = ""): Step<Result> {
     const { seen } = yield* now();
-    const short = digits !== undefined && opaque(ticket) && typeof code === "string"
+    const short = digits !== undefined && isTicket(ticket) && typeof code === "string"
       && code.length === digits && /^[0-9]+$/.test(code);
     const proof = digits === undefined ? opaque(code) && digest(code) : short && shortProof(ticket, code);
     const found = proof ? yield* wait(store.unconfirmed(proof, seen)) : undefined;
     const blocked = yield* throttle("confirm", seen, short ? digest(ticket) : found?.id, from);
     if (blocked) return blocked;
     if (short) {
-      const retryAfterMs = yield* wait(store.throttle("shortCode:" + digest(ticket), limits.shortCodeTries,
-        limits.confirmationMs, seen));
-      if (retryAfterMs !== undefined) return { ok: false, retryAfterMs };
+      const address = ticket.slice(64), caller = network(from);
+      const spent = (yield* spend(seen, limits.confirmationMs, ["shortCode:" + digest(ticket), limits.shortCodeTries]))
+        ?? (yield* spend(seen, limits.shortCodeDayMs,
+          [caller && "shortCodeDayFrom:" + address + ":" + caller, limits.shortCodeDayTriesFrom],
+          ["shortCodeDay:" + address, limits.shortCodeDayTries]));
+      if (spent) return spent;
     }
     if (!proof || !found) return { ok: false };
     // The in-memory version has one person only, so it does not ask.

@@ -25,6 +25,9 @@ function step<Name extends string>(names: (parts: Accounts) => readonly Name[],
   };
 }
 
+// Before anything is counted: a mail that cannot go out must not use up one of the few. The same for every address.
+const noMail = async ({ mail }: Accounts) => await mail!.ready() ? null : refuse(503, "mail_unavailable");
+
 function wrongFields({ email, password }: { email?: string; password?: string }) {
   const fields = {
     ...(email !== undefined && !normalizeEmail(email) && { email: "invalid" }),
@@ -33,9 +36,9 @@ function wrongFields({ email, password }: { email?: string; password?: string })
   return Object.keys(fields).length ? refuse(400, "invalid", { fields }) : null;
 }
 
-/** Answers the same for an address with an account, which then gets no mail. */
+/** Answers the same for an address with an account, which then gets no mail. 429 when the mails are used up, also for both. */
 export const register = step(() => ["email", "password"], async (parts, input, { headers }) => {
-  const stopped = wrongFields(input);
+  const stopped = wrongFields(input) ?? await noMail(parts);
   if (stopped) return stopped;
   const done = await parts.authFor(headers).register(input.email, input.password, parts.address(headers));
   return done.ok ? answer({ next: "confirm", ...(done.ticket && { ticket: done.ticket }) }) : refused(done);
@@ -50,7 +53,7 @@ export const confirmRegistration = step<"code" | "password" | "ticket">(
   });
 
 export const requestRecovery = step(() => ["email"], async (parts, { email }, { headers }) => {
-  const stopped = wrongFields({ email });
+  const stopped = wrongFields({ email }) ?? await noMail(parts);
   if (stopped) return stopped;
   const done = await parts.authFor(headers).requestRecovery(email, parts.address(headers));
   return done.ok ? answer({ next: "reset" }) : refused(done);

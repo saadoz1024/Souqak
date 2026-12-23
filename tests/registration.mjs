@@ -16,11 +16,14 @@ import { openSecurityDatabase } from "./fixtures/security-database.mjs";
 
 const origin = "http://127.0.0.1:3000";
 const inbox = [];
-let refuses = false;
+// "off": the mailbox says it takes nothing. "drops": it says yes and then refuses the mail.
+let trouble = "";
 const mailpit = createServer(async (request, response) => {
   let body = "";
   for await (const part of request) body += part;
-  if (!refuses) inbox.push({ path: request.url, ...JSON.parse(body) });
+  const asked = request.url === "/readyz";
+  const refuses = trouble === "off" || (trouble === "drops" && !asked);
+  if (!refuses && !asked) inbox.push({ path: request.url, ...JSON.parse(body) });
   response.writeHead(refuses ? 500 : 200).end("{}");
 }).listen(0, "127.0.0.1");
 await once(mailpit, "listening");
@@ -32,20 +35,21 @@ after(() => opened.close());
 
 let time = Date.now();
 const work = [];
+const mailbox = localMailbox({ SOUQAK_LOCAL_MAILBOX: mailAddress }, origin);
 const shop = codes => createAccounts(opened.database, { origin, addressHeader: "x-caller" }, {
-  mail: codes,
+  mail: { ...codes, ready: mailbox.ready },
   security: createAccountSecurity({ database: opened.database, clock: () => time, codes,
-    deliver: localMailbox({ SOUQAK_LOCAL_MAILBOX: mailAddress }, origin),
+    deliver: mailbox.deliver,
     contactInbox: () => { throw Error("not used"); }, background: job => { work.push(job); } }),
 });
-const long = shop({}), short = shop({ digits: 6 });
+const long = shop({}), short = shop({ digits: 8 });
 const closedShop = createAccounts(opened.database, { origin }, { security: long.security });
 
 process.env.SOUQAK_REGISTRATION = "1";
 afterEach(() => {
   process.env.SOUQAK_REGISTRATION = "1";
   delete process.env.SOUQAK_PASSWORD_LENGTH;
-  refuses = false;
+  trouble = "";
 });
 
 let callers = 0;
@@ -53,12 +57,17 @@ async function send(parts, step, body, { from = `198.51.100.${++callers % 250}`,
   const response = await guarded(parts, method, step)(new Request(origin + "/api/account", { method,
     headers: { host: "127.0.0.1:3000", "x-caller": from, ...(method === "POST" && { origin, "content-type": "application/json" }), ...headers },
     body: method === "POST" ? JSON.stringify(body) : undefined }));
+  const sentBefore = inbox.length;
   while (work.length) await work.shift();
-  return { status: response.status, cookies: response.headers.getSetCookie(), ...await response.json() };
+  return { status: response.status, cookies: response.headers.getSetCookie(), retryAfter: response.headers.get("retry-after"),
+    mails: inbox.length - sentBefore, ...await response.json() };
 }
 const person = () => ({ email: `${randomUUID()}@example.invalid`, password: randomBytes(12).toString("hex") });
 const mailsTo = email => inbox.filter(({ To }) => To[0].Email === email);
 const codeIn = ({ Text }) => Text.trim().split("\n").at(-1);
+// All that a caller can see. A ticket is random, so only its form counts.
+const seen = ({ status, retryAfter, error, retryAfterMs, result }) =>
+  ({ status, retryAfter, error, retryAfterMs, next: result?.next, ticket: result?.ticket?.length });
 const accounts = async () => Number((await opened.as(null, "SELECT count(*) AS n FROM auth_private.accounts"))[0].n);
 
 async function registered(parts = long) {
@@ -94,7 +103,7 @@ test("the mailbox can only be on this computer, and the settings are checked", a
     assert.throws(() => localMailbox({ SOUQAK_LOCAL_MAILBOX: address }, origin), { code: "SOUQAK_LOCAL_MAILBOX" }, address);
   assert.throws(() => localMailbox({ SOUQAK_LOCAL_MAILBOX: mailAddress }, "https://shop.example"), { code: "SOUQAK_LOCAL_MAILBOX" });
   assert.deepEqual([readCodeRules({}), readCodeRules({ SOUQAK_CODE_DIGITS: "8" })], [{}, { digits: 8 }]);
-  for (const digits of ["5", "13", "six", "-6", "6.5"]) assert.throws(() => readCodeRules({ SOUQAK_CODE_DIGITS: digits }), { code: "SOUQAK_CODE_DIGITS" });
+  for (const digits of ["5", "6", "7", "13", "eight", "-8", "8.5"]) assert.throws(() => readCodeRules({ SOUQAK_CODE_DIGITS: digits }), { code: "SOUQAK_CODE_DIGITS" });
   assert.equal(leastPassword({}), 12);
   for (const length of ["7", "65", "x", "1e1"]) assert.throws(() => leastPassword({ SOUQAK_PASSWORD_LENGTH: length }), { code: "SOUQAK_PASSWORD_LENGTH" });
 });
@@ -120,8 +129,7 @@ test("a taken address gets the same answer and no mail", async () => {
     const again = await send(parts, register, { email: who.email.toUpperCase(), password: "a different password" });
     const fresh = await send(parts, register, person());
     assert.equal(inbox.length, sent + 1, "only the new address");
-    const shape = ({ result, status }) => [status, result.next, typeof result.ticket, result.ticket?.length];
-    assert.deepEqual(shape(again), shape(fresh));
+    assert.deepEqual(seen(again), seen(fresh));
     assert.deepEqual((await send(parts, signIn, who)).result, { next: "done" }, "the old password still works");
   }
 });
@@ -139,10 +147,10 @@ test("what was typed is checked before anything is sent", async () => {
 
 test("short codes: only with the ticket of the same registration, and only a few tries", async () => {
   const who = person();
-  assert.equal((await send(short, registrationRules, null, { method: "GET" })).result.codeDigits, 6);
+  assert.equal((await send(short, registrationRules, null, { method: "GET" })).result.codeDigits, 8);
   const { result: { ticket } } = await send(short, register, who);
   const code = codeIn(mailsTo(who.email)[0]);
-  assert.match(code, /^\d{6}$/);
+  assert.match(code, /^\d{8}$/);
   assert.deepEqual((await send(short, confirmRegistration, { code, password: who.password })).fields, { ticket: "required" });
   const { result: other } = await send(short, register, person());
   assert.equal((await send(short, confirmRegistration, { code, password: who.password, ticket: other.ticket })).status, 401, "another ticket");
@@ -152,7 +160,7 @@ test("short codes: only with the ticket of the same registration, and only a few
   const target = person();
   const { result: mine } = await send(short, register, target);
   const right = codeIn(mailsTo(target.email)[0]);
-  const wrong = String((Number(right) + 1) % 1e6).padStart(6, "0");
+  const wrong = String((Number(right) + 1) % 1e8).padStart(8, "0");
   const guess = value => send(short, confirmRegistration, { code: value, password: target.password, ticket: mine.ticket });
   for (let n = 0; n < limits.shortCodeTries; n++) {
     assert.equal((await guess(wrong)).status, 401, `try ${n}`);
@@ -162,16 +170,75 @@ test("short codes: only with the ticket of the same registration, and only a few
   assert.deepEqual([(await guess(right)).status, (await guess(right)).error], [429, "too_many"], "the right code comes too late");
 });
 
-test("one address gets only a few mails an hour, and the answer does not change", async () => {
-  const { email } = person();
-  for (let n = 0; n < limits.confirmationMails + 3; n++) {
-    assert.deepEqual((await send(long, register, { email, password: "a long password" })).result, { next: "confirm" });
-    if (n % 4 === 3) time += limits.windowMs + 1;
+test("short codes: a limit for one address and day, over all registrations, and a smaller one for each caller", async () => {
+  const { email, password } = person(), day = () => time += limits.shortCodeDayMs + 1;
+  let ticket, right;
+  const again = async () => {
+    time += limits.confirmationMs + 1;
+    ({ result: { ticket } } = await send(short, register, { email, password }));
+    right = codeIn(mailsTo(email).at(-1));
+  };
+  const guess = (code, from) => send(short, confirmRegistration, { code, password, ticket }, from && { from });
+  const wrong = () => String((Number(right) + 1) % 1e8).padStart(8, "0");
+
+  // One stranger, with a new registration before the first one is used up.
+  await again();
+  for (let n = 0; n < limits.shortCodeDayTriesFrom; n++) {
+    if (n === 5) await again();
+    assert.equal((await guess(wrong(), "192.0.2.1")).status, 401, `one caller, try ${n}`);
   }
-  assert.equal(mailsTo(email).length, limits.confirmationMails);
-  time += limits.confirmationMs;
-  await send(long, register, { email, password: "a long password" });
-  assert.equal(mailsTo(email).length, limits.confirmationMails + 1);
+  await again();
+  const stopped = await guess(right, "192.0.2.1");
+  assert.deepEqual([stopped.status, stopped.error], [429, "too_many"]);
+  assert.ok(stopped.retryAfterMs > limits.confirmationMs, "for the day, not the hour");
+  assert.equal((await guess(wrong(), "192.0.2.2")).status, 401, "somebody else still may");
+
+  // Many strangers together. The one stopped above did not count.
+  await again();
+  for (let n = limits.shortCodeDayTriesFrom + 1; n < limits.shortCodeDayTries; n++) {
+    if (n % 5 === 0) await again();
+    assert.equal((await guess(wrong())).status, 401, `together, try ${n}`);
+  }
+  await again();
+  assert.equal((await guess(right)).status, 429, "the right code comes too late");
+
+  // The ticket names the address that is counted. With another address in it, it fits no code.
+  ticket = ticket.slice(0, 64) + "0".repeat(64);
+  assert.equal((await guess(right)).status, 401, "a changed ticket");
+  day();
+  await again();
+  assert.equal((await guess(right)).status, 200, "the next day");
+});
+
+test("the mails are used up: 429 with the wait, the same with and without an account", async () => {
+  for (const parts of [long, short]) {
+    const taken = (await registered(parts)).email, fresh = person().email;
+    const ask = (email, from) => send(parts, register, { email, password: "a long password" }, { from });
+    const both = async from => {
+      const answers = [await ask(taken, from), await ask(fresh, from)];
+      assert.deepEqual(seen(answers[0]), seen(answers[1]));
+      assert.equal(answers[0].mails, 0, "never one to a taken address");
+      return answers[1];
+    };
+    time += limits.confirmationMs + 1;
+
+    // The share of one caller, who then takes nothing from the others.
+    for (let n = 0; n < limits.confirmationMailsFrom; n++) assert.equal((await both("192.0.2.9")).mails, 1);
+    for (let n = 0; n < 2; n++) {
+      const { status, error, retryAfter, retryAfterMs, mails } = await both("192.0.2.9");
+      assert.deepEqual([status, error, retryAfter, retryAfterMs, mails], [429, "too_many", "3600", limits.confirmationMs, 0]);
+    }
+    // All callers together.
+    for (let n = limits.confirmationMailsFrom; n < limits.confirmationMails; n++) {
+      if (n === 6) time += limits.windowMs + 1;
+      assert.equal((await both(`192.0.2.${20 + n}`)).mails, 1, `mail ${n}`);
+    }
+    const full = await both("192.0.2.99");
+    assert.deepEqual([full.status, full.retryAfterMs, full.mails], [429, limits.confirmationMs - limits.windowMs - 1, 0]);
+    assert.equal(mailsTo(fresh).length, limits.confirmationMails);
+    time += full.retryAfterMs;
+    assert.equal((await both("192.0.2.99")).mails, 1, "after the wait");
+  }
 });
 
 test("a forgotten password: always the long code, once, and every session ends", async () => {
@@ -206,13 +273,41 @@ test("a longer or shorter password by the setting, and nobody is locked out by a
   assert.equal((await send(long, register, { ...person(), password: "fifteen letters" })).fields.password, "too_short");
 });
 
-test("a mailbox that fails: the same answer, no code is kept, and the log names nobody", async t => {
+test("no mailbox to reach: said at once, the same for everybody, and no mail is used up", async t => {
+  t.mock.method(console, "error", () => {});
+  const known = await registered(), fresh = person();
+  time += limits.confirmationMs + 1;
+  trouble = "off";
+  for (const step of [register, requestRecovery]) {
+    const body = ({ email, password }) => step === register ? { email, password } : { email };
+    for (let n = 0; n < limits.confirmationMails + 1; n++) {
+      const [one, two] = [await send(long, step, body(known), { from: "192.0.2.7" }), await send(long, step, body(fresh), { from: "192.0.2.7" })];
+      assert.deepEqual([one.status, one.error], [503, "mail_unavailable"]);
+      assert.deepEqual(seen(one), seen(two));
+    }
+  }
+  trouble = "";
+  assert.equal((await send(long, register, fresh, { from: "192.0.2.7" })).mails, 1);
+  assert.equal((await send(long, requestRecovery, { email: known.email }, { from: "192.0.2.7" })).mails, 1);
+});
+
+test("a mail that is refused in the end: the same answer, no code is kept, and the log names nobody", async t => {
   const said = t.mock.method(console, "error", () => {});
   const who = person(), before = await accounts();
-  refuses = true;
+  trouble = "drops";
   assert.deepEqual((await send(long, register, who)).result, { next: "confirm" });
   assert.equal(await accounts(), before);
   const lines = JSON.stringify(said.mock.calls.map(call => call.arguments));
   assert.match(lines, /500/);
   assert.ok(!lines.includes(who.email) && !lines.includes(who.password));
+});
+
+test("the mail goes out after the answer", async () => {
+  const sent = inbox.length;
+  const request = new Request(origin + "/api/account", { method: "POST", body: JSON.stringify(person()),
+    headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json", "x-caller": "192.0.2.8" } });
+  assert.equal((await guarded(long, "POST", register)(request)).status, 200);
+  assert.equal(inbox.length, sent);
+  while (work.length) await work.shift();
+  assert.equal(inbox.length, sent + 1);
 });
