@@ -30,7 +30,9 @@ export const privateActions: ReadonlySet<string> = new Set([
   "vendor.tax.write",
   "vendor.investment.write",
   "vendor.workspace.look",
+  "vendor.team.read",
   "vendor.team.invite",
+  "vendor.team.manage",
   "vendor.quote.read",
   "vendor.quote.request",
   "vendor.quote.accept",
@@ -141,6 +143,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.coupon.use",
   "shopper.review.write",
   "shopper.review.vote",
+  "shopper.invitation.own",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
