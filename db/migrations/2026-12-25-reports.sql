@@ -10,8 +10,7 @@
 -- HOW ANOTHER PIECE JOINS:
 --   souqak.returned_units(product, store, from_day, to_day)  pieces that came back, of the sales of
 --       those Riyadh days. Answers 0. Piece 15 replaces the body.
---   souqak.may_order_from(account, store)  false while the store blocks this person. place_order has
---       to ask it, see handoffs/backend-reports.md.
+--   souqak.may_order_from(account, store)  false while the store blocks this person. place_order asks it.
 --   souqak.units_sold(slugs)  "number sold" for everybody, for the readers of the shop.
 BEGIN;
 
@@ -127,7 +126,7 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION souqak.may_order_from(account text, store text) RETURNS boolean
+CREATE OR REPLACE FUNCTION souqak.may_order_from(account text, store text) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     RETURN NOT EXISTS (SELECT FROM souqak.store_customers c

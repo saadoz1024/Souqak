@@ -489,6 +489,14 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     WHERE d.name = service AND (d.order_before IS NULL OR here.hour < d.order_before)
 $$;
 
+-- Whether a store takes orders from this person. The reports migration answers it from the store's own list.
+CREATE FUNCTION souqak.may_order_from(account text, store text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN true;
+END
+$$;
+
 -- A store has no name of its own yet, only the label on its products.
 CREATE FUNCTION souqak.order_store_name(store text) RETURNS TABLE (name_ar text, name_en text)
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -923,6 +931,11 @@ BEGIN
                 'review', quote || jsonb_build_object('deliveries', souqak.checkout_deliveries(quote, choice)));
             RAISE EXCEPTION 'Not what the person saw' USING ERRCODE = 'SQ001';
         END IF;
+        IF EXISTS (SELECT FROM jsonb_array_elements(quote->'stores') s
+                   WHERE NOT souqak.may_order_from(person, s->>'merchantId')) THEN
+            answer := jsonb_build_object('outcome', 'cannot_order');
+            RAISE EXCEPTION 'A store does not take orders from this person' USING ERRCODE = 'SQ001';
+        END IF;
 
         INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
             held_until, delivery, address_id, ship_to, bill_to, coupon_code, items_minor, savings_minor,
@@ -1104,7 +1117,7 @@ REVOKE ALL ON FUNCTION souqak.order_part_may_move(text,text), souqak.guard_order
     souqak.expire_unpaid_orders(integer), souqak.review_checkout(jsonb), souqak.place_order(uuid,text,jsonb),
     souqak.settle_simulated_payment(text,text), souqak.read_order(text), souqak.read_attempt(uuid),
     souqak.list_orders(text,integer,integer), souqak.read_store_order(text),
-    souqak.list_store_orders(text,integer,integer) FROM PUBLIC;
+    souqak.list_store_orders(text,integer,integer), souqak.may_order_from(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.expire_unpaid_orders(integer), souqak.review_checkout(jsonb),
     souqak.place_order(uuid,text,jsonb), souqak.settle_simulated_payment(text,text), souqak.read_order(text),
     souqak.read_attempt(uuid), souqak.list_orders(text,integer,integer) TO sq_shopper;
