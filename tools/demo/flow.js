@@ -195,13 +195,28 @@
     const again = near && (before.page !== opened ? after < 600 && !(before.quick && now.quick)
       : after < 500 && (leaving || (control === pressed ? !repeats(control) : removes(pressed) || (!control.matches(MANY) && !repeats(control)))));
     if (!again) {
-      /* A press that does not count is not kept, so the wait does not start again. */
       try { sessionStorage.setItem(PRESS, JSON.stringify(now)); } catch { /* nothing kept */ }
       pressed = control;
       return;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    /* A burst of presses on one button is one press, however long it lasts: only a pause makes the next one count.
+       After a new page the wait is not made longer. */
+    if (before.page === opened && !leaving) {
+      try { sessionStorage.setItem(PRESS, JSON.stringify({ ...before, at: now.at })); } catch { /* nothing kept */ }
+    }
+    /* A second tap on a heart can come before the page that the first one opens stands: still on the old page, or on the
+       unfinished new one (early.js). It then counts for the heart that stands there once the new page is ready. */
+    if (before.quick && (before.page === opened ? leaving && now.quick : !demo.ready)) early.owe(now.x, now.y);
+  };
+  const early = window.SOUQAK_DEMO_EARLY;
+  const pay = () => {
+    for (const { x, y } of early.take()) {
+      const there = document.elementFromPoint(x, y);
+      const control = there && outside(there) && pressable(there);
+      if (control && quick(control)) control.click();
+    }
   };
   /* A key between two presses, such as Escape on a window, means that both were meant. */
   const meant = (event) => {
@@ -574,8 +589,10 @@
         }, true);
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";
+        pay();
       };
       /* From the start: the second tap of a double tap may land before the new page has loaded. */
+      early.stop();
       addEventListener("click", twice, true);
       addEventListener("keydown", meant, true);
       /* The page is drawn already, so its own title need not show until everything has loaded. */

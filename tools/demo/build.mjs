@@ -97,6 +97,8 @@ mkdirSync(join(out, "_flow"), { recursive: true });
 const hash = (text) => `sha256-${createHash("sha256").update(text).digest("base64")}`;
 const inline = (html, tag) =>
   [...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, "gi"))].map((match) => match[1]);
+// Written into every page, so that it listens before anything of the page is loaded.
+const early = readFileSync(join(here, "early.js"), "utf8").replaceAll("\r\n", "\n").replace(/\/\*[^]*?\*\/\s*/g, "").trim();
 const policy = (text) =>
   text.replace(/(http-equiv="Content-Security-Policy"[^>]*?content=")([^"]*)"/i, (_, start, value) => {
     const rules = value.split(";").map((rule) => rule.trim()).filter(Boolean);
@@ -109,12 +111,18 @@ const policy = (text) =>
     rules.forEach((rule, at) => {
       if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
     });
+    // Beside 'unsafe-inline' a hash would forbid the page's own inline code.
+    rules.forEach((rule, at) => {
+      if (/^script-src(-elem)? /.test(rule) && !rule.includes("'unsafe-inline'")) rules[at] = `${rule} '${hash(early)}'`;
+    });
     const img = rules.findIndex((rule) => rule.startsWith("img-src "));
     if (img < 0) rules.push("img-src 'self'");
     else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
     return `${start}${rules.join("; ")}"`;
   });
 const tags = `<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg"><link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
+// The first thing in the head: a second quick tap can come before the page has anything on it (early.js).
+const withEarly = (text) => text.replace(/<meta\b/i, (tag) => `<script>${early}</script>${tag}`);
 
 // Every file is read once and written once: copying the folder first made the build ten times slower on Windows.
 let pages = 0;
@@ -142,7 +150,8 @@ for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true }
     // v060 leaves out its head end tag, so the title is the second choice.
     text = policy(text);
     text = /<\/head>/i.test(text) ? text.replace(/<\/head>/i, () => `${tags}</head>`) : text.replace(/<\/title>/i, () => `</title>${tags}`);
-    if (!text.includes("_flow/flow.js")) throw Error(`No head in ${name}`);
+    text = withEarly(text);
+    if (!text.includes("_flow/flow.js") || !text.includes(early)) throw Error(`No head in ${name}`);
     pages++;
   }
   writeFileSync(file, text);
@@ -201,7 +210,7 @@ const screens = (lang) =>
   }).join("\n");
 for (const lang of ["ar", "en"]) {
   const source = readFileSync(join(here, `start-${lang}.html`), "utf8").replace("<!-- screens -->", () => screens(lang));
-  writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), source.replace("</head>", () => `${tags}</head>`));
+  writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), withEarly(policy(source.replace("</head>", () => `${tags}</head>`))));
 }
 if (!existsSync(join(out, "fonts-readex"))) throw Error("The Readex font folder is missing");
 console.log(`Demo: ${Object.keys(frames).length} frames, ${pages} pages, ${routes.length} route files, ${artFiles.length}/${wanted.length} pictures -> ${out}`);

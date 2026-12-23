@@ -165,10 +165,14 @@ test("no policy blocks the demo's own tab icon", () => {
   }
 });
 
-test("every page loads the flow script once", () => {
+test("every page loads the flow script once, and hears an early tap first", () => {
   assert.ok(pages.includes("index.html") && pages.includes("en.html"));
   for (const name of pages) {
     assert.equal(read(name).split('<script src="/demo-app/_flow/flow.js" defer></script>').length, 2, name);
+    /* It hears a tap that comes before anything of the page is loaded, so nothing may stand before it. */
+    const early = read(name).split("<script>(() => {\n  \"use strict\";\n  const read = (key)");
+    assert.equal(early.length, 2, `${name}: early.js once`);
+    assert.ok(!/<(script|link|style|body|title|meta)\b/i.test(early[0].replace(/<!--[^]*?-->/g, "")), `${name}: early.js first`);
   }
 });
 
