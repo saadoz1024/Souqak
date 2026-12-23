@@ -65,6 +65,57 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, eighth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+**Decided since the last session**
+- The Head passed on Saad's yes to parts 2 to 23 in main. GitHub & Deployment opens all those pull requests from the `save/exact-<n>-<name>` copies. We open none. We do not copy the parts up to today's main any more. Answer their questions first when a part is stuck.
+- After each merge: take main into `backend/base` and check that the difference shrank by that part.
+- A migration that reached main never changes. All new work is a NEW migration file, dated after the website part. No pull request for the website part or anything newer.
+
+**Done**
+- `backend/base` = c2ab15b3, pushed: join of 23f2f4ef. Full check there: 1409 passed, 0 failed, 1 skipped. The Vendor Dashboard officer is told.
+
+**Built, local commits, not pushed, not merged, one on the other** (scan clean from 23f2f4ef; Code Review asked for all three, no answer yet)
+
+| Commit | Branch, worktree | What | Tests so far |
+|---|---|---|---|
+| ca6503a3 | `backend/keep-draft`, `backend-site-pages` | `keep: true` on `save`. Migration `2026-12-29-keep-draft.sql` | site-pages 21 of 21. Full check: eight of nine parts green, part `runner` was still running. Result: `logs-keep-2.txt` in the tools folder. Native suites not run |
+| b28da140 | `backend/opening`, `backend-opening` | Stock of a product without options. Migration `2026-12-30-product-stock.sql` | product-options 20 of 20, six neighbours green. Full check not run |
+| a70c8a13 | the same | Nothing is sent or approved while a document is missing. Migration `2026-12-31-required-documents.sql` | applications 30 of 30 and 7 of 7, notices 4 of 4 (run before the last edit of the server file), types. Full check not run |
+
+- Stock: the fault was true. `POST /api/vendor/product-options/{store}/{product}` `{ action: "stock", fields: [{ onHand, stockRevision }] }` without `id` is the product itself, first time `stockRevision: "0"`. The answer has `stock: { onHand, held, stockRevision }`, null when the options are counted. Right `vendor.stock.write` or `supplier.stock.write`. No file of parts 2 to 23 is changed; the parts have the fault as before, not worse. Tell the Supplier officer and Frontend when it is in `backend/base`.
+- Documents: before this, the code asked for NO document. Now: settings `service_private.document_rules` (at least 1 for each of the four kinds, our starting value, not Saad's) and `service_private.document_types` (list by name, empty, Saad decides). `GET /api/applications` answers `documentsAsked` and `uploadsOpen`. While uploads are closed, sending without the document answers 409 `uploads_closed`. So today nobody can send an application. A document is an id or `{ id, type }`.
+- `node_modules` of `backend-opening`, `backend-site-pages` and `backend-database` is a junction to `backend-base`: remove it with `rmdir` before the worktree goes.
+
+**A helper is at work** (database points 1 and 2): worktree `backend-database`, branch `backend/database-drills` from 23f2f4ef. Order: every migration on an empty PostgreSQL 17 and on filled tables; `tests/backup-restore-native.mjs` and `docs/operations/backup-restore.md`. At the last look two new files, no commit. If its report is not in this session, read its commits and `handoffs/backend-database-drills.md` there. If neither exists, start a new "sonnet" helper with the same order.
+
+**Left, in order**
+1. Result of the `keep` check, answer of Code Review. Full check and native suites of a70c8a13. Then normal merge into `backend/base`, full check there, push, tell Vendor Dashboard (`keep`), Supplier officer and Frontend (stock).
+2. **Opening a store** (Head, front of the backend part), new migration `2026-12-31-store-opening.sql`, not started. The design, read against the code:
+   - `souqak.stores.is_open boolean NOT NULL DEFAULT true`. Approval (`create_business`) sets it false for a vendor and leaves `opened_at` empty until the opening. So stores in tests, and stores from before, count as open; only approval makes a store, and a test must prove that such a store is closed. Say this to the Head.
+   - The view `souqak.open_shops` also asks `is_open`. Every reader for guests and shoppers goes through it: products, store page, website, basket, orders. `souqak.investor_listed` reads `stores` directly and needs it too. Publishing and saving go on as before.
+   - New right `vendor.store.open` (business), also in `lib/membership.ts`.
+   - `GET /api/vendor/opening/{store}` (right `vendor.setup.read`): `{ open, openedAt, missing: ["application","website","product","shipping","plan"] }`. `POST { action: "open" }`: refused with the same list. A second click changes nothing.
+   - Conditions: an approved application; `appearance_private.site_live` has the page home; one published product; shipping ready; `money.subscriptions` has a plan that has not ended.
+   - Lock the store row (after the right was checked) before `may_change_store`, otherwise two openings can wait for each other.
+   - No way back to "not open" was ordered: ask the Head.
+3. **Shipping ready:** true when the store has an active row in `souqak.store_zones` for the country SA. Checkout takes only addresses in SA, and carriers do not count in `delivery_quote`. Put it into `service_private.setup_progress`, and drop the parameter `shipping` of `readSetup`. Then tell the Website UI officer the shape of 2 and 3 (not told yet).
+4. **Plan before approval:** proposal sent to the Head, do not build before the answer.
+5. Registering an account: routes local, behind a switch that is off, Mailpit as the only receiver, code length and password length as settings. No mail company, no real mail.
+6. The first product step (V057) as drawn: agree the smallest shape with Frontend.
+7. The gaps from `plan/missing-tabs/table.md`: the supplier's category right, saving the public profile of supplier and factory and the factory settings, customer lists for supplier and factory. Factory products wait for Saad's picture. Every new address gets its permission, on the server and in the database.
+8. Database point 3, speed: about 100,000 products, 20,000 orders, 2,000 stores from a script; the ten slowest calls that pages use, before and after.
+- One report to the Head after the database part, one after the backend part. The database part may run beside the backend part. The rest of the Supplier officer's list: `plan/connect/pages.md` next to the tools folder.
+
+**Conditions before uploads open** (list, uploads stay closed)
+- Saad chooses a storage and a virus scanner.
+- A picture or file that the scanner refuses must count as deleted everywhere: website, store page (`souqak.store_picture`, `public_site_page`, `publish_site_page`). Today only the applications look at `scan`.
+- An application can be approved while its document still waits for the scan, although staff cannot open it then. Decide it before uploads open.
+
+**How:** heavy commands through `slot.sh`; independent suites side by side; at most four databases at once; stop under 5 GB free on C or D (last look: C 11, D 8.5). Tools: `check.sh`, `native.sh`, `scan.sh`, `pin-migrations.mjs` after each new migration.
+
+**Before this session, seventh session, older:**
+
 **Newest, 23 December, seventh session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **The website pages are in `backend/base`:** join 19bd908a, same files as the reviewed 97540fa4 (`save/site-pages`). No pull request, nothing released or connected, uploads and public pages off.
