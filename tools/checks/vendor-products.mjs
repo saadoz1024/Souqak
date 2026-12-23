@@ -731,10 +731,9 @@ export default async function check({ origin, people, as }) {
     await page.getByRole("checkbox", { name: new RegExp(id) }).check();
     return { ...opened, dialog, ask: page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes: dialog.getByRole("button", { name: "Delete", exact: true }), no: dialog.getByRole("button", { name: "No, keep this" }) };
   }
-  await step("gap keyboard: Enter twice on Delete after a notice and Back", async () => {
-    const id = "gap-back";
-    await make(id);
-    const { context, page } = await open("vendor", "en", 1440, list + "&search=" + id), dialog = page.getByRole("dialog"), who = people.vendor.accountId;
+  /** Filter, "no right" notice, right given back, Back: the browser draws the list by itself, without a full load. */
+  async function overNotice(page) {
+    const who = people.vendor.accountId;
     const [{ rights }] = await as(null, "SELECT to_jsonb(m) AS rights FROM souqak.memberships m WHERE to_jsonb(m)::text LIKE '%' || $1 || '%' AND to_jsonb(m)::text LIKE '%test-one%'", [who]);
     const column = Object.keys(rights).find(name => Array.isArray(rights[name])), person = Object.keys(rights).find(name => rights[name] === who), store = Object.keys(rights).find(name => rights[name] === "test-one");
     const give = value => as(null, `UPDATE souqak.memberships SET ${column} = $1 WHERE ${person} = $2 AND ${store} = 'test-one'`, [value, who]);
@@ -744,6 +743,12 @@ export default async function check({ origin, people, as }) {
       await page.getByText("You do not have the right to see this store's products").waitFor();
     } finally { await give(rights[column]); }
     await page.goBack();
+  }
+  await step("gap keyboard: Enter twice on Delete after a notice and Back", async () => {
+    const id = "gap-back";
+    await make(id);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=" + id), dialog = page.getByRole("dialog");
+    await overNotice(page);
     await page.getByRole("checkbox", { name: new RegExp(id) }).check();
     const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first();
     await ask.focus();
@@ -761,9 +766,7 @@ export default async function check({ origin, people, as }) {
     const id = `gap-key-${key.toLowerCase()}-${held}`, { context, page, dialog, ask, yes } = await ready(id);
     for (const drawn of [false, true]) {
       if (drawn) {
-        await page.locator("main select").nth(1).selectOption("published");
-        await page.getByText("Nothing matches.").waitFor();
-        await page.goBack();
+        await overNotice(page);
         const tick = page.getByRole("checkbox", { name: new RegExp(id) });
         await tick.waitFor();
         await tick.setChecked(true);
