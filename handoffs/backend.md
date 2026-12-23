@@ -65,15 +65,54 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, fourth session. This part wins over everything below.**
+**Newest, 23 December, end of the fourth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
-- `backend/base` = `b7548419`, green on GitHub as `40e95b20` in 176, Frontend told. New: four tests remove their temporary folder.
-- Saved copies of parts 2 to 8 are on GitHub as `save/main-<n>-<name>`, made by `order/save-parts.mjs`. A file with lines that are not in the public base is replaced there by the base's file; the difference is in `D:/Souqak-Setup/backend/own-lines`.
-- Parts 2 to 12 are cut and green in all nine check parts. Later parts: see `git log backend/main-<n>-<name>` and `D:/Souqak-Setup/backend/logs-main-<n>/*.exit` (all start with 0 when green).
-- Order after 8: 9 tables of coupons, reviews, orders; 10 option tables; 11 options; 12 orders; 13 bell; 14 coupons and reviews; 15 quotes; 16 manufacturing; 17 messages; 18 store pages; 19 fulfilment with notices; 20 money; 21 reports; 22 returns; 23 investors with the last tests.
-- New tool: `order/part.sh <n> <name> <branch before> <base> <tests>` cuts a part again from scratch and says RED when it may not be committed. Cutters: `order/cut-part-<n>.mjs`.
-- **Investors last** needs a new name for their migration (`2026-12-27-investors.sql`), because files are applied in the order of their names and `2026-12-26-returns.sql` would already be on main. Report it as a named difference.
-- Next: the parts that are missing above, one comparison of all parts with the base, three lines for each part in `plans/parts-for-saad.md`, then the browser round.
+**State**
+- **180 = `96ddd0e3`: leave it alone, the Head merges it.** No pull request for any part before 180 is merged and Saad has given their own yes.
+- **`backend/base` = `b7548419`**, green on GitHub as `40e95b20` in 176, Frontend told. New since `31968732`: four tests remove their temporary folder, also after a failure (proved for `persistent-catalog-db.mjs`; the other three need a real PostgreSQL and passed on GitHub or are not run there: not looked up). The old `catalog-...` folders stay until Saad answers the Head.
+- **All parts are cut, one local commit each, each on the one before.** Worktree `backend-main-<n>`, branch `backend/main-<n>-<name>`.
+
+| Part | Commit | Lines without tests | Full check, nine parts |
+|---|---|---|---|
+| 2 to 8 | `41bd01af` `0e79ee68` `542ce122` `00ed3672` `2bf46a0f` `942bb12c` | as before | green |
+| 9 tables of coupons, reviews, orders | `d26bdcd1` | 2,385 | green |
+| 10 tables of categories and options | `119c7d13` | 1,637 | green |
+| 11 options, categories, search: server | `887f0c2a` | 776 | green |
+| 12 orders, basket and checkout with options | `9288e93d` | 1,180 | green |
+| 13 the bell | `5ed65756` | 310 | green |
+| 14 coupons and reviews: server | `d8f9297c` | 634 | green |
+| 15 quotes | `a79cdce4` | 1,513 | was running |
+| 16 manufacturing | `f92cc2fd` | 1,564 | was queued |
+| 17 messages | `7e0fd92b` | 982 | was queued |
+| 18 store pages, settings, home content, help | `ea6b1e51` | 2,210 | **not run** |
+| 19 fulfilment and notices of real steps | `1fc33825` | 1,298 | **not run** |
+| 20 money | `c8bf5d31` | 1,781 | **not run** |
+| 21 reports, customers, exports, visits | `4f5c507f` | 1,757 | **not run** |
+| 22 cancelling and returns | `8ec0414b` | 904 | **not run** |
+| 23 investors, last | `30457b7d` | 1,497 | **not run** |
+
+For 9, 10, 12 and 15 to 23 also: own suites green, types green, main's database with rows ok, list of rights ok (`on-main.mjs`, 5 of 5). 11, 13 and 14 have no migration, there only suites and types.
+
+**The one comparison (part 23 against `b7548419`)**
+- Database: `node order/same-database.mjs <worktree 23> <worktree backend-base>`: 4,785 lines each (columns, functions, checks, triggers, indexes, views, row rules, rights, rows written by the migrations), **no difference**.
+- Files, without `handoffs/`: four differ, all for one reason. Files are applied by name, and the investors come after the returns:
+  1. the investors' migration is called `2026-12-27-investors.sql`, not `2026-12-26-investors.sql`, and holds the real percent of returned pieces at once;
+  2. `2026-12-26-returns.sql` no longer holds that function;
+  3. `db/pilot/migrations.json` follows; 4. one comment in `lib/server/investor.ts` names the file.
+- 22 files `handoffs/backend-*.md` of the base are in no part. To the Head: leave them out, or bring them with the last part?
+
+**Saved copies on GitHub:** `save/main-2-...` to `save/main-8-...`, after Gitleaks, no workflow starts for them. The exact commits hold a few lines that are not in the public base (test stand-ins, the older basket form of part 3), so they stay local by the Head's rule: in the copies `order/save-parts.mjs` puts the base's file instead and writes the difference to `own-lines/<name>.patch`. For 9 to 23 not done yet. The script stops at part 23, because its migration has no file of that name in the base: that file and its pin stay local, tell the Head.
+
+**Next, in this order**
+1. `logs-main-15` to `-17`: nine `.exit` files each, all starting with 0? Otherwise run again. Then 18 to 23: `sh check.sh <worktree> logs-main-<n>`, one part after another in the background.
+2. Three lines for Saad for parts 9 to 23 in `plans/parts-for-saad.md`; read the rights in each part's `INSERT INTO souqak.permissions` and the switches in `lib/server/access-switches.ts`. Payment is simulated and closed (`lib/server/simulated-payment.ts`).
+3. Section 8 of `plans/to-main.md`: replace the last row of the table by parts 12 to 23 as above. Reading order for the reviewers of part 3 with 4 (agreed with the Head: it keeps its 2,988 lines).
+4. Saved copies of 9 to 23.
+5. The browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+6. One report to the Head. A fault in the base from Quality or Frontend goes first, and the parts follow it.
+
+**Tools in `D:/Souqak-Setup/backend/order/`:** `part.sh <n> <name> <branch before> <base> <tests>` cuts a part again from scratch and prints RED when it must not be committed; `cut-part-<n>.mjs` the cutters; `cut-lib.mjs` with `bellServer` (the bell without subjects of later parts); `commit-part.sh`; `not-in-base.mjs`. After a change in one part, rebase each later one: `git rebase --onto <new branch before> HEAD~1`.
+The scan of part 18 shows two lines with `not-a-real-key`: a test that proves that keys are refused.
 
 **Before this session, older:**
 
