@@ -76,7 +76,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Only the owner takes money out | **7bb436e9**, the commit after it: `2027-01-04-owner-takes-money.sql`, `tests/owner-takes-money.mjs` 9 of 9. `money`, `money-routes` and `vendor-team` were red only from the test rows, repaired, second run not read yet |
 
 **First, in this order**
-1. Read the results of the last round (registration, account-store, wrong-account, owner-takes-money, vendor-team, money, money-routes, both type checks): `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/y-*.log`. A log without a result: run it again through `slot.sh`. Repair what is red in a new commit.
+1. **Last round read, all green.** On 7a144076: registration 14 of 14, account-store 47 of 47, wrong-account 2 of 2, types. On 7bb436e9: owner-takes-money 9 of 9, vendor-team 18 of 18, money 16 of 16, money-routes 8 of 8, types. Not run on these commits: the full check, the native suites, the real Mailpit, gitleaks.
 2. Registering: send the difference `4744cf70..HEAD` to Code Review (mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb), with the answer on the failing fetch below.
 3. Money: the tests must be seen to fail without the change. Breaks still to make, in a copy: the gate in `money.acting_store`, the refusals in `change_person`, `add_person` and `accept_invitation`, the trigger `keep_owner_only`. Also run `money-native` (its rows changed) and `vendor-team-native`.
 4. Join into `backend/base`, in `backend-base`: drills 1dfc0666 (PASS), registering after its PASS. The one full check there. Push.
