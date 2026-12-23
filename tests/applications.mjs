@@ -707,7 +707,7 @@ test("store applications and their review", async t => {
     const code = await team.issueInvitation("sara", newcomer, grant);
     assert.equal(await held(), undefined, "an invitation alone gives nothing");
     assert.equal(await team.acceptInvitation(newcomer, code), true);
-    assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.read"] });
+    assert.deepEqual(await held(), { active: true, permissions: grant.permissions });
     assert.equal((await app.member(newcomer, "test-shop")).memberships.length, 1);
 
     // Stock rows follow the right to change stock, at the version the team record holds now.
