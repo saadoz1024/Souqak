@@ -68,3 +68,6 @@ Thumbs.db
 /tools/demo/art/*
 !/tools/demo/art/*.json
 !/tools/demo/art/README.md
+
+# Test pictures, copied there by tools/app-local.mjs while it runs
+/public/design/test-one-product-*.webp

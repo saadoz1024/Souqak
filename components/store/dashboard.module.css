@@ -1,0 +1,22 @@
+/* The frame of every dashboard page, taken over from the approved V056. */
+.body { display: flex; min-height: 1060px; background: #f9fafc; }
+.side { display: flex; flex: none; flex-direction: column; inline-size: 270px; padding: 40px 24px 24px; padding-inline-start: 40px; color: var(--grey); background: #fff; font-size: 14px; line-height: 20px; }
+.title { margin-block-end: 24px; color: var(--ink); font-size: 20px; font-weight: 600; line-height: 30px; }
+.menu { display: flex; flex: 1; flex-direction: column; }
+.menu ul { display: grid; gap: 8px; }
+.place, .leave { display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 12px; border-radius: 12px; }
+a.place:hover { background: #f6f8fa; }
+.now, a.now:hover { color: var(--purple); background: rgb(116 68 164 / 5%); font-weight: 500; }
+.end { margin-block-start: auto; padding-block-start: 24px; }
+.end p { padding-inline: 12px; color: var(--button-danger); font-size: 12px; line-height: 18px; }
+.leave { gap: 12px; inline-size: 100%; padding-inline: 12px; color: var(--button-danger); font-weight: 500; }
+[dir="ltr"] .leave svg { transform: scaleX(-1); }
+.content { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; padding: 24px; padding-block-end: 16px; padding-inline-end: 40px; }
+@media (max-width: 1099px) {
+  .side { display: none; }
+  .content { padding: 16px; }
+  .body { min-height: 0; }
+}
+@media (forced-colors: active) {
+  .now { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+}

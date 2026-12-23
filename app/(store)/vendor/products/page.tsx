@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { Dashboard, type HeaderData } from "../../../../components/store/dashboard";
+import { Notice, Products, StoreChoice } from "../../../../components/store/products";
+import { publicSnapshot } from "../../../../lib/dashboard-server";
+import { visibleLabels } from "../../../../lib/labels";
+import { productPicture } from "../../../../lib/product-picture";
+import { listProducts } from "../../../../lib/server/products";
+import { app } from "../../../../lib/server/request";
+import { listAddress, readAddress } from "../../../../lib/vendor-products";
+
+export const dynamic = "force-dynamic";
+
+const locale = async () => (await cookies()).get("souqak-lang")?.value === "en" ? "en" as const : "ar" as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: await locale() === "en" ? "Souqak | Products" : "سوقك | المنتجات" };
+}
+
+/** V056. The store stands in the address, so that a person with two stores can keep both open. */
+export default async function ProductsPage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
+  const asked = params.get("store") ?? "";
+  const address = readAddress(params);
+  const here = asked ? listAddress(asked, address, { page: address.page }) : "/vendor/products";
+  const [lang, sent] = [await locale(), await headers()];
+
+  // The search box and the basket in the header need the shop's public list. Without it the page still works.
+  const shop = publicSnapshot(sent).then(snapshot => snapshot.query(new URLSearchParams()).items).catch(() => null);
+  const frame = async (visitor: HeaderData["visitor"], content: React.ReactNode) => {
+    const products = await shop;
+    return (
+      <Dashboard lang={lang} current="products"
+        header={{ products, categories: visibleLabels(products ?? []).categories, visitor, here }}>{content}</Dashboard>
+    );
+  };
+
+  let running, businesses;
+  try {
+    running = await app();
+    businesses = await running?.who.businesses(sent);
+  } catch {
+    return frame("out", <Notice lang={lang} kind="failed" />);
+  }
+  if (!running) return frame("closed", <Notice lang={lang} kind="closed" />);
+  if (!businesses) redirect("/sign-in?next=" + encodeURIComponent(here));
+
+  const mine = businesses.filter(({ permissions }) => permissions.includes("vendor.catalog.read"));
+  if (!asked && mine.length === 1) redirect(listAddress(mine[0]!.id, address, { page: address.page }));
+  if (!asked && mine.length) return frame("in", <StoreChoice lang={lang} stores={mine.map(({ id }) => id)} />);
+  const business = mine.find(({ id }) => id === asked);
+  if (!business) return frame("in", <Notice lang={lang} kind="denied" />);
+
+  const actor = await running.who.member(sent, business.id).catch(() => null);
+  const listed = actor && await listProducts(actor, address);
+  if (!listed?.ok) {
+    // The stock filter needs a right of its own. Without it the list opens unfiltered.
+    if (listed?.code === "denied" && address.stock) redirect(listAddress(business.id, address, { stock: "" }));
+    return frame("in", <Notice lang={lang} kind={listed?.code === "denied" ? "denied" : "failed"} />);
+  }
+  const list = listed.value;
+  const pages = Math.max(1, Math.ceil(list.total / list.size));
+  if (list.page > pages) redirect(listAddress(business.id, address, { page: String(pages) }));
+
+  return frame("in", <Products lang={lang} store={business.id} open={business.active} address={address} list={list}
+    pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
+    rights={{ publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive") }} />);
+}

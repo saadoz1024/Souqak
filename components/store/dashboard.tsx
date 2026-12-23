@@ -1,0 +1,90 @@
+"use client";
+import { useState } from "react";
+import type { Locale, Product } from "../../lib/catalog";
+import { signOut } from "../../lib/sign-in";
+import type { Visitor } from "../../lib/visitor";
+import { useBasket } from "../basket";
+import { MenuIcon, type MenuIconName } from "./dashboard-icons";
+import { StoreHeader } from "./header";
+import css from "./dashboard.module.css";
+
+export type HeaderData = {
+  /** The whole public list, or null when it could not be read. */
+  products: Product[] | null;
+  categories: { slug: string; ar: string; en: string }[];
+  visitor: Visitor;
+  here: string;
+};
+
+/** The vendor's menu. A place without an address has no real page yet. */
+const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; en: string; href?: string }[] = [
+  { key: "home", icon: "home", ar: "الرئيسية", en: "Home" },
+  { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
+  { key: "products", icon: "bag", on: "bagOn", ar: "المنتجات", en: "Products", href: "/vendor/products" },
+  { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers" },
+  { key: "investment", icon: "invest", ar: "الاستثمار", en: "Investment" },
+  { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
+  { key: "digital", icon: "box", ar: "المنتجات الرقمية", en: "Digital products" },
+  { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
+  { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
+  { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
+  { key: "buy", icon: "buy", ar: "شراء من متاجر اخرى", en: "Buy from other stores" },
+  { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
+];
+
+/** The approved frame of the dashboard pages: the shop header, the side menu and the page beside it. */
+export function Dashboard({ lang, current, header, children }: {
+  lang: Locale; current: string; header: HeaderData; children: React.ReactNode;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+
+  async function leave() {
+    setBusy(true);
+    setFailed(false);
+    if (await signOut()) return window.location.assign("/sign-in");
+    setBusy(false);
+    setFailed(true);
+  }
+
+  return (
+    <>
+      {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} />
+        : <StoreHeader lang={lang} categories={header.categories} basket={0} visitor={header.visitor} here={header.here} />}
+      <div className={css.body}>
+        <nav className={css.side} aria-labelledby="side-title">
+          <p className={css.title} id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
+          <div className={css.menu}>
+            <ul>
+              {places.map(({ key, icon, on, ar, en, href }) => {
+                const now = key === current;
+                const inside = <><MenuIcon name={now && on ? on : icon} /><span>{t(ar, en)}</span></>;
+                return (
+                  <li key={key}>
+                    {href ? <a className={now ? css.place + " " + css.now : css.place} href={href} aria-current={now ? "page" : undefined}>{inside}</a>
+                      : <span className={css.place}>{inside}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+            {header.visitor === "in" && (
+              <div className={css.end}>
+                <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
+                <button type="button" className={css.leave} disabled={busy} onClick={leave}>
+                  <MenuIcon name="leave" width={1.3} /><span>{t("تسجيل الخروج", "Log out")}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </nav>
+        <main className={css.content}>{children}</main>
+      </div>
+    </>
+  );
+}
+
+function HeaderWithBasket({ products, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[] }) {
+  const { count } = useBasket(products);
+  return <StoreHeader {...rest} basket={count} />;
+}
