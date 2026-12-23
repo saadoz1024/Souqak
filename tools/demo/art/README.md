@@ -39,6 +39,7 @@ Next to `frames`, `"like": { "W002": "W001" }` gives a frame another frame's ent
 |---|---|
 | `on` | CSS selector of the box. Prefer ids and stable classes. |
 | `art` | A key, or a list given to the matching boxes in page order. `null` leaves a box grey. |
+| `near`, `words` | Only with `"art": "product"`: the picture then follows the product's name, from the list `products` in `shared.json`. The name is the text beside the box, or the text of `words` inside the closest `near`. A name that is not in the list leaves the box grey. |
 | `fit` | `contain` (default), `cover`, or any `background-size`. |
 | `at` | `background-position`. `start` and `end` follow the reading direction. |
 | `alt` | Short name in both languages for product, store and logo pictures. Leave it out for decoration. |
