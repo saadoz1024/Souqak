@@ -1,0 +1,67 @@
+// Two people at the same moment, on a real PostgreSQL 17: the same time of a model, and the commission of one store.
+// Synthetic data only.
+//   SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/services-native.mjs
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { readAffiliates, saveAffiliateRate } from "../lib/server/affiliates.ts";
+import { requestBooking } from "../lib/server/bookings.ts";
+import { startServer } from "./fixtures/native-server.mjs";
+
+const permissions = ["vendor.affiliate.read", "vendor.affiliate.write", "vendor.booking.request"];
+const good = result => { assert.ok(result.ok, JSON.stringify(result)); return result.value; };
+const rounds = 20;
+
+test("booking and commission, two at the same moment", { timeout: 120_000 }, async t => {
+  process.env.SOUQAK_BOOKING = process.env.SOUQAK_AFFILIATES = "1";
+  t.after(() => { delete process.env.SOUQAK_BOOKING; delete process.env.SOUQAK_AFFILIATES; });
+  const { a, b, db, admin } = await startServer(t);
+  await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('one',true,'vendor','One'), ('two',true,'vendor','Two')");
+  for (const [who, store] of [[a, "one"], [b, "one"], [b, "two"]])
+    await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [who.id, store, permissions]);
+  const member = (person, store) => ({ accountId: person.id, merchantId: store,
+    memberships: [{ userId: person.id, merchantId: store, active: true, permissions }],
+    query: (sql, values) => db.query({ personId: person.id, businessId: store }, sql, values) });
+  await admin(`INSERT INTO souqak.service_providers (id, kind, name, summary, listed)
+    VALUES ('model-a','model','{"ar":"م","en":"M"}','{"ar":"م","en":"M"}',true)`);
+  await admin(`INSERT INTO souqak.service_times SELECT 't-' || n, 'model-a', now() + n * interval '1 day' FROM generate_series(1, ${3 * rounds}) n`);
+  /** Both start together, each one first in half of the rounds. */
+  const together = (round, ...steps) => Promise.all((round % 2 ? steps : steps.toReversed()).map(step => step()));
+  const codes = answers => answers.map(answer => answer.ok ? "ok" : answer.code).sort();
+  const form = n => ({ key: randomUUID(), time: `t-${n}`, session: "ads" });
+
+  await t.test(`two stores ask for the same time, ${rounds} times: one gets it`, async () => {
+    for (let n = 1; n <= rounds; n++)
+      assert.deepEqual(codes(await together(n, () => requestBooking(member(a, "one"), "model-a", form(n)),
+        () => requestBooking(member(b, "two"), "model-a", form(n)))), ["ok", "taken"]);
+    const stores = await admin("SELECT DISTINCT merchant_id FROM souqak.service_bookings");
+    t.diagnostic(`${stores.length} stores were first at least once`);
+  });
+
+  await t.test(`two people of one store ask for the same time, ${rounds} times: one gets it`, async () => {
+    for (let n = rounds + 1; n <= 2 * rounds; n++)
+      assert.deepEqual(codes(await together(n, () => requestBooking(member(a, "one"), "model-a", form(n)),
+        () => requestBooking(member(b, "one"), "model-a", form(n)))), ["ok", "taken"]);
+  });
+
+  await t.test(`a double click, ${rounds} times: one request, and both clicks get it`, async () => {
+    for (let n = 2 * rounds + 1; n <= 3 * rounds; n++) {
+      const click = form(n), who = member(a, "one");
+      const [one, two] = await together(n, () => requestBooking(who, "model-a", click), () => requestBooking(who, "model-a", click));
+      assert.equal(good(one).id, good(two).id);
+    }
+    assert.equal((await admin("SELECT count(*)::int AS n FROM souqak.service_bookings"))[0].n, 3 * rounds);
+  });
+
+  await t.test(`two people save another commission, ${rounds} times: one wins, the other sees a conflict`, async () => {
+    for (let n = 1; n <= rounds; n++) {
+      // The first round is the store's first commission, when there is no row yet.
+      const { revision } = good(await readAffiliates(member(a, "one")));
+      const answers = await together(n, () => saveAffiliateRate(member(a, "one"), 5 + n % 2, revision),
+        () => saveAffiliateRate(member(b, "one"), 10 + n % 2, revision));
+      assert.deepEqual(codes(answers), ["ok", "stale"]);
+      const now = good(await readAffiliates(member(a, "one")));
+      assert.deepEqual([now.rate, now.revision], [answers.find(answer => answer.ok).value.rate, String(n)]);
+    }
+  });
+});

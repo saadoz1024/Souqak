@@ -243,5 +243,9 @@
   [
     "2027-01-07-affiliates.sql",
     "9cd4269fff78a0806facbd2225f9e0baeb2a6fcac0922faf1e29be102db0f99c"
+  ],
+  [
+    "2027-01-09-booking.sql",
+    "19b3e503c2bb8793c7fa18c235959bbfee578957714f111ad52b0be1a486a7ec"
   ]
 ]
