@@ -12,7 +12,7 @@ type Wish = { quantity?: number | null; saved?: boolean };
 /** One more than what lies in the basket when it is sent, because the page may not have read it yet. */
 type Wanted = Change | { type: "add"; slug: string };
 /** `quiet`: who asked shows the refusal of one product by themselves. */
-type Job = { change: Wanted; quiet: boolean; done: (refusal: Refusal | null) => void };
+type Job = { change: Wanted; quiet: boolean; asked?: { revision: string } | undefined; done: (refusal: Refusal | null) => void };
 const none: Refused[] = ["signed_out", "other_account"];
 
 /** The basket of every shop page: the account's for a signed-in person, this device's for a guest. */
@@ -46,6 +46,8 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   const jobs = useRef<Job[]>([]);
   const working = useRef(false);
   const waiting = useRef<((fine: boolean) => void)[]>([]);
+  /** The basket that the newest question about all of it was opened for. */
+  const asked = useRef<{ revision: string } | undefined>(undefined);
   const adding = useRef(new Map<string, Promise<boolean>>());
 
   function accept(basket: Basket, of: string | null) {
@@ -129,13 +131,17 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
         const job = current = jobs.current.shift();
         // Another account came meanwhile, and its page has nothing to send.
         if (!job) break;
-        const { change, quiet, done } = job, now = newest.current;
+        const { change, quiet, done } = job, now = newest.current, seen = job.asked?.revision;
         if (!failure && now) {
-          const answer = await changeStored(now.revision, change.type !== "add" ? change : {
+          const answer = await changeStored(seen ?? now.revision, change.type !== "add" ? change : {
             type: "quantity", slug: change.slug,
             quantity: Math.min(99, (now.items.find(item => item.slug === change.slug && !item.optionId)?.quantity ?? 0) + 1),
           }, fetch, by);
-          if ("value" in answer) accept(answer.value, by); else failure = answer;
+          if ("value" in answer) {
+            accept(answer.value, by);
+            // Only what this page itself has changed since is part of what the person saw.
+            if (asked.current?.revision === now.revision) asked.current.revision = answer.value.revision;
+          } else failure = answer;
         }
         if (failure && by !== whose.current) failure = { refused: "other_account" };
         else if (failure && none.includes(failure.refused)) leave(failure.refused);
@@ -170,7 +176,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   /** Once every press has its answer from the server: whether nothing was refused. What was refused before is on the page already, and does not count again. */
   const settled = () => new Promise<boolean>(go => { if (working.current) waiting.current.push(go); else go(true); });
   /** Null once it is saved, else the reason. */
-  function save(change: Wanted, quiet = false): Promise<Refusal | null> {
+  function save(change: Wanted, quiet = false, asked?: Job["asked"]): Promise<Refusal | null> {
     setRefused(null);
     const key = keyOf(change), wish: Wish | null = change.type === "save" ? { saved: change.saved } : change.type === "quantity" ? { quantity: change.quantity }
       // How many there will be is only known once the basket is read.
@@ -180,7 +186,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
       // Only the last of several quick clicks on one product is sent.
       const earlier = change.type === "add" ? -1 : jobs.current.findIndex(job => job.change.type === change.type && same(job.change, change));
       const replaced = earlier < 0 ? [] : jobs.current.splice(earlier, 1);
-      jobs.current.push({ change, quiet, done: answer => { for (const job of replaced) job.done(answer); done(answer); } });
+      jobs.current.push({ change, quiet, asked, done: answer => { for (const job of replaced) job.done(answer); done(answer); } });
       void work();
     });
   }
@@ -201,11 +207,19 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
     const lines = deviceLines(device.items, products, pictures, lang, device.hidden);
     return {
       account, device, lines, items: device.items, saved: device.saved, count: pieces(lines), loaded: device.loaded,
-      refused: device.error ? device.loaded ? "device" as const : "device_unread" as const : null, busy: false, owner, retry, forget,
-      add: (slug: string) => once(slug, () => device.add(slug, 1)),
-      set: ({ slug }: Place, quantity: number | null) => device.quantity(slug, quantity ?? 0),
+      refused: device.error ? device.loaded ? "device" as const : "device_unread" as const : refused, busy: false, owner, retry, forget,
+      add: (slug: string) => once(slug, () => { setRefused(null); return device.add(slug, 1); }),
+      set: ({ slug }: Place, quantity: number | null) => { setRefused(null); return device.quantity(slug, quantity ?? 0); },
       toggle: (slug: string) => device.toggle(slug),
-      clear: async () => await device.prepareBasketClear()() === "cleared",
+      prepareClear: () => {
+        const clear = device.prepareBasketClear();
+        return async () => {
+          setRefused(null);
+          const answer = await clear();
+          if (answer === "changed") setRefused("stale");
+          return answer === "cleared";
+        };
+      },
       held: () => [] as Basket["items"], save, settled,
     };
   }
@@ -232,7 +246,11 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
     /** True once it is saved. */
     set: async ({ slug, optionId }: Place, quantity: number | null) => await save({ type: "quantity", slug, ...(optionId && { optionId }), quantity }) === null,
     toggle: (slug: string) => void save({ type: "save", slug, saved: !saved.has(slug) }),
-    clear: async () => await save({ type: "clear" }) === null,
+    /** Asked when the question opens. What was added elsewhere since then is not cleared: the server refuses. */
+    prepareClear: () => {
+      const basket = asked.current = stored ? { revision: stored.revision } : undefined;
+      return async () => await save({ type: "clear" }, false, basket) === null;
+    },
     /** What the server answered last. */
     held: () => newest.current?.items ?? [],
     save,

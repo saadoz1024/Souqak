@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS;
@@ -598,6 +599,8 @@ export default async function check({ origin, people, as }) {
     }
     if (!await dialog.count()) await ask.click();
     await yes.click({ trial: true });
+    // On purpose, so not right after the presses before.
+    await page.waitForTimeout(900);
     // The answer twice: it deletes what was asked, once.
     let sent = 0;
     page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent++; });
@@ -630,6 +633,215 @@ export default async function check({ origin, people, as }) {
     await page.mouse.click(...answer);
     await page.waitForTimeout(700);
     assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = 'early-b'")).length, await dialog.count()], [1, 1], "deleted without being asked");
+    // The list has changed under the open question. The answer still deletes the product that the question names, and no other.
+    const sent = [];
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push([request.url().split("/").at(-1), request.postDataJSON().action]); });
+    await dialog.getByText("early-b", { exact: true }).waitFor();
+    await page.waitForTimeout(900);
+    await yes.click();
+    await page.getByText(/^Deleted: /).waitFor();
+    assert.deepEqual(sent, [["early-b", "delete"]]);
+    assert.equal((await as(null, "SELECT id FROM souqak.products WHERE id = 'early-a'")).length, 1);
+    await context.close();
+  });
+  for (const [width, seed] of [[1440, 1], [1440, 2], [390, 3], [390, 4]]) await step(`a double and random quick presses ${width} ${seed}: nothing is deleted without an answer`, async () => {
+    const own = `quick${seed}-`, ids = [..."abcdef"].map(x => own + x), random = dice(seed), touch = width === 390, seen = [];
+    const context = await browser.newContext({ viewport: { width, height: touch ? 844 : 1024 }, reducedMotion: "reduce", ...(touch && { isMobile: true, hasTouch: true }) });
+    await watch(context);
+    await context.addCookies([...contexts.get("vendor").cookies, { name: "souqak-lang", value: "en", url: origin }]);
+    const page = await context.newPage(), main = page.locator("main"), dialog = page.getByRole("dialog");
+    let losses = [];
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/") && request.postDataJSON().action === "delete") losses.push({ at: Date.now(), what: request.url().split("/").at(-1) }); });
+    await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 50 + random() * 550)); await route.fulfill({ response }).catch(() => {}); });
+    for (let round = 0; round < 3; round++) {
+      losses = [];
+      for (const [i, id] of ids.entries()) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج سريع',$1,'وصف','Text','home','brand',1000,1000,4,'store',1) ON CONFLICT (id) DO UPDATE SET published = $2`, [id, i > 3]);
+      await page.goto(origin + list + (round % 2 ? "" : "&status=draft") + "&search=" + own, { waitUntil: "networkidle" });
+      // Where the answer comes to lie.
+      await page.getByRole("checkbox", { name: new RegExp(own) }).first().check();
+      const button = name => main.getByRole("button", { name, exact: true }).first(), any = found => async () => place(found.nth(Math.floor(random() * Math.max(1, await found.count()))));
+      await button("Delete").click();
+      const yes = dialog.getByRole("button", { name: "Delete", exact: true });
+      await yes.waitFor();
+      const answer = await place(yes);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(900);
+      const flips = any(page.getByRole("switch")), ticks = any(page.getByRole("checkbox", { name: new RegExp(own) })), ask = () => place(button("Delete"));
+      await pressAround({ page, random, touch, aims: [flips, flips, ticks, ticks, ask, ask, ask, () => answer, () => answer, () => answer, () => place(button("Hide"))] });
+      await page.waitForTimeout(1500);
+      seen.push(await asked(page, losses, ["Delete"]));
+    }
+    console.log("     " + JSON.stringify(seen));
+    await context.close();
+  });
+  // The real thing: the browser counts the clicks itself, the answer lies exactly under the button that opens the question,
+  // and the page hangs, so that the second press is handed over late. And a screen reader's click, which has no press.
+  for (const how of ["mouse", "touch"]) for (const slow of [0, 300, 1500]) await step(`a double ${how} press on a page that hangs ${slow} ms`, async () => {
+    const id = `hang-${how}-${slow}`, touch = how === "touch";
+    await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج بطيء',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+    const { context, page } = await open("vendor", "en", touch ? 390 : 1440, list + "&search=" + id), dialog = page.getByRole("dialog");
+    await page.getByRole("checkbox", { name: new RegExp(id) }).check();
+    const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
+    await ask.scrollIntoViewIfNeeded();
+    const box = await ask.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2, there = async () => (await as(null, "SELECT id FROM souqak.products WHERE id = $1", [id])).length;
+    await page.addStyleTag({ content: `dialog[open] button:first-of-type { position: fixed; z-index: 9; inset: auto; left: ${x - 60}px; top: ${y - 30}px; width: 120px; height: 60px; margin: 0; }` });
+    await page.evaluate(slow => {
+      window.heard = [];
+      addEventListener("click", ({ detail, pointerType }) => window.heard.push([detail, pointerType]), true);
+      const hang = () => { const until = performance.now() + slow; while (performance.now() < until); };
+      // While the question opens, and between the finger and its click.
+      new MutationObserver(all => { if (all.some(({ target }) => target.open)) hang(); }).observe(document.querySelector("dialog"), { attributes: true, attributeFilter: ["open"] });
+      addEventListener("pointerup", () => { if (document.querySelector("dialog[open]")) hang(); }, true);
+    }, slow);
+    const cdp = await context.newCDPSession(page), sent = [];
+    // Not waited for one by one: a person does not wait for the page either.
+    for (const n of [1, 2]) {
+      if (touch) sent.push(cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }), cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }));
+      else sent.push(...["mousePressed", "mouseReleased"].map(type => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: n })));
+      await new Promise(done => setTimeout(done, 120));
+    }
+    await Promise.all(sent);
+    await page.waitForTimeout(700);
+    assert.deepEqual([await there(), await dialog.count()], [1, 1], "deleted by the second press: " + JSON.stringify(await page.evaluate(() => window.heard)));
+    if (slow === 0) {
+      // Without a press, as from a screen reader: never in the first moment, and then it counts.
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForTimeout(900);
+      await ask.click();
+      await yes.waitFor();
+      await yes.evaluate(button => button.click());
+      await page.waitForTimeout(300);
+      assert.deepEqual([await there(), await dialog.count()], [1, 1], "not before it could be read");
+      await page.waitForTimeout(700);
+      await yes.evaluate(button => button.click());
+      await page.getByText("Deleted: 1 product").waitFor();
+      assert.equal(await there(), 0);
+    }
+    await context.close();
+  });
+  // Code Review's gaps. Each says what the second press, or a press that nobody meant, may not do.
+  const middleOf = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
+  const inShop = async id => (await as(null, "SELECT id FROM souqak.products WHERE id = $1", [id])).length;
+  const make = (id, published = false) => as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج ثغرة',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id, published]);
+  /** The list with one product ticked, and the two buttons that count. */
+  async function ready(id, width = 1440) {
+    await make(id);
+    const opened = await open("vendor", "en", width, list + "&search=" + id), { page } = opened, dialog = page.getByRole("dialog");
+    await page.getByRole("checkbox", { name: new RegExp(id) }).check();
+    return { ...opened, dialog, ask: page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes: dialog.getByRole("button", { name: "Delete", exact: true }), no: dialog.getByRole("button", { name: "No, keep this" }) };
+  }
+  await step("gap keyboard: Enter twice on Delete after a notice and Back", async () => {
+    const id = "gap-back";
+    await make(id);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=" + id), dialog = page.getByRole("dialog"), who = people.vendor.accountId;
+    const [{ rights }] = await as(null, "SELECT to_jsonb(m) AS rights FROM souqak.memberships m WHERE to_jsonb(m)::text LIKE '%' || $1 || '%' AND to_jsonb(m)::text LIKE '%test-one%'", [who]);
+    const column = Object.keys(rights).find(name => Array.isArray(rights[name])), person = Object.keys(rights).find(name => rights[name] === who), store = Object.keys(rights).find(name => rights[name] === "test-one");
+    const give = value => as(null, `UPDATE souqak.memberships SET ${column} = $1 WHERE ${person} = $2 AND ${store} = 'test-one'`, [value, who]);
+    await give([]);
+    try {
+      await page.locator("main select").nth(1).selectOption("draft");
+      await page.getByText("You do not have the right to see this store's products").waitFor();
+    } finally { await give(rights[column]); }
+    await page.goBack();
+    await page.getByRole("checkbox", { name: new RegExp(id) }).check();
+    const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first();
+    await ask.focus();
+    await page.keyboard.press("Enter");
+    await dialog.waitFor();
+    const place = await page.evaluate(() => document.activeElement.textContent.trim());
+    await page.waitForTimeout(120);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(700);
+    assert.deepEqual([await inShop(id), place], [1, "No, keep this"], "[still there, where the keyboard is]");
+    await context.close();
+  });
+  await step("gap message: the second press on No does not close the message", async () => {
+    await make("gap-msg-a");
+    await make("gap-msg-b", true);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=gap-msg-"), dialog = page.getByRole("dialog"), close = page.getByRole("button", { name: "Close message" });
+    for (const box of await page.getByRole("checkbox", { name: /gap-msg-/ }).all()) await box.check();
+    await page.locator("main").getByRole("button", { name: "Delete", exact: true }).first().click();
+    const no = dialog.getByRole("button", { name: "No, keep this" });
+    await no.click({ trial: true });
+    const [first, second] = [await middleOf(no), await middleOf(close)];
+    await page.mouse.click(...first);
+    await page.waitForTimeout(90);
+    await page.mouse.click(...second);
+    await page.waitForTimeout(500);
+    assert.equal(await close.count(), 1, "the message left before anybody read it");
+    await close.click();
+    await close.waitFor({ state: "hidden" });
+    await context.close();
+  });
+  for (const rate of [6, 20]) await step(`gap slow ${rate}: what lies under the closing question is not pressed`, async () => {
+    const id = "gap-slow-" + rate;
+    const { context, page, dialog, ask, no } = await ready(id);
+    await as(null, "UPDATE souqak.products SET published = true WHERE id = $1", [id]);
+    await page.reload({ waitUntil: "networkidle" });
+    await as(null, "UPDATE souqak.products SET published = false WHERE id = $1", [id]);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("checkbox", { name: new RegExp(id) }).check();
+    await ask.click();
+    await no.click({ trial: true });
+    const [x, y] = await middleOf(no), cdp = await context.newCDPSession(page), sent = [];
+    // The worst place: the switch that publishes comes to lie exactly under the finger.
+    await page.addStyleTag({ content: `main input[role="switch"] { position: fixed !important; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+    for (const n of [1, 2]) {
+      sent.push(...["mousePressed", "mouseReleased"].map(type => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: n })));
+      await new Promise(done => setTimeout(done, 130));
+    }
+    await Promise.all(sent);
+    await page.waitForTimeout(1500);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await page.waitForTimeout(600);
+    const [{ published }] = await as(null, "SELECT published FROM souqak.products WHERE id = $1", [id]);
+    assert.deepEqual([published, await dialog.count()], [false, 0], "[published by the second press, questions open]");
+    await context.close();
+  });
+  await step("gap again: four quick presses do not outlast the pause", async () => {
+    const { context, page, dialog, ask, yes } = await ready("gap-again");
+    await ask.click();
+    await yes.click({ trial: true });
+    const answer = await middleOf(yes);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForTimeout(900);
+    const at = await middleOf(ask);
+    await page.mouse.click(...at);
+    for (let n = 0; n < 5; n++) { await page.waitForTimeout(260); await page.mouse.click(...answer); }
+    await page.waitForTimeout(700);
+    assert.deepEqual([await inShop("gap-again"), await dialog.count()], [1, 1], "deleted by impatient presses");
+    await page.waitForTimeout(300);
+    await yes.click();
+    await until(() => inShop("gap-again"), 0);
+    await context.close();
+  });
+  await step("gap elsewhere: the press before it counts, wherever it was", async () => {
+    const { context, page, dialog, ask, yes } = await ready("gap-else");
+    await ask.click();
+    await yes.click({ trial: true });
+    const answer = await middleOf(yes), words = await middleOf(dialog.getByRole("heading"));
+    await page.waitForTimeout(200);
+    await page.mouse.click(...words);
+    await page.waitForTimeout(250);
+    await page.mouse.click(...answer);
+    await page.waitForTimeout(700);
+    assert.deepEqual([await inShop("gap-else"), await dialog.count()], [1, 1]);
+    await context.close();
+  });
+  await step("gap aid: a click without a press counts, also just after a key", async () => {
+    const { context, page, dialog, ask, yes } = await ready("gap-aid");
+    await ask.click();
+    await yes.click({ trial: true });
+    // Enter on nothing, let go a moment before.
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(150);
+    assert.equal(await dialog.count(), 1);
+    await yes.evaluate(button => button.click());
+    await until(() => inShop("gap-aid"), 0);
     await context.close();
   });
   // Hide has no question: it saves at once, and can be undone with Publish.

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, api = "/api/shopper/basket";
@@ -446,6 +447,44 @@ export default async function check({ origin, people, as }) {
     await context.close();
   });
 
+  for (const [width, seed] of [[1440, 5], [390, 6]]) await step(`quick ${width}: random quick presses take nothing out without an answer`, async () => {
+    const who = width === 390 ? "twoStores" : "closedStore", random = dice(seed), touch = width === 390, context = await device(who, "en", width), seen = [];
+    await watch(context);
+    const page = await context.newPage(), dialog = page.getByRole("dialog"), main = page.locator("main");
+    let losses = [];
+    page.on("request", request => {
+      if (request.method() !== "POST" || !request.url().endsWith(api)) return;
+      const wish = request.postDataJSON().change;
+      if (wish.type === "clear" || wish.type === "quantity" && wish.quantity === null) losses.push({ at: Date.now(), what: wish.slug ?? "all" });
+    });
+    await page.route("**" + api, async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 50 + random() * 550)); await route.fulfill({ response }).catch(() => {}); });
+    for (let round = 0; round < 3; round++) {
+      await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'");
+      await fill(who, { chair: 1, sweater: 1, perfume: 1, "test-one-product-2": 1 });
+      await as(null, "UPDATE souqak.products SET published = false WHERE id = 'perfume'");
+      losses = [];
+      await page.goto(origin + "/basket", { waitUntil: "networkidle" });
+      const out = lines(page).getByRole("button", { name: "Remove from the basket" }), gone = lines(page).getByRole("button", { name: "Remove", exact: true }), all = main.getByRole("button", { name: "Clear all", exact: true });
+      const answers = [];
+      for (const [opener, words] of [[out.first(), "Remove"], [all, "Clear all"]]) {
+        await opener.click();
+        const yes = dialog.getByRole("button", { name: words, exact: true });
+        await yes.waitFor();
+        const at = await place(yes);
+        answers.push(() => at);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(900);
+      }
+      const minus = async () => place(out.nth(Math.floor(random() * Math.max(1, await out.count()))));
+      await pressAround({ page, random, touch, aims: [minus, minus, () => place(gone.first()), () => place(all), () => place(lines(page).first().getByRole("button", { name: "Increase quantity" })), ...answers, ...answers] });
+      await page.waitForTimeout(1500);
+      seen.push(await asked(page, losses, ["Remove", "Clear all"]));
+    }
+    await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'");
+    console.log("     " + JSON.stringify(seen));
+    await context.close();
+  });
+
   /** Enter twice, or held down: the browser then sends it again and again. */
   const enter = async (page, held) => {
     await page.keyboard.down("Enter");
@@ -468,6 +507,7 @@ export default async function check({ origin, people, as }) {
     // The answer itself, held: what was asked for goes, and nothing else.
     await minus.click();
     await dialog.getByRole("button", { name: "Remove", exact: true }).focus();
+    await page.waitForTimeout(900);
     await enter(page, true);
     await until("one is gone", async () => Object.keys(await stored("shopper")).length, 2);
     await page.waitForTimeout(500);
@@ -497,9 +537,10 @@ export default async function check({ origin, people, as }) {
       assert.equal(await box(page).count(), 1, `removed without a question, ${gap} after the button changed`);
       await page.reload({ waitUntil: "networkidle" });
     }
-    // Pressed on purpose it does remove them.
+    // Pressed on purpose it does remove them, after a question.
     await join(page).click();
     await gone.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
     await box(page).waitFor({ state: "hidden" });
     await context.close();
   });
@@ -527,6 +568,142 @@ export default async function check({ origin, people, as }) {
       assert.deepEqual([await stored(who), await state()], [all, before], `${gap} ms`);
       await page.reload({ waitUntil: "networkidle" });
     }
+    await context.close();
+  });
+
+  // Code Review's gaps.
+  await step("gap gone: products that left the shop leave the device only after a question", async () => {
+    await fill("closedStore", {});
+    const context = await device(null);
+    await choose(context, other);
+    await as(null, "UPDATE souqak.products SET published = false WHERE id = 'test-one-product-2'");
+    try {
+      await swap(context, "closedStore");
+      const page = await open(context), dialog = page.getByRole("dialog"), gone = box(page).getByRole("button", { name: "Remove them from this device" });
+      await gone.click();
+      await page.waitForTimeout(400);
+      assert.deepEqual([await box(page).count(), await dialog.count()], [1, 1], "removed without a question");
+      await dialog.getByText("1 item. This cannot be undone.").waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "No, keep it");
+      await shot(page, "device-question-en-1440", false);
+      await healthy(page);
+      await dialog.getByRole("button", { name: "No, keep it" }).click();
+      await page.reload({ waitUntil: "networkidle" });
+      await gone.click();
+      await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+      await box(page).waitFor({ state: "hidden" });
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await box(page).count(), 0);
+    } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'test-one-product-2'"); }
+    await context.close();
+  });
+  await step("gap part: only what the join did not take is asked about and removed", async () => {
+    await fill("twoStores", {});
+    const context = await device(null);
+    await choose(context, lounge, other);
+    await combination("test-one-product-2", 921);
+    try {
+      await swap(context, "twoStores");
+      const page = await open(context), dialog = page.getByRole("dialog"), gone = box(page).getByRole("button", { name: "Remove them from this device" });
+      await page.route("**" + api, async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 600)); await route.fulfill({ response }).catch(() => {}); });
+      await join(page).click();
+      await gone.waitFor();
+      await gone.click();
+      await page.waitForTimeout(400);
+      assert.deepEqual([await box(page).count(), await dialog.count()], [1, 1], "removed without a question");
+      await dialog.getByText("Test product 2", { exact: true }).waitFor();
+      await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+      await box(page).waitFor({ state: "hidden" });
+      assert.deepEqual(await stored("twoStores"), { chair: 1 }, "what joined stays in the basket");
+    } finally { await as(null, "DELETE FROM souqak.product_combinations WHERE product_id = 'test-one-product-2'"); }
+    await context.close();
+  });
+  await step("gap clear: what another device added under the question is not cleared", async () => {
+    await fill("vendor", { chair: 1 });
+    const context = await device("vendor"), page = await open(context), dialog = page.getByRole("dialog");
+    const clear = page.locator("main").getByRole("button", { name: "Clear all", exact: true }), yes = dialog.getByRole("button", { name: "Clear all", exact: true });
+    await clear.click();
+    await put("vendor", "sweater", 1);
+    await focus(page);
+    await until("the page shows it", () => page.getByTestId("basket-line").count(), 2);
+    await yes.click();
+    await page.waitForTimeout(700);
+    assert.deepEqual(await stored("vendor"), { chair: 1, sweater: 1 }, "cleared unseen");
+    await alert(page).getByText("Your basket changed elsewhere.").waitFor();
+    // What this page itself is still saving when the question opens does not stop it.
+    await page.route("**" + api, async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 600)); await route.fulfill({ response }).catch(() => {}); });
+    await plus(page).click();
+    await clear.click();
+    await yes.click();
+    await until("all are gone", () => stored("vendor"), {});
+    await context.close();
+  });
+  await step("gap clear guest: what another tab added under the question is not cleared", async () => {
+    const context = await device(null);
+    await choose(context, lounge);
+    const page = await open(context), dialog = page.getByRole("dialog"), clear = page.locator("main").getByRole("button", { name: "Clear all", exact: true }), yes = dialog.getByRole("button", { name: "Clear all", exact: true });
+    await clear.click();
+    await choose(context, other);
+    await focus(page);
+    await until("the page shows it", () => lines(page).count(), 2);
+    await yes.click();
+    await page.waitForTimeout(700);
+    assert.equal(await lines(page).count(), 2, "cleared unseen");
+    await alert(page).getByText("Your basket changed elsewhere.").waitFor();
+    await clear.click();
+    await yes.click();
+    await page.getByRole("heading", { name: "No products yet" }).waitFor();
+    await context.close();
+  });
+  await step("gap box: a double click on + while the box of this device arrives joins nothing", async () => {
+    await fill("shopper", { chair: 1 });
+    const context = await device(null);
+    await choose(context, other);
+    await swap(context, "shopper");
+    const page = await open(context);
+    await join(page).waitFor();
+    const { x, y } = await middle(join(page));
+    let free;
+    const gate = new Promise(done => { free = done; });
+    await page.route("**/listings?**", async route => { await gate; await route.continue(); });
+    await page.reload({ waitUntil: "load" });
+    await lines(page).first().waitFor();
+    // The worst place: "+" lies exactly where "Add them" comes.
+    await page.addStyleTag({ content: `main:not(:has(#device-title)) [aria-label="Increase quantity"] { position: fixed; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
+    await page.waitForTimeout(500);
+    await page.mouse.click(x, y);
+    free();
+    await join(page).waitFor();
+    await page.waitForTimeout(60);
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(900);
+    assert.deepEqual([await stored("shopper"), await box(page).count()], [{ chair: 2 }, 1]);
+    // And on purpose it joins.
+    await join(page).click();
+    await until("it joined", () => stored("shopper"), { chair: 2, "test-one-product-2": 1 });
+    await context.close();
+  });
+  await step("gap rows: a double click while the rows move up changes no other product, and quick presses on + all count", async () => {
+    await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
+    const context = await device("closedStore"), page = await open(context), slug = async n => (await lines(page).nth(n).locator('a[href^="/?product="]').first().getAttribute("href")).split("=")[1];
+    const [first, second] = [await slug(0), await slug(1)], tick = lines(page).first().getByRole("checkbox");
+    await put("closedStore", first, null);
+    let free;
+    const gate = new Promise(done => { free = done; });
+    await page.route("**" + api, async route => { await gate; await route.continue(); }, { times: 1 });
+    await focus(page);
+    const at = await middle(tick);
+    await page.mouse.click(at.x, at.y);
+    free();
+    await until("the row left", () => lines(page).count(), 2);
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(300);
+    assert.equal(await slug(0), second);
+    assert.equal(await tick.isChecked(), true, "the second press changed the next product");
+    await page.waitForTimeout(600);
+    const more = await middle(plus(page));
+    for (let n = 0; n < 5; n++) { await page.mouse.click(more.x, more.y); await page.waitForTimeout(90); }
+    await until("each one counts", async () => (await stored("closedStore"))[second], 6);
     await context.close();
   });
 
@@ -559,6 +736,7 @@ export default async function check({ origin, people, as }) {
     await lines(page).first().getByRole("button", { name: "Remove from the basket" }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).focus();
+    await page.waitForTimeout(900);
     await page.keyboard.press("Enter");
     await until("one is gone", () => lines(page).count(), 1);
     await page.waitForTimeout(500);
@@ -566,6 +744,7 @@ export default async function check({ origin, people, as }) {
     await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).focus();
+    await page.waitForTimeout(900);
     await page.keyboard.press("Enter");
     await until("all are gone", () => lines(page).count(), 0);
     await page.waitForTimeout(500);

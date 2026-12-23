@@ -12,7 +12,7 @@ import type { Review, TickedLine } from "../../lib/server/checkout-submission";
 import { countItems } from "../../lib/shop-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
-import { hold, openQuestion } from "./question";
+import { changed, openQuestion } from "./question";
 import css from "./checkout.module.css";
 
 type Words = (ar: string, en: string) => string;
@@ -252,7 +252,7 @@ function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refre
     return () => {
       open.current = false;
       // The second press on "Save" must not choose what lies below.
-      hold();
+      changed(true);
       // The form leaves the page while it is open, so the browser does not give the place back by itself.
       setTimeout(() => { if (opener?.isConnected && document.activeElement === document.body) opener.focus(); });
     };
