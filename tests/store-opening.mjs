@@ -216,9 +216,10 @@ test("a vendor opens the store", async t => {
     assert.equal(mine.status, "submitted", "it still waits for Souqak");
     mine = good(await saveApplication(person, mine.id, mine.revision, "plan", { planId: "vendor-plus", period: "year" }));
     assert.equal(why(await saveApplication(person, mine.id, mine.revision, "activities", ["toys"])), "closed", "nothing else may change");
-    assert.equal(why(await decideApplication(reviewer, mine.id, application.revision, "approve")), "stale");
     assert.deepEqual(good(await openApplication(reviewer, mine.id)).application.steps.plan, { planId: "vendor-plus", period: "year" });
-    await approve(mine);
+    // Staff opened the application before the plan was chosen. Their decision stays valid, a second click too.
+    for (let click = 0; click < 2; click++)
+      assert.equal(good(await decideApplication(reviewer, mine.id, application.revision, "approve")).status, "approved");
     assert.equal(why(await saveApplication(person, mine.id, good(await readApplication(person)).revision, "plan",
       { planId: "vendor-basic", period: "month" })), "closed");
 
@@ -230,6 +231,22 @@ test("a vendor opens the store", async t => {
       { actor: "shop-five", action: "choose" });
     assert.ok(!good(await readOpening(owner)).missing.includes("plan"));
     good(await changePlan(owner, { action: "choose", revision: plan.revision, key: randomUUID(), planId: "vendor-basic", period: "month" }));
+  });
+
+  await t.test("a plan never hides another change from the staff", async () => {
+    const { person, application } = await sent("shop-seven");
+    const plan = async (mine, period) => good(await saveApplication(person, mine.id, mine.revision, "plan", { planId: "vendor-plus", period }));
+    const decide = (revision, ...rest) => decideApplication(reviewer, application.id, revision, ...rest);
+    let mine = await plan(application, "month");
+    good(await openApplication(reviewer, mine.id));
+    const asked = good(await decide(application.revision, "ask", "Which city?"));
+    mine = await plan({ id: mine.id, revision: asked.revision }, "year");
+    mine = good(await saveApplication(person, mine.id, mine.revision, "address", { ...answers.address, city: "Jeddah" }));
+    mine = good(await sendApplication(person, mine.id, mine.revision));
+    mine = await plan(mine, "month");
+    for (const old of [application.revision, asked.revision]) assert.equal(why(await decide(old, "approve")), "stale");
+    assert.equal(why(await decide(String(Number(mine.revision) + 1), "approve")), "stale", "a version that does not exist");
+    assert.equal(good(await decide(mine.revision, "refuse", "No")).status, "refused");
   });
 
   await t.test("only a plan of this kind of business that is offered", async () => {

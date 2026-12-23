@@ -39,7 +39,19 @@ BEGIN
 END
 $$;
 
--- Three functions learn it. The rest of each stays exactly as it was reviewed.
+-- The version staff looked at, moved past the versions in which the person changed only the plan. Any other change
+-- after it leaves the number as it is, and the decision is refused as before.
+CREATE FUNCTION service_private.past_plan(application text, seen bigint) RETURNS bigint
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT coalesce(max(h.revision), seen) FROM service_private.history h
+    WHERE h.about = 'application' AND h.about_id = application AND h.revision > seen
+      AND h.action = 'save' AND h.note = 'plan'
+      AND NOT EXISTS (SELECT FROM service_private.history x
+          WHERE x.about = 'application' AND x.about_id = application AND x.revision > seen AND x.revision <= h.revision
+            AND x.action <> 'look' AND NOT (x.action = 'save' AND x.note = 'plan'))
+$$;
+
+-- Four functions learn it. The rest of each stays exactly as it was reviewed.
 -- Only for this file, and gone at its end. The migration owner may not make temporary functions.
 CREATE FUNCTION service_private.teach(target regprocedure, place text, new_text text) RETURNS void
 LANGUAGE plpgsql AS $$
@@ -56,7 +68,7 @@ $$;
 SELECT service_private.teach('service_private.application_view(service_private.applications)', '''steps'', a.steps,',
     '''steps'', a.steps, ''plansOffered'', money.plans_offered(a.kind),');
 
--- Staff do not judge the plan, so it may change while they decide. They get the new version all the same.
+-- Staff do not judge the plan, so it may change while they decide, and their decision stays valid.
 SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)',
     '(saved.status <> ''more'' OR step = ''kind'') THEN',
     '(saved.status <> ''more'' OR step = ''kind'')
@@ -68,6 +80,10 @@ SELECT service_private.teach('service_private.save_application(text,bigint,text,
         RETURN ''{"outcome":"invalid","fields":{"planId":"invalid"}}'';
     END IF;
     -- Saving what is already there changes nothing and leaves no line.');
+SELECT service_private.teach('service_private.decide_application(text,bigint,text,text)',
+    'IF saved.revision IS DISTINCT FROM expected THEN',
+    'expected := service_private.past_plan(saved.id, expected);
+    IF saved.revision IS DISTINCT FROM expected THEN');
 -- Each kind of business has its own plans, so another kind takes the chosen one away.
 SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)',
     'WHEN ''kind'' THEN a.steps ELSE a.steps || jsonb_build_object(step, entered) END',
@@ -84,6 +100,7 @@ SELECT service_private.teach('service_private.create_business(service_private.ap
 
 DROP FUNCTION service_private.teach(regprocedure, text, text);
 
-REVOKE ALL ON FUNCTION money.plans_offered(text), money.start_plan(text,jsonb,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION money.plans_offered(text), money.start_plan(text,jsonb,text),
+    service_private.past_plan(text,bigint) FROM PUBLIC;
 
 COMMIT;
