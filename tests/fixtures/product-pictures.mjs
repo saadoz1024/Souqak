@@ -1,6 +1,7 @@
 // Draws the pictures of the test store's products. They are our own simple drawings, so no other
-// company has rights to them. Run again only to change one: node tests/fixtures/pictures/draw.mjs
+// company has rights to them. Only this code is in Git: tools/app-local.mjs draws them each time it starts.
 import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { chromium } from "playwright";
 
 const shade = '<ellipse cx="300" cy="500" rx="170" ry="22" fill="#000" opacity=".09"/>';
@@ -17,17 +18,24 @@ const pictures = {
   10: ["#f6efdc", '<rect x="160" y="190" width="280" height="250" rx="60" fill="#e2a93b"/><path d="M160 260 440 370M160 370 440 260" stroke="#f6d58c" stroke-width="14"/><circle cx="300" cy="315" r="16" fill="#a8741a"/>'],
   // 11 is archived. 12 has no picture on purpose: that state has to be seen too.
 };
-const browser = await chromium.launch({ channel: "chrome" });
-const page = await browser.newPage();
-for (const [n, [ground, drawing]] of Object.entries(pictures)) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="${ground}"/>${shade}${drawing}</svg>`;
-  const url = await page.evaluate(async source => {
-    const image = new Image(), canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 });
-    image.src = "data:image/svg+xml," + encodeURIComponent(source);
-    await image.decode();
-    canvas.getContext("2d").drawImage(image, 0, 0);
-    return canvas.toDataURL("image/webp", 0.85);
-  }, svg);
-  writeFileSync(new URL(`test-one-product-${n}.webp`, import.meta.url), Buffer.from(url.split(",")[1], "base64"));
+/** Writes the pictures into `folder` and answers their paths. */
+export async function drawPictures(folder) {
+  const files = [];
+  const browser = await chromium.launch({ channel: "chrome" });
+  const page = await browser.newPage();
+  for (const [n, [ground, drawing]] of Object.entries(pictures)) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600"><rect width="600" height="600" fill="${ground}"/>${shade}${drawing}</svg>`;
+    const url = await page.evaluate(async source => {
+      const image = new Image(), canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 });
+      image.src = "data:image/svg+xml," + encodeURIComponent(source);
+      await image.decode();
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      return canvas.toDataURL("image/webp", 0.85);
+    }, svg);
+    const file = join(folder, `test-one-product-${n}.webp`);
+    writeFileSync(file, Buffer.from(url.split(",")[1], "base64"));
+    files.push(file);
+  }
+  await browser.close();
+  return files;
 }
-await browser.close();

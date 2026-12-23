@@ -5,11 +5,12 @@
 // Without --dev it needs a finished `npm run build`. The database lives in memory and ends with the
 // process. A check file runs in this process as `default({ origin, people, as })`, because the passwords
 // of the test people exist only here. It ends the app when it is done.
-import { copyFileSync, readdirSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
 
@@ -26,12 +27,9 @@ process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
 const { people, as, close } = await openTestPeople({ origin });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
-const drawings = new URL("../tests/fixtures/pictures/", import.meta.url);
-const shown = readdirSync(drawings).filter(name => name.endsWith(".webp"))
-  .map(name => [new URL(name, drawings), new URL("../public/design/" + name, import.meta.url)]);
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
-for (const [from, to] of shown) copyFileSync(from, to);
-process.once("exit", () => { for (const [, to] of shown) rmSync(fileURLToPath(to), { force: true }); });
+const pictures = await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));
+process.once("exit", () => { for (const file of pictures) rmSync(file, { force: true }); });
 
 const { default: next } = await import("next");
 const app = next({ dev, hostname, port, webpack: true });
