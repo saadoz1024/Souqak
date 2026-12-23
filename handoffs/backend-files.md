@@ -10,7 +10,7 @@
 Upload with a size limit and allowed types checked by content; private storage outside the web root behind a small interface; a private file opens only with permission, through the server; product pictures are public only while the product is published; replace and delete leave a history line; no half file stays behind. Functions WEB-037, VEN-019, VEN-068, SUP-018, and the older SUP-011, FAC-012, ACC-010, ACC-011.
 
 ## Files and tables in use
-`db/migrations/2026-12-23-shared-files.sql`, five names in `lib/membership.ts`, `lib/server/files.ts`, `file-store.ts`, `file-content.ts` and `simulated-file-store.ts` there, `app/api/files/...`, `tests/files.mjs`, `tests/files-routes.mjs`, `tests/files.test.ts`, `tests/file-samples.ts`. Tables `souqak.file_purposes`, `souqak.files`, `souqak.file_leftovers`, `souqak.file_history`.
+`db/migrations/2026-12-24-12-shared-files.sql`, five names in `lib/membership.ts`, `lib/server/files.ts`, `file-store.ts`, `file-content.ts` and `simulated-file-store.ts` there, `app/api/files/...`, `tests/files.mjs`, `tests/files-routes.mjs`, `tests/files.test.ts`, `tests/file-samples.ts`. Tables `souqak.file_purposes`, `souqak.files`, `souqak.file_leftovers`, `souqak.file_history`.
 
 ## The interface for the other pieces
 A file belongs to one store or to one person, as its purpose says. Every function takes the store first: null for a personal purpose, because the person is always `souqak.request_user()`. A file starts as a draft that only its uploader sees, for 7 days, or directly at a record.

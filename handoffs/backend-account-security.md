@@ -28,7 +28,7 @@ Screens: V044 is the security settings page. W011 to W015 are sign-in and recove
 ## Files
 | File | Holds |
 |---|---|
-| `db/migrations/2026-12-24-account-security.sql` | five permissions, `history`, `two_step`, four columns on `sessions`, one on `budgets`, three triggers, the functions |
+| `db/migrations/2026-12-24-09-account-security.sql` | five permissions, `history`, `two_step`, four columns on `sessions`, one on `budgets`, three triggers, the functions |
 | `lib/server/two-step.ts` | authenticator codes, sealing, recovery codes, the server key. No database |
 | `lib/server/security.ts` | the rules and limits |
 | `lib/server/security-http.ts`, eight files under `app/api/account/security` | the routes |

@@ -1,5 +1,5 @@
 // The bell of each person: list, unread count, mark, open and settings. Server only. Who is told what
-// is decided in db/migrations/2026-12-23-shared-notifications.sql, by souqak.notify().
+// is decided in db/migrations/2026-12-24-04-shared-notifications.sql, by souqak.notify().
 import { shopperPermits } from "../membership.ts";
 import { readApplication } from "./applications.ts";
 import { isCommitUnknown } from "./db.ts";

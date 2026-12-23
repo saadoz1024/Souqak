@@ -1,5 +1,5 @@
 // Messages between two sides about one subject. Server only. Who the sides are and how a subject
-// joins is written at the top of db/migrations/2026-12-24-messages.sql.
+// joins is written at the top of db/migrations/2026-12-24-21-messages.sql.
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";

@@ -1,5 +1,5 @@
 // The one order record: what a shopper and a store may read of it. Server only.
-// The tables and the second check of every permission are in db/migrations/2026-12-24-orders.sql.
+// The tables and the second check of every permission are in db/migrations/2026-12-24-16-orders.sql.
 import { permits, shopperPermits } from "../membership.ts";
 import type { Review } from "./checkout-submission.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
