@@ -118,11 +118,13 @@ const checks = {
   },
   "a page that changes its own language takes the demo with it": async () => {
     const { page, context } = await open("F001", "ar", { width: 1440 });
-    await page.getByRole("button", { name: "English" }).click();
+    /* The switch says EN on the Arabic page and the Arabic word on the English one. */
+    const change = (words) => page.locator(".vf-lang").filter({ visible: true, hasText: words }).click({ timeout: 4000 });
+    await change("EN");
     await page.waitForTimeout(400);
     const now = await state(page);
     expect(now.frame === "F001" && now.lang === "en" && now.guide === "Demo guide", JSON.stringify(now));
-    await page.getByRole("button", { name: "العربية" }).click();
+    await change("العربية");
     await page.waitForTimeout(400);
     expect((await state(page)).lang === "ar", "did not return to Arabic");
     await context.close();
@@ -398,6 +400,27 @@ for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
       await press(page, ":is(aside,nav) :is(a,button,li)", lang === "ar" ? /^\s*الطلبات/ : /^\s*Orders/);
       await at(page, "V011", lang);
       expect(!errors.length, errors[0]);
+      await context.close();
+    }
+  };
+}
+/* A row's bin or cross removes that row only: at the second press of a double click the next row lies there. */
+for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi-remove"], ["V061", "main tbody tr", "button.op-delete"], ["W007", "#search-panel .history .row", ".row-action"]]) {
+  checks[`a double click on a bin or cross removes one row (${frame})`] = async () => {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { width: 1440 });
+      const rows = page.locator(row).filter({ visible: true });
+      const before = await rows.count();
+      const first = page.locator(bin).filter({ visible: true }).first();
+      await first.scrollIntoViewIfNeeded();
+      const box = await first.boundingBox();
+      const spot = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.dblclick(...spot, { delay: 40 });
+      await page.waitForTimeout(700);
+      expect(before > 2 && (await rows.count()) === before - 1, `${lang}: ${before} rows, then ${await rows.count()}`);
+      await page.mouse.click(...spot);
+      await page.waitForTimeout(200);
+      expect((await rows.count()) === before - 2, `${lang}: a later press did not count, ${await rows.count()} rows`);
       await context.close();
     }
   };

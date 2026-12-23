@@ -162,7 +162,7 @@
   /* The second press of a double click or double tap does not count: not on a button with words, not on whatever takes that
      button's place, and not on the page that it opened. Quick presses that are meant still count: plus, minus, arrows, hearts,
      switches, fields, next and previous, and a button that sorts. On a new page only a heart, a plus, a minus or an arrow counts
-     right after another one. A press by the keyboard or by a script is never a double click. */
+     right after another one. A bin or a cross counts once: its row is gone, and the next row's one lies there. A press by the keyboard or by a script is never a double click. */
   const PRESS = "souqak-demo-press";
   const opened = `${Date.now()} ${Math.random()}`;
   const pressable = (target) => target.closest(`${CONTROLS},[tabindex]`) ?? target;
@@ -171,9 +171,11 @@
     const named = (control.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => (id && document.getElementById(id)?.textContent) || "").join(" ").trim();
     return named || label(control);
   };
+  const removes = (control) => /\b(remove|delete)\b|إزالة|حذف/i.test(spoken(control)) && !/favourites|المفضلة/i.test(spoken(control));
   const repeats = (control) => {
     if (control.matches(MANY)) return true;
     const name = spoken(control);
+    if (removes(control)) return false;
     if (/basket|cart|سلة/i.test(name)) return false;
     return !/\p{L}{2}/u.test(control.textContent) || /^(next|previous|التالي|السابق|sort by|star rating|ترتيب حسب|نجمة التقييم)/i.test(name);
   };
@@ -191,7 +193,7 @@
     const after = now.at - before.at;
     const near = Math.hypot(now.x - before.x, now.y - before.y) < 30;
     const again = near && (before.page !== opened ? after < 600 && !(before.quick && now.quick)
-      : after < 500 && (leaving || (control === pressed ? !repeats(control) : !control.matches(MANY) && !repeats(control))));
+      : after < 500 && (leaving || (control === pressed ? !repeats(control) : removes(pressed) || (!control.matches(MANY) && !repeats(control)))));
     if (!again) {
       /* A press that does not count is not kept, so the wait does not start again. */
       try { sessionStorage.setItem(PRESS, JSON.stringify(now)); } catch { /* nothing kept */ }

@@ -467,6 +467,13 @@
       }
     },
     {
+      "in": ["v059/en.html"],
+      "words": {
+        "EN, change language": "العربية",
+        "<span>EN</span": "<span lang=\"ar\">العربية</span"
+      }
+    },
+    {
       "in": ["v062/index.html"],
       "words": {
         "DEMO-042": "847042",
