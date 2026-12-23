@@ -65,7 +65,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-State at 05:10, 23 December: `backend/base` = `4f53a10d`, pushed, all nine check parts passed (1,251 passed, 1 skipped), scan clean. New in it: messages switch, 6 (`ee73f4d9`), 17 (`5aedc430`), 19a (`fec3c342`), and the block of a customer in `place_order` (`souqak.may_order_from`, answer `cannot_order`). 176 runs it as `e21fba2a`.
+State at 05:10, 23 December: `backend/base` = `4f53a10d`, pushed, all nine check parts passed (1,251 passed, 1 skipped), scan clean. New in it: messages switch, 6 (`ee73f4d9`), 17 (`5aedc430`), 19a (`fec3c342`), and the block of a customer in `place_order` (`souqak.may_order_from`, answer `cannot_order`). 176 ran it as `e21fba2a`: all jobs green.
 
 19a is complete (last report 05:11, its newest commit `3f85c782` is only its handoff, not merged into the base). `coupons-native` (two takers of the last use) passed on real PostgreSQL on 176 at `e21fba2a`. Text of the pull request of part 1: `D:/Souqak-Setup/backend/order/pr-part-1.md`, fill in the checks.
 To join for 19a, in the push for Frontend's needs: `store_card` in store settings says `'rating', NULL` and must say `souqak.store_rating(owner_id)`; `review` is missing in `subjectChecks` of `lib/server/notifications.ts`, so its notice opens `missing`; export `readLines` of checkout instead of 19a's copy; `coupon_uses.order_id` is not checked against orders.
