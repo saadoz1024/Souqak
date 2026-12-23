@@ -181,6 +181,7 @@ writeFileSync(
   ].join("\n"),
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
+cpSync(join(here, "sign.svg"), join(out, "_flow/sign.svg"));
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
 for (const [name, text] of Object.entries(chromeFiles(gallery))) writeFileSync(join(out, "_flow", name), text);
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));

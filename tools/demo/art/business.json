@@ -96,7 +96,7 @@
     ],
     "F002": [
       {"on": "tr:not([data-souqak-new]) .who > .pic.round", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".who > .pic.small", "art": "product", "color": "#f2f3f6"}
+      {"on": ".who > .pic.small", "art": "product", "near": "tr", "words": ".who > .pic.small + span, .spec", "color": "#f2f3f6"}
     ],
     "F003": [
       {"on": ".who > .pic.small", "art": "product", "color": "#f2f3f6"},

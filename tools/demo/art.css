@@ -2,5 +2,9 @@
 [data-art="box"] { clip-path: none !important; mask: none !important; color: transparent !important; box-shadow: none !important; border-color: transparent !important; }
 [data-art]::before, [data-art]::after { content: none !important; }
 [data-art="box"] > * { visibility: hidden !important; }
+/* The box of a product without a picture: the parcel that the design draws beside a product's number (sign.svg). */
+[data-art-empty] { background-image: url("sign.svg") !important; background-size: min(50%, 32px) auto !important; background-position: center !important; background-repeat: no-repeat !important; }
+[data-art-empty="box"]::before, [data-art-empty="box"]::after { content: none !important; }
+[data-art-empty="box"] > * { visibility: hidden !important; }
 /* The Saudi flag is never cut to a circle: its writing and its sword stay whole. */
 [data-art-key="v030-flag"] { border-radius: 0 !important; }
