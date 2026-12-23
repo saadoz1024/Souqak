@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import {
   addAddress, askReview, bookWords, buildingTypes, draftOf, editAddress, fieldWords, keepChoice, problemWords, readAddresses, readChoice, regions,
@@ -245,7 +245,7 @@ function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refre
   const id = useId();
   const locked = target ? target.isDefault : first;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     openQuestion(dialog.current!);
     open.current = true;

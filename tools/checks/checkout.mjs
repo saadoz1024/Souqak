@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { calm } from "./quick-presses.mjs";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, basketApi = "/api/shopper/basket", reviewApi = "/api/shopper/checkout", bookApi = "/api/account/addresses";
@@ -224,7 +225,7 @@ export default async function check({ origin, people, as }) {
     await fill(who, { chair: 1 });
     const touch = width < 500, context = await device(who, lang, width), { page } = await open(context), h = hands(page, lang);
     const press = at => touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
-    const middle = async (button, rested = true) => { if (rested) await button.click({ trial: true }); const { x, y, width: w, height } = await button.boundingBox(); return { x: x + w / 2, y: y + height / 2 }; };
+    const middle = async (button, rested = true) => { if (rested) await calm(button); const { x, y, width: w, height } = await button.boundingBox(); return { x: x + w / 2, y: y + height / 2 }; };
     const chosen = () => page.evaluate(() => [...document.querySelectorAll('input[type="radio"]:checked')].map(({ value }) => value));
     const held = async () => { for (let n = 0; n < 12; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); };
     const close = h.form.getByRole("button", { name: h.w("إغلاق", "Close") });
