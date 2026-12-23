@@ -3,11 +3,16 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { closed, isOpen, type Switch } from "../lib/server/access-switches.ts";
 import { createPublicContent, publicHome } from "../lib/server/content.ts";
+import { createCustomer, createCustomerList, listCustomers, readCustomer, setBlock } from "../lib/server/customers.ts";
+import { createCustomerExport, createOrderExport, exportCustomers, exportStoreOrders,
+  exportSupplierOrders } from "../lib/server/exports.ts";
 import { createFiles } from "../lib/server/files.ts";
 import { sendFollowers, storeFollowers } from "../lib/server/lists.ts";
+import type { Actor } from "../lib/server/reports.ts";
 import type { App, Person } from "../lib/server/request.ts";
 import { changeReview, createProductReviews, createShopperReview, listReviews, writeReview } from "../lib/server/reviews.ts";
 import { createPublicStores, publicArrivals, publicBranches, publicStore, publicStores } from "../lib/server/store-settings.ts";
+import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 
 const names = { stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS",
   investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES" } as const;
@@ -42,6 +47,10 @@ const said = async (answer: Promise<Response> | Response) => {
   return [response.status, (await response.json() as { error?: string }).error];
 };
 const person = (query: Person["query"]) => ({ accountId: "user-a", query }) as Person;
+const member = (query: Actor["query"]) => ({ accountId: "user-a", merchantId: "shop-a", query,
+  memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions: ["vendor.customer.read",
+    "vendor.customer.block", "vendor.customer.export", "vendor.order.export", "supplier.order.export"] }] }) as unknown as Actor;
+const customer = "00000000-0000-4000-8000-000000000001";
 
 test("only the exact value 1 opens a switch, and one never opens another", t => {
   for (const name of Object.keys(names) as Switch[]) {
@@ -118,6 +127,45 @@ test("pictures of stores and reviews are not public, pictures of products are", 
   assert.deepEqual([own.status, own.headers.get("cache-control")], [200, "private, no-store"], "the store sees its own");
   set(t, "stores", "1");
   assert.deepEqual([await status(store, "nobody"), await status(review, "nobody")], [200, 200]);
+});
+
+test("the number sold and the counting of visits are closed", async t => {
+  const { query, asked } = database({ sold: { cup: 3 } });
+  for (const value of offValues) {
+    set(t, "sales", value);
+    for (const answer of [unitsSold(query, ["cup"]), unitsSold(query, []), countVisit(query, "product", "cup")])
+      assert.deepEqual(await answer, { ok: false, code: "sales_closed" }, String(value));
+    let looked = 0;
+    const visit = createVisitRoute(async () => { looked++; return { query, address: "203.0.113.9" }; }, origin,
+      createVisitLimit());
+    assert.deepEqual(await said(createSoldRoute(query, origin)(request("GET", undefined, "?slugs=cup"))), [503, "sales_closed"]);
+    for (let again = 0; again < 2; again++)
+      assert.deepEqual(await said(visit(request("POST", { kind: "product", name: "cup" }))), [503, "sales_closed"]);
+    assert.equal(looked, 0, "nobody was looked up");
+  }
+  assert.deepEqual(asked, []);
+  set(t, "sales", "1");
+  assert.deepEqual(await unitsSold(query, ["cup"]), { ok: true, value: { cup: 3 } });
+});
+
+test("a store neither sees nor exports its customers, and a supplier still exports its own orders", async t => {
+  const { query, asked } = database({ export: { rows: [], limited: false } });
+  const store = member(query);
+  for (const value of offValues) {
+    set(t, "customers", value);
+    for (const answer of [listCustomers(store, {}), readCustomer(store, customer, {}),
+      setBlock(store, customer, { action: "unblock", revision: "1" }), exportCustomers(store, {}), exportStoreOrders(store, {})])
+      assert.deepEqual(await answer, { ok: false, code: "customers_closed" }, String(value));
+    for (const answer of [createCustomerList(() => store, origin)(request()),
+      createCustomer(() => store, origin)(request(), customer),
+      createCustomerExport(() => store, origin)(request("POST", {})),
+      createOrderExport(() => store, origin)(request("POST", {}))])
+      assert.deepEqual(await said(answer), [503, "customers_closed"], String(value));
+  }
+  assert.deepEqual(asked, []);
+  assert.equal((await exportSupplierOrders(store, {})).ok, true, "traders are businesses");
+  set(t, "customers", "1");
+  assert.equal((await exportCustomers(store, {})).ok, true);
 });
 
 test("pictures of another supplier open for a store only with their switch", async t => {
