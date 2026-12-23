@@ -190,7 +190,8 @@ writeFileSync(
   ].join("\n"),
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
-cpSync(join(here, "sign.svg"), join(out, "_flow/sign.svg"));
+// The parcel sign of an empty product box, see art.css. It is kept as text because Git holds no picture files (tests/demo-art.test.ts).
+writeFileSync(join(out, "_flow/sign.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="#7c7a89" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 1.8 17.5 5.4v9L10 18.2 2.5 14.4v-9Z"/><path d="M2.5 5.4 10 9.2l7.5-3.8M10 9.2v9M6 3.7l7.6 3.8"/></svg>\n');
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
 for (const [name, text] of Object.entries(chromeFiles(gallery))) writeFileSync(join(out, "_flow", name), text);
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
