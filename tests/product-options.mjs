@@ -55,7 +55,8 @@ test("product options, combinations and stock", async t => {
     const id = await product();
     const before = [await facts(id), await catalog(id)];
     assert.deepEqual(await read("reader", id), { outcome: "ok", history: [], product: {
-      productId: id, stockPerOption: true, options: [], combinations: [], categoryId: null, brandId: null, sku: null,
+      productId: id, stockPerOption: true, options: [], combinations: [],
+      stock: { onHand: null, held: 0, stockRevision: "0" }, categoryId: null, brandId: null, sku: null,
       tagIds: [], weightGrams: null, lengthMm: null, widthMm: null, heightMm: null, specifications: [], warnings: null,
       revision: "0" } });
     // No stock number: it cannot be reserved today, so it is sold out here too.
@@ -273,6 +274,39 @@ test("product options, combinations and stock", async t => {
     assert.equal((await change("owner", fit.id, "2", "delete", null)).outcome, "ok");
   });
 
+  await t.test("a product without options gets its stock number and can be sold", async () => {
+    const id = await product();
+    const count = (person, onHand, stockRevision, store) => setStock(person, id, [{ id: null, onHand, stockRevision }], store);
+    for (const person of ["reader", "writer", "nobody"]) assert.deepEqual(await count(person, 3, "0"), { outcome: "denied" }, person);
+    assert.deepEqual(await count("other", 3, "0"), { outcome: "missing" });
+    assert.deepEqual(await count("other", 3, "0", "shop-a"), { outcome: "denied" });
+    assert.equal((await saleLine(id)).state, "sold_out");
+
+    const first = await count("counter", 5, "0");
+    assert.deepEqual([first.outcome, first.product.stock], ["ok", { onHand: 5, held: 0, stockRevision: "1" }]);
+    assert.deepEqual([(await saleLine(id)).state, (await saleLine(id)).available], ["ok", 5]);
+    const changed = { outcome: "stock_changed", errors: { "stock.0.onHand": "changed" } };
+    assert.deepEqual(await count("owner", 9, "0"), changed, "somebody counted first");
+    await basket(id);
+    assert.equal(await reserve(id), "reserved");
+    assert.equal((await saleLine(id)).available, 3);
+    assert.deepEqual(await count("owner", 9, "1"), changed, "a sale in between");
+    // Goods on hold for an open order cannot be counted away.
+    const held = (await read("owner", id)).product.stock;
+    assert.deepEqual(held, { onHand: 5, held: 2, stockRevision: "2" });
+    assert.deepEqual(errors(await count("owner", 1, "2")), { "stock.0.onHand": "below_held" });
+    assert.deepEqual((await count("owner", 2, "2")).product.stock, { onHand: 2, held: 2, stockRevision: "3" });
+    assert.equal((await saleLine(id)).state, "sold_out");
+    assert.equal((await count("owner", 8, "3")).product.stock.onHand, 8);
+    const { history } = await read("owner", id);
+    assert.deepEqual(history.map(one => [one.actor, one.action]), [["owner", "stock"], ["owner", "stock"], ["counter", "stock"]]);
+
+    // With sizes the goods are counted there, and the product itself takes no number.
+    const sized = await saved(id, "0", sizes(line([s], 5000, { onHand: 1 })));
+    assert.equal(sized.stock, null);
+    assert.deepEqual(errors(await count("owner", 4, "4")), { "stock.0.id": "required" });
+  });
+
   await t.test("each action has its permission, and only in the own store", async () => {
     const [shown, draft, gone] = [await product(), await product("draft"), await product("archived")];
     const fields = sizes(line([s], 700));
@@ -324,7 +358,9 @@ test("product options, combinations and stock", async t => {
       { on_hand: 3, held: 0, hold_count: 0, revision: 5 });
     assert.deepEqual(errors(await setStock("owner", id, [{ id: small.id, onHand: 1, stockRevision: small.stockRevision }])),
       { "stock.0.onHand": "not_supported" });
-    assert.equal((await read("owner", id)).product.stockPerOption, false);
+    const shared = (await read("owner", id)).product;
+    assert.deepEqual([shared.stockPerOption, shared.stock], [false, { onHand: 3, held: 0, stockRevision: "5" }]);
+    assert.equal((await setStock("owner", id, [{ id: null, onHand: 6, stockRevision: "5" }])).product.stock.onHand, 6);
     await setting(true);
   });
 
@@ -339,9 +375,10 @@ test("product options, combinations and stock", async t => {
       await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [who]);
       await db.query("INSERT INTO souqak.memberships VALUES ($1,'shop-s',true,$2)", [who, permissions]);
     }
-    const count = who => ask(who, "set_option_stock($1,$2::jsonb)", ["p-trade", "[]"], "shop-s");
-    assert.notEqual((await count("trader")).outcome, "denied");
+    const count = who => ask(who, "set_option_stock($1,$2::jsonb)",
+      ["p-trade", JSON.stringify([{ id: null, onHand: 40, stockRevision: "0" }])], "shop-s");
     assert.equal((await count("wrong")).outcome, "denied");
+    assert.equal((await count("trader")).product.stock.onHand, 40);
     const id = await product();
     await saved(id, "0", sizes(line([s], 5000, { onHand: 3 }), line([m], 5000, { onHand: 4 })));
     assert.equal(Number((await row("SELECT on_hand FROM souqak.product_stock WHERE product_id=$1", [id])).on_hand), 7);
@@ -354,6 +391,7 @@ test("product options, combinations and stock", async t => {
     const brand = await term("brand", ["نسيج", "Weave"]);
     const worn = await product();
     await saved(worn, "0", { options: [cut.id], combinations: [line([cut.values[0].id])] });
+    const plain = await product();
     const branded = await product();
     await details(branded, "0", { brandId: brand.id });
     const added = await product();
@@ -365,6 +403,9 @@ test("product options, combinations and stock", async t => {
     assert.equal(counted.combinations[0].priceMinor, 5500);
     await details(id, counted.revision, { sku: "BASE", weightGrams: 400, lengthMm: 10 });
     assert.deepEqual(await state(id), [true, false]);
+    assert.equal((await setStock("counter", plain, [{ id: null, onHand: 5, stockRevision: "0" }])).outcome, "ok");
+    await details(plain, "0", { sku: "PLAIN" });
+    assert.deepEqual(await state(plain), [true, false]);
     await saved(added, first.revision, sizes(line([s]), line([m])));
     assert.deepEqual(await state(added), [false, true]);
     const renamed = form("attribute", ["التفصيل", "Tailoring"], { values: [{ ...value("ض", "Narrow"), id: cut.values[0].id }] });

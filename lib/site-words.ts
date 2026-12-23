@@ -91,7 +91,7 @@ export const targetWords: Record<string, Text> = {
   contact: w("التواصل مع المتجر", "The store's contact"),
 };
 export const policyWords: Record<string, Text> = { returns: w("الاسترجاع", "Returns"), shipping: w("الشحن", "Shipping"), privacy: w("الخصوصية", "Privacy") };
-export const contactWords: Record<string, Text> = { phone: w("الهاتف", "Phone"), email: w("البريد الإلكتروني", "E-mail") };
+export const contactWords: Record<string, Text> = { phone: w("الهاتف", "Phone"), whatsapp: w("واتساب", "WhatsApp"), email: w("البريد الإلكتروني", "E-mail") };
 
 export const nameOf = (words: Record<string, Text>, field: string, lang: Locale, owner?: string): string =>
   (words[`${owner}.${field}`] ?? words[field])?.[lang] ?? field;

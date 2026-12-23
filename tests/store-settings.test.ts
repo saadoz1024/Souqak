@@ -40,9 +40,9 @@ test("opening hours in Riyadh, also past midnight", () => {
 test("wrong page input names each field", async () => {
   assert.deepEqual(await errors({ theme: "blue", colour: "x" }), { colour: "not_supported", theme: "not_supported" });
   assert.deepEqual(await errors({ profile: { handle: "My Shop", name: { ar: " ", en: "" }, logoFileId: "../x",
-    description: { ar: "x".repeat(1001) }, contact: { phone: "123", email: "nobody" } } }), {
+    description: { ar: "x".repeat(1001) }, contact: { phone: "123", whatsapp: "https://wa.me/966500000000", email: "nobody" } } }), {
     "profile.handle": "invalid", "profile.name": "required", "profile.logoFileId": "invalid",
-    "profile.description.ar": "too_long", "profile.contact.phone": "invalid", "profile.contact.email": "invalid",
+    "profile.description.ar": "too_long", "profile.contact.phone": "invalid", "profile.contact.whatsapp": "invalid", "profile.contact.email": "invalid",
   });
   for (const handle of ["ab", "a--b", "-ab", "x".repeat(41), "متجر"])
     assert.deepEqual(await errors({ profile: { handle } }), { "profile.handle": "invalid" }, handle);
