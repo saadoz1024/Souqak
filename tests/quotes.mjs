@@ -709,8 +709,30 @@ test("quotes", async t => {
     await admin("UPDATE souqak.product_combinations SET retired_at = NULL WHERE id = $1", [medium]);
   });
 
-  await t.test("neither side learns the other's people, store ID or private notes", async () => {
+  await t.test("both sides of a quote talk about it, nobody else", async () => {
+    // The sheet loses its options again, for the requests from here on.
     await admin("UPDATE souqak.product_combinations SET retired_at = now()");
+    for (const name of ["buyer", "maker", "stranger", "rival"])
+      await grant(name, ["business.message.read", "business.message.send"]);
+    const start = (name, ref) => call(name, "messaging.start_conversation('quote',$1,$2,'hello','{}')", [ref, randomUUID()]);
+    const look = async (name, ref) => (await call(name, "messaging.look_up('quote',$1)", [ref])).outcome;
+    const quote = await asked();
+    for (const name of ["stranger", "rival"]) {
+      assert.equal(await look(name, quote.id), "missing", name);
+      assert.equal((await start(name, quote.id)).outcome, "missing", name);
+    }
+    assert.equal((await start("maker", quote.id)).outcome, "ok");
+    assert.equal((await start("buyer", quote.id)).outcome, "ok");
+    const found = await admin("SELECT asker_business, answerer, last_number, title_en FROM messaging.conversations WHERE subject_id = $1",
+      [quote.id]);
+    assert.deepEqual(found, [{ asker_business: "shop-a", answerer: "store-m", last_number: 2, title_en: "Quote " + quote.number }]);
+    // A draft is one side's own.
+    const draft = await saved(step(buyer, "vendor", null, "draft", { supplierId: "north-mill",
+      request: request({ lines: [{ productId: "towel", quantity: 10 }] }) }));
+    for (const name of ["buyer", "maker"]) assert.equal(await look(name, draft.id), "missing", name);
+  });
+
+  await t.test("neither side learns the other's people, store ID or private notes", async () => {
     const quote = await offered(await asked());
     await saved(step(maker, "supplier", await seen(maker, "supplier", quote.id), "draft", { offer: offer({ notes: "our secret margin" }) }));
     const toVendor = JSON.stringify([await seen(buyer, "vendor", quote.id),
