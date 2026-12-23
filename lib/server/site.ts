@@ -32,7 +32,8 @@ function without(value: unknown, gone: (named: Fields) => boolean): unknown {
 }
 
 /** The draft with its number, the state of the products it names, the live version and the earlier ones.
- * `store` is the store page that publishing now would send out too, null when it is live already. */
+ * `store` is the store page that publishing now would send out too, null when it is live already.
+ * `open` is false while shoppers see nothing of the store: it was not opened yet, or Souqak stopped it. */
 export async function readSitePage(member: Member, page: SitePageName): Promise<Result<Fields>> {
   if (!may(member, "read")) return refuse("denied");
   return call(member.query, "SELECT souqak.read_site_page($1,$2) AS answer", [member.merchantId, page],
@@ -48,20 +49,22 @@ export async function readSiteVersion(member: Member, page: SitePageName, versio
 }
 
 async function store(member: Member, page: SitePageName, revision: string, input: unknown, template: string | null,
-  keep: boolean): Promise<Result<Fields>> {
+  action: "save" | "keep" | "template" | "restore"): Promise<Result<Fields>> {
   const checked = checkSitePage(input);
   if ("errors" in checked) return invalid(checked.errors);
   return call(member.query, "SELECT souqak.save_site_page($1,$2,$3::bigint,$4::jsonb,$5,$6) AS answer",
-    [member.merchantId, page, revision, JSON.stringify(checked.value), template, keep],
+    [member.merchantId, page, revision, JSON.stringify(checked.value), template, action],
     answer => ({ revision: answer.revision, data: checked.value }));
 }
 
-/** The whole page. `revision` is the draft the person was looking at, "0" when there was none. */
-export async function saveSitePage(member: Member, page: SitePageName, revision: unknown, data: unknown):
+/** The whole page. `revision` is the draft the person was looking at, "0" when there was none.
+ * `keep` is for a save over a colleague's draft: that draft stays among the versions. */
+export async function saveSitePage(member: Member, page: SitePageName, revision: unknown, data: unknown, keep?: unknown):
   Promise<Result<Fields>> {
   if (!may(member, "edit")) return refuse("denied");
   if (!isRevision(revision)) return badRevision(revision);
-  return store(member, page, revision, data, null, false);
+  if (keep !== undefined && typeof keep !== "boolean") return invalid({ keep: "invalid" });
+  return store(member, page, revision, data, null, keep ? "keep" : "save");
 }
 
 /** Copies a ready page into the draft. The draft that was there stays among the versions. */
@@ -71,7 +74,7 @@ export async function chooseTemplate(member: Member, page: SitePageName, revisio
   if (!isRevision(revision)) return badRevision(revision);
   const template = siteTemplates.find(one => one.id === id && one.page === page);
   if (!template) return invalid({ template: id === undefined ? "required" : "invalid" });
-  return store(member, page, revision, template.data, template.id, true);
+  return store(member, page, revision, template.data, template.id, "template");
 }
 
 /** Copies an earlier version into the draft. The draft that was there stays among the versions.
@@ -91,13 +94,14 @@ export async function restoreSiteVersion(member: Member, page: SitePageName, rev
     if (gone) left++;
     return gone;
   });
-  const saved = await store(member, page, revision, data, null, true);
+  const saved = await store(member, page, revision, data, null, "restore");
   return saved.ok ? { ok: true, value: { ...saved.value, left } } : saved;
 }
 
 /** Shoppers see the draft with this number. While the store page was never published it goes out too, with its
  * contact, hours and policies. `storeRevision` is the draft of it that the person was looking at. Without it (or with null), or
- * when somebody changed it since, the answer is `store_unseen` with the newest number. */
+ * when somebody changed it since, the answer is `store_unseen` with the newest number.
+ * `open` false: published, but shoppers see it only once the store is open. */
 export async function publishSitePage(member: Member, page: SitePageName, revision: unknown, storeRevision?: unknown):
   Promise<Result<Fields>> {
   if (!may(member, "publish")) return refuse("denied");
@@ -105,7 +109,7 @@ export async function publishSitePage(member: Member, page: SitePageName, revisi
   if (storeRevision !== undefined && storeRevision !== null && !isRevision(storeRevision)) return badRevision(storeRevision, "storeRevision");
   return call(member.query, "SELECT souqak.publish_site_page($1,$2,$3::bigint,$4::bigint) AS answer",
     [member.merchantId, page, revision, storeRevision ?? null],
-    answer => ({ live: answer.revision, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
+    answer => ({ live: answer.revision, open: answer.open, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
 }
 
 /** Shows an earlier published version at once. `revision` is the live version the person was looking at. */
@@ -143,7 +147,7 @@ export async function publicSitePage(guest: Query, handle: string, page: SitePag
 // ---------------------------------------------------------------- Requests
 
 const actions: Record<string, { fields: string[]; run(member: Member, page: SitePageName, input: Fields): Promise<Result<Fields>> }> = {
-  save: { fields: ["data"], run: (member, page, input) => saveSitePage(member, page, input.revision, input.data) },
+  save: { fields: ["data", "keep"], run: (member, page, input) => saveSitePage(member, page, input.revision, input.data, input.keep) },
   template: { fields: ["template"], run: (member, page, input) => chooseTemplate(member, page, input.revision, input.template) },
   restore: { fields: ["version"], run: (member, page, input) => restoreSiteVersion(member, page, input.revision, input.version) },
   publish: { fields: ["storeRevision"], run: (member, page, input) => publishSitePage(member, page, input.revision, input.storeRevision) },

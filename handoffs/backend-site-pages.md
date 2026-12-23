@@ -45,7 +45,7 @@ Different from the trial, and why:
 |---|---|
 | `GET /api/vendor/site/{store}/home` | `revision` ("0": none yet), `data`, `template`, `savedAt`, `savedBy`, `products` (id, slug, published), `files`, `store`, `live`, `versions` |
 | `GET .../home/{version}` | one version |
-| `POST .../home` `{ action: "save", revision, data }` | new draft. 409 `stale` with the newest `revision`: keep the person's text and ask |
+| `POST .../home` `{ action: "save", revision, data }` | new draft. 409 `stale` with the newest `revision`: keep the person's text and ask. With `keep: true` the draft that is replaced stays among the versions, for a save over a colleague's work |
 | `{ action: "template", revision, template }` | copies a ready page; the old draft stays among the versions |
 | `{ action: "restore", revision, version }` | copies a version into the draft; `left` counts products and pictures that are gone |
 | `{ action: "publish", revision, storeRevision }` | live. 400 names `file.{id}` when a picture was deleted, and `profile.handle` or `profile.name` when missing. `storeRevision` only while `store` is not null, see below |

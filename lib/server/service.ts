@@ -7,6 +7,7 @@ import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.t
 // Every outcome a function may name. route.ts gives each its status.
 const outcomes = new Set([
   "denied", "own", "beyond", "missing", "stale", "closed", "taken", "last", "reused", "unavailable", "unconfirmed",
+  "uploads_closed", "not_ready",
 ] as const);
 export type Failure = typeof outcomes extends Set<infer Code> ? Code : never;
 
@@ -16,7 +17,7 @@ export type Errors = Record<string, FieldError>;
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Errors }
-  | { ok: false; code: Failure; revision?: string };
+  | { ok: false; code: Failure; revision?: string; missing?: string[] };
 
 export const refuse = (code: Failure) => ({ ok: false, code }) as const;
 export const invalid = (errors: Errors) => ({ ok: false, code: "invalid", errors }) as const;
@@ -36,6 +37,7 @@ export async function ask<T>(query: Query, call: string, values: unknown[], pick
     return {
       ok: false, code: answer!.outcome as Failure,
       ...(typeof answer!.revision === "string" && { revision: answer!.revision }),
+      ...(Array.isArray(answer!.missing) && { missing: answer!.missing as string[] }),
     };
   } catch (error) {
     if (isCommitUnknown(error)) return refuse("unconfirmed");
