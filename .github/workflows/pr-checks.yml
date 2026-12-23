@@ -26,6 +26,11 @@ jobs:
       - run: npm run build
       # The server image leaves out tests/ and other files, so a full checkout can hide a broken build.
       - run: docker build --file deploy/hostinger/Dockerfile .
+      # Caddy 2.11.9, pinned by digest. Only its program is taken out of the image.
+      - run: |
+          docker create --name caddy caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+          docker cp caddy:/usr/bin/caddy "$RUNNER_TEMP/caddy"
+          SOUQAK_CADDY="$RUNNER_TEMP/caddy" node --test tests/web-edge.mjs
 
   database:
     runs-on: ubuntu-latest
