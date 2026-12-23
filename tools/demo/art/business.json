@@ -1,20 +1,43 @@
 {
   "vectors": {
+    "f001-stat0": {"frame": "F001", "rect": [1081, 272, 50, 50]},
+    "f001-stat1": {"frame": "F001", "rect": [857.4, 272, 50, 50]},
+    "f001-stat2": {"frame": "F001", "rect": [633.8, 272, 50, 50]},
+    "f001-stat3": {"frame": "F001", "rect": [410.2, 272, 50, 50]},
+    "f001-stat4": {"frame": "F001", "rect": [186.6, 272, 50, 50]},
+    "f001-quick0": {"frame": "F001", "rect": [970.8, 434, 50, 50]},
+    "f001-quick1": {"frame": "F001", "rect": [702.3, 434, 50, 50]},
+    "f001-quick2": {"frame": "F001", "rect": [433.8, 434, 50, 50]},
+    "f001-quick3": {"frame": "F001", "rect": [165.3, 434, 50, 50]},
     "s006-gem": {"frame": "V009", "rect": [650.49, 379.31, 144, 182]},
     "s008-own": {"frame": "S008", "rect": [65, 421, 43, 43]},
-    "s011-card": {"frame": "S011", "rect": [358, 1252, 64, 64]},
-    "s013-card": {"frame": "S013", "rect": [886, 466, 65, 65]},
     "s014-apple": {"frame": "S014", "rect": [1086, 528, 40, 40]},
     "s014-flag": {"frame": "S014", "rect": [1108.2, 607.2, 19.4, 14]},
     "i006-own": {"frame": "I006", "rect": [701, 420, 43, 43]}
   },
   "frames": {
+    "*Supplier": [
+      {"on": "[data-souqak-face=\"0\"]", "art": "p064", "fit": "cover"},
+      {"on": "[data-souqak-face=\"1\"]", "art": "p005", "fit": "cover"},
+      {"on": "[data-souqak-face=\"2\"]", "art": "p017", "fit": "cover"},
+      {"on": "[data-souqak-face=\"3\"]", "art": "p006", "fit": "cover"},
+      {"on": "[data-souqak-face=\"4\"]", "art": "p014", "fit": "cover"},
+      {"on": "[data-souqak-face=\"5\"]", "art": "p016@S008", "fit": "cover"}
+    ],
+    "*Factory": [
+      {"on": "[data-souqak-face=\"0\"]", "art": "p064", "fit": "cover"},
+      {"on": "[data-souqak-face=\"1\"]", "art": "p005", "fit": "cover"},
+      {"on": "[data-souqak-face=\"2\"]", "art": "p017", "fit": "cover"},
+      {"on": "[data-souqak-face=\"3\"]", "art": "p006", "fit": "cover"},
+      {"on": "[data-souqak-face=\"4\"]", "art": "p014", "fit": "cover"},
+      {"on": "[data-souqak-face=\"5\"]", "art": "p016@S008", "fit": "cover"}
+    ],
     "S001": [
-      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".k-person > .k-avatar", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
       {"on": ".k-art", "art": "product", "color": "#f2f3f6"}
     ],
     "S002": [
-      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": "tr:not([data-souqak-new]) .k-person > .k-avatar", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "S004": [
       {"on": "#lines .q-product > .k-art", "art": "product", "color": "#f2f3f6"}
@@ -36,18 +59,18 @@
       {"on": ".product > .k-art", "art": "product", "color": "#f2f3f6"}
     ],
     "S010": [
-      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
+      {"on": ".k-person > .k-avatar", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"}
     ],
     "S011": [
-      {"on": ".k-person > .k-avatar", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".k-person > .k-avatar", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
       {"on": ".d-store > .k-avatar", "art": "p018@S011", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
       {"on": ".d-product > .k-art", "art": "product", "color": "#f2f3f6"},
-      {"on": ".d-card > .k-art", "art": "s011-card", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}},
+      {"on": ".d-card > .k-art", "art": "v019-card", "fit": "50%", "color": "#f3f4f6", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}},
       {"on": ".d-store .d-flag", "art": "s014-flag"}
     ],
     "S013": [
       {"on": ".w-top > .w-art", "art": "p073@S013"},
-      {"on": ".w-card > .k-art", "art": "s013-card", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}}
+      {"on": ".w-card > .k-art", "art": "v019-card", "fit": "50%", "color": "#f3f4f6", "alt": {"ar": "بطاقة ماستركارد", "en": "Mastercard"}}
     ],
     "S014": [
       {"on": "li.card > .cover", "art": ["p003@S015#1", "p048@S014", "p051@S014", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1", "p003@S015#1"], "fit": "cover", "keep": true},
@@ -66,12 +89,18 @@
     "S016": [
       {"on": ".tile > .art", "art": ["p043@S016", "p077@S016", "p107@S016"], "alt": {"ar": "كرسي", "en": "Chair"}}
     ],
+    "F001": [
+      {"on": "#metrics .mark", "art": ["f001-stat0", "f001-stat1", "f001-stat2", "f001-stat3", "f001-stat4"]},
+      {"on": "#actions .mark", "art": ["f001-quick0", "f001-quick1", "f001-quick2", "f001-quick3"]},
+      {"on": "#product-rows .pic", "art": "product", "color": "#f2f3f6"}
+    ],
     "F002": [
-      {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
-      {"on": ".who > .pic.small", "art": "product", "color": "#f2f3f6"}
+      {"on": "tr:not([data-souqak-new]) .who > .pic.round", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".who > .pic.small", "art": "product", "near": "tr", "words": ".who > .pic.small + span, .spec", "color": "#f2f3f6"}
     ],
     "F003": [
-      {"on": ".who > .pic.round", "art": [null, "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
+      {"on": ".who > .pic.small", "art": "product", "color": "#f2f3f6"},
+      {"on": "tr:not([data-souqak-new]) .who > .pic.round", "art": ["p064", "p005", "p017", "p006", "p005", "p014", "p006"], "fit": "cover"},
       {"on": ".maker > .maker-l", "art": "p018@F003", "fit": "cover", "alt": {"ar": "شعار أرامكس", "en": "Aramex logo"}},
       {"on": ".maker-f .flag", "art": "s014-flag"}
     ],

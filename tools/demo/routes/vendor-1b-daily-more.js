@@ -150,7 +150,7 @@
 
   act("V001", "button.button.soft.small", (element) => sheet(demo().label(element), (body) => {
     line(body, "عرض تجريبي: لا يُربط أي حساب ولا تُرسل بيانات.", "Demo: no account is connected and nothing is sent.");
-    button(t("متابعة بمستخدم تجريبي", "Continue as a sample user"), body, () => shut(() => { keep("signedIn", true); demo().go("V017"); }), true);
+    button(t("متابعة بمستخدم تجريبي", "Continue as a sample user"), body, () => shut(() => demo().go(SouqakEntry.land("merchant"))), true);
   }));
   act("V002", "button.help-button", () => sheet(t("المساعدة عبر واتساب", "Help on WhatsApp"), (body) =>
     line(body, "عرض تجريبي: لا تُفتح محادثة ولا يُرسل أي شيء.", "Demo: no chat is opened and nothing is sent.")));
@@ -275,6 +275,19 @@
     say(`الصفحة ${page}: بيانات تجريبية.`, `Page ${page}: sample data.`);
   };
   const lists = ["V010", "V011", "V013", "V016", "V018", "V020", "V030", "V031"];
+  /* "Showing 1 to 10 of 20 results": the second number, never more than the last. */
+  const perPage = (count) => {
+    const line = $$("main p").find((item) => /^(Showing|عرض) \d/.test(item.textContent.trim()));
+    const all = line?.textContent.match(/\d+(?=\D*$)/)?.[0];
+    if (all) line.textContent = line.textContent.replace(/\d+(?=\D+\d+\D*$)/, Math.min(count, all));
+    say("الأمثلة هنا أقل من صفحة واحدة.", "The sample rows fit on one page.");
+  };
+  /* These two pages have a list box there. For walk.mjs: 25 is chosen, then the box is pressed. */
+  rules.push({ from: ["V030", "V031"], on: "main .pager .size select", native: true, see: "#demo-note:not([hidden])", setup: [() => {
+    const size = $("main .pager .size select");
+    size.value = "25";
+    size.dispatchEvent(new Event("change"));
+  }] });
   act(lists, "main nav button, main .pager button", turn, { text: [/^(Previous|Next|السابق|التالي)$/, /^(Page |الصفحة |صفحة )?\d+$/], see: "#demo-note" });
   act(lists, "main nav button, main .pager button, main .per-page button", (element) => choose(t("عدد النتائج في الصفحة", "Results per page"), [10, 25, 50].map((count) => [String(count), () => {
     const label = [...element.querySelectorAll("span, b")].find((item) => /\d/.test(item.textContent)) || element;
@@ -282,7 +295,7 @@
       const text = [...element.childNodes].find((node) => node.nodeType === 3 && /\d/.test(node.textContent));
       if (text) text.textContent = text.textContent.replace(/\d+/, count);
     } else label.textContent = label.textContent.replace(/\d+/, count);
-    say("الأمثلة هنا أقل من صفحة واحدة.", "The sample rows fit on one page.");
+    perPage(count);
   }])), { text: [/^Results/, /^عدد النتائج/] });
 
   /* ---------- V010 notifications ---------- */
@@ -608,6 +621,13 @@
         input.inputMode = "numeric";
         input.addEventListener("input", summary);
       }
+    }
+    const size = $("main .pager .size select");
+    if (size) {
+      unlockField(size);
+      for (const count of [25, 50]) size.append(new Option(count, count));
+      size.addEventListener("change", () => perPage(size.value));
+      if (!$("[aria-describedby~=pager-note]")) $("#pager-note").hidden = true;
     }
     if (now.frame === "V021") digitalRows();
     if (now.frame === "V033" || now.frame === "V034") {

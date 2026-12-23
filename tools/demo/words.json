@@ -467,6 +467,13 @@
       }
     },
     {
+      "in": ["v059/en.html"],
+      "words": {
+        "EN, change language": "العربية",
+        "<span>EN</span": "<span lang=\"ar\">العربية</span"
+      }
+    },
+    {
       "in": ["v062/index.html"],
       "words": {
         "DEMO-042": "847042",
@@ -555,6 +562,9 @@
         "`تاجر تجريبي ${i + 1}`": "{{stores.ar}}[i]",
         "`Sample trader ${i + 1}`": "{{stores.en}}[i]",
         "who: traderName(demo, trader)": "who: demo.t({{people.ar}}[trader], {{people.en}}[trader])",
+        "who: traderName(demo, face)": "who: demo.t({{people.ar}}[face], {{people.en}}[face])",
+        "طلب تصنيع جديد من ${traderName(demo, 0)}": "طلب تصنيع جديد من ${{{people.ar}}[0]}",
+        "New manufacturing request from ${traderName(demo, 0)}": "New manufacturing request from ${{{people.en}}[0]}",
         "map((i) => traderName(demo, i))": "map((i) => demo.t({{people.ar}}[i], {{people.en}}[i]))",
         "مورد تجريبي": "سامر الخطيب",
         "Sample supplier": "Samer Alkhatib",

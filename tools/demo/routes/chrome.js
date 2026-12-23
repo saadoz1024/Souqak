@@ -18,7 +18,7 @@
       { from: orders, on: ".store-header .category", to: "W003", widths: [0, 699] },
       { from: orders, on: '.store-header [data-label="cart"]', to: basket },
       { from: orders, on: ".store-header #bell-button", to: "W009" },
-      { from: orders, on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
+      { from: orders, on: ".store-header #profile-button", to: "W002" },
     ],
   });
 })();

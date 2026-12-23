@@ -97,6 +97,8 @@ mkdirSync(join(out, "_flow"), { recursive: true });
 const hash = (text) => `sha256-${createHash("sha256").update(text).digest("base64")}`;
 const inline = (html, tag) =>
   [...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, "gi"))].map((match) => match[1]);
+// Written into every page, so that it listens before anything of the page is loaded.
+const early = readFileSync(join(here, "early.js"), "utf8").replaceAll("\r\n", "\n").replace(/\/\*[^]*?\*\/\s*/g, "").trim();
 const policy = (text) =>
   text.replace(/(http-equiv="Content-Security-Policy"[^>]*?content=")([^"]*)"/i, (_, start, value) => {
     const rules = value.split(";").map((rule) => rule.trim()).filter(Boolean);
@@ -109,12 +111,18 @@ const policy = (text) =>
     rules.forEach((rule, at) => {
       if (/^(script|style)-src-elem /.test(rule) && !rule.includes("'self'")) rules[at] = `${rule.replace(" 'none'", "")} 'self'`;
     });
+    // Beside 'unsafe-inline' a hash would forbid the page's own inline code.
+    rules.forEach((rule, at) => {
+      if (/^script-src(-elem)? /.test(rule) && !rule.includes("'unsafe-inline'")) rules[at] = `${rule} '${hash(early)}'`;
+    });
     const img = rules.findIndex((rule) => rule.startsWith("img-src "));
     if (img < 0) rules.push("img-src 'self'");
     else if (!rules[img].includes("'self'")) rules[img] = `${rules[img].replace(" 'none'", "")} 'self'`;
     return `${start}${rules.join("; ")}"`;
   });
 const tags = `<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg"><link rel="stylesheet" href="${base}_flow/flow.css"><script src="${base}_flow/flow.js" defer></script>`;
+// The first thing in the head: a second quick tap can come before the page has anything on it (early.js).
+const withEarly = (text) => text.replace(/<meta\b/i, (tag) => `<script>${early}</script>${tag}`);
 
 // Every file is read once and written once: copying the folder first made the build ten times slower on Windows.
 let pages = 0;
@@ -142,7 +150,8 @@ for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true }
     // v060 leaves out its head end tag, so the title is the second choice.
     text = policy(text);
     text = /<\/head>/i.test(text) ? text.replace(/<\/head>/i, () => `${tags}</head>`) : text.replace(/<\/title>/i, () => `</title>${tags}`);
-    if (!text.includes("_flow/flow.js")) throw Error(`No head in ${name}`);
+    text = withEarly(text);
+    if (!text.includes("_flow/flow.js") || !text.includes(early)) throw Error(`No head in ${name}`);
     pages++;
   }
   writeFileSync(file, text);
@@ -181,26 +190,45 @@ writeFileSync(
   ].join("\n"),
 );
 writeFileSync(join(out, "_flow/flow.css"), ["flow.css", "art.css"].map((name) => readFileSync(join(here, name), "utf8")).join("\n"));
+// The parcel sign of an empty product box, see art.css. It is kept as text because Git holds no picture files (tests/demo-art.test.ts).
+writeFileSync(join(out, "_flow/sign.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="#7c7a89" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 1.8 17.5 5.4v9L10 18.2 2.5 14.4v-9Z"/><path d="M2.5 5.4 10 9.2l7.5-3.8M10 9.2v9M6 3.7l7.6 3.8"/></svg>\n');
 cpSync(join(here, "start.css"), join(out, "_flow/start.css"));
 for (const [name, text] of Object.entries(chromeFiles(gallery))) writeFileSync(join(out, "_flow", name), text);
 cpSync(join(here, "../../public/design/logo.svg"), join(out, "_flow/icon.svg"));
-/* The start pages list every screen, by area, from the manifest. */
+/* The start pages list every screen by its name, under the person who uses it. */
 const escape = (text) => text.replace(/[&<>"]/g, (mark) => `&#${mark.charCodeAt(0)};`);
-const areas = [["Website", "الموقع"], ["Vendor", "البائع"], ["Supplier", "المورد"], ["Factory", "المصنع"], ["Investor", "المستثمر"]];
+const areas = [["Website", "Shopper", "المتسوق"], ["Vendor", "Vendor", "البائع"], ["Supplier", "Supplier", "المورد"], ["Factory", "Factory", "المصنع"], ["Investor", "Investor", "المستثمر"]];
 const screens = (lang) =>
-  areas.map(([area, ar]) => {
+  areas.map(([area, en, ar]) => {
     const items = Object.entries(frames)
       .filter(([, frame]) => frame.area === area)
       .toSorted(([a], [b]) => a.localeCompare(b))
       .map(([id, frame]) => {
         const href = `${frame[lang]}${frame[lang].includes("?") ? "&" : "?"}demo=${id}`;
-        return `<li><a href="${escape(href)}">${id} ${escape(lang === "ar" ? frame.titleAr : frame.title)}</a></li>`;
+        return `<li><a href="${escape(href)}">${escape(lang === "ar" ? frame.titleAr : frame.title)}</a></li>`;
       });
-    return `<h3>${lang === "ar" ? ar : area} (${items.length})</h3>\n<ul class="screens">\n${items.join("\n")}\n</ul>`;
+    return `<h3>${lang === "ar" ? ar : en}</h3>\n<ul class="screens">\n${items.join("\n")}\n</ul>`;
   }).join("\n");
 for (const lang of ["ar", "en"]) {
   const source = readFileSync(join(here, `start-${lang}.html`), "utf8").replace("<!-- screens -->", () => screens(lang));
-  writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), source.replace("</head>", () => `${tags}</head>`));
+  writeFileSync(join(out, `start-${lang}.html`), withEarly(policy(source.replace("</head>", () => `${tags}</head>`))));
+}
+/* The demo's own addresses open the website's home page. The list of starts is for whoever presents, behind the guide button. */
+for (const [name, lang, dir, words] of [["index", "ar", "rtl", "افتح سوقك"], ["en", "en", "ltr", "Open Souqak"]]) {
+  const home = escape(`${frames.W001[lang]}${frames.W001[lang].includes("?") ? "&" : "?"}demo=W001`);
+  writeFileSync(join(out, `${name}.html`), `<!doctype html>
+<html lang="${lang}" dir="${dir}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="refresh" content="0; url=${home}">
+<title>${words}</title>
+</head>
+<body><a href="${home}">${words}</a></body>
+</html>
+`);
 }
 if (!existsSync(join(out, "fonts-readex"))) throw Error("The Readex font folder is missing");
 console.log(`Demo: ${Object.keys(frames).length} frames, ${pages} pages, ${routes.length} route files, ${artFiles.length}/${wanted.length} pictures -> ${out}`);

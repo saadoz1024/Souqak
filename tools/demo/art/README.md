@@ -38,8 +38,8 @@ Next to `frames`, `"like": { "W002": "W001" }` gives a frame another frame's ent
 | Key | Meaning |
 |---|---|
 | `on` | CSS selector of the box. Prefer ids and stable classes. |
-| `art` | A key, or a list given to the matching boxes in page order. `null` leaves a box grey. |
-| `near`, `words` | Only with `"art": "product"`: the picture then follows the product's name, from the list `products` in `shared.json`. The name is the text beside the box, or the text of `words` inside the closest `near`. A name that is not in the list leaves the box grey. |
+| `art` | A key, or a list given to the matching boxes in page order. `null` gives the box the sign. |
+| `near`, `words` | Only with `"art": "product"`: the picture then follows the product's name, from the list `products` in `shared.json`. The name is the text beside the box, or the text of `words` inside the closest `near`. A name that is not in the list gets the sign. |
 | `fit` | `contain` (default), `cover`, or any `background-size`. |
 | `at` | `background-position`. `start` and `end` follow the reading direction. |
 | `alt` | Short name in both languages for product, store and logo pictures. Leave it out for decoration. |
@@ -49,6 +49,13 @@ Next to `frames`, `"like": { "W002": "W001" }` gives a frame another frame's ent
 
 Art keys: `p012` is the widest view of picture 12, `p012@W001` its crop in one frame, `p012@W001#1` the second one
 there. A name under `vectors` is a drawing (logo, icon) cut from a frame: `{ "frame": "W001", "rect": [x, y, w, h] }`.
+
+An item of `products` may have `with`: the name must then also hold one of those words (clothes: only the navy ones, the
+only colour the design has a picture of). `main[data-picture="none"]` or `"watch"`, set by a route file, settles the picture of a
+page about one product.
+
+A product's box without a picture shows the parcel sign (`sign.svg`, `[data-art-empty]` in `art.css`), the same one on every
+screen, so that it does not look like a picture that failed to load.
 
 ## Rules
 
