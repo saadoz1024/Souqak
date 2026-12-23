@@ -88,6 +88,10 @@ All five branches are pushed. Not joined: `backend/base` is still 1bc8b5bf. **No
 2. Join in `backend-base`: money, waybill, services, invitations, booking, and main from part 14 on. `lib/membership.ts`, `access-switches.ts`, `tests/applications.mjs` and `db/pilot/migrations.json` may collide (`pin-migrations.mjs`). Full check, native suites, push, tell Frontend, Design Review, GitHub & Deployment.
 3. The one report on services and affiliates, the real Mailpit once, then speed (measure first).
 
+**Two saved orders of the Head (stop order received directly, 23 December)**
+- **Names need only one language.** Not started. The fields are in `D:/Souqak-Setup/plan/connect/orders/D-product-form.md` (group D). `eitherLanguage` in `lib/field-rules.ts` already does it for the store's settings; the shop shows the language that exists, and nothing is copied silently into the other one. The new services tables ask for both languages (`souqak.both_languages`): ask the Head whether the order covers them too before the join.
+- **Design Review's answers:** services, affiliates, booking and invitations agreed, no field to change. The same booking `key` with other content is `reused`, a waiting booking holds its time (`free: false`), no confirm or cancel button, no price. No real public address of a store is known (`/store/{store}` opens demo names only): keep `link` null, do not build `/ref/{code}`; ask the website builder's session later.
+
 **For the Head and Saad**
 - Owners of stores that exist already get none of the new rights (`vendor.service.read`, `vendor.affiliate.*`, `vendor.booking.*`); new owners do, no staff role does. Giving them is an access change that needs Saad's yes, like 2027-01-03.
 - Open: who enters providers and times; who is a marketer and does each get an own link (the picture has one per store); who confirms a booking and what cancelling means; who pays commission and when. A waiting request holds its time until that is decided.
