@@ -22,6 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
+- **Joined, not pushed yet: `926972b5`** = `7a43854b` + main `75a2a4f4` (177) + piece 13 part 2 (`9ea22ce3`) + piece 14 steps 2 to 4 (`9955b867`) + my repair of `read_case` in `notifications.ts`. Checks: `join-logs/main-13-14`. Passed: push, tell 3, 9, 10, 13, 14, Frontend (new routes: notifications, cases, staff listings), then real PostgreSQL again: join the base into `backend/two-at-once`, reopen 176.
 - **Pushed: `7a43854b`**, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
 - Before it `738e205a`, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
 - Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
@@ -57,8 +58,10 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 [174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
 [176](https://github.com/saadoz1024/Souqak/pull/176) is closed, not merged: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`. Reopen it, or open a new draft from `backend/two-at-once`, for the next run on the real PostgreSQL.
-[177](https://github.com/saadoz1024/Souqak/pull/177), piece 3's second part, `124536e4`: all six jobs green, 69 native and 46 embedded tests, ready for review. The merge is asked from the Head (about 03:15), with the word that `all-checks` as a required check needs Saad's own yes. No independent reader. Merge only on the Head's order. After the merge join main into the base: only `tools/test-db.mjs` conflicts, take piece 3's version.
-Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Settle it before the first release of the new migrations.
+[177](https://github.com/saadoz1024/Souqak/pull/177) is merged at `124536e4` on the Head's order (main `75a2a4f4`). The scan's one hit there, `synthetic-config-check`, is a made-up text that was on main before.
+**Standing permission from the Head, 23 December:** pull requests that change ONLY tests, checks and docs, all jobs green on the exact commit, clean scan, no weakened check: I may merge them myself and name them in the next report. Anything with a migration, route, page or server settings goes to the Head first. Required checks on main stay as they are; `all-checks` is on Saad's list.
+**The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before.
+Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Order of the Head: try it on a throwaway PostgreSQL that starts with only the old migrations and then takes the new ones, before the release is planned, never on an existing pilot database. Next job of piece 3.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
 ## What the readers found
@@ -164,7 +167,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. **Pull request 177:** wait for the Head's order, merge, join main into the base, tell 3 (its next job comes from the order of the builders).
+2. **Give the next jobs after the push of `926972b5`:** piece 3 tries the upgrade of an old pilot database (roles). Piece 13: the calls of `souqak.notify` for orders, applications, product approval and support, as triggers in its own `2026-12-25-notices.sql`; a database test of the support subject; speed with 20,000 notices. Piece 14 has its list (application files, rows of new team members, S009, opening day).
 3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 is ready, see pull request 177.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
@@ -175,7 +178,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 
 ## For Saad, through the Head
 
-Still open from before: every confirmed account may buy and manage its own records (before main); the public repository; required database checks. New starting values that he should see once: 20 addresses per person; 5 phone code messages an hour; one unpaid order per person; delivery 0, 5.99 or 12.99 riyals per store; tax 0; one open application at a time with at most 100 documents; a supplier offers only to stores that asked before; draft files live 7 days; 5 GB of manufacturing files per store; at most 10 uploads or 128 MB under way per person (the last two not sent to the Head yet).
+Still open from before: every confirmed account may buy and manage its own records (before main); the public repository; required database checks. New starting values that he should see once: 20 addresses per person; 5 phone code messages an hour; one unpaid order per person; delivery 0, 5.99 or 12.99 riyals per store; tax 0; one open application at a time with at most 100 documents; a supplier offers only to stores that asked before; draft files live 7 days; 5 GB of manufacturing files per store; at most 10 uploads or 128 MB under way per person (the last two not sent to the Head yet). Also not sent yet: what "Verified" means for a store; who may send offers to shoppers (W009); payment notices cannot be switched off (V035); quiet hours start off, 22:00 to 07:00.
 
 ## Answers from the Head, 23 December, about 00:53
 
