@@ -106,7 +106,7 @@ test("membership fields require a boolean and a list of known strings", () => {
 test("a shopper name needs only a valid account, and no staff name exists yet", () => {
   const own = "shopper.notification.read";
   assert.equal(shopperPermits("user-a", own), true);
-  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "shopper.*", "toString", ""]) {
+  for (const action of [read, "vendor.team.invite", "shopper.address.own", "shopper.*", "toString", ""]) {
     assert.equal(shopperPermits("user-a", action), false, action);
     assert.equal(staffPermits([action], action), false, action);
   }

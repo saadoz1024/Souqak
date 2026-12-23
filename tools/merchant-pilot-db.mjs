@@ -80,6 +80,16 @@ END $$;
 ${read(new URL("roles.sql", pilot))}
 \endif
 ${read(new URL("app-roles.sql", pilot))}
+-- A database that took the accounts migration without sq_accounts has no grants, and its history
+-- says the migration is done. Nothing here repairs that, so stop.
+DO $$
+BEGIN
+    IF to_regnamespace('auth_private') IS NOT NULL
+       AND NOT has_schema_privilege('sq_accounts', 'auth_private', 'USAGE') THEN
+        RAISE EXCEPTION 'This database was upgraded without the role sq_accounts: its grants on auth_private are missing. Repair them by hand or start a new pilot database';
+    END IF;
+END
+$$;
 SET LOCAL ROLE sq_pilot_owner;
 \if :fresh
 CREATE SCHEMA pilot_bootstrap;

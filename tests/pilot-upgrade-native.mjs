@@ -160,15 +160,15 @@ test("an existing pilot database upgrades to the same access as a new one, and k
     fresh.sql("CREATE ROLE sq_pilot_buyer IN ROLE sq_shopper");
     assert.deepEqual(access(old.sql), access(fresh.sql));
 
-    // The website's login can ask who is there, and a second run changes nothing.
+    // The website's login can use the accounts, and a second run changes nothing.
     old.sql("CREATE ROLE app_login LOGIN IN ROLE sq_app");
-    old.sql("SET SESSION AUTHORIZATION app_login; SELECT souqak.shopper_id()");
+    old.sql("SET SESSION AUTHORIZATION app_login; SELECT * FROM auth_private.session('nobody')");
     const once_ = access(old.sql);
     old.run();
     assert.deepEqual(access(old.sql), once_);
   });
 
-test("the runner refuses a role with too many rights",
+test("the runner refuses a role with too many rights, and a database upgraded without the accounts role",
   { timeout: 240_000 }, async t => {
     const pilot = await startPilot(t);
     const main = await mainTree(pilot.root);
@@ -184,4 +184,22 @@ test("the runner refuses a role with too many rights",
     pilot.sql("DROP ROLE sq_app");
     assert.equal(history(), String(released));
 
+    pilot.run();
+    pilot.sql("REVOKE USAGE ON SCHEMA auth_private FROM sq_accounts");
+    assert.throws(() => pilot.run(), /upgraded without the role sq_accounts/);
   });
+
+test("a missing role stops its migration instead of being skipped", { timeout: 240_000 }, async t => {
+  const pilot = await startPilot(t);
+  const main = await mainTree(pilot.root);
+  pilot.run(main, "--initialize");
+  // The newer migrations with no file of administrator's roles, as main's runner would run them.
+  const all = dirname(dirname(main));
+  await cp(join(repo, "db/migrations"), join(all, "db/migrations"), { recursive: true });
+  await cp(join(repo, "db/pilot/migrations.json"), join(all, "db/pilot/migrations.json"));
+  // The shared connection needs sq_app first, the accounts need sq_accounts after it.
+  assert.throws(() => pilot.run(main), /role "sq_app" does not exist/);
+  pilot.sql("CREATE ROLE sq_app NOLOGIN");
+  assert.throws(() => pilot.run(main), /role "sq_accounts" does not exist/);
+  assert.equal(pilot.sql("SELECT count(*) FROM pilot_bootstrap.history"), String(released));
+});
