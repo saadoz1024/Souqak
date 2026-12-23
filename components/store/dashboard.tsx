@@ -25,8 +25,8 @@ export type HeaderData = {
 
 /** The vendor's menu. A place without an address has no real page yet. */
 const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; en: string; href?: string }[] = [
-  { key: "home", icon: "home", ar: "الرئيسية", en: "Home" },
-  { key: "site", icon: "shapes", ar: "موقعي", en: "My website", href: "/vendor/site" },
+  { key: "home", icon: "home", on: "homeOn", ar: "الرئيسية", en: "Home", href: "/vendor/start" },
+  { key: "site", icon: "web", ar: "موقعي", en: "My website", href: "/vendor/site" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
   { key: "products", icon: "bag", on: "bagOn", ar: "المنتجات", en: "Products", href: "/vendor/products" },
   { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers" },
@@ -41,9 +41,14 @@ const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; 
 ];
 
 /** The approved frame of the dashboard pages: the shop header, the side menu and the page beside it. */
-export function Dashboard({ lang, current, header, children }: {
+export function Dashboard({ lang, current, header, locked = false, phoneMenu = false, children }: {
   lang: Locale; current: string; header: HeaderData; children: React.ReactNode;
+  /** Souqak has not approved the vendor yet. Every place but Home belongs to a store, and there is none. */
+  locked?: boolean;
+  /** Below 1100 a button opens the same menu. Without it the menu is not there on a phone. */
+  phoneMenu?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   // The header asks each time the person comes back to this tab.
@@ -64,18 +69,21 @@ export function Dashboard({ lang, current, header, children }: {
       {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} others={setOther} />
         : <StoreHeader lang={lang} categories={header.categories} basket={header.first && pieces(storedLines(header.first, lang))} visitor={header.visitor} here={header.here} />}
       <div className={css.body}>
-        <nav className={css.side} aria-labelledby="side-title">
+        <nav className={phoneMenu ? css.side + " " + css.phone : css.side} data-open={open || undefined} aria-labelledby="side-title">
+          {phoneMenu && <button type="button" className={css.toggle} aria-expanded={open} aria-controls="side-menu" onClick={() => setOpen(!open)}>
+            <MenuIcon name="list" /><span>{t("قائمة المتجر", "Store menu")}</span><MenuIcon name="down" />
+          </button>}
           <div className={css.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
-            <p className={css.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
-          <div className={css.menu}>
+            <p className={css.soon}>{locked ? t("تُفتح بعد أن توافق سوقك على مستنداتك", "Opens after Souqak approves your documents") : t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
+          <div className={css.menu} id="side-menu">
             <ul>
               {places.map(({ key, icon, on, ar, en, href }) => {
-                const now = key === current;
-                const inside = <><MenuIcon name={now && on ? on : icon} /><span>{t(ar, en)}</span></>;
+                const now = key === current, shut = locked && key !== "home";
+                const inside = <><MenuIcon name={now && on ? on : icon} /><span>{t(ar, en)}</span>{shut && <><span className="spoken">{t("مقفلة", "Locked")}</span><MenuIcon name="lock" size={16} className={css.lock} /></>}</>;
                 return (
                   <li key={key}>
-                    {href ? <a className={now ? css.place + " " + css.now : css.place} href={href} aria-current={now ? "page" : undefined}>{inside}</a>
-                      : <span className={css.place + " " + css.later}>{inside}</span>}
+                    {href && !shut ? <a className={now ? css.place + " " + css.now : css.place} href={href} aria-current={now ? "page" : undefined}>{inside}</a>
+                      : <span className={css.place + " " + (shut ? css.shut : css.later)}>{inside}</span>}
                   </li>
                 );
               })}
@@ -90,7 +98,7 @@ export function Dashboard({ lang, current, header, children }: {
             )}
           </div>
         </nav>
-        <main className={css.content}>{other ? <Notice lang={lang} kind="other" /> : children}</main>
+        <main className={css.content}>{other ? <Notice lang={lang} kind="other" title={places.find(({ key }) => key === current)} /> : children}</main>
       </div>
     </>
   );

@@ -474,11 +474,11 @@ function Step({ to, pages, link, children }: { to: number; pages: number; link: 
 }
 
 /** In place of the list. */
-export function Notice({ lang, kind }: { lang: Locale; kind: "closed" | "denied" | "failed" | "other" }) {
+export function Notice({ lang, kind, title = { ar: "المنتجات", en: "Products" } }: { lang: Locale; kind: "closed" | "denied" | "failed" | "other"; title?: { ar: string; en: string } }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return (
     <div className={css.page}>
-      <div className={css.head}><h1>{t("المنتجات", "Products")}</h1></div>
+      <div className={css.head}><h1>{title[lang]}</h1></div>
       <div className={css.notice}>
         <p role={kind === "failed" || kind === "other" ? "alert" : undefined}>{kind === "other" ? refusalWords("other_account", lang) : kind === "failed" ? t("تعذّر تحميل منتجاتك الآن.", "Your products could not be loaded just now.")
           : kind === "denied" ? t("ليست لديك صلاحية لرؤية منتجات هذا المتجر. اطلبها من مالك المتجر.", "You do not have the right to see this store's products. Ask the store's owner for it.")

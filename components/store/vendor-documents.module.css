@@ -1,0 +1,57 @@
+/* The approved V008, in the dashboard's frame. */
+.card { inline-size: 100%; max-inline-size: 644px; margin-inline: auto; padding: 32px 24px 24px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.title { margin-block-end: 24px; text-align: center; }
+.title h1 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.title p { margin-block-start: 4px; color: var(--grey); }
+.reason { display: flex; gap: 8px; margin-block-end: 16px; padding: 12px 16px; border: 1px solid #f9dbaf; border-radius: 12px; color: #b54708; background: #fef6ee; }
+.reason svg { flex: none; }
+.reason p { min-inline-size: 0; }
+.reason b { display: block; font-weight: 500; }
+.reason span { display: block; overflow-wrap: anywhere; white-space: pre-line; }
+.refused { border-color: #eab1bf; color: #b92f55; background: #fdf8f9; }
+
+.files { padding: 8px; border-radius: 16px; background: #f9fafc; }
+.files ul { margin: 0; padding: 0; list-style: none; }
+.drop { position: relative; display: flex; flex-direction: column; align-items: center; min-block-size: 132px; padding: 32px 8px 12px; border: 1px dashed #8d93a2; border-radius: 12px; background: #fff; text-align: center; cursor: pointer; }
+.drop input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.drop input::file-selector-button { cursor: inherit; }
+.drop:hover, .drop[data-over] { border-color: var(--purple); background: rgb(116 68 164 / 5%); }
+.drop:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.drop[data-shut] { border-color: var(--line-strong); color: var(--grey); background: #fff; cursor: not-allowed; }
+.dropTitle { margin-block-start: 10px; font-weight: 500; }
+.dropLimit { margin-block-start: 4px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.file { display: flex; align-items: center; min-block-size: 72px; margin-block-start: 6px; padding: 12px 15px 12px 19px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+[dir="rtl"] .file { padding: 12px 19px 12px 15px; }
+.paper { position: relative; flex: none; inline-size: 33px; block-size: 36px; margin-inline-end: 15px; color: #9fa5b2; }
+.paper svg { position: absolute; inset-block-start: 0; right: -3px; }
+.paper b { position: absolute; left: 0; bottom: 6px; min-inline-size: 22px; padding-inline: 2px; border-radius: 3px; color: #fff; background: #b43f60; font-size: 9px; font-weight: 600; line-height: 12px; text-align: center; direction: ltr; }
+.body { flex: 1; min-inline-size: 0; }
+.body p { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.body strong { min-inline-size: 0; font-weight: 500; overflow-wrap: anywhere; }
+.size, .ask { color: var(--grey); }
+.wrong { color: #b92f55; }
+.progress { display: flex; align-items: center; gap: 8px; margin-block-start: 8px; color: #4e5663; font-size: 12px; line-height: 14px; }
+.progress > span { flex: 1; block-size: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.progress i { display: block; block-size: 100%; border-radius: 4px; background: #131826; }
+.action { display: grid; flex: none; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; }
+.action:hover { background: rgb(0 0 0 / 4%); }
+.action:disabled { opacity: .5; }
+.answers { display: flex; flex: none; gap: 8px; margin-inline-start: 12px; }
+.answers button, .trouble button { min-block-size: 44px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; font-weight: 500; }
+.answers .yes { border-color: #b92f55; color: #b92f55; }
+.trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 16px; padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; }
+.trouble p { flex: 1; min-inline-size: 200px; }
+.end { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 24px; }
+.end + p { text-align: start; }
+
+@media (max-width: 760px) {
+  .card { padding: 24px 12px 16px; }
+  .files { padding: 6px; }
+  .file, [dir="rtl"] .file { flex-wrap: wrap; padding: 12px 8px; }
+  .paper { margin-inline-end: 8px; }
+  .body { flex-basis: calc(100% - 150px); }
+  .answers { flex-basis: calc(100% - 41px); margin-block-start: 8px; margin-inline-start: 41px; }
+  .answers button { flex: 1; }
+  .end { grid-template-columns: 1fr; }
+}
+@media (forced-colors: active) { .progress i { background: Highlight; forced-color-adjust: none; } }
