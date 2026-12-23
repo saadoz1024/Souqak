@@ -46,13 +46,14 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   });
   const now: Prices = Object.fromEntries(sold.map(line => [line.slug, line.priceMinor!]));
   const priced = basket.loaded ? JSON.stringify(now) : "";
-  const short = JSON.stringify(Object.fromEntries(sold.map(line => [line.slug, line.short])));
-  const shorts = useRef<Record<string, Line["short"]> | null>(null);
+  // Why each line cannot be ordered, and its name, which a product that left the shop no longer has.
+  const whys = JSON.stringify(Object.fromEntries(basket.lines.map(line => [line.slug, { why: line.priceMinor === null ? "gone" : line.short, name: line.name }])));
+  const known = useRef<Record<string, { why: Line["short"] | "gone"; name: Line["name"] }> | null>(null);
   const seen = useRef<Prices | null>(null);
   const seer = useRef(visitor);
   const [was, setWas] = useState<Prices>({});
   const ended = basket.refused === "signed_out";
-  const name = (line: Line) => line.name?.[lang] ?? t("منتج لم يعد معروضًا", "A product no longer for sale");
+  const name = (line: Line) => line.name?.[lang] ?? t("منتج من سلتك", "A product from your basket");
 
   useEffect(() => {
     if (ended) return forgetSeen();
@@ -65,13 +66,14 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     keepSeen(now);
     setWas(told => changedPrices(now, last, other ? {} : told));
     const changed = sold.filter(({ slug }) => slug in changedPrices(now, last));
-    // What runs short while the page is open leaves the total, and that is said, also when only the reason changes.
-    const before = shorts.current;
-    shorts.current = JSON.parse(short);
-    const out = before ? sold.filter(line => line.short && line.short !== before[line.slug]) : [];
+    // What cannot be ordered any more leaves the total, and that is said, also when only the reason changes.
+    const before = known.current, after: NonNullable<typeof before> = JSON.parse(whys);
+    known.current = after;
+    const out = before ? basket.lines.filter(({ slug }) => after[slug]!.why && after[slug]!.why !== before[slug]?.why) : [];
     if (changed.length + out.length) setSaid([...changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`),
-      ...out.map(line => `${name(line)}: ${shortWords(line.short!, lang)}`)].join(" "));
-  }, [priced, short, ended, visitor]);
+      ...out.map(line => line.short ? `${name(line)}: ${shortWords(line.short, lang)}`
+        : `${before![line.slug]?.name?.[lang] ?? name(line)}: ${t("لم يعد معروضًا للبيع، ولا يدخل في الإجمالي.", "No longer for sale. Not in the total.")}`)].join(" "));
+  }, [priced, whys, ended, visitor]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
   async function remove() {
@@ -109,7 +111,9 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
                 {line.originalMinor! > line.priceMinor && <s><bdi dir="ltr">{price(line.originalMinor!)}</bdi></s>}</p>
               <div className={css.stepper} role="group" aria-labelledby={id}>
                 <button type="button" className={css.step} aria-label={t("زيادة الكمية", "Increase quantity")} disabled={line.quantity >= 99}
-                  onClick={() => basket.set(line.slug, line.quantity + 1)}><Sign plus /></button>
+                  // Not `disabled`: the press that takes the last one must not lose the keyboard's place.
+                  aria-disabled={line.short ? true : undefined} aria-describedby={line.short ? id + "-why" : undefined}
+                  onClick={() => { if (!line.short) basket.set(line.slug, line.quantity + 1); }}><Sign plus /></button>
                 <span className={css.qty} role="status"><span className="spoken">{t("الكمية", "Quantity")} </span>{line.quantity}</span>
                 {/* One less than one is taking it out, and that asks first. */}
                 <button type="button" className={css.step} aria-label={line.quantity > 1 ? t("تقليل الكمية", "Decrease quantity") : t("إزالة من السلة", "Remove from the basket")}
@@ -226,6 +230,7 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
       <button type="button" className={css.close} aria-label={t("إغلاق", "Close")} onClick={keep}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
       <h2 id="remove-title">{all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
       <p className={css["remove-text"]} id="remove-text">{all ? t("ستخرج كل المنتجات من السلة. تبقى المفضلة كما هي.", "Every product leaves the basket. Your favourites stay as they are.")
+        : what?.priceMinor === null ? t("هل تريد إزالة هذا العنصر؟ لم يعد معروضًا للبيع، فلا يمكنك إضافته مرة أخرى الآن.", "Do you want to remove this item? It is no longer for sale, so you cannot add it again now.")
         : t("هل تريد إزالة هذا العنصر؟ يمكنك إضافته مرة أخرى لاحقًا إذا غيرت رأيك.", "Do you want to remove this item? You can add it again later if you change your mind.")}</p>
       {what && !all && (
         <div className={css.chosen}>

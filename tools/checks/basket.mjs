@@ -29,7 +29,10 @@ export default async function check({ origin, people, as }) {
   const failures = [];
   const cookies = new Map();
 
+  // SOUQAK_STEPS=<pattern> runs only the cases with such a name.
+  const wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
   async function step(name, work) {
+    if (!wanted.test(name)) return;
     try { await work(); console.log("ok   " + name); } catch (error) {
       failures.push(name);
       console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 8).join("\n     ")}\n     ${error.stack.match(/basket\.mjs:\d+/g)?.join(" ")}`);
@@ -104,6 +107,8 @@ export default async function check({ origin, people, as }) {
   // Without a number in stock nothing can be ordered. And the test store gets a name that looks like one.
   await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) SELECT id, merchant_id, 50, 1 FROM souqak.products WHERE id = ANY($1)", [["chair", "sweater", "perfume"]]);
   await as(null, "UPDATE souqak.products SET store_label = 'Souqak Test Store' WHERE merchant_id = 'test-one'");
+  // One store has one name. The sample products carry four different ones, although they lie in one store here.
+  await as(null, "UPDATE souqak.stores SET label = 'living' WHERE id = 'test-two'");
   // Five tries a minute for each person: sign in once and share the cookie.
   await Promise.all(runs.map(async ({ who }) => {
     const context = await browser.newContext(), page = await context.newPage();
@@ -205,15 +210,30 @@ export default async function check({ origin, people, as }) {
 
       const { page, errors } = await open(context), h = hands(page, lang);
       assert.equal(await h.quantity(two), 2);
+      /** Plus is off, keeps the keyboard's place, and a press changes nothing. */
+      const off = async (n, quantity) => {
+        const plus = h.line(n).getByRole("button", { name: h.w("زيادة الكمية", "Increase quantity") });
+        assert.equal(await plus.getAttribute("aria-disabled"), "true");
+        await plus.focus();
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(300);
+        assert.equal(await h.quantity(n), quantity);
+        assert.equal((await stored(page))[slugOf(n)], quantity);
+      };
       const cost = n => (n * two * 10).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
       assert.equal(await h.total(), cost(2));
+      const stock = n => as(null, "UPDATE inventory.stock SET on_hand = $2, revision = revision + 1 WHERE product_id = $1", [slugOf(two), n]);
+      await stock(5);
       for (let n = 0; n < 3; n++) await h.plus(two);
       await until("three quick clicks on plus add three", () => stored(page), { [slugOf(two)]: 5 });
+      await h.plus(two);
       await until("more than the stock costs nothing", () => h.total(), cost(0));
+      await off(two, 6);
       await h.line(two).getByText(h.w("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total.")).waitFor();
-      for (let n = 0; n < 4; n++) await h.minus(two);
+      for (let n = 0; n < 5; n++) await h.minus(two);
       await until("minus", () => stored(page), { [slugOf(two)]: 1 });
       await until("it counts again", () => h.total(), cost(1));
+      await stock(50);
       await h.out(two);
       await h.dialog.getByRole("button", { name: h.w("لا، احتفظ بهذا", "No, keep it"), exact: true }).click();
       assert.deepEqual(await stored(page), { [slugOf(two)]: 1 }, "keeping it removes nothing");
@@ -222,12 +242,13 @@ export default async function check({ origin, people, as }) {
       await elsewhere(page, put(slugOf(one), 1));
       await page.reload({ waitUntil: "networkidle" });
       const few = h.line(one).getByText(h.w("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total."));
-      const stock = one === 10 ? 2 : 1;
-      if (stock === 2) await h.plus(one);
-      await until("the last one", () => stored(page), { [slugOf(one)]: stock, [slugOf(two)]: 1 });
+      const stockOf = one === 10 ? 2 : 1;
+      if (stockOf === 2) await h.plus(one);
+      await until("the last one", () => stored(page), { [slugOf(one)]: stockOf, [slugOf(two)]: 1 });
       assert.equal(await few.count(), 0, "the last one can be had");
       await h.plus(one);
       await few.waitFor();
+      await off(one, stockOf + 1);
       await shot(page, `last-${file}`);
 
       // Another person buys everything, and the price changes, while the page is open.
@@ -244,12 +265,18 @@ export default async function check({ origin, people, as }) {
       // Not for sale any more: it can only leave.
       await as(null, "UPDATE souqak.products SET published = false WHERE id = $1", [slugOf(one)]);
       await page.evaluate(() => dispatchEvent(new Event("focus")));
-      const gone = page.getByTestId("basket-line").filter({ hasText: h.w("منتج لم يعد معروضًا", "A product no longer for sale") });
+      const gone = page.getByTestId("basket-line").filter({ hasText: h.w("منتج من سلتك", "A product from your basket") });
       await gone.waitFor();
       assert.equal(await h.total(), "123.45 SAR", "it costs nothing");
+      const left = (await page.locator('main p.spoken[role="status"]').first().textContent()).trim();
+      assert.equal(left, h.w(`منتج تجريبي ${one}: لم يعد معروضًا للبيع، ولا يدخل في الإجمالي.`, `Test product ${one}: No longer for sale. Not in the total.`), "that is said, with its name");
+      const pieces = stockOf + 2; // the one that is gone is counted like every line that shows
+      assert.equal(Number((await page.locator("main h1").innerText()).match(/\d+/)[0]), pieces);
       await shot(page, `gone-${file}`);
       await healthy(page, errors, width);
       await gone.getByRole("button", { name: h.w("إزالة", "Remove"), exact: true }).click();
+      await h.dialog.getByText(h.w("فلا يمكنك إضافته مرة أخرى الآن", "you cannot add it again now")).waitFor();
+      await shot(page, `gone-question-${file}`, false);
       await h.dialog.getByRole("button", { name: h.w("إزالة", "Remove"), exact: true }).click();
       await until("removed", () => stored(page), { [slugOf(two)]: 1 });
 
@@ -410,6 +437,86 @@ export default async function check({ origin, people, as }) {
       }
       await context.close();
     }
+  });
+
+  for (const run of runs) await step(`a guest and a sold-out product ${run.lang} ${run.width}`, async () => {
+    const { lang, width, none } = run, own = await device({ lang, width });
+    for (const address of [find(run, none), "/search?q=" + (lang === "ar" ? encodeURIComponent("كرسي استرخاء") : "lounge")]) {
+      const { page: shop } = await open(own, address);
+      await hands(shop, lang).add.first().click();
+      await shop.waitForTimeout(700);
+      await shop.close();
+    }
+    const { page, errors } = await open(own), h = hands(page, lang), line = h.line(none);
+    await line.getByText(h.w("نفد من المخزون الآن، ولا يدخل في الإجمالي.", "Out of stock now. Not in the total.")).waitFor();
+    assert.equal(await page.getByTestId("basket-line").count(), 2);
+    assert.deepEqual([await line.getByRole("checkbox").isChecked(), await line.getByRole("checkbox").isDisabled()], [false, true]);
+    assert.equal(await h.total(), "80.00 SAR", "only the chair");
+    await page.getByRole("heading", { name: h.w("ركن المفروشات", "Living Corner"), exact: true }).waitFor();
+    assert.equal(await line.getByRole("button", { name: h.w("زيادة الكمية", "Increase quantity") }).getAttribute("aria-disabled"), "true");
+    await settle(page);
+    await shot(page, `guest-sold-out-${lang}-${width}`);
+    await healthy(page, errors, width);
+    await h.out(none);
+    await h.dialog.getByRole("button", { name: h.w("إزالة", "Remove"), exact: true }).click();
+    await until("it can be removed", () => page.getByTestId("basket-line").count(), 1);
+    await own.close();
+  });
+
+  // What Design wants to see: a long name, a saved address, stock never entered, options that came later, loading and failure.
+  for (const run of runs) await step(`rare pictures ${run.lang} ${run.width}`, async () => {
+    const { lang, width, two } = run, file = `${lang}-${width}`, context = await device(run), slug = slugOf(two);
+    const { page, errors } = await open(context), h = hands(page, lang);
+    await elsewhere(page, { type: "clear" }, put(slug, 1), put("perfume", 1), put("chair", 1));
+    const saved = await page.evaluate(async address => (await fetch("/api/account/addresses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: crypto.randomUUID(), address }) })).status, {
+      country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: h.w("الرياض", "Riyadh"), district: null, building: null, buildingType: "villa", postalCode: "12345", phone: "0500000000",
+      fullAddress: h.w("شارع تجريبي طويل الاسم بجوار الحديقة الكبيرة، مبنى 19، الطابق الثالث", "A test street with a long name beside the big garden, building 19, third floor") });
+    assert.equal(saved, 201);
+    const [was] = await as(null, "SELECT name_ar, name_en FROM souqak.products WHERE id = $1", [slug]);
+    const name = names => as(null, "UPDATE souqak.products SET name_ar = $2, name_en = $3 WHERE id = $1", [slug, ...names]);
+    await name(["سماعات رأس لاسلكية بخاصية إلغاء الضوضاء وبطارية تدوم ثلاثين ساعة وعلبة حفظ سوداء للسفر ".repeat(2).trim(), "Wireless headphones with noise cancelling, a battery for thirty hours and a black travel case ".repeat(2).trim()]);
+    await page.reload({ waitUntil: "networkidle" });
+    await settle(page);
+    await shot(page, `long-name-address-${file}`);
+    await healthy(page, errors, width);
+    await name([was.name_ar, was.name_en]);
+
+    await as(null, "DELETE FROM inventory.stock WHERE product_id = $1", [slug]);
+    await page.reload({ waitUntil: "networkidle" });
+    await h.line(two).getByText(h.w("لا يمكن طلبه الآن، ولا يدخل في الإجمالي.", "It cannot be ordered just now. Not in the total.")).waitFor();
+    await settle(page);
+    await shot(page, `stock-not-entered-${file}`);
+    await healthy(page, errors, width);
+    await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) SELECT id, merchant_id, 50, 1 FROM souqak.products WHERE id = $1", [slug]);
+    await as(null, `INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key, price_halalas, original_halalas, currency, on_hand, position)
+      SELECT 'v-00000000-0000-4000-8000-' || lpad($2::text, 12, '0'), id, merchant_id, 'x', 300, 300, 'SAR', 5, 1 FROM souqak.products WHERE id = $1`, [slug, String(two)]);
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await h.line(two).getByText(h.w("لهذا المنتج خيارات الآن.", "This product now comes in options.")).waitFor();
+    assert.equal(await h.line(two).getByRole("checkbox").isChecked(), false);
+    await shot(page, `options-${file}`);
+    await healthy(page, errors, width);
+
+    await h.clear();
+    await h.dialog.waitFor();
+    await shot(page, `clear-all-${file}`, false);
+    await healthy(page, errors, width);
+    await page.keyboard.press("Escape");
+    const { page: search } = await open(context, "/search");
+    await shot(search, `W031-basket-${file}`, false);
+    const slow = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, javaScriptEnabled: false });
+    await slow.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
+    const first = await slow.newPage();
+    await first.goto(origin + "/basket");
+    await shot(first, `loading-${file}`);
+    await slow.close();
+    // The basket of the account cannot be read.
+    await as(null, "ALTER FUNCTION souqak.shopper_basket_availability() RENAME TO away");
+    try {
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByRole("alert").getByRole("button", { name: h.w("حاول مرة أخرى", "Try again") }).waitFor();
+      await shot(page, `failed-${file}`);
+    } finally { await as(null, "ALTER FUNCTION souqak.away() RENAME TO shopper_basket_availability"); }
+    await context.close();
   });
 
   await step("a guest removes and empties", async () => {

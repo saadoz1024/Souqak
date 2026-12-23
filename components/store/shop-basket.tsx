@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Locale, Product } from "../../lib/catalog";
-import { changeStored, deviceLines, pieces, readStored, storedLines, type Change, type Refused } from "../../lib/shop-basket";
+import type { Locale } from "../../lib/catalog";
+import { changeStored, deviceLines, pieces, readStored, storedLines, type Change, type Refused, type ShopProduct } from "../../lib/shop-basket";
 import type { Basket } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { useBasket } from "../basket";
@@ -13,7 +13,7 @@ type Job = { change: Change; done: (refused: Refused | null) => void };
 export function useShopBasket({ lang, products, pictures = {}, visitor, first }: {
   lang: Locale;
   /** The whole public list. The basket of the device forgets a product that is not in it. */
-  products: Product[];
+  products: ShopProduct[];
   pictures?: Record<string, string | null>;
   visitor: Visitor;
   /** The account's basket as the server read it for this page, or null. */

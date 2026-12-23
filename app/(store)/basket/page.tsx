@@ -5,6 +5,9 @@ import { publicSnapshot } from "../../../lib/dashboard-server";
 import { visibleLabels } from "../../../lib/labels";
 import { shownPicture } from "../../../lib/product-picture";
 import { listAddresses } from "../../../lib/server/addresses";
+import { publicProducts } from "../../../lib/server/catalog-search";
+import { app } from "../../../lib/server/request";
+import type { ShopProduct } from "../../../lib/shop-basket";
 import { shopVisitor } from "../../../lib/visitor";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +18,22 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await locale() === "en" ? "Souqak | Basket" : "سوقك | السلة" };
 }
 
+/** For a guest also the name of the store and whether a product is sold out. The basket of an account has its own answer. */
+async function forGuest(products: ShopProduct[]): Promise<ShopProduct[]> {
+  const running = await app();
+  if (!running) return products;
+  const told = new Map((await publicProducts(running.guest, products.map(({ slug }) => slug))).map(product => [product.slug, product]));
+  return products.flatMap(({ slug }) => told.get(slug) ?? []);
+}
+
 /** W036, and W037 when it is empty. */
 export default async function BasketPage() {
   const [lang, sent] = [await locale(), await headers()];
-  const [products, { visitor, person, basket }] = await Promise.all([
+  const [list, { visitor, person, basket }] = await Promise.all([
     publicSnapshot(sent).then(snapshot => snapshot.query(new URLSearchParams()).items).catch(() => null),
     shopVisitor(sent),
   ]);
+  const products = person ? list : list && await forGuest(list).catch(() => null);
   // Without the public list a guest's basket cannot be named, and must not look empty.
   if (!products) {
     return (

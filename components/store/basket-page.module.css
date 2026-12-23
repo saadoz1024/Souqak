@@ -42,7 +42,7 @@
 .prices s { color: #c93527; font-size: 18px; font-weight: 500; line-height: 24px; }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .step { position: relative; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid transparent; border-radius: 50%; background: #f1f3f7; color: #0c0a20; }
-.step:disabled { color: #868c9b; }
+.step:disabled, .step[aria-disabled] { color: #868c9b; cursor: not-allowed; }
 .qty { display: grid; place-items: center; min-inline-size: 32px; block-size: 32px; font-weight: 500; }
 .out { min-block-size: 44px; padding-inline: 16px; border: 1px solid var(--line-strong); border-radius: 12px; font-weight: 500; }
 

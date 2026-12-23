@@ -68,6 +68,17 @@ test("a basket is saved for its own person only, and refusals change nothing", a
     assert.equal(response.status, 200);
     assert.deepEqual([payable(line), result.lines[0].availability === "sufficient", result.review !== null], [sold, sold, sold], `stock ${stock}`);
   }
+  // The store gives the product options after it lies in the basket: neither the page nor the order takes it like that.
+  await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) SELECT id, merchant_id, 5, 1 FROM souqak.products WHERE slug = $1", [a]);
+  await as(null, `INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key, price_halalas, original_halalas, currency, on_hand, position)
+    SELECT 'v-00000000-0000-4000-8000-000000000001', id, merchant_id, 'x', 300, 300, 'SAR', 5, 1 FROM souqak.products WHERE slug = $1`, [a]);
+  {
+    const [line] = storedLines(await saved(), "en");
+    const response = await checkout(new Request(origin + "/api/shopper/checkout", { method: "POST",
+      headers: { host, origin, cookie: shopper, "content-type": "application/json" }, body: JSON.stringify({ delivery: "standard" }) }));
+    const { result } = await response.json();
+    assert.deepEqual([line.short, payable(line), result.review], ["options", false, null]);
+  }
   ({ value } = await change((await saved()).revision, { type: "clear" }));
   const strange = await mine("/api/shopper/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision: value.revision, change: { type: "clear", all: true } }) });
   assert.equal(strange.status, 400);

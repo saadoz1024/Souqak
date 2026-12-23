@@ -1,6 +1,7 @@
 // The basket of the account, as the browser sees it: the calls, the sums and what the person reads.
 import type { Locale, Product } from "./catalog.ts";
 import { stores } from "./labels.ts";
+import type { PublicProduct } from "./server/catalog-search.ts";
 import type { Basket, Listing } from "./server/shopper-basket.ts";
 
 export type Change =
@@ -59,44 +60,52 @@ export function refusedWords(refused: Refused, lang: Locale): string {
 export type Line = {
   slug: string; name: { ar: string; en: string } | null; store: string | null; image: string | null;
   quantity: number; priceMinor: number | null; originalMinor: number | null;
-  /** Why it cannot be ordered in this quantity: fewer in stock, none, or nobody entered the stock. */
-  short: "some" | "all" | "unknown" | null;
+  /** Why it cannot be ordered like this: fewer in stock, none, it has options now, or anything else, such as no stock entered. */
+  short: "some" | "all" | "options" | "unknown" | null;
 };
 
-const shortages = { insufficient: "some", "out-of-stock": "all", unknown: "unknown" } as const;
+// Only "sufficient" can be ordered. An answer that is not known here cannot.
+const shortages: Record<string, Line["short"]> = { sufficient: null, insufficient: "some", "out-of-stock": "all", choose: "options" };
 
-/** The product carries its store's label. The one place that turns it into a name, for guests and accounts. */
-const storeName = (label: string, lang: Locale) => stores.find(({ slug }) => slug === label)?.[lang] ?? label;
+/** The database answers the store's short label while nobody has entered its name. The one place that turns it into a name. */
+const storeName = (name: string, lang: Locale) => stores.find(({ slug }) => slug === name)?.[lang] ?? name;
 
 export function storedLines(basket: Basket, lang: Locale): Line[] {
-  return basket.items.flatMap(item => item.quantity === null ? [] : [{
+  return basket.items.flatMap(item => {
+    const store = lang === "ar" ? item.storeAr : item.storeEn;
+    return item.quantity === null ? [] : [{
     slug: item.slug, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
-    store: item.storeName && storeName(item.storeName, lang), image: item.image, quantity: item.quantity,
+    store: store && storeName(store, lang), image: item.image, quantity: item.quantity,
     priceMinor: item.priceMinor, originalMinor: item.originalPriceMinor,
-    short: shortages[item.availability as keyof typeof shortages] ?? null,
-  }]);
+    short: item.priceMinor === null ? null : shortages[item.availability ?? ""] === undefined ? "unknown" : shortages[item.availability!]!,
+    }];
+  });
 }
 
-/** A guest's basket knows only the products of the public list, and nothing about stock. */
-export function deviceLines(items: Record<string, number>, products: Product[], pictures: Record<string, string | null>, lang: Locale): Line[] {
+/** The public list. The basket page adds what only a guest's basket needs to know. */
+export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "storeEn" | "soldOut">>;
+
+/** A guest's basket knows only the public list: whether a product is sold out, but not whether there are enough of it. */
+export function deviceLines(items: Record<string, number>, products: ShopProduct[], pictures: Record<string, string | null>, lang: Locale): Line[] {
   return products.flatMap(product => items[product.slug] ? [{
-    slug: product.slug, name: product.name, store: storeName(product.store, lang), image: pictures[product.slug] ?? null,
+    slug: product.slug, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
     quantity: items[product.slug]!, priceMinor: product.priceHalalas,
-    originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: null,
+    originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: product.soldOut ? "all" : null,
   }] : []);
 }
 
 /** Only this can be chosen and counts in the sums. The order has the same rule: review_checkout wants "sufficient" for every line. */
 export const payable = ({ priceMinor, short }: Line) => priceMinor !== null && !short;
 
-/** How many pieces lie in the basket, also those that cannot be ordered now. */
-export const pieces = (lines: Line[]) => lines.reduce((sum, { priceMinor, quantity }) => priceMinor === null ? sum : sum + quantity, 0);
+/** How many pieces lie in the basket, also those that cannot be ordered or are no longer for sale. */
+export const pieces = (lines: Line[]) => lines.reduce((sum, { quantity }) => sum + quantity, 0);
 
 export function shortWords(short: NonNullable<Line["short"]>, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   switch (short) {
     case "all": return t("نفد من المخزون الآن، ولا يدخل في الإجمالي.", "Out of stock now. Not in the total.");
     case "some": return t("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total.");
+    case "options": return t("لهذا المنتج خيارات الآن. أزله ثم اختره من جديد. لا يدخل في الإجمالي.", "This product now comes in options. Remove it and choose again. Not in the total.");
     case "unknown": return t("لا يمكن طلبه الآن، ولا يدخل في الإجمالي.", "It cannot be ordered just now. Not in the total.");
   }
 }
