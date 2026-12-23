@@ -150,6 +150,8 @@ for (const lang of ["ar", "en"]) {
       const clear = page.getByTestId("clear-device");
       await clear.press("Enter");
       await expect(page.getByTestId("cancel-clear")).toBeFocused();
+      // A quick second press does not count.
+      await page.waitForTimeout(900);
       await page.getByTestId("cancel-clear").press("Enter");
       await expect(clear).toBeFocused();
       await expect(page.getByTestId("cart")).toHaveAttribute("data-count", "1");
