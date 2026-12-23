@@ -16,6 +16,7 @@ export const privateActions: ReadonlySet<string> = new Set([
   "vendor.taxonomy.publish",
   "vendor.taxonomy.delete",
   "vendor.stock.write",
+  "supplier.stock.write",
   "supplier.catalog.read",
   "supplier.catalog.write",
   "supplier.catalog.publish",

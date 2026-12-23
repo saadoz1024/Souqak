@@ -19,7 +19,8 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.taxonomy.write', 'business'),
     ('vendor.taxonomy.publish', 'business'),
     ('vendor.taxonomy.delete', 'business'),
-    ('vendor.stock.write', 'business');
+    ('vendor.stock.write', 'business'),
+    ('supplier.stock.write', 'business');
 
 -- Names are compared with souqak.plain_text of the products migration.
 
@@ -248,6 +249,12 @@ $$;
 -- ---------------------------------------------------------------- Shared parts, for no app role
 
 -- Writes lock the membership, so that a withdrawn permission and the write have a definite order.
+-- The stock right of this kind of store: vendor.stock.write or supplier.stock.write.
+CREATE FUNCTION souqak.stock_right(store_id text) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT kind || '.stock.write' FROM souqak.stores WHERE id = store_id
+$$;
+
 CREATE FUNCTION souqak.may_change_options(permission text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -1038,7 +1045,7 @@ BEGIN
     IF jsonb_typeof(lines) IS DISTINCT FROM 'array' THEN PERFORM souqak.refuse_field('combinations', 'required'); END IF;
     chosen := ARRAY(SELECT jsonb_array_elements_text(fields->'options'));
     IF EXISTS (SELECT FROM jsonb_array_elements(lines) x WHERE x->>'onHand' IS NOT NULL)
-       AND NOT souqak.allowed(store, 'vendor.stock.write') THEN
+       AND NOT souqak.allowed(store, souqak.stock_right(store)) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     -- The order in which buyers take them too.
@@ -1230,7 +1237,7 @@ DECLARE
     n integer;
     answer text;
 BEGIN
-    IF NOT souqak.may_change_options('vendor.stock.write') THEN
+    IF NOT souqak.may_change_options(souqak.stock_right(current_setting('souqak.merchant_id', true))) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     SELECT * INTO product FROM souqak.products p WHERE p.id = target_id AND p.merchant_id = store FOR SHARE;
@@ -1406,6 +1413,159 @@ $$;
 
 -- ---------------------------------------------------------------- Who may call what
 
+-- ---------------------------------------------------------------- The public search page (W031)
+
+-- One page of the public search and the number behind every choice, from one moment. The answer has
+-- the shape of searchResults in the app. Each filter's numbers follow all the other filters, not its own.
+-- The server has already read the address: wanted = {q, category, store, brands[], stars[], rating,
+-- discount, min, max, sort, page, specs[[attribute, value]], never}.
+CREATE FUNCTION souqak.search_catalog(wanted jsonb) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    WITH asked AS MATERIALIZED (
+        SELECT
+            ARRAY(SELECT w FROM unnest(string_to_array(souqak.plain_text(wanted->>'q'), ' ')) w WHERE w <> '') AS words,
+            wanted->>'category' AS category, wanted->>'store' AS store,
+            ARRAY(SELECT jsonb_array_elements_text(wanted->'brands')) AS brands,
+            ARRAY(SELECT jsonb_array_elements_text(wanted->'stars')::integer) AS stars,
+            coalesce((wanted->>'rating')::numeric, 0) AS rating,
+            coalesce(wanted->>'discount', '') AS discount,
+            (wanted->>'min')::bigint AS low, (wanted->>'max')::bigint AS high,
+            coalesce(wanted->>'sort', '') AS sort, coalesce((wanted->>'page')::bigint, 1) AS page,
+            coalesce((wanted->>'never')::boolean, false) AS never
+    ), picked AS MATERIALIZED (
+        SELECT DISTINCT x->>0 AS attribute, x->>1 AS value FROM jsonb_array_elements(wanted->'specs') x
+    ), listed AS MATERIALIZED (
+        SELECT p.id, p.merchant_id, p.slug, p.name_ar, p.name_en, p.description_ar, p.description_en, p.category,
+            p.brand, p.price_halalas AS price, p.original_halalas AS original, p.rating, p.store_label
+        FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+        WHERE p.published AND btrim(p.name_ar) <> '' AND btrim(p.name_en) <> '' AND btrim(p.description_ar) <> ''
+            AND btrim(p.description_en) <> '' AND btrim(p.brand) <> '' AND btrim(p.store_label) <> ''
+    ), found AS MATERIALIZED (
+        -- The words, the category and the store: what no filter's numbers leave out.
+        SELECT l.* FROM listed l CROSS JOIN asked a
+        WHERE (a.category IS NULL OR l.category = a.category) AND (a.store IS NULL OR l.store_label = a.store)
+            AND CASE WHEN cardinality(a.words) = 0 THEN true ELSE (
+                SELECT bool_and(strpos(t.plain, w) > 0)
+                FROM (SELECT souqak.plain_text(concat_ws(' ', l.name_ar, l.name_en, l.description_ar,
+                        l.description_en, l.brand)) AS plain OFFSET 0) t, unnest(a.words) w) END
+    ), choice AS MATERIALIZED (
+        -- What can be bought: each combination on offer, or the product itself.
+        SELECT c.product_id, c.id FROM listed l JOIN souqak.product_combinations c
+            ON c.product_id = l.id AND c.retired_at IS NULL
+        UNION ALL
+        SELECT l.id, '' FROM listed l WHERE NOT EXISTS (
+            SELECT FROM souqak.product_combinations c WHERE c.product_id = l.id AND c.retired_at IS NULL)
+    ), had AS MATERIALIZED (
+        -- The published attribute values of each choice: its own, and those of the specifications.
+        SELECT DISTINCT h.product_id, h.id, t.slug AS attribute, v.slug AS value, t.name_ar, t.name_en,
+            v.name_ar AS value_ar, v.name_en AS value_en, v.position
+        FROM (
+            SELECT c.product_id, c.id, l.value_id FROM choice c
+            JOIN souqak.combination_values l ON l.combination_id = c.id
+            UNION ALL
+            SELECT c.product_id, c.id, f.value_id FROM choice c
+            JOIN souqak.product_specifications f ON f.product_id = c.product_id WHERE f.value_id IS NOT NULL
+        ) h
+        JOIN souqak.attribute_values v ON v.id = h.value_id
+        JOIN souqak.catalog_terms t ON t.id = v.attribute_id AND t.published AND t.kind = 'attribute'
+    ), met AS MATERIALIZED (
+        -- For each choice the chosen attributes it has one of the chosen values of.
+        SELECT c.product_id, c.id, array_agg(DISTINCT h.attribute) FILTER (WHERE p.value IS NOT NULL) AS attributes
+        FROM choice c
+        LEFT JOIN had h ON h.product_id = c.product_id AND h.id = c.id
+        LEFT JOIN picked p ON p.attribute = h.attribute AND p.value = h.value
+        WHERE EXISTS (SELECT FROM picked)
+        GROUP BY c.product_id, c.id
+    ), spec_ok AS MATERIALIZED (
+        SELECT DISTINCT m.product_id FROM met m
+        WHERE coalesce(cardinality(m.attributes), 0) = (SELECT count(DISTINCT attribute) FROM picked)
+    ), mark AS MATERIALIZED (
+        SELECT f.*, floor(f.rating)::integer AS star,
+            (a.low IS NULL OR f.price >= a.low) AND (a.high IS NULL OR f.price <= a.high) AS in_price,
+            cardinality(a.brands) = 0 OR f.brand = ANY(a.brands) AS in_brand,
+            cardinality(a.stars) = 0 OR floor(f.rating)::integer = ANY(a.stars) AS in_stars,
+            CASE WHEN a.discount = '' THEN true
+                 WHEN f.original <= f.price THEN false
+                 WHEN a.discount = 'any' THEN true
+                 ELSE (f.original - f.price)::numeric * 100 <= f.original::numeric * a.discount::integer END AS in_discount,
+            NOT EXISTS (SELECT FROM picked) OR f.id IN (SELECT product_id FROM spec_ok) AS in_specs,
+            NOT a.never AND f.rating >= a.rating AS possible
+        FROM found f CROSS JOIN asked a
+    ), hit AS MATERIALIZED (
+        SELECT * FROM mark WHERE possible AND in_price AND in_brand AND in_stars AND in_discount AND in_specs
+    ), shape AS MATERIALIZED (
+        SELECT count(*) AS total, greatest(1, (count(*) + 17) / 18) AS pages FROM hit
+    ), shown AS (
+        SELECT h.* , row_number() OVER (ORDER BY CASE WHEN a.sort = 'price-asc' THEN h.price END,
+                CASE WHEN a.sort = 'price-desc' THEN h.price END DESC,
+                CASE WHEN a.sort = 'rating' THEN h.rating END DESC, h.slug COLLATE "C") AS place
+        FROM hit h CROSS JOIN asked a
+        ORDER BY place
+        LIMIT 18 OFFSET (SELECT (least(a.page, s.pages) - 1) * 18 FROM asked a, shape s)
+    ), priced AS MATERIALIZED (
+        SELECT price FROM mark WHERE possible AND in_brand AND in_stars AND in_discount AND in_specs
+    ), scale AS (
+        -- Twelve steps in whole halalas, as priceDistribution in the app draws them.
+        SELECT min(price) AS low, max(price) AS high, (max(price) - min(price) + 12) / 12 AS width FROM priced
+    ), step AS (
+        SELECT s.low + i * s.width AS start, count(p.price) AS number
+        FROM scale s CROSS JOIN generate_series(0, 11) i
+        LEFT JOIN priced p ON (p.price - s.low) / s.width = i
+        WHERE s.low + i * s.width <= s.high
+        GROUP BY 1
+    ), brand_count AS (
+        SELECT n.brand AS name, count(m.id) AS number
+        FROM (SELECT DISTINCT brand FROM mark WHERE possible AND in_price AND in_stars AND in_discount AND in_specs
+              UNION SELECT DISTINCT l.brand FROM listed l, asked a WHERE l.brand = ANY(a.brands)) n
+        LEFT JOIN mark m ON m.brand = n.brand AND m.possible AND m.in_price AND m.in_stars AND m.in_discount AND m.in_specs
+        GROUP BY n.brand
+    ), spec_count AS (
+        -- A value counts the products that have a choice with it which also meets every other chosen attribute.
+        SELECT h.attribute, h.value, count(DISTINCT f.id) AS number
+        FROM mark f JOIN had h ON h.product_id = f.id
+        LEFT JOIN met m ON m.product_id = h.product_id AND m.id = h.id
+        WHERE f.possible AND f.in_price AND f.in_brand AND f.in_stars AND f.in_discount
+            AND NOT EXISTS (SELECT FROM picked p WHERE p.attribute <> h.attribute
+                AND NOT coalesce(p.attribute = ANY(m.attributes), false))
+        GROUP BY h.attribute, h.value
+    ), spec_value AS (
+        SELECT n.attribute, n.value, n.name_ar, n.name_en, n.value_ar, n.value_en, n.position,
+            coalesce(c.number, 0) AS number
+        FROM (SELECT attribute, value, min(name_ar) AS name_ar, min(name_en) AS name_en, min(value_ar) AS value_ar,
+                min(value_en) AS value_en, min(position) AS position FROM had GROUP BY attribute, value) n
+        LEFT JOIN spec_count c USING (attribute, value)
+        WHERE c.number > 0 OR (n.attribute, n.value) IN (SELECT attribute, value FROM picked)
+    )
+    SELECT jsonb_build_object(
+        'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('slug', s.slug,
+                'name', jsonb_build_object('ar', s.name_ar, 'en', s.name_en),
+                'description', jsonb_build_object('ar', s.description_ar, 'en', s.description_en),
+                'category', s.category, 'brand', s.brand, 'priceHalalas', s.price, 'originalHalalas', s.original,
+                'image', '/design/' || s.slug || '.webp', 'rating', s.rating, 'store', s.store_label)
+                ORDER BY s.place), '[]') FROM shown s),
+        'total', (SELECT total FROM shape), 'pages', (SELECT pages FROM shape),
+        'page', (SELECT least(a.page, s.pages) FROM asked a, shape s),
+        'nothing', NOT EXISTS (SELECT FROM found),
+        'priceSteps', (SELECT coalesce(jsonb_agg(jsonb_build_object('from', start, 'count', number) ORDER BY start), '[]')
+            FROM step),
+        'priceCounts', (SELECT jsonb_build_array(count(*) FILTER (WHERE price <= 49999),
+            count(*) FILTER (WHERE price BETWEEN 50000 AND 250000), count(*) FILTER (WHERE price >= 250001)) FROM priced),
+        'brands', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', name, 'count', number)), '[]') FROM brand_count),
+        'stars', (SELECT jsonb_agg(jsonb_build_object('level', level, 'count', (SELECT count(*) FROM mark m
+                WHERE m.possible AND m.in_price AND m.in_brand AND m.in_discount AND m.in_specs AND m.star = level))
+                ORDER BY level DESC) FROM generate_series(1, 5) level),
+        'discounts', (SELECT jsonb_agg(jsonb_build_object('limit', most::text, 'count', (SELECT count(*) FROM mark m
+                WHERE m.possible AND m.in_price AND m.in_brand AND m.in_stars AND m.in_specs AND m.original > m.price
+                    AND (m.original - m.price)::numeric * 100 <= m.original::numeric * most)) ORDER BY most)
+            FROM unnest(ARRAY[15, 25, 50, 65, 75]) most),
+        'specs', (SELECT coalesce(jsonb_agg(g.one ORDER BY g.attribute), '[]') FROM (
+            SELECT attribute, jsonb_build_object('attribute', attribute, 'ar', min(name_ar), 'en', min(name_en),
+                'values', jsonb_agg(jsonb_build_object('value', value, 'ar', value_ar, 'en', value_en, 'count', number)
+                    ORDER BY position, value)) AS one
+            FROM spec_value GROUP BY attribute) g),
+        'categories', (SELECT coalesce(jsonb_agg(DISTINCT category), '[]') FROM listed))
+$$;
+
 DO $$
 DECLARE
     made regprocedure;
@@ -1414,13 +1574,13 @@ BEGIN
     FOR made IN
         SELECT p.oid::regprocedure FROM pg_catalog.pg_proc p
         WHERE p.pronamespace = 'souqak'::regnamespace AND p.proname = ANY(ARRAY[
-            'may_change_options', 'lock_terms', 'refuse_change', 'refuse_field', 'repeated_line',
+            'stock_right', 'may_change_options', 'lock_terms', 'refuse_change', 'refuse_field', 'repeated_line',
             'slug_of', 'view_changes', 'add_catalog_line', 'catalog_lines', 'category_path', 'category_branch',
             'term_view', 'term_uses', 'value_uses', 'delete_values', 'save_values', 'check_parent', 'change_term',
             'read_term', 'list_terms', 'has_options', 'combination_label', 'sale_line', 'move_option_stock',
             'require_option_on_hold', 'keep_stock_setting', 'keep_catalog_facts', 'product_options_view',
             'open_product_details', 'shopper_part', 'close_product_details', 'count_option_stock', 'specification_lines', 'warning_lines',
-            'save_product_details', 'public_product', 'public_filter_facts', 'public_categories', 'save_product_options',
+            'save_product_details', 'search_catalog', 'public_product', 'public_filter_facts', 'public_categories', 'save_product_options',
             'set_option_stock', 'read_product_options'])
     LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', made);
@@ -1430,7 +1590,7 @@ $$;
 GRANT EXECUTE ON FUNCTION souqak.change_term(text,bigint,text,jsonb), souqak.read_term(text), souqak.list_terms(jsonb),
     souqak.save_product_options(text,bigint,jsonb), souqak.set_option_stock(text,jsonb),
     souqak.read_product_options(text), souqak.save_product_details(text,bigint,jsonb) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.public_product(text), souqak.public_filter_facts(),
+GRANT EXECUTE ON FUNCTION souqak.search_catalog(jsonb), souqak.public_product(text), souqak.public_filter_facts(),
     souqak.public_categories(text) TO sq_guest, sq_shopper;
 
 ---------------------------------------------------------------------------------------------------

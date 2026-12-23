@@ -12,7 +12,7 @@ import { errors, form, people, shops, value } from "./fixtures/product-options.m
 const open = ["save_product_details(text,bigint,jsonb)", "change_term(text,bigint,text,jsonb)", "read_term(text)", "list_terms(jsonb)",
   "save_product_options(text,bigint,jsonb)", "set_option_stock(text,jsonb)", "read_product_options(text)"];
 // What a visitor without an account may call, too.
-const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)"];
+const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)", "search_catalog(jsonb)"];
 
 test("product options, combinations and stock", async t => {
   const shop = await shops(t);
@@ -334,6 +334,14 @@ test("product options, combinations and stock", async t => {
       description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
       VALUES ('p-trade','shop-s','p-trade',true,'x','x','x','x','fashion','Plain',1,1,0,'Shop',0)`);
     assert.equal((await saleLine("p-trade")).state, "gone");
+    // A supplier counts with a right of its own; the vendor's name opens nothing there.
+    for (const [who, permissions] of [["trader", ["supplier.stock.write"]], ["wrong", ["vendor.stock.write"]]]) {
+      await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [who]);
+      await db.query("INSERT INTO souqak.memberships VALUES ($1,'shop-s',true,$2)", [who, permissions]);
+    }
+    const count = who => ask(who, "set_option_stock($1,$2::jsonb)", ["p-trade", "[]"], "shop-s");
+    assert.notEqual((await count("trader")).outcome, "denied");
+    assert.equal((await count("wrong")).outcome, "denied");
     const id = await product();
     await saved(id, "0", sizes(line([s], 5000, { onHand: 3 }), line([m], 5000, { onHand: 4 })));
     assert.equal(Number((await row("SELECT on_hand FROM souqak.product_stock WHERE product_id=$1", [id])).on_hand), 7);
