@@ -65,6 +65,27 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, eleventh session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
+
+**Order of the Head:** 1 public profile, 2 enquiries closed, 3 staff, 4 (helper) database 2, 5 registering, then waybill, services, affiliates, booking, then speed. One report when 1 to 3 are done. New migrations only, nothing into main by us, at most two sonnet helpers. A supplier or factory that changes its public name after the approval: no decision, the Head asks Saad; change nothing, each change stays in the history with who and when.
+
+**Done**
+- **1 and 2: `backend/base` = fd3214f4, pushed.** Public profile (051481af, 53aa9401) and no enquiry of an investor while messages are off (0f2d2dfd). Code Review PASS, full check 1,436 passed, 0 failed, 1 skipped. Told: Supplier, Frontend, Quality.
+- **Cuts for main, on GitHub, Code Review PASS, told to GitHub & Deployment:** `save/exact3-23-investors` d56859b6 (closed enquiries), `save/exact3-9-...` 79eba5ce, `-10-...` 8d122fff, `-11-...` fea42e3e (one coupon case waits for part 12, agreed by the Head). exact2-12 is unchanged. Part 8 is in main (a5894517): **not joined into `backend/base` yet.**
+
+**In hand**
+| Piece | State |
+|---|---|
+| Staff and users | 55d61a53, branch `backend/staff`, worktree `backend-site-pages`, on fd3214f4, local. Migration `2027-01-02-team-people.sql`. vendor-team 18, native 7, 13 breaks caught. Running: full check `logs-staff-1`, all native suites `logs-native-staff-all` in the tools folder. Code Review and Design Review have it. After PASS and green: join, push, tell Design Review (mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913) and Frontend the commit, then the one report to the Head |
+| Database 2, backup and restore | A sonnet helper in `backend-database`, started by this session. Read its commits and `handoffs/backend-database-drills.md` there |
+| Review of the finished drill of database 1 | abe6d0a2, still to do by me. Look at the removed `GRANT SELECT ON souqak.stores TO sq_guest` in the drill rows |
+
+**Learned:** whoever changes `souqak.memberships` of a store takes those rows FOR UPDATE first and the store lock after it. `may_change_store` holds the own membership while it waits for the store, the other order is a deadlock (`team_private.lock_team`).
+
+**For Saad, through the Head:** the rights of the six roles (starting values, no role takes money out); whether an invited person can also decline.
+
+**Older, tenth session:**
+
 **Newest, 23 December, tenth session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
 
 **Order of the Head:** public profile, staff and users, registering, then waybill, services, affiliates, booking. New migrations only, nothing into main by us, at most two sonnet helpers.
