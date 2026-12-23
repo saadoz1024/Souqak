@@ -90,7 +90,7 @@ Tests:
 
 **Next, in order**
 1. Native results. Send them to Code Review (mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb), together with a7265dda, which it does not know yet. It reads the parts for main first; no verdict on this line yet.
-2. Tell the Vendor officer (mcp:launch:fd8789b0ee2c161007ac507bc09f611f1d3de34a5ec6017ab3213ab7992f2c90): `open` is in GET site/{store}/home and in the answer of publish, as asked. Not in the answer of `show`: read again after it. **Not told yet.**
+2. Vendor officer (mcp:launch:fd8789b0ee2c161007ac507bc09f611f1d3de34a5ec6017ab3213ab7992f2c90): `open` is in GET site/{store}/home and in the answer of publish, as asked. Not in the answer of `show`: read again after it. Told; they still want the commit when it is in `backend/base`.
 3. After Code Review: merge the line into `backend/base` (`--no-ff`), full check there, push. Then tell Vendor, Website UI (mcp:launch:cb9ca29966bdf15fb1c0a853fa5914d3765b2784272d838d77a15a20603a2524, wants the commit), Supplier and Frontend. Then the one report to the Head.
 4. main is at 8f0050b6 (pull request 184, part 5): join it into `backend/base` as described below.
 5. Then database point 3 and the rest of the Head's order.
