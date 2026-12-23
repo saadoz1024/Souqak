@@ -1,15 +1,13 @@
 "use client";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Download, Eye, ImageOff, PackageCheck, Search, Timer, Truck, X } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { ChevronDown, CircleCheck, Download, Eye, ImageOff, PackageCheck, Search, Timer, Truck, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
-import { pageNumbers } from "../../lib/search-results";
-import { countPieces, day, exportOrders, fileStage, listAddress, money, moveOrder, pageSizes, pieces, readAddress, readOrder, refusalWords, stages, stageWords, stepsOf,
+import { countPieces, day, exportOrders, fileStage, listAddress, money, moveOrder, pieces, readAddress, readOrder, refusalWords, stages, stageWords, stepsOf,
   type Attempt, type OrderAddress, type OrderPage, type Refusal, type Rights, type Stage, type Step, type WholesaleOrder } from "../../lib/supplier-orders";
-import { changed, moved, openQuestion } from "./question";
+import { changed, openQuestion } from "./question";
 import { SupplierNotice } from "./supplier-frame";
+import { Pager, useList } from "./supplier-list";
 import shared from "./products.module.css";
 import css from "./supplier-orders.module.css";
 
@@ -18,8 +16,6 @@ const tones: Record<Stage, string> = {
 };
 const figureIcons = [["being_prepared", Timer], ["ready_to_ship", PackageCheck], ["shipped", Truck], ["completed", CircleCheck]] as const;
 const newer = (a: WholesaleOrder, b: WholesaleOrder | null | undefined) => b && BigInt(b.revision) > BigInt(a.revision) ? b : a;
-/** Next opens the browser's own error page when a list cannot be fetched, so the way there is tried first. */
-const reachable = () => fetch("/design/logo.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) }).then(({ ok }) => ok, () => false);
 
 /** The supplier's orders, S010, and the details of one of them beside the list, S011. */
 export function SupplierOrders({ lang, owner, store, storeName, address, list, figures, order, notes, rights }: {
@@ -37,10 +33,6 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
   notes: string | null;
   rights: Rights;
 }) {
-  const router = useRouter();
-  const [waiting, start] = useTransition();
-  const [chosen, choose] = useOptimistic(address);
-  const [words, setWords] = useState(address.search);
   const [message, setMessage] = useState<string[]>([]);
   const [exporting, setExporting] = useState(false);
   const [other, setOther] = useState(false);
@@ -48,73 +40,32 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
   const [fresh, setFresh] = useState<Readonly<Record<string, WholesaleOrder>>>({});
   // Closed at once, before the address follows.
   const [shut, setShut] = useState("");
-  const sent = useRef(address.search), timer = useRef<ReturnType<typeof setTimeout>>(undefined), turn = useRef(0);
   const taking = useRef(false), pushed = useRef(false), dirty = useRef(false);
-  const top = useRef<HTMLHeadingElement>(null), panel = useRef<HTMLElement>(null), opener = useRef("");
+  const top = useRef<HTMLHeadingElement>(null), opener = useRef("");
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { total, page, size } = list;
   const orders = list.orders.map(one => newer(one, fresh[one.id]));
-  const rows = orders.map(({ id }) => id).join(), drawn = useRef(rows);
-  const pages = Math.max(1, Math.ceil(total / size));
+  const href = (now: OrderAddress, change: Partial<OrderAddress>) => listAddress(store, now, change);
+  const { router, waiting, chosen, words, setWords, panel, go, type, refresh } = useList({ lang, address, list, page, rows: orders.map(({ id }) => id).join(), href, read: readAddress, say: setMessage });
   const wanted = chosen.order === shut ? "" : chosen.order;
   const known = order?.id === wanted ? order : orders.find(({ id }) => id === wanted);
   const shown = wanted && known ? newer(known, fresh[wanted]) : null;
   const lost = !!address.order && address.order === wanted && !shown;
 
+  // Forward right after closing: the address had no time to change here, so the mark would keep the order hidden.
   useEffect(() => {
-    if (address.search === sent.current) return;
-    sent.current = address.search;
-    setWords(address.search);
-  }, [address.search]);
-  useEffect(() => {
-    // Back, Forward or leaving the page wins over a choice that is still on its way.
-    const stop = () => { clearTimeout(timer.current); turn.current++; };
-    const back = () => { stop(); sent.current = readAddress(new URLSearchParams(location.search)).search; setWords(sent.current); };
+    const back = () => { if (readAddress(new URLSearchParams(location.search)).order) setShut(""); };
     addEventListener("popstate", back);
-    return () => { removeEventListener("popstate", back); stop(); };
+    return () => removeEventListener("popstate", back);
   }, []);
-  // The last page may be gone, and the server showed the one before.
-  useEffect(() => {
-    if (!waiting && address.page !== String(page)) router.replace(listAddress(store, address, { page: String(page) }), { scroll: false });
-  }, [list, waiting]);
-  // Another row may lie under the pointer now: the second press of a double click must not open that one.
-  useLayoutEffect(() => {
-    if (drawn.current !== rows) moved(panel.current);
-    drawn.current = rows;
-  }, [rows]);
   useEffect(() => {
     if (address.order) return;
     setShut("");
     pushed.current = false;
     // The list that Back brings may be older than the last step.
-    if (dirty.current) { dirty.current = false; router.refresh(); }
+    if (dirty.current) { dirty.current = false; refresh(); }
   }, [address.order]);
 
-  const noConnection = t("تعذّر الوصول إلى سوقك. تحقق من اتصالك ثم حاول مرة أخرى.", "Souqak cannot be reached. Check your connection, then try again.");
-  function go(change: Partial<OrderAddress>, replace = false, then?: () => void) {
-    clearTimeout(timer.current);
-    const next = { ...chosen, search: words.trim(), page: "1", ...change }, mine = ++turn.current;
-    start(async () => {
-      choose(next);
-      const way = await reachable();
-      if (mine !== turn.current) return;
-      if (!way) return setMessage([noConnection]);
-      setMessage([]);
-      sent.current = next.search;
-      then?.();
-      // After an await React needs to be told again that this belongs to the transition.
-      start(() => router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }), { scroll: false }));
-    });
-  }
-  const toPage = (n: number) => ({
-    href: listAddress(store, address, { page: String(n), order: "" }), scroll: false,
-    onNavigate: (event: { preventDefault: () => void }) => { event.preventDefault(); go({ page: String(n) }); },
-  });
-  function type(value: string) {
-    setWords(value);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => go({ search: value.trim() }, true), 400);
-  }
   function open(id: string) {
     if (wanted) return;
     opener.current = id;
@@ -131,7 +82,7 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
   function took(next: WholesaleOrder) {
     setFresh(now => ({ ...now, [next.id]: newer(next, now[next.id]) }));
     dirty.current = true;
-    start(() => router.refresh());
+    refresh();
   }
 
   async function take() {
@@ -214,21 +165,7 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
         ) : <p className={shared.empty}>{t("لا توجد طلبات بعد. يظهر الطلب هنا عندما يقبل التاجر عرض سعرك.", "No orders yet. An order appears here when a trader accepts your quote.")}</p>}
       </section>
 
-      <div className={shared.pager}>
-        <p role="status">{total ? t(`عرض ${(page - 1) * size + 1} إلى ${(page - 1) * size + orders.length} من ${total} نتيجة`,
-          `Showing ${(page - 1) * size + 1} to ${(page - 1) * size + orders.length} of ${total} results`) : t("0 نتيجة", "0 results")}</p>
-        {pages > 1 && (
-          <nav aria-label={t("الصفحات", "Pages")}>
-            <PageStep to={page - 1} pages={pages} link={toPage}>{lang === "ar" ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}<span>{t("السابق", "Previous")}</span></PageStep>
-            {pageNumbers(page, pages).map((n, i) => !n ? <span key={"dots" + i} aria-hidden="true">....</span>
-              : <Link key={n} className={shared.num} {...toPage(n)} aria-current={n === page ? "page" : undefined} aria-label={t("صفحة ", "Page ") + n}>{n}</Link>)}
-            <PageStep to={page + 1} pages={pages} link={toPage}><span>{t("التالي", "Next")}</span>{lang === "ar" ? <ChevronLeft size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</PageStep>
-          </nav>
-        )}
-        <div className={shared.size}><span id="size-label">{t("عرض", "Show")}</span>
-          <span className={shared.pick}><select aria-labelledby="size-label" value={chosen.size} onChange={event => go({ size: event.target.value })}>
-            {pageSizes.map(n => <option key={n}>{n}</option>)}</select><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></span></div>
-      </div>
+      <Pager lang={lang} page={page} size={size} total={total} shown={orders.length} chosen={chosen.size} to={n => href(address, { page: n, order: "" })} go={go} />
 
       <div className={shared.messageBox} role="status">
         {(message.length > 0 || lost) && (
@@ -243,10 +180,6 @@ export function SupplierOrders({ lang, owner, store, storeName, address, list, f
         here={listAddress(store, address, { page: address.page })} close={close} took={took} other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />
     </div>
   );
-}
-
-function PageStep({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
-  return to < 1 || to > pages ? <a className={shared.step} role="link" aria-disabled="true">{children}</a> : <Link className={shared.step} {...link(to)}>{children}</Link>;
 }
 
 /** S011. A new one for each order, so that nothing of the last one stays. */

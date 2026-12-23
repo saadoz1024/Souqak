@@ -1,7 +1,7 @@
 // S010 and S011 in a real browser, signed in, on real test orders. After `next build`:
 //   SOUQAK_PICTURES=ready node tools/app-local.mjs 3161 tools/checks/supplier-orders.mjs
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only the cases with such a name, so that parts can run
-// side by side on ports of their own.
+// side by side on ports of their own. SOUQAK_TIMES=<n> runs each of them n times.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { get } from "node:http";
@@ -55,7 +55,7 @@ export default async function check({ origin, as }) {
   const cases = {};
   const newest = stage => world.orders.findLast(one => one.stage === stage).id;
 
-  for (const lang of ["ar", "en"]) for (const width of [1440, 1280, 1024, 768, 390, 360]) cases[`look-${lang}-${width}`] = async () => {
+  for (const lang of ["ar", "en"]) for (const width of [1440, 1366, 1280, 1024, 768, 390, 360]) cases[`look-${lang}-${width}`] = async () => {
     const at = await open("supplier", lang, width), { page } = at;
     await at.go(list);
     assert.equal(await page.locator("html").getAttribute("dir"), lang === "ar" ? "rtl" : "ltr");
@@ -182,6 +182,19 @@ export default async function check({ origin, as }) {
     return at;
   };
 
+  // Close and at once Forward, again and again: once in eight times the order stayed hidden.
+  cases["act-forward"] = async () => {
+    const at = await open("supplier"), { page, drawer } = at;
+    await at.go(list);
+    await at.row(newest("new")).click(); await drawer.waitFor(); await rest(page);
+    for (let n = 0; n < 12; n++) {
+      await page.keyboard.press("Escape");
+      await page.waitForURL(url => !url.search.includes("order="));
+      await page.goForward(); await drawer.waitFor({ timeout: 4000 }); await rest(page);
+    }
+    return at;
+  };
+
   cases["trouble-stale"] = async () => {
     const id = await world.order(), at = await open("supplier"), { page, drawer } = at;
     await at.go(list + "&order=" + id); await drawer.waitFor(); await rest(page);
@@ -292,7 +305,7 @@ export default async function check({ origin, as }) {
     return at;
   };
 
-  const chosen = Object.entries(cases).filter(([name]) => wanted.test(name));
+  const chosen = Object.entries(cases).filter(([name]) => wanted.test(name)).flatMap(one => Array(Number(process.env.SOUQAK_TIMES ?? 1)).fill(one));
   try {
     // Two at a time: each case has a browser window and an order of its own.
     const queue = [...chosen];
@@ -305,7 +318,7 @@ export default async function check({ origin, as }) {
           if (at) { assert.deepEqual(at.errors, []); await at.context.close(); }
           count++;
           console.log(`ok   ${name} ${((Date.now() - began) / 1000).toFixed(1)}s`);
-        } catch (error) { failures.push(name); console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 12).join("\n     ")}`); }
+        } catch (error) { failures.push(name); const line = error.stack?.match(/supplier-orders\.mjs:(\d+)/)?.[1]; console.log(`FAIL ${name}, line ${line}\n     ${error.message.split("\n").slice(0, 12).join("\n     ")}`); }
       }
     }));
     // Last and alone, because the whole app loses its database.
