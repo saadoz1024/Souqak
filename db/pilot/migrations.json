@@ -139,5 +139,13 @@
   [
     "2026-12-24-14-people-lists.sql",
     "b7051f676985f496dee34ae7ae97ca593613d5ce4f1fbedb56c95ae3f5d3df8f"
+  ],
+  [
+    "2026-12-24-15-coupons-reviews.sql",
+    "c3d06483be849210159668b3b6d0f066017e1e637dcd6024f31e340e44a76618"
+  ],
+  [
+    "2026-12-24-16-orders.sql",
+    "f2454d71d55062f0fc3f9dcc8d5ae452470206c5e7263db56438ff3c6d33012d"
   ]
 ]
