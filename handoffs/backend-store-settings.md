@@ -1,7 +1,7 @@
 # Backend piece 19b: store settings and stored content
 
-- Status: handed off, stopped on the Head's word (only 12 sessions may work). The first half is built: store page, link, branches, shipping, carriers, tax, investment, workspace look, their addresses and the public store pages. Two fixes in it are NOT tested yet. Home content and help topics are NOT built.
-- Branch: `backend/store-settings`. `origin/backend/base` at `88a5486c` (with the kind `staff`) is merged in. Reports go to the Backend Vice Head.
+- Status: built. Settings, store pages, pictures, home content, help topics and the two checkout functions of piece 5.
+- Branch: `backend/store-settings`, with `backend/base` a4f82862 merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 - Updated: 23 December 2026
 
@@ -13,46 +13,15 @@ Screens V006, V007, V037 to V048, V050 to V052, W001, W033 to W035, W051. The fu
 ## Files that are mine
 | File | Content |
 |---|---|
-| `db/migrations/2026-12-24-store-settings.sql` | One file for the whole piece. The content tables still go into it |
-| `lib/server/settings-shared.ts` | Field rules, the database call, the checks every request passes. Made to be used by `content.ts` too |
-| `lib/server/store-settings.ts` | Settings, public pages, `createStoreSettings`, `createPublicStores`, the simulated carrier check |
-| `app/api/vendor/store/[store]/[[...path]]/route.ts`, `app/api/stores/[[...path]]/route.ts` | Both use `app()` and answer 404 without a database |
-| `tests/fixtures/settings-database.mjs`, `tests/store-settings.mjs`, `tests/store-shipping.mjs`, `tests/store-settings.test.ts` | Embedded database and unit tests |
-| `lib/membership.ts` | Eight new names in `privateActions` |
-
-Still to write: `lib/server/content.ts`, its routes, `tests/content.mjs`, `tests/content.test.ts`.
+| `db/migrations/2026-12-24-store-settings.sql` | One file for the whole piece |
+| `lib/server/settings-shared.ts` | Field rules, the database call. Request checks come from `route.ts` |
+| `lib/server/store-settings.ts`, `lib/server/content.ts` | Store settings and public store pages; home content and help |
+| `app/api/vendor/store/[store]/[[...path]]`, `app/api/stores`, `app/api/staff/content`, `app/api/content` | Routes. All answer 404 without a database |
+| `tests/store-settings.mjs`, `tests/store-shipping.mjs`, `tests/content.mjs`, `tests/store-settings.test.ts`, `tests/fixtures/settings-database.mjs` | Tests |
+| `lib/membership.ts` | Eight names in `privateActions`, `staff.content.write` in `staffActions` |
 
 ## Next step
-Wait until you are called back. Then:
-1. Run `tests/store-settings.mjs` and `tests/store-shipping.mjs` again, through the queue, side by side in one place.
-2. Break one check on purpose, see its test fail, restore it. Plan: in `publish_store_page` ask for `vendor.store.read` instead of `vendor.store.publish`. The refusal test must fail.
-3. `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>` runs all other parts through the queue. Then the build.
-4. Replace `receive`, `readJson`, `reply` and `failure` in `settings-shared.ts` with `lib/server/route.ts` of piece 2, once it is in `backend/base` (now only on `backend/sign-in`). Today my 400, 401, 403, 404, 405 and 415 answers often have an empty body, and the brief wants `{ error: code }`.
-5. Full first report to the Vice Head. Only a short line was sent.
-6. Home content and help topics, see "Still to build". The kind `staff` is there now, so no stand-in is needed.
-7. The file gate, once `backend/files` is in `backend/base`, see "Must be joined".
-8. Last report, under 200 words.
-
-## Checked
-| Check | Result |
-|---|---|
-| All migrations on PGlite, then save, publish, read as a guest, branch, zone, price | Works, by a throw-away script |
-| `tests/store-settings.test.ts` and `tests/membership.test.ts` | 26 of 26 |
-| `tests/store-shipping.mjs` | 11 of 11, counting the parent, but BEFORE the store setting was removed from three read functions. Run it again |
-| `tests/app-database.mjs` | 8 of 8, on the earlier version of the migration |
-| `tests/store-settings.mjs`, first run | 14 of 18. Three cases failed, and the parent with them. Corrected as below, NOT run again |
-| `tests/permissions.mjs`, `tests/product-management.mjs` with base `88a5486c` | 9 of 9 and 11 of 11, before the policy fix |
-| Type check | Clean |
-| Build, other embedded suites, the deliberate break | NOT run |
-
-What the first run of `tests/store-settings.mjs` found:
-- A real fault: an empty policy is stored as a JSON null and counted as present, so the public menu showed a dead link. `public_store` now asks for an object.
-- The arrivals count in the last case failed only because the case above stopped halfway. That is my reading, the next run must show it.
-- Three tables without row rules are older ones of `2026-12-14-shopper-basket.sql`, which withdraws all rights to them. The test now names exactly these three and checks that the app login cannot read them. Any other table still fails it.
-
-Also changed after the brief: `read_store_page`, `read_settings` and `workspace_look` no longer set `souqak.merchant_id`. The connection names the store. `may_change_catalog` of the products piece still sets it, and `may_change_store` calls that function.
-
-The queue has two places for all sessions, so waiting takes minutes while a test file takes seconds. Start it in the background, take one place and run several files side by side in it, and keep writing meanwhile.
+Nothing to build. The Vice Head joins: add the migration to `db/pilot/migrations.json` (SHA-256 with LF line ends `abb014fc8711408ec122d6ed1405303430c28ba1c4a0aa4ae16be8cd5fe56bcb`).
 
 ## How it is built
 - **Page document** in `appearance_private.drafts.layout`. Parts: `theme` (default, blue, green, yellow), `heading`, `sections`, `products` (slugs), `fonts`, `menu`, `header`, `profile`. A save sends only the parts it changes; `profile` merges field by field. Limit 128 KB.
@@ -68,25 +37,35 @@ The queue has two places for all sessions, so waiting takes minutes while a test
 
 Addresses: `/api/vendor/store/{store}` with `action` save, publish or restore; below it `locations`, `zones`, `carriers` (each with `/{id}` and `action`), `shipping`, `tax`, `investment`, `look`. Public: `/api/stores`, `/api/stores/{link}`, `/branches`, `/arrivals?category=&page=`.
 
-## Still to build
-**Home content (W001, WEB-009, WEB-010).** One table `content_items` with a `slot` (hero, categories, pictures, stores, today, feature, tiles, month, exclusive, more, help-email, help-phone), eyebrow, title, text, button, picture file id, target, product list, position, start, end, published, version. The public answer leaves out what is unpublished, outside its time, or has no published product or store behind it. Edited with `staff.content.write`; both languages required. W001 shows hero, category tiles, picture offers, store cards, today's offers with countdown, banners, tiles, best this month, exclusive offer, more products.
+## Pictures and content
+- Gate `souqak.settings_files` for `store-picture`. The record is `logo` or `cover` (from an approval) or the file's own id (added later). Public only while the live page or a published branch names the file, and the store sells to the public. A public picture cannot be replaced or deleted.
+- New purpose `content-picture` (a person's, gate `souqak.content_files`), for Souqak's staff.
+- Home: `souqak.content_items` by slot; help: `help_topics`, `help_articles`, contacts as items of slot `help-email` / `help-phone`. Edited with `staff.content.write`, both languages for every title. Visitors see only published items inside their time that lead to something public.
+- Addresses: `/api/staff/content/{items|topics|articles}` (with `/{id}` and `action` edit, publish, unpublish, delete); public `/api/content/home`, `/help`, `/help/{topic}`, `/search?q=`.
 
-**Help (W051, WEB-081).** Topics (title, text, icon) and articles in both languages, search, "view all", write to us, call us with hours. `souqak.search_text` already ignores Arabic marks and letter forms.
+## Checked
+At 0ce68d68, all on PGlite, through `check.sh`.
 
-**How to add them.** New rows in `setting_rule` with the permission `staff.content.write`. `write_setting` already works without a store (`owner_id` null). Needed: one `save_content` and one step function that ask `souqak.staff_allowed`, the stamp and history triggers, and `who.staff(headers)` with `staffPermits` on the server. `bothLanguages` and `productCards` in `settings-shared.ts` are ready for it.
+| Check | Result |
+|---|---|
+| Type check | Clean |
+| Embedded suites, four shards | 121, 132, 76 and 119 pass, 0 fail |
+| Unit tests, two halves | 305 and 304 pass, 1 skipped |
+| Migrations and runner tests | Fail until the pilot list has this migration. With the line added for the run and removed again: 38 applied, 26 of 26 |
+| Deliberate breaks: publish asking only the read right; save of content without the staff check | The refusal test failed both times |
+| Build, running app, native PostgreSQL, two connections at once | NOT run |
 
 ## Must be joined
 | With | What |
 |---|---|
-| Kind `staff` | In `backend/base` and merged here. Shape: `souqak.staff(user_id, active, permissions)`, `souqak.staff_allowed(name)`, `staffActions`, `staffPermits(granted, name)` |
-| Files, `handoffs/backend-files.md` on `origin/backend/files` | Purpose `store-picture` is closed until I give it a gate `souqak.<name>(owner_id, parent, step)`. Plan: the parent is the file's own id, because the purpose allows one file per parent. `public` when the id is in the live page or on a published branch, `read` with `vendor.store.read`, `add` with `vendor.store.write`, `change` never. Save then calls `souqak.attach_files`. File ids look like `f-<uuid>` |
-| Applications, piece 14 | Call `souqak.begin_store_page(store, page)` in the approval. It reserves the link and answers `taken` |
-| Orders and fulfilment | `souqak.shipping_options(store, country, city, grams, subtotal)`. They also read `confirm_first` and `notify_customer` |
+| Applications, piece 14 | In `service_private.create_business`, after `hand_over_files`, call `souqak.begin_store_page(a.link, page)` with `page` = `{"profile": {"handle": a.link, "name": {...}, "logoFileId": ..., "coverFileId": ...}}` from the application. It answers null or `taken` / `too_many`, writes a draft only and nothing public. Not joined: that file is piece 14's. The application has one language of the name, which `profile.name` accepts (`ar` or `en`, the other empty) |
+| Supplier and factory profiles, piece 14 item 4 | NOT BUILT. `directory.profiles` wants name and city in both languages, a product list, category, rating and minimum order (supplier), capabilities, lead days and minimum units (factory). The store page has none of these |
+| Orders, piece 5 and shipping, piece 11 | `order_store_name` and `delivery_quote` are replaced here (the old one is `delivery_quote_without_settings`). Zones set the standard price and refuse places without one; `days_to` sets the standard day. Free delivery from an amount, the weight limit and carrier prices need the basket, which `delivery_quote` is not given, so checkout does NOT apply them. A later migration of piece 11 that replaces `delivery_quote` overrides this |
 | Messages, people lists | `souqak.store_of_handle(link)` gives the store |
 | Investor | Reads `souqak.store_investment` where `takes_offers` |
 | Catalogue | `store_label` in `public_catalog` is not the published store name yet |
-| Reviews, product options | `rating` is null. Categories carry only id and count, no name or picture |
-| Pilot list | A line in `db/pilot/migrations.json`, by the Vice Head, once the file is complete |
+| Reviews, product options | `rating` is null. Categories carry only id and count |
+| Pilot list | A line in `db/pilot/migrations.json`, by the Vice Head |
 
 ## Settings that need Saad
 Whether a new name or logo needs approval before it is public (start: no). How long a product counts as new (start: 30 days). At most five links per store. The Advanced tab has no approved contents: I offer on/off for follow, chat, branches and share. Cairo, shown on V045, is not installed; the fonts are Alexandria, Readex Pro, Inter and Inter Tight. The screens disagree on the logo size: 3.1 MB (V006, V050) and 2 MB (V048).
@@ -98,7 +77,7 @@ Whether a new name or logo needs approval before it is public (start: no). How l
 - The newsletter box on W001 is not in my functions. I did not check who owns it.
 
 ## Limits
-Work alone: no subagents, no workflows, no new threads, also when the session has them switched on. No pull request, no merge into base or main, no release. The repository is public: scan with `D:/Souqak-Setup/Gitleaks/gitleaks.exe` before each push.
+At most two sonnet helpers, no workflows, no new threads. No pull request, no merge into base or main, no release. The repository is public: scan with `D:/Souqak-Setup/Gitleaks/gitleaks.exe` before each push.
 
 ## Approvals given
 None.
