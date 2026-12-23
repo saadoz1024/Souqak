@@ -312,13 +312,16 @@
       added = need;
       document.body.style.marginBlockEnd = need ? `${need}px` : "";
     }
-    /* On a phone, content scrolls out from under the button, so only a bar, sheet or drawer that stays on screen
-       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner.
+    /* It never rests on a control: it moves up, or else to the other corner. A phone is narrow, so there it takes the
+       corner with the shorter way up and may lie on the edge of a tall area, such as a place to drop files. A phone form can
+       be full of fields: with no free place near, it lies on the end of a wide field, which stays usable, never on a button.
        It moves away from a message that stays on screen at any width, and comes back when the message goes. */
     const wide = innerWidth >= 700;
     const messages = [...document.body.querySelectorAll("[role=status],[role=alert]")].filter((message) =>
       message.textContent.trim() && message.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && stuck(message));
-    const covered = () => {
+    const tall = (element, box) => !wide && box.height > 120 && !stuck(element);
+    const field = (element, box) => element.matches("label") || (box.width > 240 && element.matches("select,textarea,input:not([type=checkbox],[type=radio],[type=button],[type=submit])"));
+    const covered = (fields) => {
       const own = button.getBoundingClientRect();
       return [...controls, ...messages].find((element) => {
         const box = element.getBoundingClientRect();
@@ -326,19 +329,34 @@
         const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
         if (right <= left || bottom <= top) return false;
         if (messages.includes(element)) return true;
-        if (!(wide || stuck(element))) return false;
+        if (tall(element, box) || (fields && field(element, box))) return false;
         const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
         return !!hit && element.contains(hit);
       });
     };
-    for (const corner of ["start", "end"]) {
-      place(button, corner);
-      for (let tries = 0; tries < 8; tries++) {
-        const under = covered();
-        if (!under) return;
-        const lift = innerHeight - under.getBoundingClientRect().top + 8;
-        if (lift > innerHeight * 0.7) break;
-        button.style.insetBlockEnd = `${lift}px`;
+    /* How far up it may go, and whether it may lie on a wide field. */
+    for (const [highest, fields] of wide ? [[0.7, false]] : [[0.3, false], [0.7, true]]) {
+      let best = null;
+      /* The words of a field begin at its start, so its end comes first. */
+      for (const corner of fields ? ["end", "start"] : ["start", "end"]) {
+        place(button, corner);
+        let lift = 0;
+        for (let tries = 0; tries < 12; tries++) {
+          const under = covered(fields);
+          if (!under) {
+            if (wide || !lift) return;
+            if (!best || lift < best.lift) best = { corner, lift };
+            break;
+          }
+          lift = innerHeight - under.getBoundingClientRect().top + 8;
+          if (lift > innerHeight * highest) break;
+          button.style.insetBlockEnd = `${lift}px`;
+        }
+      }
+      if (best) {
+        place(button, best.corner);
+        button.style.insetBlockEnd = `${best.lift}px`;
+        return;
       }
     }
     place(button, "start");

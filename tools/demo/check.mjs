@@ -25,8 +25,8 @@ const browser = await chromium.launch({ channel: "chrome", headless: true });
 
 const ready = (page) => page.waitForFunction(() => window.SouqakDemo?.ready, null, { timeout: 8000 });
 /* A page on one frame. `rules` is extra route code for this check only; the built files are not changed. */
-async function open(frame, lang, { width = 390, rules, setup, ...more } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 700 : 900 }, ...more });
+async function open(frame, lang, { width = 390, height = width < 700 ? 700 : 900, rules, setup, ...more } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, ...more });
   if (setup) await context.addInitScript(setup);
   const page = await context.newPage();
   if (rules) {
@@ -188,6 +188,47 @@ checks["on desktop the guide button covers no control"] = async () => {
     }
   }
 };
+/* A tall area and a wide field may lie under its edge on a phone (flow.js, clear). W040 is a window over the guide itself. */
+checks["on a phone the guide button covers no button, where the page opens and at its end"] = async () => {
+  for (const frame of ["S013", "S008", "F001", "I005", "V007", "V021", "V061", "W001", "W018", "W039"]) {
+    for (const lang of ["ar", "en"]) {
+      const { page, context } = await open(frame, lang, { height: 844 });
+      const buttons = () => page.evaluate(() => {
+        const own = document.querySelector("#souqak-demo-guide > button").getBoundingClientRect();
+        return [...document.body.querySelectorAll("a[href],button,summary,input,select,textarea")].filter((item) => {
+          const box = item.getBoundingClientRect();
+          if (box.height > 120 || (box.width > 240 && item.matches("input,select,textarea"))) return false;
+          const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right), top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
+          if (right - left < 1 || bottom - top < 1) return false;
+          const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find((element) => !element.closest("#souqak-demo-guide"));
+          return !!hit && item.contains(hit);
+        }).map((item) => window.SouqakDemo.label(item).slice(0, 30));
+      });
+      await page.waitForTimeout(300);
+      const first = await buttons();
+      await atEnd(page);
+      await page.waitForTimeout(300);
+      const last = await buttons();
+      expect(!first.length && !last.length, `${frame} ${lang}: covers ${[...first, ...last].join(", ")}`);
+      await context.close();
+    }
+  }
+};
+/* A field that holds more than its height moves its own words under the finger instead of the page. */
+checks["a swipe that starts at the amount field of S013 scrolls the page"] = async () => {
+  for (const lang of ["ar", "en"]) {
+    const { page, context } = await open("S013", lang, { hasTouch: true });
+    const box = await page.locator("#amount").boundingBox();
+    const touch = await context.newCDPSession(page);
+    const at = (type, y) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: box.x + box.width / 2, y }] });
+    await at("touchStart", box.y + 20);
+    for (let step = 1; step <= 10; step++) { await at("touchMove", box.y + 20 - step * 20); await page.waitForTimeout(16); }
+    await at("touchEnd");
+    await page.waitForTimeout(500);
+    expect((await page.evaluate(() => scrollY)) > 40, `${lang}: the page did not move`);
+    await context.close();
+  }
+};
 checks["the guide button leaves a message that stays on screen free, and comes back after it"] = async () => {
   for (const [lang, width] of [["ar", 390], ["en", 390], ["ar", 1440], ["en", 1440]]) {
     const { page, context } = await open("W029", lang, { width });
@@ -200,8 +241,8 @@ checks["the guide button leaves a message that stays on screen free, and comes b
     await page.locator("#toast-close").click();
     await page.waitForTimeout(200);
     const then = await places();
-    /* Its own place again, unless a control of the page lies there on a wide screen: then it must stand clear of every control. */
-    const taken = width >= 700 && await page.evaluate(() => {
+    /* Its own place again, unless a control of the page lies there: then it must stand clear of every control. */
+    const taken = await page.evaluate(() => {
       const button = document.querySelector("#souqak-demo-guide > button");
       const controls = [...document.body.querySelectorAll("a[href],button,input,select,textarea")];
       const lies = () => {

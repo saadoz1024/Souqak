@@ -22,4 +22,6 @@ header.preview:has(> #language) { justify-content: flex-end; border: 0; backgrou
 @media (min-width: 801px) { header.preview:has(> #language) { display: none; } }
 /* Some screens give notes and buttons a display of their own, which would keep a hidden one on screen. */
 .souqak-demo [hidden] { display: none !important; }
+/* S013: with a fixed line height the field holds 4 px more than its height, and a swipe that starts there moves the field, not the page. */
+.souqak-demo .w-field #amount { line-height: normal !important; }
 @media print { #souqak-demo-guide { display: none; } }
