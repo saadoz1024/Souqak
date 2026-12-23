@@ -228,13 +228,7 @@ END
 $$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA auth_private FROM PUBLIC;
--- Databases that never serve accounts have no such role and grant nothing.
-DO $$
-BEGIN
-    IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'sq_accounts') THEN
-        GRANT USAGE ON SCHEMA auth_private TO sq_accounts;
-        GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth_private TO sq_accounts;
-    END IF;
-END
-$$;
+-- A missing role stops the migration. A skipped grant would be recorded as done and never made.
+GRANT USAGE ON SCHEMA auth_private TO sq_accounts;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA auth_private TO sq_accounts;
 COMMIT;

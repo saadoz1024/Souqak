@@ -21,11 +21,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --include=dev
       - run: npm run typecheck
-      - run: node --test tests/*.test.ts tests/*.test.mjs
+      - run: node --test tests/*.test.ts tests/*.test.mjs tests/e7/*.test.ts
       - run: node --test .claude/skills/track-board/scripts/build.test.js
       - run: npm run build
       # The server image leaves out tests/ and other files, so a full checkout can hide a broken build.
       - run: docker build --file deploy/hostinger/Dockerfile .
+      # Caddy 2.11.9, pinned by digest. Only its program is taken out of the image.
+      - run: |
+          docker create --name caddy caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+          docker cp caddy:/usr/bin/caddy "$RUNNER_TEMP/caddy"
+          SOUQAK_CADDY="$RUNNER_TEMP/caddy" node --test tests/web-edge.mjs
 
   database:
     runs-on: ubuntu-latest
@@ -39,7 +44,11 @@ jobs:
           node-version: '24.10.0'
           package-manager-cache: false
       - run: npm ci --include=dev
+      # The released migration list, to see that this change only adds to it.
+      - run: git fetch --depth=1 origin ${{ github.event.pull_request.base.sha }}
       - run: node tools/test-db.mjs migrations embedded
+        env:
+          SOUQAK_MAIN_REF: ${{ github.event.pull_request.base.sha }}
       - run: node --test tools/test-db.test.mjs
 
   database-native:
@@ -60,9 +69,42 @@ jobs:
           node-version: '24.10.0'
           package-manager-cache: false
       - run: npm ci --include=dev
-      # Some suites start the built app.
+      # PostgreSQL refuses to run as root, which is the container's default user.
+      - run: |
+          chown -R postgres:postgres .
+          chown postgres:postgres ..
+          su postgres -s /bin/sh -c "SOUQAK_PG_BIN=/usr/lib/postgresql/17/bin '$(command -v node)' tools/test-db.mjs native --shard=${{ matrix.shard }}/${{ strategy.job-total }}"
+
+  database-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The project's PostgreSQL version (compose.local.yaml), pinned by digest.
+    container: postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.10.0'
+          package-manager-cache: false
+      - run: npm ci --include=dev
+      # These suites start the built app.
       - run: npm run build
       # PostgreSQL refuses to run as root, which is the container's default user.
       - run: |
           chown -R postgres:postgres .
-          su postgres -s /bin/sh -c "SOUQAK_PG_BIN=/usr/lib/postgresql/17/bin '$(command -v node)' tools/test-db.mjs native --shard=${{ matrix.shard }}/2"
+          chown postgres:postgres ..
+          su postgres -s /bin/sh -c "SOUQAK_PG_BIN=/usr/lib/postgresql/17/bin '$(command -v node)' tools/test-db.mjs app"
+
+  # One name that stands for every job above, so that only this one has to be required on GitHub.
+  # A new job goes into `needs`. tools/test-db.test.mjs checks that.
+  all-checks:
+    needs: [verify, database, database-native, database-app]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: for result in $RESULTS; do test "$result" = success || exit 1; done
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

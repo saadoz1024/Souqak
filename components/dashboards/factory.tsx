@@ -117,6 +117,7 @@ function useFactoryRead(run: RunFactoryRead) {
   const parked = useRef(false);
   const operation = useRef<AbortController | null>(null);
   const session = useRef<string | null>(null);
+  const away = useRef(new AbortController());
   const check = useCallback(async () => {
     if (parked.current) return false;
     operation.current?.abort();
@@ -130,7 +131,9 @@ function useFactoryRead(run: RunFactoryRead) {
       if (!session.current) {
         // The first command opens the normal shared session. Its payload
         // cannot be shown until fresh reads are bracketed by a session check.
-        const bootstrap = await run(requestRead, signal);
+        // Closing the drawer must not abort it, as on the other dashboards:
+        // the reply is only discarded here. Leaving the page still cancels it.
+        const bootstrap = await run(requestRead, away.current.signal);
         if (signal.aborted) return false;
         if (!bootstrap) {
           setView("denied");
@@ -180,6 +183,8 @@ function useFactoryRead(run: RunFactoryRead) {
     const leave = () => {
       // Clear form state and rendered private data before a history snapshot.
       parked.current = true;
+      away.current.abort();
+      away.current = new AbortController();
       flushSync(() => {
         operation.current?.abort();
         operation.current = null;
