@@ -65,6 +65,7 @@ export function can(change: Change, { status }: Pick<ListedProduct, "status">): 
 
 export type Refusal = "denied" | "missing" | "stale" | "bought" | "unconfirmed" | "signed_out" | "failed";
 const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "bought", "unconfirmed", "signed_out"]);
+const known: ReadonlySet<string> = new Set<ListedProduct["status"]>(["draft", "waiting", "published", "archived"]);
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
 /** One change of one product. Null once it is saved; `saved` then gets the new status, if the product is still there. */
@@ -84,11 +85,12 @@ export async function changeOne(store: string, { id, revision }: Pick<ListedProd
     return "unconfirmed";
   }
   if (response.ok) {
-    const { result } = await response.json().catch(() => ({})) as { result?: Partial<ListedProduct> | null };
-    if (result?.status) saved?.(result.status);
+    const answer = await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null;
+    const status = answer?.result?.status;
+    if (status && known.has(status)) saved?.(status);
     return null;
   }
-  const { error } = await response.json().catch(() => ({ error: "" })) as { error?: unknown };
+  const error = (await response.json().catch(() => null) as { error?: unknown } | null)?.error;
   if (typeof error === "string" && refusals.has(error)) return error as Refusal;
   // Somebody else was faster: it is already published, hidden or archived.
   if (response.status === 409) return "stale";
