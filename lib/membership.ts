@@ -8,7 +8,13 @@ export type Membership = Session & {
 // Granted to a member of a store. The table souqak.permissions lists the same names, kind 'business'.
 export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.read",
+  "vendor.catalog.write",
   "vendor.catalog.publish",
+  "vendor.catalog.archive",
+  "supplier.catalog.read",
+  "supplier.catalog.write",
+  "supplier.catalog.publish",
+  "supplier.catalog.archive",
   "vendor.team.invite",
   "supplier.order.read",
   "supplier.document.read",
@@ -30,7 +36,10 @@ export const shopperActions: ReadonlySet<string> = new Set([
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
-export const staffActions: ReadonlySet<string> = new Set<string>([]);
+export const staffActions: ReadonlySet<string> = new Set<string>([
+  "staff.listing.review",
+  "staff.listing.manage",
+]);
 
 function validId(id: unknown): boolean {
   return typeof id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
