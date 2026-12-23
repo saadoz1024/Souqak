@@ -39,7 +39,12 @@ Links in the store are still plain words. They become real links with step 3, wh
 ## Answers from Head, 23 December
 - `keep` on save is agreed. Backend, 23 December: built and in check, **not in `backend/base` yet; Backend tells us**. `{ action: "save", revision, data, keep: true }` keeps the replaced draft among
   the versions, with the same rights and the same limit of 20 kept drafts. Without `keep` nothing changes. Use it in `keepMine` in `editor.tsx`, where a person saves over a newer draft.
-- A store gets "open" and "not open", and publishing the website no longer makes the store public by itself. Plan step 3 for that and wait for Backend's shape.
+- A store gets "open" and "not open", and publishing the website no longer makes the store public by itself. Plan step 3 for that. Backend's shape, 23 December, **planned, not built; Backend tells us**:
+  - `GET /api/vendor/opening/{store}` (right `vendor.setup.read`): `{ open, openedAt, missing }`. `missing` holds any of, in this order: application, website (home page not published), product, shipping, plan.
+  - `POST` there with `{ action: "open" }` (new right `vendor.store.open`): 200 with the same shape; a second click changes nothing; 409 `{ error: "not_ready", missing }`; 403 without the right. The vendor cannot close it again.
+  - A new store starts "not open"; stores from before count as open. Saving, previewing and publishing work in both.
+  - After publishing in a store that is not open: say that it is published and shoppers do not see it yet. "Published" beside "For shoppers" in `components/store/my-website.tsx` must say the same.
+  - Asked of Backend, no answer yet: `open` also in `GET .../home` and in the answer to `publish`, because a person may publish without `vendor.setup.read` and must still be told.
 - In `components/store/dashboard.tsx` the line of `app/vendor-home` wins at the join.
 - The computer is shared: heavy checks side by side in independent groups, three browser places for everybody, skip no test. Under 5 GB free on C or D start no new round.
 
