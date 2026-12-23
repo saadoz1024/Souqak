@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { GET } from "../app/api/account/route.ts";
+import { GET as profile } from "../app/api/account/profile/route.ts";
 import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { POST as signOut } from "../app/api/account/sign-out/route.ts";
 import { createPostgresAccountStore } from "../lib/server/account-store.ts";
@@ -106,6 +107,10 @@ test("with a database the route files sign in, answer and sign out", async t => 
   const cookie = login.headers.getSetCookie()[0].split(";")[0];
   const [status, { result }] = await read(await ask(GET, "GET", { cookie }));
   assert.deepEqual([status, result.businesses, result.staff], [200, [], []]);
+  // Signing in hands the typed address to the profile, which has no other way to know it.
+  const shown = await ask(profile, "GET", { cookie });
+  assert.equal(shown.status, 200);
+  assert.ok(JSON.stringify(await shown.json()).includes(`"email":"${known.email}"`));
 
   // Nothing is written by asking, so nobody is told that something may be saved.
   for (const lost of [/\.session\(/, /my_memberships/, /my_staff_rights/]) {
