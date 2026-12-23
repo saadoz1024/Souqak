@@ -46,9 +46,7 @@ Refusals: `stale` (with `revision`), `state` (that step is not possible now), `c
 ## Must be joined
 - Migration names of `backend/base` change soon (Vice Head); this file keeps its name and runs after all of them.
 - `db/pilot/migrations.json`: pin `2026-12-25-fulfilment.sql` (Vice Head).
-- `souqak.checkout_quote` is replaced here. `backend/checkout-choice` changes it too (`picked` becomes
-  `souqak.is_ticked(choice, i.slug, i.option_id)`): take that text over after it is in `backend/base`, then
-  `tests/product-options-orders.mjs` must pass.
+- `souqak.checkout_quote` and `checkout_deliveries` are replaced here, with `souqak.is_ticked` of the product options migration.
 - Piece 10 (search): `souqak.delivery_days(store_id)` for "delivery speed" (0 today, 1 tomorrow, up to 3 a few days).
 - Notifications: a wholesale order tells the supplier (`supplier.order.new`). No kind exists to tell the vendor that a
   wholesale order was accepted, declined or shipped. `subjectChecks` opens a supplier order as `missing`.

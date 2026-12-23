@@ -576,8 +576,6 @@ $$;
 CREATE OR REPLACE FUNCTION souqak.checkout_quote(person text, new_id text, choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    picked text[] := CASE WHEN jsonb_typeof(choice->'slugs') = 'array'
-        THEN ARRAY(SELECT jsonb_array_elements_text(choice->'slugs')) END;
     lines jsonb;
     for_sale boolean;
     coupon jsonb;
@@ -609,7 +607,7 @@ BEGIN
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
         -- The price and the number in stock of exactly what was chosen. No row for a product not on sale.
         LEFT JOIN LATERAL souqak.sale_line(p.id, i.option_id) goods ON p.id IS NOT NULL
-        WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
+        WHERE i.account_id = person AND i.quantity IS NOT NULL AND souqak.is_ticked(choice, i.slug, i.option_id)
     ) l;
     IF lines IS NULL THEN
         RETURN NULL;
