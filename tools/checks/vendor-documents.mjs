@@ -219,6 +219,7 @@ export default async function check({ origin, people, uploads, applicants }) {
     await bin.focus();
     await page.keyboard.press("Enter");
     await of("virus.pdf").getByRole("button", { name: words.keep[n] }).click();
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), ["حذف ", "Delete "][n] + "virus.pdf", "the keyboard goes back to the delete button");
     assert.equal(sent.filter(one => one.startsWith("DELETE")).length, 0);
     await bin.click();
     await shot(page, `documents-asking-${lang}-${width}`);

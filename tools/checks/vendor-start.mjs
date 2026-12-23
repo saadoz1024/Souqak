@@ -141,10 +141,12 @@ export default async function check({ origin, people, as, applicants: { reach } 
       for (const button of await dead.all()) { await button.dblclick({ force: true }); await button.press("Enter", { timeout: 1000 }).catch(() => {}); }
       assert.deepEqual([sent.slice(before), new URL(page.url()).pathname], [[], "/vendor/start"]);
       await context.close();
-      // Logging out twice sends one request. In a session of its own.
+      // Logging out twice sends one request. In a session of its own, and with another person in each case: five sign-ins
+      // a minute are allowed, and the first page and the setup already took one each.
+      const leaver = { ar: { 1440: "applicantNew", 390: "applicantMore" }, en: { 1440: "applicantRefused", 390: "applicantApproved" } }[lang][width];
       for (const how of ["double click", "Enter twice"]) {
-        const { context, page, sent, main } = await open("applicantDraft", lang, width, { cookies: await enter("applicantDraft") });
-        await shows(main, titles.applicantDraft[n]);
+        const { context, page, sent, main } = await open(leaver, lang, width, { cookies: await enter(leaver) });
+        await shows(main, titles[leaver][n]);
         await settle(page);
         if (width === 390) await page.locator("nav[aria-labelledby] button[aria-controls]").click();
         const leave = page.getByRole("button", { name: ["تسجيل الخروج", "Log out"][n], exact: true }).last();
