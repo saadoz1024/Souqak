@@ -65,21 +65,39 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, after the fresh start. This part wins over everything below. A fresh session reads only this part and "Limits".**
+**Newest, 23 December, second restart. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **State**
-- **180 = `96ddd0e3`: every PASS, leave it alone, the Head merges it** after the demo release is decided.
-- **`backend/base` = `ec576007`, pushed**, all nine check parts green (`logs-team-ceiling`), scan clean. 176 was all green on `bd1d7cc7` (Frontend has that commit for `app/basket`) and runs `ec576007` as `d5583c8b`, **result open**.
-- **Investors:** only whole weeks that are over and months made of them; `days` 7, 30, 90, no `from`/`to` (400). Every sum adds up only the weeks that are shown, with `weeksLeftOut`. A month without one shown week shows its sum when it has 10 orders. Left, named in `handoffs/backend-investors.md`: a cancellation in a past week changes its sum; a week's sales less its shown products is what the hidden products sold.
-- **Late payment:** staff list and mark as returned (`/api/staff/money/late`); the buyer gets `shop.payment.late`, once, no day named. Simulated.
-- **Teams:** nobody gives a right they do not hold in that store now, checked in `copy_team`. The text for part 7 is in `plans/to-main.md`.
+- **180 = `96ddd0e3`: every PASS, leave it alone, the Head merges it.** The one report after point 2 is sent; the Head answered (orders below).
+- **`backend/base` = `31968732`, pushed**, all nine check parts green (`logs-team-ceiling-2`), scan clean. 176 runs it as `924d6901`: **look at the result.** Green: send Frontend `31968732` and the investors' fields (`weeks`, months with `from`/`to`, `weeksLeftOut`, `too_few_orders`; `from`/`to` as input answer 400; `fixed_periods_only` is gone) and `shop.payment.late`. To the Head only if it is not green.
+- 176 was red on `ec576007` (`database-app`, `merchant-appearance-smoke.mjs`): the new guard blamed the last person of a team when the database owner corrected the record by hand. Fixed in `31968732`: the guard counts only when the revision rises, which every change by a person does.
+- Investors, late payment, team ceiling: done. The two investor gaps are a fixed condition in `plans/to-main.md` section 7 and in `values-for-saad.md`. **Do not build them now.**
 
-**Next, in order**
-1. Result of 176 on `d5583c8b`, then send Frontend the commit and the changed fields of the investors (`weeks`, months with `from`/`to`, `weeksLeftOut`, reason `too_few_orders`; `fixed_periods_only` is gone).
-2. Parts 2 and following, locally, order in `plans/to-main.md`, suites on each part alone. No push, no pull request before 180 is merged and Saad has given their own yes.
-3. One browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+**Orders of the Head (newest)**
+1. Parts 2 and following, locally, suites on each part alone. No push, no pull request before 180 is merged and Saad has given their own yes. The investor part goes last.
+2. For each part three plain lines for Saad in `D:/Souqak-Setup/backend/plans/parts-for-saad.md`: what a person can do afterwards, who gets a new right, what stays switched off.
+3. Then one browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+4. Commit and keep this file current after each part. Report once, when all parts are cut or something blocks.
 
-**Worktrees.** `backend-base` holds the base, `backend-pr174` the branch of 176, `backend-next` (`backend/team-ceiling`) and `backend-order-try` (`backend/late-payment`) are joined and free; the `node_modules` of `backend-next` is a junction, take it away first with `rmdir`. Delete no branch.
+**Parts, each a local branch on top of the one before, `node_modules` is a junction to `backend-base`**
+| Part | Branch, worktree | State |
+|---|---|---|
+| 2 notice tables | `backend/main-2-notice-tables`, `backend-main-2`, on `96ddd0e3` | **Done**, all nine check parts green (`logs-main-2`), scan clean, lines for Saad written. Cutter: `order/cut-part-2.mjs <base>` |
+| 3 with 4: accounts, sign-in, security, basket | `backend/main-3-accounts`, `backend-main-3` | **WIP commit, does not run yet**, see below |
+| 5 to 16, investors last | | not started |
+
+**Part 3, what is left** (files are already taken from the base; write the edits as `order/cut-part-3.mjs`):
+- `lib/server/request.ts`: take out the import of `profile.ts` and `rememberEmail` in `accounts()`; the optional `parts.rememberEmail` stays, part 8 wires it.
+- `lib/server/shopper-basket.ts` and `tests/shared-basket.mjs`: the base's version knows product options. Use `75a4ea45` for the file (before options) and the test as in `cd75d3dd`. It imports `wrong` and `FieldError` from `own-records.ts`: bring that file if it stands alone.
+- `lib/server/route.ts`: without the four `_closed` codes, they come with their switches.
+- `tests/account-routes.mjs`: without the profile import and its check. `tests/sign-in.mjs`: the test "from sign-in to a saved product" goes to part 5.
+- `tests/fixtures/test-people.mjs` belongs to `tests/test-people.mjs` and products: move it to part 5.
+- `tests/merchant-pilot-db.mjs`: without `option_id`, `published_at`, `published_by`.
+- `lib/membership.ts`: add `shopper.basket.own` and the five names of file 09; `tests/membership.test.ts` to match. Then pin, scan, full check.
+
+**Learned:** after a new rule in the database, search the native suites for owners that write the table by hand; this PC cannot run them. `check.sh` runs its parts side by side through the queue, two at a time.
+
+**Worktrees.** `backend-base` holds the base, `backend-pr174` the branch of 176. `backend-next` and `backend-order-try` are joined and free. Before removing a worktree with a junction, take `node_modules` away first with `rmdir`. Delete no branch.
 
 **Older, about 07:10.**
 
