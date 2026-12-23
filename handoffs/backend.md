@@ -67,18 +67,20 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 **Newest, 23 December, seventh session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
-**The website pages wait for Code Review.** `backend/site-pages` 77507fec, the same commit on GitHub as `save/site-pages`. No pull request, not in `backend/base`, nothing released or connected.
+**The website pages wait for the second look of Code Review.** `backend/site-pages` 97540fa4, the same commit on GitHub as `save/site-pages`. No pull request, not in `backend/base`, nothing released or connected.
 - The Head agreed to the shape, to the two closed functions of the old editor, and to leaving out typed opinions and the form. Frontend has not been asked yet and does not hold this up.
 - Added on the Head's order: Readex Pro for English, and the link target `contact` (phone or e-mail, read from the live store page). No WhatsApp: the store page has no field for it. Tell the Head in the report.
+- Code Review on 77507fec: no store reaches another. Three findings, all repaired in 97540fa4: (1) the first publication sent the whole store page out unseen, now it needs the number of the store page that was seen, otherwise `store_unseen` (Head chose this and set the conditions); (2) a deleted picture was not noticed; (3) numbers such as 5e-324 grew in the database.
+- Checks on 97540fa4 are in `logs-site-pages-4` and `logs-site-pages-native-4` of the tools folder.
 - Full check on 77507fec: 1405 passed, 0 failed, 1 skipped (an old local case that needs a web server). PostgreSQL 17.12, 18 suites: 93 passed, 0 failed. Gitleaks: no leaks.
 - Not tested: 11 native suites that cannot run on Windows, 2 suites that need the built app, a browser, the editor, a running Next server.
 - Tools: `check.sh` for the full check, `native.sh <worktree> <new log folder>` for the native suites (it uses a PostgreSQL folder that has `psql`).
 
 **Left, in order**
-1. Code Review was asked to read b7548419..77507fec. Wait for its answer, no polling.
+1. Code Review was asked to read 77507fec..97540fa4. Wait for its answer, no polling.
 2. ISSUES: repair, checks again, and Code Review reads only the difference.
 3. PASS: normal merge into `backend/base`, full check there (`SLOT_FIRST=0`), push `backend/base`.
-4. One report to the Head when it is in `backend/base`.
+4. One report to the Head when it is in `backend/base`, with the three findings and how each was closed. The Head need not be asked again before the merge.
 
 **Closed:** no pull request, no release, no database, uploads and public pages off. The exact copies of parts 2 to 23 stay untouched: Saad has not answered. No own pages, collections or domains: they are planned with Saad first.
 
