@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { changeQuote, createQuotes, listProducts, listQuotes, listTraders, readQuote } from "../lib/server/quotes.ts";
 import type { Member } from "../lib/server/request.ts";
 import * as supplierOne from "../app/api/supplier/quotes/[store]/[quote]/route.ts";
+import * as supplierMinimum from "../app/api/supplier/quotes/[store]/minimums/[product]/route.ts";
 import * as supplierProducts from "../app/api/supplier/quotes/[store]/products/route.ts";
 import * as supplierAll from "../app/api/supplier/quotes/[store]/route.ts";
 import * as supplierTraders from "../app/api/supplier/quotes/[store]/traders/route.ts";
@@ -260,8 +261,8 @@ test("a sign-out or a lost permission during the upload stops the change", async
 });
 
 test("without a database every route is closed", async () => {
-  const context = { params: Promise.resolve({ store: "shop-a", quote: "q-2026-00001", supplier: "mill" }) };
-  const routes = [supplierOne, supplierProducts, supplierAll, supplierTraders, vendorOne, vendorProducts, vendorAll];
+  const context = { params: Promise.resolve({ store: "shop-a", quote: "q-2026-00001", supplier: "mill", product: "cup" }) };
+  const routes = [supplierOne, supplierMinimum, supplierProducts, supplierAll, supplierTraders, vendorOne, vendorProducts, vendorAll];
   for (const route of routes) {
     for (const [method, handle] of Object.entries(route)) {
       if (typeof handle !== "function") continue;
