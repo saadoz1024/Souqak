@@ -1,7 +1,7 @@
 # Backend piece 11: accept, decline, ship and track an order
 
-- Status: active, 23 December 2026. Built, first tests running.
-- Branch: `backend/fulfilment`, with `backend/base` 82eca2c4 merged. Reports go to the Backend Vice Head.
+- Status: complete on its branch, 23 December 2026. Waits to be joined.
+- Branch: `backend/fulfilment`, with `backend/base` 88da0d74 merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 
 ## Goal
@@ -53,8 +53,20 @@ Refusals: `stale` (with `revision`), `state` (that step is not possible now), `c
 - `dashboard.activity` keeps `pending` for wholesale orders; the dashboards should read the lists here (17, 21).
 - Members who already exist do not get the new permission names; only new owners do.
 
-## Checked
-Nothing yet.
+## Checked, embedded PostgreSQL, at 14c6f79b
+| Check | Result |
+|---|---|
+| `fulfilment`, `product-options-orders`, `orders`, `notices`, `permissions`, `quotes` | 73 of 73 |
+| Type check | Clean |
+| `tests/*.test.ts`, `*.test.mjs`, `e7` | 636 pass, 1 skipped, 0 fail |
+| The limit "never more pieces than ordered" removed on purpose | the parcel test fails; restored |
+
+Not run: the other database suites, the migrations and runner parts (they need the pin), a build, a real PostgreSQL
+(two people at the very same moment were only queued on one connection), a browser, routes with a real session.
+
+## Not built
+Averages of shipping cost and delivery time (V037, shared with piece 17): the data is in the parts and `souqak.parcels`.
+Contact with a driver (W046, W048). A tracking link by email (V043).
 
 ## Approvals given
 None.
