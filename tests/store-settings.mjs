@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  createPublicStores, createStoreSettings, publicArrivals, publicStore, publicStores, publishPage, readPage,
-  restorePage, savePage,
+  addSetting, createPublicStores, createStoreSettings, publicArrivals, publicStore, publicStores, publishPage, readPage,
+  restorePage, savePage, publicBranches, stepSetting,
 } from "../lib/server/store-settings.ts";
+import { randomUUID } from "node:crypto";
 import { openDatabase } from "./fixtures/settings-database.mjs";
 
 const all = ["vendor.store.read", "vendor.store.write", "vendor.store.publish", "vendor.locations.write",
@@ -273,6 +274,90 @@ test("store page", async t => {
     assert.equal(await begin("shop-late", "palm"), "taken");
     assert.equal(await count("SELECT count(*) FROM appearance_private.drafts WHERE merchant_id='shop-late'"), 0);
     assert.equal((await publicStore(guest, "palm")).code, "missing", "still a draft");
+  });
+
+  const ask = async (person, store, call, values) =>
+    (await as(person, store, `SELECT souqak.${call} AS answer`, values)).rows[0].answer;
+  async function draftPicture(person, store) {
+    const [key, click, id] = [randomUUID(), randomUUID(), `f-${randomUUID()}`];
+    const content = { name: "a.png", mediaType: "image/png", bytes: 1000, width: 100, height: 100, sha256: "a".repeat(64) };
+    assert.equal((await ask(person, store, "begin_upload($1,$2,$3,'store-picture',NULL,1000)", [key, click, store])).outcome, "ok");
+    const saved = await ask(person, store, "finish_upload($1,$2,$3,'store-picture',NULL,$4,$5)", [key, click, store, id, content]);
+    assert.equal(saved.outcome, "ok", JSON.stringify(saved));
+    await db.query("SELECT souqak.set_scan_result(storage_key,'clean') FROM souqak.files WHERE id=$1", [id]);
+    return id;
+  }
+  const opens = async id => (await ask(null, null, "open_file($1)", [id])).outcome;
+  const parentOf = async id => (await db.query("SELECT parent_id FROM souqak.files WHERE id=$1", [id])).rows[0].parent_id;
+  const publishLogo = async logoFileId => {
+    good(await savePage(owner, await revisionOf(owner), { profile: { logoFileId } }));
+    good(await publishPage(owner, await revisionOf(owner)));
+  };
+
+  await t.test("a picture is public only while shoppers see the page that names it", async () => {
+    const [first, second] = [await draftPicture("owner", "shop-a"), await draftPicture("owner", "shop-a")];
+    good(await savePage(owner, await revisionOf(owner), { profile: { logoFileId: first } }));
+    assert.equal(await parentOf(first), first);
+    assert.equal(await opens(first), "missing", "a draft of the page shows nothing");
+    good(await publishPage(owner, await revisionOf(owner)));
+    assert.equal(await opens(first), "ok");
+    for (const change of ["delete_file($1,$2)"])
+      assert.equal((await ask("owner", "shop-a", change, [first, 2])).outcome, "denied", "shoppers see it");
+    await publishLogo(second);
+    assert.deepEqual([await opens(first), await opens(second)], ["missing", "ok"]);
+  });
+
+  await t.test("a picture of another store is refused and nothing is attached", async () => {
+    const mine = await draftPicture("owner", "shop-a");
+    const before = await revisionOf(owner);
+    const foreign = await draftPicture("other", "shop-b");
+    assert.deepEqual(await savePage(owner, before, { profile: { logoFileId: mine, coverFileId: foreign } }),
+      { ok: false, code: "invalid", errors: { "profile.coverFileId": "invalid" } });
+    assert.equal(await revisionOf(owner), before);
+    assert.equal(await parentOf(mine), null, "the first picture stays a draft");
+    assert.equal(await parentOf(foreign), null);
+  });
+
+  await t.test("a branch keeps its picture private until it is published", async () => {
+    const branch = { nameEn: "Main", country: "SA", city: "Riyadh", address: "King road" };
+    const rows = () => count("SELECT count(*) FROM souqak.store_locations WHERE merchant_id='shop-a'");
+    const before = await rows();
+    assert.deepEqual(await addSetting(owner, "location", randomUUID(), { ...branch, pictureFileId: "f-nothing" }),
+      { ok: false, code: "invalid", errors: { pictureFileId: "invalid" } });
+    assert.equal(await rows(), before);
+    const picture = await draftPicture("owner", "shop-a");
+    const saved = good(await addSetting(owner, "location", randomUUID(), { ...branch, pictureFileId: picture }));
+    assert.equal(await opens(picture), "missing");
+    good(await stepSetting(owner, "location", saved.id, "publish", saved.revision));
+    assert.equal(await opens(picture), "ok");
+  });
+
+  await t.test("checkout reads the published name and the zones of the store", async () => {
+    const name = async store => (await db.query("SELECT * FROM souqak.order_store_name($1)", [store])).rows[0];
+    const published = await publicName("cedar");
+    assert.ok(published);
+    assert.equal((await name("shop-a")).name_en, published);
+    assert.equal((await name("shop-new")).name_en, "shop-new", "nothing published");
+    const quote = async (service, city) => (await db.query("SELECT * FROM souqak.delivery_quote('shop-a',$1,$2::jsonb)",
+      [service, city && JSON.stringify({ country: "SA", city })])).rows.map(row => Number(row.price_minor));
+    assert.deepEqual(await quote("standard", "Jeddah"), [0], "no zones: as before");
+    good(await addSetting(owner, "zone", randomUUID(), { country: "SA", city: "Riyadh", priceMinor: 1500 }));
+    assert.deepEqual(await quote("standard", "riyadh"), [1500]);
+    assert.deepEqual(await quote("express", "Riyadh"), [599]);
+    for (const service of ["standard", "express"]) assert.deepEqual(await quote(service, "Jeddah"), []);
+    assert.deepEqual(await quote("standard", null), [0], "no address chosen yet");
+  });
+
+  await t.test("a store that does not sell to the public is nowhere in the shop", async () => {
+    const [{ merchant_id: store, handle }] = (await db.query(
+      "SELECT merchant_id, handle FROM appearance_private.live_versions WHERE merchant_id='shop-c'")).rows;
+    assert.ok(good(await publicStore(guest, handle)));
+    await db.query("UPDATE souqak.stores SET kind='supplier' WHERE id=$1", [store]);
+    assert.equal((await publicStore(guest, handle)).code, "missing");
+    assert.equal((await publicBranches(guest, handle)).code, "missing");
+    assert.equal((await publicArrivals(guest, handle, null, 1)).code, "missing");
+    assert.ok(!good(await publicStores(guest, null)).stores.some(one => one.handle === handle));
+    await db.query("UPDATE souqak.stores SET kind='vendor' WHERE id=$1", [store]);
   });
 
   await t.test("the addresses answer like the functions", async () => {

@@ -222,6 +222,60 @@ $$;
 CREATE TRIGGER record_page AFTER INSERT OR UPDATE ON appearance_private.drafts
     FOR EACH ROW EXECUTE FUNCTION souqak.record_page();
 
+-- ---------------------------------------------------------------- Pictures
+-- Piece 7 keeps the files. The record of a store picture is 'logo' or 'cover' when an approved
+-- application handed it over, and the file's own id when the store added it later, so a new picture
+-- in the draft never changes the one that shoppers see.
+
+-- The gate of the purpose store-picture. Null or unknown answers no.
+CREATE FUNCTION souqak.settings_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    public_now boolean;
+BEGIN
+    IF step = 'read' THEN
+        RETURN souqak.allowed(store_id, 'vendor.store.read');
+    END IF;
+    IF step = 'add' THEN
+        RETURN souqak.allowed(store_id, 'vendor.store.write') OR souqak.allowed(store_id, 'vendor.locations.write');
+    END IF;
+    -- Public means: a file of this record is named by the live page or by a published branch.
+    public_now := EXISTS (
+        SELECT FROM souqak.files f
+        JOIN souqak.open_shops o ON o.id = f.merchant_id
+        WHERE f.merchant_id = store_id AND f.purpose = 'store-picture' AND f.parent_id = parent
+          AND (f.id IN (souqak.live_page(store_id) #>> '{profile,logoFileId}',
+                  souqak.live_page(store_id) #>> '{profile,coverFileId}')
+              OR EXISTS (SELECT FROM souqak.store_locations l
+                         WHERE l.merchant_id = store_id AND l.published AND l.picture_file_id = f.id)));
+    IF step = 'public' THEN
+        RETURN public_now;
+    END IF;
+    -- What shoppers see is replaced by a new file and a publication, never changed in place.
+    IF step = 'change' THEN
+        RETURN NOT public_now AND (souqak.allowed(store_id, 'vendor.store.write')
+            OR souqak.allowed(store_id, 'vendor.locations.write'));
+    END IF;
+    RETURN false;
+END
+$$;
+
+-- True when the file is this store's picture afterwards: it already was, or it was this person's
+-- draft and is attached now. The caller has checked the permission and holds the store's lock.
+CREATE FUNCTION souqak.take_picture(owner_id text, file_id text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM souqak.files f WHERE f.id = file_id AND f.merchant_id = owner_id
+               AND f.purpose = 'store-picture' AND f.parent_id IS NOT NULL) THEN
+        RETURN true;
+    END IF;
+    RETURN souqak.attach_files(owner_id, 'store-picture', file_id, ARRAY[file_id]) IS NULL;
+END
+$$;
+
+UPDATE souqak.file_purposes SET gate = 'souqak.settings_files', read_permissions = '{vendor.store.read}',
+    write_permissions = '{vendor.store.write,vendor.locations.write}' WHERE name = 'store-picture';
+
 -- Saves the parts it is given and leaves the others. The profile is saved field by field.
 CREATE FUNCTION souqak.save_store_page(owner_id text, expected bigint, parts jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -229,6 +283,7 @@ DECLARE
     saved appearance_private.drafts%ROWTYPE;
     page jsonb;
     refusal text;
+    picture text;
 BEGIN
     IF NOT souqak.may_change_store(owner_id, 'vendor.store.write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -249,6 +304,18 @@ BEGIN
     IF refusal IS NOT NULL THEN
         RETURN jsonb_build_object('outcome', refusal);
     END IF;
+    -- In a block of its own: when the second picture is refused, the first is not attached either.
+    BEGIN
+        FOREACH picture IN ARRAY ARRAY['logoFileId', 'coverFileId'] LOOP
+            IF parts #>> ARRAY['profile', picture] IS NOT NULL
+                AND NOT souqak.take_picture(owner_id, parts #>> ARRAY['profile', picture]) THEN
+                refusal := 'profile.' || picture;
+                RAISE EXCEPTION USING ERRCODE = 'SQ001';
+            END IF;
+        END LOOP;
+    EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+        RETURN jsonb_build_object('outcome', 'file', 'field', refusal);
+    END;
     INSERT INTO appearance_private.drafts AS d (merchant_id, revision, layout) VALUES (owner_id, 1, page)
     ON CONFLICT (merchant_id) DO UPDATE SET revision = d.revision + 1, layout = page WHERE d.revision = expected
     RETURNING d.* INTO saved;
@@ -611,6 +678,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     permission text := (souqak.setting_rule(kind)).writes;
     first jsonb := '{}';
+    result jsonb;
 BEGIN
     IF permission IS NULL OR NOT souqak.may_change_store(owner_id, permission) THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -627,7 +695,17 @@ BEGIN
             'dispatch', NOT coalesce(bool_or(l.dispatch), false)) INTO first
         FROM souqak.store_locations l WHERE l.merchant_id = owner_id;
     END IF;
-    RETURN souqak.write_setting(kind, owner_id, target_id, expected, given, first);
+    -- The row and its picture are saved together or not at all.
+    BEGIN
+        result := souqak.write_setting(kind, owner_id, target_id, expected, given, first);
+        IF result->>'outcome' = 'ok' AND kind = 'location' AND given->>'picture_file_id' IS NOT NULL
+            AND NOT souqak.take_picture(owner_id, given->>'picture_file_id') THEN
+            RAISE EXCEPTION USING ERRCODE = 'SQ001';
+        END IF;
+    EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+        RETURN '{"outcome":"file","field":"pictureFileId"}';
+    END;
+    RETURN result;
 END
 $$;
 
@@ -750,17 +828,17 @@ CREATE FUNCTION souqak.store_of_handle(wanted text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT h.merchant_id FROM souqak.store_handles h
     JOIN appearance_private.live_versions l USING (merchant_id)
-    JOIN souqak.stores s ON s.id = h.merchant_id
-    WHERE h.handle = wanted AND s.active
+    JOIN souqak.open_shops o ON o.id = h.merchant_id
+    WHERE h.handle = wanted
 $$;
 
--- The live page of an active store, or nothing. Every public answer starts here.
+-- The live page of a store that sells to the public, or nothing. Every public answer starts here.
 CREATE FUNCTION souqak.live_page(owner_id text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT v.layout FROM appearance_private.live_versions l
     JOIN appearance_private.published_versions v USING (merchant_id, revision)
-    JOIN souqak.stores s ON s.id = l.merchant_id
-    WHERE l.merchant_id = owner_id AND s.active
+    JOIN souqak.open_shops o ON o.id = l.merchant_id
+    WHERE l.merchant_id = owner_id
 $$;
 
 -- Named field by field, so that a new private part of the page never slips out. The rating belongs to
@@ -779,8 +857,8 @@ CREATE FUNCTION souqak.public_stores(after text, size integer) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH found AS (
         SELECT l.handle, l.merchant_id, row_number() OVER (ORDER BY l.handle) AS place
-        FROM appearance_private.live_versions l JOIN souqak.stores s ON s.id = l.merchant_id
-        WHERE s.active AND l.handle > coalesce(after, '')
+        FROM appearance_private.live_versions l JOIN souqak.open_shops o ON o.id = l.merchant_id
+        WHERE l.handle > coalesce(after, '')
         ORDER BY l.handle LIMIT size + 1
     )
     SELECT jsonb_build_object('outcome', 'ok',
@@ -901,6 +979,59 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WHERE g.max_grams IS NULL OR grams <= g.max_grams
 $$;
 
+-- ---------------------------------------------------------------- Orders (piece 5)
+
+-- The name of the published page. A store without one keeps the label on its products.
+CREATE OR REPLACE FUNCTION souqak.order_store_name(store text) RETURNS TABLE (name_ar text, name_en text)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    named jsonb := souqak.live_page(store) #> '{profile,name}';
+    label text;
+BEGIN
+    IF coalesce(named->>'ar', '') <> '' OR coalesce(named->>'en', '') <> '' THEN
+        RETURN QUERY SELECT coalesce(nullif(named->>'ar', ''), named->>'en'),
+            coalesce(nullif(named->>'en', ''), named->>'ar');
+        RETURN;
+    END IF;
+    label := coalesce((SELECT p.store_label FROM souqak.products p
+        WHERE p.merchant_id = store AND p.published ORDER BY p.id LIMIT 1), store);
+    RETURN QUERY SELECT label, label;
+END
+$$;
+
+-- A store that entered zones delivers only there, and the zone sets the price of standard delivery.
+-- The days of the store replace the standard ones. A store without zones stays as piece 5 has it.
+-- Free delivery from an amount and the weight limit need the basket, which is not passed here.
+ALTER FUNCTION souqak.delivery_quote(text, text, jsonb) RENAME TO delivery_quote_without_settings;
+
+CREATE FUNCTION souqak.delivery_quote(store text, service text, address jsonb)
+RETURNS TABLE (price_minor bigint, expected_on date)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    base record;
+    zone_price bigint;
+    days smallint;
+BEGIN
+    SELECT * INTO base FROM souqak.delivery_quote_without_settings(store, service, address);
+    IF NOT FOUND THEN RETURN; END IF;
+    price_minor := base.price_minor;
+    expected_on := base.expected_on;
+    IF EXISTS (SELECT FROM souqak.store_zones z WHERE z.merchant_id = store AND z.active) AND address IS NOT NULL THEN
+        SELECT z.price_minor INTO zone_price FROM souqak.store_zones z
+        WHERE z.merchant_id = store AND z.active AND z.country = address->>'country'
+          AND (z.city IS NULL OR souqak.search_text(z.city) = souqak.search_text(address->>'city'))
+        ORDER BY z.city NULLS LAST LIMIT 1;
+        IF NOT FOUND THEN RETURN; END IF;
+        IF service = 'standard' THEN price_minor := zone_price; END IF;
+    END IF;
+    IF service = 'standard' THEN
+        SELECT s.days_to INTO days FROM souqak.store_shipping s WHERE s.merchant_id = store;
+        IF days IS NOT NULL THEN expected_on := (now() AT TIME ZONE 'Asia/Riyadh')::date + days::integer; END IF;
+    END IF;
+    RETURN NEXT;
+END
+$$;
+
 -- ---------------------------------------------------------------- Who may call what
 
 ALTER TABLE souqak.setting_history ENABLE ROW LEVEL SECURITY;
@@ -931,7 +1062,8 @@ REVOKE ALL ON FUNCTION souqak.search_text(text), souqak.may_change_store(text,te
     souqak.store_of_handle(text), souqak.live_page(text), souqak.store_card(text),
     souqak.public_stores(text,integer), souqak.public_store(text), souqak.public_branches(text),
     souqak.public_arrivals(text,text,integer,integer,integer),
-    souqak.shipping_options(text,text,text,bigint,bigint) FROM PUBLIC;
+    souqak.shipping_options(text,text,text,bigint,bigint), souqak.settings_files(text,text,text),
+    souqak.take_picture(text,text), souqak.delivery_quote(text,text,jsonb) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION souqak.read_store_page(text), souqak.save_store_page(text,bigint,jsonb),
     souqak.publish_store_page(text,bigint), souqak.restore_store_page(text,bigint,bigint),
