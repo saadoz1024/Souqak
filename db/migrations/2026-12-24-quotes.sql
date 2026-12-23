@@ -88,7 +88,7 @@ CREATE TABLE sourcing.lines (
     position integer CHECK (position BETWEEN 1 AND 100),
     -- No foreign key, and names of its own: a version stays readable after its product is gone.
     product_id text NOT NULL,
-    -- A size or colour. Empty until products have them.
+    -- A size or colour (souqak.product_combinations.id). Null for a product without options.
     option_id text,
     name_ar text NOT NULL,
     name_en text NOT NULL,
@@ -96,6 +96,9 @@ CREATE TABLE sourcing.lines (
     -- In version 0 this is the price on the supplier's page that day, so only a guide.
     unit_price_halalas bigint CHECK (unit_price_halalas BETWEEN 0 AND 9007199254740991),
     total_halalas bigint CHECK (total_halalas BETWEEN 0 AND 9007199254740991),
+    -- The option's words at that time, like the names above. Last, so that the columns keep their order.
+    label_ar text,
+    label_en text,
     PRIMARY KEY (quote_id, version, position),
     FOREIGN KEY (quote_id, version) REFERENCES sourcing.versions ON DELETE CASCADE,
     UNIQUE NULLS NOT DISTINCT (quote_id, version, product_id, option_id),
@@ -313,6 +316,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
                 'productId', l.product_id, 'optionId', l.option_id,
                 'nameAr', l.name_ar, 'nameEn', l.name_en, 'quantity', l.quantity,
                 'unitPriceMinor', l.unit_price_halalas, 'totalMinor', l.total_halalas)
+                || CASE WHEN l.option_id IS NULL THEN '{}'
+                    ELSE jsonb_build_object('optionAr', l.label_ar, 'optionEn', l.label_en) END
                 ORDER BY l.position), '[]')
             FROM sourcing.lines l WHERE l.quote_id = v.quote_id AND l.version = v.version),
         -- The supplier's files of this version. The request has none.
@@ -364,10 +369,23 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
             WHERE p.id = l.line->>'productId' AND p.merchant_id = supplier
               AND p.archived_at IS NULL AND (viewer = 'supplier' OR p.published))
         UNION ALL
+        -- A product with options is asked for by option. Only said about a product that this side may see.
+        SELECT format('lines.%s.optionId', l.n - 1),
+            CASE WHEN l.line->>'optionId' IS NULL THEN 'required' ELSE 'not_found' END
+        FROM jsonb_array_elements(content->'lines') WITH ORDINALITY AS l(line, n)
+        JOIN souqak.products p ON p.id = l.line->>'productId' AND p.merchant_id = supplier
+            AND p.archived_at IS NULL AND (viewer = 'supplier' OR p.published)
+        WHERE CASE WHEN l.line->>'optionId' IS NULL THEN souqak.has_options(p.id)
+            ELSE NOT EXISTS (SELECT FROM souqak.product_combinations c
+                WHERE c.id = l.line->>'optionId' AND c.product_id = p.id AND c.retired_at IS NULL) END
+        UNION ALL
+        -- The minimum counts for the product: its options add up.
         SELECT format('lines.%s.quantity', l.n - 1), 'below_minimum'
         FROM jsonb_array_elements(content->'lines') WITH ORDINALITY AS l(line, n)
         JOIN sourcing.minimums m ON m.product_id = l.line->>'productId'
-        WHERE viewer = 'vendor' AND step = 'send' AND (l.line->>'quantity')::integer < m.quantity
+        WHERE viewer = 'vendor' AND step = 'send' AND m.quantity > (
+            SELECT sum((o.line->>'quantity')::integer) FROM jsonb_array_elements(content->'lines') AS o(line)
+            WHERE o.line->>'productId' = l.line->>'productId')
         UNION ALL
         SELECT d.field, 'in_past' FROM (VALUES ('wantedBy'), ('validUntil')) AS d(field)
         WHERE step = 'send' AND (content->>d.field)::date < sourcing.today()
@@ -479,13 +497,15 @@ BEGIN
         (content->>'shippingMinor')::bigint, (content->>'totalMinor')::bigint);
     -- LEFT JOIN: a product deleted this very moment stops the save instead of leaving the quote.
     INSERT INTO sourcing.lines (quote_id, version, position, product_id, option_id, name_ar, name_en,
-        quantity, unit_price_halalas, total_halalas)
+        quantity, unit_price_halalas, total_halalas, label_ar, label_en)
     SELECT target, new_version, l.n, l.line->>'productId', l.line->>'optionId', p.name_ar, p.name_en,
         (l.line->>'quantity')::integer,
-        CASE new_version WHEN 0 THEN p.price_halalas ELSE (l.line->>'unitPriceMinor')::bigint END,
-        (l.line->>'totalMinor')::bigint
+        -- The price of the option, or of the product. Its state is about the public shop, so it is not read.
+        CASE new_version WHEN 0 THEN goods.price_halalas ELSE (l.line->>'unitPriceMinor')::bigint END,
+        (l.line->>'totalMinor')::bigint, goods.label_ar, goods.label_en
     FROM jsonb_array_elements(content->'lines') WITH ORDINALITY AS l(line, n)
-    LEFT JOIN souqak.products p ON p.id = l.line->>'productId' AND p.merchant_id = supplier;
+    LEFT JOIN souqak.products p ON p.id = l.line->>'productId' AND p.merchant_id = supplier
+    LEFT JOIN LATERAL souqak.sale_line(p.id, l.line->>'optionId') goods ON true;
     -- The person's own drafts move to this version. One that is there already stays where it is.
     refusal := souqak.attach_files(supplier, 'quote-attachment', record_id, ARRAY(
         SELECT i.id FROM jsonb_array_elements_text(coalesce(content->'attachmentIds', '[]')) WITH ORDINALITY AS i(id, n)
@@ -504,14 +524,26 @@ CREATE FUNCTION sourcing.create_order(q sourcing.quotes) RETURNS text
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     new_id text := 'so-' || substr(q.id, 3);
+    wanted record;
+    moved text;
 BEGIN
+    -- The goods of each option are put aside. In this order, as every buyer takes them.
+    FOR wanted IN SELECT l.option_id, l.quantity FROM sourcing.lines l
+        WHERE l.quote_id = q.id AND l.version = q.version AND l.option_id IS NOT NULL
+        ORDER BY l.product_id COLLATE "C", l.option_id COLLATE "C"
+    LOOP
+        moved := souqak.move_option_stock(wanted.option_id, wanted.quantity, 'hold');
+        IF moved <> 'ok' THEN
+            RAISE EXCEPTION '%', moved USING ERRCODE = 'SQ002';
+        END IF;
+    END LOOP;
     INSERT INTO souqak.orders (id, merchant_id, status) VALUES (new_id, q.supplier_id, 'pending');
     -- The supplier's order list reads this record. Its quantity and amount are exact.
     INSERT INTO dashboard.activity (merchant_id, area, tab, id, status, occurred,
         title_ar, title_en, detail_ar, detail_en, quantity, amount_halalas, active)
     SELECT q.supplier_id, 'supplier', 'orders', new_id, 'pending', sourcing.today(),
-        left(string_agg(l.name_ar, ' + ' ORDER BY l.position), 256),
-        left(string_agg(l.name_en, ' + ' ORDER BY l.position), 256),
+        left(string_agg(l.name_ar || coalesce(' (' || l.label_ar || ')', ''), ' + ' ORDER BY l.position), 256),
+        left(string_agg(l.name_en || coalesce(' (' || l.label_en || ')', ''), ' + ' ORDER BY l.position), 256),
         upper(q.id), upper(q.id), sum(l.quantity), v.total_halalas, true
     FROM sourcing.versions v JOIN sourcing.lines l USING (quote_id, version)
     WHERE v.quote_id = q.id AND v.version = q.version
@@ -670,6 +702,8 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'invalid', 'fields', jsonb_build_object('attachmentIds',
             CASE SQLERRM WHEN 'missing' THEN 'not_found' WHEN 'too_many' THEN 'too_many'
                 WHEN 'full' THEN 'too_large' ELSE 'invalid' END));
+    WHEN SQLSTATE 'SQ002' THEN
+        RETURN jsonb_build_object('outcome', CASE SQLERRM WHEN 'short' THEN 'out_of_stock' ELSE 'option_gone' END);
     END;
 END
 $$;
@@ -783,6 +817,15 @@ BEGIN
                 -- The first picture that passed the scan. /api/files/{id}?as={store} shows it.
                 'pictureId', (SELECT f.id FROM souqak.files_at(p.merchant_id, 'product-picture', p.id) f
                     WHERE f.scan = 'clean' ORDER BY f.position, f.id LIMIT 1))
+                -- What a line of this product must name one of. Only products with options have the key.
+                || CASE WHEN souqak.has_options(p.id) THEN jsonb_build_object('options', (
+                    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'labelAr', goods.label_ar,
+                            'labelEn', goods.label_en, 'unitPriceMinor', goods.price_halalas,
+                            'stock', CASE WHEN goods.available > 0 THEN 'available' ELSE 'out_of_stock' END)
+                        || CASE viewer WHEN 'supplier' THEN jsonb_build_object('available', goods.available) ELSE '{}' END
+                        ORDER BY c.position, c.id)
+                    FROM souqak.product_combinations c CROSS JOIN LATERAL souqak.sale_line(p.id, c.id) goods
+                    WHERE c.product_id = p.id AND c.retired_at IS NULL)) ELSE '{}' END
                 || CASE viewer WHEN 'supplier' THEN jsonb_build_object('available', p.on_hand) ELSE '{}' END
                 ORDER BY p.name_en, p.id), '[]')
             FROM page p LEFT JOIN sourcing.minimums m ON m.product_id = p.id),
@@ -879,6 +922,26 @@ BEGIN
         'revision', coalesce(saved.revision, 0)::text);
 END
 $$;
+
+-- Messages about a quote (2026-12-24-messages.sql). The vendor is always the asking side, so both
+-- find the same conversation. A draft is one side's own, so there is nothing to talk about yet.
+CREATE FUNCTION messaging.quote_subject(ref text, person text, business text) RETURNS messaging.subject
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    answer messaging.subject;
+BEGIN
+    SELECT NULL::text, q.vendor_id, q.supplier_id,
+        CASE WHEN v.active AND s.active THEN 'open' ELSE 'closed' END,
+        'عرض السعر ' || upper(q.id), 'Quote ' || upper(q.id)
+    INTO answer
+    FROM sourcing.quotes q
+    JOIN souqak.stores v ON v.id = q.vendor_id
+    JOIN souqak.stores s ON s.id = q.supplier_id
+    WHERE q.id = ref AND q.state <> 'draft' AND business IN (q.vendor_id, q.supplier_id);
+    RETURN answer;
+END
+$$;
+REVOKE ALL ON FUNCTION messaging.quote_subject(text, text, text) FROM PUBLIC;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sourcing FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
