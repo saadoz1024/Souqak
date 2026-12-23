@@ -7,6 +7,7 @@ import { readConversation } from "./messages.ts";
 import { readOrder, readStoreOrder } from "./orders.ts";
 import { readProduct } from "./products.ts";
 import type { Member, Person, Who } from "./request.ts";
+import { readReturn, readStoreReturn } from "./returns.ts";
 import { failed, readJson, refuse as refuseRequest, send, stop, type Result } from "./route.ts";
 import { ask as askService } from "./service.ts";
 
@@ -68,6 +69,7 @@ export const subjectChecks: CanSee = {
     return seen(found) && found.ok && found.value.product !== null;
   },
   conversation: async (actor, id) => seen(await readConversation(actor, id)),
+  return: async (actor, id) => seen(member(actor) ? await readStoreReturn(actor, id) : await readReturn(actor, id)),
   review: async (actor, id) =>
     (await actor.query("SELECT souqak.may_open_review($1) AS yes", [id])).rows[0]?.yes === true,
   async "support-request"(actor, id) {
