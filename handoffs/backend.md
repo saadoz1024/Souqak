@@ -22,7 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `88da0d74`**, all nine check parts passed (1,207 passed, 1 skipped), scan clean. New, asked by Frontend: `SOUQAK_SIMULATED_PAYMENT`, `payment_closed`, `lines` instead of `slugs`, `souqak.is_ticked`. 176 runs it as `eb160edd`. Piece 11 is told to keep `is_ticked` in its `checkout_quote`: **check at its join**. Worktree `backend-checkout` is no longer needed; its `node_modules` is a junction to `backend-base`: remove the junction with `rmdir` first.
+- **Pushed: `88da0d74`**, all nine check parts passed (1,207 passed, 1 skipped), scan clean. New, asked by Frontend: `SOUQAK_SIMULATED_PAYMENT`, `payment_closed`, `lines` instead of `slugs`, `souqak.is_ticked`. 176 ran it as `eb160edd`: all six checks green. Piece 11 is told to keep `is_ticked` in its `checkout_quote`: **check at its join**. Worktree `backend-checkout` is no longer needed; its `node_modules` is a junction to `backend-base`: remove the junction with `rmdir` first.
 - **Pushed: `82eca2c4`**, all nine check parts passed (1,204 passed, 1 skipped), scan clean. 176 ran it as `df266f90`: all six checks green. Told: Frontend. On top of `c3741a59`: a V056 test, piece 12 (`3f8e5fdc`, read in full, no blocker) and `messaging.manufacturing_subject` (ref = the id of the factory's copy; the factory may start only when the supplier's public profile went with the request). Pinned, scan done.
 - **Pushed: `c3741a59`**, all nine check parts passed (1,173 passed, 1 skipped), scan clean. New: piece 8 (`d5512cab`), `conversation` in `subjectChecks`, names of stores in chats, the corrected pilot upgrade test. 176 ran it as `07596a30`: all jobs green. Told: Frontend, 6, Head.
 - **Pushed: `7ad9c6a2`**, all nine check parts passed (1,145 passed, 1 skipped), scan clean. New: main `491e136b`, V056, pieces 10, 19b and 20, `begin_store_page` at the approval, links checked on both sides (at most 40 characters). 176 ran it as `abafed5c`: `database-native (2)` FAILED, only `merchant-pilot-db.mjs` (its `SELECT *` before and after an upgrade saw the new columns `option_id`, `published_at`, `published_by`; the data was intact). Corrected in the next push. Told: 8, 12, 19a, Frontend.
@@ -70,6 +70,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 3. The report to the Head went out at 04:30 (13 complete, 14 joined, database 13 of 19, eight questions for Saad). After the push of 12: complete 14, joined 15, database 14 of 19.
 
 Left over after the joins, nobody owns it yet:
+- Before registration opens: a limit on guessing coupon codes, in the check route AND in the checkout's review.
 - Subjects for messages: `quote` is with piece 6, `manufacturing` is done, `order` is open: an order has several stores, so its ref must name the store too. Give it to 11 or do it after 11.
 - Quotes with `optionId`: piece 6 is at work on it.
 - A file purpose for pictures of categories and brands (10 with 7). Suppliers cannot create attributes, so they have no options.
@@ -128,7 +129,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | `3f8e5fdc`, joined locally in `82eca2c4`. Complete | none | Nothing. Left out: notice of production progress |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `21434d38`, joined. Complete | none | Kinds that are missing: product approval, disputes, staff, low stock |
 | 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `721b1166`, joined. Complete | none | Dashboard and appearance rows for team members are NOT built, my decision: those old tables hold samples only and have no right names |
-| 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
+| 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | `9e421ac5` coupons, NOT joined: waits for reviews, same migration | reviews at work | Told 04:58: merge `88da0d74`, `lines` as in checkout. At the join: its line in the pilot list, `coupons-native.mjs` runs first on 176 |
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | `e4d9fc06`, joined in `7ad9c6a2`. Complete | none | Nothing |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | `bfdf68dd`, joined in `7ad9c6a2`. Complete | none | Nothing. `SOUQAK_TWO_STEP_KEY` is set nowhere |
 | 11 Ship and track | `mcp:launch:5dedba5461207540e2947f03d9c603eaeb1e43b6e6eee865f7f9a0f5766fa41e` | none | `backend/fulfilment`, started 04:19 | `orders/piece-11.md` |
