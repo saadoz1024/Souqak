@@ -3,7 +3,7 @@
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
 import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
-import type { Member, Person, Who } from "./request.ts";
+import { app, type Member, type Person, type Who } from "./request.ts";
 import type { Result as Answer } from "./route.ts";
 
 /** A person for themselves, or a member for one business. Only lib/server/request.ts makes one. */
@@ -205,15 +205,20 @@ export async function countUnread(actor: Actor): Promise<Result<{ conversations:
 const reply = (result: Result<object>) =>
   send(result, result.ok && "repeated" in result.value && !result.value.repeated ? 201 : 200);
 
+/** Messages are off on a server until somebody decides to open them. */
+export const messagesOpen = (env: Record<string, string | undefined>) => env.SOUQAK_MESSAGES === "1";
+
 /** `/api/messages` lists and starts, `/api/messages/unread` counts, `/api/messages/<id>` reads, sends and marks.
  * With `?business=<store>` a member writes for that business, without it a person for themselves. The page
- * says it each time, so that a second tab with another business can never send from the wrong side. */
-export function createMessages(who: Pick<Who, "person" | "member">, origin: string) {
+ * says it each time, so that a second tab with another business can never send from the wrong side.
+ * Unless `open`, every one of them answers 503 `messages_closed` before anybody is identified. */
+export function createMessages(who: Pick<Who, "person" | "member">, origin: string, open = false) {
   return async function messages(request: Request, id?: string): Promise<Response> {
     const { method } = request;
     const stopped = stop(request, origin,
       id === undefined ? ["GET", "POST"] : id === "unread" ? ["GET"] : ["GET", "POST", "PATCH"]);
     if (stopped) return stopped;
+    if (!open) return refuseRequest(503, "messages_closed");
     try {
       // The body can arrive slowly, so who is asking is looked up after it. Its limit has room for
       // 4000 characters and ten files, even with every character escaped.
@@ -235,4 +240,11 @@ export function createMessages(who: Pick<Who, "person" | "member">, origin: stri
       return failed(error);
     }
   };
+}
+
+/** For both route files. Without a database they answer 404. */
+export async function answerMessages(request: Request, id?: string): Promise<Response> {
+  const site = await app();
+  if (!site) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  return createMessages(site.who, site.origin, messagesOpen(process.env))(request, id);
 }

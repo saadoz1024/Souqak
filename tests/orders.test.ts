@@ -86,6 +86,7 @@ test("every outcome has its HTTP answer", async () => {
     [{ outcome: "missing", field: "address" }, 404, { error: "missing", field: "address" }],
     [{ outcome: "stale", field: "billing", revision: "2" }, 409, { error: "stale", field: "billing", revision: "2" }],
     [{ outcome: "empty" }, 409, { error: "empty" }],
+    [{ outcome: "cannot_order" }, 409, { error: "cannot_order" }],
     [{ outcome: "conflict", order }, 409, { error: "conflict", order }],
     [{ outcome: "open", order }, 409, { error: "open", order }],
     [{ outcome: "changed", review }, 409, { error: "changed", review: { ...review, payment: "simulated" } }],

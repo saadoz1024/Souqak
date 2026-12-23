@@ -117,6 +117,10 @@
     "d46d8a49005bbf5ebc8bc0b715672981ecaed86352df9d79979eb21305608522"
   ],
   [
+    "2026-12-24-coupons-reviews.sql",
+    "16a3b2150e20e519fc996e3a7ca0d387803ac081842d4452d947db537b90b59d"
+  ],
+  [
     "2026-12-24-listing-review.sql",
     "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
   ],
@@ -130,7 +134,7 @@
   ],
   [
     "2026-12-24-orders.sql",
-    "c41cb77307a8d49d53cbf742063fcdc16f6461acc65b14469e02a9dd92bdab7d"
+    "05fc8cba4f6227023810b2d0328977839ab431de9637ef2548cd21b337b11ee4"
   ],
   [
     "2026-12-24-people-lists.sql",
@@ -138,11 +142,11 @@
   ],
   [
     "2026-12-24-product-options.sql",
-    "73600f0c2af79298da98b4e67d060da0e2bf9a039c896a1b48b33492c968e70c"
+    "f24ae6c3c22f82c50a26c935f40372b6878fa11b9c4f9cce6ceae8c786061b87"
   ],
   [
     "2026-12-24-quotes.sql",
-    "b7dc38058eb9c0b7720e25dc11f87e37e6c21f2062f935b628b9c56768d378f6"
+    "177a410c63906000e74da1d83a93aa2ed0069f327cb2ec3a3883fe8eb00a801c"
   ],
   [
     "2026-12-24-shared-connection.sql",
@@ -167,5 +171,9 @@
   [
     "2026-12-25-notices.sql",
     "6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040"
+  ],
+  [
+    "2026-12-25-reports.sql",
+    "a8992a4e4d8678c9113ebbe171ae9cf1cf3cd001818ecc6c0bb71879150b227b"
   ]
 ]
