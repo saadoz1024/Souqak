@@ -14,7 +14,8 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.team.read', 'business'), ('vendor.team.invite', 'business'), ('vendor.team.manage', 'business'),
     ('shopper.invitation.own', 'shopper');
 
--- Until now the team record alone knew the right to invite. Whoever holds it there holds it here too.
+-- Until now the team record alone knew the right to invite, as a comment in service_private.copy_team still says.
+-- From here on it has a name, so copy_team copies it like every other right. Whoever holds it there holds it here too.
 UPDATE souqak.memberships m SET permissions = array_append(m.permissions, 'vendor.team.invite')
 FROM team_private.state t CROSS JOIN jsonb_array_elements(t.payload->'members') AS o(member), souqak.stores s
 WHERE m.merchant_id = t.merchant_id AND m.user_id = o.member->>0 AND m.active
@@ -98,7 +99,8 @@ CREATE TABLE team_private.people (
     -- Who gave the rights last. An invitation is worth only what this person still holds.
     granted_by text,
     expires_at timestamptz,
-    joined_at timestamptz,
+    -- The present time of work, or the last one after a stop. Null for a person who has not worked here yet.
+    works_since timestamptz,
     stopped_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     revision bigint NOT NULL DEFAULT 1 CHECK (revision > 0),
@@ -131,14 +133,15 @@ BEGIN
         FROM jsonb_array_elements(payload->'members') AS m(member)
     LOOP
         -- The owner wrote their name and phone in the application. Nothing else is known about older members.
-        INSERT INTO team_private.people AS p (merchant_id, account_id, name, phone, role, permissions, state, joined_at)
+        INSERT INTO team_private.people AS p (merchant_id, account_id, name, phone, role, permissions, state, works_since)
         SELECT store, one.account, coalesce(left(a.person->>'fullName', 100), ''), left(a.person->>'phone', 20),
             CASE WHEN one.owner THEN 'owner' ELSE 'assistant' END, one.rights, 'active', clock_timestamp()
         FROM (SELECT 1) AS always LEFT JOIN LATERAL (
             SELECT x.steps->'person' AS person FROM service_private.applications x
             WHERE x.link = store AND x.person = one.account ORDER BY x.sent_at DESC NULLS LAST LIMIT 1) AS a ON true
         ON CONFLICT (merchant_id, account_id) DO UPDATE SET permissions = excluded.permissions, state = 'active',
-            stopped_at = NULL, revision = p.revision + 1
+            works_since = CASE WHEN p.state = 'active' THEN p.works_since ELSE excluded.works_since END, stopped_at = NULL,
+            revision = p.revision + 1
         WHERE p.state <> 'active' OR p.permissions <> excluded.permissions;
     END LOOP;
     -- A person who was stopped keeps the place. One who is gone from the record without that is gone here too.
@@ -203,9 +206,9 @@ CREATE FUNCTION team_private.person_view(p team_private.people) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT jsonb_build_object('id', p.id, 'name', p.name, 'email', p.email, 'phone', p.phone, 'role', p.role,
         'permissions', team_private.held(p), 'custom', team_private.is_custom(p), 'status', p.state,
-        -- Only while the person works here. What they did before or after is not the store's business.
+        -- Only while the person works here. What they did before, after or between is not the store's business.
         'lastSignInAt', CASE WHEN p.account_id IS NOT NULL THEN (SELECT max(h.at) FROM auth_private.history h
-            WHERE h.account_id = p.account_id AND h.event = 'signed_in' AND h.at >= p.joined_at
+            WHERE h.account_id = p.account_id AND h.event = 'signed_in' AND h.at >= p.works_since
                 AND (p.stopped_at IS NULL OR h.at <= p.stopped_at)) END,
         'owner', p.role = 'owner', 'me', p.account_id IS NOT DISTINCT FROM souqak.request_user(),
         'revision', p.revision::text)
@@ -387,7 +390,8 @@ BEGIN
     UPDATE team_private.people p SET name = next_one.name, phone = next_one.phone, role = next_one.role,
         permissions = next_one.permissions, state = next_one.state, granted_by = next_one.granted_by,
         expires_at = next_one.expires_at, revision = next_one.revision,
-        stopped_at = CASE step WHEN 'stop' THEN clock_timestamp() WHEN 'start' THEN NULL ELSE p.stopped_at END
+        works_since = CASE WHEN saved.state = 'inactive' AND next_one.state = 'active' THEN clock_timestamp() ELSE p.works_since END,
+        stopped_at = CASE WHEN next_one.state = saved.state THEN p.stopped_at WHEN step = 'stop' THEN clock_timestamp() END
     WHERE p.id = saved.id RETURNING * INTO next_one;
     IF next_one.state <> saved.state OR (saved.state = 'active' AND wanted IS DISTINCT FROM now_held) THEN
         PERFORM team_private.write_member(owner_id, saved.account_id, CASE WHEN next_one.state = 'active' THEN wanted END,
@@ -464,8 +468,8 @@ BEGIN
             OR team_private.covers(saved.granted_by, store, '{vendor.team.manage}')) THEN
         RETURN '{"outcome":"expired"}';
     END IF;
-    UPDATE team_private.people p SET account_id = me, state = p.starts, joined_at = clock_timestamp(), expires_at = NULL,
-        stopped_at = CASE p.starts WHEN 'inactive' THEN clock_timestamp() END, revision = p.revision + 1
+    UPDATE team_private.people p SET account_id = me, state = p.starts, expires_at = NULL,
+        works_since = CASE p.starts WHEN 'active' THEN clock_timestamp() END, revision = p.revision + 1
     WHERE p.id = saved.id RETURNING * INTO saved;
     IF saved.state = 'active' THEN
         PERFORM team_private.write_member(store, me, saved.permissions, 'accept', saved.granted_by);

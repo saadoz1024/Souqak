@@ -96,6 +96,28 @@ test("staff and users of a store", async t => {
     good(await changePerson(owner, id, { action: "stop", revision }));
     await sign("1 hour");
     assert.equal((await seen()).lastSignInAt ?? null, null, "stopped before that second was over");
+    // Signed in elsewhere while stopped: that stays hidden after the start too, however the start came about.
+    const between = async () => {
+      await db.query("DELETE FROM auth_private.history WHERE account_id=$1 AND event='signed_in'", [people.sara]);
+      await db.query("INSERT INTO auth_private.history (account_id,event,at) VALUES ($1,'signed_in',clock_timestamp())", [people.sara]);
+    };
+    await between();
+    assert.equal((await seen()).lastSignInAt, null, "while stopped");
+    good(await changePerson(owner, id, { action: "start", revision: (await seen()).revision }));
+    assert.equal((await seen()).lastSignInAt, null, "signed in while stopped, then started");
+    await sign("1 second");
+    assert.ok((await seen()).lastSignInAt, "signed in after the start");
+    // Another change of a working person does not begin a new time.
+    const working = await seen();
+    good(await changePerson(owner, id, { action: "edit", revision: working.revision, name: working.name, phone: "0500000009", role: working.role }));
+    assert.equal((await seen()).lastSignInAt, working.lastSignInAt);
+    // Back through the team record, not through the start.
+    const { payload: before } = await one("SELECT payload FROM team_private.state WHERE merchant_id='shop-one'");
+    good(await changePerson(owner, id, { action: "stop", revision: (await seen()).revision }));
+    await between();
+    await db.query("SELECT team_private.follow_record('shop-one', $1::jsonb)", [JSON.stringify(before)]);
+    assert.deepEqual([(await seen()).status, (await seen()).lastSignInAt], ["active", null], "back through the record");
+    await db.query("UPDATE team_private.people SET state='inactive', stopped_at=clock_timestamp() WHERE id=$1", [id]);
     good(await changePerson(owner, id, { action: "start", revision: (await seen()).revision }));
   });
 
@@ -186,7 +208,12 @@ test("staff and users of a store", async t => {
     assert.equal(why(await acceptInvitation(app.person(people.noura), found.id)), "missing");
     found = await join("noura", { status: "inactive", role: "assistant" });
     assert.deepEqual([found.status, (await held("noura")).active], ["inactive", false]);
+    const signed = () => db.query("INSERT INTO auth_private.history (account_id,event,at) VALUES ($1,'signed_in',clock_timestamp())", [people.noura]);
+    const lastSeen = async () => (await list(owner, { search: "noura@" })).people[0].lastSignInAt;
+    await signed();
+    assert.equal(await lastSeen(), null, "accepted, but not working yet");
     good(await changePerson(owner, found.id, { action: "start", revision: found.revision }));
+    assert.equal(await lastSeen(), null, "signed in before the start");
     assert.deepEqual(await held("noura"), { active: true, permissions: role.assistant });
   });
 
@@ -267,7 +294,7 @@ test("staff and users of a store", async t => {
     assert.deepEqual([...new Set(rows.map(({ action }) => action))].sort(), ["accept", "edit", "invite", "remove", "renew", "rights", "start", "stop"]);
     assert.ok(rows.every(({ actor, at }) => Object.values(people).includes(actor) && at));
     assert.doesNotMatch(JSON.stringify(rows.map(({ changes }) => changes)), /example|Sara|\+966|فاطمة/);
-    assert.deepEqual(rows.find(({ action }) => action === "edit").changes.role, { from: "orders", to: "products" });
+    assert.deepEqual(rows.find(({ action, changes }) => action === "edit" && changes.role).changes.role, { from: "orders", to: "products" });
   });
 
   await t.test("the addresses", async () => {
