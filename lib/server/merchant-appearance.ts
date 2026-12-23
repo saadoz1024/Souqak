@@ -85,8 +85,9 @@ export async function merchantAppearance(request: Request, merchantId: string) {
       if (row.outcome !== "ok" || typeof row.revision !== "string") throw new Error("Invalid draft result");
       const savedRevision = Number(row.revision);
       if (!revision(savedRevision)) throw new Error("Invalid saved revision");
-      if (row.layout === null && savedRevision === 0)
-        return preview ? failure(404) : Response.json({ revision: 0, draft: null }, { headers });
+      // Also a draft that holds only parts this editor does not know, as after an approval.
+      if (row.layout === null)
+        return preview ? failure(404) : Response.json({ revision: savedRevision, draft: null }, { headers });
       if (preview && savedRevision !== Number(preview[1])) return failure(409);
       const layout = validateLayout(row.layout, selected.source);
       if (!layout || savedRevision === 0) throw new Error("Invalid saved draft");
