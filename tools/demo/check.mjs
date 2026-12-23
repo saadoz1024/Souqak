@@ -63,7 +63,8 @@ const covered = (page) => page.evaluate(() => {
 });
 const atEnd = async (page) => {
   await page.evaluate(() => { document.scrollingElement.scrollTop = document.scrollingElement.scrollHeight; });
-  await page.waitForTimeout(150);
+  /* The button takes its place 100 ms after the last scroll; measured on a slowed computer, it was there within 400 ms. */
+  await page.waitForTimeout(700);
   return covered(page);
 };
 const expect = (ok, why) => { if (!ok) throw Error(why); };

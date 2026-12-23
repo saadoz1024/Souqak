@@ -111,11 +111,15 @@
     } else if (!own) enter[frame] = paint;
   }
 
+  /* On a phone the search panel lies over these buttons until a press beside it closes it. */
+  const beside = () => { if (document.querySelector("#search-panel:not([hidden])")) document.body.click(); };
+  /* The box of W028 and the spinner of W043 cover the header and lead to another screen themselves. */
+  const covered = ["W028", "W043"];
   const invited = () => !member() && !!document.querySelector(".demo-entry");
   demo.routes({
     rules: [
-      { from: "*Website", setup: [uncover], on: ".demo-sign-in", to: "W011", when: invited },
-      { from: "*Website", setup: [uncover], on: ".demo-join", to: "W016", when: invited },
+      { from: "*Website", not: covered, setup: [uncover, beside], on: ".demo-sign-in", to: "W011", when: invited },
+      { from: "*Website", not: covered, setup: [uncover, beside], on: ".demo-join", to: "W016", when: invited },
       { from: "W002", on: ".demo-dashboard", setup: [() => { demo.save({ kind: "merchant" }); dashboardEntry(); }], to: () => HOME[kind()] },
       /* The mark on the sign-in card and in the header of the steps goes home, so nobody is stuck there. */
       { from: ["V001", "W011", "W012", "W016"], on: ".app-mark .art", to: "W001" },

@@ -17,6 +17,8 @@ const FINE = [
   /^in review$|\bin review( \d+)?$/i,
   // V037: a carrier that is switched off.
   /^غير مفعل$/,
+  // Head's order: said once on the dashboard that opens instead of steps that are not drawn (routes/a-entry.js).
+  /^The registration steps for (a supplier|a factory|an investor) are not designed yet, so the dashboard opens at once\.$/,
 ];
 // The demo's own words about itself, which belong in the guide and on the start pages only.
 const OWN = /بيانات تجريبية|عرض تجريبي|لا يرسل أي شيء|\((مثال|تجريبية?|sample|example)\)|sample (data|details)\b|\b(this|the) demo\b|^demo[:.] |^demo with|nothing is sent/i;
