@@ -1,6 +1,6 @@
 "use client";
 import { ImageOff, ShoppingBasket, Store } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { changedPrices, forgetSeen, keepSeen, readSeen, type Prices } from "../../lib/seen-prices";
@@ -239,29 +239,30 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   );
 }
 
-/** W038. */
-function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all" | null; name: string; keep: () => void; remove: () => void }) {
+/** W038. A number: so many products that lie only on this device, and `name` names them. */
+function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all" | number | null; name: string; keep: () => void; remove: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (what && !dialog.current!.open) openQuestion(dialog.current!);
     if (!what) dialog.current?.close();
   }, [what]);
-  const all = what === "all";
+  const id = useId();
+  const all = what === "all", line = what && typeof what === "object" ? what : null, device = typeof what === "number";
   return (
-    <dialog ref={dialog} className={css.remove} aria-labelledby="remove-title" aria-describedby="remove-text" onClose={keep}>
+    <dialog ref={dialog} className={css.remove} aria-labelledby={id + "title"} aria-describedby={id + "text"} onClose={keep}>
       <button type="button" className={css.close} aria-label={t("إغلاق", "Close")} onClick={keep}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
-      <h2 id="remove-title">{all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
-      <p className={css["remove-text"]} id="remove-text">{all ? t("ستخرج كل المنتجات من السلة. تبقى المفضلة كما هي.", "Every product leaves the basket. Your favourites stay as they are.")
-        : what?.priceMinor === null ? t("هل تريد إزالة هذا العنصر؟ لم يعد معروضًا للبيع، فلا يمكنك إضافته مرة أخرى الآن.", "Do you want to remove this item? It is no longer for sale, so you cannot add it again now.")
+      <h2 id={id + "title"}>{device ? t("إزالتها من هذا الجهاز؟", "Remove them from this device?") : all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
+      <p className={css["remove-text"]} id={id + "text"}>{device ? <>{name && <><bdi>{name}</bdi><br /></>}{t(`${countItems(what, "ar")}. لا يمكن التراجع عن ذلك.`, `${countItems(what, "en")}. This cannot be undone.`)}</> : all ? t("ستخرج كل المنتجات من السلة. تبقى المفضلة كما هي.", "Every product leaves the basket. Your favourites stay as they are.")
+        : line?.priceMinor === null ? t("هل تريد إزالة هذا العنصر؟ لم يعد معروضًا للبيع، فلا يمكنك إضافته مرة أخرى الآن.", "Do you want to remove this item? It is no longer for sale, so you cannot add it again now.")
         : t("هل تريد إزالة هذا العنصر؟ يمكنك إضافته مرة أخرى لاحقًا إذا غيرت رأيك.", "Do you want to remove this item? You can add it again later if you change your mind.")}</p>
-      {what && !all && (
+      {line && (
         <div className={css.chosen}>
-          <span className={css["chosen-art"]}>{what.image ? <img src={what.image} alt="" /> : <ImageOff size={28} strokeWidth={1.2} aria-hidden="true" />}</span>
-          <div><p>{name}</p>{what.priceMinor !== null && <strong><bdi dir="ltr">{price(what.priceMinor)}</bdi></strong>}</div>
+          <span className={css["chosen-art"]}>{line.image ? <img src={line.image} alt="" /> : <ImageOff size={28} strokeWidth={1.2} aria-hidden="true" />}</span>
+          <div><p>{name}</p>{line.priceMinor !== null && <strong><bdi dir="ltr">{price(line.priceMinor)}</bdi></strong>}</div>
         </div>
       )}
       <button type="button" className={css["choice-remove"]} onClick={() => { dialog.current?.close(); remove(); }}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
-      <button type="button" className={css["choice-keep"]} autoFocus onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
+      <button type="button" className={css["choice-keep"]} autoFocus data-safe onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
     </dialog>
   );
 }
@@ -294,6 +295,10 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
   }, [key, tries]);
   // All in one step: each step of its own would ask the shop for the next hundred again.
   const remove = (which: string[]) => device.drop(which, true);
+  // Exactly these, also when the box changes under the question.
+  const [asking, setAsking] = useState<{ slugs: string[]; names: string } | null>(null);
+  const question = <Question t={t} what={asking && asking.slugs.length} name={asking?.names ?? ""} keep={() => setAsking(null)}
+    remove={() => { const which = asking!.slugs; setAsking(null); void remove(which).then(top); }} />;
   const later = () => { setHidden(true); top(); };
   // The first button changes what it does ("Add" becomes "Remove"), and the box goes away. The second press of a double
   // click, or a key held down, must not reach what comes in its place: `key` makes it another button.
@@ -314,10 +319,11 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
         : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
       <div>
-        {listings ? <button key="gone" type="button" className={css.later} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
+        {listings ? <button key="gone" type="button" className={css.later} onClick={() => setAsking({ slugs, names: "" })}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
           : <button key="again" type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
         <button type="button" className={css.later} onClick={later}>{t("ليس الآن", "Not now")}</button>
       </div>
+      {question}
     </section>
   );
 
@@ -373,9 +379,10 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
       <div>
         {offered.length > 0 ? <button key="join" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
-          : <button key="refused" type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
+          : <button key="refused" type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) setAsking({ slugs: refused.map(({ slug }) => slug), names: refused.map(({ nameAr, nameEn }) => lang === "ar" ? nameAr : nameEn).join(lang === "ar" ? "، " : ", ") }); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
         <button type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) later(); }}>{t("ليس الآن", "Not now")}</button>
       </div>
+      {question}
     </section>
   );
 }

@@ -433,7 +433,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
           : t("متأكد من حذف المنتج ؟", "Delete this product?")}</h2>
         <p id="ask-text">{asking.length === 1 && <><bdi>{name(asking[0]!)}</bdi><br /></>}{t("لا يمكن التراجع عن الحذف.", "This cannot be undone.")}</p>
         <button type="button" className={css.askYes} onClick={() => { dialog.current?.close(); void save("delete", asking); }}>{t("حذف", "Delete")}</button>
-        <button type="button" className={css.askNo} autoFocus onClick={() => dialog.current?.close()}>{t("لا ، احتفظ بهذا", "No, keep this")}</button>
+        <button type="button" className={css.askNo} autoFocus data-safe onClick={() => dialog.current?.close()}>{t("لا ، احتفظ بهذا", "No, keep this")}</button>
       </dialog>
     </div>
   );

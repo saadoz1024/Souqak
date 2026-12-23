@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, api = "/api/shopper/basket";
@@ -443,6 +444,44 @@ export default async function check({ origin, people, as }) {
       await page.waitForTimeout(300);
     }
     assert.deepEqual(errors, []);
+    await context.close();
+  });
+
+  for (const [width, seed] of [[1440, 5], [390, 6]]) await step(`quick ${width}: random quick presses take nothing out without an answer`, async () => {
+    const who = width === 390 ? "twoStores" : "closedStore", random = dice(seed), touch = width === 390, context = await device(who, "en", width), seen = [];
+    await watch(context);
+    const page = await context.newPage(), dialog = page.getByRole("dialog"), main = page.locator("main");
+    let losses = [];
+    page.on("request", request => {
+      if (request.method() !== "POST" || !request.url().endsWith(api)) return;
+      const wish = request.postDataJSON().change;
+      if (wish.type === "clear" || wish.type === "quantity" && wish.quantity === null) losses.push({ at: Date.now(), what: wish.slug ?? "all" });
+    });
+    await page.route("**" + api, async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 50 + random() * 550)); await route.fulfill({ response }).catch(() => {}); });
+    for (let round = 0; round < 3; round++) {
+      await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'");
+      await fill(who, { chair: 1, sweater: 1, perfume: 1, "test-one-product-2": 1 });
+      await as(null, "UPDATE souqak.products SET published = false WHERE id = 'perfume'");
+      losses = [];
+      await page.goto(origin + "/basket", { waitUntil: "networkidle" });
+      const out = lines(page).getByRole("button", { name: "Remove from the basket" }), gone = lines(page).getByRole("button", { name: "Remove", exact: true }), all = main.getByRole("button", { name: "Clear all", exact: true });
+      const answers = [];
+      for (const [opener, words] of [[out.first(), "Remove"], [all, "Clear all"]]) {
+        await opener.click();
+        const yes = dialog.getByRole("button", { name: words, exact: true });
+        await yes.waitFor();
+        const at = await place(yes);
+        answers.push(() => at);
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(900);
+      }
+      const minus = async () => place(out.nth(Math.floor(random() * Math.max(1, await out.count()))));
+      await pressAround({ page, random, touch, aims: [minus, minus, () => place(gone.first()), () => place(all), () => place(lines(page).first().getByRole("button", { name: "Increase quantity" })), ...answers, ...answers] });
+      await page.waitForTimeout(1500);
+      seen.push(await asked(page, losses, ["Remove", "Clear all"]));
+    }
+    await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'");
+    console.log("     " + JSON.stringify(seen));
     await context.close();
   });
 
