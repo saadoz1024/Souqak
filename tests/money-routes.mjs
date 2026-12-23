@@ -25,10 +25,10 @@ const money = createMoney(shop);
 const plans = createPlans(shop);
 const staffMoney = createStaffMoney(shop);
 
-function request(path, { cookie, body, from = origin, method = body ? "POST" : "GET" } = {}) {
+function request(path, { cookie, id, body, from = origin, method = body ? "POST" : "GET" } = {}) {
   return new Request(origin + path, {
     method, body: body && JSON.stringify(body),
-    headers: { host: "shop.example", "x-caller": "198.51.100.7", ...(cookie && { cookie }),
+    headers: { host: "shop.example", "x-caller": "198.51.100.7", ...(cookie && { cookie }), ...(id && { "x-souqak-account": id }),
       ...(method === "POST" && { origin: from, "content-type": "application/json" }) },
   });
 }
@@ -59,7 +59,7 @@ test("money routes", async t => {
   const get = async (path, search = "", who = owner, store = "shop-a") =>
     read(await money(request("/api/vendor/money/" + store + search, { cookie: who.cookie }), store, path));
   const post = async (path, body, who = owner, from) =>
-    read(await money(request("/api/vendor/money/shop-a", { cookie: who.cookie, body, from }), "shop-a", path));
+    read(await money(request("/api/vendor/money/shop-a", { cookie: who.cookie, id: who.id, body, from }), "shop-a", path));
   const bank = { revision: "0", label: "Main", bankName: "Example Bank", lastFour: "4821" };
 
   await t.test("only a signed-in member from our own page", async () => {
@@ -119,7 +119,7 @@ test("money routes", async t => {
     const path = "/api/business/plan/shop-a";
     const page = await read(await plans(request(path, { cookie: owner.cookie }), "shop-a"));
     assert.deepEqual([page.status, page.result.current], [200, null]);
-    const chosen = await read(await plans(request(path, { cookie: owner.cookie,
+    const chosen = await read(await plans(request(path, { cookie: owner.cookie, id: owner.id,
       body: { action: "choose", revision: "0", key: randomUUID(), planId: "vendor-basic", period: "month" } }), "shop-a"));
     assert.deepEqual([chosen.status, chosen.result.current.planId], [200, "vendor-basic"]);
     assert.equal((await read(await plans(request(path, { cookie: stranger.cookie }), "shop-a"))).status, 403);
@@ -132,7 +132,7 @@ test("money routes", async t => {
     const found = await read(await staffMoney(list(), "requests"));
     const [{ id, revision }] = found.result.withdrawals;
     const closed = await read(await staffMoney(request("/api/staff/money",
-      { cookie: stranger.cookie, body: { id, revision, state: "cancelled" } }), "requests"));
+      { cookie: stranger.cookie, id: stranger.id, body: { id, revision, state: "cancelled" } }), "requests"));
     assert.deepEqual([closed.status, closed.result.state], [200, "cancelled"]);
     assert.equal((await get([])).result.availableMinor, 1000);
     const check = await read(await staffMoney(request("/api/staff/money/differences", { cookie: stranger.cookie }), "differences"));
