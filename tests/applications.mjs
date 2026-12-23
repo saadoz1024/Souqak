@@ -828,7 +828,8 @@ test("store applications and their review", async t => {
       "open_case", "own_cases", "read_case", "write_case", "read_business_profile", "save_business_profile",
       "list_business_profile", "list_partners", "read_partner",
       "list_team", "add_person", "change_person", "own_invitations", "accept_invitation",
-      "services_overview", "list_services", "read_service", "read_affiliates", "save_affiliate_rate"].map(name => [name, "app_login"])));
+      "services_overview", "list_services", "read_service", "read_affiliates", "save_affiliate_rate",
+      "model_times", "request_booking", "list_bookings"].map(name => [name, "app_login"])));
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])
       await assert.rejects(app.person("reviewer").query(sql), { code: "42501" }, sql);
