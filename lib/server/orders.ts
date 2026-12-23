@@ -94,7 +94,12 @@ export type StoreOrder = Amounts & {
   lines: Line[];
 };
 
+/** The words of the screens for a seller's share. ready_to_ship: accepted, and every piece is in a parcel that waits. */
+export const stages = ["new", "being_prepared", "ready_to_ship", "shipped", "completed", "cancelled"] as const;
+export type Stage = typeof stages[number];
+
 export type Page<T> = { orders: T[]; total: number; page: number; size: number };
+export type StorePage = Page<StoreOrder & { stage: Stage }> & { counts: Partial<Record<Stage, number>> };
 
 export type Refusal = {
   ok: false;
@@ -143,8 +148,8 @@ export async function ask<T>(query: Query, sql: string, values: unknown[], name:
     ? refuse(outcome as Refusal["code"], rest) : refuse("unavailable");
 }
 
-function readPage(input: Record<string, unknown>): { values: [unknown, number, number] } | { errors: Errors } {
-  const errors: [string, FieldError][] = unexpected(input, ["status", "page", "size"]);
+function readPage(input: Record<string, unknown>, more: string[] = []): { values: [unknown, number, number] } | { errors: Errors } {
+  const errors: [string, FieldError][] = unexpected(input, ["status", "page", "size", ...more]);
   const number = (key: string, preset: number, most: number) => {
     const value = input[key] ?? String(preset);
     if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
@@ -176,12 +181,19 @@ export async function readOrder(person: Person, id: unknown): Promise<Answer<Ord
 const mayReadStore = ({ accountId, merchantId, memberships }: Member) =>
   permits({ userId: accountId, merchantId }, memberships, "vendor.order.read", merchantId);
 
-/** The paid parts of one store, newest first. The routes belong to the pieces for shipping and the store pages. */
-export async function listStoreOrders(member: Member, input: Record<string, unknown>): Promise<Answer<Page<StoreOrder>>> {
+/**
+ * The paid parts of one store, newest first, by `status`, `stage` and `product` (its id). `counts` follow the status and
+ * the product, not the stage. The routes belong to the pieces for shipping and the store pages.
+ */
+export async function listStoreOrders(member: Member, input: Record<string, unknown>): Promise<Answer<StorePage>> {
   if (!mayReadStore(member)) return refuse("denied");
-  const checked = readPage(input);
-  if ("errors" in checked) return refuse("invalid", checked);
-  return ask(member.query, "SELECT souqak.list_store_orders($1,$2,$3) AS answer", checked.values, "page");
+  const checked = readPage(input, ["stage", "product"]);
+  const { stage = null, product = null } = input;
+  const errors: Errors = "errors" in checked ? checked.errors : {};
+  if (stage !== null && !(stages as readonly unknown[]).includes(stage)) errors.stage = "invalid";
+  if (product !== null && (typeof product !== "string" || !product || product.length > 200)) errors.product = "invalid";
+  if ("errors" in checked || Object.keys(errors).length) return refuse("invalid", { errors });
+  return ask(member.query, "SELECT souqak.list_store_orders($1,$2,$3,$4,$5) AS answer", [...checked.values, stage, product], "page");
 }
 
 export async function readStoreOrder(member: Member, id: unknown): Promise<Answer<StoreOrder>> {

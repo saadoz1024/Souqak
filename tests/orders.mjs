@@ -337,7 +337,7 @@ test("orders", async t => {
     assert.deepEqual(part.shipTo, { ...withoutPhone, name: "Test Person" }, "the parcel still finds its way");
     assert.equal((await read(a, id)).order.shipTo.phone, home.phone, "the shopper sees the whole address");
     const all = (await parts(b, "shop-b")).page;
-    assert.deepEqual([all.total, all.orders[0]], [before + 1, part]);
+    assert.deepEqual([all.total, all.orders[0]], [before + 1, { ...part, stage: "new" }]);
     assert.ok((await parts(b, "shop-b", "completed")).page.orders.every(o => o.status === "completed"));
     assert.equal((await parts(b, "shop-b", null, 1)).page.orders.length, 1);
     assert.deepEqual([await partOf(a, "shop-b"), await parts(a, "shop-b"), await partOf(b, null)],
