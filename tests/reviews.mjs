@@ -193,7 +193,10 @@ test("reviews", async t => {
     for (const sql of ["SELECT * FROM souqak.reviews", "DELETE FROM souqak.review_votes",
       "SELECT souqak.store_rating('shop-a')", "SELECT souqak.review_files(NULL,'x','read')",
       "SELECT souqak.received_purchase('sara','p-1')"])
-      await assert.rejects(person("sara").query(sql), { code: "42501" }, sql).catch(error => { console.log("NOT REFUSED", sql); throw error; });
-    await assert.rejects(guest("SELECT souqak.write_review('p-1',5,'x',NULL)"), { code: "42501" });
+      await assert.rejects(person("sara").query(sql), { code: "42501" }, sql);
+    // Every request uses one login, so for a person who is not signed in the function itself has to say no.
+    const before = (await admin("SELECT count(*)::int AS n FROM souqak.reviews"))[0].n;
+    assert.equal((await guest("SELECT souqak.write_review('p-1',5,'x',NULL) AS a")).rows[0].a.outcome, "denied");
+    assert.equal((await admin("SELECT count(*)::int AS n FROM souqak.reviews"))[0].n, before);
   });
 });
