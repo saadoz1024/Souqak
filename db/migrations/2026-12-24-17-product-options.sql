@@ -1345,11 +1345,11 @@ BEGIN
 END
 $$;
 
--- What a list of products shows beside each one: the name of its store in both languages, and whether it
+-- What a list of products shows beside each one: its store, the store's name in both languages, and whether it
 -- is sold out, as in public_product: yes or no, never a number. In one pass, because sale_line for each
 -- combination is slow for a whole list. Only products that are for sale to the public.
 CREATE FUNCTION souqak.public_labels(slugs text[])
-RETURNS TABLE (slug text, store_ar text, store_en text, sold_out boolean)
+RETURNS TABLE (slug text, store_id text, store_ar text, store_en text, sold_out boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WITH shown AS MATERIALIZED (
         SELECT p.id, p.slug, p.merchant_id, coalesce(st.on_hand - st.held, 0) AS free
@@ -1365,7 +1365,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         CROSS JOIN souqak.option_settings o
         GROUP BY c.product_id
     )
-    SELECT w.slug, n.name_ar, n.name_en, coalesce(f.free, w.free) < 1
+    SELECT w.slug, w.merchant_id, n.name_ar, n.name_en, coalesce(f.free, w.free) < 1
     FROM shown w JOIN named n ON n.merchant_id = w.merchant_id LEFT JOIN offered f ON f.product_id = w.id
 $$;
 
@@ -1464,10 +1464,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
         WHERE p.published AND btrim(p.name_ar) <> '' AND btrim(p.name_en) <> '' AND btrim(p.description_ar) <> ''
             AND btrim(p.description_en) <> '' AND btrim(p.brand) <> '' AND btrim(p.store_label) <> ''
+    ), chosen AS MATERIALIZED (
+        -- The products of the chosen store: by its id, or by the old word on them until no page sends that word.
+        SELECT l.id, l.merchant_id FROM listed l, asked a
+        WHERE l.merchant_id = a.store OR (l.store_label = a.store
+            AND NOT EXISTS (SELECT FROM listed i, asked b WHERE i.merchant_id = b.store))
     ), found AS MATERIALIZED (
         -- The words, the category and the store: what no filter's numbers leave out.
         SELECT l.* FROM listed l CROSS JOIN asked a
-        WHERE (a.category IS NULL OR l.category = a.category) AND (a.store IS NULL OR l.store_label = a.store)
+        WHERE (a.category IS NULL OR l.category = a.category) AND (a.store IS NULL OR l.id IN (SELECT id FROM chosen))
             AND CASE WHEN cardinality(a.words) = 0 THEN true ELSE (
                 SELECT bool_and(strpos(t.plain, w) > 0)
                 FROM (SELECT souqak.plain_text(concat_ws(' ', l.name_ar, l.name_en, l.description_ar,
@@ -1566,9 +1571,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
                 'description', jsonb_build_object('ar', s.description_ar, 'en', s.description_en),
                 'category', s.category, 'brand', s.brand, 'priceHalalas', s.price, 'originalHalalas', s.original,
                 'image', '/design/' || s.slug || '.webp', 'rating', s.rating, 'store', s.store_label,
-                'storeAr', n.store_ar, 'storeEn', n.store_en, 'soldOut', n.sold_out)
+                'storeId', n.store_id, 'storeAr', n.store_ar, 'storeEn', n.store_en, 'soldOut', n.sold_out)
                 ORDER BY s.place), '[]')
             FROM shown s JOIN souqak.public_labels(ARRAY(SELECT x.slug FROM shown x)) n ON n.slug = s.slug),
+        -- Its name for the filter, also when the other filters leave nothing. Null when the old word fits several.
+        'store', (SELECT jsonb_build_object('id', c.id, 'ar', n.name_ar, 'en', n.name_en)
+            FROM (SELECT min(merchant_id) AS id FROM chosen HAVING count(DISTINCT merchant_id) = 1) c
+            CROSS JOIN LATERAL souqak.order_store_name(c.id) n),
         'total', (SELECT total FROM shape), 'pages', (SELECT pages FROM shape),
         'page', (SELECT least(a.page, s.pages) FROM asked a, shape s),
         'nothing', NOT EXISTS (SELECT FROM found),

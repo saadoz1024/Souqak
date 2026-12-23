@@ -608,7 +608,7 @@ BEGIN
             'slug', s.slug, 'productId', s.product_id, 'savedAt', souqak.utc_text(s.saved_at),
             'nameAr', s.name_ar, 'nameEn', s.name_en, 'priceMinor', s.price_halalas,
             'originalMinor', s.original_halalas, 'currency', 'SAR', 'rating', s.rating,
-            'store', s.store_label, 'storeAr', s.store_ar, 'storeEn', s.store_en,
+            'store', s.store_label, 'storeId', s.merchant_id, 'storeAr', s.store_ar, 'storeEn', s.store_en,
             'image', s.image) ORDER BY s.saved_at DESC, s.slug)
             FROM named s), '[]')) INTO result;
     RETURN result;

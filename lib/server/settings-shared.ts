@@ -1,8 +1,8 @@
 // Shared by the store settings and the stored content: field rules, the call to the database and the
 // checks every request passes. Server only.
 import type { Text } from "../catalog.ts";
-import { catalogEntries, publicCatalogSql } from "../database-contract.ts";
 import type { Closed } from "./access-switches.ts";
+import { publicProducts } from "./catalog-search.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { failed, readJson, refuse as refuseRequest, stop } from "./route.ts";
 
@@ -174,8 +174,8 @@ export async function call<T>(query: Query, sql: string, values: unknown[], pick
 /** Cards of products that are public at this moment, in the order given. */
 export async function productCards(guest: Query, slugs: readonly string[]) {
   if (!slugs.length) return [];
-  const { rows } = await guest(`SELECT * FROM (${publicCatalogSql}) c WHERE c.slug = ANY($1::text[])`, [slugs]);
-  return catalogEntries(rows, slugs).map(({ published: _, activeStore: __, ...card }) => card);
+  const place = new Map(slugs.map((slug, index) => [slug, index]));
+  return (await publicProducts(guest, slugs)).sort((a, b) => place.get(a.slug)! - place.get(b.slug)!);
 }
 
 // ---------------------------------------------------------------- Requests

@@ -14,7 +14,7 @@ export type Part<Item> = { items: Item[]; total: number; hidden: number; page: n
 export type SavedProduct = {
   slug: string; productId: string; savedAt: string; nameAr: string; nameEn: string;
   priceMinor: number; originalMinor: number; currency: "SAR"; rating: number | null; store: string;
-  storeAr: string; storeEn: string; image: string;
+  storeId: string; storeAr: string; storeEn: string; image: string;
 };
 export type FavoriteSupplier = { supplier: Record<string, unknown>; addedAt: string };
 export type FavoriteFactory = { factory: Record<string, unknown>; addedAt: string };
