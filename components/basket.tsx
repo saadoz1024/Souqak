@@ -78,6 +78,7 @@ export function useBasket(products: Product[]) {
     unsaved: boolean;
   }>({ data: empty, raw: null, unsaved: false });
   const channel = useRef<BroadcastChannel | null>(null);
+  const reread = useRef(() => {});
   function present(device: Device, raw: string | null, unsaved = false) {
     snapshot.current = { data: device, raw, unsaved };
     set(device);
@@ -110,6 +111,7 @@ export function useBasket(products: Product[]) {
       channel.current = new BroadcastChannel(key);
       channel.current.onmessage = sync;
     }
+    reread.current = sync;
     sync();
     window.addEventListener("pageshow", sync);
     window.addEventListener("focus", sync);
@@ -278,6 +280,7 @@ export function useBasket(products: Product[]) {
     quantity,
     toggle,
     clear,
+    read: () => reread.current(),
     prepareBasketClear,
     undo:
       before && !stale

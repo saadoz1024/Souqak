@@ -5,39 +5,44 @@ import type { PublicProduct } from "./server/catalog-search.ts";
 import type { Basket, Listing } from "./server/shopper-basket.ts";
 
 export type Change =
-  | { type: "quantity"; slug: string; quantity: number | null }
+  | { type: "quantity"; slug: string; optionId?: string; quantity: number | null }
   | { type: "save"; slug: string; saved: boolean }
   | { type: "clear" }
   | { type: "merge"; id: string; items: { slug: string; quantity: number | null; saved: boolean; selection: { productId: string; merchantId: string } }[] };
 
-const codes = ["stale", "not_for_sale", "choose_option", "conflict", "used", "denied", "signed_out", "unconfirmed", "unavailable"] as const;
+const codes = ["other_account", "stale", "not_for_sale", "choose_option", "conflict", "used", "denied", "signed_out", "unconfirmed", "unavailable"] as const;
 /** `device` is this browser's own storage, for a guest. */
-export type Refused = typeof codes[number] | "device";
+export type Refused = typeof codes[number] | "device" | "device_unread";
+/** `field` is the product that was refused, when it is one of several. */
+export type Refusal = { refused: Refused; field?: string };
 
 type Send = (address: string, init?: RequestInit) => Promise<Response>;
 const address = "/api/shopper/basket";
 
-async function ask<T>(send: Send, path: string, lost: Refused, init?: RequestInit): Promise<{ value: T } | { refused: Refused }> {
+/** `account` is the one the page was drawn for. The server refuses when another one has signed in since. */
+async function ask<T>(send: Send, path: string, lost: Refused, account: string | null, init?: RequestInit): Promise<{ value: T } | Refusal> {
   try {
-    const response = await send(path, { credentials: "same-origin", cache: "no-store", ...init });
-    const { result, error } = await response.json();
+    const response = await send(path, { credentials: "same-origin", cache: "no-store", ...init,
+      headers: { ...init?.headers, ...(account !== null && { "X-Souqak-Account": account }) } });
+    const { result, error, field } = await response.json();
     if (response.ok && result) return { value: result };
-    return { refused: codes.find(code => code === error) ?? "unavailable" };
+    return { refused: codes.find(code => code === error) ?? "unavailable", ...(typeof field === "string" && { field }) };
   } catch {
     // No answer, or one that is not ours.
     return { refused: lost };
   }
 }
 
-export const readStored = (send: Send = fetch) => ask<Basket>(send, address, "unavailable");
+export const readStored = (send: Send = fetch, account: string | null = null) => ask<Basket>(send, address, "unavailable", account);
 
-export const changeStored = (revision: string, change: Change, send: Send = fetch) =>
-  ask<Basket>(send, address, "unconfirmed", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }),
+export const changeStored = (revision: string, change: Change, send: Send = fetch, account: string | null = null) =>
+  ask<Basket>(send, address, "unconfirmed", account, {
+    // A press just before the page is left still arrives.
+    method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }),
   });
 
-export const readListings = (slugs: string[], send: Send = fetch) =>
-  ask<{ listings: Listing[] }>(send, `${address}/listings?` + new URLSearchParams(slugs.map(slug => ["slug", slug])), "unavailable");
+export const readListings = (slugs: string[], send: Send = fetch, account: string | null = null) =>
+  ask<{ listings: Listing[] }>(send, `${address}/listings?` + new URLSearchParams(slugs.map(slug => ["slug", slug])), "unavailable", account);
 
 export function refusedWords(refused: Refused, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -52,12 +57,18 @@ export function refusedWords(refused: Refused, lang: Locale): string {
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. راجع السلة قبل المحاولة مرة أخرى.",
       "The connection broke, so the change may have been saved. Look at the basket before you try again.");
     case "unavailable": return t("تعذّر الوصول إلى السلة الآن. حاول مرة أخرى.", "The basket cannot be reached just now. Try again.");
+    case "other_account": return t("سُجّل الدخول بحساب آخر في هذا المتصفح. هذه سلة ذلك الحساب.", "Another account has signed in on this browser. This is the basket of that account.");
+    case "device_unread": return t("تعذّرت قراءة السلة المحفوظة على هذا الجهاز الآن.", "The basket on this device cannot be read just now.");
     case "device": return t("تعذّر الحفظ على هذا الجهاز.", "This could not be saved on this device.");
   }
 }
 
 /** One product in the basket. Names, store and prices are null when it is no longer for sale. */
 export type Line = {
+  /** Its place in the basket. A product that is sold in options has one line for each chosen option. */
+  key: string; optionId: string | null;
+  /** The words of the chosen option, such as "Blue, M". */
+  option: string | null;
   slug: string; name: { ar: string; en: string } | null; store: string | null; image: string | null;
   quantity: number; priceMinor: number | null; originalMinor: number | null;
   /** Why it cannot be ordered like this: fewer in stock, none, it has options now, or anything else, such as no stock entered. */
@@ -67,6 +78,9 @@ export type Line = {
 // Only "sufficient" can be ordered. An answer that is not known here cannot.
 const shortages: Record<string, Line["short"]> = { sufficient: null, insufficient: "some", "out-of-stock": "all", choose: "options" };
 
+/** One line of the basket: a product, or one option of it. */
+export const lineKey = (slug: string, optionId?: string | null) => optionId ? `${slug}/${optionId}` : slug;
+
 /** The database answers the store's short label while nobody has entered its name. The one place that turns it into a name. */
 const storeName = (name: string, lang: Locale) => stores.find(({ slug }) => slug === name)?.[lang] ?? name;
 
@@ -74,6 +88,7 @@ export function storedLines(basket: Basket, lang: Locale): Line[] {
   return basket.items.flatMap(item => {
     const store = lang === "ar" ? item.storeAr : item.storeEn;
     return item.quantity === null ? [] : [{
+    key: lineKey(item.slug, item.optionId), optionId: item.optionId ?? null, option: (lang === "ar" ? item.optionAr : item.optionEn) ?? null,
     slug: item.slug, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
     store: store && storeName(store, lang), image: item.image, quantity: item.quantity,
     priceMinor: item.priceMinor, originalMinor: item.originalPriceMinor,
@@ -83,14 +98,16 @@ export function storedLines(basket: Basket, lang: Locale): Line[] {
 }
 
 /** The public list. The basket page adds what only a guest's basket needs to know. */
-export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "storeEn" | "soldOut">>;
+export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "storeEn" | "soldOut">>
+  /** The shop did not answer for this one. It stays in the basket, and cannot be ordered just now. */
+  & { unsure?: true };
 
 /** A guest's basket knows only the public list: whether a product is sold out, but not whether there are enough of it. */
 export function deviceLines(items: Record<string, number>, products: ShopProduct[], pictures: Record<string, string | null>, lang: Locale): Line[] {
   return products.flatMap(product => items[product.slug] ? [{
-    slug: product.slug, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
+    key: product.slug, optionId: null, option: null, slug: product.slug, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
     quantity: items[product.slug]!, priceMinor: product.priceHalalas,
-    originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: product.soldOut ? "all" : null,
+    originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: product.unsure ? "unknown" : product.soldOut ? "all" : null,
   }] : []);
 }
 

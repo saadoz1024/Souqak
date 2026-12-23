@@ -1,7 +1,8 @@
 // The basket of the signed-in person. GET reads it. POST { revision, change } changes it and answers with
-// the whole new basket. `change` is one of the changes of lib/server/shopper-basket.ts, or { type: "clear" }.
+// the whole new basket. With the header X-Souqak-Account another account answers 409 other_account.
+// `change` is one of the changes of lib/server/shopper-basket.ts, or { type: "clear" }.
 import { app } from "../../../../lib/server/request.ts";
-import { failed, readJson, refuse, send, stop } from "../../../../lib/server/route.ts";
+import { failed, otherAccount, readJson, refuse, send, stop } from "../../../../lib/server/route.ts";
 import { changeBasket, clearBasket, readBasket } from "../../../../lib/server/shopper-basket.ts";
 import { shownBasket } from "../../../../lib/server/shown-basket.ts";
 
@@ -18,6 +19,8 @@ async function basket(request: Request) {
     if (stopped) return stopped;
     const person = await open.who.person(request.headers);
     if (!person) return refuse(401, "signed_out");
+    const other = otherAccount(request, person);
+    if (other) return other;
     if (request.method === "GET") return send(shownBasket(await readBasket(person)));
     const body = await readJson(request);
     if (body instanceof Response) return body;

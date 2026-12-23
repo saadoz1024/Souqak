@@ -23,7 +23,8 @@ async function forGuest(products: ShopProduct[]): Promise<ShopProduct[]> {
   const running = await app();
   if (!running) return products;
   const told = new Map((await publicProducts(running.guest, products.map(({ slug }) => slug))).map(product => [product.slug, product]));
-  return products.flatMap(({ slug }) => told.get(slug) ?? []);
+  // One that is missing from this answer is still in the basket: this browser forgets what the page does not know.
+  return products.map(product => told.get(product.slug) ?? { ...product, unsure: true });
 }
 
 /** W036, and W037 when it is empty. */
@@ -33,7 +34,7 @@ export default async function BasketPage() {
     publicSnapshot(sent).then(snapshot => snapshot.query(new URLSearchParams()).items).catch(() => null),
     shopVisitor(sent),
   ]);
-  const products = person ? list : list && await forGuest(list).catch(() => null);
+  const products = visitor === "in" ? list : list && await forGuest(list).catch(() => null);
   // Without the public list a guest's basket cannot be named, and must not look empty.
   if (!products) {
     return (
@@ -45,9 +46,9 @@ export default async function BasketPage() {
   }
   const book = person && await listAddresses(person).catch(() => null);
   const home = book?.ok ? book.value.addresses.find(({ isDefault }) => isDefault) : undefined;
-  return <Basket lang={lang} products={products} visitor={visitor} first={basket}
+  return <Basket lang={lang} products={products} visitor={visitor} owner={person?.accountId ?? null} first={basket}
     pictures={Object.fromEntries(products.map(({ slug, image }) => [slug, shownPicture(image)]))}
     categories={visibleLabels(products).categories}
     // "failed" is not "no address".
-    address={!person ? null : !book?.ok ? "failed" : home ? [home.fullAddress, home.city].join(lang === "ar" ? "، " : ", ") : ""} />;
+    address={visitor !== "in" ? null : !book?.ok ? "failed" : home ? [home.fullAddress, home.city].join(lang === "ar" ? "، " : ", ") : ""} />;
 }

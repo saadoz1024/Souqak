@@ -33,10 +33,10 @@ export default async function ProductsPage({ searchParams }: {
   // The search box and the basket in the header need the shop's public list. Without it the page still works.
   const shop = publicSnapshot(sent).then(snapshot => snapshot.query(new URLSearchParams()).items).catch(() => null);
   const frame = async (visitor: HeaderData["visitor"], content: React.ReactNode) => {
-    const [products, { basket }] = await Promise.all([shop, visitor === "in" ? shopVisitor(sent) : { basket: null }]);
+    const [products, { person, basket }] = await Promise.all([shop, visitor === "in" ? shopVisitor(sent) : { person: null, basket: null }]);
     return (
       <Dashboard lang={lang} current="products"
-        header={{ products, categories: visibleLabels(products ?? []).categories, visitor, first: basket, here }}>{content}</Dashboard>
+        header={{ products, categories: visibleLabels(products ?? []).categories, visitor, owner: person?.accountId ?? null, first: basket, here }}>{content}</Dashboard>
     );
   };
 

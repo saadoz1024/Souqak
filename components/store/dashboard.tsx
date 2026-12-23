@@ -6,6 +6,7 @@ import type { Basket } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import { StoreHeader } from "./header";
+import { pieces, storedLines } from "../../lib/shop-basket";
 import { useShopBasket } from "./shop-basket";
 import css from "./dashboard.module.css";
 
@@ -14,6 +15,8 @@ export type HeaderData = {
   products: Product[] | null;
   categories: { slug: string; ar: string; en: string }[];
   visitor: Visitor;
+  /** The account this page was drawn for, null for a guest. */
+  owner: string | null;
   /** The basket of the account, null for a guest. */
   first: Basket | null;
   here: string;
@@ -54,7 +57,7 @@ export function Dashboard({ lang, current, header, children }: {
   return (
     <>
       {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} />
-        : <StoreHeader lang={lang} categories={header.categories} basket={header.first?.count ?? null} visitor={header.visitor} here={header.here} />}
+        : <StoreHeader lang={lang} categories={header.categories} basket={header.first && pieces(storedLines(header.first, lang))} visitor={header.visitor} here={header.here} />}
       <div className={css.body}>
         <nav className={css.side} aria-labelledby="side-title">
           <div className={css.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
@@ -88,7 +91,7 @@ export function Dashboard({ lang, current, header, children }: {
   );
 }
 
-function HeaderWithBasket({ products, first, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[] }) {
-  const { count, loaded } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, first });
+function HeaderWithBasket({ products, owner, first, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[] }) {
+  const { count, loaded } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, owner, first });
   return <StoreHeader {...rest} basket={loaded ? count : null} />;
 }

@@ -21,7 +21,7 @@ type Words = (ar: string, en: string) => string;
 
 const number = new Intl.NumberFormat("en-US");
 
-export function Search({ lang, query, results, products, pictures, categories, visitor, first }: {
+export function Search({ lang, query, results, products, pictures, categories, visitor, owner, first }: {
   lang: Locale;
   /** The search part of the address, without the question mark. */
   query: string;
@@ -32,6 +32,8 @@ export function Search({ lang, query, results, products, pictures, categories, v
   pictures: Record<string, string | null>;
   categories: Label[];
   visitor: Visitor;
+  /** The account this page was drawn for, null for a guest. */
+  owner: string | null;
   /** The basket of the account, null for a guest. */
   first: Basket | null;
 }) {
@@ -39,7 +41,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
   const [waiting, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState("");
-  const basket = useShopBasket({ lang, products, visitor, first });
+  const basket = useShopBasket({ lang, products, visitor, owner, first });
   const t: Words = (ar, en) => lang === "ar" ? ar : en;
   // What the person has just chosen shows at once, and the next choice builds on it. The products follow.
   const [chosen, choose] = useOptimistic(query);
