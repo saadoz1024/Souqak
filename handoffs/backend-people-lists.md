@@ -62,9 +62,24 @@ deleted. The `key` of "add" becomes the id: the same key adds once, with other w
 City is text, because no list of Saudi cities is decided. The building types besides "office" are the builder's choice.
 
 ## Next step
-1. Gap rows, after the Vice Head has seen which are taken: follow a store with its number of followers, search history, the three
-   interests of registration, favourite factories and supplier products.
-2. The migration is not on main: keep adding to the same file, the Vice Head pins it.
+Nothing left of my own. The migration is not on main: keep changes in the same file, the Vice Head pins it.
+
+## For piece 10: `option_id` on `souqak.shopper_items`
+**A saved product is saved once, whatever option is in the basket.** `list_saved` already groups by `product_id`, and removing
+takes every row of the product. When piece 10 adds `option_id` to the key, it changes in `set_saved` only the insert: its
+`ON CONFLICT (account_id, slug)` must name the new key, and the saved row without a quantity has no option. `saved_at` and the
+trigger stay. My migration is not on main: piece 10 replaces the function in its own, later migration.
+
+## Built: the rest of `lib/server/lists.ts` (gap rows)
+| Route | Permission | Write |
+|---|---|---|
+| `/api/account/followed` | `shopper.follow.own` | `{ store, followed }` |
+| `GET /api/stores/[store]/followers` | none, public | answers `{ followers }`, 404 for a store that does not sell to the public |
+| `/api/account/searches` | `shopper.search.own` | `{ term }`, `{ remove }` or `{ clear: true }`; answers the last 5 |
+| `/api/supplier/favorite-factories/[store]` | `supplier.favorite.own` | `{ factory, favorite }` |
+| `/api/vendor/favorite-products/[store]` | `vendor.favorite.own` | `{ product, favorite }` |
+| `/api/account/profile` | `shopper.profile.own` | `profile.interests`: three of `interests`, or `[]` |
+`souqak.trader_products` is for piece 6 to replace: it decides which supplier product a vendor may keep.
 
 ## Built: saved lists (`lib/server/lists.ts`)
 | Route | Permission | Read | Write |
