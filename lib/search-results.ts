@@ -40,7 +40,8 @@ export function searchResults(products: Product[], params: URLSearchParams) {
   const asked = params.get("page") ?? "";
   const page = /^[1-9]\d{0,5}$/.test(asked) ? Math.min(Number(asked), pages) : 1;
 
-  const names = new Map<string, number>([...brands].map(name => [name, 0]));
+  // A chosen brand stays in the list to be unticked. A name that no product has does not enter it.
+  const names = new Map<string, number>(products.filter(({ brand }) => brands.has(brand)).map(({ brand }) => [brand, 0]));
   for (const { brand } of matching("brand")) names.set(brand, (names.get(brand) ?? 0) + 1);
   const rated = matching("stars");
   const offered = matching("discount");

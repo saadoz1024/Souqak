@@ -15,14 +15,14 @@ const products: Product[] = Array.from({ length: 40 }, (_, i) => ({
   image: `/design/p-${i}.webp`, rating: 4.7, store: "shop",
 }));
 const draw = (lang: "ar" | "en", query: string) => renderToStaticMarkup(createElement(Search, {
-  lang, query, products, visitor: "out", results: searchResults(products, new URLSearchParams(query)),
+  lang, query, products, pictures: { "p-0": "/design/p-0.webp" }, visitor: "out", results: searchResults(products, new URLSearchParams(query)),
   categories: [{ slug: "home", ar: "المنزل", en: "Home" }],
 })) as string;
 const count = (html: string, part: string) => html.split(part).length - 1;
 
 test("the results page shows 18 cards, prices, filters and links to the other pages", () => {
   for (const [lang, words] of [
-    ["ar", ["نتائج البحث عن cup", "منتجات لنتائج", "خصم 25%", "نطاق السعر", "علامة تجارية", "حتى 15%", "عرض الكل 8", "السابق", "التالي", "جميع الفئات"]],
+    ["ar", ["نتائج البحث عن cup", "منتجًا لنتائج", "خصم 25%", "نطاق السعر", "علامة تجارية", "حتى 15%", "عرض الكل 8", "السابق", "التالي", "جميع الفئات"]],
     ["en", ["Search results for cup", "products for", "25% off", "Price range", "Brand", "Up to 15%", "View all 8", "Previous", "Next", "All categories"]],
   ] as const) {
     const html = draw(lang, "q=cup");
@@ -33,6 +33,37 @@ test("the results page shows 18 cards, prices, filters and links to the other pa
     assert.ok(!html.includes("MISSING-"), html.match(/MISSING-[\w-]+/)?.[0]);
     if (lang === "en") assert.doesNotMatch(html.replaceAll("العربية", ""), /[؀-ۿ]/);
   }
+});
+
+test("a product without a picture shows a quiet sign, not a broken picture", () => {
+  const html = draw("en", "");
+  assert.equal(count(html, 'src="/design/p-'), 1);
+  assert.equal(count(html, "no-picture"), 17);
+});
+
+test("the word beside the number fits the number, in both languages", () => {
+  const status = (lang: "ar" | "en", query: string) =>
+    /data-testid="result-status">(.*?)<\/p>/.exec(draw(lang, query))![1]!.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"').trim();
+  assert.equal(status("en", "q=cup+39"), '1 product for "cup 39"');
+  assert.equal(status("ar", "q=cup+39"), 'منتج واحد لنتائج "cup 39"');
+  assert.equal(status("en", ""), "40 products");
+  assert.equal(status("ar", ""), "40 منتجًا");
+  assert.equal(status("ar", "brand=Brand+1"), "5 منتجات");
+});
+
+test("the closed filter button on phones says how many filters are on", () => {
+  const button = (query: string) => /aria-controls="side-body">(.*?)<\/button>/.exec(draw("en", query))![1]!.replace(/<[^>]+>/g, "");
+  assert.equal(button("q=cup&sort=rating"), "Filters");
+  assert.equal(button("brand=Brand+1&brand=Brand+2&min=5&max=900&stars=4"), "FiltersChosen: 4");
+});
+
+test("the price fields stand in the order that the keyboard follows", () => {
+  const names = (lang: "ar" | "en") => [...draw(lang, "").matchAll(/<input[^>]*name="(min|max)"/g)].map(([, name]) => name);
+  assert.deepEqual([names("ar"), names("en")], [["max", "min"], ["min", "max"]]);
+});
+
+test("an order that does not exist shows the default one", () => {
+  for (const sort of ["constructor", "__proto__", "x"]) assert.ok(draw("en", "sort=" + sort).includes("Sort by: Default"), sort);
 });
 
 test("filters keep the words and go back to page 1", () => {

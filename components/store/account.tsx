@@ -73,7 +73,7 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 6.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 17 5v10a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 15v-1.5M2 10h10M9 7l3 3-3 3" /></svg>
             <span>{t("تسجيل الخروج", "Sign out")}</span>
           </button>
-          <p role="alert">{failed && t("تعذّر تسجيل الخروج. ما زلت مسجّل الدخول، حاول مرة أخرى.", "Signing out did not work. You are still signed in. Try again.")}</p>
+          <p role="alert">{failed && t("لم يتأكد تسجيل الخروج، وقد تكون ما زلت مسجّل الدخول. حاول مرة أخرى.", "Signing out could not be confirmed. You may still be signed in. Try again.")}</p>
         </div>
       </div>
     </div>

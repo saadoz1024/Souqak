@@ -1,8 +1,10 @@
 "use client";
+import { ImageOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import type { Locale, Product } from "../../lib/catalog";
+import { countProducts } from "../../lib/count";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
 import type { Visitor } from "../../lib/visitor";
 import { priceDistribution } from "../price-distribution";
@@ -17,13 +19,15 @@ type Words = (ar: string, en: string) => string;
 const number = new Intl.NumberFormat("en-US");
 const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
 
-export function Search({ lang, query, results, products, categories, visitor }: {
+export function Search({ lang, query, results, products, pictures, categories, visitor }: {
   lang: Locale;
   /** The search part of the address, without the question mark. */
   query: string;
   results: SearchResults;
   /** The whole public list: the basket on this device forgets a product that is not in it. */
   products: Product[];
+  /** The picture of each product on this page, by slug. Null where there is no file. */
+  pictures: Record<string, string | null>;
   categories: Label[];
   visitor: Visitor;
 }) {
@@ -37,7 +41,7 @@ export function Search({ lang, query, results, products, categories, visitor }: 
   const [chosen, choose] = useOptimistic(query);
   const params = new URLSearchParams(chosen);
   const words = params.get("q")?.trim() ?? "";
-  const filtered = ["min", "max", "brand", "stars", "discount", "rating"].some(name => params.has(name));
+  const active = (params.has("min") || params.has("max") ? 1 : 0) + ["brand", "stars", "discount", "rating"].reduce((sum, name) => sum + params.getAll(name).filter(Boolean).length, 0);
 
   useEffect(() => {
     if (!toast) return;
@@ -98,13 +102,16 @@ export function Search({ lang, query, results, products, categories, visitor }: 
     );
   }
 
-  const order = params.get("sort") ?? "";
+  // The number stands large. Arabic says one and two in words, "منتج واحد" and "منتجان".
+  const [, figure, noun] = /^([\d,]*) ?(.*)$/.exec(countProducts(results.total, lang))!;
   const orders: Record<string, string> = {
     "": t("الافتراضي", "Default"),
     "price-asc": t("الأقل سعراً", "Lowest price"),
     "price-desc": t("الأعلى سعراً", "Highest price"),
     rating: t("أعلى تقييم", "Highest rated"),
   };
+  const asked = params.get("sort") ?? "";
+  const order = Object.hasOwn(orders, asked) ? asked : "";
 
   return (
     <>
@@ -114,28 +121,30 @@ export function Search({ lang, query, results, products, categories, visitor }: 
         <div className={css.results}>
           <aside aria-label={t("فلتر النتائج", "Filter the results")}>
             <button type="button" className={css["side-toggle"]} aria-expanded={open} aria-controls="side-body" onClick={() => setOpen(!open)}>
-              <span>{t("الفلاتر", "Filters")}</span><Chevron />
+              <span>{t("الفلاتر", "Filters")}</span>
+              {active > 0 && <span className={css.active}><span className="spoken">{t("المختار: ", "Chosen: ")}</span>{active}</span>}
+              <Chevron />
             </button>
             <div className={css["side-body"]} id="side-body">
               <div className={css["side-head"]}>
                 <h2>{t("فلتر", "Filter")}</h2>
-                {filtered && <Link className={css.clear} href={clear} scroll={false}>{t("مسح الفلاتر", "Clear filters")}</Link>}
+                {active > 0 && <Link className={css.clear} href={clear} scroll={false}>{t("مسح الفلاتر", "Clear filters")}</Link>}
               </div>
-              <Filters t={t} params={params} results={results} set={set} tick={tick} />
+              <Filters lang={lang} t={t} params={params} results={results} set={set} tick={tick} />
             </div>
           </aside>
           <div className={css.found + (waiting ? " " + css.waiting : "")} aria-busy={waiting}>
             <div className={css["found-head"]}>
               <p className={css.count} role="status" data-testid="result-status">
-                <strong>{number.format(results.total)}</strong>{" "}
-                <span>{words ? <>{t("منتجات لنتائج", "products for")} <b>&quot;<bdi>{words}</bdi>&quot;</b></> : t("منتجات", "products")}</span>
+                <strong>{figure}</strong>{" "}
+                <span>{noun}{words && <> {t("لنتائج", "for")} <b>&quot;<bdi>{words}</bdi>&quot;</b></>}</span>
               </p>
             </div>
             <div className={css.tools}>
               <div className={css.sort}>
                 <label className={css.order}>
-                  <span aria-hidden="true">{t("ترتيب حسب: ", "Sort by: ") + (orders[order] ?? orders[""])}</span><Chevron size={16} width={2.2} />
-                  <select aria-label={t("ترتيب حسب", "Sort by")} data-testid="sort" value={order in orders ? order : ""} onChange={event => set({ sort: event.target.value })}>
+                  <span aria-hidden="true">{t("ترتيب حسب: ", "Sort by: ") + orders[order]}</span><Chevron size={16} width={2.2} />
+                  <select aria-label={t("ترتيب حسب", "Sort by")} data-testid="sort" value={order} onChange={event => set({ sort: event.target.value })}>
                     {Object.entries(orders).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
                   </select>
                 </label>
@@ -145,7 +154,7 @@ export function Search({ lang, query, results, products, categories, visitor }: 
             {results.total ? (
               <ul className={css.cards}>
                 {results.items.map(product => (
-                  <Card key={product.slug} product={product} lang={lang} t={t} saved={basket.saved.includes(product.slug)}
+                  <Card key={product.slug} product={product} picture={pictures[product.slug]} lang={lang} t={t} saved={basket.saved.includes(product.slug)}
                     full={(basket.items[product.slug] ?? 0) >= 99}
                     save={() => basket.toggle(product.slug)}
                     add={() => {
@@ -171,7 +180,8 @@ export function Search({ lang, query, results, products, categories, visitor }: 
   );
 }
 
-function Filters({ t, params, results, set, tick }: {
+function Filters({ lang, t, params, results, set, tick }: {
+  lang: Locale;
   t: Words;
   params: URLSearchParams;
   results: SearchResults;
@@ -192,6 +202,8 @@ function Filters({ t, params, results, set, tick }: {
   const priceNames = [
     t("أقل من 500 ريال", "Under 500 riyals"), t("500 - 2500 ريال", "500 - 2500 riyals"), t("أكثر من 2500 ريال", "Over 2500 riyals"),
   ];
+  // The approved Arabic page has the maximum first. The keyboard follows what is seen.
+  const ends = { min: [t("الحد الأدنى", "Minimum"), min], max: [t("الحد الأقصى", "Maximum"), max] } as const;
   const problem = results.badPrice === "format" ? t("اكتب السعر بالأرقام، مثل 500", "Write the price in digits, such as 500")
     : results.badPrice === "reversed" ? t("الحد الأدنى أعلى من الحد الأقصى", "The minimum is above the maximum") : "";
 
@@ -210,8 +222,8 @@ function Filters({ t, params, results, set, tick }: {
           <form className={css.ends} key={min + "/" + max} noValidate
             onSubmit={event => { event.preventDefault(); apply(event.currentTarget); }}
             onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) apply(event.currentTarget); }}>
-            {([["max", t("الحد الأقصى", "Maximum"), max], ["min", t("الحد الأدنى", "Minimum"), min]] as const).map(([name, label, value]) => (
-              <label key={name} className={name === "max" ? css.max : undefined}><span>{label}</span>
+            {(lang === "ar" ? ["max", "min"] as const : ["min", "max"] as const).map(name => [name, ...ends[name]] as const).map(([name, label, value]) => (
+              <label key={name}><span>{label}</span>
                 <input name={name} inputMode="decimal" defaultValue={value} placeholder="SAR" enterKeyHint="done"
                   aria-invalid={!!problem} aria-describedby={problem ? "price-problem" : undefined} />
               </label>
@@ -317,8 +329,8 @@ function Histogram({ prices }: { prices: number[] }) {
   );
 }
 
-function Card({ product, lang, t, saved, full, save, add }: {
-  product: Product; lang: Locale; t: Words; saved: boolean; full: boolean; save: () => void; add: () => void;
+function Card({ product, picture, lang, t, saved, full, save, add }: {
+  product: Product; picture?: string | null; lang: Locale; t: Words; saved: boolean; full: boolean; save: () => void; add: () => void;
 }) {
   const id = "product-" + product.slug;
   const href = "/?product=" + product.slug;
@@ -327,7 +339,7 @@ function Card({ product, lang, t, saved, full, save, add }: {
   return (
     <li className={css.card} data-testid="product-card">
       <div className={css["card-art"]}>
-        <a href={href} tabIndex={-1} aria-hidden="true"><img src={product.image} alt="" loading="lazy" /></a>
+        <a href={href} tabIndex={-1} aria-hidden="true">{picture ? <img src={picture} alt="" loading="lazy" /> : <span className={css["no-picture"]}><ImageOff size={40} strokeWidth={1.2} /></span>}</a>
         {off > 0 && (
           <p className={css.sale}>
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="m8.5 15.5 7-7M9 9h.01M15 15h.01" strokeWidth="1.8" /></svg>
@@ -340,7 +352,7 @@ function Card({ product, lang, t, saved, full, save, add }: {
       </div>
       <div className={css["card-text"]}>
         {product.rating > 0 && (
-          <p className={css.stats}><span className={css.rate}><Star className={css.star} /><span className="spoken">{t("التقييم", "Rating")}</span> <b>{product.rating}</b></span></p>
+          <p className={css.stats}><span className={css.rate}><Star className={css.star} /><span className="spoken">{t("التقييم", "Rating")}</span> <b>{product.rating.toFixed(1)}</b></span></p>
         )}
         <h3 id={id}><a href={href}>{product.name[lang]}</a></h3>
         <div className={css.buy}>

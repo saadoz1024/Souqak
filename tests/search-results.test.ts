@@ -51,6 +51,10 @@ test("a chosen brand stays in the list even when nothing is left of it", () => {
   assert.deepEqual(search("brand=Dell&max=100").brands.find(b => b.name === "Dell"), { name: "Dell", count: 0 });
 });
 
+test("a brand that no product has does not enter the list", () => {
+  assert.deepEqual(search("brand=Nobody&brand=Dell").brands.map(b => b.name).sort(), ["Apple", "Dell", "HP"]);
+});
+
 test("a wrong price is reported and does not hide the products", () => {
   assert.deepEqual([search("min=abc").badPrice, search("min=abc").total], ["format", 40]);
   assert.deepEqual([search("min=5&max=1").badPrice, search("min=5&max=1").total], ["reversed", 40]);

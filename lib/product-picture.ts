@@ -5,5 +5,11 @@ import { join } from "node:path";
 
 export function productPicture(slug: string): string | null {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
-  return existsSync(join(process.cwd(), "public", "design", slug + ".webp")) ? `/design/${slug}.webp` : null;
+  return shownPicture(`/design/${slug}.webp`);
+}
+
+/** The picture of a public product, or null when it names one of our own files that does not exist. */
+export function shownPicture(image: string): string | null {
+  const file = /^\/design\/((?:[\w-]+\/)*[\w-]+\.\w+)$/.exec(image)?.[1];
+  return !file || existsSync(join(process.cwd(), "public", "design", file)) ? image || null : null;
 }

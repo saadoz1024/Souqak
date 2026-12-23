@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { can, changeOne, countProducts, listAddress, readAddress, refusalWords, shownStatus, type Refusal } from "../lib/vendor-products.ts";
+import { countProducts } from "../lib/count.ts";
+import { can, changeOne, listAddress, readAddress, refusalWords, shownStatus, type Refusal } from "../lib/vendor-products.ts";
 import { component } from "./fixtures/draw.ts";
 
 const { Products, Notice, StoreChoice } = await component("store/products");

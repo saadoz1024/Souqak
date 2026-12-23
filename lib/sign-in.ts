@@ -63,6 +63,9 @@ export function nextPage(value: unknown): string {
   if (typeof value !== "string" || !value.startsWith("/") || !URL.canParse(value, here)) return "/";
   // The browser's own reading of the address: it drops tabs and turns \ into /.
   const { origin, pathname, search, hash } = new URL(value, here);
-  if (origin !== here || pathname.startsWith("//") || /^\/(?:sign-in|api)(?:\/|$)/.test(pathname)) return "/";
+  // Written with %2F or %73 the same addresses would end on a page that does not exist.
+  let read: string;
+  try { read = decodeURIComponent(pathname); } catch { return "/"; }
+  if (origin !== here || /\\|\/\//.test(read) || /^\/(?:sign-in|api)(?:\/|$)/.test(read)) return "/";
   return pathname + search + hash;
 }

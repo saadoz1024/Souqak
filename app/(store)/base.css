@@ -216,10 +216,11 @@ button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 /* The real page: the logo picture, a real list of departments inside the approved box, and live links. */
 .logo { display: flex; align-items: center; background: none; }
 .logo img { max-width: 100%; max-height: 100%; }
-.category { position: relative; }
+/* The box is as wide as approved and grows with a longer name. */
+.category { position: relative; width: auto; min-width: 126px; padding-inline: 11px; }
 .category select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .category:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
-.category span { overflow: hidden; max-width: 78px; text-overflow: ellipsis; white-space: nowrap; }
+.category span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .language { cursor: pointer; }
 .top-links a:hover { color: var(--ink); }
 @media (max-width: 760px) {
@@ -235,7 +236,8 @@ button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 [dir="rtl"] .search-field input { text-align: right; }
 .search-field input:placeholder-shown::-webkit-search-cancel-button { display: none; } /* its room cut the English hint */
 @media (max-width: 480px) {
-  .category span { max-width: 96px; }
+  .category { min-width: 0; }
+  .category span { max-width: 140px; } /* the longest name of today, 135px, stands in full */
   /* 44px to touch, the picture stays as small as approved. */
   .logo { position: relative; }
   .logo::after { content: ""; position: absolute; inset: -4px 0; }

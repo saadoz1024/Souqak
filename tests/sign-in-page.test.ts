@@ -40,6 +40,10 @@ test("without accounts the button stays off and says why", () => {
   assert.ok(page("en", { open: false }).includes("Signing in is not available here yet."));
 });
 
+test("after too many tries the button waits as well", () => {
+  assert.match(page("en", { answer: { kind: "wait", ms: 5000 } }), /<button type="submit"[^>]* disabled=""/);
+});
+
 test("every answer has its own words in both languages", () => {
   const answers: SignInAnswer[] = [{ kind: "refused" }, { kind: "wait", ms: 41_200 }, { kind: "code" }, { kind: "closed" }, { kind: "failed" }];
   for (const lang of ["ar", "en"] as const) {
@@ -69,7 +73,7 @@ test("answers of the server become the right message", async () => {
 test("after signing in only pages of this app open", () => {
   for (const good of ["/", "/search?q=a+b&page=2", "/#basket", "/product/x"]) assert.equal(nextPage(good), good);
   for (const bad of [undefined, ["/a", "/b"], "", "search", "//evil.example", "/\\evil.example", "/\t/evil.example", "/.//evil.example",
-    "https://evil.example", "javascript:alert(1)", "/sign-in", "/sign-in?next=/sign-in", "/api/account/sign-out"])
+    "https://evil.example", "javascript:alert(1)", "/%2F/example.com", "/%5Cexample.com", "/%73ign-in", "/%", "/sign-in", "/sign-in?next=/sign-in", "/api/account/sign-out"])
     assert.equal(nextPage(bad), "/", String(bad));
 });
 

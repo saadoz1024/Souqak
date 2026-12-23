@@ -102,12 +102,3 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "failed": return t("تعذّر الحفظ الآن، ولم يتغير شيء. حاول مرة أخرى.", "This could not be saved just now. Nothing changed. Try again.");
   }
 }
-
-/** "3 منتجات", "11 منتجًا" and "1 product": the Arabic word changes with the number. */
-export function countProducts(count: number, lang: Locale): string {
-  if (lang === "en") return `${count} ${count === 1 ? "product" : "products"}`;
-  if (count === 1) return "منتج واحد";
-  if (count === 2) return "منتجان";
-  const last = count % 100;
-  return `${count} ${last >= 3 && last <= 10 ? "منتجات" : last >= 11 ? "منتجًا" : "منتج"}`;
-}

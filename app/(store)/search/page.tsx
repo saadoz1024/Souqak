@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { publicSnapshot } from "../../../lib/dashboard-server";
 import { visibleLabels } from "../../../lib/labels";
+import { shownPicture } from "../../../lib/product-picture";
 import { searchResults } from "../../../lib/search-results";
 import { visitor } from "../../../lib/visitor";
 import { Search } from "../../../components/store/search";
@@ -34,6 +35,8 @@ export default async function SearchPage({ searchParams }: {
     );
   }
   const { items } = snapshot.query(new URLSearchParams());
-  return <Search lang={lang} query={params.toString()} results={searchResults(items, params)}
+  const results = searchResults(items, params);
+  return <Search lang={lang} query={params.toString()} results={results}
+    pictures={Object.fromEntries(results.items.map(({ slug, image }) => [slug, shownPicture(image)]))}
     products={items} categories={visibleLabels(items).categories} visitor={who} />;
 }

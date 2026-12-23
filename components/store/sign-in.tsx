@@ -24,6 +24,9 @@ export function SignIn({ lang, next, open, answer: first = null }: {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState(first);
+  // Too many tries: this address must wait. Another address may try at once.
+  const held = useRef("");
+  const holding = answer?.kind === "wait";
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
 
   const typed = () => {
@@ -43,10 +46,17 @@ export function SignIn({ lang, next, open, answer: first = null }: {
     return () => removeEventListener("pagehide", forget);
   }, []);
 
+  useEffect(() => {
+    if (answer?.kind !== "wait") return;
+    const timer = setTimeout(() => setAnswer(null), Math.min(answer.ms, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [answer]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     const { email, password } = typed();
-    if (busy || !open || !email || !password) return;
+    if (busy || holding || !open || !email || !password) return;
+    held.current = email;
     setBusy(true);
     setAnswer(null);
     const result = await signIn(email, password);
@@ -66,7 +76,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
     <div className={css.split}>
       <main className={css.main}>
         <form ref={form} className={css.card} method="post" noValidate onSubmit={submit}
-          onInput={() => { look(); setAnswer(null); }}>
+          onInput={() => { look(); if (!holding || typed().email !== held.current) setAnswer(null); }}>
           <a className={css.mark} href="/" aria-label={t("سوقك، الصفحة الرئيسية", "Souqak, home page")}>
             <img src="/design/sign-in-demo/mark.webp" alt="" width="34" height="37" />
           </a>
@@ -107,7 +117,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
           {/* Recovery (W013) and registration (W016) are closed on the server, so these are words, not links. */}
           <p className={css.forgot}>{t("نسيت كلمة المرور ؟", "Forgot password?")}</p>
           <div className={css.under}>
-            <button type="submit" className={css.button} disabled={!open || !filled || busy} aria-describedby="sign-in-reason">
+            <button type="submit" className={css.button} disabled={!open || !filled || busy || holding} aria-describedby="sign-in-reason">
               {busy ? t("جارٍ تسجيل الدخول…", "Signing in…") : t("تسجيل الدخول", "Sign in")}
             </button>
             <p className={css.reason} id="sign-in-reason" role="status">{reason}</p>

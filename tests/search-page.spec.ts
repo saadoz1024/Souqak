@@ -12,6 +12,8 @@ for (const lang of ["ar", "en"]) {
     const cards = page.getByTestId("product-card");
     const total = Number((await page.getByTestId("result-status").innerText()).match(/\d+/)![0]);
     expect(await cards.count()).toBe(Math.min(18, total));
+    const category = page.locator(".category span");
+    expect(await category.evaluate(e => e.scrollWidth - e.clientWidth), "the category is not cut").toBeLessThanOrEqual(0);
     // Nothing may stand out of the page sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id)).toEqual([]);
@@ -19,9 +21,13 @@ for (const lang of ["ar", "en"]) {
     if (info.project.name === "phone") await page.getByRole("button", { name: ar ? "الفلاتر" : "Filters", exact: true }).click();
     const brand = page.locator('input[name="brand"]').first();
     const number = Number(await page.locator('label:has(input[name="brand"])').first().locator("span").last().innerText());
+    const find = page.getByRole("searchbox", { name: ar ? "ابحث عن الفلتر" : "Search for a filter" });
+    await find.focus();
+    expect(await find.evaluate(e => getComputedStyle(e.parentElement!).outlineStyle), "the keyboard focus shows").toBe("solid");
     await brand.check();
     await expect(page).toHaveURL(/brand=/);
-    await expect(page.getByTestId("result-status")).toContainText(String(number));
+    // Arabic says one and two in words.
+    await expect(page.getByTestId("result-status")).toContainText(ar && number < 3 ? ["منتج", "منتج واحد", "منتجان"][number]! : String(number));
 
     await page.getByTestId("sort").selectOption("price-asc");
     await expect(page).toHaveURL(/brand=.*sort=price-asc/);
