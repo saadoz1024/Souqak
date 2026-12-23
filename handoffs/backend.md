@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, 05:55
+- Updated: 2026-12-23, 06:27
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -65,18 +65,15 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, before the fresh start. `backend/base` = `0007b8ee`, pushed**, all nine check parts passed (counts in `D:/Souqak-Setup/backend/logs-returns`), scan clean. New: piece 15 (`e33e8909`), read in full, with my corrections: `receive_return` locks the order's part first (two returns received at once could give back a halala too much), `return` in `subjectChecks`, a race test in `tests/returns-native.mjs` that only 176 can run. 176 runs it as `a38e7f20`, result open.
-**Next, in order:** (1) result of 176, all six checks (`gh pr checks 176`; logs of a failed job: `gh api --allow-escape-sequences repos/saadoz1024/Souqak/actions/jobs/<id>/logs`). (2) Tell Frontend and Quality: `0007b8ee`, routes of 15 in `handoffs/backend-returns.md`, refunds simulated, answer on store names below. (3) **The one report to the Head**: every piece except Saad's own 2 is joined; points for the Head and Saad are collected in this section; also 180 and `plans/values-for-saad.md` (add the values of 15, 18 and 19a first). (4) Build the store names, below.
-For the Head from 15: new access, a store sees the buyer's photos of returned goods once a scan passed (no scanner yet). For Saad: 7 days, delivery not refunded, who pays the way back, which goods cannot come back, damaged pieces are refunded, refused pieces cannot be asked for again; an approved return that never arrives holds the store's money without a time limit.
+**Newest. `backend/base` = `0007b8ee`, pushed, with piece 15.** 176 ran it as `a38e7f20`: all six checks green, with the race "cancel and accept, and two returns, at the same moment" on a real PostgreSQL.
+**Store names are built** as `9131dee1` in `backend-order-try` (branch `backend/next-join`), full check in `D:/Souqak-Setup/backend/logs-store-names`. Then: scan, push to `backend/base`, 176, one message to Frontend and Quality, the one report to the Head.
+- `storeId`, `storeAr`, `storeEn` on every product of the search, `/api/catalog/products`, the cards of home and store pages (these now also have `soldOut`) and the saved products. The basket already had `merchantId`, which is the same id.
+- `?store=` takes the id first, then the old word. The search answers `store: { id, ar, en }` or null.
+- GET /api/catalog is unchanged: it reads only the old local preview database (`scripts/local-catalog.mjs`), whose tests run on the first migration alone. So `publicCatalogSql` and `Product` have no names.
+- The old sample stores have no name in the database; their names stay in `lib/labels.ts`. `lib/filters.ts:107` compares the old word; Frontend moves it. When Frontend says its pages have moved, take the word and the old links out.
+- `plans/values-for-saad.md` has the values of 15, 18 and 19a.
 
-**Next job, agreed with Frontend: one source for the store's name** (from Quality, not urgent, nothing built).
-- Shape: `storeId`, `storeAr`, `storeEn` on every public product. Names from `souqak.order_store_name` (settings, then `souqak.stores.label`, which approval sets to the name in the application). With one language entered it already answers that one for both: tell Frontend.
-- `?store=` accepts the id first, then the old word, until Frontend says its pages have moved. Then the word and the old links go together. `search_catalog` is in `2026-12-24-17-product-options.sql` (`l.store_label = a.store`); let the search also answer the chosen store's names.
-- Never null and never a short label like `living`. Only the old sample stores (living, market, apple, bags, clay-house) have no name; their names stand in `lib/labels.ts`. Decide how they get one, do not invent others.
-- The snapshot needs the three fields too: `lib/database-contract.ts` (`publicCatalogSql`, `exact` columns, `catalogEntries`), `lib/catalog.ts` (`Product`, `publicCatalog` copies field by field), GET /api/catalog. Idea: `public_labels` also answers `store_id`; fields optional in `Product` because the demo data has none, required in `PublicProduct`. Look also at `settings-shared.ts:177` (home and store page cards), `list_saved` in `2026-12-24-14-people-lists.sql`, `shopper-basket.ts` (`listingColumns`, `storeName`).
-- Old samples that compare with the word: `lib/server/appearance.ts:30, 42`, `lib/server/local-cart.ts:42, 54`. They stay until the word goes.
-- Frontend also asks where the store's picture comes from. Answer still to send: the settings have `logoFileId` (purpose `store-picture`), but it is closed with the stores switch, so the neutral sign stays for now.
-- Filter in the browser: `lib/filters.ts:107`. Frontend moves its own pages. When it is in the base: send the commit to Frontend and Quality. Quality's script: `D:/Souqak-Setup/quality-basket-20261223/store-names-probe.mjs`.
+For the Head from 15: new access, a store sees the buyer's photos of returned goods once a scan passed (no scanner yet).
 
 **This paragraph wins over the steps below. Updated about 06:05.**
 - **`backend/base` = `33732a4e`, pushed**: `5430ad5c` plus one native test and 19a's handoff. 176 on `12bc1c39` failed in `database-native (1)`, only `people-lists-native.mjs`: since 18 an investor may watch only a store that agreed, and the test had no agreement. Only its setup is corrected. It cannot run on this PC; 176 runs it as `512ae6b3`, **look at the result**. After a rule changes, search the native suites too.
