@@ -160,8 +160,8 @@ export async function call<T>(query: Query, sql: string, values: unknown[], pick
     if (outcome === "incomplete")
       return invalid(Object.fromEntries((answer.fields as string[]).map(name => [name, "required" as const])));
     if (fieldOutcomes.has(outcome)) return invalid({ [field]: outcome as FieldError });
-    // A file that is not this store's to use: the answer names the box it was given in.
-    if (outcome === "file") return invalid({ [answer.field as string]: "invalid" });
+    // A file or record that is not there or not theirs: the answer names the box it was given in.
+    if (outcome === "wrong") return invalid({ [answer.field as string]: "invalid" });
     if (!failures.has(outcome)) return refuse("unavailable");
     return { ok: false, code: outcome as Failure, ...(typeof revision === "string" && { revision }) };
   } catch (error) {

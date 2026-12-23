@@ -20,7 +20,8 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('vendor.shipping.write', 'business'),
     ('vendor.tax.write', 'business'),
     ('vendor.investment.write', 'business'),
-    ('vendor.workspace.look', 'business');
+    ('vendor.workspace.look', 'business'),
+    ('staff.content.write', 'staff');
 
 -- ---------------------------------------------------------------- Shared parts
 
@@ -314,7 +315,7 @@ BEGIN
             END IF;
         END LOOP;
     EXCEPTION WHEN SQLSTATE 'SQ001' THEN
-        RETURN jsonb_build_object('outcome', 'file', 'field', refusal);
+        RETURN jsonb_build_object('outcome', 'wrong', 'field', refusal);
     END;
     INSERT INTO appearance_private.drafts AS d (merchant_id, revision, layout) VALUES (owner_id, 1, page)
     ON CONFLICT (merchant_id) DO UPDATE SET revision = d.revision + 1, layout = page WHERE d.revision = expected
@@ -618,7 +619,15 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
                 'free_from_minor', 'chosen_by', 'notes']),
         ('tax', 'store_tax', 'vendor.tax.write', 'vendor.tax.write', ARRAY['tax_number']),
         ('investment', 'store_investment', 'vendor.investment.write', 'vendor.investment.write',
-            ARRAY['share_percent', 'goal', 'target_minor', 'takes_offers'])
+            ARRAY['share_percent', 'goal', 'target_minor', 'takes_offers']),
+        ('content', 'content_items', 'staff.content.write', 'staff.content.write',
+            ARRAY['slot', 'position', 'eyebrow_ar', 'eyebrow_en', 'title_ar', 'title_en', 'text_ar', 'text_en',
+                'button_ar', 'button_en', 'picture_file_id', 'target_kind', 'target_id', 'products', 'starts_at',
+                'ends_at', 'contact']),
+        ('topic', 'help_topics', 'staff.content.write', 'staff.content.write',
+            ARRAY['position', 'icon', 'title_ar', 'title_en', 'text_ar', 'text_en']),
+        ('article', 'help_articles', 'staff.content.write', 'staff.content.write',
+            ARRAY['topic_id', 'position', 'title_ar', 'title_en', 'body_ar', 'body_en'])
     ) AS r(kind, tab, writes, reads, fields) WHERE r.kind = setting_rule.kind
 $$;
 
@@ -703,7 +712,7 @@ BEGIN
             RAISE EXCEPTION USING ERRCODE = 'SQ001';
         END IF;
     EXCEPTION WHEN SQLSTATE 'SQ001' THEN
-        RETURN '{"outcome":"file","field":"pictureFileId"}';
+        RETURN '{"outcome":"wrong","field":"pictureFileId"}';
     END;
     RETURN result;
 END
@@ -979,6 +988,251 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WHERE g.max_grams IS NULL OR grams <= g.max_grams
 $$;
 
+-- ---------------------------------------------------------------- Souqak's own content: home page and help
+
+-- Both languages, always. An item reaches visitors only while it is published and inside its time.
+CREATE TABLE souqak.content_items (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(id) <= 80),
+    revision bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    published boolean NOT NULL DEFAULT false,
+    slot text NOT NULL CHECK (slot IN ('hero', 'categories', 'pictures', 'stores', 'today', 'feature', 'tiles',
+        'month', 'exclusive', 'more', 'help-email', 'help-phone')),
+    position smallint NOT NULL DEFAULT 0 CHECK (position BETWEEN 0 AND 1000),
+    eyebrow_ar text NOT NULL DEFAULT '' CHECK (length(eyebrow_ar) <= 80),
+    eyebrow_en text NOT NULL DEFAULT '' CHECK (length(eyebrow_en) <= 80),
+    title_ar text NOT NULL CHECK (btrim(title_ar) <> '' AND length(title_ar) <= 120),
+    title_en text NOT NULL CHECK (btrim(title_en) <> '' AND length(title_en) <= 120),
+    text_ar text NOT NULL DEFAULT '' CHECK (length(text_ar) <= 500),
+    text_en text NOT NULL DEFAULT '' CHECK (length(text_en) <= 500),
+    button_ar text NOT NULL DEFAULT '' CHECK (length(button_ar) <= 40),
+    button_en text NOT NULL DEFAULT '' CHECK (length(button_en) <= 40),
+    picture_file_id text CHECK (picture_file_id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(picture_file_id) <= 80),
+    -- A kind and an id, never a free address.
+    target_kind text CHECK (target_kind IN ('category', 'product', 'store')),
+    target_id text CHECK (length(target_id) <= 80),
+    products jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(products) = 'array' AND octet_length(products::text) <= 2500),
+    starts_at timestamptz,
+    ends_at timestamptz CHECK (ends_at > starts_at),
+    -- The address or number of a help line.
+    contact text CHECK (length(contact) <= 254),
+    CHECK ((target_kind IS NULL) = (target_id IS NULL))
+);
+
+CREATE TABLE souqak.help_topics (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(id) <= 80),
+    revision bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    published boolean NOT NULL DEFAULT false,
+    position smallint NOT NULL DEFAULT 0 CHECK (position BETWEEN 0 AND 1000),
+    icon text NOT NULL CHECK (icon COLLATE "C" ~ '^[a-z]+(-[a-z]+)*$' AND length(icon) <= 40),
+    title_ar text NOT NULL CHECK (btrim(title_ar) <> '' AND length(title_ar) <= 120),
+    title_en text NOT NULL CHECK (btrim(title_en) <> '' AND length(title_en) <= 120),
+    text_ar text NOT NULL DEFAULT '' CHECK (length(text_ar) <= 500),
+    text_en text NOT NULL DEFAULT '' CHECK (length(text_en) <= 500)
+);
+
+CREATE TABLE souqak.help_articles (
+    id text PRIMARY KEY CHECK (id COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND length(id) <= 80),
+    revision bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    updated_at timestamptz NOT NULL,
+    published boolean NOT NULL DEFAULT false,
+    topic_id text NOT NULL REFERENCES souqak.help_topics,
+    position smallint NOT NULL DEFAULT 0 CHECK (position BETWEEN 0 AND 1000),
+    title_ar text NOT NULL CHECK (btrim(title_ar) <> '' AND length(title_ar) <= 160),
+    title_en text NOT NULL CHECK (btrim(title_en) <> '' AND length(title_en) <= 160),
+    body_ar text NOT NULL CHECK (btrim(body_ar) <> '' AND length(body_ar) <= 8000),
+    body_en text NOT NULL CHECK (btrim(body_en) <> '' AND length(body_en) <= 8000)
+);
+
+DO $$
+DECLARE
+    rule text[];
+BEGIN
+    FOREACH rule SLICE 1 IN ARRAY ARRAY[['content_items', 'content'], ['help_topics', 'topic'], ['help_articles', 'article']] LOOP
+        EXECUTE format('CREATE TRIGGER stamp_setting BEFORE INSERT OR UPDATE ON souqak.%I
+            FOR EACH ROW EXECUTE FUNCTION souqak.stamp_setting()', rule[1]);
+        EXECUTE format('CREATE TRIGGER record_setting AFTER INSERT OR UPDATE OR DELETE ON souqak.%I
+            FOR EACH ROW EXECUTE FUNCTION souqak.record_setting(%L, ''values'')', rule[1], rule[2]);
+    END LOOP;
+END
+$$;
+
+-- The gate of the purpose content-picture. The record is the file's own id, as for store pictures.
+CREATE FUNCTION souqak.content_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    public_now boolean;
+BEGIN
+    IF step IN ('read', 'add') THEN
+        RETURN souqak.staff_allowed('staff.content.write');
+    END IF;
+    public_now := EXISTS (SELECT FROM souqak.content_items i WHERE i.picture_file_id = parent AND i.published
+        AND (i.starts_at IS NULL OR i.starts_at <= now()) AND (i.ends_at IS NULL OR i.ends_at > now()));
+    IF step = 'public' THEN
+        RETURN public_now;
+    END IF;
+    RETURN step = 'change' AND NOT public_now AND souqak.staff_allowed('staff.content.write');
+END
+$$;
+
+INSERT INTO souqak.file_purposes (name, owner_kind, media_types, max_bytes, max_files, gate, public)
+VALUES ('content-picture', 'person', '{image/jpeg,image/png,image/gif}', 3250585, 1, 'souqak.content_files', true);
+
+CREATE FUNCTION souqak.read_content(kind text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    rows jsonb;
+BEGIN
+    IF kind NOT IN ('content', 'topic', 'article') OR NOT souqak.staff_allowed('staff.content.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.position, t.id), ''[]'') FROM souqak.%I t',
+        (souqak.setting_rule(kind)).tab) INTO rows;
+    RETURN jsonb_build_object('outcome', 'ok', 'rows', rows, 'history', souqak.setting_lines(NULL, kind));
+END
+$$;
+
+CREATE FUNCTION souqak.save_content(kind text, target_id text, expected bigint, given jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    result jsonb;
+    picture text := given->>'picture_file_id';
+BEGIN
+    IF kind NOT IN ('content', 'topic', 'article') OR NOT souqak.staff_allowed('staff.content.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('souqak.content', 0));
+    -- The row and its picture are saved together or not at all.
+    BEGIN
+        result := souqak.write_setting(kind, NULL, target_id, expected, given, '{}');
+        IF result->>'outcome' = 'ok' AND picture IS NOT NULL AND NOT EXISTS (SELECT FROM souqak.files f
+                WHERE f.id = picture AND f.purpose = 'content-picture' AND f.parent_id IS NOT NULL)
+            AND souqak.attach_files(NULL, 'content-picture', picture, ARRAY[picture]) IS NOT NULL THEN
+            RAISE EXCEPTION USING ERRCODE = 'SQ001';
+        END IF;
+    EXCEPTION
+        WHEN SQLSTATE 'SQ001' THEN RETURN '{"outcome":"wrong","field":"pictureFileId"}';
+        WHEN foreign_key_violation THEN RETURN '{"outcome":"wrong","field":"topicId"}';
+    END;
+    RETURN result;
+END
+$$;
+
+CREATE FUNCTION souqak.step_content(kind text, target_id text, expected bigint, step text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    tab text := (souqak.setting_rule(kind)).tab;
+    saved jsonb;
+BEGIN
+    IF (kind IN ('content', 'topic', 'article') AND step IN ('publish', 'unpublish', 'delete')) IS NOT TRUE
+        OR NOT souqak.staff_allowed('staff.content.write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('souqak.content', 0));
+    EXECUTE format('SELECT to_jsonb(t) FROM souqak.%I t WHERE t.id = $1 FOR UPDATE', tab) INTO saved USING target_id;
+    IF saved IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    IF step <> 'delete' AND (saved->>'published')::boolean = (step = 'publish') THEN
+        RETURN jsonb_build_object('outcome', 'ok', 'row', saved);
+    END IF;
+    IF (saved->>'revision')::bigint <> expected THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', saved->>'revision');
+    END IF;
+    IF step = 'delete' THEN
+        IF (saved->>'published')::boolean THEN
+            RETURN jsonb_build_object('outcome', 'published');
+        END IF;
+        BEGIN
+            EXECUTE format('DELETE FROM souqak.%I t WHERE t.id = $1', tab) USING target_id;
+        EXCEPTION WHEN foreign_key_violation THEN
+            RETURN jsonb_build_object('outcome', 'in_use');
+        END;
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    EXECUTE format('UPDATE souqak.%I t SET published = $1 WHERE t.id = $2 RETURNING to_jsonb(t)', tab)
+        INTO saved USING step = 'publish', target_id;
+    RETURN jsonb_build_object('outcome', 'ok', 'row', saved);
+END
+$$;
+
+-- What visitors see. An item that leads nowhere today, or whose products are all gone, is left out.
+CREATE FUNCTION souqak.public_home() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    WITH shown AS (
+        SELECT i.*, (SELECT coalesce(jsonb_agg(c.slug ORDER BY c.place), '[]')
+                FROM jsonb_array_elements_text(i.products) WITH ORDINALITY c(slug, place)
+                JOIN souqak.products p ON p.slug = c.slug AND p.published
+                JOIN souqak.open_shops o ON o.id = p.merchant_id) AS live_products
+        FROM souqak.content_items i
+        WHERE i.published AND i.slot NOT LIKE 'help-%'
+          AND (i.starts_at IS NULL OR i.starts_at <= now()) AND (i.ends_at IS NULL OR i.ends_at > now())
+          AND CASE i.target_kind
+              WHEN 'store' THEN souqak.store_of_handle(i.target_id) IS NOT NULL
+              WHEN 'product' THEN EXISTS (SELECT FROM souqak.products p JOIN souqak.open_shops o ON o.id = p.merchant_id
+                  WHERE p.slug = i.target_id AND p.published)
+              WHEN 'category' THEN EXISTS (SELECT FROM souqak.products p JOIN souqak.open_shops o ON o.id = p.merchant_id
+                  WHERE p.category = i.target_id AND p.published)
+              ELSE true END
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'items', coalesce(jsonb_agg(jsonb_build_object(
+            'id', s.id, 'slot', s.slot,
+            'eyebrow', jsonb_build_object('ar', s.eyebrow_ar, 'en', s.eyebrow_en),
+            'title', jsonb_build_object('ar', s.title_ar, 'en', s.title_en),
+            'text', jsonb_build_object('ar', s.text_ar, 'en', s.text_en),
+            'button', jsonb_build_object('ar', s.button_ar, 'en', s.button_en),
+            'pictureFileId', s.picture_file_id,
+            'target', CASE WHEN s.target_kind IS NOT NULL
+                THEN jsonb_build_object('kind', s.target_kind, 'id', s.target_id) END,
+            'products', s.live_products, 'endsAt', s.ends_at,
+            'store', CASE WHEN s.target_kind = 'store'
+                THEN souqak.store_card(souqak.store_of_handle(s.target_id)) END)
+        ORDER BY s.slot, s.position, s.id), '[]'))
+    FROM shown s
+    WHERE jsonb_array_length(s.products) = 0 OR jsonb_array_length(s.live_products) > 0
+$$;
+
+-- The help page: its topics, and how to reach Souqak.
+CREATE FUNCTION souqak.public_help() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('outcome', 'ok',
+        'topics', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'icon', t.icon,
+                'title', jsonb_build_object('ar', t.title_ar, 'en', t.title_en),
+                'text', jsonb_build_object('ar', t.text_ar, 'en', t.text_en)) ORDER BY t.position, t.id), '[]')
+            FROM souqak.help_topics t WHERE t.published),
+        'contacts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slot', i.slot, 'contact', i.contact,
+                'title', jsonb_build_object('ar', i.title_ar, 'en', i.title_en),
+                'hours', jsonb_build_object('ar', i.text_ar, 'en', i.text_en)) ORDER BY i.slot, i.position, i.id), '[]')
+            FROM souqak.content_items i WHERE i.published AND i.slot LIKE 'help-%' AND i.contact IS NOT NULL
+              AND (i.starts_at IS NULL OR i.starts_at <= now()) AND (i.ends_at IS NULL OR i.ends_at > now())))
+$$;
+
+-- The articles of one topic, or those that hold the words searched for. Both ways show only what is
+-- published in a published topic.
+CREATE FUNCTION souqak.public_articles(in_topic text, words text) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    WITH found AS (
+        SELECT a.* FROM souqak.help_articles a
+        JOIN souqak.help_topics t ON t.id = a.topic_id AND t.published
+        WHERE a.published AND (in_topic IS NULL OR a.topic_id = in_topic)
+          AND (words IS NULL OR (souqak.search_text(words) <> '' AND strpos(souqak.search_text(
+              concat_ws(' ', a.title_ar, a.title_en, a.body_ar, a.body_en)), souqak.search_text(words)) > 0))
+        ORDER BY a.position, a.id LIMIT 50
+    )
+    SELECT CASE WHEN in_topic IS NOT NULL AND NOT EXISTS (SELECT FROM souqak.help_topics t
+            WHERE t.id = in_topic AND t.published)
+        THEN jsonb_build_object('outcome', 'missing')
+        ELSE jsonb_build_object('outcome', 'ok', 'articles', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'id', f.id, 'topicId', f.topic_id,
+            'title', jsonb_build_object('ar', f.title_ar, 'en', f.title_en),
+            'body', jsonb_build_object('ar', f.body_ar, 'en', f.body_en)) ORDER BY f.position, f.id) FROM found f), '[]'))
+        END
+$$;
+
 -- ---------------------------------------------------------------- Orders (piece 5)
 
 -- The name of the published page. A store without one keeps the label on its products.
@@ -1043,10 +1297,14 @@ ALTER TABLE souqak.store_carriers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.store_tax ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.store_investment ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.workspace_looks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.content_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.help_topics ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.help_articles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appearance_private.live_versions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON souqak.setting_history, souqak.store_handles, souqak.store_locations, souqak.store_shipping,
     souqak.store_zones, souqak.store_carriers, souqak.store_tax, souqak.store_investment,
-    souqak.workspace_looks, appearance_private.live_versions
+    souqak.workspace_looks, appearance_private.live_versions, souqak.content_items, souqak.help_topics,
+    souqak.help_articles
     FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 -- tests/store-settings.mjs fails when a function here is left open to PUBLIC.
 REVOKE ALL ON FUNCTION souqak.search_text(text), souqak.may_change_store(text,text),
@@ -1063,7 +1321,14 @@ REVOKE ALL ON FUNCTION souqak.search_text(text), souqak.may_change_store(text,te
     souqak.public_stores(text,integer), souqak.public_store(text), souqak.public_branches(text),
     souqak.public_arrivals(text,text,integer,integer,integer),
     souqak.shipping_options(text,text,text,bigint,bigint), souqak.settings_files(text,text,text),
-    souqak.take_picture(text,text), souqak.delivery_quote(text,text,jsonb) FROM PUBLIC;
+    souqak.take_picture(text,text), souqak.delivery_quote(text,text,jsonb), souqak.content_files(text,text,text),
+    souqak.read_content(text), souqak.save_content(text,text,bigint,jsonb),
+    souqak.step_content(text,text,bigint,text), souqak.public_home(), souqak.public_help(),
+    souqak.public_articles(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION souqak.read_content(text), souqak.save_content(text,text,bigint,jsonb),
+    souqak.step_content(text,text,bigint,text) TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.public_home(), souqak.public_help(), souqak.public_articles(text,text)
+    TO sq_guest, sq_member;
 
 GRANT EXECUTE ON FUNCTION souqak.read_store_page(text), souqak.save_store_page(text,bigint,jsonb),
     souqak.publish_store_page(text,bigint), souqak.restore_store_page(text,bigint,bigint),
