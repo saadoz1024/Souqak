@@ -11,6 +11,7 @@ import Drawer from "./drawer";
 import SupplierOrdersTable from "./supplier-orders-table";
 import SupplierQuoteJourney from "./supplier-quote-journey";
 import SupplierQuotePreview from "./supplier-quote-preview";
+import { formatSupplierAmount } from "./supplier-home-amount";
 import { supplierPreviewQuoteId } from "../../lib/supplier-quote-preview-contract";
 import styles from "./supplier-home.module.css";
 
@@ -26,7 +27,7 @@ const labels = {
     empty: "لا توجد سجلات في هذه الفترة.", noMatch: "لا توجد نتائج مطابقة.",
     clear: "مسح البحث", reset: "مسح عوامل التصفية", count: "عدد النتائج",
     id: "الرقم", date: "التاريخ", status: "الحالة", amount: "القيمة", qty: "الكمية",
-    openOrder: "عرض حالة الطلب", days: "يوم", currency: "ر.س", other: "حالة أخرى",
+    openOrder: "عرض حالة الطلب", days: "يوم", other: "حالة أخرى",
     quotes: "طلبات عروض الأسعار", orders: "أحدث الطلبات", products: "المنتجات", notifications: "التنبيهات",
     noSeries: "لا تتوفر بيانات يومية لهذه الفترة.", selected: "اليوم المحدد",
     exportUnavailable: "التصدير غير متاح في العرض التجريبي",
@@ -41,7 +42,7 @@ const labels = {
     empty: "No records in this period.", noMatch: "No matching results.",
     clear: "Clear search", reset: "Clear filters", count: "Results",
     id: "ID", date: "Date", status: "Status", amount: "Amount", qty: "Quantity",
-    openOrder: "View order status", days: "days", currency: "SAR", other: "Other status",
+    openOrder: "View order status", days: "days", other: "Other status",
     quotes: "Quote requests", orders: "Recent orders", products: "Products", notifications: "Alerts",
     noSeries: "No daily data for this period.", selected: "Selected day",
     exportUnavailable: "Export unavailable in this demo",
@@ -72,10 +73,9 @@ function statusLabel(status: string, lang: Lang) {
 }
 
 function number(value: number, lang: Lang, unit: DemoKpi["unit"] = "count") {
-  const amount = unit === "halalas" ? value / 100 : value;
-  const formatted = amount.toLocaleString(lang === "ar" ? "ar-SA-u-nu-latn" : "en", { maximumFractionDigits: 2 });
+  if (unit === "halalas") return formatSupplierAmount(value, lang);
+  const formatted = value.toLocaleString(lang === "ar" ? "ar-SA-u-nu-latn" : "en", { maximumFractionDigits: 2 });
   const text = labels[lang];
-  if (unit === "halalas") return formatted + " " + text.currency;
   if (unit === "percent") return formatted + "%";
   if (unit === "days") return formatted + " " + text.days;
   return formatted;
