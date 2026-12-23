@@ -41,21 +41,24 @@ const fresh = () => randomBytes(24).toString("hex");
 const address = () => fresh() + "@example.invalid";
 const withCookie = cookie => new Headers(cookie ? { cookie } : {});
 
-/** A browser: it keeps the cookie that an answer sets, and sends our origin. */
+/** A browser: it keeps the cookies that an answer sets, and sends our origin. */
 function browser() {
   let cookie = "";
+  let device = "";
   return {
     get cookie() { return cookie; },
+    get device() { return device; },
     get headers() { return withCookie(cookie); },
     async send(route, body, headers = {}) {
       const method = route === "whoAmI" ? "GET" : "POST";
       const response = await routes[route](new Request(origin + "/api/account", {
         method,
         headers: { host: "shop.example", ...(method === "POST" && { origin, "content-type": "application/json" }),
-          ...(cookie && { cookie }), ...headers },
+          ...((cookie || device) && { cookie: [device, cookie].filter(Boolean).join("; ") }), ...headers },
         body: method === "POST" && body !== undefined ? JSON.stringify(body) : undefined,
       }));
-      const set = response.headers.get("set-cookie");
+      const [set = null, second] = response.headers.getSetCookie();
+      if (second) device = second.split(";")[0];
       if (set) cookie = set.includes("Max-Age=0") ? "" : set.split(";")[0];
       return { status: response.status, set, retry: response.headers.get("retry-after"), body: await response.json() };
     },
@@ -67,7 +70,7 @@ async function person() {
   const email = address();
   const password = fresh();
   assert.ok((await auth.register(email, password)).ok);
-  assert.ok((await auth.confirm(codes.at(-1))).ok);
+  assert.ok((await auth.confirm(codes.at(-1), password)).ok);
   return { email, password };
 }
 
@@ -168,6 +171,11 @@ test("everybody sees their own stores and rights, and nobody else's", async () =
   assert.deepEqual((await who.member(other.browser.headers, "shop-a")).memberships, []);
   assert.equal(await who.member(nobody.headers, "shop-a"), null);
 
+  // A name that only the database knows yet opens nothing and takes nothing away.
+  await as(null, "INSERT INTO souqak.permissions (name, kind) VALUES ('vendor.newer.write','business')");
+  await join(owner.id, "shop-a", [...stores[0].permissions, "vendor.newer.write"]);
+  assert.deepEqual(await who.businesses(owner.browser.headers), stores);
+
   // The database itself: only for the named person, and only for the role that members have.
   const own = "SELECT * FROM souqak.my_memberships()";
   assert.deepEqual((await parts.guest(own)).rows, []);
@@ -186,6 +194,7 @@ test("staff rights are the person's own and end with the job", async () => {
   await as(null, "INSERT INTO souqak.staff VALUES ($1,true,ARRAY['test.sign-in.read'])", [clerk.id]);
   assert.deepEqual((await who.staff(clerk.browser.headers)).granted, ["test.sign-in.read"]);
   assert.deepEqual((await who.staff(other.browser.headers)).granted, []);
+  assert.deepEqual((await clerk.browser.send("whoAmI")).body.result.staff, ["test.sign-in.read"]);
   assert.equal(await who.staff(browser().headers), null);
   await as(null, "UPDATE souqak.staff SET active = false WHERE user_id = $1", [clerk.id]);
   assert.deepEqual((await who.staff(clerk.browser.headers)).granted, []);
@@ -197,7 +206,7 @@ test("from sign-in to a saved product, and a withdrawn right stops the next requ
   const products = createVendorProducts(headers => who.member(headers, "shop-a"), origin);
   const create = cookie => products(new Request(origin + "/api/vendor/products/shop-a", {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json", ...(cookie && { cookie }) },
-    body: JSON.stringify({ product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة", descriptionEn: "Coffee cup",
+    body: JSON.stringify({ key: crypto.randomUUID(), product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة", descriptionEn: "Coffee cup",
       priceMinor: 4500, currency: "SAR" } }),
   }), "shop-a");
   const count = async () => Number((await as(null, "SELECT count(*) AS n FROM souqak.product_history WHERE actor = $1", [owner.id]))[0].n);
@@ -233,6 +242,7 @@ test("a wrong password, an unknown address and an unconfirmed one get the same a
     [{}, { email: "required", password: "required" }], [{ email, password: "" }, { password: "required" }],
     [{ email: 7, password }, { email: "invalid" }], [{ email, password, admin: true }, { admin: "not_supported" }],
   ]) assert.deepEqual((await browser().send("signIn", body)).body, { error: "invalid", fields });
+  assert.equal((await browser().send("signIn", { email, password: "x".repeat(4096) })).status, 413);
 });
 
 test("tries are limited against the clock, per account and per network address", async () => {
@@ -256,6 +266,61 @@ test("tries are limited against the clock, per account and per network address",
   assert.equal((await browser().send("signIn", known, from("192.0.2.2"))).status, 200);
 });
 
+test("strangers cannot keep an owner out by using up the tries", async () => {
+  const from = caller => ({ "x-caller": caller });
+  const known = await person();
+  const home = browser();
+  time += limits.windowMs;
+  const wrong = () => ({ ...known, password: fresh() });
+  for (let i = 0; i < limits.attempts; i++)
+    assert.equal((await browser().send("signIn", wrong(), from("192.0.2.66"))).status, 401);
+  assert.equal((await browser().send("signIn", wrong(), from("192.0.2.66"))).status, 429);
+  assert.equal((await home.send("signIn", known, from("192.0.2.1"))).status, 200, "one stranger, and the owner elsewhere");
+  assert.match(home.device, /^__Host-souqak-device=[a-f0-9]{32}\.[a-f0-9]{64}$/);
+  await home.send("signOut");
+
+  // Many networks together fill the account's own limit. The short password keeps this from hashing.
+  for (let i = 0; i < limits.accountAttempts; i++)
+    await browser().send("signIn", { ...known, password: "short" }, from("198.51.100." + i));
+  assert.equal((await browser().send("signIn", known, from("192.0.2.2"))).status, 429, "a new browser has to wait");
+  assert.equal((await home.send("signIn", known, from("192.0.2.2"))).status, 200, "a known one does not");
+
+  // What a browser shows is good for one account and one password only, and nobody can make it up.
+  const other = await signedIn();
+  for (const cookie of [other.browser.device, home.device.slice(0, -1) + (home.device.endsWith("0") ? "1" : "0"),
+    "__Host-souqak-device=" + "0".repeat(32) + "." + "0".repeat(64), "__Host-souqak-device=x"])
+    assert.equal((await browser().send("signIn", known, { ...from("192.0.2.3"), cookie })).status, 429, cookie);
+
+  // It has its own small limit, wherever it is.
+  time += limits.windowMs;
+  for (let i = 0; i < limits.attempts; i++)
+    assert.equal((await home.send("signIn", wrong(), from("203.0.113." + i))).status, 401);
+  assert.equal((await home.send("signIn", known, from("203.0.113.99"))).status, 429);
+  assert.equal((await browser().send("signIn", known, from("192.0.2.4"))).status, 200);
+});
+
+test("trouble in the middle of a sign-in leaves the person with a session that works", async t => {
+  const own = await signedIn();
+  const log = t.mock.method(console, "error", () => {});
+  const send = async over => {
+    const troubled = createAccounts(database, { origin }, { security: { ...security, authFor: () => ({ ...auth, ...over }) } });
+    const response = await guarded(troubled, "POST", signIn)(new Request(origin, {
+      method: "POST", body: JSON.stringify({ email: own.email, password: own.password }),
+      headers: { host: "shop.example", origin, "content-type": "application/json", cookie: own.browser.cookie },
+    }));
+    return { status: response.status, session: response.headers.getSetCookie()[0]?.split(";")[0] };
+  };
+  const lost = async () => { throw Error("Database unavailable"); };
+  // Nothing was given to the browser, so what it has must still work.
+  assert.deepEqual(await send({ resolve: lost }), { status: 503, session: undefined });
+  assert.equal((await who.person(own.browser.headers)).accountId, own.id);
+  // The new session works, although the earlier one could not be ended.
+  const { status, session } = await send({ signOut: lost });
+  assert.equal(status, 200);
+  assert.equal((await who.person(withCookie(session))).accountId, own.id);
+  assert.equal(log.mock.callCount(), 2);
+});
+
 test("a request from another site, another host or by another method changes nothing", async () => {
   const own = await signedIn();
   for (const headers of [{ origin: "https://evil.example" }, { origin: "null" }, { origin: "https://shop.example.evil.example" },
@@ -275,13 +340,15 @@ test("a request from another site, another host or by another method changes not
 test("a sign-in that still waits for a code sets the cookie and opens nothing", async () => {
   // Stands in for the two-step sign-in: the password is right, but no session answers yet.
   const known = await person();
+  const early = [];
   const waiting = createAccounts(database, { origin }, {
-    security: { ...security, authFor: () => ({ ...auth, resolve: async () => null }) }, rememberEmail: async () => assert.fail("nobody is signed in yet"),
+    security: { ...security, authFor: () => ({ ...auth, resolve: async () => null }) }, rememberEmail: async (_person, email) => { early.push(email); },
   });
   const response = await guarded(waiting, "POST", signIn)(new Request(origin, {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json" }, body: JSON.stringify(known),
   }));
   assert.deepEqual([response.status, await response.json()], [200, { result: { next: "code" } }]);
+  assert.deepEqual(early, [], "the profile hears nothing before the code");
   const cookie = response.headers.get("set-cookie").split(";")[0];
   assert.equal(await waiting.who.person(withCookie(cookie)), null);
   assert.equal(await waiting.who.businesses(withCookie(cookie)), null);

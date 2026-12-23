@@ -90,8 +90,9 @@ BEGIN
         DELETE FROM auth_private.two_step WHERE account_id = NEW.id AND on_since IS NULL;
         -- Those tries were against the old password. Wrong codes stay counted: otherwise a
         -- person who knows the password could change it again and again to guess more codes.
+        -- One sign-in count for each caller, so the key goes on after the address.
         DELETE FROM auth_private.budgets
-        WHERE key IN ('wrong:signIn:' || NEW.email_key, 'wrong:password:' || NEW.id);
+        WHERE starts_with(key, 'wrong:signIn:' || NEW.email_key) OR key = 'wrong:password:' || NEW.id;
     END IF;
     IF NEW.email_key <> OLD.email_key THEN
         INSERT INTO auth_private.history (account_id, event) VALUES (NEW.id, 'email_changed');
@@ -103,7 +104,6 @@ CREATE TRIGGER record_account_change AFTER UPDATE OF hash, email_key ON auth_pri
     FOR EACH ROW EXECUTE FUNCTION auth_private.record_account_change();
 
 -- Tells the person in the same transaction, so a notice that fails takes its change back with it.
--- The notices have their own migration, which runs after this one. Without it nobody is told.
 -- A sign-in is told only when its browser and system are new to an account that was used before.
 CREATE FUNCTION auth_private.tell_the_person() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -116,7 +116,7 @@ DECLARE
         WHEN 'two_step_off' THEN 'account.two-step.off'
         WHEN 'signed_in' THEN 'account.sign-in.new' END;
 BEGIN
-    IF notice IS NULL OR to_regproc('souqak.notify') IS NULL THEN
+    IF notice IS NULL THEN
         RETURN NULL;
     END IF;
     IF NEW.event = 'signed_in' AND (SELECT bool_and(o.device IS DISTINCT FROM NEW.device)
@@ -144,13 +144,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION souqak.password_confirmed(text) FROM PUBLIC;
 
--- Answers like session(key) and notes the use, at most every 5 minutes.
-CREATE FUNCTION auth_private.open_session(p_key text)
-RETURNS TABLE (account_id text, expires_at bigint)
-LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+-- Notes the use of a session, at most every 5 minutes. A held one is not in use yet.
+CREATE FUNCTION auth_private.note_use(p_key text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     UPDATE auth_private.sessions s SET used_at = now()
-    WHERE s.key = p_key AND s.version >= 0 AND s.used_at < now() - interval '5 minutes';
-    SELECT o.account_id, o.expires_at FROM auth_private.session(p_key) o;
+    WHERE s.key = p_key AND s.version >= 0 AND s.used_at < now() - interval '5 minutes'
 $$;
 
 -- The person who asks, when this session is theirs and still open. Otherwise null. With p_lock
@@ -444,8 +442,8 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
 $$;
 
 -- After a wrong answer: one history line for each window in which the tries ran out. The owner is
--- the hashed address for 'signIn', otherwise the account. An address without an account has no
--- history, and the caller learns nothing from this function.
+-- the hashed address for 'signIn', followed by the caller when one is known, otherwise the account.
+-- An address without an account has no history, and the caller learns nothing from this function.
 CREATE FUNCTION auth_private.tries_spent(p_kind text, p_owner text, p_limit integer)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -456,7 +454,7 @@ BEGIN
         INSERT INTO auth_private.history (account_id, event, detail)
         SELECT a.id, 'tries_blocked', p_kind FROM auth_private.accounts a
         WHERE a.confirm_digest IS NULL
-          AND ((p_kind = 'signIn' AND a.email_key = p_owner) OR (p_kind <> 'signIn' AND a.id = p_owner));
+          AND ((p_kind = 'signIn' AND a.email_key = split_part(p_owner, ':', 1)) OR (p_kind <> 'signIn' AND a.id = p_owner));
     END IF;
 END
 $$;
@@ -467,7 +465,7 @@ DO $$
 BEGIN
     IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'sq_accounts') THEN
         GRANT EXECUTE ON FUNCTION
-            auth_private.open_session(text),
+            auth_private.note_use(text),
             auth_private.security_page(text, bigint),
             auth_private.change_password(text, text, bytea, bytea, integer, integer, integer, bigint),
             auth_private.begin_two_step(text, bytea, bigint, bigint),

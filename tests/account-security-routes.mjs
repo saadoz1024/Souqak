@@ -77,7 +77,7 @@ const address = () => fresh() + "@example.invalid";
 async function person() {
   const known = { email: address(), password: fresh() };
   assert.ok((await auth.register(known.email, known.password)).ok);
-  assert.ok((await auth.confirm(sent.at(-1))).ok);
+  assert.ok((await auth.confirm(sent.at(-1), known.password)).ok);
   return known;
 }
 async function signedIn(known, options) {
@@ -324,31 +324,34 @@ test("wrong codes are limited together, and a new password does not give more tr
   assert.equal((await own.send("off", { password: next, code: app.code() })).status, 200);
 });
 
-test("sign-in stays blocked for a known and an unknown address alike, until a recovery", async () => {
+test("a caller stays blocked for a known and an unknown address alike, and the owner gets in from elsewhere", async () => {
   const known = await person();
   const answers = {};
-  for (const [who, email] of [["known", known.email], ["unknown", address()]]) {
-    const start = time;
-    const guest = browser();
+  const guests = {};
+  // The known one comes last, so that its block is still fresh below. The clock never goes back.
+  for (const [who, email] of [["unknown", address()], ["known", known.email]]) {
+    const guest = guests[who] = browser();
     answers[who] = [];
     for (let i = 0; i < securityLimits.signIn + 2; i++) {
       if (i && i % limits.attempts === 0) tick(limits.windowMs);
       const { status, body, retry } = await guest.send("signIn", { email, password: i ? "wrong" : fresh() });
       answers[who].push([status, body, retry]);
     }
-    time = start;
   }
   assert.deepEqual(answers.known, answers.unknown);
   assert.deepEqual(answers.known.map(([status]) => status), [...Array(10).fill(401), 429, 429]);
   assert.equal(answers.known.at(-1)[1].retryAfterMs, securityLimits.windowMs - 2 * limits.windowMs);
 
   tick(3 * limits.windowMs);
-  assert.equal((await browser().send("signIn", known)).status, 429, "the right password waits too");
+  assert.equal((await guests.known.send("signIn", known)).status, 429, "the right password waits too");
+  await signedIn(known);
   const next = fresh();
   assert.ok((await auth.requestRecovery(known.email)).ok);
   assert.ok((await auth.reset(sent.at(-1), next)).ok);
-  const own = await signedIn({ ...known, password: next });
-  assert.deepEqual(await lines(await idOf(own)), ["tries_blocked signIn", "password_reset", "signed_in"]);
+  assert.equal((await guests.known.send("signIn", { email: known.email, password: next })).status, 200,
+    "a new password forgets the wrong ones of every caller");
+  assert.deepEqual(await lines(await idOf(guests.known)),
+    ["tries_blocked signIn", "signed_in", "password_reset", "signed_in"]);
 });
 
 test("one network address has fifty wrong tries for all accounts together", async () => {

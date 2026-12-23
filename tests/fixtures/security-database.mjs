@@ -10,20 +10,6 @@ export async function openSecurityDatabase() {
   const pglite = new PGlite();
   await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) },
     randomUUID(), randomUUID());
-  // The notices have their own migration. While it is not here, this stand-in keeps what would be told.
-  const { rows: [{ missing }] } = await pglite.query("SELECT to_regproc('souqak.notify') IS NULL AS missing");
-  if (missing) await pglite.exec(`SET ROLE sq_owner;
-    CREATE TABLE souqak.notifications (id bigint GENERATED ALWAYS AS IDENTITY,
-      person_id text, kind text, subject_id text, step text);
-    CREATE FUNCTION souqak.notify(kind text, subject text, person text DEFAULT NULL, business text DEFAULT NULL,
-      permission text DEFAULT NULL, vals jsonb DEFAULT '{}', step text DEFAULT '') RETURNS integer
-    LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    BEGIN
-      INSERT INTO souqak.notifications (person_id, kind, subject_id, step) VALUES (person, kind, subject, step);
-      RETURN 1;
-    END $$;
-    REVOKE ALL ON FUNCTION souqak.notify(text,text,text,text,text,jsonb,text) FROM PUBLIC;
-    RESET ROLE`);
   await pglite.exec(`SET ROLE sq_owner;
     -- Stands in for the SQL of the pieces with phone and payout.
     CREATE SCHEMA other_piece; GRANT USAGE ON SCHEMA other_piece TO sq_shopper;

@@ -69,7 +69,9 @@ test("a password change keeps this session under a new key and ends all others",
   const time = Date.now();
   await call(null, "set_recovery", owner.id, 0, hex(), time + minute);
   await call(null, "set_change", owner.id, 0, there, hex(), hex(), time + minute, time);
-  await call(null, "throttle", "wrong:signIn:" + owner.email, 10, 15 * minute, time);
+  // One sign-in count for each caller, and one without a caller when no address is known.
+  for (const caller of ["", ":" + hex(), ":device-" + hex()])
+    await call(null, "throttle", "wrong:signIn:" + owner.email + caller, 10, 15 * minute, time);
   await call(null, "throttle", "wrong:password:" + owner.id, 10, 15 * minute, time);
   await call(null, "throttle", "wrong:code:" + owner.id, 5, 15 * minute, time);
   await answer(owner.id, "begin_two_step", there, sealed(), time + 10 * minute, time);
@@ -114,7 +116,7 @@ test("with two-step on, the right password alone opens nothing", async () => {
   const waiting = time + 470 * minute;
   const held = await signIn(owner, { device: "firefox/linux", expires });
   assert.equal(await isOpen(held), false);
-  assert.deepEqual(await call(null, "open_session", held), []);
+  assert.deepEqual(await call(null, "session", held), []);
   assert.deepEqual(await call(null, "owner", held, time), []);
   assert.equal(await page(owner.id, held), null);
   assert.equal(await answer(owner.id, "change_password", held, hex(), ...password(), time), "signed_out");
@@ -244,10 +246,10 @@ test("the last use is noted at most every five minutes", async () => {
   const key = await signIn(owner);
   const used = async () => (await asOwner("SELECT used_at FROM auth_private.sessions WHERE key = $1", [key]))[0].used_at;
   const before = await used();
-  assert.deepEqual(await call(null, "open_session", key), await call(null, "session", key));
+  await call(null, "note_use", key);
   assert.deepEqual(await used(), before);
   await asOwner("UPDATE auth_private.sessions SET used_at = now() - interval '6 minutes' WHERE key = $1", [key]);
-  assert.equal((await call(null, "open_session", key))[0].account_id, owner.id);
+  await call(null, "note_use", key);
   assert.ok(await used() >= before);
 });
 
@@ -422,7 +424,7 @@ test("blocked tries leave one line for each window, and only for a real account"
   const tryOnce = (kind, who, time) => answer(null, "throttle", `wrong:${kind}:${who}`, 3, window, time);
   const spent = (kind, who) => call(null, "tries_spent", kind, who, 3);
   const time = Date.now();
-  for (const [kind, who] of [["signIn", owner.email], ["code", owner.id], ["signIn", hex()]]) {
+  for (const [kind, who] of [["signIn", owner.email + ":" + hex()], ["code", owner.id], ["signIn", hex()]]) {
     for (let i = 0; i < 3; i++) {
       assert.equal(await tryOnce(kind, who, time), null);
       await spent(kind, who);

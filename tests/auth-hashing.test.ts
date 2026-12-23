@@ -31,7 +31,7 @@ async function enrolled() {
   const auth = createStoredAuth(() => 1_000, (_to, _purpose, proof) => { code = proof; });
   const email = address();
   const password = fresh();
-  assert.ok((await auth.register(email, password)).ok && (await auth.confirm(code)).ok);
+  assert.ok((await auth.register(email, password)).ok && (await auth.confirm(code, password)).ok);
   return { auth, email, password };
 }
 
@@ -45,6 +45,15 @@ test("a password hash leaves the server free for others", async () => {
     await attempt();
     assert.ok(served);
   }
+});
+
+test("a flood is told at once to come back, and the line empties again", async () => {
+  const { auth, email, password } = await enrolled();
+  const flood = await Promise.allSettled(Array.from({ length: 60 }, () => hashPassword(password)));
+  const refused = flood.filter(hash => hash.status === "rejected");
+  assert.equal(refused.length, 60 - 4 - 40);
+  for (const { reason } of refused) assert.equal(reason.code, "BUSY");
+  assert.ok((await auth.signIn(email, password)).ok);
 });
 
 test("four hashes run at once for the whole process and the rest wait for a place", async () => {

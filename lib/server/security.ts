@@ -105,6 +105,7 @@ function passwordError(password: string): FieldError | undefined {
 
 // auth.ts counts a try under these names for one minute. The same try also counts for longer.
 function longerKey(key: string) {
+  // For signing in, `owner` is the address and the caller, so a stranger's tries stay the stranger's.
   const [, from, step, owner] = /^(from:)?(signIn|requestContactChange):(.+)$/.exec(key) ?? [];
   if (!step) return undefined;
   return (from ? "wrong:from:" : step === "signIn" ? "wrong:signIn:" : "wrong:password:") + owner;
@@ -116,7 +117,8 @@ export function createAccountSecurity({
   const keys = key && createTwoStepKeys(key);
   const requests = new AsyncLocalStorage<{ device: string; counted: string[] }>();
   const nobody: Query = (sql, values) => database.query(null, sql, values);
-  const plain = createPostgresAccountStore(nobody);
+  const reading: Query = (sql, values) => database.query(null, sql, values, { readOnly: true });
+  const plain = createPostgresAccountStore(nobody, reading);
   let latest = 0;
   // Never goes back, as in auth.ts, so that nothing which has ended works again.
   const now = () => latest = Math.max(latest, clock());
@@ -145,8 +147,8 @@ export function createAccountSecurity({
         return;
       }
       for (const name of counted) {
-        const [, kind, owner] = name.split(":");
-        if (kind !== "from") await rows(nobody, "tries_spent", kind, owner, securityLimits[kind as "code"]);
+        const [, kind, ...owner] = name.split(":");
+        if (kind !== "from") await rows(nobody, "tries_spent", kind, owner.join(":"), securityLimits[kind as "code"]);
       }
     } catch {
       console.error("The limit on wrong answers could not be updated");
@@ -167,9 +169,18 @@ export function createAccountSecurity({
       if (longerWait === undefined) requests.getStore()?.counted.push(longer);
       return longerWait;
     },
+    // Who is asking is only read, so a lost connection is never "saved or not". The last use is
+    // noted afterwards, and trouble there costs nobody an answer.
     async session(name) {
-      const [row] = await rows(nobody, "open_session", name);
-      return row && { accountId: String(row.account_id), expiresAt: Number(row.expires_at) };
+      const found = await plain.session(name);
+      if (found) {
+        try {
+          await rows(nobody, "note_use", name);
+        } catch {
+          console.error("The last use of a session could not be noted");
+        }
+      }
+      return found;
     },
     createSession: (...step) => recorded(store => store.createSession(...step)),
     reset: (...step) => recorded(store => store.reset(...step)),

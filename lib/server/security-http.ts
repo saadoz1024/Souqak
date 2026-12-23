@@ -27,7 +27,7 @@ function refused(result: Extract<Result<unknown>, { ok: false }>): Response {
 }
 
 type Step<Name extends string> = (person: Person, session: string, input: Record<Name, string>, caller: Caller) =>
-  Promise<Result<{ session?: string; own?: boolean } | undefined>>;
+  Promise<Result<object | undefined>>;
 
 /** One change by a signed-in person, with the texts that its body must hold. */
 function change<Name extends string>(names: readonly Name[], pick: (security: AccountSecurity) => Step<Name>) {
@@ -39,7 +39,7 @@ function change<Name extends string>(names: readonly Name[], pick: (security: Ac
     const result = await pick(parts.security)(asker.person, asker.session, input, callerOf(parts, request));
     if (!result.ok) return refused(result);
     // The browser gets a new session as a cookie only. It loses the cookie when its own has ended.
-    const { session, own, ...shown } = result.value ?? {};
+    const { session, own, ...shown } = (result.value ?? {}) as { session?: string; own?: boolean };
     const cookie = session || own ? { "Set-Cookie": parts.cookie.write(session ?? null) } : undefined;
     return answer({ next: own ? "sign-in" : "done", ...shown }, 200, cookie);
   };

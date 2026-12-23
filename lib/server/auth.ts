@@ -1,16 +1,26 @@
 // Local Node prototype. Keep the inbox capability inside the test harness.
-import { createHash, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   createMemoryAccountStore, type AccountStore, type Credentials, type Purpose,
 } from "./account-store.ts";
 
 export const limits = Object.freeze({
+  // For one account from one network address, or from one browser that has signed in to it before.
   attempts: 5,
+  // For one account from everybody else together. Strangers must not be able to fill it easily.
+  accountAttempts: 50,
   // One network address may try several accounts, such as a shared office.
   addressAttempts: 30,
   windowMs: 60_000,
   confirmationMs: 3_600_000,
   recoveryMs: 900_000,
+  // Mails to one address in that time.
+  recoveryMails: 3,
+  // More requests than this in a day are not one person who forgot a password. From then on one link
+  // at a time is sent and lives longer, so that the mailbox always holds a working one and stays readable.
+  recoveryDayRequests: 10,
+  recoveryDayMs: 86_400_000,
+  recoveryLongMs: 7_200_000,
   contactChangeMs: 300_000,
   sessionMs: 28_800_000,
 });
@@ -18,7 +28,9 @@ export const limits = Object.freeze({
 type Inbox = (recipient: string, purpose: Purpose, code: string) => void;
 type Failure = { ok: false; retryAfterMs?: number };
 type Result = { ok: true } | Failure;
-type Login = { ok: true; session: string } | Failure;
+// `device` is for the browser to keep. It shows later that this browser knew the password.
+type Login = { ok: true; session: string; device: string } | Failure;
+type Reset = { ok: true; device: string } | Failure;
 type Principal = Readonly<{ accountId: string; expiresAt: number }>;
 
 export interface SessionResolver {
@@ -29,10 +41,11 @@ export interface SessionResolver {
 export interface Auth extends SessionResolver {
   register(email: string, password: string, from?: string): Result;
   confirm(code: string, from?: string): Result;
-  signIn(email: string, password: string, from?: string): Login;
+  signIn(email: string, password: string, from?: string, device?: string): Login;
   signOut(session: string): Result;
   requestRecovery(email: string, from?: string): Result;
-  reset(code: string, password: string, from?: string): Result;
+  /** The browser that sets the new password gets a `device`, as after a sign-in. */
+  reset(code: string, password: string, from?: string): Reset;
 }
 
 type ContactInbox = (recipient: string, code: string) => void;
@@ -44,8 +57,14 @@ export interface ContactAuth extends Auth {
 
 /** The same operations over a store that may be a database, so each one returns a promise. */
 export type StoredAuth = {
-  [K in keyof ContactAuth]: ContactAuth[K] extends (...args: infer A) => infer R
+  [K in Exclude<keyof ContactAuth, "confirm">]: ContactAuth[K] extends (...args: infer A) => infer R
     ? (...args: A) => Promise<R> : never;
+} & {
+  /**
+   * Needs the password that was typed at the registration. Anybody can register an address, so a code
+   * alone could let the owner of the mailbox confirm a stranger's password.
+   */
+  confirm(code: string, password: string, from?: string): Promise<Result>;
 };
 
 // Settings are stored beside each hash, so they can be raised for new passwords.
@@ -63,11 +82,14 @@ const hashNow: Hash = (password, salt, cost) =>
 // One hash holds 32 MB while it runs. Counted for the whole process, not for each
 // createStoredAuth, so that a flood of sign-ins waits in line instead of filling the memory.
 const hashesAtOnce = 4;
+// A longer line would only make everybody wait. Whoever comes then is told at once to come back.
+const hashesWaiting = 40;
 const line: (() => void)[] = [];
 let hashing = 0;
 
 const hashInTurn: Hash = async (password, salt, cost) => {
   if (hashing < hashesAtOnce) hashing++;
+  else if (line.length >= hashesWaiting) throw Object.assign(Error("Too many passwords at once"), { code: "BUSY" });
   else await new Promise<void>(resolve => { line.push(resolve); });
   try {
     return await new Promise<Buffer>((resolve, reject) => {
@@ -100,6 +122,22 @@ export function validPassword(password: string) {
 
 function opaque(value: string) {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+}
+
+// The hash is known to this server only, so nobody can make one, and a new password ends them all.
+function deviceProof(id: string, { hash }: Credentials) {
+  return createHmac("sha256", hash).update("device:" + id).digest("hex");
+}
+
+function newDevice(credentials: Credentials, id = randomBytes(16).toString("hex")) {
+  return id + "." + deviceProof(id, credentials);
+}
+
+/** The id inside a device's proof, when it was made for this account and its present password. */
+function knownDevice(device: string, account: { credentials: Credentials } | undefined) {
+  const [id, proof] = device.split(".");
+  return account && timingSafeEqual(Buffer.from(proof!), Buffer.from(deviceProof(id!, account.credentials)))
+    ? id : undefined;
 }
 
 // The rules are written once, as generators that yield each store call. The
@@ -169,14 +207,23 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     previous = seen;
     if (due) {
       pruned = seen;
-      yield* wait(store.prune(seen));
+      try {
+        yield* wait(store.prune(seen));
+      } catch {
+        // It only tidies up, so it must not cost the person their answer. The next window tries again.
+        console.error("Expired sign-in rows could not be removed");
+      }
     }
     return { at, seen };
   }
 
   // Unknown proofs share one bucket per purpose, separate from every known owner.
-  function* throttle(operation: string, time: number, owner = "", from?: string): Step<Failure | undefined> {
-    const buckets: [string, number][] = [[operation + ":" + owner, limits.attempts]];
+  // `caller` is for what anybody can ask about anybody's address: one caller's tries then use up
+  // their own bucket, and the one that all callers share is much larger.
+  function* throttle(operation: string, time: number, owner = "", from?: string, caller?: string,
+    known = false): Step<Failure | undefined> {
+    const buckets: [string, number][] = [[operation + ":" + owner + (caller ? ":" + caller : ""), limits.attempts]];
+    if (caller && !known) buckets.push([operation + "All:" + owner, limits.accountAttempts]);
     // The address goes first, so a blocked address cannot use up someone's account.
     if (from) buckets.unshift(["from:" + operation + ":" + digest(from), limits.addressAttempts]);
     for (const [key, limit] of buckets) {
@@ -208,6 +255,8 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     yield* keep();
   }
 
+  const network = (from: string | undefined) => from && digest(from);
+
   function* issue(email: string, purpose: Purpose, expiresAt: number,
     keep: (proof: { digest: string; expiresAt: number }) => Step<void>) {
     const code = randomBytes(32).toString("hex");
@@ -218,7 +267,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
     const key = digest(recipient);
-    const blocked = yield* throttle("register", seen, key, from);
+    const blocked = yield* throttle("register", seen, key, from, network(from));
     if (blocked) return blocked;
     if (!recipient || !validPassword(password)) return { ok: false };
     const existing = yield* wait(store.byEmail(key, seen));
@@ -231,29 +280,38 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     return { ok: true };
   }
 
-  function* confirm(code: string, from?: string): Step<Result> {
+  function* confirm(code: string, password: string, from?: string): Step<Result> {
     const { seen } = yield* now();
-    const id = opaque(code) ? yield* wait(store.byCode("confirmation", digest(code), seen)) : undefined;
-    const blocked = yield* throttle("confirm", seen, id, from);
+    const found = opaque(code) ? yield* wait(store.unconfirmed(digest(code), seen)) : undefined;
+    const blocked = yield* throttle("confirm", seen, found?.id, from);
     if (blocked) return blocked;
-    return { ok: !!id && (yield* wait(store.confirm(digest(code), seen))) };
+    if (!found) return { ok: false };
+    // The in-memory version has one person only, so it does not ask.
+    if (stored && !(validPassword(password) && (yield* matches(hash, password, found.credentials)))) {
+      return { ok: false };
+    }
+    return { ok: yield* wait(store.confirm(digest(code), seen)) };
   }
 
-  function* signIn(email: string, password: string, from?: string): Step<Login> {
+  function* signIn(email: string, password: string, from?: string, device?: string): Step<Login> {
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
     const key = digest(recipient);
-    const blocked = yield* throttle("signIn", seen, key, from);
+    const shown = device && /^[a-f0-9]{32}\.[a-f0-9]{64}$/.test(device) ? device : undefined;
+    let account = shown ? yield* wait(store.byEmail(key, seen)) : undefined;
+    const known = shown && knownDevice(shown, account);
+    const blocked = yield* throttle("signIn", seen, key, from, known ? "device-" + known : network(from), !!known);
     if (blocked) return blocked;
     if (!validPassword(password)) return { ok: false };
-    const account = yield* wait(store.byEmail(key, seen));
+    // Read once in both cases, so that the number of steps tells nothing.
+    if (!shown) account = yield* wait(store.byEmail(key, seen));
     // Unknown accounts do the same slow work and give the same answer.
     const correct = yield* matches(hash, password, account?.credentials ?? dummy);
-    if (!account || !account.confirmed || !correct) return { ok: false };
+    if (!account || !correct) return { ok: false };
     const session = randomBytes(32).toString("hex");
     const created = yield* wait(
       store.createSession(digest(session), account.id, account.version, at + limits.sessionMs));
-    return created ? { ok: true, session } : { ok: false };
+    return created ? { ok: true, session, device: newDevice(account.credentials, known || undefined) } : { ok: false };
   }
 
   function* resolve(session: string): Step<Principal | null> {
@@ -271,25 +329,36 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
     const key = digest(recipient);
-    const blocked = yield* throttle("requestRecovery", seen, key, from);
+    // No limit for all callers together: strangers would fill it and the owner could not ask.
+    const blocked = yield* throttle("requestRecovery", seen, key, from, network(from), true);
     if (blocked) return blocked;
+    // Every code that was sent stays good, so a stranger's request cannot take the owner's away. When
+    // enough are in the mailbox no more are sent. Counted for unknown addresses too, which tells nothing.
+    const full = function* (name: string, limit: number, ms: number): Step<boolean> {
+      return (yield* wait(store.throttle(name + ":" + key, limit, ms, seen))) !== undefined;
+    };
+    const pressed = yield* full("recoveryDay", limits.recoveryDayRequests, limits.recoveryDayMs);
+    const life = pressed ? limits.recoveryLongMs : limits.recoveryMs;
+    const enough = yield* (pressed ? full("recoveryLong", 1, life) : full("recoveryCodes", limits.recoveryMails, life));
     const account = yield* wait(store.byEmail(key, seen));
-    if (account?.confirmed) {
-      yield* issue(recipient, "recovery", at + limits.recoveryMs, function* (proof) {
+    if (account && !enough) {
+      yield* issue(recipient, "recovery", at + life, function* (proof) {
         yield* wait(store.setRecovery(account.id, account.version, proof));
       });
     }
     return { ok: true };
   }
 
-  function* reset(code: string, password: string, from?: string): Step<Result> {
+  function* reset(code: string, password: string, from?: string): Step<Reset> {
     const { seen } = yield* now();
-    const id = opaque(code) ? yield* wait(store.byCode("recovery", digest(code), seen)) : undefined;
+    const id = opaque(code) ? yield* wait(store.recovering(digest(code), seen)) : undefined;
     const blocked = yield* throttle("reset", seen, id, from);
     if (blocked) return blocked;
     if (!validPassword(password) || !id) return { ok: false };
     const credentials = yield* derive(hash, password);
-    return { ok: yield* wait(store.reset(digest(code), seen, credentials)) };
+    // Only after the change. Older devices end with the old password, whose hash their proof is made of.
+    return (yield* wait(store.reset(digest(code), seen, credentials)))
+      ? { ok: true, device: newDevice(credentials) } : { ok: false };
   }
 
   function* requestContactChange(session: string, currentPassword: string, newEmail: string,
@@ -346,7 +415,8 @@ export function createAuth(clock: () => number, deliver: Inbox, contactInbox: Co
 export function createAuth(clock: () => number, deliver: Inbox): Auth;
 export function createAuth(clock: () => number, deliver: Inbox, contactInbox?: ContactInbox): Auth {
   const source = operations(clock, deliver, contactInbox, createMemoryAccountStore(), false);
-  return bind(source, steps => drive(steps)) as unknown as Auth;
+  const auth = bind(source, steps => drive(steps)) as unknown as Auth;
+  return { ...auth, confirm: (code, from) => drive(source.confirm(code, "", from)) as Result };
 }
 
 /**
