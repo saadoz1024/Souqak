@@ -156,11 +156,14 @@ $$;
 
 -- ---------------------------------------------------------------- Publish
 
-CREATE FUNCTION souqak.publish_site_page(owner_id text, page_name text, expected bigint) RETURNS jsonb
+-- expected_store: the draft of the store page that the person saw. Asked only when that page goes out too.
+CREATE FUNCTION souqak.publish_site_page(owner_id text, page_name text, expected bigint, expected_store bigint)
+RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved appearance_private.site_drafts%ROWTYPE;
     first_page bigint;
+    refused text;
     answer jsonb;
 BEGIN
     IF NOT souqak.may_site(owner_id, 'publish') THEN
@@ -177,12 +180,23 @@ BEGIN
                WHERE l.merchant_id = owner_id AND l.page = page_name AND l.revision = expected) THEN
         RETURN jsonb_build_object('outcome', 'ok', 'revision', expected::text);
     END IF;
-    -- A website is found under the store's link and shows its name. The first time, both go out with it, so
-    -- the vendor presses one button. Nothing is written yet when that is refused.
+    -- A picture may have been deleted since the draft was saved.
+    SELECT min(n.id) INTO refused FROM unnest(appearance_private.site_ids(saved.data, 'file')) n(id)
+    WHERE NOT EXISTS (SELECT FROM souqak.files f
+        WHERE f.id = n.id AND f.merchant_id = owner_id AND f.purpose = 'store-picture');
+    IF refused IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'wrong', 'field', 'file.' || refused);
+    END IF;
+    -- A website is found under the store's link and shows its name. The first time, the whole store page goes
+    -- out with it: name, link, logo, cover, contact, hours and policies. So the vendor presses one button, but
+    -- only for the store page they saw: a colleague may have changed it since. No number counts as not seen.
+    -- Nothing is written yet when that is refused. A store page that is live already is never touched here.
     IF NOT EXISTS (SELECT FROM appearance_private.live_versions l WHERE l.merchant_id = owner_id) THEN
         SELECT d.revision INTO first_page FROM appearance_private.drafts d WHERE d.merchant_id = owner_id FOR UPDATE;
         IF first_page IS NULL THEN
             RETURN jsonb_build_object('outcome', 'incomplete', 'fields', '["profile.handle", "profile.name"]'::jsonb);
+        ELSIF expected_store IS DISTINCT FROM first_page THEN
+            RETURN jsonb_build_object('outcome', 'store_unseen', 'revision', first_page::text);
         END IF;
         answer := souqak.go_live(owner_id, first_page, 'publish');
         IF answer->>'outcome' <> 'ok' THEN RETURN answer; END IF;
@@ -193,7 +207,7 @@ BEGIN
     INSERT INTO appearance_private.site_live VALUES (owner_id, page_name, saved.revision)
     ON CONFLICT (merchant_id, page) DO UPDATE SET revision = EXCLUDED.revision;
     PERFORM souqak.add_setting_line(owner_id, 'site', page_name, 'publish', saved.revision, '{}');
-    RETURN jsonb_build_object('outcome', 'ok', 'revision', saved.revision::text);
+    RETURN jsonb_build_object('outcome', 'ok', 'revision', saved.revision::text, 'store', first_page::text);
 END
 $$;
 
@@ -238,6 +252,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
               AND f.id = ANY (appearance_private.site_ids(data, 'file'))))
 $$;
 
+-- store: what publishing now would send out besides the website. Null when the store page is live already.
 CREATE FUNCTION souqak.read_site_page(owner_id text, page_name text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -250,6 +265,9 @@ BEGIN
             FROM appearance_private.site_drafts d WHERE d.merchant_id = owner_id AND d.page = page_name),
             '{"savedAt": null, "savedBy": null, "products": [], "files": []}')
         || jsonb_build_object(
+        'store', CASE WHEN NOT EXISTS (SELECT FROM appearance_private.live_versions l WHERE l.merchant_id = owner_id)
+            THEN coalesce((SELECT jsonb_build_object('revision', d.revision::text, 'profile', d.layout->'profile')
+                FROM appearance_private.drafts d WHERE d.merchant_id = owner_id), '{"revision": "0", "profile": null}') END,
         'live', (SELECT l.revision::text FROM appearance_private.site_live l
                  WHERE l.merchant_id = owner_id AND l.page = page_name),
         'versions', (SELECT coalesce(jsonb_agg(jsonb_build_object('revision', v.revision::text, 'published', v.published,
@@ -277,12 +295,14 @@ $$;
 -- For everybody, once the server's switch for store pages is on. The link leads to the store here and
 -- nowhere else, so a store's own domain would later be one more way to the same id.
 -- Of the products it answers only those of this store that are published at this moment. The contact is the
--- one of the live store page, which shoppers see there too.
+-- one of the live store page, which shoppers see there too. files are the pictures of the page that still exist.
 CREATE FUNCTION souqak.public_site_page(wanted text, page_name text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT coalesce((
         SELECT jsonb_build_object('outcome', 'ok', 'revision', v.revision::text, 'data', v.data,
             'contact', souqak.live_page(l.merchant_id) #> '{profile,contact}',
+            'files', (SELECT coalesce(jsonb_agg(f.id), '[]') FROM souqak.files f
+                WHERE f.merchant_id = l.merchant_id AND f.purpose = 'store-picture' AND f.id = ANY (v.files)),
             'named', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'slug', p.slug)), '[]')
                 FROM souqak.products p WHERE p.merchant_id = l.merchant_id AND p.published
                   AND p.id = ANY (appearance_private.site_ids(v.data, 'product'))),
@@ -386,11 +406,11 @@ REVOKE ALL ON appearance_private.site_drafts, appearance_private.site_versions, 
     FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 REVOKE ALL ON FUNCTION appearance_private.site_ids(jsonb,text), appearance_private.keep_site_version(),
     souqak.may_site(text,text), souqak.save_site_page(text,text,bigint,jsonb,text,boolean),
-    souqak.publish_site_page(text,text,bigint), souqak.show_site_version(text,text,bigint,bigint),
+    souqak.publish_site_page(text,text,bigint,bigint), souqak.show_site_version(text,text,bigint,bigint),
     souqak.site_named(text,jsonb), souqak.read_site_page(text,text), souqak.read_site_version(text,text,bigint),
     souqak.public_site_page(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.save_site_page(text,text,bigint,jsonb,text,boolean),
-    souqak.publish_site_page(text,text,bigint), souqak.show_site_version(text,text,bigint,bigint),
+    souqak.publish_site_page(text,text,bigint,bigint), souqak.show_site_version(text,text,bigint,bigint),
     souqak.read_site_page(text,text), souqak.read_site_version(text,text,bigint),
     souqak.public_site_page(text,text) TO sq_app;
 

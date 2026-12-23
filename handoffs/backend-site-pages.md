@@ -27,6 +27,13 @@ Different from the trial, and why:
 | `Reviews` with typed opinions, `Form` that sends nowhere | left out | invented opinions; no receiver. Reviews can come back with the store's real ones |
 
 - Text is a string, or `{ ar, en }` when the languages differ. Every field may be missing or null. An unknown name is an error.
+- **The first publication** sends the store page out too, all of it. `GET .../home` says so before the button is pressed: `store` is
+  `{ revision, profile }` with `handle`, `name`, `contact` (`phone`, `email`), `hours`, `policies`, `logoFileId`, `coverFileId`, or null
+  when the store page is live already and nothing more goes out. List it for the person and send `store.revision` as `storeRevision`.
+- When the store page has changed since, or the number is missing: 409 `store_unseen` with the newest `revision` **of the store page**.
+  Nothing is public then. Read `store` again, show it, keep the person's work. `stale` still means the page itself.
+- Later publications never touch the store page. Its changes wait until it is published by itself.
+- Numbers keep three decimals. A picture that was deleted is null for shoppers.
 - A link to the contact holds no number or address. When the store has not published one, shoppers get null for that link. In the editor,
   `GET /api/vendor/store/{store}` tells whether it is there. WhatsApp is left out: the store page has no field for it.
 - Limits: 200 KB, 200 blocks, 6 levels, 75 products, 100 pictures. Block ids: letters, digits, `-`, `_`, at most 64, all different.
@@ -34,12 +41,12 @@ Different from the trial, and why:
 
 | Address | What |
 |---|---|
-| `GET /api/vendor/site/{store}/home` | `revision` ("0": none yet), `data`, `template`, `savedAt`, `savedBy`, `products` (id, slug, published), `files`, `live`, `versions` |
+| `GET /api/vendor/site/{store}/home` | `revision` ("0": none yet), `data`, `template`, `savedAt`, `savedBy`, `products` (id, slug, published), `files`, `store`, `live`, `versions` |
 | `GET .../home/{version}` | one version |
 | `POST .../home` `{ action: "save", revision, data }` | new draft. 409 `stale` with the newest `revision`: keep the person's text and ask |
 | `{ action: "template", revision, template }` | copies a ready page; the old draft stays among the versions |
 | `{ action: "restore", revision, version }` | copies a version into the draft; `left` counts products and pictures that are gone |
-| `{ action: "publish", revision }` | live. The first time the store's name and link go out too; 400 names `profile.handle` or `profile.name` when missing |
+| `{ action: "publish", revision, storeRevision }` | live. 400 names `file.{id}` when a picture was deleted, and `profile.handle` or `profile.name` when missing. `storeRevision` only while `store` is not null, see below |
 | `{ action: "show", revision: live, version }` | an earlier published version is live again at once |
 | `GET /api/stores/{link}/pages/home` | for shoppers: `data`, `products` (cards with `id`), `newest` (up to 24 cards), `contact` (`phone` and `email` of the live store page, each may be null) |
 

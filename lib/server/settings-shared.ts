@@ -11,7 +11,7 @@ export * from "../field-rules.ts";
 
 /** `unconfirmed`: saved or not, nobody knows. The person looks before trying again. */
 export type Failure =
-  | "denied" | "missing" | "stale" | "published" | "in_use" | "unconfirmed" | "unavailable" | Closed;
+  | "denied" | "missing" | "stale" | "published" | "in_use" | "store_unseen" | "unconfirmed" | "unavailable" | Closed;
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Errors }
@@ -51,7 +51,7 @@ export const utc = (value: unknown) => typeof value === "string" ? new Date(valu
 export const lines = (value: unknown) =>
   (value as Fields[]).map(line => ({ ...line, at: utc(line.at) }));
 
-const failures: ReadonlySet<unknown> = new Set(["denied", "missing", "stale", "published", "in_use"]);
+const failures: ReadonlySet<unknown> = new Set(["denied", "missing", "stale", "published", "in_use", "store_unseen"]);
 const fieldOutcomes: ReadonlySet<unknown> = new Set(["taken", "too_many", "duplicate"]);
 
 /** Runs one statement that answers `{ outcome, ... }`. `field` is where a refused value is shown. */

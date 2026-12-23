@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chooseTemplate, publicSitePage, publishSitePage, readSitePage, saveSitePage, showSiteVersion } from "../lib/server/site.ts";
-import { savePage } from "../lib/server/store-settings.ts";
+import { publicStore, readPage, savePage } from "../lib/server/store-settings.ts";
 import { startServer } from "./fixtures/native-server.mjs";
 
 process.env.SOUQAK_PUBLIC_STORES = "1";
@@ -48,9 +48,37 @@ test("a website at the same moment", { timeout: 120_000 }, async t => {
   await t.test("the first publication twice at once makes one version, with the store's name", async () => {
     good(await savePage(one, "0", { profile: { handle: "cedar", name: { ar: "", en: "Cedar" } } }));
     const { revision } = await now();
-    assert.deepEqual(codes(await Promise.all([one, two].map(who => publishSitePage(who, "home", revision)))), ["ok", "ok"]);
+    assert.deepEqual(codes(await Promise.all([one, two].map(who => publishSitePage(who, "home", revision, "1")))), ["ok", "ok"]);
     assert.deepEqual([await count("site_versions", "published"), await count("site_live", "true"), await count("live_versions", "true")], [1, 1, 1]);
     assert.deepEqual(good(await publicSitePage(guest, "cedar", "home")).data, (await now()).data);
+  });
+
+  await t.test(`the first publication while a colleague saves a phone number, ${rounds} times: only what was seen goes out`, async () => {
+    const phone = round => `+9665000000${String(round).padStart(2, "0")}`;
+    const won = { ok: 0, store_unseen: 0 };
+    for (let round = 0; round < rounds; round++) {
+      await admin("DELETE FROM appearance_private.site_live");
+      await admin("DELETE FROM appearance_private.live_versions");
+      const { revision, store } = await now();
+      const steps = [() => publishSitePage(one, "home", revision, store.revision),
+        () => savePage(two, store.revision, { profile: { contact: { phone: phone(round) } } })];
+      // Each of the two gets the first word in half of the rounds.
+      const both = await Promise.all((round % 2 ? steps.toReversed() : steps).map(step => step()));
+      const [published, saved] = round % 2 ? both.toReversed() : both;
+      good(saved);
+      const [site, page] = [await publicSitePage(guest, "cedar", "home"), await publicStore(guest, "cedar")];
+      won[published.ok ? "ok" : published.code]++;
+      if (published.ok) {
+        assert.equal(published.value.store, store.revision);
+        assert.deepEqual([site.value.contact?.phone, page.value.contact?.phone], Array(2).fill(store.profile.contact?.phone), "the one that was seen");
+      } else {
+        assert.deepEqual(published, { ok: false, code: "store_unseen", revision: good(saved).revision });
+        assert.deepEqual([site.code, page.code], ["missing", "missing"], "nothing is public");
+      }
+    }
+    assert.equal(won.ok + won.store_unseen, rounds);
+    t.diagnostic(`published ${won.ok}, refused ${won.store_unseen}`);
+    good(await publishSitePage(one, "home", (await now()).revision, good(await readPage(one)).revision));
   });
 
   await t.test(`publishing while somebody saves, ${rounds} times: shoppers see a whole draft that somebody chose`, async () => {

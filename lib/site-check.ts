@@ -14,8 +14,9 @@ const hex = matching(/^#[0-9a-f]{6}$/);
 const colour: Rule = raw => hex(typeof raw === "string" ? raw.toLowerCase() : raw);
 const moment: Rule = raw => typeof raw === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?Z$/.test(raw)
   && !Number.isNaN(Date.parse(raw)) ? ok(new Date(raw).toISOString()) : wrong("invalid");
+/** Three decimals are enough. The database writes a number such as 5e-324 out in full. */
 const number = (min: number, max: number, whole = false): Rule => raw =>
-  typeof raw === "number" && raw >= min && raw <= max && (!whole || Number.isInteger(raw)) ? ok(raw) : wrong("invalid");
+  typeof raw === "number" && raw >= min && raw <= max && (!whole || Number.isInteger(raw)) ? ok(Math.round(raw * 1000) / 1000) : wrong("invalid");
 const blockId = matching(/^[A-Za-z0-9_-]{1,64}$/);
 
 const written = (max: number, lines?: boolean): Rule => {

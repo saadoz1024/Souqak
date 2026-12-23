@@ -83,6 +83,12 @@ test("numbers, choices, colours and moments", () => {
   assert.deepEqual(inBlock("SqHeader", { search: "yes" }), { search: "invalid" });
 });
 
+test("a number keeps three decimals, so a page cannot grow in the database", () => {
+  const kept = checkSitePage(page(block("Line", { look: { all: { op: 5e-324, lh: 1.23456, rot: -0.0001, pt: 12 } } })));
+  assert.ok("value" in kept);
+  assert.equal(JSON.stringify(kept.value.content[0]!.props.look), '{"all":{"pt":12,"lh":1.235,"op":0,"rot":0}}');
+});
+
 test("text in one or two languages", () => {
   assert.equal(errors(page(block("Heading", { value: "" }), block("Heading", { value: { ar: "أ", en: "" } }), block("Words", { value: "a\nb" }))), null);
   assert.deepEqual(inBlock("Heading", { value: { ar: "أ", fr: "x" } }), { "value.fr": "not_supported" });

@@ -47,14 +47,20 @@ test("a vendor's website", async t => {
   await add("lamp", "shop-a", false);
   await add("foreign", "shop-b", true);
 
+  const origin = "https://souqak.test";
+  const send = (handle, method, body, extra = {}, search = "") => (...rest) => handle(new Request(`${origin}/x${search}`, {
+    method, headers: { host: "souqak.test", origin, "content-type": "application/json", ...extra },
+    ...(body && { body: JSON.stringify(body) }) }), ...rest);
+  const said = async response => [response.status, await response.json()];
+
   await t.test("a draft is private, and the first publication takes the store's name and link along", async () => {
     const empty = await draft();
     assert.deepEqual(empty, { revision: "0", data: null, template: null, savedAt: null, savedBy: null, products: [], files: [],
-      live: null, versions: [] });
+      live: null, versions: [], store: { revision: "1", profile: { handle: "cedar", name: { ar: "", en: "cedar" } } } });
     assert.deepEqual(good(await saveSitePage(owner, "home", "0", title("One"))), { revision: "1", data: title("One") });
     assert.equal((await publicSitePage(guest, "cedar", "home")).code, "missing");
     assert.equal((await publicStore(guest, "cedar")).code, "missing");
-    assert.deepEqual(good(await publishSitePage(owner, "home", "1")), { live: "1" });
+    assert.deepEqual(good(await publishSitePage(owner, "home", "1", "1")), { live: "1", store: "1" });
     assert.equal(heading((await seen()).data), "One");
     assert.equal(good(await publicStore(guest, "cedar")).name.en, "cedar");
     await save(owner, title("Two"));
@@ -68,8 +74,32 @@ test("a vendor's website", async t => {
     good(await saveSitePage(third, "home", "0", title("C")));
     assert.deepEqual((await publishSitePage(third, "home", "1")).errors, { "profile.handle": "required", "profile.name": "required" });
     good(await savePage(third, "0", { profile: { name: { ar: "", en: "C" } } }));
-    assert.deepEqual((await publishSitePage(third, "home", "1")).errors, { "profile.handle": "required" });
+    assert.deepEqual((await publishSitePage(third, "home", "1", "1")).errors, { "profile.handle": "required" });
     assert.equal(await count("SELECT count(*) FROM appearance_private.site_versions WHERE merchant_id='shop-c'"), 0);
+  });
+
+  await t.test("the first publication takes only the store page that the person saw", async () => {
+    good(await savePage(third, "1", { profile: { handle: "elm", contact: { phone: "+966 50 000 0001" } } }));
+    const unseen = { ok: false, code: "store_unseen", revision: "2" };
+    assert.deepEqual(await publishSitePage(third, "home", "1", "1"), unseen, "a colleague saved a phone number since then");
+    assert.deepEqual(await publishSitePage(third, "home", "1"), unseen, "no number");
+    assert.deepEqual((await publishSitePage(third, "home", "1", 2)).errors, { storeRevision: "invalid" });
+    const post = await send(createSite(async () => third, origin), "POST", { action: "publish", revision: "1" })("shop-c", ["home"]);
+    assert.deepEqual(await said(post), [409, { error: "store_unseen", revision: "2" }]);
+    assert.equal((await publicStore(guest, "elm")).code, "missing");
+    assert.equal((await publicSitePage(guest, "elm", "home")).code, "missing");
+    assert.equal(await count("SELECT count(*) FROM appearance_private.live_versions WHERE merchant_id='shop-c'"), 0);
+    const { store } = await draft(third);
+    assert.deepEqual([store.revision, store.profile.handle, store.profile.contact], ["2", "elm", { phone: "+966500000001", email: null }]);
+    assert.equal(await count("SELECT count(*) FROM appearance_private.site_versions WHERE merchant_id='shop-c'"), 0);
+    assert.deepEqual(good(await publishSitePage(third, "home", "1", "2")), { live: "1", store: "2" });
+    assert.equal((await draft(third)).store, null, "live already, so nothing more goes out");
+    // From now on the store page is published by itself.
+    good(await savePage(third, "2", { profile: { contact: { phone: "+966 50 000 0002" } } }));
+    assert.deepEqual(good(await publishSitePage(third, "home", await save(third, title("C2")))), { live: "2" });
+    assert.equal((await seen("elm")).contact.phone, "+966500000001");
+    assert.equal(good(await publicStore(guest, "elm")).contact.phone, "+966500000001");
+    assert.deepEqual(await publishSitePage(third, "home", "2", "1"), { ok: true, value: { live: "2" } }, "no number is needed any more");
   });
 
   await t.test("the older save is refused and nothing is lost", async () => {
@@ -241,10 +271,23 @@ test("a vendor's website", async t => {
     assert.equal(await opens(first), "missing", "a draft");
     good(await publishSitePage(owner, "home", (await draft()).revision));
     assert.equal(await opens(first), "ok");
+    const old = (await draft()).live;
     assert.equal((await as("owner", "shop-a", "SELECT souqak.delete_file($1,2) AS answer", [first])).rows[0].answer.outcome, "denied", "shoppers see it");
     await save(owner, picture(second));
     good(await publishSitePage(owner, "home", (await draft()).revision));
     assert.deepEqual([await opens(first), await opens(second)], ["missing", "ok"]);
+
+    // Deleted while no shopper saw it: a draft with it is not published, and an older version shows an empty place.
+    const again = await save(owner, picture(first));
+    const { rows: [{ revision }] } = await db.query("SELECT revision::text FROM souqak.files WHERE id=$1", [first]);
+    assert.equal((await as("owner", "shop-a", "SELECT souqak.delete_file($1,$2) AS answer", [first, revision])).rows[0].answer.outcome, "ok");
+    const live = (await draft()).live;
+    assert.deepEqual((await publishSitePage(owner, "home", again)).errors, { [`file.${first}`]: "invalid" });
+    assert.equal((await draft()).live, live);
+    good(await showSiteVersion(owner, "home", live, old));
+    assert.equal((await seen()).data.content[0].props.pic, null);
+    good(await showSiteVersion(owner, "home", old, live));
+    assert.deepEqual((await seen()).data.content[0].props.pic, { file: second });
   });
 
   const steps = (who, revision) => ({
@@ -280,12 +323,6 @@ test("a vendor's website", async t => {
       "SELECT * FROM appearance_private.site_live", "SELECT souqak.may_site('shop-a','read')", "SELECT souqak.site_named('shop-a','{}')"])
       await assert.rejects(as("owner", "shop-a", sql), /permission denied/, sql);
   });
-
-  const origin = "https://souqak.test";
-  const send = (handle, method, body, extra = {}, search = "") => (...rest) => handle(new Request(`${origin}/x${search}`, {
-    method, headers: { host: "souqak.test", origin, "content-type": "application/json", ...extra },
-    ...(body && { body: JSON.stringify(body) }) }), ...rest);
-  const said = async response => [response.status, await response.json()];
 
   await t.test("the addresses: every one refuses another store's member", async () => {
     // As request.ts answers for a person without a membership in the store they ask for.
@@ -344,11 +381,11 @@ test("a vendor's website", async t => {
     good(await saveSitePage(other, "home", "0", title("B")));
     await db.exec(`CREATE FUNCTION public.fail() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''stop''; END';
       CREATE TRIGGER fail BEFORE INSERT ON souqak.setting_history FOR EACH ROW WHEN (NEW.subject = 'site') EXECUTE FUNCTION public.fail()`);
-    assert.equal((await publishSitePage(other, "home", "1")).code, "unavailable");
+    assert.equal((await publishSitePage(other, "home", "1", "1")).code, "unavailable");
     await db.exec("DROP TRIGGER fail ON souqak.setting_history");
     for (const table of ["site_versions", "site_live", "live_versions"])
       assert.equal(await count(`SELECT count(*) FROM appearance_private.${table} WHERE merchant_id='shop-b'`), 0, table);
-    good(await publishSitePage(other, "home", "1"));
+    good(await publishSitePage(other, "home", "1", "1"));
     // The store's own page can still be changed and published by itself.
     good(await savePage(other, "1", { profile: { name: { ar: "", en: "Dune 2" } } }));
     good(await publishPage(other, "2"));

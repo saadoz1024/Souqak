@@ -31,7 +31,8 @@ function without(value: unknown, gone: (named: Fields) => boolean): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, hit(one) ? null : without(one, gone)]));
 }
 
-/** The draft with its number, the state of the products it names, the live version and the earlier ones. */
+/** The draft with its number, the state of the products it names, the live version and the earlier ones.
+ * `store` is the store page that publishing now would send out too, null when it is live already. */
 export async function readSitePage(member: Member, page: SitePageName): Promise<Result<Fields>> {
   if (!may(member, "read")) return refuse("denied");
   return call(member.query, "SELECT souqak.read_site_page($1,$2) AS answer", [member.merchantId, page],
@@ -94,12 +95,17 @@ export async function restoreSiteVersion(member: Member, page: SitePageName, rev
   return saved.ok ? { ok: true, value: { ...saved.value, left } } : saved;
 }
 
-/** Shoppers see the draft with this number. The first time, the store's name and link go out with it. */
-export async function publishSitePage(member: Member, page: SitePageName, revision: unknown): Promise<Result<Fields>> {
+/** Shoppers see the draft with this number. While the store page was never published it goes out too, with its
+ * contact, hours and policies. `storeRevision` is the draft of it that the person was looking at. Without it, or
+ * when somebody changed it since, the answer is `store_unseen` with the newest number. */
+export async function publishSitePage(member: Member, page: SitePageName, revision: unknown, storeRevision?: unknown):
+  Promise<Result<Fields>> {
   if (!may(member, "publish")) return refuse("denied");
   if (!isRevision(revision)) return badRevision(revision);
-  return call(member.query, "SELECT souqak.publish_site_page($1,$2,$3::bigint) AS answer",
-    [member.merchantId, page, revision], answer => ({ live: answer.revision }), linkField);
+  if (storeRevision !== undefined && !isRevision(storeRevision)) return badRevision(storeRevision, "storeRevision");
+  return call(member.query, "SELECT souqak.publish_site_page($1,$2,$3::bigint,$4::bigint) AS answer",
+    [member.merchantId, page, revision, storeRevision ?? null],
+    answer => ({ live: answer.revision, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
 }
 
 /** Shows an earlier published version at once. `revision` is the live version the person was looking at. */
@@ -113,7 +119,7 @@ export async function showSiteVersion(member: Member, page: SitePageName, revisi
 }
 
 /** What a shopper sees: the live page, and today's name, price and state of its products. A product that is
- * hidden now is in no list, and a link to it is null. So is a link to a contact that the store has not given. */
+ * hidden now is in no list, and a link to it is null. So is a link to a contact that the store has not given, and a picture that was deleted. */
 export async function publicSitePage(guest: Query, handle: string, page: SitePageName): Promise<Result<Fields>> {
   const off = closed("stores");
   if (off) return off;
@@ -123,10 +129,12 @@ export async function publicSitePage(guest: Query, handle: string, page: SitePag
   const cards = new Map((await productCards(guest, named.map(one => one.slug))).map(card => [card.slug, card]));
   const products = named.flatMap(({ id, slug }) => cards.has(slug) ? [{ id, ...cards.get(slug)! }] : []);
   const seen = new Set(products.map(one => one.id));
+  const files = new Set(found.value.files as string[]);
   const contact = found.value.contact as Record<string, string | null> | null;
   return { ok: true, value: {
     revision: found.value.revision,
     data: without(found.value.data, named => (typeof named.product === "string" && !seen.has(named.product))
+      || (typeof named.file === "string" && !files.has(named.file))
       || (typeof named.contact === "string" && !contact?.[named.contact])) as SitePage,
     contact, products, newest: await productCards(guest, found.value.newest as string[]),
   } };
@@ -138,7 +146,7 @@ const actions: Record<string, { fields: string[]; run(member: Member, page: Site
   save: { fields: ["data"], run: (member, page, input) => saveSitePage(member, page, input.revision, input.data) },
   template: { fields: ["template"], run: (member, page, input) => chooseTemplate(member, page, input.revision, input.template) },
   restore: { fields: ["version"], run: (member, page, input) => restoreSiteVersion(member, page, input.revision, input.version) },
-  publish: { fields: [], run: (member, page, input) => publishSitePage(member, page, input.revision) },
+  publish: { fields: ["storeRevision"], run: (member, page, input) => publishSitePage(member, page, input.revision, input.storeRevision) },
   show: { fields: ["version"], run: (member, page, input) => showSiteVersion(member, page, input.revision, input.version) },
 };
 
