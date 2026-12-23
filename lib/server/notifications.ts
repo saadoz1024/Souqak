@@ -3,6 +3,7 @@
 import { shopperPermits } from "../membership.ts";
 import { readApplication } from "./applications.ts";
 import { isCommitUnknown } from "./db.ts";
+import { readConversation } from "./messages.ts";
 import { readOrder, readStoreOrder } from "./orders.ts";
 import { readProduct } from "./products.ts";
 import type { Member, Person, Who } from "./request.ts";
@@ -66,6 +67,7 @@ export const subjectChecks: CanSee = {
     const found = await readProduct(actor, id);
     return seen(found) && found.ok && found.value.product !== null;
   },
+  conversation: async (actor, id) => seen(await readConversation(actor, id)),
   async "support-request"(actor, id) {
     if (!shopperPermits(actor.accountId, "shopper.support.own")) return false;
     const read = async (store: string | null) =>

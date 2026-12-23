@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import {
   countUnread, listConversations, lookUp, markConversation, readConversation, sendMessage, startConversation,
 } from "../lib/server/messages.ts";
+import { listNotices, openNotice, subjectChecks } from "../lib/server/notifications.ts";
 
 const [read, send] = ["business.message.read", "business.message.send"];
 const memberships = [
@@ -420,6 +421,22 @@ test("messages between two sides about one subject", async t => {
     const answer = await good(sendMessage(amal, cup, words("Yes")));
     assert.deepEqual(await told(), [{ person_id: "noura", merchant_id: null, kind: "shop.message.new",
       subject_id: cup, step: String(answer.message.number) }]);
+    // The notice leads to the conversation, for the two sides only.
+    const [notice] = (await good(listNotices(noura))).items;
+    assert.deepEqual(await good(openNotice(noura, notice.id)), { type: "conversation", id: cup });
+    const sees = who => subjectChecks.conversation(who, cup);
+    assert.deepEqual([await sees(amal), await sees(sami), await sees(member("dana", "shop-b")), await sees(person("amal"))],
+      [true, false, false, false]);
+  });
+
+  await t.test("a store goes by its approved name, and its id is never shown as one", async () => {
+    const name = async () => (await good(readConversation(noura, cup))).conversation.counterparty.name;
+    await db.exec("UPDATE souqak.stores SET label = 'Approved name' WHERE id = 'shop-a'");
+    assert.deepEqual(await name(), label("Approved name"));
+    await db.exec("UPDATE souqak.stores SET label = NULL WHERE id = 'shop-a'; UPDATE souqak.products SET published = false WHERE merchant_id = 'shop-a'");
+    assert.equal(await name(), null);
+    await db.exec("UPDATE souqak.products SET published = true WHERE merchant_id = 'shop-a' AND id <> 'secret'");
+    assert.deepEqual(await name(), label("The shop-a"));
   });
 
   await t.test("a store that does not sell to the public is not reached by shoppers", async () => {

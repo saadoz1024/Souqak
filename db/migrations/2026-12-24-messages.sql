@@ -298,16 +298,17 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT CASE WHEN num_nonnulls(ar, en) > 0 THEN jsonb_build_object('ar', ar, 'en', en) END
 $$;
 
--- What the other side is called, or null. Never an email or a phone number. The pieces that keep
--- the names of people and of stores replace this function.
+-- What the other side is called, or null. Never an email or a phone number. A person has no name
+-- here until the owner decides whether a store may see it. A store goes by the name on its orders.
 CREATE FUNCTION messaging.name_of(person text, business text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     RETURN coalesce(
         (SELECT d.item->'name' FROM directory.profiles d
          WHERE d.merchant_id = business AND d.active AND d.listed ORDER BY d.kind LIMIT 1),
-        (SELECT messaging.label(p.store_label, p.store_label) FROM souqak.products p
-         WHERE p.merchant_id = business AND p.published ORDER BY p.id LIMIT 1));
+        -- Its id is no name.
+        (SELECT messaging.label(n.name_ar, n.name_en) FROM souqak.order_store_name(business) n
+         WHERE business IS NOT NULL AND (n.name_ar, n.name_en) IS DISTINCT FROM (business, business)));
 END
 $$;
 
