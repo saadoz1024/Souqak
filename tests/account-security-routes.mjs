@@ -47,7 +47,8 @@ const bodies = {
 };
 
 let callers = 0;
-/** A browser: it keeps the cookie that an answer sets, and sends our origin. */
+const accountOf = async cookie => (cookie && (await shop.who.person(new Headers({ cookie })))?.accountId) || undefined;
+/** A browser: it keeps the cookie that an answer sets, and sends our origin and the account its page was opened for. */
 function browser({ agent = chrome, from = `198.51.100.${++callers}`, parts = shop, cookie = "" } = {}) {
   return {
     cookie,
@@ -56,10 +57,12 @@ function browser({ agent = chrome, from = `198.51.100.${++callers}`, parts = sho
     async send(route, body, headers = {}) {
       const [method, step] = routes[route];
       const write = method === "POST";
+      const account = write && await accountOf(this.cookie);
       const response = await guarded(parts, method, step)(new Request(origin + "/api/account/security", {
         method,
         headers: { host: "shop.example", "user-agent": agent, "x-caller": from,
-          ...(write && { origin, "content-type": "application/json" }), ...(this.cookie && { cookie: this.cookie }), ...headers },
+          ...(write && { origin, "content-type": "application/json" }), ...(this.cookie && { cookie: this.cookie }),
+          ...(account && { "x-souqak-account": account }), ...headers },
         body: write ? JSON.stringify(body ?? {}) : undefined,
       }));
       const set = response.headers.get("set-cookie");
