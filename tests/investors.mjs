@@ -129,7 +129,7 @@ test("investors", async t => {
     assert.deepEqual([seen.salesMinor, seen.orders, seen.averageOrderMinor],
       [{ value: 4000 }, { value: 2 }, { value: 2000 }]);
     assert.deepEqual(seen.salesGrowthPercent, { value: 100 });
-    assert.deepEqual(seen.returnPercent, { value: null, reason: "not_counted" });
+    assert.deepEqual(seen.returnPercent, { value: 0 }, "nothing came back");
     assert.deepEqual(seen.newCustomers, { value: 0 }, "zero is zero");
     assert.equal(seen.days.length, 30);
     assert.equal(seen.days.reduce((sum, d) => sum + d.salesMinor.value, 0), 4000);
