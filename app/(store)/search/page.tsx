@@ -25,7 +25,7 @@ export default async function SearchPage({ searchParams }: {
 
   // A failed search must not look like an empty one.
   const asked = await headers();
-  const [snapshot, { visitor, basket }] = await Promise.all([publicSnapshot(asked).catch(() => null), shopVisitor(asked)]);
+  const [snapshot, { visitor, person, basket }] = await Promise.all([publicSnapshot(asked).catch(() => null), shopVisitor(asked)]);
   if (!snapshot) {
     return (
       <main style={{ padding: 48 }}>
@@ -38,5 +38,5 @@ export default async function SearchPage({ searchParams }: {
   const results = searchResults(items, params);
   return <Search lang={lang} query={params.toString()} results={results}
     pictures={Object.fromEntries(results.items.map(({ slug, image }) => [slug, shownPicture(image)]))}
-    products={items} categories={visibleLabels(items).categories} visitor={visitor} first={basket} />;
+    products={items} categories={visibleLabels(items).categories} visitor={visitor} owner={person?.accountId ?? null} first={basket} />;
 }

@@ -18,7 +18,7 @@ const stored = (items: BasketItem[]): Stored => {
   return { revision: "3", currency: "SAR", items, count, itemsMinor: total, savingsMinor: saving };
 };
 const draw = (lang: "ar" | "en", first: Stored | null, more = {}) => renderToStaticMarkup(createElement(Basket, {
-  lang, products: [], pictures: {}, categories: [], visitor: "in", first, address: "", ...more })) as string;
+  lang, products: [], pictures: {}, categories: [], visitor: "in", owner: "me", first, address: "", ...more })) as string;
 
 test("the stored basket shows its stores, prices, notes about stock and sums", () => {
   const html = draw("en", stored([item("a", { quantity: 2 }), item("b", { storeAr: "Tea shop", storeEn: "Tea shop", availability: "insufficient" }),
@@ -99,7 +99,14 @@ test("the answers of the server become the right message", async () => {
   let asked = "";
   await readListings(["a", "b"], async address => { asked = address; return Response.json({ result: { listings: [] } }); });
   assert.equal(asked, "/api/shopper/basket/listings?slug=a&slug=b");
-  const all = ["stale", "not_for_sale", "conflict", "used", "denied", "signed_out", "unconfirmed", "unavailable", "device"] as const;
+  // For whom the page was opened, in every read and write.
+  const said: (string | null)[] = [];
+  const hear = async (_: string, init?: RequestInit) => { said.push(new Headers(init?.headers).get("x-souqak-account")); return Response.json({ error: "other_account" }, { status: 409 }); };
+  for (const answer of [await readStored(hear, "me"), await changeStored("1", { type: "clear" }, hear, "me"), await readListings(["a"], hear, "me")]) assert.deepEqual(answer, { refused: "other_account" });
+  await readStored(hear);
+  assert.deepEqual(said, ["me", "me", "me", null]);
+  assert.deepEqual(await changeStored("1", { type: "clear" }, say(409, { error: "choose_option", field: "a" })), { refused: "choose_option", field: "a" }, "which product it was");
+  const all = ["stale", "not_for_sale", "conflict", "used", "denied", "signed_out", "other_account", "choose_option", "unconfirmed", "unavailable", "device", "device_unread"] as const;
   for (const lang of ["ar", "en"] as const) assert.equal(new Set(all.map(code => refusedWords(code, lang))).size, all.length);
 });
 

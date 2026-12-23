@@ -115,6 +115,18 @@ export function withClearReceipts(
     : value;
 }
 
+/** What the public list does not hold just now keeps its place: one short answer must not delete it.
+ * Only an explicit clear takes it out. */
+function withHidden(value: string, raw: string | null, products: Product[]) {
+  const before = raw ? JSON.parse(raw) : null;
+  const listed = new Set(products.map(({ slug }) => slug));
+  const items = Object.entries(before?.items ?? {}).filter(([slug]) => !listed.has(slug));
+  const saved = Array.isArray(before?.saved) ? before.saved.filter((slug: unknown) => typeof slug === "string" && !listed.has(slug)) : [];
+  if (!items.length && !saved.length) return value;
+  const next = JSON.parse(value);
+  return JSON.stringify({ ...next, items: { ...Object.fromEntries(items), ...next.items }, saved: [...new Set([...next.saved, ...saved])] });
+}
+
 // Keep receipts in the same transaction as the basket. If a reload occurs
 // after commit but before cleanup, the new page must not add the delta twice.
 export function reconcile(
@@ -144,6 +156,8 @@ export function reconcile(
     }
     receipts.push(id);
   }
-  if (!value || value === raw || !receipts.length) return value;
+  if (!value || value === raw) return value;
+  value = withHidden(value, raw, products);
+  if (!receipts.length) return value;
   return JSON.stringify({ ...JSON.parse(value), receipts });
 }

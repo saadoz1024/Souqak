@@ -1,5 +1,6 @@
 // The checkout (W039, W040) as the browser sees it: what was chosen, the calls and what the person reads.
 import type { Locale } from "./catalog.ts";
+import { forAccount } from "./for-account.ts";
 import type { Address, AddressFields } from "./server/addresses.ts";
 import type { Review, TickedLine } from "./server/checkout-submission.ts";
 import type { Order } from "./server/orders.ts";
@@ -29,15 +30,17 @@ export function readChoice(all: TickedLine[]): Choice {
   };
 }
 
-const problems = ["open", "empty", "stale", "missing", "cannot_order", "too_many", "signed_out", "denied"] as const;
+const problems = ["open", "empty", "stale", "missing", "cannot_order", "too_many", "signed_out", "other_account", "denied"] as const;
 /** Why there is no review. `order` is the earlier order that is not paid yet. */
 export type Problem = { code: typeof problems[number] | "unavailable"; order?: Order };
 
-async function call(send: Send, path: string, input?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
+/** `account` is the one that the page was opened for: every read and write here says so. */
+async function call(send: Send, account: string, path: string, input?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
   try {
     const response = await send(path, {
       credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
-      ...(input !== undefined && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) }),
+      headers: { ...forAccount(account), ...(input !== undefined && { "Content-Type": "application/json" }) },
+      ...(input !== undefined && { method: "POST", body: JSON.stringify(input) }),
     });
     const body = await response.json();
     return body && typeof body === "object" ? { status: response.status, body } : null;
@@ -48,15 +51,15 @@ async function call(send: Send, path: string, input?: unknown): Promise<{ status
 }
 
 /** What the chosen lines cost with this delivery. It changes nothing on the server. */
-export async function askReview({ lines, delivery }: Choice, address: Address | null, send: Send = fetch): Promise<{ review: Review } | { problem: Problem }> {
-  const answer = await call(send, "/api/shopper/checkout", {
+export async function askReview(account: string, { lines, delivery }: Choice, address: Address | null, send: Send = fetch): Promise<{ review: Review } | { problem: Problem }> {
+  const answer = await call(send, account, "/api/shopper/checkout", {
     lines, delivery, ...(address && { address: { id: address.id, revision: address.revision } }),
   });
   if (answer?.status === 200 && answer.body.result) return { review: answer.body.result as Review };
   return { problem: { code: problems.find(code => code === answer?.body.error) ?? "unavailable", order: answer?.body.order as Order | undefined } };
 }
 
-const books = ["stale", "used", "missing", "full", "invalid", "signed_out", "denied"] as const;
+const books = ["stale", "used", "missing", "full", "invalid", "signed_out", "other_account", "denied"] as const;
 export type BookProblem = typeof books[number] | "unconfirmed" | "failed";
 export type FieldErrors = Record<string, string>;
 export type BookAnswer = { addresses: Address[] } | { problem: BookProblem; fields?: FieldErrors };
@@ -68,12 +71,12 @@ function readBook(answer: Awaited<ReturnType<typeof call>>, lost: BookProblem): 
   return { problem: books.find(code => code === error) ?? (answer.status >= 500 && error !== "unavailable" ? lost : "failed"), fields };
 }
 const book = "/api/account/addresses";
-export const readAddresses = async (send: Send = fetch) => readBook(await call(send, book), "failed");
+export const readAddresses = async (account: string, send: Send = fetch) => readBook(await call(send, account, book), "failed");
 /** `key` becomes the id, so that a repeated request adds one address. */
-export const addAddress = async (key: string, address: Draft, send: Send = fetch) =>
-  readBook(await call(send, book, { key, address }), "unconfirmed");
-export const editAddress = async ({ id, revision }: Pick<Address, "id" | "revision">, address: Draft, send: Send = fetch) =>
-  readBook(await call(send, `${book}/${id}`, { action: "edit", revision, address }), "unconfirmed");
+export const addAddress = async (account: string, key: string, address: Draft, send: Send = fetch) =>
+  readBook(await call(send, account, book, { key, address }), "unconfirmed");
+export const editAddress = async (account: string, { id, revision }: Pick<Address, "id" | "revision">, address: Draft, send: Send = fetch) =>
+  readBook(await call(send, account, `${book}/${id}`, { action: "edit", revision, address }), "unconfirmed");
 
 /** The form as it is typed. */
 export type Draft = Record<Exclude<keyof AddressFields, "country">, string> & { country: "SA"; isDefault: boolean };
@@ -136,6 +139,7 @@ export function problemWords({ code, order }: Problem, lang: Locale): string {
     case "cannot_order": return t("لا يستطيع هذا المتجر استقبال طلبك الآن.", "This store cannot take your order now.");
     case "too_many": return t("محاولات كثيرة في وقت قصير. انتظر قليلًا ثم حاول مرة أخرى.", "Too many tries in a short time. Wait a little, then try again.");
     case "signed_out": return t("انتهت جلستك. سجّل الدخول ثم تابع.", "Your session has ended. Sign in, then go on.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. لم يُطلب شيء.", "Another account is signed in on this browser now. Nothing was ordered.");
     case "denied": return t("لا يمكن لهذا الحساب إتمام الطلبات.", "This account cannot place orders.");
     case "unavailable": return t("تعذّر الوصول إلى سوقك الآن. لم يُطلب شيء.", "Souqak cannot be reached just now. Nothing was ordered.");
   }
@@ -151,6 +155,7 @@ export function bookWords(problem: BookProblem, lang: Locale): string {
       "This address no longer exists. What you typed is still here. Save again to add it as a new one.");
     case "full": return t("لديك 20 عنوانًا، وهذا هو الحد الأقصى. عدّل أحدها بدلًا من ذلك.", "You have 20 addresses, which is the most. Edit one of them instead.");
     case "signed_out": return t("انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى.", "Your session has ended. Sign in, then try again.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. لم يُحفظ شيء.", "Another account is signed in on this browser now. Nothing was saved.");
     case "denied": return t("لا يمكن لهذا الحساب حفظ العناوين.", "This account cannot save addresses.");
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون العنوان حُفظ. احفظ مرة أخرى، ولن يُضاف مرتين.",
       "The connection broke, so the address may have been saved. Save again: it is not added twice.");

@@ -17,10 +17,12 @@ import css from "./checkout.module.css";
 type Words = (ar: string, en: string) => string;
 
 /** W039, and W040 over it. */
-export function Checkout({ lang, categories, visitor, count, all, book }: {
+export function Checkout({ lang, categories, visitor, owner, count, all, book }: {
   lang: Locale;
   categories: { slug: string; ar: string; en: string }[];
   visitor: Visitor;
+  /** The account that this page was drawn for. Null when nobody could check the session. */
+  owner: string | null;
   /** The pieces in the basket. Null when it could not be read. */
   count: number | null;
   /** Everything in the basket that can be ordered. */
@@ -55,15 +57,27 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
     return () => removeEventListener("pageshow", back);
   }, []);
   useEffect(() => {
+    if (owner === null) return;
+    // Somebody else may have signed in in another tab, or nobody is any more. Then nothing of this person stays.
+    const look = async () => {
+      const read = await readAddresses(owner);
+      if ("problem" in read && (read.problem === "other_account" || read.problem === "signed_out")) lose(read.problem);
+    };
+    addEventListener("focus", look);
+    return () => removeEventListener("focus", look);
+  }, [owner]);
+  useEffect(() => {
     if (!choice || visitor !== "in") return;
     // Every choice asks again, and only the newest answer counts.
     const mine = ++turn.current;
     setAsking(true);
     void (async () => {
-      const answer = choice.lines.length || count === null ? await askReview(choice, address) : { problem: { code: "empty" as const } };
+      // Without a known account nothing private is asked. "Try again" loads the page.
+      const answer = owner === null ? { problem: { code: "unavailable" as const } }
+        : choice.lines.length || count === null ? await askReview(owner, choice, address) : { problem: { code: "empty" as const } };
       let fresh: Address[] | null = null;
-      if ("problem" in answer && (answer.problem.code === "stale" || answer.problem.code === "missing")) {
-        const read = await readAddresses();
+      if (owner !== null && "problem" in answer && (answer.problem.code === "stale" || answer.problem.code === "missing")) {
+        const read = await readAddresses(owner);
         if ("addresses" in read) fresh = read.addresses;
       }
       if (mine !== turn.current) return;
@@ -75,6 +89,13 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
     return () => { turn.current++; };
   }, [choice?.lines, choice?.delivery, version, tries, visitor]);
 
+  function lose(code: "other_account" | "signed_out") {
+    turn.current++;
+    setAsking(false);
+    setReview(null);
+    setEditing(null);
+    setProblem({ code });
+  }
   const change = (part: Partial<Choice>) => setChoice(now => now && { ...now, ...part });
   const sum = (minor: number | null | undefined) => minor === null || minor === undefined
     ? <><span aria-hidden="true">–</span><span className="spoken">{t("غير معروف الآن", "Not known just now")}</span></> : <bdi dir="ltr">{price(minor)}</bdi>;
@@ -82,13 +103,14 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
   // An address that changed elsewhere is read again, and the page asks by itself.
   const told = problem && !((problem.code === "stale" || problem.code === "missing") && asking) ? problem : null;
   // In these states nothing on this page can be chosen, so only the message and the way back stay.
-  const stopped = visitor !== "in" || !!told && ["open", "empty", "signed_out", "denied"].includes(told.code);
+  const stopped = visitor !== "in" || !!told && ["open", "empty", "signed_out", "other_account", "denied"].includes(told.code);
+  const left = told?.code === "signed_out" || told?.code === "other_account";
   const pieces = review?.lines.reduce((all, { quantity }) => all + quantity, 0);
   const why = review && !asking ? whyNot(review, !!address, lang) : null;
 
   return (
     <>
-      <StoreHeader lang={lang} categories={categories} basket={count} visitor={visitor} here="/checkout" />
+      <StoreHeader lang={lang} categories={categories} basket={left ? null : count} visitor={visitor} here="/checkout" />
       <main className={css.checkout}>
         <ol className={css.progress} aria-label={t("مراحل إتمام الطلب", "Checkout steps")}>
           <li><Icon name="bag" /><span className={css.bar + " " + css.full} /><span>{t("السلة", "Cart")}</span></li>
@@ -101,8 +123,9 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
             <p>{told ? problemWords(told, lang) : t("إتمام الطلب غير متاح هنا بعد.", "Checkout is not available here yet.")}</p>
             <div>
               {told?.code === "signed_out" && <a className={css.main} href="/sign-in?next=%2Fcheckout">{t("تسجيل الدخول", "Sign in")}</a>}
-              {told && !["signed_out", "empty", "denied"].includes(told.code) && (
-                <button type="button" className={css.main} disabled={asking} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>)}
+              {told && !["signed_out", "other_account", "empty", "denied"].includes(told.code) && (
+                <button type="button" className={css.main} disabled={asking} onClick={() => owner === null ? location.reload() : setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>)}
+              {told?.code === "other_account" && <button type="button" className={css.main} onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>}
               <a className={css.other} href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a>
             </div>
           </div>
@@ -139,7 +162,7 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
               </div>
               <div className={css["address-head"]}>
                 <h2 id="address-title">{t("اختر عنوان الشحن", "Choose a shipping address")}</h2>
-                <button type="button" className={css.add} aria-haspopup="dialog" disabled={!addresses} onClick={() => setEditing("new")}><Icon name="plus" size={16} /><span>{t("عنوان جديد", "New address")}</span></button>
+                <button type="button" className={css.add} aria-haspopup="dialog" disabled={!addresses || owner === null} onClick={() => setEditing("new")}><Icon name="plus" size={16} /><span>{t("عنوان جديد", "New address")}</span></button>
               </div>
               {!addresses ? (
                 <p className={css.plain}>{t("تعذّر تحميل عناوينك الآن.", "Your addresses cannot be loaded just now.")} <button type="button" onClick={() => router.refresh()}>{t("حاول مرة أخرى", "Try again")}</button></p>
@@ -180,7 +203,7 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
           </div>
         )}
       </main>
-      {editing && <AddressForm key={editing === "new" ? "new" : editing.id} lang={lang} t={t} editing={editing} first={!addresses?.length}
+      {editing && owner !== null && <AddressForm owner={owner} lost={lose} key={editing === "new" ? "new" : editing.id} lang={lang} t={t} editing={editing} first={!addresses?.length}
         close={() => setEditing(null)} saved={(book, id) => {
           setAddresses(book);
           change({ address: id });
@@ -192,7 +215,10 @@ export function Checkout({ lang, categories, visitor, count, all, book }: {
 }
 
 /** W040. The same form edits an address. */
-function AddressForm({ lang, t, editing, first, close, saved, refreshed }: {
+function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refreshed }: {
+  owner: string;
+  /** The account of this page is not signed in any more. */
+  lost: (code: "other_account") => void;
   lang: Locale; t: Words;
   editing: Address | "new";
   /** The first address is the default one, whatever the switch says. */
@@ -235,14 +261,16 @@ function AddressForm({ lang, t, editing, first, close, saved, refreshed }: {
     setBusy(true);
     setProblem(null);
     setWrong({});
-    const answer = target ? await editAddress(target, draft) : await addAddress(key, draft);
+    const answer = target ? await editAddress(owner, target, draft) : await addAddress(owner, key, draft);
     if ("addresses" in answer) {
       // Closed meanwhile: it is saved all the same.
       if (open.current) saved(answer.addresses, target?.id ?? key); else refreshed(answer.addresses);
       return;
     }
+    // What was typed is this person's too. After "signed out" it stays, because the same person may come back.
+    if (answer.problem === "other_account") return lost("other_account");
     if (answer.problem === "stale" || answer.problem === "used" || answer.problem === "missing") {
-      const book = await readAddresses();
+      const book = await readAddresses(owner);
       if ("addresses" in book) {
         refreshed(book.addresses);
         const now = book.addresses.find(item => item.id === (target?.id ?? key)) ?? null;

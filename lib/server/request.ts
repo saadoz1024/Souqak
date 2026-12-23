@@ -11,8 +11,12 @@ import type { StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
 import { createAccountSecurity, type AccountSecurity } from "./security.ts";
 import { rememberEmail } from "./profile.ts";
+import { WrongAccount } from "./route.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
 import { readTwoStepKey } from "./two-step.ts";
+
+/** In every write of a signed-in person: the accountId for which the page was opened. */
+export const accountHeader = "x-souqak-account";
 
 /** A signed-in person. Both ways to the database carry this person, so the row rules apply. */
 export type Person = Readonly<{
@@ -35,6 +39,7 @@ export type Business = Readonly<{ id: string; name: Readonly<{ ar: string; en: s
 
 /** Each answers null when nobody is signed in. None checks a permission: that is the caller's job. */
 export type Who = Readonly<{
+  /** All four throw WrongAccount when the page was opened for somebody else, or a write does not say for whom. */
   person(headers: Headers): Promise<Person | null>;
   member(headers: Headers, store: string): Promise<Member | null>;
   staff(headers: Headers): Promise<Staff | null>;
@@ -119,9 +124,16 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     };
   }
 
+  // The only place that turns a session into a person. A page stays open while somebody else signs in in
+  // another tab, so it says for whom it was opened, and what it sends never reaches the other person.
+  // A write always has an Origin (stop() in route.ts refuses it otherwise), a read of our own pages has none.
   async function accountOf(headers: Headers) {
     const session = cookie.read(headers);
-    return session ? (await authFor(headers).resolve(session))?.accountId : undefined;
+    const accountId = session ? (await authFor(headers).resolve(session))?.accountId : undefined;
+    const openedFor = headers.get(accountHeader);
+    if (accountId && openedFor !== accountId && (openedFor !== null || headers.has("origin")))
+      throw new WrongAccount(openedFor === null);
+    return accountId;
   }
 
   // Read again for every request, so that a withdrawn right stops at once.

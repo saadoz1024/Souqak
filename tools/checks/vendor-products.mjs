@@ -49,8 +49,10 @@ export default async function check({ origin, people, as }) {
   const shot = (page, name) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   // SOUQAK_STEPS=<pattern> runs only the cases with such a name.
   const wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
+  let ran = 0;
   async function step(name, work) {
     if (!wanted.test(name)) return;
+    ran++;
     try { await work(); console.log("ok   " + name); } catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 6).join("\n     ") + "\n     " + error.stack.match(/vendor-products\.mjs:\d+/g)?.[0]); }
   }
   async function until(read, wanted) {
@@ -366,6 +368,62 @@ export default async function check({ origin, people, as }) {
     assert.doesNotMatch(page.url(), /status=/);
     await context.close();
   });
+  await step("Back after a filter on an address past the last page", async () => {
+    // Of its own: the cases before this one leave fewer than two pages.
+    for (let n = 0; n < 12; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج صفحة','Page ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`page-${n}`]);
+    const { context, page } = await open("vendor", "en", 1440, list + "&page=9");
+    const rows = page.locator("main tbody tr"), status = page.locator("main select").nth(1), names = () => rows.locator("bdi").first().innerText();
+    const quiet = () => page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await page.waitForURL(url => /^[2-8]$/.test(url.searchParams.get("page")));
+    const [corrected, first, count] = [page.url(), await names(), await rows.count()];
+    await status.selectOption("draft");
+    await page.waitForURL(/status=draft/);
+    await quiet();
+    await page.goBack();
+    await page.waitForURL(corrected);
+    await until(() => status.inputValue(), "");
+    await until(names, first);
+    assert.equal(await rows.count(), count, "the list belongs to the address again");
+    await page.goForward();
+    await until(() => status.inputValue(), "draft");
+    await context.close();
+
+    // After the correction a save reads the list once, and the page stays where it is.
+    const other = await open("vendor", "en", 1440, list + "&page=9"), reads = [];
+    await other.page.waitForURL(url => /^[2-8]$/.test(url.searchParams.get("page")));
+    await other.page.setViewportSize({ width: 1440, height: 420 });
+    await other.page.waitForTimeout(500);
+    other.page.on("request", request => new URL(request.url()).pathname === "/vendor/products" && !request.headers()["next-router-prefetch"] && reads.push(request.url()));
+    const toggle = other.page.locator("main tbody tr").first().getByRole("switch"), was = await toggle.isChecked();
+    await toggle.scrollIntoViewIfNeeded();
+    const place = await other.page.evaluate(() => scrollY);
+    assert.ok(place > 0, "there is something to scroll");
+    await toggle.press("Space");
+    await other.page.getByText(/^(Hidden from the store|Published): 1 product$/).waitFor();
+    await other.page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await other.page.waitForTimeout(800);
+    assert.equal(reads.length, 1, "the list is read once: " + reads.join(" "));
+    assert.ok(Math.abs(await other.page.evaluate(() => scrollY) - place) < 80, "the page does not jump");
+    await toggle.press("Space");
+    await until(() => toggle.isChecked(), was);
+    await other.page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await other.context.close();
+    await as(null, "DELETE FROM souqak.products WHERE id LIKE 'page-%'");
+  });
+  await step("Back just after typing", async () => {
+    const { context, page } = await open("vendor", "en", 1440, list);
+    const box = page.locator("main").getByRole("searchbox"), status = page.locator("main select").nth(1);
+    await status.selectOption("published");
+    await page.waitForURL(/status=published/);
+    await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await box.pressSequentially("zzz");
+    await page.goBack();
+    await until(() => box.inputValue(), "");
+    await status.selectOption("draft");
+    await page.waitForURL(/status=draft/);
+    assert.doesNotMatch(page.url(), /search=/, "words that were never sent are not taken along");
+    await context.close();
+  });
   await step("long names and the narrowest phone", async () => {
     const long = "W".repeat(95), arabic = "متجر المفروشات والأدوات المنزلية ".repeat(4).trim();
     const [{ label }] = await as(null, "SELECT label FROM souqak.stores WHERE id = 'test-one'");
@@ -389,7 +447,7 @@ export default async function check({ origin, people, as }) {
     const { context, page } = await open("vendor", "en", 1440, list);
     await page.getByLabel("Select all").check();
     let sent = 0;
-    await page.route("**/api/vendor/products/**", route => sent++ ? route.fulfill({ status: 401, json: { error: "signed_out" } }) : route.fulfill({ json: { result: {} } }));
+    await page.route("**/api/vendor/products/**", route => sent++ ? route.fulfill({ status: 401, json: { error: "signed_out" } }) : route.fulfill({ json: { result: { status: "draft" } } }));
     await page.locator("main").getByRole("button", { name: "Hide", exact: true }).click();
     await page.getByText("Hidden from the store: 1 product").waitFor();
     await page.getByText(/^Not changed: \d+ products\. Your session has ended/).waitFor();
@@ -511,6 +569,31 @@ export default async function check({ origin, people, as }) {
     await healthy(page, errors, 1440);
     await context.close();
   });
+  await step("another person signs in in another tab", async () => {
+    // With every right in the same store, so that only the account of the page can tell them apart.
+    await as(null, "INSERT INTO souqak.memberships SELECT $1, merchant_id, true, permissions FROM souqak.memberships WHERE user_id = $2", [people.shopper.accountId, people.vendor.accountId]);
+    try {
+      const seen = async () => (await as(null, "SELECT id, published, revision FROM souqak.products WHERE merchant_id = 'test-one' ORDER BY id"));
+      const words = "Another account is signed in on this browser now.";
+      for (const way of ["press", "return"]) {
+        const { context, page } = await open("vendor", "en", 1440, list), before = await seen();
+        await context.addCookies(contexts.get("shopper").cookies);
+        if (way === "press") await page.locator("main tbody").getByRole("switch").first().click();
+        else await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await page.getByRole("alert").getByText(words).waitFor();
+        assert.equal(await page.locator("main tbody tr").count(), 0, "the first person's list is gone");
+        await until(() => page.locator('a[href="/basket"] .badge').count(), 0);
+        assert.deepEqual(await seen(), before, "nothing was changed");
+        if (way === "press") await shot(page, "V056-other-account-en-1440");
+        assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id), []);
+        await page.getByRole("link", { name: "Load the page again" }).click();
+        await page.locator("main tbody tr").first().waitFor();
+        await page.locator("main tbody").getByRole("switch").first().click();
+        await until(async () => JSON.stringify(await seen()) !== JSON.stringify(before), true);
+        await context.close();
+      }
+    } finally { await as(null, "DELETE FROM souqak.memberships WHERE user_id = $1", [people.shopper.accountId]); }
+  });
   await step("log out ends the session", async () => {
     const { context, page } = await open("closedStore", "en", 1440, "/vendor/products");
     await page.getByRole("button", { name: "Log out" }).click();
@@ -521,5 +604,6 @@ export default async function check({ origin, people, as }) {
   });
   await browser.close();
   gallery.close();
+  if (!ran) throw Error("No case has such a name: " + wanted);
   if (failures.length) throw Error(`${failures.length} failed: ${failures.join(", ")}`);
 }

@@ -13,7 +13,7 @@ const origin = "http://127.0.0.1:3000";
 function ask(route, body, cookie) {
   return route(new Request(origin + "/api/account", {
     method: route === whoAmI ? "GET" : "POST",
-    headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json", ...(cookie && { cookie }) },
+    headers: { host: "127.0.0.1:3000", ...(route !== whoAmI && { origin }), "content-type": "application/json", ...(cookie && { cookie }) },
     ...(route !== whoAmI && { body: JSON.stringify(body ?? {}) }),
   }));
 }

@@ -27,7 +27,7 @@ export default async function CheckoutPage() {
   if (visitor === "out") redirect("/sign-in?next=%2Fcheckout");
   const book = person && await listAddresses(person).catch(() => null);
   const lines = basket && storedLines(basket, lang);
-  return <Checkout lang={lang} categories={categories} visitor={visitor} count={lines && pieces(lines)}
+  return <Checkout lang={lang} categories={categories} visitor={visitor} owner={person?.accountId ?? null} count={lines && pieces(lines)}
     all={(lines ?? []).filter(payable).map(({ slug, optionId }) => ({ slug, optionId }))}
     book={book?.ok ? book.value.addresses : null} />;
 }
