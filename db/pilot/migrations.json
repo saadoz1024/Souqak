@@ -121,8 +121,12 @@
     "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
   ],
   [
+    "2026-12-24-manufacturing.sql",
+    "3fdb88bf04a1dbcb01913e80bc67ae1fce0c1f6d660c6418a7b8d729e7b7a357"
+  ],
+  [
     "2026-12-24-messages.sql",
-    "4cbea84f7f902b5aeef84cbeaed21fcc3d7d5e35f914b3f272316cf7e79ec647"
+    "28dfba360a8a7f565db0593e35168d63b80d68b5a63d1e41963404a923214ca7"
   ],
   [
     "2026-12-24-orders.sql",
