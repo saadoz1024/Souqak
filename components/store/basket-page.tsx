@@ -1,5 +1,5 @@
 "use client";
-import { ImageOff, Store } from "lucide-react";
+import { ImageOff, ShoppingBasket, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
@@ -111,7 +111,7 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
             {!basket.loaded ? !problem && <p className={css.wait} role="status">{t("جارٍ تحميل السلة…", "Loading the basket…")}</p>
               : nothing ? (
                 <div className={css.empty}>
-                  <span className={css.art} aria-hidden="true"><ImageOff size={48} strokeWidth={1} /></span>
+                  <span className={css.art} aria-hidden="true"><ShoppingBasket size={56} strokeWidth={1} /></span>
                   <h2>{t("لا توجد منتجات بعد", "No products yet")}</h2>
                   <p>{t("ستظهر المنتجات المضافة هنا", "Added products will appear here")}</p>
                   <a className={css.explore} href="/search">{t("استكشف المنتجات", "Explore products")}</a>
@@ -159,7 +159,7 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
                   <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")} ({countItems(count, lang)})</dt><dd><bdi dir="ltr">{price(total + saving)}</bdi></dd></div>
                   {saving > 0 && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(saving)}</bdi></dd></div>}
                   <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
-                  <div className={css.row}><dt>{t("الضرائب", "Tax")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
+                  {!nothing && <div className={css.row}><dt>{t("الضرائب", "Tax")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>}
                   <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")}</dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
                 </dl>
                 <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
@@ -203,7 +203,7 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
         </div>
       )}
       <button type="button" className={css["choice-remove"]} onClick={remove}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
-      <button type="button" className={css["choice-keep"]} autoFocus onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep this")}</button>
+      <button type="button" className={css["choice-keep"]} autoFocus onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
     </dialog>
   );
 }

@@ -145,6 +145,10 @@ export default async function check({ origin, people, as }) {
       await line(none).getByText(w("نفد من المخزون الآن.", "Out of stock now.")).waitFor();
       await shot(page, `W036-${file}-built`);
       await healthy(page, errors, width);
+      assert.deepEqual(await page.getByTestId("basket-line").evaluateAll(lines => lines.map(line => {
+        const [price, step] = [line.querySelector("strong"), line.querySelector('[role="group"]')].map(e => e.getBoundingClientRect());
+        return price.top < step.bottom && step.top < price.bottom;
+      })), [true, true, true, true, true], "price and quantity stand side by side");
       await compare(page, "W036", run);
       const chair = page.getByTestId("basket-line").filter({ has: page.locator('a[href="/?product=chair"]') });
       await chair.getByRole("button").last().click();
@@ -180,7 +184,7 @@ export default async function check({ origin, people, as }) {
       for (let n = 0; n < 4; n++) await h.minus(two);
       await until("minus", () => stored(page), { [slugOf(two)]: 1 });
       await h.out(two);
-      await h.dialog.getByRole("button", { name: h.w("لا، احتفظ بهذا", "No, keep this"), exact: true }).click();
+      await h.dialog.getByRole("button", { name: h.w("لا، احتفظ بهذا", "No, keep it"), exact: true }).click();
       assert.deepEqual(await stored(page), { [slugOf(two)]: 1 }, "keeping it removes nothing");
 
       // The last one in stock.
