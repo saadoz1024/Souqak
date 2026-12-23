@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23 02:52 Asia/Amman
+- Updated: 2026-12-23 04:20 Asia/Amman
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -22,7 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Pushed: `926972b5`**, all nine check parts passed on that exact version (959 passed, 1 skipped). New: main with 177, reading and settings of notifications (`9ea22ce3`), routes of support, disputes and staff product approval, team members into memberships (`9955b867`), my repair of `read_case` in `notifications.ts`. Told: 3, 13, 14, Frontend. 9 and 10 merge it by themselves.
+- **Pushed: `66490777`**, all nine check parts passed on that exact version (975 passed, 1 skipped), scan clean. New: saved products, favourite suppliers, watchlist (`03647458`), product details and guest reads (`95cc68c2`), files of applications and cases (`82ac7702`). Told: 9, 10, 14, Frontend; 3 and 13 merge it by themselves.
+- Before it `926972b5`, all nine check parts passed on that exact version (959 passed, 1 skipped). New: main with 177, reading and settings of notifications (`9ea22ce3`), routes of support, disputes and staff product approval, team members into memberships (`9955b867`), my repair of `read_case` in `notifications.ts`. Told: 3, 13, 14, Frontend. 9 and 10 merge it by themselves.
 - Before it `7a43854b`, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
 - Before it `738e205a`, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
 - Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
@@ -57,7 +58,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Pull requests
 
 [174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
-[176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged, open again for `d65b1bc1` (= `926972b5`), watched. Green: write it down, unwatch, close. Before: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`.
+[176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged, watched. It runs `backend/two-at-once` (always the same files as the base; merge the base into it in worktree `backend-pr174` and push, that starts the run). All green on `d65b1bc1` (= `926972b5`). The run for `66490777` started about 04:20: write the result down, red goes to the piece it belongs to. It stays open for the next runs. Before: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`.
 [177](https://github.com/saadoz1024/Souqak/pull/177) is merged at `124536e4` on the Head's order (main `75a2a4f4`). The scan's one hit there, `synthetic-config-check`, is a made-up text that was on main before.
 **Standing permission from the Head, 23 December:** pull requests that change ONLY tests, checks and docs, all jobs green on the exact commit, clean scan, no weakened check: I may merge them myself and name them in the next report. Anything with a migration, route, page or server settings goes to the Head first. Required checks on main stay as they are; `all-checks` is on Saad's list.
 **The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before.
@@ -98,11 +99,11 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
-| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `cd596fe1`, joined | none | Profile routes, email with piece 2, saved lists |
-| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `81bc2956`, joined in `7a43854b` | Price and SKU out of `shopper_part`, checks on `picture_id`, speed of `product_stock`, then server files, basket, simple products |
+| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `03647458`, joined | none | Follow a store, search history, interests, more favourites |
+| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `95cc68c2`, joined | none | Speed of the filter facts, server files and routes, basket, stock holds |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `9ea22ce3`, joined | none | The calls of `notify`, speed |
-| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `9955b867`, joined | none | Application files, rows of new team members, S009, opening day |
+| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `82ac7702`, joined | none | Rows of new team members, S009, opening day |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `3ebd5bf9`: all written, most tests never ran on the final code. It changes `createAccounts` of piece 2 | Merge the base, run its suites and `tests/sign-in.mjs`, tell piece 2. It tells the person through a trigger on `auth_private.history` |
@@ -167,9 +168,13 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. Given out about 03:40: piece 3 tries the upgrade of an old pilot database on `backend/pilot-upgrade`, reports the failure before it corrects; piece 13 writes `2026-12-25-notices.sql` (the calls of `notify` as triggers), a test of the support subject, speed; piece 14 application files, rows of new team members, S009, opening day.
-3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
-4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 is ready, see pull request 177.
+2. **At work, wait for their reports, then read, join together, check once, push, start 176:**
+   - 3, `backend/pilot-upgrade`: an old pilot database takes the new migrations WITHOUT an error and is broken afterwards (no `sq_app`, `sq_accounts`, grants silently skipped). Agreed: the runner itself applies `db/pilot/app-roles.sql` as administrator before `SET LOCAL ROLE`; the `IF EXISTS` around the grants goes away, so that a missing role stops the upgrade; the runner refuses a role with too many rights and a database already upgraded without them. It changes `roles.sql`, the runner and lines of piece 2's migrations: read it closely.
+   - 9: follow a store, search history, interests, favourite factories and supplier products; a native test for the limit of 500.
+   - 10: speed of `public_filter_facts` before its route opens, server files and routes, `option_id` in the basket (then adapts piece 9's `set_saved`, `list_saved`), stock holds.
+   - 13: `2026-12-25-notices.sql` (the calls of `notify` as triggers), a test of the support subject, speed with 20,000 notices.
+   - 14: rows of new team members, S009, opening day, directory profile only written down.
+3. **Next report to the Head** (when a piece is complete or something needs the Head): the joins since `738e205a`; 176's result; the finding of piece 3; the line "pieces complete: N of 21, database parts: N of 19", counted by the same list as before: I did not find the earlier count, read the Head's last board or ask it. For Saad: what "Verified" means for a store; who may send offers to shoppers (W009); payment notices cannot be switched off (V035); quiet hours start off, 22:00 to 07:00; stock per option; each store its own category tree; a repeated SKU is refused; 500 saved per list; favourites are per person and business; new rights do not reach owners who were approved earlier.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
 6. Piece 13 started at 02:52 with part 2 (Sonnet 5.6 Medium). No place is free. Next in the order: 6.
 8. The next place after the release follows the order above.
