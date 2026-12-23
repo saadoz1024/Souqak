@@ -70,7 +70,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Piece | State |
 |---|---|
 | Staff and users | **Done: `backend/base` = 0b0c69cf, pushed.** Code Review PASS on 22f88409. Full check 1,454 passed, 0 failed, 1 skipped; 22 native suites green, 112 passed (two of them on a second run, `logs-native-staff-join-2`). Told: Design Review, Frontend |
-| Database 2 | **Done, 6ab82ffe** on `backend/database-drills`: suite 1 passed, 14 damages and three cut files caught, `docs/operations/backup-restore.md`. `pg_restore` alone accepts most files with one damaged byte, only the checksum finds them. `backend/staff` is merged there. Rows for the two newest migrations are written in `tests/fixtures/drill-rows.mjs`, not committed yet: commit when `migrations-native` is green. Then run `backup-restore-native` once more (the numbers in the document are from the migrations up to 2026-12-31) and give the branch to Code Review |
+| Database 1 and 2 | **Done, e0b54e85** on `backend/database-drills` (worktree `backend-database`, local, holds `backend/staff`). Migrations 2 passed, backup and restore 1 passed, both with the migrations up to 2027-01-02. Steps: `docs/operations/backup-restore.md`. Left: give the branch to Code Review (nobody else has read it), then join into `backend/base` |
 | Folders `catalog-...` | Cause found: `tests/persistent-catalog-db.mjs` never deleted its folder, also when green. Repaired in b7548419 (four tests, also after a failure), in main since part 9. Runs from part 9 on leave none. The 116 old ones wait for Saad. A run that is killed from outside can still leave one |
 | main | Parts 9 to 12 are merged (#188 to #191), main = 80ad779b. **Migrations up to 2026-12-24-18 are frozen: only add new ones.** Part 13 is next. `backend/base` does not have this main yet: join it with the next piece |
 | Registering | 758b9388 on `backend/registering` (worktree `backend-opening`, on 22f88409), local, no migration. With Code Review. Full check: `logs-registering-1`. Routes `register`, `register/confirm`, `recovery`, `recovery/reset` under `/api/account`; off without `SOUQAK_REGISTRATION=1` and `SOUQAK_LOCAL_MAILBOX`. Not tried with the real Mailpit, only with a small server that takes the same call |
@@ -84,7 +84,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 5. From Quality, checked in the next commit: with the mails used up, status, body and `Retry-After` must be the same with and without an account, also for the share per caller: add a test that compares them. And name the cause of point 4.
 Right already: passwords, loopback only, log, long code for recovery. The old test page `lib/customer-test/http.ts:177` has a fixed 12.
 
-**Still running at the restart:** the two drills in `logs-drills-2`. Look at the `.exit` files; if they are missing, start them again: `native.sh <backend-database> <new folder> migrations-native backup-restore-native`.
+**Nothing of ours was running at the restart.**
 
 **From Code Review on staff, open, not blocking:** owners of existing stores get only `vendor.team.invite` by the migration, not `.read` and `.manage` · a store without a team record cannot take anybody (only stores made without an approval) · a database that ran the earlier text of 2027-01-02 must be rebuilt.
 
