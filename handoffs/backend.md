@@ -92,6 +92,13 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 **How:** heavy suites in independent groups side by side, at most four databases at once, none skipped. Disk C had 12 GB and D 8.5 GB: remove own test databases after each run, stop under 5 GB. At most two helpers, model "sonnet". One short report after the database part, one after the backend part.
 
+**Known for the database part** (read, nothing built yet)
+- `tests/pilot-upgrade-native.mjs` already takes a pilot database with rows through the newer migrations on real PostgreSQL and compares roles, rights, owners and row rules with a new one. It starts from the 21 entries of main, with few rows. Its functions `contents` and `access` fit points 1 and 2 as they are.
+- `tests/recovery-rehearsal.mjs` is an old rehearsal of backup and restore: three old files only, macOS paths, a socket folder, so it does not run on Windows. `docs/operations/hosting.md` names it.
+- `pg_dump`, `pg_dumpall`, `pg_restore`, `psql` and `pgbench` 17.12 are in the same folder that `native.sh` uses. Roles are not in `pg_dump`: they need `pg_dumpall --roles-only`, or `db/pilot/roles.sql` and `app-roles.sql`.
+- A suite that runs out of time leaves its `souqak-*` folder in the temporary folder of the user. Four of ours were removed. Hundreds of others there belong to other sessions: do not touch them, and do not measure them with `du` (it hangs).
+- `main` was still 288da2dd at the last look: only 16 changed files under `tools/demo` since the start of the parts.
+
 **Closed:** pull requests, releases, connected database, uploads, public pages. No own pages, collections or domains: they are planned with Saad first.
 
 **Before this session, sixth session, older:**
