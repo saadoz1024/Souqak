@@ -3,6 +3,7 @@
 // one, a box arrives, rows move): a press counts only if it began after the change was on the screen, and at least `pause`
 // after the START of the press before it, wherever that one was. The times are the browser's own times of the presses, so a
 // slow page that hands them over late changes nothing.
+// Where things only move, that is a rule for the pointer, and only for what moved: a key stays with its own button.
 // Every question of the shop and the vendor's list opens here.
 
 /** Longer than the slowest double click that is usual (0.5 s). */
@@ -38,6 +39,8 @@ export function answers(shown: number, { count, by, at }: Click, pointer: Press 
 let pointer: Press | null = null, key: Press | null = null, name = "", last = -Infinity;
 /** When the newest change was on the screen. Until then nothing counts. */
 let painted = -Infinity, turn = 0;
+/** The same for what moved: its buttons lie somewhere else now. `first`: the first thing on the page that did. */
+let settled = -Infinity, move = 0, first: Element | null = null;
 /** Until when no pointer counts. */
 let held = 0;
 
@@ -65,7 +68,8 @@ if (typeof document !== "undefined") {
   addEventListener("blur", event => { if (event.target === window) key = null; }, true);
   addEventListener("click", event => {
     const { count, by } = made(event), pointed = count > 0 || !!by, press = pointed ? pointer : key;
-    if (press && (!reaches(painted, press) || pointed && press.began < held)) swallow(event);
+    const shifted = pointed && (!first?.isConnected || first.contains(event.target as Node) || !!(first.compareDocumentPosition(event.target as Node) & Node.DOCUMENT_POSITION_FOLLOWING));
+    if (press && (!reaches(painted, press) || shifted && !reaches(settled, press) || pointed && press.began < held)) swallow(event);
   }, true);
 }
 
@@ -81,18 +85,28 @@ export function hold(time = pause) {
   timer = setTimeout(() => { delete document.documentElement.dataset.hold; }, time);
 }
 
-/** Something on the page means something else now. `strict`: no pointer at all gets through for the first moment. */
-export function changed(strict = false, then?: (at: number) => void) {
+const drawn = (then: (at: number) => void) => requestAnimationFrame(() => requestAnimationFrame(() => then(performance.now())));
+
+/** Something on the page means something else now. No pointer at all gets through for the first moment. */
+export function changed(then?: (at: number) => void) {
   painted = Infinity;
-  if (strict) hold();
+  hold();
   const mine = ++turn;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const now = performance.now();
+  drawn(now => {
     // A newer change is not on the screen yet.
     if (mine === turn) painted = now;
-    if (strict) hold();
+    hold();
     then?.(now);
-  }));
+  });
+}
+
+/** Rows moved, or a box pushed the page down: another button may lie under the pointer. `from`: the first thing that moved. What
+ * comes before it stayed where it was. Without it the whole page moved. */
+export function moved(from: Element | null = null) {
+  settled = Infinity;
+  first = from;
+  const mine = ++move;
+  drawn(now => { if (mine === move) settled = now; });
 }
 
 /** Guards the buttons of a question that is open now, until the answer of this function is called. */
@@ -103,11 +117,11 @@ export function guard(question: HTMLElement): () => void {
     // Typing, choosing and marking words in a form are not answers.
     if (!(event.target as Element).closest("button")) return;
     // It may close now, and the next press must not reach what lies below.
-    if (answers(shown, made(event), pointer, key)) changed(true); else swallow(event);
+    if (answers(shown, made(event), pointer, key)) changed(); else swallow(event);
   };
   question.addEventListener("click", check, true);
-  changed(true, at => { shown = at; });
-  return () => { question.removeEventListener("click", check, true); changed(true); };
+  changed(at => { shown = at; });
+  return () => { question.removeEventListener("click", check, true); changed(); };
 }
 
 /** `data-safe`: the button that loses nothing. It gets the keyboard's place, because React's `autoFocus` is not in a page that the
@@ -120,12 +134,12 @@ export function openQuestion(dialog: HTMLDialogElement) {
  * because a button that does nothing and says nothing looks as if it had saved. The form itself must not send twice, and a button in it that
  * loses something opens a question of its own. */
 export function openForm(dialog: HTMLDialogElement) {
-  changed(true);
-  open(dialog, () => changed(true));
+  changed();
+  open(dialog, () => changed());
 }
 
 function open(dialog: HTMLDialogElement, end: () => void) {
-  dialog.addEventListener("cancel", () => changed(true), { once: true });
+  dialog.addEventListener("cancel", () => changed(), { once: true });
   dialog.addEventListener("close", end, { once: true });
   dialog.showModal();
   dialog.querySelector<HTMLElement>("[data-safe]")?.focus();

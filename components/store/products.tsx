@@ -9,7 +9,7 @@ import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
-import { changed, hold, openQuestion, pause } from "./question";
+import { hold, moved, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -63,7 +63,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { items, counts, total, page, size } = list;
-  const rows = items.map(({ id }) => id).join(), drawn = useRef(rows);
+  const rows = items.map(({ id }) => id).join(), drawn = useRef(rows), panel = useRef<HTMLElement>(null);
   const seesStock = counts.outOfStock !== null;
   const pages = Math.max(1, Math.ceil(total / size));
   const picked = items.filter(({ id }) => ticked.has(id));
@@ -100,7 +100,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   // Another row may lie under the pointer now: the second press of a double click must not change that one. At once with the
   // new rows: an ordinary effect comes a moment later, and a press gets in between.
   useLayoutEffect(() => {
-    if (drawn.current !== rows) changed();
+    // The filters stay where they are, and so does the bar above the rows, unless it has just come or gone.
+    if (drawn.current !== rows) moved(drawn.current && rows ? panel.current!.querySelector("table") : panel.current);
     drawn.current = rows;
   }, [rows]);
   useEffect(() => {
@@ -318,7 +319,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
         )}
       </form>
 
-      <section className={waiting ? css.panel + " " + css.waiting : css.panel} aria-label={t("قائمة المنتجات", "Product list")} aria-busy={waiting}>
+      <section ref={panel} className={waiting ? css.panel + " " + css.waiting : css.panel} aria-label={t("قائمة المنتجات", "Product list")} aria-busy={waiting}>
         {/* Nothing to choose without products. */}
         {items.length > 0 && <div className={css.bar}>
           {(rights.publish || rights.delete) && (

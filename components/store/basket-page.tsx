@@ -9,7 +9,7 @@ import { countItems, payable, readListings, refusedWords, shortWords, sums, type
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
-import { changed, openQuestion } from "./question";
+import { changed, moved, openQuestion } from "./question";
 import { useShopBasket, type ShopBasket } from "./shop-basket";
 import css from "./basket-page.module.css";
 
@@ -47,7 +47,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   // Rows have moved, so another one may lie under the pointer now.
   const rows = [...sold, ...gone].map(({ key }) => key).join(), drawn = useRef(rows);
   useLayoutEffect(() => {
-    if (drawn.current !== rows) changed();
+    if (drawn.current !== rows) moved();
     drawn.current = rows;
   }, [rows]);
   const nothing = basket.loaded && !basket.lines.length;
@@ -342,7 +342,7 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
     shown.current = step;
     if (before === step) return;
     // It arrives when the shop has answered, and pushes the basket down.
-    changed(!!before);
+    if (before) changed(); else moved();
     if (before && step && document.activeElement === document.body) top();
   }, [step]);
   if (hidden || !slugs.length || !listings && !failed) return null;

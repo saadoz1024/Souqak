@@ -253,7 +253,7 @@ function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refre
     return () => {
       open.current = false;
       // The second press on "Save" must not choose what lies below.
-      changed(true);
+      changed();
       // The form leaves the page while it is open, so the browser does not give the place back by itself.
       setTimeout(() => { if (opener?.isConnected && document.activeElement === document.body) opener.focus(); });
     };
