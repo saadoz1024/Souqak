@@ -9,6 +9,7 @@ import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
+import { openQuestion } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -232,7 +233,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     if (change !== "delete") return void save(change, fit, why);
     setMessage(why);
     setAsking(fit);
-    dialog.current?.showModal();
+    openQuestion(dialog.current!);
   }
 
   const figures: { key: string; name: FigureName; tone?: string; label: string; value: number }[] = [

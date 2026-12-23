@@ -1,4 +1,4 @@
-// The basket when something goes wrong: another person in another tab, lost answers, options, short lists.
+// The basket when something goes wrong: another person in another tab, lost answers, options, short lists, double clicks.
 //   npm run build && node tools/app-local.mjs 3150 tools/checks/basket-safety.mjs
 // Each case failed on 4853aa8e. With SOUQAK_SHOTS=<folder> it also keeps pictures there.
 import assert from "node:assert/strict";
@@ -355,6 +355,269 @@ export default async function check({ origin, people, as }) {
     await page.getByRole("heading", { name: "No products yet" }).waitFor();
     await page.reload({ waitUntil: "networkidle" });
     assert.equal(await lines(page).count(), 0);
+    await context.close();
+  });
+
+  // Functional's findings. The second press of a double click must not answer a question that nobody has read.
+  const press = async (page, at, touch) => touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
+  const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return { x: x + width / 2, y: y + height / 2 }; };
+  for (const width of [1440, 390]) await step(`press ${width}: a double click does not go through the question`, async () => {
+    const five = { chair: 1, sweater: 1, perfume: 1, "test-one-product-2": 1 };
+    await fill("shopper", five);
+    await as(null, "UPDATE souqak.products SET published = false WHERE id = 'perfume'");
+    try {
+      const context = await device("shopper", "en", width), page = await open(context), dialog = page.getByRole("dialog"), touch = width === 390;
+      const last = lines(page).filter({ has: page.locator('a[href="/?product=test-one-product-2"]') });
+      for (const [what, opener, words] of [
+        ["the last minus", last.getByRole("button", { name: "Remove from the basket" }), "Remove"],
+        ["Remove of a product that is no longer for sale", lines(page).getByRole("button", { name: "Remove", exact: true }), "Remove"],
+        ["Clear all", page.locator("main").getByRole("button", { name: "Clear all", exact: true }), "Clear all"],
+      ]) {
+        await opener.click();
+        const yes = dialog.getByRole("button", { name: words, exact: true });
+        await yes.click({ trial: true });
+        const answer = await middle(yes);
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        for (const gap of [60, 250, 400]) {
+          await opener.scrollIntoViewIfNeeded();
+          await opener.click({ trial: true });
+          await press(page, await middle(opener), touch);
+          await page.waitForTimeout(gap);
+          await press(page, answer, touch);
+          await page.waitForTimeout(400);
+          assert.deepEqual(await stored("shopper"), five, `${what} at ${width}: gone after ${gap} ms`);
+          assert.equal(await dialog.count(), 1, `${what} at ${width}: the question stays to be read, ${gap} ms`);
+          await page.keyboard.press("Escape");
+          await dialog.waitFor({ state: "hidden" });
+        }
+      }
+      // And the second press on "Remove" does not reach what lies under the question.
+      const first = lines(page).first(), more = first.getByRole("button", { name: "Increase quantity" });
+      await last.getByRole("button", { name: "Remove from the basket" }).click();
+      const yes = dialog.getByRole("button", { name: "Remove", exact: true });
+      await yes.click({ trial: true });
+      await page.evaluate(() => scrollTo(0, 0));
+      const [under, answer] = [await middle(more), await middle(yes)];
+      await press(page, answer, touch);
+      await page.waitForTimeout(90);
+      await press(page, under, touch);
+      await page.waitForTimeout(700);
+      assert.deepEqual(await stored("shopper"), { chair: 1, sweater: 1, perfume: 1 }, `at ${width}: a press went through the closing question`);
+      await context.close();
+    } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'"); }
+  });
+
+  await step("keyboard: its place is kept after Remove, Clear all, Add and at 99", async () => {
+    await as(null, "UPDATE inventory.stock SET on_hand = 500 WHERE product_id = 'chair'");
+    await fill("vendor", { chair: 98 });
+    const context = await device("vendor"), page = await open(context), shop = await open(context, lounge);
+    const place = tab => tab.evaluate(() => { const at = document.activeElement; return at === document.body ? "nowhere" : at.getAttribute("aria-label") ?? at.innerText; });
+    await plus(page).focus();
+    await page.keyboard.press("Enter");
+    await until("99", () => stored("vendor"), { chair: 99 });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    assert.equal(await place(page), "Increase quantity", "at 99");
+    assert.equal(await plus(page).getAttribute("aria-disabled"), "true");
+    assert.deepEqual(await stored("vendor"), { chair: 99 });
+    await put("vendor", "chair", 98);
+    await focus(shop);
+    await until("98", async () => (await stored("vendor")).chair, 98);
+    await shop.waitForTimeout(400);
+    await add(shop).focus();
+    await shop.keyboard.press("Enter");
+    await until("99 again", () => stored("vendor"), { chair: 99 });
+    await shop.waitForTimeout(300);
+    assert.equal(await place(shop), "Add to basket", "on the search page at 99");
+    await fill("vendor", { chair: 1, sweater: 1 });
+    await focus(page);
+    await until("two products", () => lines(page).count(), 2);
+    const title = /^Your basket/;
+    await lines(page).first().getByRole("button", { name: "Remove from the basket" }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await until("one is gone", () => lines(page).count(), 1);
+    await page.waitForTimeout(500);
+    assert.match(await place(page), title, "after Remove");
+    await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await until("all are gone", () => lines(page).count(), 0);
+    await page.waitForTimeout(500);
+    assert.match(await place(page), title, "after Clear all");
+    await context.close();
+    // Joining, and trying again.
+    await fill("vendor", {});
+    const guest = await device(null);
+    await choose(guest, lounge);
+    await swap(guest, "vendor");
+    const joined = await open(guest);
+    await join(joined).focus();
+    await joined.keyboard.press("Enter");
+    await box(joined).waitFor({ state: "hidden" });
+    await joined.waitForTimeout(500);
+    assert.match(await place(joined), title, "after joining");
+    const lost = await unread(() => open(guest)), again = alert(lost).getByRole("button", { name: "Try again" });
+    await lost.route("**" + api, async route => { await new Promise(done => setTimeout(done, 300)); await route.abort(); }, { times: 1 });
+    await again.focus();
+    await lost.keyboard.press("Enter");
+    await lost.waitForTimeout(900);
+    assert.equal(await place(lost), "Try again", "after a try that failed");
+    await lost.keyboard.press("Enter");
+    await until("the basket is here", () => lines(lost).count(), 1);
+    await lost.waitForTimeout(500);
+    assert.match(await place(lost), title, "after a try that worked");
+    await guest.close();
+  });
+
+  await step("said: nothing is said before it is saved", async () => {
+    /** Everything the page has ever said since now. */
+    const listen = page => page.evaluate(() => {
+      window.heard = [];
+      new MutationObserver(() => { for (const at of document.querySelectorAll('[role="status"], [role="alert"]')) if (at.textContent.trim()) window.heard.push(at.textContent.trim()); })
+        .observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    const heard = async (page, words) => (await page.evaluate(() => window.heard)).some(text => text.includes(words));
+    const take = async (page, all) => {
+      if (all) await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).click();
+      else await lines(page).first().getByRole("button", { name: "Remove from the basket" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: all ? "Clear all" : "Remove", exact: true }).click();
+    };
+    for (const all of [false, true]) {
+      const words = all ? "The basket is empty now." : "Removed from the basket: ";
+      await fill("twoStores", { chair: 1, sweater: 1 });
+      const context = await device("twoStores"), page = await open(context);
+      await listen(page);
+      await page.route("**" + api, route => route.request().method() === "POST" ? route.abort() : route.continue(), { times: 1 });
+      await take(page, all);
+      await alert(page).getByText("The connection broke").waitFor();
+      await page.waitForTimeout(500);
+      assert.equal(await lines(page).count(), 2, "both are still there");
+      assert.equal(await heard(page, words), false, `"${words}" although the connection broke`);
+      // A slow answer: it is said when it is true.
+      await page.route("**" + api, async route => { if (route.request().method() === "POST") await new Promise(done => setTimeout(done, 900)); await route.continue(); });
+      await take(page, all);
+      await page.waitForTimeout(500);
+      assert.equal(await heard(page, words), false, `"${words}" before the answer`);
+      await until("then it is said", () => heard(page, words), true);
+      assert.deepEqual(Object.keys(await stored("twoStores")).length, all ? 0 : 1);
+      await context.close();
+    }
+    // The same for a guest whose browser stops saving.
+    const context = await device(null);
+    await context.addInitScript(() => {
+      const real = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...given) { if (window.broken) throw new DOMException("closed", "UnknownError"); return real.apply(this, given); };
+    });
+    await choose(context, lounge);
+    for (const [address, act, words] of [["/basket", take, "Removed from the basket: "], [lounge, page => add(page).click(), "Added to the basket"]]) {
+      const page = await open(context, address);
+      await listen(page);
+      await page.evaluate(() => { window.broken = true; });
+      await act(page);
+      await until("that it could not be saved", () => heard(page, "This could not be saved on this device."), true);
+      await page.waitForTimeout(300);
+      assert.equal(await heard(page, words), false, `a guest: "${words}" although nothing was saved`);
+      await page.close();
+    }
+    await context.close();
+  });
+
+  await step("left: a guest's product that left the shop", async () => {
+    const context = await device(null), one = "/search?q=" + encodeURIComponent("Test product 1");
+    await choose(context, lounge, one);
+    const slug = await (async () => { const page = await open(context); const [, name] = (await lines(page).filter({ hasText: "Test product" }).locator('a[href^="/?product="]').first().getAttribute("href")).split("="); await page.close(); return name; })();
+    const show = on => as(null, "UPDATE souqak.products SET published = $2 WHERE slug = $1", [slug, on]);
+    await show(false);
+    for (const [lang, width] of [["en", 1440], ["ar", 390]]) {
+      await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
+      const page = await open(context), ar = lang === "ar";
+      await page.setViewportSize({ width, height: width > 500 ? 1024 : 844 });
+      const gone = page.getByRole("region", { name: ar ? "لم تعد معروضة للبيع" : "No longer for sale" });
+      await until(`it is told (${lang})`, () => gone.getByTestId("basket-line").count(), 1);
+      assert.equal(await page.locator('a[href="/basket"] .badge').first().innerText(), "2");
+      await settle(page);
+      await shot(page, `guest-left-${lang}-${width}`);
+      await healthy(page);
+      await page.close();
+    }
+    await context.addCookies([{ name: "souqak-lang", value: "en", url: origin }]);
+    const shop = await open(context, lounge);
+    assert.equal(await shop.locator('a[href="/basket"] .badge').first().innerText(), "2", "the same number on every page");
+    // Before joining an account.
+    await fill("closedStore", {});
+    const joining = await open(context);
+    await swap(context, "closedStore");
+    await joining.reload({ waitUntil: "networkidle" });
+    await box(joining).getByText("Other products are no longer for sale").waitFor();
+    await join(joining).click();
+    await until("the other one joined", () => stored("closedStore"), { chair: 1 });
+    await box(joining).getByText("They are no longer for sale, so they cannot be added to your basket.").waitFor();
+    await context.clearCookies({ name: cookies.get("closedStore")[0].name });
+    // It leaves only when the person says so.
+    const page = await open(context);
+    assert.equal(await lines(page).count(), 1);
+    await lines(page).getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("heading", { name: "No products yet" }).waitFor();
+    await show(true);
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await lines(page).count(), 0);
+    await context.close();
+  });
+
+  await step("many: joining 120 products does not ask for the list again and again", async () => {
+    await as(null, `INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar, description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
+      SELECT 'many-' || n, merchant_id, 'many-' || n, true, 'منتج ' || n, 'Many ' || n, description_ar, description_en, category, brand, 100, 100, 4, store_label, 1 FROM souqak.products, generate_series(1, 120) n WHERE id = 'chair'`);
+    await fill("shopper", {});
+    const context = await device(null), page = await open(context);
+    await page.evaluate(() => new Promise((done, fail) => {
+      const request = indexedDB.open("souqak.demo.v1", 1);
+      request.onerror = fail;
+      request.onsuccess = () => {
+        const work = request.result.transaction("guest", "readwrite");
+        work.objectStore("guest").put(JSON.stringify({ items: Object.fromEntries(Array.from({ length: 120 }, (_, i) => ["many-" + (i + 1), 1])), saved: [], revision: "x" }), "souqak.demo.v1");
+        work.oncomplete = () => { request.result.close(); done(); };
+      };
+    }));
+    await swap(context, "shopper");
+    await page.reload({ waitUntil: "networkidle" });
+    let asked = 0;
+    page.on("request", request => { if (request.url().includes("/listings")) asked++; });
+    await join(page).click();
+    await until("the first hundred", async () => Object.keys(await stored("shopper")).length, 100);
+    await page.waitForLoadState("networkidle");
+    await until("the rest is offered", () => box(page).getByRole("listitem").count(), 20);
+    await join(page).click();
+    await until("all", async () => Object.keys(await stored("shopper")).length, 120);
+    await box(page).waitFor({ state: "hidden" });
+    assert.ok(asked <= 3, `${asked} requests for the list`);
+    await context.close();
+    await as(null, "UPDATE souqak.products SET published = false WHERE id LIKE 'many-%'");
+  });
+
+  await step("number: the same on the dashboard when only the public list is missing", async () => {
+    await fill("vendor", { chair: 2, perfume: 3, sweater: 4 });
+    await as(null, "UPDATE souqak.products SET published = false WHERE id = 'perfume'");
+    const real = await globalThis.souqakDatabase, context = await device("vendor");
+    let stopped = 0;
+    globalThis.souqakDatabase = Promise.resolve({ ...real, query(person, sql, ...rest) {
+      if (person === null && /public_catalog/.test(sql)) { stopped++; return Promise.reject(Error("the list is away")); }
+      return real.query(person, sql, ...rest);
+    } });
+    try {
+      const page = await open(context, "/vendor/products");
+      assert.ok(stopped, "the list was missing");
+      assert.equal(await page.locator('a[href="/basket"] .badge').first().innerText(), "9");
+    } finally {
+      globalThis.souqakDatabase = Promise.resolve(real);
+      await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'");
+    }
+    const page = await open(context, "/vendor/products");
+    assert.equal(await page.locator('a[href="/basket"] .badge').first().innerText(), "9", "and with the list");
     await context.close();
   });
 

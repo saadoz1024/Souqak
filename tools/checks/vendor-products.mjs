@@ -569,6 +569,29 @@ export default async function check({ origin, people, as }) {
     await healthy(page, errors, 1440);
     await context.close();
   });
+  await step("a double click does not answer the question before deleting", async () => {
+    await as(null, `INSERT INTO souqak.products VALUES ('twice','test-one','twice',false,'منتج مرتين','Twice','وصف','Text','home','brand',1000,1000,4,'store',1)`);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=twice"), dialog = page.getByRole("dialog");
+    const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
+    await page.getByLabel("Select all").check();
+    const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
+    await ask.click();
+    await yes.click({ trial: true });
+    const answer = await middle(yes);
+    for (const gap of [60, 250, 400]) {
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await ask.click({ trial: true });
+      await page.mouse.click(...await middle(ask));
+      await page.waitForTimeout(gap);
+      await page.mouse.click(...answer);
+      await page.waitForTimeout(400);
+      assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = 'twice'")).length, await dialog.count()], [1, 1], `deleted after ${gap} ms without being asked`);
+    }
+    await yes.click();
+    await page.getByText(/^Deleted: /).waitFor();
+    await context.close();
+  });
   await step("another person signs in in another tab", async () => {
     // With every right in the same store, so that only the account of the page can tell them apart.
     await as(null, "INSERT INTO souqak.memberships SELECT $1, merchant_id, true, permissions FROM souqak.memberships WHERE user_id = $2", [people.shopper.accountId, people.vendor.accountId]);

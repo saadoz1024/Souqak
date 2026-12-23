@@ -6,7 +6,7 @@ import {
   retire,
   type Edit,
 } from "../lib/device-journal";
-import { restore, total, visibleDevice, type Device } from "../lib/basket";
+import { hiddenItems, restore, total, visibleDevice, type Device } from "../lib/basket";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { readProtectedEstimate, type EstimateLine } from "../lib/protected-basket-estimate";
@@ -43,6 +43,9 @@ export function useBasket(products: Product[]) {
       return next;
     });
   }
+  // What the list does not have just now still lies in the basket of this device.
+  const [stored, setStored] = useState<string | null>(null);
+  const hidden = useMemo(() => hiddenItems(stored, products), [stored, products]);
   const [error, setError] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [before, setBefore] = useState<{
@@ -82,6 +85,7 @@ export function useBasket(products: Product[]) {
   function present(device: Device, raw: string | null, unsaved = false) {
     snapshot.current = { data: device, raw, unsaved };
     set(device);
+    setStored(raw);
     setError(unsaved);
     if (!unsaved) setLoaded(true);
   }
@@ -124,12 +128,13 @@ export function useBasket(products: Product[]) {
     };
   }, [products]);
 
+  /** True once it is saved on this device. */
   function update(
     apply: (previous: Device) => Device,
     expected?: string | null,
     intent?: Edit,
     announceAddition = false,
-  ) {
+  ): Promise<boolean> {
     const origin = document.activeElement;
     let started = false;
     async function edit(ticket?: string, memoryOnly = false) {
@@ -163,7 +168,7 @@ export function useBasket(products: Product[]) {
               committed,
             );
             setBefore(undefined);
-            return;
+            return false;
           }
         } catch {
           if (ticket) retire([ticket]);
@@ -175,7 +180,7 @@ export function useBasket(products: Product[]) {
       if (expected !== undefined && baseline !== expected) {
         present(previous, baseline);
         setBefore(undefined);
-        return;
+        return false;
       }
       const updated = next ?? apply(previous);
       const slug = announceAddition ? intent?.slug : undefined;
@@ -194,12 +199,29 @@ export function useBasket(products: Product[]) {
           : undefined,
       );
       if (!failed) channel.current?.postMessage("refresh");
+      return !failed;
     }
-    void withDeviceLock((ticket) => edit(ticket), intent).catch(() => {
+    return withDeviceLock((ticket) => edit(ticket), intent).catch(() => {
       // A denied lock never invoked the callback. Never replay a started edit.
       if (!started) return edit(undefined, true);
       setError(true);
+      return false;
     });
+  }
+  /** In one step, also what the list does not have. True once it is saved. */
+  async function drop(slugs: string[], favourites: boolean) {
+    try {
+      return await withDeviceLock(async () => {
+        const raw = await accessDevice(products, { drop: slugs, saved: favourites });
+        present(raw ? restore(raw, products) : empty, raw);
+        setBefore(undefined);
+        channel.current?.postMessage("refresh");
+        return true;
+      });
+    } catch {
+      setError(true);
+      return false;
+    }
   }
   async function clear() {
     try {
@@ -249,7 +271,7 @@ export function useBasket(products: Product[]) {
   }
 
   function submit(intent: Edit, announceAddition = false) {
-    update(
+    return update(
       (previous) => applyEdit(previous, intent),
       undefined,
       intent,
@@ -257,12 +279,12 @@ export function useBasket(products: Product[]) {
     );
   }
   function add(id: string, delta: number) {
-    submit({ slug: id, delta }, true);
+    return submit({ slug: id, delta }, true);
   }
-  function quantity(id: string, n: number) {
+  async function quantity(id: string, n: number) {
+    if (n === 0 && hidden[id]) return drop([id], false);
     const delta = n - (data.items[id] ?? 0);
-    if (n === 0 || delta !== 0)
-      submit({ slug: id, delta: n === 0 ? 0 : delta });
+    return n !== 0 && delta === 0 || submit({ slug: id, delta: n === 0 ? 0 : delta });
   }
   function toggle(id: string) {
     submit({ slug: id, saved: !data.saved.includes(id) });
@@ -270,6 +292,8 @@ export function useBasket(products: Product[]) {
   const count = Object.values(data.items).reduce((a, b) => a + b, 0);
   return {
     ...data,
+    hidden,
+    drop,
     count,
     excluded,
     selectLines,

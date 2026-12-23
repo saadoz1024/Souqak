@@ -117,5 +117,8 @@ test("the new status is told only when the server names one that the list knows"
     return heard;
   };
   for (const status of ["draft", "waiting", "published", "archived"]) assert.deepEqual(await told({ result: { status } }), [status]);
-  for (const body of [{ result: { status: "sold" } }, { result: {} }, { result: null }, {}, null]) assert.deepEqual(await told(body), []);
+  for (const body of [{ result: { status: "sold" } }, { result: {} }, { result: null }]) assert.deepEqual(await told(body), []);
+  // Not our server's answer, as from a sign-in page of a hotel: nobody has said that it is saved.
+  for (const answer of [Response.json({}), Response.json(null), new Response("<html>")])
+    assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => answer, () => assert.fail("no status")), "unconfirmed");
 });

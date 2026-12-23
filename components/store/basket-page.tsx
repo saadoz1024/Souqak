@@ -9,6 +9,7 @@ import { countItems, payable, readListings, refusedWords, shortWords, sums, type
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
+import { openQuestion } from "./question";
 import { useShopBasket, type ShopBasket } from "./shop-basket";
 import css from "./basket-page.module.css";
 
@@ -83,12 +84,22 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   }, [priced, whys, ended, away, owner]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
+  // The keyboard's place when the button that was pressed goes away.
+  const top = () => title.current?.focus();
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!basket.loaded || !retried.current) return;
+    retried.current = false;
+    top();
+  }, [basket.loaded]);
+
   async function remove() {
     const what = asking;
     setAsking(null);
+    top();
+    // Only what is saved is said. If it was not, the page says why.
     if (what === "all") { if (await basket.clear()) setSaid(t("السلة فارغة الآن.", "The basket is empty now.")); }
-    else if (what) { basket.set(what, null); choose([what], true); setSaid(t("أُزيل من السلة: ", "Removed from the basket: ") + name(what)); }
-    title.current?.focus();
+    else if (what && await basket.set(what, null)) { choose([what], true); setSaid(t("أُزيل من السلة: ", "Removed from the basket: ") + name(what)); }
   }
 
   const picked = sold.filter(line => payable(line) && !left.has(line.key));
@@ -138,14 +149,14 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
               <p className={css.prices}><strong><bdi dir="ltr">{price(line.priceMinor)}</bdi></strong>
                 {line.originalMinor! > line.priceMinor && <s><bdi dir="ltr">{price(line.originalMinor!)}</bdi></s>}</p>
               <div className={css.stepper} role="group" aria-labelledby={id}>
-                <button type="button" className={css.step} aria-label={t("زيادة الكمية", "Increase quantity")} disabled={line.quantity >= 99}
+                <button type="button" className={css.step} aria-label={t("زيادة الكمية", "Increase quantity")}
                   // Not `disabled`: the press that takes the last one must not lose the keyboard's place.
-                  aria-disabled={line.short ? true : undefined} aria-describedby={line.short ? id + "-why" : undefined}
-                  onClick={() => { if (!line.short) basket.set(line, line.quantity + 1); }}><Sign plus /></button>
+                  aria-disabled={line.short || line.quantity >= 99 ? true : undefined} aria-describedby={line.short ? id + "-why" : undefined}
+                  onClick={() => { if (!line.short && line.quantity < 99) void basket.set(line, line.quantity + 1); }}><Sign plus /></button>
                 <span className={css.qty} role="status"><span className="spoken">{t("الكمية", "Quantity")} </span>{line.quantity}</span>
                 {/* One less than one is taking it out, and that asks first. */}
                 <button type="button" className={css.step} aria-label={line.quantity > 1 ? t("تقليل الكمية", "Decrease quantity") : t("إزالة من السلة", "Remove from the basket")}
-                  onClick={() => line.quantity > 1 ? basket.set(line, line.quantity - 1) : setAsking(line)}><Sign /></button>
+                  onClick={() => line.quantity > 1 ? void basket.set(line, line.quantity - 1) : setAsking(line)}><Sign /></button>
               </div>
             </>}
           </div>
@@ -155,7 +166,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   };
 
   // Beside a button the words need not say it again.
-  const problem = basket.refused && (basket.refused === "unavailable" && !basket.loaded ? t("تعذّر الوصول إلى السلة الآن.", "The basket cannot be reached just now.") : refusedWords(basket.refused, lang));
+  const problem = basket.refused && (basket.refused === "unavailable" && !basket.loaded ? basket.busy ? t("جارٍ تحميل السلة…", "Loading the basket…") : t("تعذّر الوصول إلى السلة الآن.", "The basket cannot be reached just now.") : refusedWords(basket.refused, lang));
   return (
     <>
       <StoreHeader lang={lang} categories={categories} basket={basket.loaded ? basket.count : null} visitor={visitor} here="/basket" />
@@ -171,9 +182,9 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
               <p className={css.problem}><span>{problem}</span>
                 {basket.refused === "signed_out" ? <a href="/sign-in?next=%2Fbasket">{t("تسجيل الدخول", "Sign in")}</a>
                   : away ? <button type="button" onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>
-                  : !basket.loaded && <button type="button" disabled={basket.busy} onClick={() => void basket.retry()}>{t("حاول مرة أخرى", "Try again")}</button>}</p>
+                  : !basket.loaded && <button type="button" aria-disabled={basket.busy || undefined} onClick={() => { if (basket.busy) return; retried.current = true; void basket.retry(); }}>{t("حاول مرة أخرى", "Try again")}</button>}</p>
             )}</div>
-            {basket.account && basket.loaded && <FromDevice key={owner} lang={lang} t={t} basket={basket} done={setSaid} />}
+            {basket.account && basket.loaded && <FromDevice key={owner} lang={lang} t={t} basket={basket} done={setSaid} top={top} />}
             {!basket.loaded ? !problem && <p className={css.wait} role="status">{t("جارٍ تحميل السلة…", "Loading the basket…")}</p>
               : nothing ? (
                 <div className={css.empty}>
@@ -251,7 +262,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
 function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all" | null; name: string; keep: () => void; remove: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (what && !dialog.current?.open) dialog.current?.showModal();
+    if (what && !dialog.current!.open) openQuestion(dialog.current!);
     if (!what) dialog.current?.close();
   }, [what]);
   const all = what === "all";
@@ -268,14 +279,14 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
           <div><p>{name}</p>{what.priceMinor !== null && <strong><bdi dir="ltr">{price(what.priceMinor)}</bdi></strong>}</div>
         </div>
       )}
-      <button type="button" className={css["choice-remove"]} onClick={remove}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
+      <button type="button" className={css["choice-remove"]} onClick={() => { dialog.current?.close(); remove(); }}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
       <button type="button" className={css["choice-keep"]} autoFocus onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
     </dialog>
   );
 }
 
 /** After signing in: what this device still holds joins the account only after the person has seen it. */
-function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket: ShopBasket; done: (words: string) => void }) {
+function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; basket: ShopBasket; done: (words: string) => void; top: () => void }) {
   const { device } = basket;
   const [listings, setListings] = useState<Listing[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -285,9 +296,11 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
   // What the basket did not take, and why. It stays on this device until the person removes it.
   const [kept, setKept] = useState<Record<string, Refused>>({});
   // The server takes 100 at a time. The next hundred is offered after this one.
-  const every = device.loaded ? [...new Set([...Object.keys(device.items), ...device.saved])].sort() : [];
+  const every = device.loaded ? [...new Set([...Object.keys(device.items), ...Object.keys(device.hidden), ...device.saved])].sort() : [];
   const slugs = every.slice(0, 100);
-  const key = JSON.stringify(slugs.map(slug => [slug, device.items[slug] ?? null, device.saved.includes(slug)]));
+  // The shop may know one that this page's list does not have.
+  const amount = (slug: string) => device.items[slug] ?? device.hidden[slug] ?? null;
+  const key = JSON.stringify(slugs.map(slug => [slug, amount(slug), device.saved.includes(slug)]));
   useEffect(() => {
     let here = true;
     setListings(null);
@@ -298,6 +311,9 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
     });
     return () => { here = false; };
   }, [key, tries]);
+  // All in one step: each step of its own would ask the shop for the next hundred again.
+  const remove = (which: string[]) => device.drop(which, true);
+  const later = () => { setHidden(true); top(); };
   if (hidden || !slugs.length || !listings && !failed) return null;
   if (!listings?.length) return (
     <section className={css.device} aria-labelledby="device-title">
@@ -305,31 +321,26 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
       <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
         : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
       <div>
-        {listings ? <button type="button" className={css.join} onClick={() => remove(slugs)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
+        {listings ? <button type="button" className={css.join} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
           : <button type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
-        <button type="button" className={css.later} onClick={() => setHidden(true)}>{t("ليس الآن", "Not now")}</button>
+        <button type="button" className={css.later} onClick={later}>{t("ليس الآن", "Not now")}</button>
       </div>
     </section>
   );
 
   const words = (listing: Listing) => {
-    const [mine, theirs] = [basket.items[listing.slug], device.items[listing.slug]];
-    return theirs === undefined ? t("إلى المفضلة", "to your favourites")
+    const [mine, theirs] = [basket.items[listing.slug], amount(listing.slug)];
+    return theirs === null ? t("إلى المفضلة", "to your favourites")
       : mine ? t(`في سلتك من قبل، وتبقى الكمية ${mine}`, `already in your basket, the quantity stays ${mine}`) : t(`الكمية ${theirs}`, `quantity ${theirs}`);
   };
-  function remove(which: string[]) {
-    for (const slug of which) {
-      if (device.items[slug]) device.quantity(slug, 0);
-      if (device.saved.includes(slug)) device.toggle(slug);
-    }
-  }
   const offered = listings.filter(({ slug }) => !kept[slug]), refused = listings.filter(({ slug }) => kept[slug]);
   async function join() {
+    if (busy) return;
     setBusy(true);
     const out: Record<string, Refused> = {};
     let list = offered, once = true;
     while (list.length) {
-      const items = list.map(({ slug, productId, merchantId }) => ({ slug, quantity: device.items[slug] ?? null, saved: device.saved.includes(slug), selection: { productId, merchantId } }));
+      const items = list.map(({ slug, productId, merchantId }) => ({ slug, quantity: amount(slug), saved: device.saved.includes(slug), selection: { productId, merchantId } }));
       const refusal = await basket.save({ type: "merge", id: joinNumber(basket.owner, items), items }, true);
       // One product that cannot join does not keep the others out.
       const one = refusal && list.find(({ slug }) => slug === refusal.field);
@@ -342,10 +353,10 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
         // This device forgets only what really lies in the basket of this account.
         const there = new Map(basket.held().filter(({ optionId }) => !optionId).map(item => [item.slug, item]));
         const joined = items.filter(({ slug, quantity, saved }) => { const item = there.get(slug); return item && (quantity === null || item.quantity !== null) && (!saved || item.saved); });
-        remove(joined.map(({ slug }) => slug));
+        if (joined.length) await remove(joined.map(({ slug }) => slug));
         // The next try is a new one.
         try { localStorage.removeItem("souqak.join"); } catch { /* It is only a number. */ }
-        if (joined.length) done(t("أُضيفت المنتجات إلى سلتك.", "The products were added to your basket."));
+        if (joined.length) { done(t("أُضيفت المنتجات إلى سلتك.", "The products were added to your basket.")); top(); }
         // Added by an earlier try and removed from the basket since: the person wants it now, so it is asked with a new number.
         const rest = list.filter(({ slug }) => !joined.some(item => item.slug === slug));
         if (refusal && rest.length && once) { once = false; list = rest; continue; }
@@ -368,9 +379,9 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
       </>}
       {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
       <div>
-        {offered.length > 0 ? <button type="button" className={css.join} disabled={busy} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
-          : <button type="button" className={css.join} disabled={busy} onClick={() => remove(refused.map(({ slug }) => slug))}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
-        <button type="button" className={css.later} disabled={busy} onClick={() => setHidden(true)}>{t("ليس الآن", "Not now")}</button>
+        {offered.length > 0 ? <button type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
+          : <button type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
+        <button type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) later(); }}>{t("ليس الآن", "Not now")}</button>
       </div>
     </section>
   );
