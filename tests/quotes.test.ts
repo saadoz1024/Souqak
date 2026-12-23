@@ -54,7 +54,7 @@ test("each wrong field of a request has its own answer", async () => {
       wantedBy: "2026-02-30", deliveryAddress: "x".repeat(501), notes: "bell\u0007", discountMinor: 5,
       lines: [
         { productId: "cup", quantity: 0 }, { productId: "cup", quantity: 1 }, { quantity: 1.5 }, "cup",
-        { productId: "plate", quantity: 1_000_001, unitPriceMinor: 4 }, { productId: "fork", quantity: 1, optionId: "red" },
+        { productId: "plate", quantity: 1_000_001, unitPriceMinor: 4 }, { productId: "fork", quantity: 1, optionId: "Red" },
       ],
     },
   });
@@ -63,7 +63,7 @@ test("each wrong field of a request has its own answer", async () => {
     colour: "not_supported", supplierId: "invalid", discountMinor: "not_supported",
     "lines.0.quantity": "invalid", "lines.1.productId": "duplicate", "lines.2.productId": "required",
     "lines.2.quantity": "invalid", "lines.3": "invalid", "lines.4.unitPriceMinor": "not_supported",
-    "lines.4.quantity": "too_large", "lines.5.optionId": "not_supported",
+    "lines.4.quantity": "too_large", "lines.5.optionId": "invalid",
     wantedBy: "invalid", deliveryAddress: "too_long", notes: "invalid",
   });
   for (const lines of [undefined, null, []])

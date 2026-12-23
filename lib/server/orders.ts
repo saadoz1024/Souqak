@@ -24,6 +24,8 @@ export type Line = {
   slug: string;
   nameAr: string;
   nameEn: string;
+  /** The size or colour that was bought. Null for a product without options. */
+  optionId: string | null;
   optionAr: string | null;
   optionEn: string | null;
   quantity: number;
@@ -100,10 +102,12 @@ export type Refusal = {
    * changed: not what the person saw, `review` holds what it is now.
    * stale, missing: `field` names the chosen address that changed or is gone.
    * open: an earlier order still waits for its payment, it is in `order`.
+   * cannot_order: a store in it does not take this person's orders. Never say that they are blocked.
+   * payment_closed: nobody can pay on this server, so nothing is ordered and no stock is held.
    * unconfirmed: saved or not, nobody knows. Read the order or the attempt again. Never pay twice,
    * and never show it as done.
    */
-  code: "denied" | "missing" | "stale" | "invalid" | "empty" | "changed" | "open" | "conflict" | "unavailable" | "unconfirmed";
+  code: "denied" | "missing" | "stale" | "invalid" | "empty" | "changed" | "open" | "conflict" | "cannot_order" | "unavailable" | "unconfirmed" | "payment_closed";
   errors?: Errors;
   field?: string;
   revision?: string;
@@ -114,7 +118,8 @@ export type Answer<T> = { ok: true; value: T } | Refusal;
 
 const statuses: Record<Refusal["code"], number> = {
   denied: 403, missing: 404, invalid: 400, stale: 409, empty: 409, changed: 409, open: 409, conflict: 409,
-  unavailable: 503, unconfirmed: 503,
+  cannot_order: 409,
+  unavailable: 503, unconfirmed: 503, payment_closed: 503,
 };
 const partStatuses: ReadonlySet<unknown> = new Set(["new", "accepted", "shipped", "completed", "cancelled"]);
 

@@ -1843,11 +1843,19 @@ BEGIN
 END
 $$;
 
+-- choice->'lines' names the ticked lines as {slug, optionId}, with optionId null for a product without
+-- options. Left out: the whole basket. A product is never enough to choose one of its options.
+CREATE FUNCTION souqak.is_ticked(choice jsonb, slug text, option_id text) RETURNS boolean
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN choice->'lines' IS NULL
+        OR choice->'lines' @> jsonb_build_array(jsonb_build_object('slug', slug, 'optionId', option_id));
+END
+$$;
+
 CREATE OR REPLACE FUNCTION souqak.checkout_quote(person text, new_id text, choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-    picked text[] := CASE WHEN jsonb_typeof(choice->'slugs') = 'array'
-        THEN ARRAY(SELECT jsonb_array_elements_text(choice->'slugs')) END;
     lines jsonb;
     for_sale boolean;
     coupon jsonb;
@@ -1879,7 +1887,7 @@ BEGIN
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
         -- The price and the number in stock of exactly what was chosen. No row for a product not on sale.
         LEFT JOIN LATERAL souqak.sale_line(p.id, i.option_id) goods ON p.id IS NOT NULL
-        WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
+        WHERE i.account_id = person AND i.quantity IS NOT NULL AND souqak.is_ticked(choice, i.slug, i.option_id)
     ) l;
     IF lines IS NULL THEN
         RETURN NULL;
@@ -2015,8 +2023,6 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
     digest text := encode(sha256(convert_to(jsonb_build_array(seen, choice)::text, 'UTF8')), 'hex');
-    picked text[] := CASE WHEN jsonb_typeof(choice->'slugs') = 'array'
-        THEN ARRAY(SELECT jsonb_array_elements_text(choice->'slugs')) END;
     addresses jsonb;
     basket bigint;
     prior souqak.shopper_orders%ROWTYPE;
@@ -2065,18 +2071,18 @@ BEGIN
     -- stock, as in the stock functions, and both in product order.
     PERFORM 1 FROM souqak.shopper_items i
     JOIN souqak.products p ON p.id = i.product_id JOIN souqak.stores s ON s.id = p.merchant_id
-    WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
+    WHERE i.account_id = person AND i.quantity IS NOT NULL AND souqak.is_ticked(choice, i.slug, i.option_id)
     ORDER BY p.id FOR SHARE OF p, s;
     PERFORM 1 FROM inventory.stock st
     WHERE st.product_id IN (
         SELECT i.product_id FROM souqak.shopper_items i
-        WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
+        WHERE i.account_id = person AND i.quantity IS NOT NULL AND souqak.is_ticked(choice, i.slug, i.option_id)
         UNION SELECT l.product_id FROM souqak.shopper_order_lines l WHERE l.order_id = prior.id)
     ORDER BY st.product_id FOR NO KEY UPDATE;
     PERFORM 1 FROM souqak.product_combinations c
     WHERE c.id IN (
         SELECT i.option_id FROM souqak.shopper_items i
-        WHERE i.account_id = person AND i.quantity IS NOT NULL AND (picked IS NULL OR i.slug = ANY(picked))
+        WHERE i.account_id = person AND i.quantity IS NOT NULL AND souqak.is_ticked(choice, i.slug, i.option_id)
         UNION SELECT l.option_id FROM souqak.shopper_order_lines l WHERE l.order_id = prior.id)
     ORDER BY c.product_id, c.id FOR NO KEY UPDATE;
     IF prior.id IS NOT NULL THEN
@@ -2098,6 +2104,11 @@ BEGIN
             answer := jsonb_build_object('outcome', 'changed',
                 'review', quote || jsonb_build_object('deliveries', souqak.checkout_deliveries(quote, choice)));
             RAISE EXCEPTION 'Not what the person saw' USING ERRCODE = 'SQ001';
+        END IF;
+        IF EXISTS (SELECT FROM jsonb_array_elements(quote->'stores') s
+                   WHERE NOT souqak.may_order_from(person, s->>'merchantId')) THEN
+            answer := jsonb_build_object('outcome', 'cannot_order');
+            RAISE EXCEPTION 'A store does not take orders from this person' USING ERRCODE = 'SQ001';
         END IF;
 
         INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
@@ -2210,7 +2221,7 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION souqak.require_option_in_basket(), souqak.shopper_basket_option_lines(),
+REVOKE ALL ON FUNCTION souqak.is_ticked(jsonb,text,text), souqak.require_option_in_basket(), souqak.shopper_basket_option_lines(),
     inventory.hold_stock(text,text,text,text,bigint,integer,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.shopper_basket_option_lines() TO sq_shopper;
 

@@ -33,9 +33,10 @@ type Errors = Map<string, FieldError>;
  * every other code. `stale` carries the revision of the current state. `sent` is a request that can no
  * longer be edited, `draft` has nothing to decline yet, `closed` was accepted or declined,
  * `partner_inactive` is a closed store or a supplier that left the directory, and `key_used` is the same
- * click key with different content. */
+ * click key with different content. On accept, `out_of_stock` is an option with too little stock and
+ * `option_gone` one that the supplier no longer has. */
 const refusals = ["denied", "missing", "stale", "sent", "draft", "closed", "no_offer", "expired",
-  "partner_inactive", "key_used", "unavailable", "unconfirmed"] as const;
+  "partner_inactive", "key_used", "out_of_stock", "option_gone", "unavailable", "unconfirmed"] as const;
 type Refusal = typeof refusals[number];
 
 type Result<T> = Answered<T, Refusal>;
@@ -44,6 +45,8 @@ type Result<T> = Answered<T, Refusal>;
 type Line = {
   productId: string; optionId: string | null; nameAr: string; nameEn: string;
   quantity: number; unitPriceMinor: number | null; totalMinor: number | null;
+  /** The words of the option. Only on a line that has one. */
+  optionAr?: string; optionEn?: string;
 };
 type Version = {
   version: number; sentAt: string | null; notes: string; currency: "SAR"; lines: Line[]; totalMinor: number | null;
@@ -141,7 +144,7 @@ function form(input: object, known: readonly string[], errors: Errors, prefix = 
   return { given, read, text };
 }
 
-type NewLine = { productId: string; quantity: number; unitPriceMinor: number | null };
+type NewLine = { productId: string; optionId?: string; quantity: number; unitPriceMinor: number | null };
 
 function readLines(input: unknown, price: "none" | "optional" | "needed", errors: Errors): NewLine[] | null {
   if (input === undefined || input === null || (Array.isArray(input) && !input.length)) errors.set("lines", "required");
@@ -156,17 +159,17 @@ function readLines(input: unknown, price: "none" | "optional" | "needed", errors
         wrong.set(`lines.${index}`, "invalid");
         continue;
       }
-      const { given, read } = form(line,
+      const { read } = form(line,
         ["productId", "optionId", "quantity", ...(price === "none" ? [] : ["unitPriceMinor"])], wrong, prefix);
       const productId = read("productId", true, isId);
+      const optionId = read("optionId", false, isId) ?? undefined;
       const quantity = read("quantity", true, isMinor);
       const unitPriceMinor = read("unitPriceMinor", price === "needed", isMinor);
-      // Sizes and colours do not exist yet.
-      if ((given.get("optionId") ?? null) !== null) wrong.set(prefix + "optionId", "not_supported");
       if (quantity === 0) wrong.set(prefix + "quantity", "invalid");
       if (quantity !== null && quantity > quantityLimit) wrong.set(prefix + "quantity", "too_large");
-      if (lines.some(other => other.productId === productId)) wrong.set(prefix + "productId", "duplicate");
-      if (productId !== null && quantity !== null) lines.push({ productId, quantity, unitPriceMinor });
+      if (lines.some(other => other.productId === productId && other.optionId === optionId))
+        wrong.set(prefix + "productId", "duplicate");
+      if (productId !== null && quantity !== null) lines.push({ productId, ...(optionId && { optionId }), quantity, unitPriceMinor });
     }
     if (!wrong.size) return lines;
     for (const [field, code] of wrong) errors.set(field, code);
