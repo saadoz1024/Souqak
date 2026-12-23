@@ -649,8 +649,8 @@ REVOKE ALL ON FUNCTION souqak.record_return_step(), souqak.return_files(text,tex
     souqak.decide_return(text,bigint,boolean,text), souqak.return_refund(text),
     souqak.receive_return(text,bigint,jsonb), souqak.read_return(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.cancel_order(text,text,bigint), souqak.request_return(text,text,uuid,jsonb),
-    souqak.withdraw_return(text,bigint), souqak.read_order_returns(text), souqak.read_return(text) TO sq_shopper;
+    souqak.withdraw_return(text,bigint), souqak.read_order_returns(text), souqak.read_return(text) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.list_store_returns(text,integer,integer), souqak.read_store_return(text),
-    souqak.decide_return(text,bigint,boolean,text), souqak.receive_return(text,bigint,jsonb) TO sq_member;
+    souqak.decide_return(text,bigint,boolean,text), souqak.receive_return(text,bigint,jsonb) TO sq_app;
 
 COMMIT;

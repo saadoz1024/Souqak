@@ -894,12 +894,11 @@ REVOKE ALL ON FUNCTION souqak.next_file_scans(integer), souqak.set_scan_result(u
     souqak.arrange_files(text,text,text,text[],bigint[]),
     souqak.read_files(text,text,text), souqak.open_file(text), souqak.product_pictures(text),
     souqak.next_file_cleaning(integer), souqak.file_cleaned(uuid) FROM PUBLIC;
--- The app login belongs to both roles. A person without a store calls the same functions.
+-- souqak.product_pictures has no caller in the server code yet: whoever adds one grants it to sq_app.
 GRANT EXECUTE ON FUNCTION souqak.file_limits(text), souqak.begin_upload(uuid,uuid,text,text,text,bigint),
     souqak.finish_upload(uuid,uuid,text,text,text,text,jsonb), souqak.replace_file(text,bigint,text),
     souqak.delete_file(text,bigint), souqak.arrange_files(text,text,text,text[],bigint[]),
-    souqak.read_files(text,text,text), souqak.next_file_cleaning(integer), souqak.file_cleaned(uuid)
-    TO sq_member, sq_shopper;
-GRANT EXECUTE ON FUNCTION souqak.open_file(text), souqak.product_pictures(text) TO sq_guest, sq_member, sq_shopper;
+    souqak.read_files(text,text,text), souqak.next_file_cleaning(integer), souqak.file_cleaned(uuid),
+    souqak.open_file(text) TO sq_app;
 
 COMMIT;

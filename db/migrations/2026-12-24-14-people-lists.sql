@@ -970,22 +970,22 @@ BEGIN
         'confirm_phone(uuid, text)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_app', signature);
     END LOOP;
     FOREACH signature IN ARRAY ARRAY['set_saved(text, boolean)', 'list_saved(integer, integer)',
         'set_followed(text, boolean)', 'list_followed(integer, integer)', 'search_history(text, text)'] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_app', signature);
     END LOOP;
     REVOKE ALL ON FUNCTION souqak.store_followers(text) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION souqak.store_followers(text) TO sq_guest, sq_shopper, sq_member;
+    GRANT EXECUTE ON FUNCTION souqak.store_followers(text) TO sq_app;
     FOREACH signature IN ARRAY ARRAY['set_favorite_profile(text, text, boolean)',
         'list_favorite_profiles(text, integer, integer)', 'set_watched(text, boolean)',
         'set_favorite_product(text, boolean)', 'list_favorite_products(integer, integer)',
         'list_watched(integer, integer)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_member', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_app', signature);
     END LOOP;
 END
 $$;

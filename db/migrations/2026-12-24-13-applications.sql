@@ -1171,19 +1171,19 @@ $$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA service_private FROM PUBLIC;
 REVOKE ALL ON FUNCTION souqak.application_files(text,text,text), souqak.case_files(text,text,text) FROM PUBLIC;
-GRANT USAGE ON SCHEMA service_private TO sq_shopper, sq_member;
+GRANT USAGE ON SCHEMA service_private TO sq_app;
 GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.start_application(text),
     service_private.save_application(text,bigint,text,jsonb),
-    service_private.send_application(text,bigint) TO sq_shopper;
+    service_private.send_application(text,bigint) TO sq_app;
 GRANT EXECUTE ON FUNCTION service_private.list_applications(text,timestamptz,text),
     service_private.open_application(text,text), service_private.decide_application(text,bigint,text,text),
     service_private.list_staff(), service_private.change_staff(text,text,text,text), service_private.setup_progress(text),
     service_private.list_cases(text,boolean,text), service_private.open_assigned_case(text,text),
     service_private.answer_case(text,text,uuid,text,jsonb),
-    service_private.change_case(text,text,bigint,text,text,text) TO sq_member;
+    service_private.change_case(text,text,bigint,text,text,text) TO sq_app;
 -- For a customer and for a store. case_side says which of the two is asking.
 GRANT EXECUTE ON FUNCTION service_private.open_case(text,text,text,text,text,uuid,text,jsonb),
     service_private.own_cases(text,text,text), service_private.read_case(text,text,text),
-    service_private.write_case(text,text,text,uuid,text,jsonb) TO sq_shopper, sq_member;
+    service_private.write_case(text,text,text,uuid,text,jsonb) TO sq_app;
 
 COMMIT;
