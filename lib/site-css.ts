@@ -21,12 +21,13 @@ function clean(field: Field, value: unknown): string | number | boolean | undefi
   return field.kind === "yes" && typeof value === "boolean" ? value : undefined;
 }
 
-function rules(name: string, given: unknown): string {
-  const raw = (given ?? {}) as Record<string, unknown>;
-  const v = Object.fromEntries(Object.entries(look).flatMap(([key, field]) => {
-    const value = clean(field, raw[key]);
-    return value === undefined ? [] : [[key, value]];
-  }));
+type Values = Record<string, string | number | boolean>;
+const cleaned = (given: unknown): Values => Object.fromEntries(Object.entries(look).flatMap(([key, field]) => {
+  const value = clean(field, ((given ?? {}) as Record<string, unknown>)[key]);
+  return value === undefined ? [] : [[key, value]];
+}));
+
+function rules(name: string, v: Values): string {
   const out = Object.entries(v).flatMap(([key, value]) => plain[key] ? [`${plain[key][0]}:${value}${plain[key][1] ?? ""}`] : []);
   if (v.cols) out.push(`display:grid;grid-template-columns:repeat(${v.cols},minmax(0,1fr))`);
   if (v.self) out.push(`margin-inline:${v.self === "start" ? "0 auto" : v.self === "end" ? "auto 0" : "auto"}`);
@@ -46,8 +47,14 @@ export const blockClass = (id: unknown) => "b-" + String(id).replace(/[^\w-]/g, 
 /** The CSS of one block: for all devices, then what phones change. */
 export function lookCss(id: unknown, given: unknown): string {
   const { all, phone } = (given ?? {}) as { all?: unknown; phone?: unknown };
-  const small = rules(blockClass(id), phone);
-  return rules(blockClass(id), all) + (small && `@media(max-width:600px){${small}}`);
+  const name = blockClass(id), small = cleaned(phone), everywhere = cleaned(all), wide: Values = {};
+  // "No", 0 and "none" make no CSS, so they cannot undo a rule for all devices. Where phones choose something else, that rule stays off phones.
+  for (const key of ["hide", "sh", "ent", "hov"]) if (key in small && key in everywhere) {
+    wide[key] = everywhere[key]!;
+    delete everywhere[key];
+  }
+  const large = rules(name, wide), little = rules(name, small);
+  return rules(name, everywhere) + (large && `@media not all and (max-width:600px){${large}}`) + (little && `@media(max-width:600px){${little}}`);
 }
 
 // ---------------------------------------------------------------- The store's colour, and words that stay readable with it

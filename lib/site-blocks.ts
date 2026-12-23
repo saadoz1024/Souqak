@@ -28,7 +28,8 @@ export type Field =
   | { kind: "text"; max: number; lines?: true }
   | { kind: "number"; min: number; max: number; whole?: true }
   | { kind: "choice"; of: readonly string[] }
-  | { kind: "yes" }
+  /** `on`: a missing value means yes. Without it, a missing value means no. */
+  | { kind: "yes"; on?: true }
   /** #rrggbb */
   | { kind: "colour" }
   /** A moment in UTC, such as 2026-12-31T21:00:00.000Z. */
@@ -126,7 +127,7 @@ export const blocks = {
   Picture: { pic: picture, alt: text(200), fit: choice("contain", "cover"), ratio: choice("square", "wide", "tall"), to: link },
   List: { rows: list(24, { title: text(200) }) },
   Hero: { title: text(120), words: words(600), button: text(40), to: link, pic: picture },
-  Products: { title: text(120), ...products, row: whole(1, 6), price: yes, badge: text(40), button: text(40) },
+  Products: { title: text(120), ...products, row: whole(1, 6), price: { kind: "yes", on: true }, badge: text(40), button: text(40) },
   Categories: { title: text(120), rows: list(12, { title: text(60), pic: picture, to: link }) },
   Offer: { title: text(120), text: text(200), code: text(40), to: link },
   Trust: { rows: list(12, { title: text(120), text: text(200) }) },

@@ -40,7 +40,7 @@ export function OpenEditor({ draft, ...props }: Omit<EditorProps, "draft"> & { d
       {trouble && <p role="alert" className={css.wrong}>{trouble}</p>}
       {mayEdit && <ul>{siteTemplates.map(({ id, name, about, data }) => <li key={id}>
         {/* The real page, small. It is only a picture here: the button says what it is. */}
-        <div className={css.mini} aria-hidden="true" inert><ShopContext.Provider value={{ name: props.name, products: props.products, view: lang }}><SiteView page={data} /></ShopContext.Provider></div>
+        <div className={css.mini} aria-hidden="true" inert><ShopContext.Provider value={{ name: props.name, products: props.products.list, view: lang }}><SiteView page={data} /></ShopContext.Provider></div>
         <button type="button" aria-disabled={!!busy || undefined} onClick={() => void choose(id)}><b>{busy === id ? t("جارٍ الفتح", "Opening") : name[lang]}</b><span>{about[lang]}</span></button></li>)}</ul>}
     </main>
   );

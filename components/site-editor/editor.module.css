@@ -30,6 +30,7 @@
 .trouble { color: #b92f55; background: #fdf8f9; border-block-start: 1px solid #eab1bf; }
 .trouble li + li { margin-block-start: 4px; }
 .aside { color: #6b5310; background: #fefce8; border-block-start: 1px solid #ecd9a0; }
+.aside li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .aside button { min-block-size: 44px; color: var(--purple); font-weight: 500; }
 .question { inline-size: min(400px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; color: var(--ink); }
 .question::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
@@ -67,7 +68,7 @@
 .products legend { padding: 0; font-weight: 500; }
 .products ul { max-block-size: 260px; margin-block-start: 6px; overflow: auto; border: 1px solid #e9ebf0; border-radius: 12px; }
 .products li label { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; }
-.products input { inline-size: 18px; block-size: 18px; accent-color: var(--purple); }
+.products input:not([type="search"]) { inline-size: 18px; block-size: 18px; accent-color: var(--purple); }
 .look { gap: 8px; }
 .look h3 { font-size: 16px; font-weight: 600; line-height: 24px; }
 .tabs button { flex: 1; }

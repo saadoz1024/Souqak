@@ -8,11 +8,11 @@ import { say } from "../../lib/site-editor";
 import { Clock, Count, Moving } from "./moving";
 import "./site.css";
 
-export type ShopProduct = { id: string; name: Text; priceMinor: number; originalMinor: number; picture: string | null; category: string };
+export type ShopProduct = { id: string; name: Text; priceMinor: number; originalMinor: number; picture: string | null; category: string; published: boolean };
 export type Shop = {
   /** From the store itself, never from the page. */
   name: Text;
-  /** Everything a block may show, the newest first. */
+  /** Everything a block may show, the newest first. Shoppers see only the published ones. */
   products: ShopProduct[];
   /** The language the store is shown in. */
   view: Locale;
@@ -53,10 +53,10 @@ function Card({ product, price = true, badge, button }: { product: ShopProduct; 
 
 /** The products of a block, in the chosen order. */
 function useProducts({ pick, products, count }: Props): ShopProduct[] {
-  const shop = useContext(ShopContext);
+  const shop = useContext(ShopContext), all = shop.products.filter(({ published }) => published);
   const chosen = pick === "chosen"
-    ? (products ?? []).flatMap(({ product }: { product: string }) => shop.products.filter(({ id }) => id === product)) as ShopProduct[]
-    : shop.products;
+    ? (products ?? []).flatMap(({ product }: { product: string }) => all.filter(({ id }) => id === product)) as ShopProduct[]
+    : all;
   return chosen.slice(0, count ?? 4);
 }
 
