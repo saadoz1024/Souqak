@@ -763,6 +763,9 @@ export default async function check({ origin, people, as }) {
     await shop.waitForTimeout(300);
     assert.equal(await place(shop), "Add to basket", "on the search page at 99");
     await fill("vendor", { chair: 1, sweater: 1 });
+    // Going back to this tab, as a person must before a key can reach it. Behind the other tab Chrome draws it once a second
+    // only, so the question was not on the screen yet when the key came, and the page rightly did not take it.
+    await page.bringToFront();
     await focus(page);
     await until("two products", () => lines(page).count(), 2);
     // A key counts once the change is on the screen.
@@ -776,6 +779,8 @@ export default async function check({ origin, people, as }) {
     await until("one is gone", () => lines(page).count(), 1);
     await page.waitForTimeout(500);
     assert.match(await place(page), title, "after Remove");
+    // Right after a question closes a key needs 0.8 s after the one before it. Nobody walks to another button faster than that.
+    await page.waitForTimeout(400);
     await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).focus();
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).focus();

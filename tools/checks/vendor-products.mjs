@@ -610,39 +610,67 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual([await there(), sent, await dialog.count()], [[ids[1]], 1, 0]);
     await context.close();
   });
-  await step("a double click on Delete while the list of an earlier save arrives", async () => {
-    const ids = ["early-a", "early-b"];
-    for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج مبكر',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
-    const { context, page } = await open("vendor", "en", 1440, list + "&status=draft&search=early-"), dialog = page.getByRole("dialog");
-    const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
-    const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
-    await page.getByRole("checkbox", { name: /early-b/ }).check();
-    await ask.click();
-    await calm(yes);
-    const answer = await middle(yes);
-    await page.keyboard.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-    await page.waitForTimeout(900);
-    const at = await middle(ask);
-    await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 350)); await route.fulfill({ response }); });
-    await page.getByRole("switch", { name: /early-a/ }).click();
-    await page.waitForTimeout(300);
-    await page.mouse.click(...at);
-    await page.getByRole("switch", { name: /early-a/, includeHidden: true }).waitFor({ state: "detached" });
-    await page.waitForTimeout(450);
-    await page.mouse.click(...answer);
-    await page.waitForTimeout(700);
-    assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = 'early-b'")).length, await dialog.count()], [1, 1], "deleted without being asked");
-    // The list has changed under the open question. The answer still deletes the product that the question names, and no other.
-    const sent = [];
-    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push([request.url().split("/").at(-1), request.postDataJSON().action]); });
-    await dialog.getByText("early-b", { exact: true }).waitFor();
-    await page.waitForTimeout(900);
-    await yes.click();
-    await page.getByText(/^Deleted: /).waitFor();
-    assert.deepEqual(sent, [["early-b", "delete"]]);
-    assert.equal((await as(null, "SELECT id FROM souqak.products WHERE id = 'early-a'")).length, 1);
-    await context.close();
+  // Two ways: the list is ready and arrives right after the first press, or the save itself is still on its way then.
+  // The page lets a second press count 0.8 s after the first one. On a slow PC the list took so long that the two presses lay
+  // 1.2 s apart, which is no double click. So the page's own times of the presses are read, and a round that was too slow is
+  // done again with new products. It is never counted as passed: without one quick round the case fails.
+  for (const way of ["the list", "the save"]) await step(`a double click on Delete while ${way} of an earlier save arrives`, async () => {
+    let quick = false;
+    for (let round = 0; round < 6 && !quick; round++) {
+      const own = `early-${way.slice(4)}-${round}-`, [first, second] = [own + "a", own + "b"];
+      for (const id of [first, second]) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج مبكر',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+      const { context, page } = await open("vendor", "en", 1440, list + "&status=draft&search=" + own), dialog = page.getByRole("dialog");
+      const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
+      const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
+      const moved = page.getByRole("switch", { name: new RegExp(first), includeHidden: true });
+      await page.getByRole("checkbox", { name: new RegExp(second) }).check();
+      await ask.click();
+      await calm(yes);
+      const answer = await middle(yes);
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      await page.waitForTimeout(900);
+      const at = await middle(ask);
+      await page.evaluate(() => { window.presses = []; addEventListener("pointerdown", ({ timeStamp }) => window.presses.push(timeStamp), true); });
+      let release, ready;
+      const gate = new Promise(done => { release = done; }), fetched = new Promise(done => { ready = done; });
+      if (way === "the save") await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 350)); await route.fulfill({ response }); });
+      else await page.route("**/vendor/products?*", async route => {
+        const headers = route.request().headers();
+        if (!headers.rsc || headers["next-router-prefetch"]) return route.continue();
+        const response = await route.fetch();
+        ready();
+        await gate;
+        await route.fulfill({ response });
+      });
+      await page.getByRole("switch", { name: new RegExp(first) }).click();
+      if (way === "the list") await fetched;
+      await page.waitForTimeout(300);
+      await page.mouse.click(...at);
+      const began = Date.now();
+      release();
+      await moved.waitFor({ state: "detached" });
+      await page.waitForTimeout(Math.max(60, 600 - (Date.now() - began)));
+      await page.mouse.click(...answer);
+      await page.waitForTimeout(700);
+      const presses = await page.evaluate(() => window.presses), between = presses.at(-1) - presses.at(-2);
+      quick = between < 780;
+      if (!quick) { console.log(`     again: the two presses lay ${Math.round(between)} ms apart`); await page.unrouteAll({ behavior: "ignoreErrors" }); await context.close(); continue; }
+      console.log(`     ${Math.round(between)} ms between the presses`);
+      assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = $1", [second])).length, await dialog.count()], [1, 1], "deleted without being asked");
+      // The list has changed under the open question. The answer still deletes the product that the question names, and no other.
+      const sent = [];
+      page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push([request.url().split("/").at(-1), request.postDataJSON().action]); });
+      await dialog.getByText(second, { exact: true }).waitFor();
+      await page.waitForTimeout(900);
+      await yes.click();
+      await page.getByText(/^Deleted: /).waitFor();
+      assert.deepEqual(sent, [[second, "delete"]]);
+      assert.equal((await as(null, "SELECT id FROM souqak.products WHERE id = $1", [first])).length, 1);
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await context.close();
+    }
+    assert.ok(quick, "this PC was never quick enough for a double click, so nothing is proven");
   });
   for (const [width, seed] of [[1440, 1], [1440, 2], [390, 3], [390, 4]]) await step(`a double and random quick presses ${width} ${seed}: nothing is deleted without an answer`, async () => {
     const random = dice(seed), touch = width === 390, seen = [];
@@ -660,7 +688,8 @@ export default async function check({ origin, people, as }) {
       for (const [i, id] of ids.entries()) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج سريع',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id, i > 3]);
       await page.goto(origin + list + (round % 2 ? "" : "&status=draft") + "&search=" + own, { waitUntil: "networkidle" });
       // Where the answer comes to lie.
-      await page.getByRole("checkbox", { name: new RegExp(own) }).first().check();
+      // A hidden one: Delete only says "Hide a product first" for a published one, and opens no question.
+      await page.getByRole("checkbox", { name: new RegExp(ids[0]) }).check();
       const button = name => main.getByRole("button", { name, exact: true }).first(), any = found => async () => place(found.nth(Math.floor(random() * Math.max(1, await found.count()))));
       await button("Delete").click();
       const yes = dialog.getByRole("button", { name: "Delete", exact: true });
