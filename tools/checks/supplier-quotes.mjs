@@ -15,6 +15,9 @@ export default async function check({ origin, as }) {
   const cases = {};
   /** The bodies of the writes, as they leave the page. */
   const writes = page => { const sent = []; page.on("request", request => request.method() === "POST" && request.url().includes("/api/supplier/quotes/") && sent.push(request.postDataJSON())); return sent; };
+  // A product's card by its title. Not by the card's whole text: there the price follows the name without a space,
+  // so "lamp 1" beside 100.50 could not be told from "lamp 1100".
+  const card = (page, drawer, name) => drawer.locator("li").filter({ has: page.locator("h3", { hasText: name }) });
   const button = (at, name) => at.getByRole("button", { name, exact: true });
   const quiet = at => { at.errors.length = 0; return at; }; // the browser writes every refusal into its console
   async function terms(page) {
@@ -43,7 +46,7 @@ export default async function check({ origin, as }) {
       await shot(page, `S003-${lang}-${width}`, true); await sound(page, width, "main");
       await next.click(); await rest(page);
       await page.locator("#add-product").click(); await drawer.locator("li").first().waitFor(); await rest(page);
-      for (const name of ["Oak chair", "Linen sheet", "Wall lamp 1"]) await drawer.locator("li").filter({ hasText: lang === "en" ? new RegExp(name + "(?!\\d)") : { "Oak chair": "كرسي", "Linen sheet": "ملاءة", "Wall lamp 1": /حائط 1(?!\d)/ }[name] }).getByRole("button").click();
+      for (const name of t([/كرسي/, /ملاءة/, /حائط 1$/], [/Oak chair/, /Linen sheet/, /Wall lamp 1$/])) await card(page, drawer, name).getByRole("button").click();
       await shot(page, `S007-${lang}-${width}`); await sound(page, width, "dialog[open]");
       await button(drawer, t("إضافة المنتجات المحددة", "Add the chosen products")).click(); await rest(page);
       assert.equal(await page.locator("tbody tr").count(), 3);
@@ -182,9 +185,9 @@ export default async function check({ origin, as }) {
     await button(drawer, "عرض المزيد من المنتجات").dblclick(); await cards.nth(23).waitFor();
     assert.equal(await cards.count(), 24);
     await drawer.locator('input[type="search"]').fill("حائط 2"); await page.waitForFunction(() => document.querySelectorAll("dialog li").length === 6);
-    const card = cards.filter({ hasText: /حائط 2(?!\d)/ });
-    await card.locator("select").selectOption({ label: "S" }); await card.getByRole("button").click(); await card.getByText("تمت الإضافة").waitFor();
-    await card.locator("select").selectOption({ label: "M" }); await card.getByRole("button").click();
+    const lamp = card(page, drawer, /حائط 2$/);
+    await lamp.locator("select").selectOption({ label: "S" }); await lamp.getByRole("button").click(); await lamp.getByText("تمت الإضافة").waitFor();
+    await lamp.locator("select").selectOption({ label: "M" }); await lamp.getByRole("button").click();
     await drawer.getByText("المحدد: منتجان").waitFor();
     await drawer.locator("select").first().selectOption("furniture"); await drawer.getByText("مصباح حائط 21").waitFor();
     await button(drawer, "إضافة المنتجات المحددة").click(); await rest(page);
