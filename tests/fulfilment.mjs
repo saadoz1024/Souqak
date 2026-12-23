@@ -287,9 +287,16 @@ test("fulfilment", async t => {
     assert.equal(done.status, "completed");
     assert.equal((await good(receivePurchase(shopA, id, { revision: mine.revision }))).status, "completed");
     assert.equal((await read(mina, id, "supplier")).stage, "completed");
-    assert.deepEqual(await one(`SELECT o.status FROM souqak.orders o WHERE o.id=$1`, [id]),
-    { status: "completed" }, "reports see the receipt");
+    assert.deepEqual(await one(`SELECT o.status, (SELECT count(*)::int FROM money.wholesale_received r
+      WHERE r.order_id = o.id) AS received FROM souqak.orders o WHERE o.id=$1`, [id]),
+    { status: "completed", received: 1 }, "money and reports see the receipt, once after two clicks");
     // The supplier's money: on its way until the release days after the receipt.
+    const mature = async () => (await one(
+      "SELECT mature FROM money.store_lines WHERE order_id=$1 AND merchant_id='store-m' AND kind='sale'", [id])).mature;
+    assert.equal(await mature(), false);
+    await admin("UPDATE money.settings SET release_days = 0");
+    assert.equal(await mature(), true, "it has its release day");
+    await admin("UPDATE money.settings SET release_days = 7");
 
     // A size or colour that the accepted quote holds: sold when it has left, free again when declined.
     await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id = 'mina'",
@@ -337,6 +344,10 @@ test("fulfilment", async t => {
     assert.deepEqual([await counted(refusing), await counted(sending)], ["cancelled", "pending"],
       "reports do not count a declined order");
     assert.equal(await code(act(mina, refusing, "decline", { reason: "Again" }, "supplier")), "state");
+    assert.deepEqual(await admin(`SELECT kind, count(*)::int AS n, sum(gross_minor)::int AS total FROM money.events
+      WHERE order_id=$1 AND kind IN ('sale','refund') GROUP BY kind ORDER BY kind`, [refusing]),
+    [{ kind: "refund", n: 1, total: 1450 }, { kind: "sale", n: 1, total: 1450 }], "the sale goes back once");
+    assert.deepEqual(await admin("SELECT * FROM money.differences()"), []);
     assert.equal((await read(mina, refusing, "supplier")).lines[0].optionEn, "Wide");
   });
 

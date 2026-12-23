@@ -158,6 +158,7 @@ test("orders", async t => {
     const answer = await pay(a, id, "succeeded");
     assert.deepEqual([answer.outcome, answer.order.status, answer.order.payment.status], ["conflict", "expired", "expired"]);
     assert.deepEqual(await late(id), [{ order_status: "expired", state: "to_return", revision: 1, whole: true }]);
+    assert.deepEqual(await admin("SELECT key FROM money.events WHERE order_id=$1", [id]), [], "no sale in the ledger");
     assert.deepEqual(await stock(), free);
     assert.equal((await one(`SELECT actor FROM souqak.shopper_order_history WHERE order_id=$1 AND action='expired'`, [id])).actor, "system");
 

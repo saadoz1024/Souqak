@@ -77,6 +77,11 @@ export const privateActions: ReadonlySet<string> = new Set([
   "business.dispute.write",
   "business.message.read",
   "business.message.send",
+  "vendor.money.read",
+  "vendor.money.withdraw",
+  "supplier.money.read",
+  "supplier.money.withdraw",
+  "business.plan.manage",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
@@ -123,6 +128,8 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.dispute.assign",
   "staff.content.write",
   "staff.review.hide",
+  "staff.money.read",
+  "staff.money.manage",
 ]);
 
 function validId(id: unknown): boolean {
