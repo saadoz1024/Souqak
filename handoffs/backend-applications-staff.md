@@ -22,7 +22,7 @@ Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 ## Next step
 The Vice Head's order of 23 December, one push after each, then a report to them (under 200 words):
 1. **Done:** files of applications and of case messages.
-2. A new team member gets no dashboard, stock or appearance rows (`dashboard.entitlements`, `inventory.entitlements`, `appearance_private.*`). Find which pages then refuse a person who holds the right. If it is only a missing row, let `service_private.copy_team` write it, with nothing beyond the granted right. If the old tables would need more access than that, stop and tell the Vice Head.
+2. **Done (stock only).** `copy_team` writes the two `inventory.entitlements` rows for a member who holds `vendor.stock.write` and removes them when the right goes. Not written, because it needs more than the granted right (tell the Vice Head): dashboard (the home page asks for every tab of the area, and notifications, quotes, stores and opportunities have no right name) and appearance (no right name at all). Supplier stock has no team right name. The applications migration was edited, so its pin in `db/pilot/migrations.json` must be renewed.
 3. S009 supplier rights: prove them (approval already gives `supplier.catalog.*`) and report the row as closed. Then the day a store opened (screens V010, V053, S004, S005, I005).
 4. Directory profile at approval: only with 19b, which is stopped. Write here what is needed.
 

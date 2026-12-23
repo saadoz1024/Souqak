@@ -606,9 +606,27 @@ test("store applications and their review", async t => {
     assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.read"] });
     assert.equal((await app.member(newcomer, "test-shop")).memberships.length, 1);
 
+    // Stock rows follow the right to change stock, at the version the team record holds now.
+    const rows = () => app.count("inventory.entitlements", `user_id='${newcomer}'`);
+    assert.equal(await rows(), 0, "no stock right, no stock row");
+    assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
+      { ...grant, permissions: ["vendor.catalog.read", "vendor.stock.write"] }), true);
+    assert.equal(await rows(), 2);
+    const { version } = await app.one("SELECT membership_version AS version FROM inventory.entitlements WHERE user_id=$1 LIMIT 1",
+      [newcomer]);
+    const worker = await app.member(newcomer, "test-shop");
+    const { id: cup } = await app.one("SELECT id FROM souqak.products WHERE merchant_id='test-shop' LIMIT 1");
+    await db.query("UPDATE souqak.products SET published=true WHERE id=$1", [cup]);
+    const { rows: [seen] } = await worker.query("SELECT on_hand FROM inventory.read_stock($1,'test-shop',$2,$3)",
+      [newcomer, version, cup]);
+    assert.equal(seen.on_hand, "5");
+    for (const table of ["dashboard.entitlements", "appearance_private.entitlements", "appearance_private.publish_entitlements"])
+      assert.equal(await app.count(table, `user_id='${newcomer}'`), 0, table);
+
     assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
       { ...grant, permissions: ["vendor.order.read"] }), true);
     assert.deepEqual(await held(), { active: true, permissions: ["vendor.order.read"] });
+    assert.equal(await rows(), 0, "the right is gone, and so are the rows");
     assert.equal(await team.remove((await team.read()).revision, "sara", newcomer), true);
     assert.deepEqual(await held(), { active: false, permissions: [] });
     assert.deepEqual(await owners(), before, "nobody else changes");

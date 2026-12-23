@@ -576,6 +576,15 @@ BEGIN
             WHERE i.user_id = person AND s.id = NEW.merchant_id
             ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
         END IF;
+        -- The stock screen keeps its own rows, tied to the membership version. The right to
+        -- change stock gives them. No team right names the dashboard or appearance rows.
+        DELETE FROM inventory.entitlements e WHERE e.user_id = person AND e.merchant_id = NEW.merchant_id;
+        IF grant_now->'permissions' ? 'vendor.stock.write' THEN
+            INSERT INTO inventory.entitlements (user_id, merchant_id, membership_version, capability)
+            SELECT m.user_id, m.merchant_id, grant_now->>'membershipVersion', c.capability
+            FROM souqak.memberships m, (VALUES ('inventory.read'), ('inventory.adjust')) AS c(capability)
+            WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id AND m.active;
+        END IF;
     END LOOP;
     RETURN NULL;
 END
