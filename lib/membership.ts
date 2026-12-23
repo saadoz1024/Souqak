@@ -38,6 +38,10 @@ export const privateActions: ReadonlySet<string> = new Set([
   "supplier.favorite.own",
   "investor.watchlist.own",
   "vendor.order.read",
+  "vendor.coupon.read",
+  "vendor.coupon.write",
+  "vendor.coupon.publish",
+  "vendor.review.answer",
   "supplier.order.read",
   "supplier.document.read",
   "supplier.quote.read",
@@ -102,6 +106,9 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.message.read",
   "shopper.message.send",
   "shopper.totals.read",
+  "shopper.coupon.use",
+  "shopper.review.write",
+  "shopper.review.vote",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
@@ -118,6 +125,7 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.dispute.decide",
   "staff.dispute.assign",
   "staff.content.write",
+  "staff.review.hide",
 ]);
 
 function validId(id: unknown): boolean {
