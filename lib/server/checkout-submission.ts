@@ -44,10 +44,12 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const optionPattern = /^v-[a-z0-9-]{1,80}$/;
 const methods: ReadonlySet<unknown> = new Set(["card", "apple_pay", "google_pay", "paypal"]);
 
+export type TickedLine = { slug: string; optionId: string | null };
+
 /** One line is a product and, when it is sold in options, the chosen one. Null when one is unreadable. */
-function readLines(input: unknown): { slug: string; optionId: string | null }[] | null {
+export function readLines(input: unknown): TickedLine[] | null {
   if (!Array.isArray(input) || input.length < 1 || input.length > 200) return null;
-  const lines = new Map<string, { slug: string; optionId: string | null }>();
+  const lines = new Map<string, TickedLine>();
   for (const given of input) {
     const { slug, optionId = null, ...rest } = record(given) ?? {};
     if (typeof slug !== "string" || slug.length > 200 || !slugPattern.test(slug) || Object.keys(rest).length

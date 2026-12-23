@@ -38,7 +38,9 @@ test("public search", async t => {
       const usable = new URLSearchParams(params);
       const found = await searchCatalog(guest, params);
       if (found.badPrice) for (const name of ["min", "max"]) usable.delete(name);
-      const expected = filterProducts(products, usable);
+      // Nobody entered a stock number here, so everything is sold out.
+      const expected = filterProducts(products, usable)
+        .map(p => ({ ...p, storeAr: "shop", storeEn: "shop", soldOut: true }));
       assert.deepEqual(found.items, expected.slice(0, 18), query);
       assert.equal(found.total, expected.length, query);
     }
@@ -121,7 +123,7 @@ test("public search", async t => {
   await t.test("the basket's products: those for sale, never an empty list on failure", async () => {
     const asked = ["p-01", "draft", "p-00", "gone"];
     assert.deepEqual((await publicProducts(guest, asked)).map(p => p.slug), ["p-00", "p-01"]);
-    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], products[0]);
+    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], { ...products[0], storeAr: "shop", storeEn: "shop", soldOut: true });
     const origin = "http://127.0.0.1:3000";
     const ask = (query, run = guest) => createPublicProducts(run, origin)(new Request(origin + "/api/catalog/products" + query,
       { headers: { host: "127.0.0.1:3000" } }));
@@ -132,5 +134,48 @@ test("public search", async t => {
     const down = await ask("?slug=p-00", async () => { throw Error("down"); });
     assert.equal(down.status >= 500, true);
     await assert.rejects(searchCatalog(async () => { throw Error("down"); }, new URLSearchParams()));
+  });
+
+  await t.test("the store's name in both languages, and sold out as yes or no", async () => {
+    const soldOut = async slug => {
+      const [one] = await publicProducts(guest, [slug]);
+      const page = (await guest("SELECT souqak.public_product($1) AS answer", [slug])).rows[0].answer;
+      assert.equal(one.soldOut, page.soldOut, "the list and the product page agree");
+      const listed = (await search("max=60")).items.find(item => item.slug === slug);
+      if (listed) assert.equal(listed.soldOut, one.soldOut, "and the search");
+      return one.soldOut;
+    };
+    const plain = await shop.product("published", "owner", 5000);
+    assert.equal(await soldOut(plain), true, "a stock number that nobody entered");
+    await db.query("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ($1,'shop-a',2,1)", [plain]);
+    assert.equal(await soldOut(plain), false);
+    await db.query("UPDATE inventory.stock SET held = 2 WHERE product_id = $1", [plain]);
+    assert.equal(await soldOut(plain), true, "all pieces are held for orders");
+
+    const size = await shop.term("attribute", ["الطول", "Length"], { values: [value("ق", "Short"), value("ط", "Long")] });
+    const chosen = await shop.product("published", "owner", 5000);
+    const answer = await shop.options("owner", chosen, "0", { options: [size.id], combinations: size.values.map((v, i) =>
+      ({ valueIds: [v.id], priceMinor: 5000, originalPriceMinor: 5000, sku: null, pictureId: null, onHand: i })) });
+    assert.equal(answer.outcome, "ok", JSON.stringify(answer));
+    assert.equal(await soldOut(chosen), false, "one of two sizes is left");
+    await db.query("UPDATE souqak.product_combinations SET held = on_hand WHERE product_id = $1", [chosen]);
+    assert.equal(await soldOut(chosen), true);
+    // The setting changes only while no goods are on hold.
+    await db.query("UPDATE souqak.product_combinations SET held = 0 WHERE product_id = $1", [chosen]);
+    await db.query("UPDATE inventory.stock SET held = 0 WHERE product_id = $1", [plain]);
+    await db.query("UPDATE souqak.option_settings SET stock_per_option = false");
+    assert.equal(await soldOut(chosen), true, "one number for the product, and nobody entered it");
+    await db.query("UPDATE souqak.option_settings SET stock_per_option = true");
+
+    // A page that was published gives both names. The word of the filter stays.
+    await db.exec(`CREATE OR REPLACE FUNCTION souqak.order_store_name(store text) RETURNS TABLE (name_ar text, name_en text)
+      LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS 'SELECT ''أرز'', ''Cedar'''`);
+    const [one] = await publicProducts(guest, [plain]);
+    assert.deepEqual([one.store, one.storeAr, one.storeEn], ["Shop", "أرز", "Cedar"]);
+    const listed = (await search("store=Shop")).items.find(item => item.slug === plain);
+    assert.deepEqual([listed.store, listed.storeAr, listed.storeEn], ["Shop", "أرز", "Cedar"]);
+    assert.ok(!JSON.stringify(one).match(/onHand|on_hand|held/));
+    const labels = async slugs => (await guest("SELECT * FROM souqak.public_labels($1::text[])", [slugs])).rows;
+    assert.deepEqual(await labels(["draft", "p-trade", "gone"]), [], "nothing about a product that is not for sale");
   });
 });

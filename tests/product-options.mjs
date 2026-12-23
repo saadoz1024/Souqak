@@ -12,7 +12,7 @@ import { errors, form, people, shops, value } from "./fixtures/product-options.m
 const open = ["save_product_details(text,bigint,jsonb)", "change_term(text,bigint,text,jsonb)", "read_term(text)", "list_terms(jsonb)",
   "save_product_options(text,bigint,jsonb)", "set_option_stock(text,jsonb)", "read_product_options(text)"];
 // What a visitor without an account may call, too.
-const shown = ["public_categories(text)", "public_filter_facts()", "public_product(text)", "search_catalog(jsonb)"];
+const shown = ["public_categories(text)", "public_filter_facts()", "public_labels(text[])", "public_product(text)", "search_catalog(jsonb)"];
 
 test("product options, combinations and stock", async t => {
   const shop = await shops(t);

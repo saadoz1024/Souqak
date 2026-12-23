@@ -138,11 +138,11 @@
   ],
   [
     "2026-12-24-14-people-lists.sql",
-    "231e1bd9c6ee6fb882cdd7a20eca47b099bd431a7497a915317d7589bcb46ad7"
+    "4786cc6f12b43d9bc9e0a54b30b56d2f8d9f1c272ca9f50a9bfd659dbcede058"
   ],
   [
     "2026-12-24-15-coupons-reviews.sql",
-    "16a3b2150e20e519fc996e3a7ca0d387803ac081842d4452d947db537b90b59d"
+    "3cdcff1641a98f6b5faeb3fadae94e8e79a595c183f2297884d994a071a6ef1d"
   ],
   [
     "2026-12-24-16-orders.sql",
@@ -150,7 +150,7 @@
   ],
   [
     "2026-12-24-17-product-options.sql",
-    "d4a409e832ce66c182bde597a98814a04611a3e5140ae45ac5860f504e1cc72a"
+    "51855b2c4ec81aba9de2765983ecc4bdffe8f1ad77afc4322c81086bfcd141a3"
   ],
   [
     "2026-12-24-18-options-in-orders.sql",
@@ -170,7 +170,7 @@
   ],
   [
     "2026-12-24-22-store-settings.sql",
-    "a04aaf52638f1d9c89ffa1da3e8a851b6b984db3f70868a431cf26373c796061"
+    "8f4e762bfe96bf366606603cf51fc3739a473b069c173fa9e1546ab0d9116835"
   ],
   [
     "2026-12-24-23-notices.sql",
