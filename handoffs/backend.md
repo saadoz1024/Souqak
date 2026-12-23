@@ -22,8 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Joined, not pushed yet: `926972b5`** = `7a43854b` + main `75a2a4f4` (177) + piece 13 part 2 (`9ea22ce3`) + piece 14 steps 2 to 4 (`9955b867`) + my repair of `read_case` in `notifications.ts`. Checks: `join-logs/main-13-14`. Passed: push, tell 3, 9, 10, 13, 14, Frontend (new routes: notifications, cases, staff listings), then real PostgreSQL again: join the base into `backend/two-at-once`, reopen 176.
-- **Pushed: `7a43854b`**, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
+- **Pushed: `926972b5`**, all nine check parts passed on that exact version (959 passed, 1 skipped). New: main with 177, reading and settings of notifications (`9ea22ce3`), routes of support, disputes and staff product approval, team members into memberships (`9955b867`), my repair of `read_case` in `notifications.ts`. Told: 3, 13, 14, Frontend. 9 and 10 merge it by themselves.
+- Before it `7a43854b`, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
 - Before it `738e205a`, all eight check parts passed on that exact version (843 passed, 1 skipped), scan clean. New: the profile, phone codes and corrected address book of piece 9 (`cd596fe1`). Piece 9 is told.
 - Before it `63a598e9`, all eight check parts passed on that exact version (815 passed, 1 skipped), scan clean. New: JIT off in `lib/server/db.ts`, and the findings of piece 14 (`c4f5a623`).
 - Before it `98b141a2`, all eight check parts passed on that exact version (807 passed, 1 skipped). New: piece 1 complete (stock and documents on the shared connection).
@@ -57,7 +57,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Pull requests
 
 [174](https://github.com/saadoz1024/Souqak/pull/174) is merged. All four checks were green on `214f0e11`.
-[176](https://github.com/saadoz1024/Souqak/pull/176) is closed, not merged: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`. Reopen it, or open a new draft from `backend/two-at-once`, for the next run on the real PostgreSQL.
+[176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged, open again for `d65b1bc1` (= `926972b5`), watched. Green: write it down, unwatch, close. Before: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`.
 [177](https://github.com/saadoz1024/Souqak/pull/177) is merged at `124536e4` on the Head's order (main `75a2a4f4`). The scan's one hit there, `synthetic-config-check`, is a made-up text that was on main before.
 **Standing permission from the Head, 23 December:** pull requests that change ONLY tests, checks and docs, all jobs green on the exact commit, clean scan, no weakened check: I may merge them myself and name them in the next report. Anything with a migration, route, page or server settings goes to the Head first. Required checks on main stay as they are; `all-checks` is on Saad's list.
 **The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before.
@@ -92,7 +92,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 |---|---|---|---|---|
 | 1 Connection | `mcp:launch:dc8603185fd9ba1c00768edf1b06c5fec18aeeb6b05b71edd90b2541b681430b` | `2b3f29d0`, joined | `49063f00`, joined: basket, group 1 complete. Sonnet 5.6 Medium | All groups complete and joined (`98b141a2`). Nothing |
 | 2 Sign-in | `mcp:launch:8c25533d83ca5c786eae1d3a475c5bba8f1a293110a8dc1e836e0494ee895b0e` | `5f02f4fd`, joined | waits for Saad's answer | All findings settled. Then the question below, mailbox, register, recovery, change of email |
-| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `8fdf0a19`, pull request 174 | `native-suites-on-github` `124536e4`, pull request 177 | Corrects what fails on GitHub |
+| 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `124536e4`, merged as 177 | `backend/pilot-upgrade`, just started | Upgrade of an old pilot database |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | `03da7680`, joined. Complete | Its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
@@ -101,8 +101,8 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `cd596fe1`, joined | none | Profile routes, email with piece 2, saved lists |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | none | `81bc2956`, joined in `7a43854b` | Price and SKU out of `shopper_part`, checks on `picture_id`, speed of `product_stock`, then server files, basket, simple products |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
-| 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `7f69efa6`, joined under the name `2026-12-23-shared-notifications.sql` | none | List, read state, opening, settings, routes. Merge the base first, because of the new name |
-| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `e5420a65`, joined | `c4f5a623`, findings, joined in `63a598e9` | At work: routes, team members into memberships, support and disputes. Piece 5 must replace `service_private.order_customer(order_id, store)` |
+| 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `9ea22ce3`, joined | none | The calls of `notify`, speed |
+| 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `9955b867`, joined | none | Application files, rows of new team members, S009, opening day |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
 | 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
 | 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `3ebd5bf9`: all written, most tests never ran on the final code. It changes `createAccounts` of piece 2 | Merge the base, run its suites and `tests/sign-in.mjs`, tell piece 2. It tells the person through a trigger on `auth_private.history` |
@@ -167,7 +167,7 @@ A store does not see a customer's picture, phone or email · a session lasts 8 h
 ## Next steps, in order
 
 1. Done 02:50: 9, 14 and Frontend are told about `63a598e9`. For the next report to the Head: the faster checkout is pushed and proven on PostgreSQL 17.12, 25 rounds take 0.7 seconds, before 28.
-2. **Give the next jobs after the push of `926972b5`:** piece 3 tries the upgrade of an old pilot database (roles). Piece 13: the calls of `souqak.notify` for orders, applications, product approval and support, as triggers in its own `2026-12-25-notices.sql`; a database test of the support subject; speed with 20,000 notices. Piece 14 has its list (application files, rows of new team members, S009, opening day).
+2. Given out about 03:40: piece 3 tries the upgrade of an old pilot database on `backend/pilot-upgrade`, reports the failure before it corrects; piece 13 writes `2026-12-25-notices.sql` (the calls of `notify` as triggers), a test of the support subject, speed; piece 14 application files, rows of new team members, S009, opening day.
 3. Piece 9 goes on with profile routes, `rememberEmail` with piece 2, saved lists, its gap rows.
 4. **Join what 14 and 10 report.** 10 also takes category, brand, size, weight and SKU of products without options. 3 is ready, see pull request 177.
 5. **Waits for Saad, sent to the Head:** may staff with the review right see the pictures of a waiting product (if yes, piece 7 builds it); when is the approval switched on; codes and passwords of piece 2.
