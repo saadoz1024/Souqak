@@ -1,58 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeftRight, CalendarDays, ChevronDown, Store, X } from "lucide-react";
 import type { DemoPeriod } from "../../lib/demo-contract";
-import type { ComparedStore, StoreComparison } from "../../lib/demo-discovery-contract";
+import type { StoreComparison } from "../../lib/demo-discovery-contract";
+import InvestorReport from "./investor-report";
+import { comparisonCell, comparisonDate, metrics, readComparison } from "./investor-report-data";
+import type { ComparisonLoader, ComparisonPair } from "./investor-report-data";
 import styles from "./investor-explore.module.css";
 
 type Props = {
   lang: "ar" | "en";
   period: DemoPeriod;
-  load: () => Promise<StoreComparison | null>;
-  selection?: [string,string];
-  onSelection: (ids: [string,string]) => void;
+  load: ComparisonLoader;
+  selection?: ComparisonPair;
+  onSelection: (ids: ComparisonPair) => void;
 };
 
-type Result = StoreComparison | "denied" | "failed";
+type Result = StoreComparison | "denied" | "failed" | "missing";
+type ReportRead = Exclude<Result, "failed">;
 type Column = 0 | 1;
+type Request = { period: DemoPeriod; load: ComparisonLoader; requiredPair?: ComparisonPair };
 
-const metrics = [
-  { key: "orderCount", ar: "عدد الطلبات", en: "Order count" },
-  { key: "totalHalalas", ar: "إجمالي قيمة الطلبات", en: "Total order value" },
-  { key: "averageOrderHalalas", ar: "متوسط قيمة الطلب", en: "Average order value" },
-  { key: "activeDays", ar: "الأيام النشطة", en: "Active days" },
-] as const;
+type TableProps = Omit<Props, "period"> & {
+  data: StoreComparison;
+  onReportOpen: (pair: ComparisonPair) => void;
+  onReportRead: (result: ReportRead) => void;
+};
 
-async function readComparison(load: Props["load"], period: DemoPeriod): Promise<Result> {
-  try {
-    const data = await load();
-    if (data === null) return "denied";
-    if (data.period !== period || !data.illustrative || data.source !== "synthetic-order-samples") {
-      return "failed";
-    }
-    return data;
-  } catch {
-    return "failed";
-  }
-}
-
-function cell(store: ComparedStore, key: typeof metrics[number]["key"], lang: Props["lang"]) {
-  const ar = lang === "ar";
-  if (!store.available) return ar ? "غير متاح" : "Unavailable";
-  if (key === "averageOrderHalalas" && store.orderCount === 0) {
-    return ar ? "لا ينطبق" : "Not applicable";
-  }
-  const value = store[key];
-  if (value === null || store.orderCount === null) return ar ? "لا توجد بيانات" : "No coverage";
-  const locale = ar ? "ar-SA-u-nu-arab" : "en";
-  if (key === "totalHalalas" || key === "averageOrderHalalas") {
-    return (value / 100).toLocaleString(locale, { style: "currency", currency: "SAR" });
-  }
-  return value.toLocaleString(locale);
-}
-
-function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreComparison } & Pick<Props,"lang"|"selection"|"onSelection">) {
+function ComparisonTable({ data, lang, load, selection, onSelection, onReportOpen, onReportRead }: TableProps) {
   const ar = lang === "ar";
   // Resolve IDs only against this period's authorized rows, even if their order changed.
   const pair = [0,1].map(slot => data.items.findIndex(store=>store.id===selection?.[slot]));
@@ -63,9 +40,6 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
   const triggers = useRef<(HTMLButtonElement | null)[]>([]);
   const options = useRef<HTMLDivElement>(null);
   const chosen = pair.map(index => data.items[index]);
-  const formatDate = new Intl.DateTimeFormat(ar ? "ar-EG" : "en-GB", {
-    day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-  });
 
   useEffect(() => {
     if (editing !== null) options.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
@@ -86,20 +60,25 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
   }
 
   return (
-    <section className={styles.panel} aria-labelledby="comparison-title"
+    <section className={`${styles.panel} ${styles.comparisonPanel}`} aria-labelledby="comparison-title"
       onKeyDown={event => {
         if (event.key === "Escape" && editing !== null) {
           event.preventDefault();
           closeOptions();
         }
       }}>
-      <div className={styles.period}>
-        <CalendarDays size={18} aria-hidden="true" />
-        <span>
-          <bdi>{formatDate.format(new Date(data.from))}</bdi>
-          {" – "}
-          <bdi>{formatDate.format(new Date(data.asOf))}</bdi>
-        </span>
+      <div className={styles.reportToolbar}>
+        <div className={styles.period}>
+          <CalendarDays size={18} aria-hidden="true" />
+          <span>
+            <bdi>{comparisonDate(data.from, lang)}</bdi>
+            {" – "}
+            <bdi>{comparisonDate(data.asOf, lang)}</bdi>
+          </span>
+        </div>
+        <InvestorReport key={JSON.stringify(chosen.map(store => store.id))} lang={lang}
+          firstId={chosen[0].id} secondId={chosen[1].id} period={data.period} load={load}
+          onOpen={onReportOpen} onRead={onReportRead} />
       </div>
 
       {selection && chosen.some((store, i) => store.id !== selection[i]) && (
@@ -158,7 +137,7 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
               <th scope="row">{metric[lang]}</th>
               {chosen.map(store => (
                 <td key={store.id}>
-                  <bdi>{cell(store, metric.key, lang)}</bdi>
+                  <bdi>{comparisonCell(store, metric.key, lang)}</bdi>
                 </td>
               ))}
             </tr>
@@ -179,42 +158,75 @@ function ComparisonTable({ data, lang, selection, onSelection }: { data: StoreCo
 
 export default function InvestorExplore({ lang, period, load, selection, onSelection }: Props) {
   const ar = lang === "ar";
-  const [attempt, setAttempt] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [reportPair, setReportPair] = useState<ComparisonPair>();
+  const [request, setRequest] = useState<Request>({ period, load });
   const [response, setResponse] = useState<{
-    period: DemoPeriod; load: Props["load"]; attempt: number; result: Result;
+    request: Request; result: Result; reportInvalid?: boolean;
   }>();
 
-  // Never show a previous period or reader's data while a new request is pending.
-  const result = response?.period === period && response.load === load && response.attempt === attempt
-    ? response.result : "loading";
+  // A→B→A must start a new read even if B never returned.
+  const matchingScope = request.period === period && request.load === load;
+  if (!matchingScope) setRequest({ period, load, requiredPair: reportPair });
+  const current = matchingScope && response?.request === request ? response : undefined;
+  const result = current?.result ?? "loading";
 
-  useEffect(() => {
-    let current = true;
+  useLayoutEffect(() => {
+    let active = true;
     queueMicrotask(async () => {
-      if (!current) return;
-      const value = await readComparison(load, period);
-      if (current) setResponse({ period, load, attempt, result: value });
+      if (!active) return;
+      const value = await readComparison(request.load, request.period, request.requiredPair);
+      if (active) setResponse({ request, result: value });
     });
-    return () => { current = false; };
-  }, [load, period, attempt]);
+    return () => { active = false; };
+  }, [request]);
+
+  useLayoutEffect(() => {
+    // The workspace checks the session before it reveals the dashboard on return.
+    const revalidate = () => flushSync(() => setRequest({ period, load, requiredPair: reportPair }));
+    window.addEventListener("souqak-session-returned", revalidate);
+    return () => window.removeEventListener("souqak-session-returned", revalidate);
+  }, [period, load, reportPair]);
+
+  function openReport(pair: ComparisonPair) {
+    setReportPair(pair);
+    onSelection(pair);
+  }
+
+  function selectPair(pair: ComparisonPair) {
+    setReportPair(undefined);
+    onSelection(pair);
+  }
+
+  const acceptReportRead = useCallback((result: ReportRead) => {
+    // Update the summary while the modal still conceals it.
+    setResponse({ request, result, reportInvalid: typeof result === "string" });
+  }, [request]);
+
+  useLayoutEffect(() => {
+    if (current?.reportInvalid) heading.current?.focus({ preventScroll: true });
+  }, [current]);
 
   return (
     <div className={styles.comparison} data-testid="investor-comparison">
       <div className={styles.heading}>
         <span className={styles.icon}><ArrowLeftRight size={22} aria-hidden="true" /></span>
-        <h1 id="comparison-title" tabIndex={-1}>{ar ? "مقارنة المتاجر" : "Compare stores"}</h1>
+        <h1 id="comparison-title" ref={heading} tabIndex={-1}>{ar ? "مقارنة المتاجر" : "Compare stores"}</h1>
       </div>
       {typeof result === "object" ? (
-        <ComparisonTable data={result} lang={lang} selection={selection} onSelection={onSelection} />
+        <ComparisonTable data={result} lang={lang} load={load} selection={reportPair ?? selection}
+          onSelection={selectPair} onReportOpen={openReport} onReportRead={acceptReportRead} />
       ) : (
         <div className={styles.notice} role="status">
           {result === "denied" ? (ar ? "لا يمكنك عرض هذه المقارنة." : "You can’t view this comparison.") :
             result === "loading" ? (ar ? "جارٍ تحميل المقارنة…" : "Loading comparison…") : (
               <>
-                <span>{ar ? "تعذّر تحميل المقارنة." : "Couldn’t load the comparison."}</span>
+                <span>{result === "missing"
+                  ? (ar ? "لم يعد أحد المتجرين المحددين متاحًا للتقرير." : "A selected store is no longer available for the report.")
+                  : (ar ? "تعذّر تحميل المقارنة." : "Couldn’t load the comparison.")}</span>
                 <button type="button" onClick={() => {
-                  document.getElementById("comparison-title")?.focus();
-                  setAttempt(value => value + 1);
+                  heading.current?.focus();
+                  setRequest({ period, load, requiredPair: reportPair });
                 }}>
                   {ar ? "إعادة المحاولة" : "Retry"}
                 </button>
