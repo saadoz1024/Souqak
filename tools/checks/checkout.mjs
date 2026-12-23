@@ -121,7 +121,7 @@ export default async function check({ origin, people, as }) {
     await shot(page, `W040-${file}-built`, false);
     await healthy(page, width, errors);
     await h.save.click();
-    assert.ok(await h.form.locator('[aria-invalid="true"]').count() >= 6, "what is missing is marked");
+    await until("what is missing is marked", async () => await h.form.locator('[aria-invalid="true"]').count() >= 6, true);
     await until("the first of them has the keyboard's place", () => page.evaluate(() => document.activeElement.name), "firstName");
     await shot(page, `address-missing-${file}`, false);
     await page.keyboard.press("Escape");
