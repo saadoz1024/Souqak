@@ -225,7 +225,6 @@ for (const [name, lang, dir, words] of [["index", "ar", "rtl", "افتح سوق�
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta http-equiv="refresh" content="0; url=${home}">
 <title>${words}</title>
-<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg">
 </head>
 <body><a href="${home}">${words}</a></body>
 </html>
