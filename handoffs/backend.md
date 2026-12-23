@@ -76,14 +76,23 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 **Small job from the Head, running:** `backend/store-contact` 23f2f4ef from 19bd908a (worktree `backend-site-pages`), on GitHub as `save/store-contact`.
 - Done: `storeRevision: null` means not given; a deleted logo or cover stops both publications and is null for shoppers; WhatsApp number in the store page and as a contact link (Head decided). Nine rules broken on purpose, all caught.
 
-**Left, in order**
-1. Full check in `logs-store-contact`, native suites in `logs-store-contact-native` of the tools folder. Both must be green on 23f2f4ef.
-2. Code Review was asked to read 19bd908a..23f2f4ef. Wait, no polling. ISSUES: repair, it reads only the difference.
-3. PASS: normal merge into `backend/base`, full check there with `SLOT_FIRST=0`, push.
-4. Tell the Vendor Dashboard officer that it is in `backend/base`. That officer builds the editor on `app/site-editor` and answers for the shape instead of Frontend. Send changes of the shape there directly.
-5. One report to the Head.
+- Code Review: PASS on 23f2f4ef. Full check there: 1409 passed, 0 failed, 1 skipped. Vendor Dashboard officer: the shape is agreed.
+- Native suites: 8 of 18 green. 10 ran out of time only because the computer was full. They count as not passed until the rerun in `logs-store-contact-native-2` is green (`when-calm.sh` starts it when the load drops).
 
-**Closed:** parts 2 to 23 (Saad has not answered), pull requests, releases, connected database, uploads, public pages. No own pages, collections or domains: they are planned with Saad first.
+**Left, in order**
+0. Rerun green: normal merge of 23f2f4ef into `backend/base`, full check there (`SLOT_FIRST=0`), push. Then tell the Vendor Dashboard officer, and report to the Head, with these two open points: a picture that the scanner refuses must count as deleted once there is a scanner; the officer asks for an optional `keep` on `save`, which leaves the replaced draft among the versions.
+
+**Order of the Head, 23 December ("a big jump in the backend and the database, in parallel").** Saad wants the work. This is not the yes to parts 2 to 23 in main, and not to a server or release. All local, invented data only, no pull request.
+1. Database: an empty PostgreSQL 17 through every migration in order, then the same on a copy that already holds data. Report what only works on an empty database.
+2. Database: backup and restore, really done. Dump, restore into a new database, compare counts, rights and row rules, run one access suite on the copy. Write the steps so that somebody else can repeat them. A condition before any database is connected.
+3. Database: speed with about 100,000 products, 20,000 orders and 2,000 stores from a script. The ten slowest calls that pages use, repaired with an index or a better query, before and after.
+4. Backend: the gaps in `plan/missing-tabs/table.md` next to the tools folder: the supplier's category right, saving the public profile of supplier and factory and the factory settings, customer lists for supplier and factory. Factory products wait for Saad's picture. Every new address gets its permission, on the server and in the database.
+5. Backend: what the Supplier officer's list of missing page connections shows. It comes to this session and to Frontend.
+6. Bring the exact copies of parts 2 to 23 up to today's main, so that part 2 can start the minute Saad says yes.
+
+**How:** heavy suites in independent groups side by side, at most four databases at once, none skipped. Disk C had 12 GB and D 8.5 GB: remove own test databases after each run, stop under 5 GB. At most two helpers, model "sonnet". One short report after the database part, one after the backend part.
+
+**Closed:** pull requests, releases, connected database, uploads, public pages. No own pages, collections or domains: they are planned with Saad first.
 
 **Before this session, sixth session, older:**
 
