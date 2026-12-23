@@ -21,6 +21,21 @@ export const watch = context => context.addInitScript(() => {
   }, true);
 });
 
+/** Keeps the browser's own times of the presses of this page. */
+export const timed = page => page.evaluate(() => { window.downs = []; addEventListener("pointerdown", event => window.downs.push(event.timeStamp), true); });
+/** The last two presses were one double click. On a busy PC the second one can come too late, and then the page is right to take it:
+ * such a try says nothing, and `patient` makes it again. */
+export async function wasDouble(page) {
+  const [a, b] = await page.evaluate(() => window.downs.slice(-2));
+  if (!(b - a < 780)) throw Object.assign(Error(`the PC was too slow for a double click: ${Math.round(b - a)} ms`), { late: true });
+}
+export async function patient(work) {
+  for (let n = 1; ; n++) try { return await work(); } catch (error) {
+    if (!error.late || n === 6) throw error;
+    console.log("     " + error.message + ", once more");
+  }
+}
+
 /** Waits until a button lies still and the pause is over. Playwright's trial click would be a real press for the page. */
 export async function calm(button) {
   await button.waitFor();

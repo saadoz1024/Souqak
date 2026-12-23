@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, calm, dice, place, pressAround, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, patient, place, pressAround, timed, wasDouble, watch } from "./quick-presses.mjs";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS;
@@ -1050,27 +1050,157 @@ export default async function check({ origin, people, as }) {
     await until(async () => sent.at(-1), next.name);
     await context.close();
   })));
-  for (const [lang, width, height] of roomy) await step(`room cross ${lang} ${width}x${height}: a double click on the cross reaches nothing below it`, () => Promise.all([80, 250, 400].map(async gap => {
-    const { context, page, sent, ticks, press } = await room(lang, width, height, `room-x-${lang}${width}x${height}-${gap}-`, "one line");
-    const at = await page.evaluate(() => {
-      // Right above something of the list that can be pressed, if the page can stand so.
-      const x = document.querySelector('main div[role="status"] button:last-child');
-      for (let y = 0; y < document.documentElement.scrollHeight; y += 6) {
-        scrollTo(0, y);
-        const at = window.middle(x);
-        if (document.elementFromPoint(...at)?.closest("button") === x && document.elementsFromPoint(...at).some(e => e.closest("table label"))) return at;
-      }
-    });
-    if (at) {
+  // What closes over the list: right over something of it, in the windows where that can be. A case in which nothing lies there fails.
+  const kinds = { switch: "tbody label:has([role=switch])", tick: "tbody label:not(:has([role=switch]))", "page link": "main nav a[href]" };
+  /** Where the middle of `button` lies over one of `kinds`, for each kind in the middle one of its windows. */
+  async function covered(page, button, wanted) {
+    const places = {};
+    // Between 600 and 720 the page numbers pass under it, and they are small.
+    for (let width = 400; width <= 1440; width += width >= 600 && width < 720 ? 3 : 10) {
+      await page.setViewportSize({ width, height: 844 });
+      const found = await button.evaluate(async (x, kinds) => {
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+        const out = {};
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 8) {
+          scrollTo(0, y);
+          const at = window.middle(x), all = document.elementsFromPoint(...at);
+          if (all[0]?.closest("button") !== x) continue;
+          for (const [kind, what] of Object.entries(kinds)) if (all.some(e => e.closest(what))) out[kind] ??= { y: scrollY, at };
+        }
+        return out;
+      }, kinds);
+      for (const [kind, where] of Object.entries(found)) (places[kind] ??= []).push({ width, ...where });
+    }
+    assert.ok(Object.keys(places).length, "no window in which something lies under it");
+    for (const kind of wanted) assert.ok(places[kind], `no window in which a ${kind} lies under it`);
+    return Object.entries(places).map(([kind, all]) => ({ kind, windows: all.length, ...all[all.length >> 1] }));
+  }
+  async function over(lang, own, live) {
+    await as(null, "INSERT INTO souqak.products SELECT $1 || n, 'test-one', $1 || n, n <= $2::int, $1 || n, $1 || n, 'وصف', 'Text', 'home', 'brand', 1000, 1000, 4, 'store', 1 FROM generate_series(1, 12) n", [own, live]);
+    return visit(lang, own);
+  }
+  async function visit(lang, own) {
+    const { context, page } = await open("vendor", lang, 1440, list + "&search=" + own), sent = [];
+    await page.addInitScript(middles);
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push(request.url().split("/").at(-1)); });
+    const again = async () => { await page.setViewportSize({ width: 1440, height: 844 }); await page.goto(origin + list + "&search=" + own, { waitUntil: "networkidle" }); };
+    await again();
+    return { context, page, sent, again, ticks: () => page.locator("tbody input:not([role]):checked").count(), cross: page.locator('main div[role="status"] button').last() };
+  }
+  for (const lang of ["ar", "en"]) await step(`room cross ${lang}: a double click on the cross of a wide message reaches nothing below it`, async () => {
+    const own = `room-x-${lang}-`, first = await over(lang, own, 6), wrong = [];
+    const show = async ({ page, cross }) => {
+      await page.locator("tbody tr").last().locator("input").first().check();
+      await page.locator("main").getByRole("button", { name: lang === "ar" ? "حذف" : "Delete", exact: true }).click();
+      await cross.waitFor();
+    };
+    await show(first);
+    const places = await covered(first.page, first.cross, ["switch", ...(lang === "ar" ? ["tick"] : ["page link"])]);
+    await Promise.all(places.flatMap(place => [120, 350].map(gap => [place, gap])).map(([{ kind, windows, width, y, at }, gap]) => patient(async () => {
+      const visitor = await visit(lang, own), { context, page, sent, ticks, cross } = visitor;
+      await show(visitor);
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(y => scrollTo(0, y), y);
       await page.waitForTimeout(900);
-      await press(at);
+      const url = page.url(), before = await ticks();
+      await timed(page);
+      sent.length = 0;
+      await page.mouse.click(...at);
       await page.waitForTimeout(gap);
-      await press(at);
+      assert.equal(await cross.count(), 0, "the first press closes the message");
+      await page.mouse.click(...at);
+      await wasDouble(page).catch(async error => { await context.close(); throw error; });
       await page.waitForTimeout(1300);
-      assert.deepEqual([sent, await ticks()], [[], 0], `${gap} ms`);
-    } else if (gap === 80) console.log("     nothing of the list can lie under the cross here");
+      if (sent.length || page.url() !== url || await ticks() !== before) wrong.push(`${kind} at ${width}, ${gap} ms`);
+      if (gap === 120) console.log(`     over a ${kind}: ${windows} windows, pressed at ${width}`);
+      await context.close();
+    })));
+    assert.deepEqual(wrong, []);
+    await first.context.close();
+  });
+  // Alone it is narrow. With the reason before it, it is wide, and only the button leaves.
+  for (const lang of ["ar", "en"]) for (const how of ["alone", "with the reason"]) await step(`room again ${lang} ${how}: a double click on "Load the list again" reaches nothing below it`, async () => {
+    const own = `room-a-${lang}-${how.length}-`, first = await over(lang, own, 0), wrong = [];
+    const button = page => page.locator('main div[role="status"]').getByRole("button", { name: lang === "ar" ? "حدّث القائمة" : "Load the list again" });
+    const show = async ({ page, cross }) => {
+      // An answer that is not ours: the list may be old.
+      await page.route("**/api/vendor/products/**", route => route.fulfill({ json: {} }), { times: 1 });
+      await page.getByRole("switch").first().click();
+      await button(page).waitFor();
+      if (how === "alone") await cross.click();
+      await page.waitForTimeout(900);
+    };
+    await show(first);
+    const places = await covered(first.page, button(first.page), []);
+    await Promise.all(places.flatMap(place => [120, 250, 400, 650].map(gap => [place, gap])).map(([{ kind, windows, width, y, at }, gap]) => patient(async () => {
+      const visitor = await visit(lang, own), { context, page, sent, ticks } = visitor, load = button(page);
+      await show(visitor);
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(y => scrollTo(0, y), y);
+      await page.waitForTimeout(900);
+      const url = page.url(), before = await ticks();
+      await timed(page);
+      sent.length = 0;
+      await page.mouse.click(...at);
+      await page.waitForTimeout(gap);
+      const gone = !await load.count();
+      await page.mouse.click(...at);
+      await wasDouble(page).catch(async error => { await context.close(); throw error; });
+      await page.waitForTimeout(1300);
+      if (sent.length || page.url() !== url || await ticks() !== before) wrong.push(`${kind} at ${width}, ${gap} ms`);
+      console.log(`     over a ${kind}: ${windows} windows, pressed at ${width}, ${gap} ms, the button had ${gone ? "gone" : "not gone"}`);
+      await load.waitFor({ state: "detached" });
+      await context.close();
+    })));
+    assert.deepEqual(wrong, []);
+    await first.context.close();
+  });
+  // The browser draws the open list of a select itself, over the page, and a check browser cannot press in it. So the choice is
+  // made by code, and the second press comes just after it.
+  await step("room choice: the second press on a choice of a filter, the page size or the header's category reaches nothing below it", async () => {
+    const { context, page, sent, again, ticks } = await over("en", "room-c-", 0), wrong = [];
+    await page.route("**/search?**", route => route.fulfill({ status: 204 }));
+    for (const [n, value] of [[0, null], [1, "draft"], [2, null], ["header", null]]) for (const gap of [50, 200]) await patient(async () => {
+      await again();
+      const box = n === "header" ? page.locator("header select") : page.locator("main select").nth(n);
+      const other = value ?? await box.evaluate(e => [...e.options].find(o => o.value !== e.value).value);
+      const flip = page.locator("tbody label:has([role=switch])").first();
+      await flip.scrollIntoViewIfNeeded();
+      const at = await flip.evaluate(e => window.middle(e));
+      await page.waitForTimeout(900);
+      sent.length = 0;
+      const before = await ticks();
+      await timed(page);
+      await box.evaluate((e, value) => { window.downs.push(performance.now()); e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); }, other);
+      await page.waitForTimeout(gap);
+      await page.mouse.click(...at);
+      await page.waitForTimeout(500);
+      await wasDouble(page);
+      if (sent.length || await ticks() !== before) wrong.push(`${n}, ${gap} ms`);
+    });
+    assert.deepEqual(wrong, []);
     await context.close();
-  })));
+  });
+  await step("room account: the second press on Sign out reaches nothing below the menu", async () => {
+    const { context, page } = await over("en", "room-o-", 0), wrong = [];
+    // Not really: the other cases share this session.
+    await page.route("**/api/account/sign-out", async route => { await new Promise(done => setTimeout(done, 60)); await route.fulfill({ json: { result: {} } }); });
+    for (const gap of [150, 300]) {
+      await page.goto(origin + list, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Account menu" }).click();
+      await page.waitForTimeout(900);
+      const leave = page.getByRole("button", { name: "Sign out" }), at = await leave.evaluate(e => window.middle(e));
+      await page.evaluate(() => { window.below = []; document.addEventListener("click", event => { if (!event.target.closest("#account-panel")) window.below.push(event.target.tagName); }); });
+      await page.mouse.click(...at);
+      await page.waitForTimeout(gap);
+      assert.equal(await leave.isVisible(), false, "the menu closed after the first press");
+      await page.mouse.click(...at);
+      await page.waitForTimeout(300);
+      if ((await page.evaluate(() => window.below)).length) wrong.push(gap);
+    }
+    assert.deepEqual(wrong, []);
+    await context.close();
+  });
   await step("switch: a double click hides one product, not the next one too", async () => {
     const ids = ["a", "b", "c"].map(x => "flip-" + x);
     for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج يخفى',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);

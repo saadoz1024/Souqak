@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
 import type { Visitor } from "../../lib/visitor";
+import { changed } from "./question";
 import css from "./account.module.css";
 
 /** The account button of the header. `here` is this page's address, to come back to after signing in. */
@@ -56,6 +57,8 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
     const left = await signOut();
     setBusy(false);
     if (!left) return setFailed(true);
+    // The menu lay over the page.
+    changed();
     setOpen(false);
     router.refresh();
   }

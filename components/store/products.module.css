@@ -124,7 +124,7 @@ tr[aria-busy="true"] .acts { opacity: .6; }
 .size .pick { inline-size: 64px; border-color: var(--line); border-radius: 12px; background: none; }
 .size .pick select { color: var(--grey); }
 
-/* In its own row above the page numbers, and always in sight while the list is longer than the window. */
+/* In its own row below the page numbers, and always in sight while the list is longer than the window. */
 .messageBox { position: sticky; z-index: 3; inset-block-end: 24px; pointer-events: none; }
 .messageBox:not(:empty), .messageBox[style*="min-block-size"] { margin-block-start: 16px; }
 .message { display: flex; align-items: center; gap: 8px; inline-size: fit-content; max-inline-size: min(100%, 640px); margin-inline: auto; padding: 4px 16px; padding-inline-end: 4px; outline: 1px solid transparent; border-radius: 12px; color: #fff; background: #0c0a20; line-height: 22px; pointer-events: auto; }

@@ -3,7 +3,8 @@
 // one, a box arrives, rows move): a press counts only if it began after the change was on the screen, and at least `pause`
 // after the START of the press before it, wherever that one was. The times are the browser's own times of the presses, so a
 // slow page that hands them over late changes nothing.
-// Where things only move, that is a rule for the pointer, and only for what moved: a key stays with its own button.
+// Where things only move, that is a rule for the pointer, and only for what moved: a key stays with its own button. There the
+// press before counts only at the same place: a double click does not travel, and a press somewhere else was aimed.
 // Every question of the shop and the vendor's list opens here.
 
 /** Longer than the slowest double click that is usual (0.5 s). */
@@ -41,6 +42,10 @@ let pointer: Press | null = null, key: Press | null = null, name = "", last = -I
 let painted = -Infinity, turn = 0;
 /** The same for what moved: its buttons lie somewhere else now. `first`: the first thing on the page that did. */
 let settled = -Infinity, move = 0, first: Element | null = null;
+/** A finger does not hit the same point twice. */
+const near = 40;
+/** Whether the newest press of a pointer repeats the one before it at the same place, on another button. */
+let repeats = false, spot = { x: -Infinity, y: 0, on: null as Element | null };
 /** Until when no pointer counts. */
 let held = 0;
 
@@ -51,7 +56,13 @@ const writing = (at: EventTarget | null) => at instanceof HTMLElement && (at.isC
 
 if (typeof document !== "undefined") {
   const press = (began: number): Press => { const before = last; last = began; return { began, before }; };
-  addEventListener("pointerdown", event => { pointer = press(event.timeStamp); }, true);
+  addEventListener("pointerdown", event => {
+    pointer = press(event.timeStamp);
+    const { x, y } = event, on = (event.target as Element).closest("button, a, label");
+    // Twice the same button means the same.
+    repeats = Math.hypot(x - spot.x, y - spot.y) < near && !(on && on === spot.on);
+    spot = { x, y, on };
+  }, true);
   addEventListener("keydown", event => {
     // Only these two press a button.
     if (event.key !== "Enter" && (event.key !== " " || writing(event.target))) return;
@@ -69,7 +80,7 @@ if (typeof document !== "undefined") {
   addEventListener("click", event => {
     const { count, by } = made(event), pointed = count > 0 || !!by, press = pointed ? pointer : key;
     const shifted = pointed && (!first?.isConnected || first.contains(event.target as Node) || !!(first.compareDocumentPosition(event.target as Node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    if (press && (!reaches(painted, press) || shifted && !reaches(settled, press) || pointed && press.began < held)) swallow(event);
+    if (press && (!reaches(painted, press) || shifted && (press.began < settled || repeats && !reaches(settled, press)) || pointed && press.began < held)) swallow(event);
   }, true);
 }
 
@@ -101,10 +112,10 @@ export function changed(then?: (at: number) => void) {
 }
 
 /** Rows moved, or a box pushed the page down: another button may lie under the pointer. `from`: the first thing that moved. What
- * comes before it stayed where it was. Without it the whole page moved. */
+ * comes before it stayed where it was. Without it the whole page moved, and so it does when something else moved a moment ago. */
 export function moved(from: Element | null = null) {
+  first = performance.now() < settled + pause && first !== from ? null : from;
   settled = Infinity;
-  first = from;
   const mine = ++move;
   drawn(now => { if (mine === move) settled = now; });
 }

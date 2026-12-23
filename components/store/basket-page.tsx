@@ -43,12 +43,17 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   const { count, total, saving } = sums(sold.filter(line => !left.has(line.key)));
   // A basket that nobody could read has no sum. Zero would be a lie.
   const sum = (minor: number) => basket.loaded ? <bdi dir="ltr">{price(minor)}</bdi> : <><span aria-hidden="true">–</span><span className="spoken">{t("غير معروف الآن", "Not known just now")}</span></>;
-  // Rows have moved, so another one may lie under the pointer now.
-  const rows = [...sold, ...gone].map(({ key }) => key).join(), drawn = useRef(rows);
+  // Rows have moved, so another one may lie under the pointer now. A notice above them moves them too, and so does a line that
+  // one of them gets. Measured without the scrolling, and without the box of this device, which says it itself.
+  const rows = [...sold, ...gone].map(({ key }) => key).join(), drawn = useRef<{ rows: string; high: number; lines: string }>(null), notice = useRef<HTMLDivElement>(null), stores = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (drawn.current !== rows) moved();
-    drawn.current = rows;
-  }, [rows]);
+    const top = stores.current?.getBoundingClientRect().top ?? 0;
+    const before = drawn.current, high = notice.current!.offsetHeight, lines = [...stores.current?.querySelectorAll("li") ?? []].map(line => Math.round(line.getBoundingClientRect().top - top)).join();
+    drawn.current = { rows, high, lines };
+    if (!before) return;
+    // The title and "Clear all" stand above the notice and stay.
+    if (before.rows !== rows) moved(); else if (before.high !== high) moved(notice.current); else if (before.lines !== lines) moved(stores.current);
+  });
   const nothing = basket.loaded && !basket.lines.length;
   const choose = (lines: Line[], on: boolean) => setLeft(before => {
     const next = new Set(before);
@@ -166,7 +171,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
               {basket.lines.length > 0 && <button type="button" className={css.clear} onClick={() => { clear.current = basket.prepareClear(); setAsking("all"); }}>{t("مسح الكل", "Clear all")}</button>}
             </div>
             <p className="spoken" role="status">{said}</p>
-            <div role="alert">{problem && (
+            <div role="alert" ref={notice}>{problem && (
               <p className={css.problem}><span>{problem}</span>
                 {basket.refused === "signed_out" ? <a href="/sign-in?next=%2Fbasket">{t("تسجيل الدخول", "Sign in")}</a>
                   : away ? <button type="button" onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>
@@ -182,7 +187,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
                   <a className={css.explore} href="/search">{t("استكشف المنتجات", "Explore products")}</a>
                 </div>
               ) : (
-                <div className={css.stores}>
+                <div className={css.stores} ref={stores}>
                   {[...groups].map(([store, lines], i) => {
                     const can = lines.filter(payable), on = can.filter(line => !left.has(line.key)).length;
                     return (
@@ -321,9 +326,16 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
     if (before) changed(); else moved();
     if (before && step && document.activeElement === document.body) top();
   }, [step]);
+  // What it says can get longer or shorter, and the basket below it moves.
+  const section = useRef<HTMLElement>(null), high = useRef(0);
+  useLayoutEffect(() => {
+    const now = section.current?.offsetHeight ?? 0;
+    if (now && high.current && now !== high.current) moved();
+    high.current = now;
+  });
   if (hidden || !slugs.length || !listings && !failed) return null;
   if (!listings?.length) return (
-    <section className={css.device} aria-labelledby="device-title">
+    <section ref={section} className={css.device} aria-labelledby="device-title">
       <h2 id="device-title">{t("منتجات اخترتها على هذا الجهاز", "Products chosen on this device")}</h2>
       <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
         : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
@@ -375,7 +387,7 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
     setBusy(false);
   }
   return (
-    <section className={css.device} aria-labelledby="device-title">
+    <section ref={section} className={css.device} aria-labelledby="device-title">
       <h2 id="device-title">{t("منتجات اخترتها على هذا الجهاز", "Products chosen on this device")}</h2>
       {offered.length > 0 && <>
         <p>{t("اختيرت قبل تسجيل الدخول. هل تضيفها إلى سلة حسابك؟", "They were chosen before signing in. Add them to the basket of your account?")}</p>

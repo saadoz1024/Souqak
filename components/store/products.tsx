@@ -9,7 +9,7 @@ import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
-import { hold, moved, openQuestion, pause } from "./question";
+import { changed, hold, moved, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -134,6 +134,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   /** Next opens the browser's own error page when a list cannot be fetched, so the way there is tried first. */
   const reachable = () => fetch("/design/logo.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) }).then(({ ok }) => ok, () => false);
   async function readAgain(asked = false) {
+    // Its button lies over the list, and may leave before the second press of a double click.
+    if (asked) changed();
     if (!await reachable()) return asked && say(noConnection);
     // The button leaves with the message about the old list.
     if (asked) returning.current = true;
@@ -423,7 +425,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
           </nav>
         )}
         <div className={css.size}><span id="size-label">{t("عرض", "Show")}</span>
-          <span className={css.pick}><select aria-labelledby="size-label" value={chosen.size} onChange={event => go({ size: event.target.value })}>
+          <span className={css.pick}><select aria-labelledby="size-label" value={chosen.size} onChange={event => { hold(); go({ size: event.target.value }); }}>
             {pageSizes.map(n => <option key={n}>{n}</option>)}</select><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></span></div>
       </div>
 
@@ -435,7 +437,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
             {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
             {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page })) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
             {/* As long as the list is old, the way to read it again stays. */}
-            {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
+            {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { changed(); setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
           </div>
         )}
       </div>
@@ -453,12 +455,13 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   );
 }
 
+/** The open list of a select lies over the page and closes with the choice, so no pointer gets through for a moment. */
 function Pick({ label, value, options, change }: {
   label: string; value: string; options: (readonly [string, string])[]; change: (value: string) => void;
 }) {
   return (
     <label className={css.pick}><span>{label}</span>
-      <select value={value} onChange={event => change(event.target.value)}>
+      <select value={value} onChange={event => { hold(); change(event.target.value); }}>
         {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
     </label>

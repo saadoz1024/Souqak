@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import type { Locale } from "../../lib/catalog";
 import type { Visitor } from "../../lib/visitor";
 import { AccountButton } from "./account";
+import { hold } from "./question";
 
 type Label = { slug: string; ar: string; en: string };
 
@@ -51,7 +52,7 @@ export function StoreHeader({ lang, categories, category = "", query = "", baske
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5" /></svg>
             <span aria-hidden="true">{chosen?.[lang] ?? t("جميع الفئات", "All categories")}</span>
             <select name="category" aria-label={t("الفئة", "Category")} defaultValue={chosen?.slug ?? ""}
-              onChange={event => event.currentTarget.form?.requestSubmit()}>
+              onChange={event => { hold(); event.currentTarget.form?.requestSubmit(); }}>
               <option value="">{t("جميع الفئات", "All categories")}</option>
               {categories.map(item => <option key={item.slug} value={item.slug}>{item[lang]}</option>)}
             </select>

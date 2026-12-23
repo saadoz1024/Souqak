@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, calm, dice, place, pressAround, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, patient, place, pressAround, timed, wasDouble, watch } from "./quick-presses.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, api = "/api/shopper/basket";
@@ -690,7 +690,7 @@ export default async function check({ origin, people, as }) {
     await page.getByRole("heading", { name: "No products yet" }).waitFor();
     await context.close();
   });
-  await step("gap box: a double click on + while the box of this device arrives joins nothing", async () => {
+  await step("gap box: a double click on + while the box of this device arrives joins nothing", () => patient(async () => {
     await fill("shopper", { chair: 1 });
     const context = await device(null);
     await choose(context, other);
@@ -706,18 +706,20 @@ export default async function check({ origin, people, as }) {
     // The worst place: "+" lies exactly where "Add them" comes.
     await page.addStyleTag({ content: `main:not(:has(#device-title)) [aria-label="Increase quantity"] { position: fixed; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
     await page.waitForTimeout(500);
+    await timed(page);
     await page.mouse.click(x, y);
     free();
     await join(page).waitFor();
     await page.waitForTimeout(60);
     await page.mouse.click(x, y);
     await page.waitForTimeout(900);
+    await wasDouble(page).catch(async error => { await context.close(); throw error; });
     assert.deepEqual([await stored("shopper"), await box(page).count()], [{ chair: 2 }, 1]);
     // And on purpose it joins.
     await join(page).click();
     await until("it joined", () => stored("shopper"), { chair: 2, "test-one-product-2": 1 });
     await context.close();
-  });
+  }));
   await step("gap rows: a double click while the rows move up changes no other product, and quick presses on + all count", async () => {
     await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
     const context = await device("closedStore"), page = await open(context), slug = async n => (await lines(page).nth(n).locator('a[href^="/?product="]').first().getAttribute("href")).split("=")[1];
@@ -739,6 +741,35 @@ export default async function check({ origin, people, as }) {
     const more = await middle(plus(page));
     for (let n = 0; n < 5; n++) { await page.mouse.click(more.x, more.y); await page.waitForTimeout(90); }
     await until("each one counts", async () => (await stored("closedStore"))[second], 6);
+    await context.close();
+  });
+
+  // A notice above the products comes with a refused press and leaves with the next good one, and the products move under the pointer.
+  for (const width of [1440, 390]) await step(`gap notice ${width}: a double click on + while a notice comes or goes presses that button only`, async () => {
+    await fill("closedStore", { chair: 1, sweater: 1, perfume: 1 });
+    const context = await device("closedStore", "en", width), page = await open(context), wrong = [];
+    await timed(page);
+    await page.evaluate(() => { window.pressed = []; document.addEventListener("click", ({ target }) => window.pressed.push(target.closest("button,a,label")?.getAttribute("aria-label") ?? target.tagName)); });
+    for (const way of ["comes", "goes"]) for (const gap of [200, 400]) await patient(async () => {
+      const notice = () => alert(page).locator("p").count();
+      if (way === "comes" && await notice()) { await plus(page).click(); await until("no notice", notice, 0); }
+      if (way === "goes" && !await notice()) { await page.route("**" + api, route => route.abort(), { times: 1 }); await plus(page).click(); await until("a notice", notice, 1); }
+      await page.waitForTimeout(1000);
+      if (way === "comes") await page.route("**" + api, route => route.abort(), { times: 1 });
+      const at = await middle(plus(page));
+      await page.evaluate(() => { window.pressed.length = 0; });
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(gap);
+      const now = await middle(plus(page)), moved = Math.round(now.y - at.y);
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(700);
+      await wasDouble(page);
+      const pressed = await page.evaluate(() => window.pressed);
+      console.log(`     ${way}, ${gap} ms: moved ${moved}, pressed ${pressed.join(", ")}`);
+      if (moved && pressed.length > 1) wrong.push(`${way} ${gap}`);
+      if (!moved) wrong.push(`${way} ${gap}: nothing moved`);
+    });
+    assert.deepEqual(wrong, []);
     await context.close();
   });
 
