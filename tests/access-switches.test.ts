@@ -91,3 +91,33 @@ test("pictures of reviews are not public, pictures of products are", async t => 
   set(t, "stores", "1");
   assert.equal(await status(review, "nobody"), 200);
 });
+
+test("pictures of another supplier open for a store only with their switch", async t => {
+  const id = "f-00000000-0000-4000-8000-000000000005";
+  const names = ["vendor.quote.request", "vendor.catalog.read"];
+  const files = (purpose: string, owner: string | null, open = false) => {
+    const { query } = database({ public: open, store: owner, storageKey: "k", sha256: "s", permissions: names,
+      file: { id, purpose, name: "a.png", mediaType: "image/png" }, files: [{ id }], history: [],
+      ownerKind: owner ? "store" : "person", readPermissions: names, writePermissions: names });
+    const own = { ...person(query), merchantId: "shop-a",
+      memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions: names }] };
+    const services = { store: { get: async () => ({ bytes: 1, stream: new Blob(["x"]).stream() }) } };
+    const parts = { guest: query, origin, who: { person: async () => person(query), member: async () => own, staff: async () => null } };
+    const { file, box } = createFiles(parts as unknown as App, services as unknown as Parameters<typeof createFiles>[1]);
+    return {
+      one: async (search = "?as=shop-a") => (await file(request("GET", undefined, search), id)).status,
+      all: async (search = "?as=shop-a") => (await box(request("GET", undefined, search), owner, purpose, "record-1")).status };
+  };
+  const theirs = files("product-picture", "maker");
+  const mine = files("product-picture", "shop-a");
+  for (const value of offValues) {
+    set(t, "supplierPictures", value);
+    assert.deepEqual([await theirs.one(), await theirs.all()], [404, 404], String(value));
+    assert.deepEqual([await mine.one(), await mine.all()], [200, 200], "the own products");
+    assert.equal(await files("product-picture", "maker", true).one(), 200, "what everybody sees in the shop");
+  }
+  set(t, "returnPhotos", "1");
+  assert.equal(await theirs.one(), 404, "one never opens the other");
+  set(t, "supplierPictures", "1");
+  assert.deepEqual([await theirs.one(), await theirs.all()], [200, 200]);
+});
