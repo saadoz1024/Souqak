@@ -150,11 +150,12 @@
       from: "S013", on: ".w-main", see: "#w-note",
       run: (element, demo) => {
         if (document.querySelector("#amount[aria-invalid='true']")) return false;
-        note(demo, "w-note", "عرض تجريبي: لم يُحوَّل أي مبلغ ولم يتغير رصيدك.", "Demo only: no money was transferred and your balance has not changed.");
-        /* The line was the reason of a control that now works, so it may be hidden. */
+        note(demo, "w-note", "لم يُحوَّل أي مبلغ ولم يتغير رصيدك، فهذا عرض تجريبي.", "No money was transferred and your balance has not changed: this is a demo.");
+        /* The line was the reason of a control that now works, so it may be hidden. Its words must not begin like a note that flow.js hides. */
         document.getElementById("w-note").hidden = false;
         document.getElementById("w-note").setAttribute("role", "status");
-        document.getElementById("w-note").scrollIntoView({ block: "nearest" });
+        /* The buttons below come into view too, so on a phone the guide button does not cover the line. */
+        document.querySelector(".w-foot").scrollIntoView({ block: "nearest" });
       },
     },
 
