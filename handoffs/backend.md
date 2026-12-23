@@ -80,6 +80,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 2. The mail limit may not be silent: answer 429 `too_many` with the wait, the same for new and taken addresses. One caller gets a smaller share, for example 3 an hour, so that one stranger cannot use up all 10.
 3. Start the delivery after the answer. A mail that was not delivered must not use up one of the 10.
 4. `tests/registration.mjs` failed once in two runs there ("only a few mails", 9 instead of 10, TypeError of fetch): perhaps a kept connection that the test server had closed. Find the cause, do not just repeat.
+5. From Quality, checked in the next commit: with the mails used up, status, body and `Retry-After` must be the same with and without an account, also for the share per caller: add a test that compares them. And name the cause of point 4.
 Right already: passwords, loopback only, log, long code for recovery. The old test page `lib/customer-test/http.ts:177` has a fixed 12.
 
 **Native suites of the staff join:** 20 of 22 green, 110 passed. `checkout-native-postgres` and `team-repository` stopped before their tests, because `initdb` took more than 30 s on the full PC. They run again in `logs-native-staff-join-2`. The drills run in `logs-drills-2`.
