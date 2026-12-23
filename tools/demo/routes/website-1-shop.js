@@ -80,9 +80,9 @@
   /* Names that the approved pages draw on cards although the design has no picture of that product. They open a page of their own, and no list holds them. */
   const NAMED = {
     s23: ["هاتف ذكي سامسونج جالكسي S23، ذاكرة 256 جيجابايت", "Samsung Galaxy S23 smartphone, 256GB", 2799, 3732, 4.7, 2100, "samsung", "market", "phone"],
-    aldo: ["حقيبة يد جلدية فاخرة من ألدو، لون أسود", "Aldo premium leather handbag, black", 349, 0, 4.7, 2100, "aldo", "bags", "bag"],
+    aldo: ["حقيبة يد جلدية فاخرة من ألدو، لون أسود", "Aldo premium leather handbag, black", 349, 436, 4.7, 2100, "aldo", "bags", "bag"],
     buds: ["سماعات أذن لاسلكية من سوني، عازلة للضوضاء", "Sony wireless noise-cancelling earphones", 599, 799, 4.7, 2100, "sony", "market", "earphones"],
-    dress: ["فستان سهرة أنيق من تصميم تجريبي، مقاس M", "Elegant evening dress, sample design, size M", 249, 0, 4.7, 2100, "", "bags", "clothes"],
+    dress: ["فستان سهرة أنيق من تصميم تجريبي، مقاس M", "Elegant evening dress, sample design, size M", 249, 415, 4.7, 2100, "", "bags", "clothes"],
     anker: ["سماعات أذن لاسلكية أنكر، تصميم مريح", "Anker wireless earphones, comfortable design", 599, 705, 4.5, 800, "anker", "market", "earphones"],
     canon: ["كاميرا كانون EOS 90D، عدسة 18-55 ملم", "Canon EOS 90D camera with 18-55 mm lens", 3299, 3666, 4.9, 700, "canon", "market", "camera"],
     dell: ["جهاز لابتوب ديل XPS 13، معالج i7، 16 جيجابايت", "Dell XPS 13 laptop, i7 processor, 16GB", 5499, 6469, 4.4, 400, "dell", "market", "laptop"],
@@ -97,10 +97,12 @@
     furniture: ["متجر أثاث السلطان", "Al Sultan Furniture"],
     bags: ["متجر حقائب زارا", "Zara Bags store"],
   };
+  /* Without this mark an Arabic line shows "M4، 256" the other way round. */
+  const inOrder = (text) => text.replace(/([A-Za-z0-9])، (?=\d)/g, "$1\u200f، ");
   const make = (wanted) => {
     const id = ITEMS[wanted] || NAMED[wanted] ? wanted : "macbook";
     const [ar, en, price, was, rating, sold, brand, store, words] = ITEMS[id] || NAMED[id];
-    return { id, name: [ar, en], price, was, off: was ? Math.round((1 - price / was) * 100) : 0, rating, sold, brand, store, words };
+    return { id, name: [inOrder(ar), en], price, was, off: was ? Math.round((1 - price / was) * 100) : 0, rating, sold, brand, store, words };
   };
   const sar = (amount) => (lang === "en" ? `SAR ${amount.toFixed(2)}` : `${amount.toFixed(2)} ر.س`);
   /* The pages that the design draws for the MacBook give its price in dollars. */
@@ -125,14 +127,30 @@
     Object.assign(box.style, { display: "grid", placeItems: "center", padding: "16px", boxSizing: "border-box", color: "#43414f", fontSize: "16px", lineHeight: "24px", textAlign: "center" });
   };
   /* The product of this page. Each history entry remembers its own, so that Back shows what was there. */
+  let shown;
   const remembered = (key, fallback) => {
     const value = history.state?.[key] ?? demo.read()[key] ?? fallback;
     history.replaceState({ ...history.state, [key]: value }, "");
     demo.save({ [key]: value });
+    if (key === "product") shown = value;
     return value;
   };
-  const current = () => make(demo.read().product);
-  const openProduct = (card) => demo.save({ product: identify(card) });
+  /* The product that the page shows is the one that goes into the basket, whatever was opened after it. */
+  const current = () => make(shown ?? demo.read().product);
+  /* Back and Forward may stay on this page, or bring it back from the browser's memory as it was. */
+  const sameProduct = () => {
+    if (!shown) return;
+    const wanted = history.state?.product ?? shown;
+    demo.save({ product: wanted });
+    if (wanted !== shown) location.reload();
+  };
+  addEventListener("popstate", sameProduct);
+  const openProduct = (card) => {
+    const product = identify(card);
+    demo.save({ product });
+    /* From one product to another the address stays the same, and the browser would show the old entry again. */
+    if (demo.address("W022") === location.pathname + location.search) history.pushState({ product }, "");
+  };
 
   /* ---------- Basket and favourites ---------- */
   const items = () => demo.read().basket || [];
@@ -152,7 +170,7 @@
       note = node("p");
       note.id = "demo-toast";
       note.setAttribute("role", "status");
-      Object.assign(note.style, { position: "fixed", insetInline: "16px", bottom: "72px", width: "fit-content", maxWidth: "calc(100vw - 32px)", margin: "0 auto", padding: "10px 20px", borderRadius: "12px", background: "#161524", color: "#fff", font: "14px/21px 'Readex Pro', sans-serif", textAlign: "center", zIndex: "2147482000", pointerEvents: "none" });
+      Object.assign(note.style, { position: "fixed", insetInline: "16px", bottom: "72px", width: "fit-content", maxWidth: "calc(100vw - 32px)", margin: "0 auto", padding: "10px 20px", borderRadius: "12px", background: "#161524", color: "#fff", font: "14px/21px sans-serif", fontFamily: "inherit", textAlign: "center", zIndex: "2147482000", pointerEvents: "none" });
     }
     /* A modal box hides everything behind it, so the message goes inside it. */
     (all("dialog[open]").pop() || document.body).append(note);
@@ -165,7 +183,7 @@
   const COLOURS = { silver: ["فضي", "Silver"], midnight: ["منتصف الليل", "Midnight"], sky: ["أزرق سماوي", "Sky blue"], star: ["ضوء النجوم", "Starlight"] };
   const choice = () => ({ size: "256", colour: "silver", ...demo.read().choice });
   const PLAIN = ["ماك بوك إير 13 بوصة من آبل بشريحة M4", "Apple MacBook Air 13-inch with M4 chip"];
-  const chosenName = ({ size, colour } = choice()) => [`${PLAIN[0]}، ${size} جيجابايت، ${COLOURS[colour][0]}`, `${PLAIN[1]}, ${size} GB, ${COLOURS[colour][1]}`];
+  const chosenName = ({ size, colour } = choice()) => [`${PLAIN[0]}\u200f، ${size} جيجابايت، ${COLOURS[colour][0]}`, `${PLAIN[1]}, ${size} GB, ${COLOURS[colour][1]}`];
   const chooserButtons = () => all(".summary .choice, main .options .option");
   const valueOf = (button) => {
     const dot = button.querySelector(".dot");
@@ -177,6 +195,25 @@
       const [[key, value]] = Object.entries(valueOf(button));
       button.setAttribute("aria-pressed", String(now[key] === value));
     }
+    describe(now);
+  };
+  /* The design's text is about a 15-inch, opened, midnight laptop. It says what the title, the price and the choices say. */
+  const describe = ({ size, colour }) => {
+    const [first, second] = all("#view-about .prose p");
+    const facts = $("#view-about .dots-list")?.children;
+    if (!facts || facts.length < 8) return;
+    const change = (element, ...pairs) => { element.textContent = pairs.reduce((text, [from, to]) => text.replace(from, to), element.textContent); };
+    change(first, ["this Open Box Apple MacBook Air 15-inch", "this Apple MacBook Air 13-inch"], ["15 بوصة المفتوح،", "13 بوصة،"], [" (MW1L3LL/A)", ""]);
+    change(second, ["integrated 10-core graphics", "integrated 8-core graphics"], ["ورسومات مدمجة ذات 10 أنوية", "ورسومات مدمجة ذات 8 أنوية"]);
+    const says = {
+      0: ["Apple MacBook Air 13 بوصة (طراز 2025)", "Apple MacBook Air 13-inch (2025 model)"],
+      1: ["مدعوم بشريحة Apple M4 (معالج 10 أنوية ومعالج رسومات 8 أنوية)", "Powered by Apple M4 chip (10-core CPU, 8-core GPU)"],
+      3: [`قرص صلب SSD بسعة ${size} جيجابايت`, `${size}GB solid state drive (SSD)`],
+      4: ["شاشة Liquid Retina بحجم 13.6 بوصة (2560 × 1664)", "13.6-inch Liquid Retina display (2560 × 1664)"],
+      5: [`اللون: ${COLOURS[colour][0]}`, `Colour: ${COLOURS[colour][1]}`],
+      7: ["حالة المنتج: جديد.", "Item condition: New."],
+    };
+    for (const [place, words] of Object.entries(says)) facts[place].textContent = pick(words);
   };
   const choose = (button) => { demo.save({ choice: { ...choice(), ...valueOf(button) } }); showChoice(); };
   const add = (id, qty = 1) => {
@@ -194,6 +231,7 @@
     demo.save({ basket });
     paint();
   };
+  const buy = () => add(current().id, quantity());
   const addCard = (button) => {
     add(identify(button.closest(".card")));
     say(t("أُضيف إلى السلة", "Added to the basket"));
@@ -202,6 +240,12 @@
     button.setAttribute("aria-pressed", String(on));
     const heart = button.querySelector("svg");
     if (heart) { heart.style.fill = on ? "#5b2fd0" : ""; heart.style.stroke = on ? "#5b2fd0" : ""; }
+    /* The specification and comparison pages draw an outline that takes only the colour of its words. */
+    const shape = heart?.querySelector('use[href="#i-heart"], use[href="#i-heart-fill"][data-outline]');
+    if (!shape || !$("#i-heart-fill")) return;
+    shape.dataset.outline = "";
+    shape.setAttribute("href", on ? "#i-heart-fill" : "#i-heart");
+    button.style.color = on ? "#5b2fd0" : "";
   };
   const keep = (id, on = true) => {
     const wish = new Set(demo.read().wish || []);
@@ -218,6 +262,15 @@
     const value = button.closest(".stepper").querySelector("span");
     const more = button === button.parentElement.lastElementChild;
     value.textContent = String(Math.min(120, Math.max(1, Number(value.textContent) + (more ? 1 : -1))));
+    lowest();
+  };
+  /* One piece is the least, so the minus is off there. The rule of the stepper leaves out what is marked. */
+  const lowest = () => {
+    const less = $(".summary .stepper .step");
+    if (!less) return;
+    less.disabled = quantity() === 1;
+    less.toggleAttribute("data-end", less.disabled);
+    less.removeAttribute("aria-describedby");
   };
 
   /* ---------- Cards ---------- */
@@ -232,6 +285,8 @@
       const amount = was.querySelector("bdi");
       if (was.matches(".was")) amount.textContent = product.was ? sar(product.was) : "";
       else if (product.was) was.replaceChildren(amount, ` ${product.was.toFixed(2)}`);
+      /* Both prices of a card in one order. */
+      if (was.matches(".was")) setTextIn(card, ".now bdi", sar(product.price));
     }
     const sale = card.querySelector(".sale");
     if (sale) {
@@ -363,6 +418,14 @@
     }
   };
   /* The strip under the product picture: the chosen small picture goes large. */
+  /* The large photo follows the small one. The map holds a sharp picture for each, and paints when something is added. */
+  const showPhoto = (main, small) => {
+    const key = small?.dataset.artKey?.split("@")[0];
+    if (!key) return;
+    if (key === "p004") delete main.dataset.view;
+    else main.dataset.view = key;
+    main.append("");
+  };
   const choosePicture = (control) => {
     const strip = control.closest(".strip");
     const thumbs = all(".thumb", strip);
@@ -377,14 +440,15 @@
     if (!main) return;
     main.setAttribute("aria-label", thumbs[next].getAttribute("aria-label"));
     /* Without the design's pictures there is only the highlight. */
-    const picture = thumbs[next].querySelector(".ph")?.style.backgroundImage;
-    if (picture) main.style.setProperty("background-image", picture, "important");
+    showPhoto(main, thumbs[next].querySelector(".ph"));
   };
   /* Arrows move the cards along by one, so they work at every width. */
   const turn = (arrow) => {
     const list = arrow.closest("section").querySelector("ul");
     const first = arrow === arrow.parentElement.firstElementChild;
     const faded = list.querySelector(":scope > .fade");
+    /* Else a phone scrolls along with the card that moved, and the arrow slips away from the finger. */
+    list.style.overflowAnchor = "none";
     faded?.classList.remove("fade");
     if (first) list.prepend(list.lastElementChild);
     else list.append(list.firstElementChild);
@@ -444,18 +508,38 @@
   const EVERYTHING = () => ({ title: ["جميع المنتجات", "All products"], ids: LIST });
   const IPHONES = [["مجموعة آيفون", "iPhone collection"], LIST.filter((id) => has(id, "phone")), "apple"];
 
+  /* W006 suggests what the typed words find, and the store that sells it. Before anything is typed the design's own examples stand. */
+  const HANDLES = { apple: "@apple", market: "@souqakmarket", furniture: "@alsultanfurniture", bags: "@zarabags" };
+  const suggest = (query) => {
+    if (!query) return;
+    const ids = searchList(query);
+    const names = [...new Set(ids.map((id) => pick(make(id).name).split(/\u200f?[،,]/)[0]))];
+    all("#search-panel .products .row").forEach((row, i) => {
+      const name = names[i] ?? (i ? "" : query);
+      row.hidden = !name;
+      row.style.display = name ? "" : "none";
+      setTextIn(row, ".label", name);
+    });
+    const store = $("#search-panel .store");
+    store.parentElement.style.display = ids.length ? "" : "none";
+    if (!ids.length) return;
+    store.dataset.store = make(ids[0]).store;
+    setText("#store-name", pick(STORES[store.dataset.store]));
+    setText("#search-panel .store-handle bdi", HANDLES[store.dataset.store]);
+  };
   const searchBox = (frame) => {
     const input = $(".search-field input");
     if (!input) return;
     input.readOnly = false;
-    if (frame === "W006") input.value = demo.read().query || "";
+    if (frame === "W006") { input.value = demo.read().query || ""; suggest(input.value.trim()); }
     input.focus({ preventScroll: true });
     let wait;
     input.addEventListener("input", () => {
       clearTimeout(wait);
       const query = input.value.trim();
       demo.save({ query });
-      if (query && demo.frame !== "W006") wait = setTimeout(() => demo.go("W006"), 900);
+      if (demo.frame === "W006") suggest(query);
+      else if (query) wait = setTimeout(() => demo.go("W006"), 900);
     });
     input.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
@@ -477,7 +561,7 @@
     paint();
   };
   addEventListener("load", () => { header(); fillPage(); }, { once: true });
-  addEventListener("pageshow", (event) => { if (event.persisted) paint(); });
+  addEventListener("pageshow", (event) => { if (event.persisted) { sameProduct(); paint(); } });
 
   /* ---------- Product pages ---------- */
   const lines = (parent, ...texts) => { parent.replaceChildren(); for (const text of texts) node("p", text, parent); };
@@ -502,7 +586,12 @@
     const share = $("#share-url");
     if (share) share.value = `https://souqak.example/${product.id === "macbook" ? "macbook-2343" : "sample-product"}`;
     /* The MacBook stays as it is drawn. */
-    if (product.id === "macbook") { showChoice(); return; }
+    if (product.id === "macbook") {
+      showChoice();
+      /* The page's own script marks the chosen photo first. */
+      $("#viewer")?.addEventListener("click", () => setTimeout(() => showPhoto($("#viewer-photo"), $(".viewer-list [aria-current] .ph")), 0));
+      return;
+    }
     const name = pick(product.name);
     setText(".summary .title", name);
     onePicture(product);
@@ -534,9 +623,12 @@
   const sortReviews = (control) => {
     const list = $(".review-list");
     const byStars = control === control.parentElement.querySelector(".pick");
+    /* The page opens with the newest first, so the first press of that button turns the order round. */
+    const again = (list.dataset.by ?? "day") === (byStars ? "stars" : "day");
+    list.dataset.by = byStars ? "stars" : "day";
     const day = (item) => Number(item.querySelector(".who-line span").textContent.match(/\d+/)?.[0] || 0);
     const stars = (item) => Number(item.querySelector(".who-score bdi").textContent);
-    const down = control.dataset.down !== "1";
+    const down = again !== (control.dataset.down !== "0");
     control.dataset.down = down ? "1" : "0";
     const value = byStars ? stars : day;
     list.append(...[...list.children].sort((a, b) => (down ? value(b) - value(a) : value(a) - value(b))));
@@ -605,7 +697,28 @@
     }
   };
   /* W028: the box "added to your basket", over the product page. */
+  /* The design draws the page behind the box in English only. */
+  const BEHIND = {
+    "5% OFF": "خصم 5%", "Silver color": "لون فضي", About: "حول", Specs: "المواصفات", Reviews: "المراجعات", Warnings: "تحذيرات", Compare: "قارن",
+    "On brand": "علامة موثوقة", "No.2 on electronics": "رقم 2 في الإلكترونيات", "(3,171 sold)": "(3,171 مباعة)", "Hard Drive": "قرص صلب", "Color options": "خيارات الألوان",
+    Midnight: "منتصف الليل", Silver: "فضي", "Sky Blue": "أزرق سماوي", Starlight: "ضوء النجوم", "120 items in stock": "120 عنصر في المخزون",
+    "Buy it now": "اشتري الآن", "Add to cart": "أضف إلى السلة", "Product insights": "رؤى المنتج", "Popular choice": "اختيار شائع", "Shoppers love this product": "المتسوقون يحبون هذا المنتج",
+    "Trending item": "منتج رائج", "Units sold this week.": "وحدة بيعت هذا الأسبوع.", "Add to favourites": "أضف إلى المفضلة", Share: "مشاركة", "Enlarge image": "تكبير الصورة",
+    "Decrease quantity": "إنقاص الكمية", "Increase quantity": "زيادة الكمية", "Next images": "الصور التالية", "Product photo: MacBook Air": "صورة المنتج: ماك بوك إير",
+  };
+  const arabicBehind = () => {
+    const page = $("main.product-en");
+    if (lang === "en" || !page) return;
+    page.lang = "ar";
+    page.dir = "rtl";
+    const say = (text) => BEHIND[text.trim()] ?? text.replace(/^(\d+) GB\s+\((.*)\)$/, "$1 جيجا (\u2066$2\u2069)").replace(/^Product image (\d)$/, "صورة المنتج $1");
+    const texts = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) if (texts.currentNode.data.trim()) texts.currentNode.data = say(texts.currentNode.data);
+    for (const element of all("[aria-label]", page)) element.setAttribute("aria-label", say(element.getAttribute("aria-label")));
+    setText("main .details .name", $("#added .item-name").textContent.replace(/ - [^-]*$/, ""));
+  };
   const feedback = () => {
+    arabicBehind();
     hide("#buy-reason, #added-reason, #gallery-reason");
     free("main .add-cart, main .buy-now, #added .go");
     const product = current();
@@ -648,7 +761,8 @@
       card.hidden = !!words && !card.textContent.toLowerCase().includes(words);
       if (card.hidden) say(t("لا يوجد فرع تجريبي بهذا الاسم.", "No sample branch by that name."));
     });
-    $(".directions")?.addEventListener("click", () => say(t("اتجاهات تجريبية: لم تُفتح خريطة حقيقية.", "Sample directions: no real map was opened.")));
+    /* The two neighbour cards draw the same words without a button. */
+    $("button.directions")?.addEventListener("click", () => say(t("اتجاهات تجريبية: لم تُفتح خريطة حقيقية.", "Sample directions: no real map was opened.")));
   };
 
   /* ---------- Results (W031) and store collection (W034) ---------- */
@@ -851,10 +965,22 @@
       speed.removeAttribute("aria-describedby");
       speed.style.cursor = "pointer";
       const words = all("p span", speed);
+      const line = speed.querySelector("svg");
+      line.addEventListener("click", (event) => {
+        const { left, width } = line.getBoundingClientRect();
+        const along = (event.clientX - left) / width;
+        set(1 + Math.round((lang === "ar" ? 1 - along : along) * 3));
+      });
       const show = (level) => {
         speed.setAttribute("aria-valuenow", String(level));
         speed.setAttribute("aria-valuetext", pick(SPEEDS[level - 1]));
         words.forEach((word, i) => { word.style.fontWeight = i === level - 1 ? "700" : ""; word.style.color = i === level - 1 ? "#4b2fb8" : ""; });
+        /* The line of the design with its large dot at the chosen speed: coloured from "Today" to there. */
+        const at = [274, 183, 98.5, 6];
+        const part = (from, to) => at.slice(from, to).map((x, i) => `M${at[from + i + 1] + 9} 8H${x - 9}`).join("") || "M0 0";
+        line.querySelector(".line.on").setAttribute("d", part(0, level - 1));
+        line.querySelector(".line.off").setAttribute("d", part(level - 1, 3));
+        all("circle", line).reverse().forEach((dot, i) => { dot.setAttribute("r", i === level - 1 ? "7" : "5"); dot.setAttribute("class", i < level ? "on" : "off"); });
       };
       const set = (level) => { const value = Math.min(4, Math.max(1, level)); show(value); change({ speed: value === 4 ? "" : value }); };
       words.forEach((word, i) => word.addEventListener("click", () => set(i + 1)));
@@ -924,17 +1050,38 @@
     sheet.replaceSync(`
       .thumbs li:nth-child(${demo.frame === "W028" ? 5 : 3}) > .thumb > .ph, .viewer-list li:nth-child(5) > button > .ph { inline-size: 100%; block-size: 100%; border-radius: inherit; }
       .rest .art.handset, .rest .art.case { block-size: auto; border-radius: 0; }
+      #edge { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
       .rest .art.handset { inline-size: 64.7%; aspect-ratio: 398 / 409; max-inline-size: 199px; }
       .rest .art.case { inline-size: 93.5%; aspect-ratio: 819 / 476; }
       [dir="ltr"] .rest :is(.art.handset, .art.case, .art.cable) { transform: scaleX(-1); }
+      [dir="rtl"].product-en .discount, [dir="rtl"].product-en .colour-label { left: auto; right: 24px; }
+      [dir="rtl"].product-en .tools { right: auto; left: 24px; }
+      [dir="rtl"].product-en .next { right: auto; left: 0; }
+      [dir="rtl"].product-en .next svg { transform: scaleX(-1); }
+      [dir="rtl"].product-en .thumbs li:last-child::after { background: linear-gradient(to right, #fff 18%, #fff0); }
+      [dir="rtl"].product-en .rank { padding: 0 26px 0 8px; border-radius: 100px 0 0 100px; }
+      [dir="rtl"].product-en .rank .i { transform: scaleX(-1); }
+      .stepper .step[data-end] { opacity: 0.4; cursor: default; }
       @media (min-width: 1101px) {
         .rest .watch { overflow: visible; }
         .rest .art.watches { inline-size: 109%; block-size: auto; aspect-ratio: 916 / 884; border-radius: 0; }
         .rest .art.cable { inline-size: 52.4%; block-size: 100%; inset-inline-end: 0; top: 0; border-radius: 0; }
         .rest .art.cable[data-art] { mask: linear-gradient(to left, #0000, #000 20%) !important; }
       }
+      @media (max-width: 600px) {
+        /* One row that scrolls sideways, instead of a second row that stops half-way. */
+        .sections { display: flex; overflow-x: auto; scrollbar-width: none; }
+        .sections li { flex: 1 0 auto; padding-inline: 12px; }
+        .top-links { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+        .top-links span { flex: none; }
+        .acts { flex-direction: row; }
+        .acts .act svg { order: -1; }
+        [dir="ltr"] h2.head { text-wrap: balance; }
+      }
       @media (max-width: 1100px) {
         .banner { flex-direction: column; }
+        .promo.phone-ad { min-height: 0; aspect-ratio: 1343 / 560; }
+        #toast { bottom: 72px; }
         .banner > .phones { display: block; order: 1; position: relative; left: auto; top: auto; align-self: center; width: min(100% - 48px, 480px); height: auto; aspect-ratio: 1392 / 736; }
         .rest .perfume-banner, .rest .tile { display: flex; flex-direction: column; align-items: flex-start; }
         .rest :is(.art.bottle, .art.watches, .art.cable, .art.handset, .art.case) { display: block; position: relative; inset: auto; order: 1; block-size: auto; border-radius: 0; margin-block: 16px -32px; }
@@ -949,17 +1096,63 @@
     document.adoptedStyleSheets.push(sheet);
   };
 
+  /* Small slips of the approved pages, each in one language only. */
+  const mend = (frame) => {
+    const main = $("main");
+    if (lang === "en") {
+      /* The other product words are in British spelling. */
+      if (PRODUCT.includes(frame) || frame === "W028") {
+        const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) if (/color/i.test(texts.currentNode.data)) texts.currentNode.data = texts.currentNode.data.replace(/\b([Cc])olor/g, "$1olour");
+      }
+      if (frame === "W001") for (const line of all("main [data-en]")) {
+        if (/top-up card with the strongest week\.$/.test(line.textContent)) line.textContent = "A new top-up card with the strongest weekly offer.";
+        if (/best-known/.test(line.textContent) && !line.children.length) line.textContent = line.textContent.replace("best-known", "best\u2011known");
+      }
+      if (frame === "W035") {
+        setText(".slogan .spoken", "The future just got faster");
+        setText(".slogan [aria-hidden]", "The future just got faster");
+        setText(".acts .act:nth-child(2) span", "Chat with the manager");
+      }
+    } else {
+      for (const words of all(".review .chip span, #groups td bdi")) if (words.textContent.trim() === "Silver") words.textContent = "فضي";
+      /* A line that begins with a Latin name still reads from the right. */
+      for (const words of all("table.compare td bdi")) if (/^eBay/.test(words.textContent)) words.dir = "rtl";
+    }
+    /* On a phone the row of tabs starts with the open one in the middle. */
+    const open = $('.sections :is([aria-current], [aria-selected="true"])');
+    if (open) {
+      const [row, tab] = [open.closest(".sections"), open].map((element) => element.getBoundingClientRect());
+      open.closest(".sections").scrollLeft += tab.left + tab.width / 2 - row.left - row.width / 2;
+    }
+  };
+
   /* What each page shows, filled in before the page's own demo rules run. */
   const fillPage = () => {
     const frame = demo.frame;
     if (demo.frames[frame]?.area !== "Website") return;
     pictureBoxes();
-    if (PRODUCT.includes(frame)) { remembered("product", "macbook"); productPage(); }
+    /* The arrows move the stores along, so each keeps its own mark for its pictures and its button. */
+    if (frame === "W001") all(".store-grid .store").forEach((store, i) => { store.dataset.store = ["apple", "market", "furniture", "bags"][i]; });
+    if (PRODUCT.includes(frame)) { remembered("product", "macbook"); productPage(); lowest(); }
     if (frame === "W023") specifications();
     if (frame === "W026") comparison();
     if (frame === "W023" || frame === "W026") hide("#sections-reason, #show-reason, #gallery-reason, #shop-reason, #similar-reason, #buy-reason");
     if (frame === "W028") { remembered("product", "macbook"); feedback(); }
     if (frame === "W031" || frame === "W034") listing();
+    /* The design repeats its first card, mostly out of sight. The second is another product of this store. */
+    if (frame === "W033") {
+      const card = $("#rail .card:nth-child(2)");
+      const product = make("iphoneair");
+      card.dataset.product = product.id;
+      const art = card.querySelector(".art");
+      art.className = "art";
+      pose(art, product);
+      card.querySelector("h3").textContent = pick(product.name);
+      setTextIn(card, ".now bdi", sar(product.price));
+      card.querySelector(".was").hidden = true;
+      card.querySelector(".sale").remove();
+    }
     /* The pictures that the store location page draws without a name are products of the lists. */
     if (frame === "W035") all(".products .product").forEach((card, i) => {
       card.dataset.product = ["sweatshirt", "chair", "perfume", "airpodspro", "airpodspro"][i % 5];
@@ -973,6 +1166,7 @@
     hide("#r-stores, #r-deals, #r-month, #r-more, #r-perfume, #r-watch, #r-charger, #r-view");
     free(".stores-buttons button, .shop-actions button, .stores .round, .deals button, .month button, .more button, .tiles .cta, .perfume-banner button, .offers button, .banner-button, .similar button, .toast-go, .share-nets button");
     linkCards();
+    mend(frame);
   };
 
   /* Every frame that shows product cards. The panels W002 to W010 lie over a home page without any. */
@@ -1017,14 +1211,13 @@
       /* Search */
       { from: "W007", on: "#search-panel .history .row .label", text: ["كعب عالي", "High heels"], run: (element) => { demo.save({ query: demo.label(element), searched: true }); }, to: "W032" },
       { from: SEARCH, on: "#search-panel .chips li, #search-panel .products .row, #search-panel .history .row .label", to: (element) => search(demo.label(element)) },
-      { from: ["W006", "W007"], on: "#search-panel .store", to: () => openStore("market") },
+      { from: ["W006", "W007"], on: "#search-panel .store", to: (store) => openStore(store.dataset.store || "market") },
       { from: "W007", on: "#search-panel .row-action", run: (button) => { button.closest("li").remove(); return false; } },
 
       /* Home */
       { from: "W001", on: ".stores-buttons .solid", to: "V001" },
       { from: "W001", on: ".stores-buttons .outline", run: () => { allStores(); return false; } },
-      { from: "W001", on: ".store-grid .store:first-child .browse", to: "W033" },
-      { from: "W001", on: ".store-grid .store:nth-child(n+2) .browse", to: (control) => openStore(["market", "furniture", "bags"][all(".store-grid .store").indexOf(control.closest(".store")) - 1] || "market") },
+      { from: "W001", on: ".store-grid .store .browse", to: (control) => openStore(control.closest(".store").dataset.store) },
       { from: "W001", on: ".store-grid .invest", run: (control) => { invest(control.closest(".store").querySelector("h3").textContent.trim()); return false; } },
       { from: "W001", on: ".banner-button", to: () => collect(...IPHONES) },
       { from: "W001", on: ".categories .view-all", to: "W003" },
@@ -1062,10 +1255,10 @@
       { from: "W029", on: "#save", after: true, run: (control) => { keep(current().id, control.getAttribute("aria-pressed") === "true"); return false; } },
       { from: ["W022", "W024", "W025", "W029"], on: "#share", to: "W030" },
       { from: "W030", on: "#share-close", back: true, to: "W022" },
-      { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step", run: (button) => { step(button); return false; } },
+      { from: except(PRODUCT, "W027", "W030"), on: ".stepper .step:not([data-end])", run: (button) => { step(button); return false; } },
       { from: except(PRODUCT, "W027", "W030"), on: ".summary .choice", run: (button) => { choose(button); return false; } },
-      { from: except(PRODUCT, "W027", "W030"), on: ".add-basket", run: () => { add(current().id, quantity()); }, to: "W028" },
-      { from: except(PRODUCT, "W027", "W030"), on: ".buy-now", run: () => { add(current().id, quantity()); }, to: "W039" },
+      { from: except(PRODUCT, "W027", "W030"), on: ".add-basket", run: buy, to: "W028" },
+      { from: except(PRODUCT, "W027", "W030"), on: ".buy-now", run: buy, to: "W039" },
       { from: except(PRODUCT, "W027", "W030"), on: ".shop .browse", to: () => openStore(current().store) },
       { from: except(PRODUCT, "W027", "W030"), on: ".shop .invest", run: () => { invest(pick(STORES[current().store])); return false; } },
       { from: except(PRODUCT, "W027"), setup: [uncover], on: ".similar .arrows .round", run: (arrow) => { turn(arrow); return false; } },
@@ -1117,7 +1310,7 @@
       { from: "W034", on: '.collection nav a', to: "W033" },
       { from: "W034", on: ".collection nav span:first-child", to: "W001" },
       { from: "W035", on: "dialog .close", back: true, to: "W033" },
-      { from: "W035", on: ".acts button", text: word("الدردشة مع المشرف", "Chat with the store"), setup: [uncover], run: () => { chat(); return false; } },
+      { from: "W035", on: ".acts button", text: word("الدردشة مع المشرف", "Chat with the store", "Chat with the manager"), setup: [uncover], run: () => { chat(); return false; } },
       { from: "W035", on: ".acts .square", setup: [uncover], run: () => { share(t("مشاركة المتجر", "Share the store"), "https://souqak.example/sample-store"); return false; } },
       { from: "W035", on: ".acts .follow", setup: [uncover], run: (control) => { const on = control.getAttribute("aria-pressed") !== "true"; control.setAttribute("aria-pressed", String(on)); say(on ? t("متابعة تجريبية.", "Sample follow.") : t("أُلغيت المتابعة التجريبية.", "Sample follow removed.")); return false; } },
       { from: "W035", on: ".products .like", setup: [uncover], run: (control) => { favourite(control, control.closest(".product").dataset.product); return false; } },
@@ -1145,6 +1338,14 @@
       W030: ["#share-close", "W022"],
     },
     enter: {
+      /* The design has this button in English on the Arabic page too. */
+      W008: () => {
+        if (lang !== "ar") return;
+        const button = $("#cart-panel .keep");
+        button.textContent = "تابع الاستكشاف";
+        button.removeAttribute("lang");
+        button.removeAttribute("dir");
+      },
       W003: () => hide("#browse-note"),
       W005: () => searchBox("W005"),
       W006: () => searchBox("W006"),
@@ -1153,13 +1354,15 @@
       W010: () => {
         const from = demo.read().from;
         const back = from && from !== "W010" ? from : "W001";
+        /* The button names the other language, as on every other page. */
+        if (lang === "en") { setText("#language-name", "العربية"); hide("#language .flag"); }
         for (const lang of ["ar", "en"]) {
           const row = $(`#pick-list a[href="?lang=${lang}"]`);
           if (row) row.href = demo.address(back, lang);
         }
       },
-      /* This screen says that the product was added, so it is. */
-      W029: () => keep(current().id),
+      /* This screen says that the product was added, so it is, unless the heart was already pressed again. */
+      W029: () => keep(current().id, $("#save").getAttribute("aria-pressed") !== "false"),
       W032: () => {
         const query = demo.read().query;
         if (query) setText("main.empty h1", t(`لا توجد نتائج لـ "${query}"`, `No results for "${query}"`));
