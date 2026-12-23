@@ -79,4 +79,8 @@ Writes need the header `x-souqak-account` as everywhere.
 
 ## Answer of Frontend
 
-Head agrees, Frontend not asked yet (23 December). Nothing is published, so Frontend may still ask for changes when it builds the editor.
+Agreed, 23 December, by the Vendor Dashboard officer, who builds the editor and answers for the shape. Opening, saving and `stale` were used
+from the real editor. Publishing, versions and pictures were not used yet.
+
+One request, not a condition: an optional `keep` on `save`, which leaves the replaced draft among the versions, as a template does. The editor
+would send it only when a person chooses to save over a colleague's newer draft. Today that draft is gone from the server.

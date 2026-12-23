@@ -1,0 +1,217 @@
+"use client";
+// The vendor's own website builder. Puck (MIT) moves the blocks; the fields, the saving and the words are ours.
+import { Puck, createUsePuck, useGetPuck, type Config, type Data } from "@puckeditor/core";
+import "@puckeditor/core/no-external.css";
+import { ArrowLeft, ArrowRight, Redo2, Undo2 } from "lucide-react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { Locale, Text } from "../../lib/catalog";
+import { blocks, root, type BlockName, type SitePage } from "../../lib/site-blocks";
+import { pageOf, samePage, saveDraft, say, type Draft, type Refusal } from "../../lib/site-editor";
+import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
+import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
+import { openQuestion } from "../store/question";
+import { EditorLang, SectionsContext, lookField, puckFields, useWords } from "./fields";
+import css from "./editor.module.css";
+
+export type EditorProps = {
+  lang: Locale;
+  /** The account that this page was drawn for. */
+  owner: string;
+  store: string;
+  name: Text;
+  products: ShopProduct[];
+  /** A draft that exists. */
+  draft: Draft & { data: SitePage };
+  /** Without it the page can be looked at, and nothing can be changed. */
+  mayEdit: boolean;
+};
+
+const usePuck = createUsePuck();
+const both = (ar: string, en: string): Text => ({ ar, en });
+
+/** What a new block starts with. Everything else starts empty. */
+const first: Partial<Record<BlockName, Record<string, unknown>>> = {
+  SqHeader: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
+  Header: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
+  SqBanner: { title: both("اكتب عنوانك", "Write your title"), tone: "dark" },
+  SqTwo: { rows: [{ title: both("اكتب عنوانك", "Write your title"), tone: "purple" }, { title: both("اكتب عنوانك", "Write your title"), tone: "soft" }] },
+  SqDeals: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4 },
+  Products: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4, row: 4, price: true },
+  Heading: { value: both("اكتب عنوانًا", "Write a heading"), level: "h2" },
+  Words: { value: both("اكتب هنا", "Write here") },
+  Button: { value: both("اكتب كلمة الزر", "Write the button's words"), kind: "full" },
+  Space: { size: 40 },
+};
+
+function configFor(lang: Locale): Config {
+  return {
+    root: { fields: puckFields(root, "root", lang), render: ({ children, ...props }: Parameters<typeof ShopFrame>[0]) => <ShopFrame {...props}>{children}</ShopFrame> },
+    categories: Object.fromEntries(blockGroups.map(({ id, words, blocks }) => [id, { title: words[lang], components: blocks }])),
+    components: Object.fromEntries((Object.keys(blocks) as BlockName[]).map(type => [type, {
+      label: blockWords[type][lang],
+      fields: { ...puckFields(blocks[type], type, lang), look: lookField },
+      defaultProps: { ...Object.fromEntries(Object.entries(blocks[type]).flatMap(([name, field]) => (field as { kind: string }).kind === "slot" ? [[name, []]] : [])), ...first[type] },
+      render: (props: Record<string, unknown>) => <BlockView {...props} type={type} />,
+    }])),
+  };
+}
+
+const arabic = {
+  "header-publish": "نشر", "header-undo": "تراجع", "header-redo": "إعادة", "action-duplicate": "نسخ", "action-delete": "حذف", "action-drag": "اسحب للترتيب",
+  "action-selectparent": "اختيار ما حوله", "label-page": "الصفحة", "label-component": "القسم", "outline-header-title": "أقسام الصفحة", "outline-empty": "لا توجد أقسام",
+  "outline-header-collapseall": "طي الكل", "outline-item-collapse": "طي", "outline-item-expand": "فتح", "outline-item-delete": "حذف", "outline-item-duplicate": "نسخ",
+  "plugin-blocks": "إضافة", "plugin-components": "إضافة", "plugin-outline": "الأقسام", "plugin-fields": "تعديل", "field-arrayitem-delete": "حذف", "field-arrayitem-duplicate": "نسخ",
+  "field-readonly": "للقراءة فقط", "drawer-category-collapse": "طي {title}", "drawer-category-expand": "فتح {title}", "drawer-category-other": "أخرى",
+  "viewport-switch": "عرض {label}", "viewport-switch-default": "تغيير العرض", "viewport-toggle-menu": "أحجام العرض", "viewport-zoom-auto": "{zoom}% (تلقائي)",
+  "viewport-zoom-in": "تكبير العرض", "viewport-zoom-out": "تصغير العرض", "layout-maximize": "تكبير", "layout-minimize": "تصغير",
+};
+const english = { "header-undo": "Undo", "header-redo": "Redo", "plugin-blocks": "Add", "plugin-outline": "Sections", "plugin-fields": "Edit", "outline-header-title": "Sections of the page" };
+
+const refusals: Record<Refusal, Text> = {
+  denied: both("ليست لديك صلاحية لتعديل هذا الموقع. عملك ما زال هنا ولم يُحفظ.", "You do not have the right to change this website. Your work is still here and is not saved."),
+  signed_out: both("انتهت جلستك. سجّل الدخول في تبويب آخر ثم اضغط حفظ. عملك ما زال هنا.", "Your session has ended. Sign in in another tab, then press Save. Your work is still here."),
+  other_account: both("سُجّل الدخول بحساب آخر في هذا المتصفح. عد إلى حسابك ثم اضغط حفظ. عملك ما زال هنا.", "Another account is signed in in this browser. Go back to yours, then press Save. Your work is still here."),
+  unsure: both("انقطع الاتصال. عملك ما زال هنا. اضغط حفظ مرة أخرى.", "The connection broke. Your work is still here. Press Save again."),
+  failed: both("تعذّر الحفظ الآن. عملك ما زال هنا. حاول مرة أخرى.", "Saving did not work just now. Your work is still here. Try again."),
+};
+
+type Shared = Omit<EditorProps, "products" | "draft"> & { start: Draft & { data: SitePage }; view: Locale; setView: (view: Locale) => void };
+const Editing = createContext<Shared | null>(null);
+const clock = (at: string | null, lang: Locale) => at ? new Date(at).toLocaleTimeString(lang === "ar" ? "ar-SA-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+
+function Header() {
+  const { owner, store, name, mayEdit, start, view, setView } = useContext(Editing)!;
+  const { lang, t } = useWords();
+  const data = usePuck(state => state.appState.data), history = usePuck(state => state.history), dispatch = usePuck(state => state.dispatch);
+  const now = useGetPuck();
+  const revision = useRef(start.revision), question = useRef<HTMLDialogElement>(null), running = useRef(false);
+  // What the server holds, as far as this page knows.
+  const [stored, setStored] = useState<SitePage>(() => pageOf(data));
+  const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState(start.savedAt);
+  const [trouble, setTrouble] = useState<string[]>([]);
+  const [theirs, setTheirs] = useState<(Draft & { data: SitePage }) | null>(null);
+  // After choosing between two versions the other one stays at hand, because the server keeps only one draft.
+  const [aside, setAside] = useState<{ page: SitePage; mine: boolean } | null>(null);
+  const changed = useMemo(() => !samePage(pageOf(data), stored), [data, stored]);
+
+  useEffect(() => {
+    if (!changed && !aside) return;
+    const stay = (event: BeforeUnloadEvent) => event.preventDefault();
+    addEventListener("beforeunload", stay);
+    return () => removeEventListener("beforeunload", stay);
+  }, [changed, aside]);
+  useEffect(() => { if (theirs) openQuestion(question.current!); }, [theirs]);
+
+  async function save(from = revision.current): Promise<boolean> {
+    if (running.current) return false;
+    running.current = true;
+    setBusy(true);
+    setTrouble([]);
+    const page = pageOf(now().appState.data);
+    const answer = await saveDraft(owner, store, from, page);
+    running.current = false;
+    setBusy(false);
+    if (answer.kind === "saved") {
+      revision.current = answer.revision;
+      setStored(page);
+      setSavedAt(new Date().toISOString());
+      return true;
+    }
+    if (answer.kind === "stale" && answer.theirs.data) setTheirs(answer.theirs as Draft & { data: SitePage });
+    else if (answer.kind === "invalid") setTrouble(Object.entries(answer.errors).slice(0, 5).map(([path, code]) => mistakeWords(path, code, page, lang)));
+    else setTrouble([refusals[answer.kind === "refused" ? answer.why : "failed"][lang]]);
+    return false;
+  }
+  const show = (page: SitePage) => dispatch({ type: "setData", data: structuredClone(page) as Data, recordHistory: true });
+
+  async function keepMine() {
+    const other = theirs!;
+    question.current!.close();
+    if (await save(other.revision)) setAside({ page: other.data, mine: false });
+  }
+  function takeTheirs() {
+    const other = theirs!, mine = pageOf(now().appState.data);
+    question.current!.close();
+    revision.current = other.revision;
+    show(other.data);
+    setStored(other.data);
+    setSavedAt(other.savedAt);
+    setAside({ page: mine, mine: true });
+  }
+  function bringBack() {
+    const current = pageOf(now().appState.data);
+    show(aside!.page);
+    setAside({ page: current, mine: !aside!.mine });
+  }
+
+  const Back = lang === "ar" ? ArrowRight : ArrowLeft;
+  return (
+    <header className={css.top}>
+      <div className={css.bar}>
+        <a className={css.back} href={"/vendor/site?store=" + store} aria-label={t("العودة إلى موقعي", "Back to My website")}><Back size={20} aria-hidden="true" /></a>
+        <div className={css.name}><h1>{t("موقعي", "My website")}</h1><p><bdi>{name[lang]}</bdi></p></div>
+        <div className={css.view} role="group" aria-label={t("لغة الموقع التي تكتبها", "The language of the website that you write")}>
+          {([["ar", "عربي"], ["en", "English"]] as const).map(([one, words]) => <button key={one} type="button" lang={one} aria-pressed={view === one} onClick={() => setView(one)}>{words}</button>)}
+        </div>
+        {mayEdit ? <>
+          <div className={css.steps}>
+            <button type="button" aria-label={t("تراجع", "Undo")} disabled={!history.hasPast} onClick={() => history.back()}>{lang === "ar" ? <Redo2 size={20} aria-hidden="true" /> : <Undo2 size={20} aria-hidden="true" />}</button>
+            <button type="button" aria-label={t("إعادة", "Redo")} disabled={!history.hasFuture} onClick={() => history.forward()}>{lang === "ar" ? <Undo2 size={20} aria-hidden="true" /> : <Redo2 size={20} aria-hidden="true" />}</button>
+          </div>
+          <p className={css.state} role="status">{busy ? t("جارٍ الحفظ", "Saving") : changed ? t("تغييرات لم تُحفظ", "Changes not saved") : savedAt ? <>{t("حُفظ", "Saved")} <bdi>{clock(savedAt, lang)}</bdi></> : t("محفوظ", "Saved")}</p>
+          <button type="button" className={css.save} aria-disabled={busy || !changed || undefined} onClick={() => { if (!busy && changed) void save(); }}>{busy ? t("جارٍ الحفظ", "Saving") : t("حفظ", "Save")}</button>
+        </> : <p className={css.state}>{t("للمشاهدة فقط. اطلب صلاحية التعديل من مالك المتجر.", "Only for looking. Ask the store's owner for the right to change it.")}</p>}
+      </div>
+      {trouble.length > 0 && <div className={css.trouble} role="alert">{trouble.length > 1 || !Object.values(refusals).some(words => words[lang] === trouble[0]) ? <p>{t("لم يُحفظ. أصلح هذا أولًا:", "Not saved. Repair this first:")}</p> : null}<ul>{trouble.map(line => <li key={line}>{line}</li>)}</ul></div>}
+      {aside && <div className={css.aside} role="status"><p>{aside.mine ? t("ترى نسخة الشخص الآخر. نسختك محفوظة جانبًا ما دامت هذه الصفحة مفتوحة.", "You see the other person's version. Yours is kept aside while this page stays open.")
+        : t("ترى نسختك. نسخة الشخص الآخر محفوظة جانبًا ما دامت هذه الصفحة مفتوحة.", "You see your version. The other person's is kept aside while this page stays open.")}</p>
+        <button type="button" onClick={bringBack}>{aside.mine ? t("أظهر نسختي", "Show mine") : t("أظهر النسخة الأخرى", "Show the other one")}</button>
+        <button type="button" onClick={() => setAside(null)}>{t("لا أحتاجها", "I do not need it")}</button></div>}
+      <dialog ref={question} className={css.question} aria-labelledby="two-versions" onClose={() => setTheirs(null)}>
+        <h2 id="two-versions">{t("حفظ شخص آخر هذه الصفحة قبلك", "Somebody else saved this page before you")}</h2>
+        <p>{t("لم يضع شيء من عملك، ولم يُحفظ بعد.", "Nothing of your work is lost, and it is not saved yet.")} {theirs?.savedAt && <>{t("حُفظت النسخة الأخرى الساعة", "The other version was saved at")} <bdi>{clock(theirs.savedAt, lang)}</bdi>.</>} {t("أيهما تريد؟", "Which one do you want?")}</p>
+        <button type="button" className={css.save} onClick={() => void keepMine()}>{t("احفظ نسختي مكانها", "Save mine in its place")}</button>
+        <button type="button" onClick={takeTheirs}>{t("أظهر النسخة الأخرى", "Show the other version")}</button>
+        <button type="button" data-safe onClick={() => question.current!.close()}>{t("ارجع إلى عملي دون حفظ", "Back to my work without saving")}</button>
+      </dialog>
+    </header>
+  );
+}
+
+/** Gives the link boxes the sections of the page as it is now. */
+function Sections({ children }: { children: React.ReactNode }) {
+  const lang = useContext(EditorLang), { view } = useContext(ShopContext);
+  const content = usePuck(state => state.appState.data.content);
+  const list = useMemo(() => content.map(({ type, props }): [string, string] => {
+    const own = say(props.title ?? props.value, view), name = blockWords[type as BlockName]?.[lang] ?? type;
+    return [String(props.id), own ? `${name}: ${own.slice(0, 40)}` : name];
+  }), [content, lang, view]);
+  return <SectionsContext.Provider value={list}>{children}</SectionsContext.Provider>;
+}
+
+const overrides = { header: Header, puck: ({ children }: { children: React.ReactNode }) => <Sections>{children}</Sections> };
+const looking = { drag: false, duplicate: false, delete: false, edit: false, insert: false };
+
+export default function SiteEditor({ products, draft, ...props }: EditorProps) {
+  const { lang, name, mayEdit } = props;
+  const [view, setView] = useState<Locale>("ar");
+  const config = useMemo(() => configFor(lang), [lang]);
+  const shop = useMemo(() => ({ name, products, view }), [name, products, view]);
+  const viewports = useMemo(() => [
+    { width: 1280, height: "auto" as const, icon: "Monitor" as const, label: lang === "ar" ? "الكمبيوتر" : "Computer" },
+    { width: 390, height: "auto" as const, icon: "Smartphone" as const, label: lang === "ar" ? "الجوال" : "Phone" },
+  ], [lang]);
+  const ui = useMemo(() => {
+    const { width, height } = viewports[innerWidth < 760 ? 1 : 0]!;
+    return { viewports: { current: { width, height }, controlsVisible: true, options: viewports } };
+  }, [viewports]);
+  return (
+    <EditorLang.Provider value={lang}><ShopContext.Provider value={shop}><Editing.Provider value={{ ...props, start: draft, view, setView }}>
+      <div className={css.editor}>
+        <Puck config={config} data={draft.data as Data} ui={ui} viewports={viewports} overrides={overrides} dictionary={lang === "ar" ? arabic : english}
+          permissions={mayEdit ? undefined : looking} height="100dvh" />
+      </div>
+    </Editing.Provider></ShopContext.Provider></EditorLang.Provider>
+  );
+}
