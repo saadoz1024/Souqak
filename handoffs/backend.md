@@ -66,11 +66,11 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Now
 
 **This paragraph wins over the steps below. Updated about 06:05.**
-- **`backend/base` = `c230ebd3`, pushed**, all nine check parts passed (1,323 passed, 1 skipped), scan clean. New: the three switches, `choose` (one function `souqak.line_word` for basket and order), piece 11 (`dba3d70a`). 176 runs it as `18a2ecf5`, result open. Told: Frontend, Quality.
-- 180 unchanged, no review yet.
-- **15 started**: thread `mcp:launch:f663faef2e366993c207faab0d0f1d67a9c2746ebe68d16e5c95c375d93170d1`, branch `backend/returns`, migration `2026-12-26-returns.sql` (after 18, whose `investor_return_percent` it replaces). Tell it when 18 is in the base.
-- **Next push:** worktree `backend-order-try`, branch `backend/next-join`: base plus 18 (`31e36848`), `takesInvestors` closed with the stores switch (test fails without it), pinned. Missing: 19a. Its reviewed commit is `ef54b6ef` (429 `too_many`, `own` for reviews); it merges the new base itself and reports then. Then: merge it, read the three lists, pin, full check, scan, fast-forward the base, push, 176, tell Frontend, Quality, 15.
-- After that only 15 and Saad's own piece 2 are open. Then the report to the Head.
+- **`backend/base` = `5430ad5c`, pushed**, all nine check parts passed (1,349 passed, 1 skipped), scan clean. New: 18 (`31e36848`, its guest route behind the stores switch) and 19a (`0d18583c`). 176 runs it as `12bc1c39`, result open. Told: Frontend, Quality, 15.
+- Before it `c230ebd3` (1,323 passed, 1 skipped): the three switches, `choose` (one function `souqak.line_word` for basket and order), piece 11 (`dba3d70a`). All six checks green on 176 as `18a2ecf5`.
+- 180 unchanged, no review yet at 06:00.
+- **Only 15 is at work**: thread `mcp:launch:f663faef2e366993c207faab0d0f1d67a9c2746ebe68d16e5c95c375d93170d1`, branch `backend/returns`, migration `2026-12-26-returns.sql`. **Next:** its first report (tables, points 1, 2, 4, 5), then read, join, pin, full check, push. Joins are made in worktree `backend-order-try`, branch `backend/next-join`.
+- With 15 joined only Saad's own piece 2 is open. Then the one report to the Head. Joined now: 20 of 21, all except 15 (2 is joined but waits for Saad's answer); count the database parts once against the list under "Pull requests".
 - For the Head from 18: new access for guests (does a store take investors, behind the stores switch) and for investors (figures of a store that agreed). For Saad: a market average needs 5 stores; every plan opens all figures; a single day of a small store can show the value of one order. From 19a: ten unknown coupon codes in 15 minutes; people of a store cannot review or vote there.
 - Known, left: the old local demo check `lib/server/basket-price-check.ts` knows no options and refuses the whole basket when one appears.
 
