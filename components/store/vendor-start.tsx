@@ -31,14 +31,14 @@ function rowsOf(start: Start, documents: string | null, t: Say): Row[] {
   const first: Row = { title: t("حسابك واسم متجرك", "Your account and store name"),
     ...(start.registered ? { text: t("أكملتها عند التسجيل.", "You finished this when you registered."), mark: "done", label: done }
       : { text: t("أكمل بياناتك واسم متجرك.", "Finish your details and your store's name."), mark: "now", label: next, href: documents }) };
-  const papers: Row = { title: t("موافقة سوقك على مستنداتك", "Souqak approves your documents"), ...({
+  const papers: Row = { title: t("موافقة سوقك على مستنداتك", "Souqak approves your documents"), ...(({
     draft: { text: t("أرسل المستندات المطلوبة لنشاطك.", "Send the documents your business needs."),
       ...(start.registered ? { mark: "now", label: next, href: documents } : { mark: "number" }) },
     checking: { text: t("أرسلتها. ننتظر نتيجة المراجعة.", "Sent. The result of the check is not out yet."), mark: "wait", label: <Label kind="care">{t("قيد المراجعة", "In review")}</Label> },
     correction: { text: t("مستند واحد يحتاج إلى تصحيح.", "One document needs a correction."), mark: "now", label: <Label kind="care">{t("تحتاج إلى تصحيح", "Needs a correction")}</Label>, href: documents },
     refused: { text: t("لم توافق سوقك على طلبك.", "Souqak did not approve your application."), mark: "bad", label: <Label kind="bad">{t("لم تتم الموافقة", "Not approved")}</Label> },
     approved: { text: t("وافقت سوقك على مستنداتك.", "Souqak approved your documents."), mark: "done", label: <Label kind="good">{t("تمت الموافقة", "Approved")}</Label> },
-  } as const)[phase] };
+  } satisfies Record<Start["phase"], Omit<Row, "title">>) as Record<Start["phase"], Omit<Row, "title">>)[phase] };
 
   // Only the first step that is still open is the next one.
   let given = false;

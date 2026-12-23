@@ -13,6 +13,7 @@ import { parseArgs } from "node:util";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
+import { addApplicants } from "../tests/fixtures/vendor-applicants.mjs";
 
 const { values: { dev = false }, positionals } =
   parseArgs({ allowPositionals: true, options: { dev: { type: "boolean" } } });
@@ -24,9 +25,10 @@ const origin = `http://${hostname}:${port}`;
 process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
-const { people, as, close } = await openTestPeople({ origin });
+const { people, as, addPerson, database, close } = await openTestPeople({ origin });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
+await addApplicants({ as, addPerson, database });
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
 // SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
 const pictures = process.env.SOUQAK_PICTURES === "ready" ? [] : await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));
