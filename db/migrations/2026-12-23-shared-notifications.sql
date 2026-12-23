@@ -358,9 +358,11 @@ CREATE TABLE souqak.notifications (
     CHECK ((merchant_id IS NULL) = (permission IS NULL)),
     -- The same step saves a notice once, however often it runs.
     UNIQUE NULLS NOT DISTINCT (person_id, merchant_id, kind, subject_id, step)
-);
+)
+-- Marking changes only read_at, which no index names. With room left in each page PostgreSQL then
+-- rewrites no index: marking 20,000 took a fifth of the time (embedded database, 23 December 2026).
+WITH (fillfactor = 50);
 CREATE INDEX notifications_by_person ON souqak.notifications (person_id, seq DESC);
-CREATE INDEX notifications_unread ON souqak.notifications (person_id, seq) WHERE read_at IS NULL;
 
 CREATE TABLE souqak.notification_settings (
     person_id text PRIMARY KEY REFERENCES souqak.identities,
@@ -567,7 +569,7 @@ $$;
 CREATE FUNCTION souqak.bell(business text, rights text[]) RETURNS SETOF souqak.notifications
 LANGUAGE sql STABLE AS $$
     SELECT n.* FROM souqak.notifications n
-    WHERE n.person_id = souqak.request_user() AND CASE
+    WHERE n.person_id = (SELECT souqak.request_user()) AND CASE
         WHEN business IS NULL THEN n.merchant_id IS NULL
         ELSE n.merchant_id = business AND n.permission = ANY(rights)
             OR n.merchant_id IS NULL AND n.kind LIKE 'account.%' END
@@ -601,27 +603,29 @@ BEGIN
             RETURN '{"outcome":"missing"}';
         END IF;
     END IF;
+    -- The page is picked first. The texts are written for its rows only, not for every notice.
     WITH page AS (
-        SELECT row_number() OVER (ORDER BY b.seq DESC) AS place, b.id, b.kind, k.topic, k.important,
-            jsonb_build_object('id', b.id, 'kind', b.kind, 'topic', k.topic, 'important', k.important,
-                'titleAr', k.title_ar, 'titleEn', k.title_en,
-                'textAr', souqak.notice_text(k.text_ar, b.vals, true),
-                'textEn', souqak.notice_text(k.text_en, b.vals, false),
-                'at', to_char(b.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-                'read', b.read_at IS NOT NULL) AS item
-        FROM souqak.bell(business, rights) b JOIN souqak.notification_kinds k ON k.kind = b.kind
+        SELECT b.* FROM souqak.bell(business, rights) b
         WHERE (edge IS NULL OR b.seq < edge)
-            AND (wanted_topic IS NULL OR k.topic = wanted_topic)
+            AND (wanted_topic IS NULL
+                OR b.kind IN (SELECT t.kind FROM souqak.notification_kinds t WHERE t.topic = wanted_topic))
             AND (wanted_state IS NULL OR (b.read_at IS NULL) = (wanted_state = 'unread'))
             AND (since IS NULL OR b.at >= since)
         ORDER BY b.seq DESC LIMIT size + 1
+    ), numbered AS (
+        SELECT row_number() OVER (ORDER BY p.seq DESC) AS place, p.* FROM page p
     )
     SELECT jsonb_build_object('outcome', 'ok',
-        'items', coalesce(jsonb_agg(p.item ORDER BY p.place) FILTER (WHERE p.place <= size), '[]'),
+        'items', coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'topic', k.topic,
+            'important', k.important, 'titleAr', k.title_ar, 'titleEn', k.title_en,
+            'textAr', souqak.notice_text(k.text_ar, p.vals, true),
+            'textEn', souqak.notice_text(k.text_en, p.vals, false),
+            'at', to_char(p.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+            'read', p.read_at IS NOT NULL) ORDER BY p.place) FILTER (WHERE p.place <= size), '[]'),
         -- Given back as "before" for the next page. Null on the last one.
         'next', CASE WHEN count(*) > size THEN (array_agg(p.id ORDER BY p.place))[size] END,
         'unread', souqak.unread_count(business, rights))
-    INTO answer FROM page p;
+    INTO answer FROM numbered p JOIN souqak.notification_kinds k ON k.kind = p.kind;
     RETURN answer;
 END
 $$;
@@ -649,7 +653,6 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     rights text[];
     edge bigint;
-    chosen uuid[];
     marked integer;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.notification.write') THEN
@@ -660,24 +663,24 @@ BEGIN
         RETURN '{"outcome":"denied"}';
     END IF;
     IF through IS NULL THEN
-        IF coalesce(cardinality(ids), 0) NOT BETWEEN 1 AND 100 THEN
+        IF coalesce(cardinality(ids), 0) NOT BETWEEN 1 AND 100
+            OR NOT EXISTS (SELECT FROM souqak.bell(business, rights) b WHERE b.id = ANY(ids)) THEN
             RETURN '{"outcome":"missing"}';
         END IF;
-        SELECT array_agg(b.id) INTO chosen FROM souqak.bell(business, rights) b WHERE b.id = ANY(ids);
+        UPDATE souqak.notifications n SET read_at = clock_timestamp()
+        FROM souqak.bell(business, rights) b
+        WHERE n.id = b.id AND b.id = ANY(ids) AND n.read_at IS NULL;
     ELSE
         SELECT b.seq INTO edge FROM souqak.bell(business, rights) b WHERE b.id = through;
-        IF FOUND THEN
-            SELECT array_agg(b.id) INTO chosen
-            FROM souqak.bell(business, rights) b JOIN souqak.notification_kinds k ON k.kind = b.kind
-            WHERE b.seq <= edge AND (wanted_topic IS NULL OR k.topic = wanted_topic);
-            chosen := coalesce(chosen, '{}');
+        IF NOT FOUND THEN
+            RETURN '{"outcome":"missing"}';
         END IF;
+        UPDATE souqak.notifications n SET read_at = clock_timestamp()
+        FROM souqak.bell(business, rights) b
+        WHERE n.id = b.id AND n.read_at IS NULL AND b.read_at IS NULL AND b.seq <= edge
+            AND (wanted_topic IS NULL
+                OR b.kind IN (SELECT t.kind FROM souqak.notification_kinds t WHERE t.topic = wanted_topic));
     END IF;
-    IF chosen IS NULL THEN
-        RETURN '{"outcome":"missing"}';
-    END IF;
-    UPDATE souqak.notifications n SET read_at = clock_timestamp()
-    WHERE n.id = ANY(chosen) AND n.read_at IS NULL;
     GET DIAGNOSTICS marked = ROW_COUNT;
     RETURN jsonb_build_object('outcome', 'ok', 'marked', marked,
         'unread', souqak.unread_count(business, rights));

@@ -285,6 +285,39 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     await db.exec("UPDATE souqak.stores SET active=true WHERE id='shop-a'");
   });
 
+  await t.test("a closed store may hide a product and nothing else", async () => {
+    const [shown, unseen] = [await draft(), await draft()];
+    assert.equal((await changeProduct(owner, shown.id, "publish", "1")).value.status, "published");
+    await db.exec("UPDATE souqak.stores SET active=false, label='Shop A' WHERE id='shop-a'");
+    const lines = async () => Number((await db.query("SELECT count(*) FROM souqak.product_history")).rows[0].count);
+    const before = await lines();
+    const { store } = (await listProducts(owner, {})).value;
+    assert.deepEqual(store, { id: "shop-a", name: { ar: "Shop A", en: "Shop A" }, active: false });
+    for (const [id, action, revision] of [[shown.id, "edit", "2"], [shown.id, "archive", "2"],
+      [unseen.id, "publish", "1"], [unseen.id, "delete", "1"]])
+      assert.equal((await changeProduct(owner, id, action, revision, action === "edit" ? input : undefined)).code, "denied", action);
+    // Only with the right to publish, in the person's own store, and while they are a member.
+    assert.equal((await changeProduct(actor("writer"), shown.id, "unpublish", "2")).code, "denied");
+    assert.equal((await changeProduct(actor("other"), shown.id, "unpublish", "2")).code, "missing");
+    // The database refuses by itself, also when the server believes the person.
+    const ask = async name => (await as(name, "SELECT souqak.change_product($1,2,'unpublish',NULL) AS answer",
+      [shown.id])).rows[0].answer.outcome;
+    assert.equal(await ask("writer"), "denied");
+    await db.exec("UPDATE souqak.memberships SET active=false WHERE user_id='owner'");
+    assert.equal(await ask("owner"), "denied");
+    await db.exec("UPDATE souqak.memberships SET active=true WHERE user_id='owner'");
+    assert.equal((await changeProduct(owner, shown.id, "unpublish", "1")).code, "stale");
+    await assert.rejects(as("owner", "SELECT souqak.may_hide_products('shop-a')"), { code: "42501" });
+    assert.equal(await lines(), before, "a refusal leaves no line");
+    assert.equal((await changeProduct(owner, shown.id, "unpublish", "2")).value.status, "draft");
+    assert.equal((await readProduct(owner, shown.id)).value.history[0].action, "unpublish");
+    assert.equal(await lines(), before + 1);
+    assert.equal((await changeProduct(owner, shown.id, "publish", "3")).code, "denied", "not back again before it opens");
+    await db.exec("UPDATE souqak.stores SET active=true, label=NULL WHERE id='shop-a'");
+    assert.equal((await db.query("SELECT FROM souqak.public_catalog WHERE slug=$1", [shown.slug])).rows.length, 0,
+      "hidden also after the store opens again");
+  });
+
   await t.test("an unbought draft can be deleted and an ordered product only archived", async () => {
     const unbought = await draft();
     assert.equal((await changeProduct(owner, unbought.id, "delete", "1")).value, null);
@@ -340,7 +373,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
       return answer.value;
     };
     const ids = page => page.items.map(item => item.id);
-    assert.deepEqual(await list(), { items: [], total: 0, page: 1, size: 10, categories: [],
+    assert.deepEqual(await list(), { store: { id: "shop-c", name: { ar: "shop-c", en: "shop-c" }, active: true }, items: [], total: 0, page: 1, size: 10, categories: [],
       counts: { all: 0, published: 0, waiting: 0, draft: 0, archived: 0, outOfStock: null } });
 
     const made = [];

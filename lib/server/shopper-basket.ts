@@ -6,7 +6,8 @@ import type { Person } from "./request.ts";
 import type { Result } from "./route.ts";
 
 type Selection = { productId: string; merchantId: string };
-type Target = { slug: string; selection?: Selection };
+// optionId: the combination, for a product sold in options. Left out: the product itself.
+type Target = { slug: string; optionId?: string; selection?: Selection };
 type Item = Target & { quantity: number | null; saved: boolean };
 type Change = (Target & { type: "quantity"; quantity: number | null })
   | (Target & { type: "save"; saved: boolean })
@@ -23,8 +24,19 @@ function slug(value: string) {
   return typeof value === "string" && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value);
 }
 
+function option(value: unknown) {
+  return typeof value === "string" && /^v-[a-z0-9-]{1,80}$/.test(value);
+}
+
+// One basket line: a listing and, for a product sold in options, one combination.
+const lineKey = (listing: unknown, optionId: unknown) => `${listing}/${optionId ?? ""}`;
+
 function validTarget(target: Target, keys: string[]) {
   if (!target || !slug(target.slug)) return false;
+  if (Object.hasOwn(target, "optionId")) {
+    if (!option(target.optionId)) return false;
+    keys = [...keys, "optionId"];
+  }
   if (!Object.hasOwn(target, "selection")) return exact(target, keys);
   const selection = target.selection;
   return exact(target, [...keys, "selection"]) && selection !== undefined
@@ -48,23 +60,24 @@ function valid(change: Change) {
         && Array.isArray(change.items) && change.items.length > 0 && change.items.length <= 100
         && Array.from(change.items).every(i => validTarget(i, ["slug", "quantity", "saved"])
           && quantity(i.quantity) && typeof i.saved === "boolean" && (i.saved || i.quantity !== null))
-        && new Set(change.items.map(i => i.slug)).size === change.items.length;
+        && new Set(change.items.map(i => lineKey(i.slug, i.optionId))).size === change.items.length;
     default: return false;
   }
 }
 
 async function readItems(query: Query, id: string, options?: { includeSelection: boolean }) {
   const rows = await query(`
-    SELECT b.revision::text, i.slug, i.quantity, i.saved, i.product_id, i.merchant_id,
-      c.price_halalas::text AS price
+    SELECT b.revision::text, i.slug, i.option_id, i.quantity, i.saved, i.product_id, i.merchant_id,
+      CASE WHEN i.option_id IS NULL THEN c.price_halalas::text END AS price
     FROM souqak.shopper_baskets b
     LEFT JOIN souqak.shopper_items i USING (account_id)
     LEFT JOIN souqak.shopper_catalog c USING (slug, product_id, merchant_id)
-    WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C"`, [id]);
+    WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C", i.option_id COLLATE "C"`, [id]);
   return {
     revision: (rows[0]?.revision ?? "0") as string,
     items: rows.filter(r => r.slug !== null).map(r => ({
       slug: r.slug as string, quantity: r.quantity as number | null, saved: r.saved as boolean,
+      ...(r.option_id === null || r.option_id === undefined ? {} : { optionId: r.option_id as string }),
       priceHalalas: r.price === null ? null : Number(r.price),
       // A fresh device needs the stored identity to remove an unavailable replacement.
       ...(options?.includeSelection ? {
@@ -107,13 +120,15 @@ async function apply(query: Query, id: string, expected: string, change: Change)
     SELECT s.slug, i.quantity, i.saved,
       i.product_id AS item_product, i.merchant_id AS item_merchant, i.legacy_selection AS item_legacy,
       c.product_id AS catalog_product, c.merchant_id AS catalog_merchant,
-      c.legacy_selection AS catalog_legacy
-    FROM unnest($2::text[]) s(slug)
+      c.legacy_selection AS catalog_legacy, s.option_id
+    FROM unnest($2::text[], $3::text[]) s(slug, option_id)
     LEFT JOIN souqak.shopper_items i ON i.account_id = $1 AND i.slug = s.slug
-    LEFT JOIN souqak.shopper_catalog c ON c.slug = s.slug`, [id, changes.map(i => i.slug)]);
-  const current = new Map(rows.map(row => [row.slug, row]));
+      AND i.option_id IS NOT DISTINCT FROM s.option_id
+    LEFT JOIN souqak.shopper_catalog c ON c.slug = s.slug`,
+  [id, changes.map(i => i.slug), changes.map(i => i.optionId ?? null)]);
+  const current = new Map(rows.map(row => [lineKey(row.slug, row.option_id), row]));
   for (const item of changes) {
-    const old = current.get(item.slug);
+    const old = current.get(lineKey(item.slug, item.optionId));
     if (!old) throw Error("Unavailable");
     const { selection } = item;
     const matchesCatalog = selection
@@ -130,17 +145,24 @@ async function apply(query: Query, id: string, expected: string, change: Change)
       : old.quantity ?? ("quantity" in item ? item.quantity : null);
     const saved = change.type === "save" ? change.saved : old.saved || ("saved" in item && item.saved);
     if (count === null && !saved) {
-      await query("DELETE FROM souqak.shopper_items WHERE account_id=$1 AND slug=$2", [id, item.slug]);
+      await query(`DELETE FROM souqak.shopper_items
+        WHERE account_id=$1 AND slug=$2 AND option_id IS NOT DISTINCT FROM $3`, [id, item.slug, item.optionId ?? null]);
     } else {
+      // The database refuses a quantity of a product with options unless a combination on sale is named.
       await query(`
         INSERT INTO souqak.shopper_items
-          (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection)
-        VALUES ($1,$2,$3,$4,$5,$6,$7)
-        ON CONFLICT (account_id,slug) DO UPDATE
+          (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection, option_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT (account_id,slug,option_id) DO UPDATE
         SET quantity=excluded.quantity, saved=excluded.saved`, [
         id, item.slug, count, saved, old.item_product ?? old.catalog_product,
-        old.item_merchant ?? old.catalog_merchant, old.item_legacy ?? old.catalog_legacy,
-      ]);
+        old.item_merchant ?? old.catalog_merchant, old.item_legacy ?? old.catalog_legacy, item.optionId ?? null,
+      ]).catch(error => {
+        const code = (error as { code?: string }).code;
+        if (code === "SQ010") throw Object.assign(Error("Choose"), { field: item.slug });
+        if (code === "SQ011") throw Object.assign(Error("Unavailable"), { field: item.slug });
+        throw error;
+      });
     }
   }
   return revision;
@@ -229,7 +251,9 @@ export type Listing = Selection & {
 export type Availability = "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable";
 /** Names, picture and prices are null when the item is no longer for sale: it can only be removed. */
 export type BasketItem = { [K in keyof Listing]: K extends "slug" | keyof Selection ? Listing[K] : Listing[K] | null }
-  & { quantity: number | null; saved: boolean; availability: Availability | null };
+  & { quantity: number | null; saved: boolean; availability: Availability | null;
+    /** Only on a line with a combination. The words are those of the combination, such as "Blue, M". */
+    optionId?: string; optionAr?: string | null; optionEn?: string | null };
 export type Basket = {
   revision: string;
   currency: "SAR";
@@ -239,7 +263,7 @@ export type Basket = {
   savingsMinor: number;
 };
 
-type Code = "denied" | "stale" | "not_for_sale" | "conflict" | "used" | "unavailable" | "unconfirmed";
+type Code = "denied" | "stale" | "not_for_sale" | "choose_option" | "conflict" | "used" | "unavailable" | "unconfirmed";
 export type BasketAnswer<T> = Result<T, Code>;
 type Errors = Record<string, FieldError>;
 
@@ -259,19 +283,26 @@ function listing(row: Record<string, unknown>) {
 async function readFull(query: Query, id: string): Promise<Basket> {
   // public_catalog is joined to the exact listing, never by the slug alone.
   const rows = await query(`
-    SELECT b.revision::text, i.slug, i.quantity, i.saved, i.product_id, i.merchant_id, a.availability,
+    SELECT b.revision::text, i.slug, i.quantity, i.saved, i.product_id, i.merchant_id,
+      coalesce(o.availability, a.availability) AS availability, i.option_id, o.label_ar, o.label_en,
+      o.price_halalas::text AS option_price, o.original_halalas::text AS option_original,
       ${listingColumns}
     FROM souqak.shopper_baskets b
     LEFT JOIN souqak.shopper_items i USING (account_id)
     LEFT JOIN souqak.shopper_catalog c USING (slug, product_id, merchant_id)
     LEFT JOIN souqak.public_catalog p ON p.slug = c.slug
-    LEFT JOIN souqak.shopper_basket_availability() a ON a.slug = i.slug
-    WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C"`, [id]);
+    LEFT JOIN souqak.shopper_basket_availability() a ON a.slug = i.slug AND i.option_id IS NULL
+    LEFT JOIN souqak.shopper_basket_option_lines() o ON o.slug = i.slug AND o.option_id = i.option_id
+    WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C", i.option_id COLLATE "C"`, [id]);
   const items = rows.filter(row => row.slug !== null).map((row): BasketItem => {
-    const found = listing(row);
+    // A line with an option has that combination's price. p.name_ar is null when the listing left the shop.
+    const found = listing(row.option_id === null || row.name_ar === null ? row
+      : { ...row, price: row.option_price, original: row.option_original });
     const quantity = row.quantity as number | null;
     return {
       ...found, quantity, saved: row.saved as boolean,
+      ...(row.option_id === null ? {} : { optionId: row.option_id as string,
+        optionAr: (row.label_ar ?? null) as string | null, optionEn: (row.label_en ?? null) as string | null }),
       availability: quantity === null ? null
         : found.priceMinor === null ? "unavailable" : row.availability as Availability,
     };
@@ -294,6 +325,7 @@ function refusal(error: unknown): BasketAnswer<never> {
   if (isCommitUnknown(error)) return { ok: false, code: "unconfirmed" };
   const { message, revision, field, code } = (error ?? {}) as Record<string, string | undefined>;
   if (message === "Stale") return { ok: false, code: "stale", revision };
+  if (message === "Choose") return { ok: false, code: "choose_option", field };
   if (message === "Unavailable") return { ok: false, code: "not_for_sale", field };
   if (message === "Conflict") return { ok: false, code: "conflict", field };
   if (message === "Consumed") return { ok: false, code: "used" };
@@ -329,6 +361,7 @@ function itemErrors(item: Record<string, unknown>, errors: Errors, fields: reado
     && !(item.quantity === null || (typeof item.quantity === "number" && quantity(item.quantity))))
     errors.quantity = item.quantity === undefined ? "required" : "invalid";
   if (fields.includes("saved") && typeof item.saved !== "boolean") errors.saved = wrong(item.saved);
+  if (item.optionId !== undefined && !option(item.optionId)) errors.optionId = "invalid";
   const { selection } = item;
   if (selection !== undefined && !(object(selection) && exact(selection, ["productId", "merchantId"])
     && slug(selection.productId as string) && slug(selection.merchantId as string))) errors.selection = "invalid";
@@ -374,9 +407,10 @@ export async function changeBasket(person: BasketPerson, revision: unknown, inpu
     // Left out: the listing already in the basket, else the one on sale under this slug now.
     if (change.type !== "merge" && !change.selection) {
       const [found] = await query(`
-        SELECT product_id, merchant_id, 0 AS rank FROM souqak.shopper_items WHERE account_id = $1 AND slug = $2
+        SELECT product_id, merchant_id, 0 AS rank FROM souqak.shopper_items
+        WHERE account_id = $1 AND slug = $2 AND option_id IS NOT DISTINCT FROM $3
         UNION ALL SELECT product_id, merchant_id, 1 FROM souqak.shopper_catalog WHERE slug = $2
-        ORDER BY rank LIMIT 1`, [id, change.slug]);
+        ORDER BY rank LIMIT 1`, [id, change.slug, change.optionId ?? null]);
       if (found) change.selection = {
         productId: found.product_id as string, merchantId: found.merchant_id as string,
       };
