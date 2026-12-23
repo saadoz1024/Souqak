@@ -84,7 +84,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 6. The one report to the Head (mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958), short, done / not done.
 7. Waybill, services, affiliates, booking, speed. Design Review (mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913) agrees on the shape first; it has the shape of the money rule (`ownerOnly`, `owner_only`). Who confirms a booking, who pays commission and when: open with Saad, no rule of ours.
 
-**The failing fetch:** cause NOT found. 6,000 fast tries and three whole runs of the old code under load did not repeat it (fourth run: `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/m/old4.log`). The log now names the network cause, so the next one explains itself. The answer is read to its end now and no longer cut off, which was the suspicion, not a proof.
+**The failing fetch:** cause NOT found. 6,000 fast tries and four whole runs of the old code under load did not repeat it. The log now names the network cause, so the next one explains itself. The answer is read to its end now and no longer cut off, which was the suspicion, not a proof.
 
 **Clean up:** `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/m` holds nine copies of our own code for the breaks. In each, `node_modules` is a link to the one of `backend-base`: remove the links first with `cmd /c rmdir`, never `rm -rf` through them.
 
