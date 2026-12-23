@@ -38,9 +38,9 @@ export default async function check({ origin, people, as }) {
       console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 8).join("\n     ")}\n     ${error.stack.match(/basket\.mjs:\d+/g)?.join(" ")}`);
     }
   }
-  async function device({ who, lang, width }) {
+  async function device({ who, lang, width }, from = cookies) {
     const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
-    await context.addCookies([...(who ? cookies.get(who) : []), { name: "souqak-lang", value: lang, url: origin }]);
+    await context.addCookies([...(who ? from.get(who) : []), { name: "souqak-lang", value: lang, url: origin }]);
     context.setDefaultTimeout(15000);
     return context;
   }
@@ -111,15 +111,16 @@ export default async function check({ origin, people, as }) {
   await as(null, "UPDATE souqak.products SET store_label = 'Souqak Test Store' WHERE merchant_id = 'test-one'");
   // One store has one name. The sample products carry four different ones, although they lie in one store here.
   await as(null, "UPDATE souqak.stores SET label = 'living' WHERE id = 'test-two'");
-  // Five tries a minute for each person: sign in once and share the cookie.
-  await Promise.all(runs.map(async ({ who }) => {
+  // Five tries a minute for each person: sign in twice and share the cookies. The second one is for the case that signs out.
+  const leaving = new Map();
+  await Promise.all(runs.flatMap(({ who }) => [[who, cookies], [who, leaving]]).map(async ([who, kept]) => {
     const context = await browser.newContext(), page = await context.newPage();
     await page.goto(origin + "/sign-in?next=%2Fbasket", { waitUntil: "networkidle" });
     await page.fill("#email", people[who].email);
     await page.fill("#password", people[who].password);
     await page.press("#password", "Enter");
     await page.waitForURL(origin + "/basket");
-    cookies.set(who, (await context.cookies()).filter(({ name }) => name !== "souqak-lang"));
+    kept.set(who, (await context.cookies()).filter(({ name }) => name !== "souqak-lang"));
     await context.close();
   }));
 
@@ -389,7 +390,7 @@ export default async function check({ origin, people, as }) {
     const again = async page => { await page.reload({ waitUntil: "networkidle" }); await page.getByTestId("basket-line").first().waitFor(); };
 
     for (const slug of [slugOf(two), "chair"]) {
-      const guest = slug === "chair", context = await device(guest ? { lang, width } : run), kind = guest ? "guest" : "account";
+      const guest = slug === "chair", context = await device(guest ? { lang, width } : run, leaving), kind = guest ? "guest" : "account";
       await cost(slug, 10000);
       if (guest) {
         const { page: shop } = await open(context, "/search?q=" + (lang === "ar" ? encodeURIComponent("كرسي استرخاء") : "lounge"));
@@ -436,6 +437,10 @@ export default async function check({ origin, people, as }) {
         await page.reload({ waitUntil: "networkidle" });
         assert.deepEqual(await kept(page), {});
         assert.deepEqual(errors, []);
+        assert.equal(await page.evaluate(async address => (await fetch(address)).status, api), 401, "signed out here");
+        const other = await device(run), { page: still } = await open(other);
+        assert.deepEqual(await stored(still), { [slug]: 1 }, "another device of the same person stays signed in");
+        await other.close();
       }
       await context.close();
     }
@@ -473,12 +478,13 @@ export default async function check({ origin, people, as }) {
     const saved = await page.evaluate(async address => (await fetch("/api/account/addresses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: crypto.randomUUID(), address }) })).status, {
       country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: h.w("الرياض", "Riyadh"), district: null, building: null, buildingType: "villa", postalCode: "12345", phone: "0500000000",
       fullAddress: h.w("شارع تجريبي طويل الاسم بجوار الحديقة الكبيرة، مبنى 19، الطابق الثالث", "A test street with a long name beside the big garden, building 19, third floor") });
-    assert.equal(saved, 201);
+    assert.equal(saved, 200);
     const [was] = await as(null, "SELECT name_ar, name_en FROM souqak.products WHERE id = $1", [slug]);
     const name = names => as(null, "UPDATE souqak.products SET name_ar = $2, name_en = $3 WHERE id = $1", [slug, ...names]);
     await name(["سماعات رأس لاسلكية بخاصية إلغاء الضوضاء وبطارية تدوم ثلاثين ساعة وعلبة حفظ سوداء للسفر ".repeat(2).trim(), "Wireless headphones with noise cancelling, a battery for thirty hours and a black travel case ".repeat(2).trim()]);
     await page.reload({ waitUntil: "networkidle" });
     await settle(page);
+    await page.getByText(h.w("شارع تجريبي طويل الاسم", "A test street with a long name")).waitFor();
     await shot(page, `long-name-address-${file}`);
     await healthy(page, errors, width);
     await name([was.name_ar, was.name_en]);

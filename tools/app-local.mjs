@@ -28,7 +28,8 @@ const { people, as, close } = await openTestPeople({ origin });
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
-const pictures = await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));
+// SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
+const pictures = process.env.SOUQAK_PICTURES === "ready" ? [] : await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));
 process.once("exit", () => { for (const file of pictures) rmSync(file, { force: true }); });
 
 const { default: next } = await import("next");
