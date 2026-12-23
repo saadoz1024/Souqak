@@ -18,7 +18,7 @@ test("Souqak approves a product before it is published", async t => {
     await admin("INSERT INTO souqak.memberships VALUES ($1,'stall',true,$2)", [name, held]);
   }
   for (const [name, held] of [["judge", ["staff.listing.review"]], ["judge-2", ["staff.listing.review"]],
-    ["chief", ["staff.listing.manage"]], ["both", ["staff.listing.review"]], ["clerk", []]]) {
+    ["chief", ["staff.listing.manage"]], ["both", ["staff.listing.review"]], ["clerk", ["staff.application.read"]]]) {
     await admin("INSERT INTO souqak.identities (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [name]);
     await admin("INSERT INTO souqak.staff VALUES ($1,true,$2)", [name, held]);
   }
