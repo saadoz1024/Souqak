@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, 05:55, before a fresh start
+- Updated: 2026-12-23, 05:55
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -65,25 +65,23 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-State at 05:45, 23 December.
+State at 05:55, 23 December, after the fresh start.
 
-- **`backend/base` = `cd75d3dd`, pushed**, all nine check parts passed (1,276 passed, 1 skipped), scan clean. It has the new migration names (01 to 23, list in `db/pilot/migrations.json`) and the moves. 176 ran it as `32431388`: all six jobs green. Told: Frontend, 11, 16, 18.
-- **Part 1 is pull request [180](https://github.com/saadoz1024/Souqak/pull/180)**, commit `6abff852`, all six jobs green, 73 native tests. Reported to the Head and Quality. NOT merged by me, no push to it while Quality looks. Not watched. Made by `cut-part-1.sh` and `cut-part-1.mjs` in `D:/Souqak-Setup/backend/order/`; text `pr-part-1.md`.
-- **Next push of the base:** branch `backend/frontend-needs`, local, worktree `backend-main-order`. `3f312f68`: `storeAr`, `storeEn` (basket, listings, saved list, search, public products) and `soldOut` (search, public products) from `souqak.public_labels`; rating of a store on its public card; notices about a review open; `readLines` shared by checkout and coupons. `e9500731`: piece 16 joined (`09c45dfc`, read in full). Full check in `D:/Souqak-Setup/backend/logs-join-16/`.
-- **Found in 16 while reading:** its migration copies sales from before it and then alters the same tables; with paid orders in the database PostgreSQL may refuse that. Test `tests/money-earlier-sales.mjs` and the correction `SET CONSTRAINTS ALL IMMEDIATE` are tried in the scratch worktree `backend-order-try`. Then: both into `backend/frontend-needs`, pin, check the parts again that hold migrations.
-- At work: 11, and 18 (thread and worktree of 17, branch `backend/investors`). 15 waits for 11.
-- Free places: 19a and 16 are finished.
-- **The fault in 16 is real and corrected:** with paid orders in the database its migration stopped with "cannot ALTER TABLE events because it has pending trigger events". Test and correction are commit `6479cf06`, local branch `backend/money-earlier-sales` (worktree `backend-order-try`), on top of `e9500731`. The test failed before and passes after it.
-- **Full check of `e9500731`:** types, migrations, db1 to db4 and unit1 passed. `unit2` failed in one test, `tests/coupons.test.ts:168`: the coupon check now reads its lines with the checkout's `readLines`, which sorts them, and the test expects the order as sent (mug, cup). The order has no meaning, so the expectation becomes cup, mug. Look once that `souqak.check_coupon` does not use the order. `runner` had no result yet.
-- **To finish the join:** in `backend-main-order` fast-forward `backend/frontend-needs` to `backend/money-earlier-sales`, correct that test, commit, then the full check once more on the exact commit (a migration changed), scan, fast-forward `backend/base`, push, 176, tell Frontend (`storeAr`, `storeEn`, `soldOut`), 11, 18.
-- The restart stops what waits in the queue. Look at the `.exit` files first and run only the missing parts again.
+- **`backend/base` = `803967f7`, pushed**, all nine check parts passed (1,305 passed, 1 skipped), scan clean. New: piece 16, `storeAr`, `storeEn`, `soldOut`, the corrected money migration. 176 runs it as `dcfde592`. Told: Frontend, 11, 18.
+- **Next push of the base:** branch `backend/access-switches` at `159522c2`, local, worktree `backend-order-try`: the three switches of the Head (`lib/server/access-switches.ts`: `SOUQAK_PUBLIC_STORES`, `SOUQAK_PUBLIC_SALES`, `SOUQAK_CUSTOMER_LISTS`), off unless "1", asked in the functions too. Types and the touched suites passed. Then join 11 on top, pin, full check, scan, push, 176, tell Frontend, 18, 19a.
+- **11** (`c1bf3d31`) is read in full. One gap, sent back to its thread: a received wholesale order must become `completed` in `souqak.orders` too, or 16 never releases the supplier's money. Waits for its new commit.
+- **19a** at work again: limit on coupon tries, no reviews of the own store's products. **18** at work. **15** starts after 11 is joined.
+- `D:/Souqak-Setup/backend/plans/values-for-saad.md` is written, for the Head's report.
+- **Part 1 is pull request [180](https://github.com/saadoz1024/Souqak/pull/180)**, `6abff852`, green, no review yet at 05:50. No push without a finding, no merge. Not watched. Made by `cut-part-1.sh` and `cut-part-1.mjs` in `D:/Souqak-Setup/backend/order/`.
+- Known and small: with the stores switch turned on and off again, averages of reviews stay in product cards. A member of another store who knows the ID of a published store picture can open it while the switch is off.
+- Exports, answered: customers = name, city, number of orders, spent, last order, state. Orders = number, customer's name, prices, code, state, day, products, payment method. Each is recorded in `souqak.export_log` (store, person, which, number of rows). A store's own order shows name and address for delivery, without phone; that is not behind the switch.
 
 Part 1 differs from the base on purpose: `shopperActions` and `staffActions` are empty, the pilot runner's look at `auth_private` and two tests of the accounts come with part 3.
 11 must keep `is_ticked` and `may_order_from`; stock held by accepted quotes needs sell or release. Supplier orders must reach `completed`, or 16 never releases their money.
 Left from 19a: `coupon_uses.order_id` is not checked against orders.
 Scratch, may be removed when nothing is open (junction `node_modules` first, with `rmdir`): worktree `backend-order-try`.
 
-### Orders of the Head, 23 December, about 05:50, after my report (none is started)
+### Orders of the Head, 23 December, about 05:50, after my report (2, 5 done; 3, 6 with 19a)
 
 1. **Pull request 180** stays as it is (`6abff852`). No push unless Code Review or Quality finds a fault, no merge.
 2. **Three switches**, one for each point, off unless set, checked on the server, with a test for off. They stay closed until Saad's own yes:
