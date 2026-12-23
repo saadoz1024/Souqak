@@ -66,7 +66,16 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Now
 
 **Newest. `backend/base` = `9131dee1`, pushed** (06:30): piece 15 and the store names. All nine check parts passed (1,361 passed, 1 skipped, logs in `D:/Souqak-Setup/backend/logs-store-names`), scan clean. 176 was all green on `0007b8ee` with the race of two returns; it runs `9131dee1` as `9e6dc2f2`, **result open**. Told: Frontend, Quality. **The one report to the Head is sent**; it asks for the review of 180.
-**Next, in order:** (1) result of 176; write to the Head only if it fails. (2) Quality's basket finding: A's page is open, B signs in in another tab, A's page writes into B's records. Frontend corrects `app/api/shopper/basket` on `origin/app/basket` with a header `X-Souqak-Account` and 409 `other_account` (I agreed). After that is in the base, use the same check for forms that create something new: `createRoute` in `lib/server/own-records.ts` (addresses, profile, saved, searches), reviews, returns, support, messages, applications. Placing an order looks protected by A's address id; only read, not tried. (3) When Frontend's pages send the store id: take the old word out. (4) Findings on 180, answers of the Head.
+176 is all green on `9131dee1` too.
+
+**Orders of the Head, 23 December, about 06:45. In this order, all in `backend/base`, nothing pushed to main:**
+1. **The wrong person's write.** Built in `backend-order-try`, not committed yet: `accountOf` in `lib/server/request.ts` compares the header `X-Souqak-Account` with the session; a mismatch is 409 `other_account`, a write without it 400 `invalid`, `fields.account: required`. `tests/wrong-account.mjs` finds every writing route by itself (86 asked, 18 left out with a reason). Frontend has the exact shape and builds no check of its own. Check running: `D:/Souqak-Setup/backend/logs-account`.
+2. **Three more switches**, off, checked on the server, with tests: investor figures (list, store, compare, export), buyers' photos of returned goods for the store, supplier product pictures for traders. Pattern: `lib/server/access-switches.ts`. Investor figures: write as advice only, no single day for a small store, only a week or month with enough orders. **Then the one report to the Head.**
+3. **Late payment:** arrives after the order is over: record it, show it to staff, mark it to be returned. Simulation only, tested.
+4. **Parts 2 and next, locally,** in the agreed order, suites run on each part alone. No push, no pull request. They wait for 180 merged AND Saad's yes that every confirmed account may buy and manage its own records.
+5. Then the main routes once in a browser with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+180: Code's review passed on `6abff852`; Functional runs three checks, the Head merges. Questions for Saad go through the Head, one at a time, returns after the demo questions.
+Later: when Frontend's pages send the store id, take the old word out.
 **Store names:**
 - `storeId`, `storeAr`, `storeEn` on every product of the search, `/api/catalog/products`, the cards of home and store pages (these now also have `soldOut`) and the saved products. The basket already had `merchantId`, which is the same id.
 - `?store=` takes the id first, then the old word. The search answers `store: { id, ar, en }` or null.
