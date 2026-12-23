@@ -65,6 +65,15 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, about 07:00 (fresh start). This part wins over everything below.**
+- **Point 1 done:** `backend/base` = `90502b91`, pushed, nine check parts passed (1,364 passed, 1 skipped, `logs-account-2`), scan clean. 176 runs it as `f615c89c`, **result open**. Frontend has the commit and the rules for guests, sign-in, sign-out and older pages.
+- **Point 2, pull request 180:** `8abcd4e8` in worktree `backend-main-1`, committed, **not pushed**. 16 rights moved from `sq_member` to `sq_app`. Full check in `logs-180-rights`. Quality is told. **Next:** check green, scan (from `6abff852`), push, correct the text of the pull request (list of rights, "gives nobody new access" is wrong), give the difference to Code Review and Functional, same change into the base with the list pinned again, then the one report to the Head. No merge.
+  - Rights left for old logins: `staff_allowed` (sq_member) and `shopper_allowed` (sq_shopper), both answer only about the person itself. Lists: `D:/Souqak-Setup/backend/order/rights.mjs` and `r-*.txt`.
+  - **For the Head:** in the whole base the later parts grant about 250 functions to the shared older roles, so an old personal login can call them directly, past the server switches.
+- **Point 3 built:** `76caba06`, local, branch `backend/more-switches`, worktree `backend-switches` (`node_modules` is a junction). Touched suites and types passed, full check open. `SOUQAK_INVESTOR_FIGURES`, `SOUQAK_RETURN_PHOTOS`, `SOUQAK_SUPPLIER_PICTURES`.
+- Then points 4 and 5 of the order below.
+
+**Before this fresh start:**
 **Newest. `backend/base` = `9131dee1`, pushed** (06:30): piece 15 and the store names. All nine check parts passed (1,361 passed, 1 skipped, logs in `D:/Souqak-Setup/backend/logs-store-names`), scan clean. 176 was all green on `0007b8ee` with the race of two returns; it runs `9131dee1` as `9e6dc2f2`, **result open**. Told: Frontend, Quality. **The one report to the Head is sent**; it asks for the review of 180.
 176 is all green on `9131dee1` too.
 
