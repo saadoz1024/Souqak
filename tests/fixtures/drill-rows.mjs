@@ -71,7 +71,6 @@ export const rowsBefore = {
     UPDATE souqak.stores SET kind = 'factory' WHERE id = 'drill-factory';
     INSERT INTO souqak.staff VALUES ('drill-second-buyer', true, '{}')`,
   "2026-12-25-money.sql": `
-    GRANT SELECT ON souqak.stores TO sq_guest;
     INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision, status,
         held_until, delivery, ship_to, bill_to, items_minor, savings_minor, discount_minor, shipping_minor,
         tax_minor, total_minor, paid_at)
@@ -103,6 +102,18 @@ export const rowsBefore = {
         unit_price_halalas, total_halalas) VALUES ('q-2026-00001', 1, 1, 'drill-cup', 'كوب', 'Cup', 100, 500, 50000);
     UPDATE sourcing.versions SET sent_at = now() WHERE quote_id = 'q-2026-00001';
     UPDATE souqak.orders SET status = 'completed' WHERE id = 'drill-order-2'`,
+  "2026-12-29-keep-draft.sql": `
+    INSERT INTO appearance_private.site_drafts (merchant_id, page, revision, data, saved_by)
+      VALUES (${vendor}, 'home', 3, '{"heading":"Drill"}', 'drill-vendor-owner')`,
+  // One application that waits without a document and one that was approved: both stay as they are.
+  "2026-12-31-required-documents.sql": `
+    INSERT INTO service_private.applications (id, person, kind, status, steps, sent_steps, sent_at, store_id)
+      SELECT 'a-drill-' || status, person, 'vendor', status, steps::jsonb, steps::jsonb, now(), store
+      FROM (VALUES ('drill-buyer', 'submitted', '{"store":{"link":"drill-new-shop","name":"Drill new"}}', NULL),
+                   ('drill-vendor-owner', 'approved', '{"store":{"link":"drill-vendor","name":"Drill"}}',
+                     ${vendor})) a(person, status, steps, store);
+    INSERT INTO service_private.history (about, about_id, actor, action, revision)
+      VALUES ('application', 'a-drill-submitted', 'drill-buyer', 'send', 1)`,
 };
 
 // What the migrations themselves change in rows that were there before: "migration table". Anything else
@@ -136,5 +147,7 @@ export const backfills = [
     "SELECT count(*) FROM money.events WHERE kind = 'sale' AND source = 'wholesale'", 1],
   ["the old received supplier order is noted", "SELECT count(*) FROM money.wholesale_received", 1],
   ["old buyers are store customers", "SELECT count(*) FROM souqak.store_customers", 1],
+  ["stores from before stay open to shoppers", "SELECT count(*) FROM souqak.stores WHERE NOT is_open", 0],
+  ["no constraint is left unchecked", "SELECT count(*) FROM pg_constraint WHERE NOT convalidated", 0],
   ["the ledger balances", "SELECT coalesce(sum(amount_minor), 0) FROM money.entries", 0],
 ];
