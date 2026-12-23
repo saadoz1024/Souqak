@@ -75,6 +75,7 @@ svg { display: block; flex: none; }
   .frame { min-height: 100vh; }
 }
 
+html:has(dialog[open]) { overflow: hidden; }
 h3 { margin: 0; }
 button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

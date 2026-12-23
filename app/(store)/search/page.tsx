@@ -4,7 +4,7 @@ import { publicSnapshot } from "../../../lib/dashboard-server";
 import { visibleLabels } from "../../../lib/labels";
 import { shownPicture } from "../../../lib/product-picture";
 import { searchResults } from "../../../lib/search-results";
-import { visitor } from "../../../lib/visitor";
+import { shopVisitor } from "../../../lib/visitor";
 import { Search } from "../../../components/store/search";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export default async function SearchPage({ searchParams }: {
 
   // A failed search must not look like an empty one.
   const asked = await headers();
-  const [snapshot, who] = await Promise.all([publicSnapshot(asked).catch(() => null), visitor(asked)]);
+  const [snapshot, { visitor, basket }] = await Promise.all([publicSnapshot(asked).catch(() => null), shopVisitor(asked)]);
   if (!snapshot) {
     return (
       <main style={{ padding: 48 }}>
@@ -38,5 +38,5 @@ export default async function SearchPage({ searchParams }: {
   const results = searchResults(items, params);
   return <Search lang={lang} query={params.toString()} results={results}
     pictures={Object.fromEntries(results.items.map(({ slug, image }) => [slug, shownPicture(image)]))}
-    products={items} categories={visibleLabels(items).categories} visitor={who} />;
+    products={items} categories={visibleLabels(items).categories} visitor={visitor} first={basket} />;
 }

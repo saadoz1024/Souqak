@@ -1,0 +1,272 @@
+"use client";
+import { ImageOff, Store } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { Locale, Product } from "../../lib/catalog";
+import { countItems, readListings, refusedWords, sums, type Line } from "../../lib/shop-basket";
+import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
+import type { Visitor } from "../../lib/visitor";
+import { StoreHeader } from "./header";
+import { useShopBasket, type ShopBasket } from "./shop-basket";
+import css from "./basket-page.module.css";
+
+type Words = (ar: string, en: string) => string;
+const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
+
+/** W036, W037 when it is empty, and the question of W038 before a product leaves. */
+export function Basket({ lang, products, pictures, categories, visitor, first, address }: {
+  lang: Locale;
+  products: Product[];
+  pictures: Record<string, string | null>;
+  categories: { slug: string; ar: string; en: string }[];
+  visitor: Visitor;
+  first: StoredBasket | null;
+  /** The default address in one line. Null for a guest, "" when there is none, "failed" when it could not be read. */
+  address: string | null;
+}) {
+  const t: Words = (ar, en) => lang === "ar" ? ar : en;
+  const router = useRouter();
+  const basket = useShopBasket({ lang, products, pictures, visitor, first });
+  // Chosen for payment. The choice belongs to this page, and everything starts chosen.
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState<Line | "all" | null>(null);
+  const [said, setSaid] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
+
+  const sold = basket.lines.filter(line => line.priceMinor !== null);
+  const gone = basket.lines.filter(line => line.priceMinor === null);
+  const groups = Map.groupBy(sold, line => line.store ?? "");
+  const { count, total, saving } = sums(sold.filter(line => !left.has(line.slug)));
+  const nothing = basket.loaded && !basket.lines.length;
+  const choose = (lines: Line[], on: boolean) => setLeft(before => {
+    const next = new Set(before);
+    for (const { slug } of lines) next[on ? "delete" : "add"](slug);
+    return next;
+  });
+  const name = (line: Line) => line.name?.[lang] ?? t("منتج لم يعد معروضًا", "A product no longer for sale");
+
+  async function remove() {
+    const what = asking;
+    setAsking(null);
+    if (what === "all") { if (await basket.clear()) setSaid(t("السلة فارغة الآن.", "The basket is empty now.")); }
+    else if (what) { basket.set(what.slug, null); choose([what], true); setSaid(t("أُزيل من السلة: ", "Removed from the basket: ") + name(what)); }
+    title.current?.focus();
+  }
+
+  const box = (label: string, checked: boolean, some: boolean, change: (on: boolean) => void) => (
+    <label className={css.round}>
+      <input type="checkbox" aria-label={label} checked={checked} ref={input => { if (input) input.indeterminate = some; }}
+        onChange={event => change(event.target.checked)} />
+      <Check />
+    </label>
+  );
+  const product = (line: Line) => {
+    const id = "line-" + line.slug;
+    return (
+      <li className={css.product} key={line.slug} data-testid="basket-line">
+        {line.priceMinor !== null && box(t("اختيار للدفع: ", "Choose for payment: ") + name(line), !left.has(line.slug), false, on => choose([line], on))}
+        <div className={css.shot}>{line.image ? <img src={line.image} alt="" /> : <ImageOff size={40} strokeWidth={1.2} aria-hidden="true" />}</div>
+        <div className={css.details}>
+          <h3 id={id}>{line.name ? <a href={"/?product=" + line.slug}>{name(line)}</a> : name(line)}</h3>
+          {line.short && <p className={css.short}>{line.short === "all" ? t("نفد من المخزون الآن.", "Out of stock now.") : t("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose.")}</p>}
+          <div className={css.meta}>
+            {line.priceMinor === null ? (
+              <button type="button" className={css.out} aria-describedby={id} onClick={() => setAsking(line)}>{t("إزالة", "Remove")}</button>
+            ) : <>
+              <p className={css.prices}><strong><bdi dir="ltr">{price(line.priceMinor)}</bdi></strong>
+                {line.originalMinor! > line.priceMinor && <s><bdi dir="ltr">{price(line.originalMinor!)}</bdi></s>}</p>
+              <div className={css.stepper} role="group" aria-labelledby={id}>
+                <button type="button" className={css.step} aria-label={t("زيادة الكمية", "Increase quantity")} disabled={line.quantity >= 99}
+                  onClick={() => basket.set(line.slug, line.quantity + 1)}><Sign plus /></button>
+                <span className={css.qty} role="status"><span className="spoken">{t("الكمية", "Quantity")} </span>{line.quantity}</span>
+                {/* One less than one is taking it out, and that asks first. */}
+                <button type="button" className={css.step} aria-label={line.quantity > 1 ? t("تقليل الكمية", "Decrease quantity") : t("إزالة من السلة", "Remove from the basket")}
+                  onClick={() => line.quantity > 1 ? basket.set(line.slug, line.quantity - 1) : setAsking(line)}><Sign /></button>
+              </div>
+            </>}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
+  const problem = basket.refused && refusedWords(basket.refused, lang);
+  return (
+    <>
+      <StoreHeader lang={lang} categories={categories} basket={basket.count} visitor={visitor} here="/basket" />
+      <main className={css.checkout}>
+        <div className={nothing ? css.columns + " " + css.none : css.columns}>
+          <div className={css.cart}>
+            <div className={css["cart-head"]}>
+              <h1 ref={title} tabIndex={-1}>{t("عرباتك", "Your basket")}{basket.loaded && ` (${countItems(basket.count, lang)})`}</h1>
+              {basket.lines.length > 0 && <button type="button" className={css.clear} onClick={() => setAsking("all")}>{t("مسح الكل", "Clear all")}</button>}
+            </div>
+            <p className="spoken" role="status">{said}</p>
+            <div role="alert">{problem && (
+              <p className={css.problem}><span>{problem}</span>
+                {basket.refused === "signed_out" ? <a href="/sign-in?next=%2Fbasket">{t("تسجيل الدخول", "Sign in")}</a>
+                  : !basket.loaded && <button type="button" onClick={() => { basket.forget(); router.refresh(); }}>{t("حاول مرة أخرى", "Try again")}</button>}</p>
+            )}</div>
+            {basket.account && basket.loaded && <FromDevice lang={lang} t={t} basket={basket} done={setSaid} />}
+            {!basket.loaded ? !problem && <p className={css.wait} role="status">{t("جارٍ تحميل السلة…", "Loading the basket…")}</p>
+              : nothing ? (
+                <div className={css.empty}>
+                  <span className={css.art} aria-hidden="true"><ImageOff size={48} strokeWidth={1} /></span>
+                  <h2>{t("لا توجد منتجات بعد", "No products yet")}</h2>
+                  <p>{t("ستظهر المنتجات المضافة هنا", "Added products will appear here")}</p>
+                  <a className={css.explore} href="/search">{t("استكشف المنتجات", "Explore products")}</a>
+                </div>
+              ) : (
+                <div className={css.stores}>
+                  {[...groups].map(([store, lines], i) => {
+                    const on = lines.filter(line => !left.has(line.slug)).length;
+                    return (
+                      <section className={css.store} key={store} aria-labelledby={"store-" + i}>
+                        <div className={css["store-head"]}>
+                          {box(t("اختيار كل منتجات ", "Choose everything from ") + store, on === lines.length, on > 0 && on < lines.length, all => choose(lines, all))}
+                          <span className={css["store-logo"]} aria-hidden="true"><Store size={18} strokeWidth={1.6} /></span>
+                          <h2 id={"store-" + i}><bdi>{store}</bdi></h2>
+                        </div>
+                        <ul>{lines.map(product)}</ul>
+                      </section>
+                    );
+                  })}
+                  {gone.length > 0 && (
+                    <section className={css.store} aria-labelledby="store-gone">
+                      <div className={css["store-head"]}><h2 id="store-gone">{t("لم تعد معروضة للبيع", "No longer for sale")}</h2></div>
+                      <ul>{gone.map(product)}</ul>
+                    </section>
+                  )}
+                </div>
+              )}
+          </div>
+          <div className={css.side}>
+            <div className={css["ship-box"]}>
+              <div className={css["ship-to"]}>
+                <span className={css.pin}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.7-3.5-3.6M8.6 17c1.8 1.3 5 1.3 6.8 0" /></svg></span>
+                <div className={css["ship-text"]}>
+                  <h2>{t("الشحن إلى", "Ship to")}</h2>
+                  <p>{address === "failed" ? t("تعذّر تحميل عنوانك الآن.", "Your address cannot be loaded just now.")
+                    : address ? <bdi>{address}</bdi>
+                    : address === "" ? t("لا يوجد عنوان محفوظ بعد.", "No saved address yet.")
+                    : visitor === "out" ? <a href="/sign-in?next=%2Fbasket">{t("سجّل الدخول لترى عنوانك", "Sign in to see your address")}</a>
+                    : t("العناوين غير متاحة هنا بعد.", "Addresses are not available here yet.")}</p>
+                </div>
+              </div>
+              <section className={css.summary} aria-labelledby="summary-title">
+                <h2 id="summary-title">{t("ملخص الطلب", "Order summary")}</h2>
+                <dl aria-live="polite">
+                  <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")} ({countItems(count, lang)})</dt><dd><bdi dir="ltr">{price(total + saving)}</bdi></dd></div>
+                  {saving > 0 && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(saving)}</bdi></dd></div>}
+                  <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
+                  <div className={css.row}><dt>{t("الضرائب", "Tax")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
+                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")}</dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
+                </dl>
+                <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
+                <p className={css.note} id="why-next">{t("الدفع غير متاح بعد.", "Payment is not available yet.")}</p>
+              </section>
+            </div>
+            <div className={css.gift}>
+              <label className={css.round}><input type="checkbox" disabled aria-labelledby="gift-title" aria-describedby="why-gift" /><Check /></label>
+              <div className={css["gift-text"]}>
+                <h2 id="gift-title">{t("اطلب كهدية", "Order as a gift")}</h2>
+                <p>{t("قدم مفاجأة لأحبائك، أسهل مع خدمة سوقك", "Surprise your loved ones, easier with Souqak service")}</p>
+                <p className={css.note} id="why-gift">{t("الإهداء غير متاح بعد.", "Gifting is not available yet.")}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+      <Question t={t} what={asking} name={asking && asking !== "all" ? name(asking) : ""} keep={() => setAsking(null)} remove={() => void remove()} />
+    </>
+  );
+}
+
+/** W038. */
+function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all" | null; name: string; keep: () => void; remove: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (what && !dialog.current?.open) dialog.current?.showModal();
+    if (!what) dialog.current?.close();
+  }, [what]);
+  const all = what === "all";
+  return (
+    <dialog ref={dialog} className={css.remove} aria-labelledby="remove-title" aria-describedby="remove-text" onClose={keep}>
+      <button type="button" className={css.close} aria-label={t("إغلاق", "Close")} onClick={keep}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
+      <h2 id="remove-title">{all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
+      <p className={css["remove-text"]} id="remove-text">{all ? t("ستخرج كل المنتجات من السلة. تبقى المفضلة كما هي.", "Every product leaves the basket. Your favourites stay as they are.")
+        : t("هل تريد إزالة هذا العنصر؟ يمكنك إضافته مرة أخرى لاحقًا إذا غيرت رأيك.", "Do you want to remove this item? You can add it again later if you change your mind.")}</p>
+      {what && !all && (
+        <div className={css.chosen}>
+          <span className={css["chosen-art"]}>{what.image ? <img src={what.image} alt="" /> : <ImageOff size={28} strokeWidth={1.2} aria-hidden="true" />}</span>
+          <div><p>{name}</p>{what.priceMinor !== null && <strong><bdi dir="ltr">{price(what.priceMinor)}</bdi></strong>}</div>
+        </div>
+      )}
+      <button type="button" className={css["choice-remove"]} onClick={remove}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
+      <button type="button" className={css["choice-keep"]} autoFocus onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep this")}</button>
+    </dialog>
+  );
+}
+
+/** After signing in: what this device still holds joins the account only after the person has seen it. */
+function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket: ShopBasket; done: (words: string) => void }) {
+  const { device } = basket;
+  const [listings, setListings] = useState<Listing[] | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The server takes 100 at a time. The next hundred is offered after this one.
+  const every = device.loaded ? [...new Set([...Object.keys(device.items), ...device.saved])].sort() : [];
+  const slugs = every.slice(0, 100);
+  const key = JSON.stringify(slugs.map(slug => [slug, device.items[slug] ?? null, device.saved.includes(slug)]));
+  useEffect(() => {
+    let here = true;
+    setListings(null);
+    if (slugs.length) void readListings(slugs).then(answer => { if (here && "value" in answer) setListings(answer.value.listings); });
+    return () => { here = false; };
+  }, [key]);
+  if (hidden || !listings?.length) return null;
+
+  const words = (listing: Listing) => {
+    const [mine, theirs] = [basket.items[listing.slug], device.items[listing.slug]];
+    return theirs === undefined ? t("إلى المفضلة", "to your favourites")
+      : mine ? t(`في سلتك من قبل، وتبقى الكمية ${mine}`, `already in your basket, the quantity stays ${mine}`) : t(`الكمية ${theirs}`, `quantity ${theirs}`);
+  };
+  async function join() {
+    setBusy(true);
+    // The same request keeps the same number, so that trying again after a broken connection adds nothing twice.
+    let id = "";
+    try {
+      const [before, was] = JSON.parse(localStorage.getItem("souqak.join") ?? "[]");
+      if (was === key) id = before;
+    } catch { /* Not ours, or storage is closed. */ }
+    id ||= crypto.randomUUID();
+    try { localStorage.setItem("souqak.join", JSON.stringify([id, key])); } catch { /* Then only this try has the number. */ }
+    const refused = await basket.save({ type: "merge", id, items: listings!.map(({ slug, productId, merchantId }) =>
+      ({ slug, quantity: device.items[slug] ?? null, saved: device.saved.includes(slug), selection: { productId, merchantId } })) });
+    if (refused === null || refused === "used") {
+      if (every.length === slugs.length) await device.clear();
+      else for (const slug of slugs) {
+        if (device.items[slug]) device.quantity(slug, 0);
+        if (device.saved.includes(slug)) device.toggle(slug);
+      }
+      try { localStorage.removeItem("souqak.join"); } catch { /* It is only a number. */ }
+      done(t("أُضيفت المنتجات إلى سلتك.", "The products were added to your basket."));
+    }
+    setBusy(false);
+  }
+  return (
+    <section className={css.device} aria-labelledby="device-title">
+      <h2 id="device-title">{t("منتجات اخترتها على هذا الجهاز", "Products chosen on this device")}</h2>
+      <p>{t("اختيرت قبل تسجيل الدخول. هل تضيفها إلى سلة حسابك؟", "They were chosen before signing in. Add them to the basket of your account?")}</p>
+      <ul>{listings.map(listing => <li key={listing.slug}><bdi>{lang === "ar" ? listing.nameAr : listing.nameEn}</bdi> <span>{words(listing)}</span> <bdi dir="ltr">{price(listing.priceMinor)}</bdi></li>)}</ul>
+      {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
+      <div>
+        <button type="button" className={css.join} disabled={busy} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
+        <button type="button" className={css.later} disabled={busy} onClick={() => setHidden(true)}>{t("ليس الآن", "Not now")}</button>
+      </div>
+    </section>
+  );
+}
+
+const Check = () => <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4 12 5 5 11-11" /></svg>;
+const Sign = ({ plus }: { plus?: boolean }) => <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d={plus ? "M4.5 12h15M12 4.5v15" : "M4.5 12h15"} /></svg>;

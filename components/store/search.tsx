@@ -6,10 +6,12 @@ import { useEffect, useId, useOptimistic, useState, useTransition } from "react"
 import type { Locale, Product } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
+import type { Basket } from "../../lib/server/shopper-basket";
+import { refusedWords } from "../../lib/shop-basket";
 import type { Visitor } from "../../lib/visitor";
 import { priceDistribution } from "../price-distribution";
-import { useBasket } from "../basket";
 import { StoreHeader } from "./header";
+import { useShopBasket } from "./shop-basket";
 import empty from "./empty.module.css";
 import css from "./search.module.css";
 
@@ -19,7 +21,7 @@ type Words = (ar: string, en: string) => string;
 const number = new Intl.NumberFormat("en-US");
 const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
 
-export function Search({ lang, query, results, products, pictures, categories, visitor }: {
+export function Search({ lang, query, results, products, pictures, categories, visitor, first }: {
   lang: Locale;
   /** The search part of the address, without the question mark. */
   query: string;
@@ -30,12 +32,14 @@ export function Search({ lang, query, results, products, pictures, categories, v
   pictures: Record<string, string | null>;
   categories: Label[];
   visitor: Visitor;
+  /** The basket of the account, null for a guest. */
+  first: Basket | null;
 }) {
   const router = useRouter();
   const [waiting, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [toast, setToast] = useState("");
-  const basket = useBasket(products);
+  const basket = useShopBasket({ lang, products, visitor, first });
   const t: Words = (ar, en) => lang === "ar" ? ar : en;
   // What the person has just chosen shows at once, and the next choice builds on it. The products follow.
   const [chosen, choose] = useOptimistic(query);
@@ -157,10 +161,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
                   <Card key={product.slug} product={product} picture={pictures[product.slug]} lang={lang} t={t} saved={basket.saved.includes(product.slug)}
                     full={(basket.items[product.slug] ?? 0) >= 99}
                     save={() => basket.toggle(product.slug)}
-                    add={() => {
-                      basket.add(product.slug, 1);
-                      setToast(t("أُضيف إلى السلة", "Added to the basket"));
-                    }} />
+                    add={async () => { if (await basket.add(product.slug)) setToast(t("أُضيف إلى السلة", "Added to the basket")); }} />
                 ))}
               </ul>
             ) : (
@@ -174,7 +175,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
         </div>
       </main>
       <p className={css.toast} role="status">
-        {basket.error ? t("تعذّر الحفظ على هذا الجهاز.", "This could not be saved on this device.") : toast}
+        {basket.refused ? refusedWords(basket.refused, lang) : toast}
       </p>
     </>
   );

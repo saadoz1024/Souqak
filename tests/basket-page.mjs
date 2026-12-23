@@ -1,0 +1,60 @@
+// The calls of the basket page against the real routes and the embedded database.
+// Run with: node --test tests/basket-page.mjs
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import { POST as signIn } from "../app/api/account/sign-in/route.ts";
+import { GET, POST } from "../app/api/shopper/basket/route.ts";
+import { GET as listings } from "../app/api/shopper/basket/listings/route.ts";
+import { changeStored, readListings, readStored } from "../lib/shop-basket.ts";
+import { openTestPeople } from "./fixtures/test-people.mjs";
+
+const origin = "http://127.0.0.1:3000", host = "127.0.0.1:3000";
+
+test("a basket is saved for its own person only, and refusals change nothing", async t => {
+  const { people, as, close } = await openTestPeople({ origin });
+  t.after(close);
+  const enter = async ({ email, password }) => (await signIn(new Request(origin + "/api/account/sign-in", { method: "POST",
+    headers: { host, origin, "content-type": "application/json" }, body: JSON.stringify({ email, password }) }))).headers.get("set-cookie").split(";")[0];
+  const [shopper, other] = [await enter(people.shopper), await enter(people.vendor)];
+  const send = (cookie, from = origin) => (address, init = {}) => {
+    const request = new Request(origin + address, { ...init, headers: { ...init.headers, host, cookie, ...(init.method && { origin: from }) } });
+    return address.includes("/listings") ? listings(request) : init.method ? POST(request) : GET(request);
+  };
+  const mine = send(shopper);
+  const [a, b, c] = (await as(null, "SELECT slug FROM souqak.public_catalog ORDER BY slug LIMIT 3")).map(row => row.slug);
+  const change = async (revision, wish, by = mine) => await changeStored(revision, wish, by);
+  const saved = async (by = mine) => (await readStored(by)).value;
+
+  assert.deepEqual((await saved()).items, []);
+  let { value } = await change("0", { type: "quantity", slug: a, quantity: 2 });
+  assert.equal(value.count, 2);
+  assert.ok(value.items[0].priceMinor > 0 && value.items[0].storeName);
+  assert.deepEqual(await change("0", { type: "quantity", slug: a, quantity: 9 }), { refused: "stale" });
+  ({ value } = await change(value.revision, { type: "save", slug: b, saved: true }));
+  assert.equal(value.count, 2, "a favourite is not in the basket");
+  assert.deepEqual(await change(value.revision, { type: "quantity", slug: "nothing-here", quantity: 1 }), { refused: "not_for_sale" });
+  assert.equal((await saved()).revision, value.revision);
+
+  assert.deepEqual((await saved(send(other))).items, [], "another person has their own basket");
+  assert.deepEqual(await readStored(send("souqak-session=nobody")), { refused: "signed_out" });
+  assert.deepEqual(await change(value.revision, { type: "clear" }, send(shopper, "https://evil.example")), { refused: "denied" });
+
+  // The basket of the device: what is there already stays, and the same request never counts twice.
+  const { value: { listings: offered } } = await readListings([a, c, "nothing-here"], mine);
+  assert.deepEqual(offered.map(({ slug }) => slug), [a, c]);
+  const merge = { type: "merge", id: randomUUID(), items: offered.map(({ slug, productId, merchantId }) => ({ slug, quantity: 5, saved: false, selection: { productId, merchantId } })) };
+  ({ value } = await change(value.revision, merge));
+  assert.deepEqual(Object.fromEntries(value.items.map(({ slug, quantity }) => [slug, quantity])), { [a]: 2, [b]: null, [c]: 5 });
+  assert.deepEqual(await change(value.revision, merge), { refused: "used" });
+
+  ({ value } = await change(value.revision, { type: "quantity", slug: a, quantity: null }));
+  assert.equal(value.count, 5);
+  await as(null, "UPDATE souqak.products SET published = false WHERE slug = $1", [c]);
+  value = await saved();
+  assert.deepEqual([value.count, value.items.find(({ slug }) => slug === c).priceMinor], [0, null], "no longer for sale");
+  ({ value } = await change(value.revision, { type: "clear" }));
+  assert.deepEqual(value.items.map(({ slug, quantity, saved }) => [slug, quantity, saved]), [[b, null, true]], "favourites stay");
+  const strange = await mine("/api/shopper/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision: value.revision, change: { type: "clear", all: true } }) });
+  assert.equal(strange.status, 400);
+});
