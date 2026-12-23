@@ -105,9 +105,10 @@ CREATE TRIGGER never_change BEFORE UPDATE OR DELETE ON money.entries
 CREATE TRIGGER never_empty BEFORE TRUNCATE ON money.entries
     FOR EACH STATEMENT EXECUTE FUNCTION money.never_change();
 
--- Checked when the transaction ends, so that the entries of one event can be written one by one.
+-- Checked when the transaction ends, so that the entries of one event can be written one by one. By
+-- then it runs as whoever saves, who may not read the ledger, so it reads with the owner's rights.
 CREATE FUNCTION money.check_balanced() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     target bigint := coalesce((to_jsonb(NEW)->>'event_id')::bigint, (to_jsonb(NEW)->>'id')::bigint);
 BEGIN
@@ -543,22 +544,22 @@ CREATE FUNCTION souqak.money_line(target bigint) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     store text := money.acting_store('read');
-    found record;
+    picked record;
     behind jsonb;
 BEGIN
     IF store IS NULL THEN
         RETURN '{"outcome": "denied"}';
     END IF;
-    SELECT * INTO found FROM money.history_lines(store) l WHERE l.id = target;
+    SELECT * INTO picked FROM money.history_lines(store) l WHERE l.id = target;
     IF NOT FOUND THEN
         RETURN '{"outcome": "missing"}';
     END IF;
-    IF found.source = 'shop' THEN
+    IF picked.source = 'shop' THEN
         SELECT jsonb_build_object('order', jsonb_build_object('itemsMinor', s.items_minor,
             'discountMinor', s.discount_minor, 'shippingMinor', s.shipping_minor, 'taxMinor', s.tax_minor,
             'totalMinor', s.total_minor, 'status', s.status, 'lines', souqak.order_lines_view(s.order_id, s.merchant_id)))
-        INTO behind FROM souqak.shopper_order_stores s WHERE s.order_id = found.order_id AND s.merchant_id = store;
-    ELSIF found.source = 'wholesale' THEN
+        INTO behind FROM souqak.shopper_order_stores s WHERE s.order_id = picked.order_id AND s.merchant_id = store;
+    ELSIF picked.source = 'wholesale' THEN
         SELECT jsonb_build_object('quote', jsonb_build_object('id', q.id, 'itemsMinor', v.subtotal_halalas,
             'discountMinor', v.discount_halalas, 'shippingMinor', v.shipping_halalas,
             'totalMinor', v.total_halalas, 'status', o.status, 'lines', (
@@ -569,12 +570,12 @@ BEGIN
         INTO behind
         FROM sourcing.quotes q JOIN sourcing.versions v ON v.quote_id = q.id AND v.version = q.version
         JOIN souqak.orders o ON o.id = q.order_id
-        WHERE q.order_id = found.order_id AND q.supplier_id = store;
+        WHERE q.order_id = picked.order_id AND q.supplier_id = store;
     ELSE
         SELECT jsonb_build_object('withdrawal', money.withdrawal_view(w)) INTO behind
-        FROM money.withdrawals w WHERE w.id = found.withdrawal_id;
+        FROM money.withdrawals w WHERE w.id = picked.withdrawal_id;
     END IF;
-    RETURN jsonb_build_object('outcome', 'ok', 'line', money.line_view(to_jsonb(found))
+    RETURN jsonb_build_object('outcome', 'ok', 'line', money.line_view(to_jsonb(picked))
         || jsonb_build_object('simulated', true, 'currency', 'SAR') || coalesce(behind, '{}'));
 END
 $$;
@@ -1077,7 +1078,7 @@ BEGIN
             SELECT FROM money.plans p JOIN souqak.stores st ON st.kind = p.store_kind
             WHERE st.id = store AND p.id = wanted_plan
               AND (p.offered OR (had AND NOT s.ended AND p.id = s.plan_id))) THEN
-            RETURN '{"outcome": "invalid"}';
+            RETURN '{"outcome": "unknown_plan"}';
         END IF;
         IF had AND NOT s.ended THEN
             UPDATE money.subscriptions x SET stops = false,
