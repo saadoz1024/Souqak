@@ -16,18 +16,21 @@ export type Group = "sales" | "growth" | "orders" | "products";
 export type Access = Record<Group, "open" | "closed" | "locked">;
 /** Zero is zero. `null` always comes with why. */
 export type Measure = { value: number | null; reason?: "closed" | "locked" | "no_data" | "no_period_before"
-  | "not_counted" | "too_few_stores" | "fixed_periods_only" };
+  | "not_counted" | "too_few_stores" | "too_few_orders" | "fixed_periods_only" };
 export type Consent = Record<Group, boolean> & { revision: string; agreedAt: string | null };
 export type Card = { store: string; name: { ar: string; en: string }; city: string | null; categories: string[] };
 export type Summary = Card & { access: Access; salesMinor: Measure; salesGrowthPercent: Measure; orders: Measure;
   ordersGrowthPercent: Measure; averageOrderMinor: Measure; newCustomers: Measure; repurchasePercent: Measure;
   returnPercent: Measure };
 export type Details = {
-  days: { day: string; salesMinor: Measure; orders: Measure; salesGrowthPercent: Measure }[];
-  months: { month: string; salesMinor: Measure }[];
+  /** Whole weeks that are over, Sunday to Saturday. Never a single day. */
+  weeks: { from: string; to: string; salesMinor: Measure; orders: Measure; salesGrowthPercent: Measure }[];
+  /** The weeks that end in the month. */
+  months: { month: string; from: string; to: string; salesMinor: Measure }[];
   products: { value: { productId: string; nameAr: string; nameEn: string; image: string | null; sold: Measure;
     totalMinor: Measure; salesGrowthPercent: Measure }[] | null; reason?: "closed" | "locked" };
 };
+/** `from` and `to` are the weeks that were counted, not always the days that were asked for. */
 export type StoreView = Summary & Details & { from: string; to: string; currency: "SAR"; chat: string;
   watched: boolean };
 export type Comparison = { from: string; to: string; currency: "SAR";
@@ -168,6 +171,7 @@ const reasons: Record<string, { ar: string; en: string }> = {
   no_period_before: { ar: "لا توجد فترة سابقة", en: "No period before" },
   not_counted: { ar: "لا يُحسب بعد", en: "Not counted yet" },
   too_few_stores: { ar: "عدد المتاجر غير كافٍ", en: "Too few stores" },
+  too_few_orders: { ar: "عدد الطلبات غير كافٍ", en: "Too few orders" },
   fixed_periods_only: { ar: "لفترات 7 و30 و90 يومًا فقط", en: "Only for 7, 30 and 90 days" },
   not_available: { ar: "غير متاح", en: "Not available" },
 };

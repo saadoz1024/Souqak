@@ -26,7 +26,13 @@ function orderId() {
   return "ord-260101-" + tail;
 }
 const riyadhToday = () => new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-const noon = n => `${new Date(Date.parse(riyadhToday()) - n * 86_400_000).toISOString().slice(0, 10)}T09:00:00Z`;
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+// The last Saturday that is over in Riyadh, counted without the database.
+const yesterday = Date.parse(riyadhToday()) - 86_400_000;
+const saturday = yesterday - ((new Date(yesterday).getUTCDay() + 1) % 7) * 86_400_000;
+/** The day n days before that Saturday, and noon of it. Negative n lies in the week that still runs. */
+const day = n => dayOf(saturday - n * 86_400_000);
+const noon = n => day(n) + "T09:00:00Z";
 
 test("investors", async t => {
   const app = await embeddedApp(t);
@@ -79,6 +85,11 @@ test("investors", async t => {
       VALUES ($1,'card',$2,'succeeded',$3)`, [id, price, at]);
   }
 
+  // One order is enough here, so that a few sales show every figure. The rule itself has its own test
+  // below, with the number that is set at the start.
+  assert.deepEqual(await admin("SELECT least_orders FROM souqak.investor_settings"), [{ least_orders: 10 }]);
+  await admin("ALTER TABLE souqak.investor_settings DROP CONSTRAINT investor_settings_least_orders_check");
+  await admin("UPDATE souqak.investor_settings SET least_orders = 1");
   await sale("shop-a", noon(1), 1000);
   await sale("shop-a", noon(2), 3000);
   await sale("shop-a", noon(3), 999, "cancelled");
@@ -132,8 +143,10 @@ test("investors", async t => {
     assert.deepEqual(seen.salesGrowthPercent, { value: 100 });
     assert.deepEqual(seen.returnPercent, { value: 0 }, "nothing came back");
     assert.deepEqual(seen.newCustomers, { value: 0 }, "zero is zero");
-    assert.equal(seen.days.length, 30);
-    assert.equal(seen.days.reduce((sum, d) => sum + d.salesMinor.value, 0), 4000);
+    assert.deepEqual([seen.from, seen.to], [day(27), day(0)], "whole weeks that are over");
+    assert.deepEqual(seen.weeks.map(w => [w.from, w.to, w.salesMinor.value]),
+      [[day(27), day(21), null], [day(20), day(14), null], [day(13), day(7), null], [day(6), day(0), 4000]]);
+    assert.equal("days" in seen, false);
     assert.equal(seen.months.length, 6);
     assert.deepEqual(seen.products.value.map(p => [p.productId, p.sold, p.totalMinor]),
       [["shop-a-cup", { value: 2 }, { value: 4000 }]]);
@@ -154,7 +167,7 @@ test("investors", async t => {
     assert.equal(seen.access.sales, "closed");
     for (const name of ["salesMinor", "averageOrderMinor"])
       assert.deepEqual(seen[name], { value: null, reason: "closed" }, name);
-    assert.ok(seen.days.every(d => d.salesMinor.value === null));
+    assert.ok(seen.weeks.every(w => w.salesMinor.value === null));
     assert.ok(seen.months.every(m => m.salesMinor.value === null));
     assert.ok(seen.products.value.every(p => p.totalMinor.value === null));
     assert.ok(!JSON.stringify(seen).includes("5000"), "the sales of shop-b appear nowhere");
@@ -331,6 +344,83 @@ test("investors", async t => {
     assert.equal(await sales(), "locked");
     await admin("UPDATE money.subscriptions SET stops = true, period_end = current_date - 1");
     assert.equal(await sales(), "open", "an ended plan counts as none");
+  });
+
+  await t.test("no single day, nothing of the running week, and no figure of too few orders", async () => {
+    await admin("UPDATE souqak.investor_settings SET least_orders = 10");
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('shop-w', true, 'vendor', 'Weeks')");
+    await admin(`INSERT INTO souqak.products VALUES ('shop-w-cup', 'shop-w', 'shop-w-cup', true,
+      'كوب', 'Cup', 'c', 'd', 'cat', 'brand', 100, 100, 4, 'store', 1)`);
+    await admin("INSERT INTO souqak.investor_consent VALUES ('shop-w',true,true,true,true,1,now())");
+    const sell = async (count, days, price) => { for (let i = 0; i < count; i++) await sale("shop-w", noon(days), price); };
+    const see = async asked => ok(await investorStore(fund, "shop-w", asked));
+    const few = { value: null, reason: "too_few_orders" };
+    const weeks = seen => seen.weeks.map(w => w.orders.value);
+
+    // The oldest of the four weeks has 12 orders, then 10, 4 and 11.
+    await sell(12, 22, 100);
+    await sell(10, 15, 100);
+    await sell(4, 8, 7777);
+    await sell(9, 1, 100);
+    assert.deepEqual((await see({ days: "7" })).salesMinor, few, "nine are too few");
+    await sell(2, 1, 100);
+    assert.deepEqual((await see({ days: "7" })).orders, { value: 11 });
+
+    const month = await see({ days: "30" });
+    assert.deepEqual([month.from, month.to, month.orders], [day(27), day(0), { value: 37 }]);
+    // The total less the others would give away the week with four orders, so the smallest goes with it.
+    assert.deepEqual(weeks(month), [12, null, null, 11]);
+    for (const week of month.weeks.slice(1, 3))
+      assert.deepEqual([week.salesMinor, week.orders, week.salesGrowthPercent], [few, few, few]);
+    // Fourteen in two small weeks say nothing about either, so the ten may be shown again.
+    await sell(4, 36, 100);
+    assert.deepEqual(weeks(await see({ from: day(41), to: day(0) })), [null, null, 12, null, null, 11]);
+    await sell(3, 29, 100);
+    await sell(3, 30, 100);
+    assert.deepEqual(weeks(await see({ from: day(41), to: day(0) })), [null, null, 12, 10, null, 11]);
+
+    // Free dates grow to whole weeks, so two of them never differ by a day.
+    const wide = await see({ from: day(8), to: day(3) });
+    assert.deepEqual([wide.from, wide.to, wide.orders], [day(13), day(0), { value: 15 }]);
+    for (const from of [day(6), day(3), day(0)])
+      assert.deepEqual((await see({ from, to: day(0) })).orders, { value: 11 }, from);
+
+    // An order of the running week changes nothing, wherever one looks.
+    const everywhere = async () => JSON.stringify([await see({ days: "7" }), await see({ days: "30" }),
+      await see({ days: "90" }), await see({ from: day(3), to: riyadhToday() }), ok(await investorStores(fund, {})),
+      ok(await compareStores(fund, { stores: "shop-a,shop-w" }))]);
+    const before = await everywhere();
+    await sell(12, -1, 55555);
+    assert.equal(await everywhere(), before);
+    if (day(-1) <= riyadhToday())
+      assert.deepEqual(await investorStore(fund, "shop-w", { from: day(-1), to: day(-1) }),
+        { ok: false, code: "invalid", errors: { period: "invalid" } }, "no week of it is over");
+
+    // A product is counted by its orders, and a file says why a figure is missing.
+    await admin(`INSERT INTO souqak.products VALUES ('shop-w-pot', 'shop-w', 'shop-w-pot', true,
+      'قدر', 'Pot', 'c', 'd', 'cat', 'brand', 100, 100, 4, 'store', 1)`);
+    await admin(`UPDATE souqak.shopper_order_lines SET product_id = 'shop-w-pot', slug = 'shop-w-pot', quantity = 50
+      WHERE merchant_id = 'shop-w' AND unit_price_minor = 7777`);
+    const products = (await see({ days: "30" })).products.value;
+    assert.deepEqual(products.map(p => [p.productId, p.sold, p.salesGrowthPercent.reason]),
+      [["shop-w-pot", few, "too_few_orders"], ["shop-w-cup", { value: 33 }, undefined]]);
+    const report = ok(await exportReport(fund, { stores: ["shop-a", "shop-w"], days: "7", language: "en" }));
+    assert.ok(report.csv.includes("Too few orders"), report.csv);
+    // No order and too few look the same.
+    assert.deepEqual((await see({ from: day(90), to: day(85) })).orders, few);
+    await admin("UPDATE souqak.investor_settings SET least_orders = 1");
+  });
+
+  await t.test("a month is the weeks that end in it, and only when it is over", async () => {
+    const { months } = ok(await investorStore(fund, "shop-w", {}));
+    assert.equal(new Set(months.map(m => m.month)).size, 6);
+    for (const [i, { month, from, to }] of months.entries()) {
+      assert.deepEqual([new Date(from).getUTCDay(), new Date(to).getUTCDay(), to.slice(0, 7)], [0, 6, month]);
+      const next = dayOf(Date.parse(to) + 86_400_000);
+      assert.equal(months[i + 1]?.from ?? next, next, "no gap and no overlap");
+      assert.notEqual(dayOf(Date.parse(to) + 7 * 86_400_000).slice(0, 7), month, "all its weeks");
+      assert.ok(to <= day(0));
+    }
   });
 
   await t.test("a failed step leaves nothing behind", async () => {

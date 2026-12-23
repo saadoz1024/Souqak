@@ -7,6 +7,11 @@
 -- looked at again at every answer. A store that never agreed, one that withdrew and one that does not
 -- exist get the same answer. Every figure is counted by the reports migration, never counted anew here.
 --
+-- An investor never sees a single day, nor anything of the week that is still running: a total that
+-- moves with each order tells what that order was worth. Every period is made of whole Riyadh weeks, Sunday
+-- to Saturday, that are over, so subtracting two periods leaves whole weeks. And every figure needs
+-- investor_settings.least_orders in its period.
+--
 -- HOW ANOTHER PIECE JOINS:
 --   souqak.investor_plan_opens         which groups each plan of the money migration opens. All, today.
 --   souqak.investor_return_percent(store, first, last)  answers NULL, "not counted". Piece 15 replaces it.
@@ -27,7 +32,9 @@ INSERT INTO souqak.permissions (name, kind) VALUES
 CREATE TABLE souqak.investor_settings (
     only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
     -- A market average needs at least this many stores. Never fewer than 3, whatever is set.
-    average_stores integer NOT NULL DEFAULT 5 CHECK (average_stores BETWEEN 3 AND 1000)
+    average_stores integer NOT NULL DEFAULT 5 CHECK (average_stores BETWEEN 3 AND 1000),
+    -- A period, a week, a month or a product with fewer orders shows no figure.
+    least_orders integer NOT NULL DEFAULT 10 CHECK (least_orders BETWEEN 5 AND 1000)
 );
 INSERT INTO souqak.investor_settings DEFAULT VALUES;
 
@@ -294,12 +301,46 @@ BEGIN
 END
 $$;
 
--- The numbers of one store in one period, before anything is hidden. NEVER answer this to anybody:
+-- The last Saturday that is over in Riyadh.
+CREATE FUNCTION souqak.investor_last_day() RETURNS date
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT y.day - (extract(dow FROM y.day)::integer + 1) % 7 FROM (SELECT souqak.riyadh_today() - 1 AS day) y
+$$;
+
+-- The period of the reports as whole weeks that are over: 7, 30 and 90 days are the last 1, 4 and 13
+-- weeks, and chosen dates grow to the weeks they lie in. NULL when none of them is over.
+CREATE FUNCTION souqak.investor_period(wanted jsonb, OUT first_day date, OUT last_day date)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.report_period(wanted) p;
+    IF first_day IS NULL THEN
+        RETURN;
+    END IF;
+    IF wanted ? 'days' THEN
+        last_day := souqak.investor_last_day();
+        first_day := last_day + 1 - 7 * CASE wanted->>'days' WHEN '7' THEN 1 WHEN '30' THEN 4 ELSE 13 END;
+        RETURN;
+    END IF;
+    first_day := first_day - extract(dow FROM first_day)::integer;
+    last_day := least(last_day + 6 - extract(dow FROM last_day)::integer, souqak.investor_last_day());
+    IF first_day > last_day THEN
+        first_day := NULL;
+        last_day := NULL;
+    END IF;
+END
+$$;
+
+CREATE FUNCTION souqak.investor_least_orders() RETURNS integer
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT s.least_orders FROM souqak.investor_settings s
+$$;
+
+-- The numbers of one store in one period, NULL when it had too few orders. NEVER answer this to anybody:
 -- only the functions below, which hide what is closed.
 CREATE FUNCTION souqak.investor_numbers(store text, first_day date, last_day date, customers boolean,
     OUT sales bigint, OUT orders bigint, OUT average bigint, OUT sales_percent numeric,
     OUT orders_percent numeric, OUT new_customers bigint, OUT repurchase_percent numeric,
-    OUT return_percent numeric, OUT counted boolean)
+    OUT return_percent numeric, OUT counted boolean, OUT enough boolean)
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     days integer := last_day - first_day + 1;
@@ -315,6 +356,18 @@ BEGIN
     SELECT b.sales, b.orders INTO sales, orders FROM souqak.sales_between(store, first_day, last_day) b;
     SELECT b.sales, b.orders INTO old_sales, old_orders
     FROM souqak.sales_between(store, first_day - days, first_day - 1) b;
+    -- No order and too few look the same.
+    enough := orders >= souqak.investor_least_orders();
+    IF NOT enough THEN
+        sales := NULL;
+        orders := NULL;
+        RETURN;
+    END IF;
+    -- A percent and the figure of now give away the figure of before, so that needs enough orders too.
+    IF old_orders < souqak.investor_least_orders() THEN
+        old_sales := NULL;
+        old_orders := NULL;
+    END IF;
     average := CASE WHEN orders > 0 THEN round(sales::numeric / orders) END;
     sales_percent := souqak.change_of(sales, old_sales);
     orders_percent := souqak.change_of(orders, old_orders);
@@ -339,30 +392,44 @@ LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     access jsonb := souqak.investor_access(store, investor);
     n record;
+    missing text;
 BEGIN
     SELECT * INTO n FROM souqak.investor_numbers(store, first_day, last_day, customers);
+    missing := CASE WHEN NOT n.counted THEN 'no_data' WHEN NOT n.enough THEN 'too_few_orders' END;
     RETURN jsonb_build_object('access', access,
-        'salesMinor', souqak.investor_measure(access, '{sales}', n.sales),
+        'salesMinor', souqak.investor_measure(access, '{sales}', n.sales, missing),
         'salesGrowthPercent', souqak.investor_measure(access, '{growth}', n.sales_percent,
-            CASE WHEN n.counted THEN 'no_period_before' ELSE 'no_data' END),
-        'orders', souqak.investor_measure(access, '{orders}', n.orders),
+            coalesce(missing, 'no_period_before')),
+        'orders', souqak.investor_measure(access, '{orders}', n.orders, missing),
         'ordersGrowthPercent', souqak.investor_measure(access, '{growth,orders}', n.orders_percent,
-            CASE WHEN n.counted THEN 'no_period_before' ELSE 'no_data' END),
+            coalesce(missing, 'no_period_before')),
         -- With the number of orders it would give away the sales, so both must be open.
-        'averageOrderMinor', souqak.investor_measure(access, '{sales,orders}', n.average),
-        'newCustomers', souqak.investor_measure(access, '{orders}', n.new_customers),
-        'repurchasePercent', souqak.investor_measure(access, '{orders}', n.repurchase_percent),
-        'returnPercent', souqak.investor_measure(access, '{orders}', n.return_percent, 'not_counted'));
+        'averageOrderMinor', souqak.investor_measure(access, '{sales,orders}', n.average, missing),
+        'newCustomers', souqak.investor_measure(access, '{orders}', n.new_customers, coalesce(missing, 'no_data')),
+        'repurchasePercent', souqak.investor_measure(access, '{orders}', n.repurchase_percent, coalesce(missing, 'no_data')),
+        'returnPercent', souqak.investor_measure(access, '{orders}', n.return_percent, coalesce(missing, 'not_counted')));
 END
 $$;
 
--- The days of the period, six calendar months, and the ten best products.
+-- In how many orders of the period the product was.
+CREATE FUNCTION souqak.investor_product_orders(store text, product text, first_day date, last_day date)
+RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT count(DISTINCT s.order_id)
+    FROM souqak.shopper_order_stores s JOIN souqak.shopper_order_lines l USING (order_id, merchant_id)
+    WHERE s.merchant_id = store AND l.product_id = product AND s.status NOT IN ('unpaid', 'cancelled')
+      AND s.placed_at >= souqak.riyadh_start(first_day) AND s.placed_at < souqak.riyadh_start(last_day + 1)
+$$;
+
+-- The weeks of the period, the last six months that are over, and the ten best products. A month is
+-- the weeks that end in it: with the days of the calendar, a month less its weeks would be single days.
 CREATE FUNCTION souqak.investor_details(store text, investor text, first_day date, last_day date)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     access jsonb := souqak.investor_access(store, investor);
     days integer := last_day - first_day + 1;
+    least_orders integer := souqak.investor_least_orders();
     opened date := (SELECT (s.opened_at AT TIME ZONE 'Asia/Riyadh')::date FROM souqak.stores s
         WHERE s.id = store);
     products jsonb := '[]';
@@ -375,35 +442,59 @@ BEGIN
                 -- A picture only of what the shop shows now.
                 'image', (SELECT c.image FROM souqak.public_catalog c
                     JOIN souqak.products p ON p.slug = c.slug WHERE p.id = t.item->>'productId'),
-                'sold', souqak.investor_measure(access, '{products}', (t.item->>'sold')::numeric),
-                'totalMinor', souqak.investor_measure(access, '{products,sales}', (t.item->>'totalMinor')::numeric),
+                'sold', souqak.investor_measure(access, '{products}', CASE WHEN o.enough THEN (t.item->>'sold')::numeric END,
+                    'too_few_orders'),
+                'totalMinor', souqak.investor_measure(access, '{products,sales}', CASE WHEN o.enough THEN (t.item->>'totalMinor')::numeric END, 'too_few_orders'),
                 'salesGrowthPercent', souqak.investor_measure(access, '{products,growth}',
-                    souqak.change_of((t.item->>'totalMinor')::bigint, (SELECT (e->>'totalMinor')::bigint
-                        FROM jsonb_array_elements(earlier) e WHERE e->>'productId' = t.item->>'productId')),
-                    'no_period_before')) ORDER BY t.place), '[]')
+                    CASE WHEN o.enough AND o.enough_before THEN souqak.change_of((t.item->>'totalMinor')::bigint,
+                        (SELECT (e->>'totalMinor')::bigint
+                        FROM jsonb_array_elements(earlier) e WHERE e->>'productId' = t.item->>'productId')) END,
+                    CASE WHEN o.enough THEN 'no_period_before' ELSE 'too_few_orders' END)) ORDER BY t.place), '[]')
         INTO products
         FROM jsonb_array_elements(souqak.best_sellers_between(store, first_day, last_day, 10, 0)->'products')
-            WITH ORDINALITY t(item, place);
+            WITH ORDINALITY t(item, place)
+        CROSS JOIN LATERAL (SELECT
+            souqak.investor_product_orders(store, t.item->>'productId', first_day, last_day)
+                >= least_orders AS enough,
+            souqak.investor_product_orders(store, t.item->>'productId', first_day - days, first_day - 1)
+                >= least_orders AS enough_before) o;
     END IF;
 
     RETURN jsonb_build_object(
-        'days', (SELECT jsonb_agg(jsonb_build_object('day', d.day,
-                'salesMinor', souqak.investor_measure(access, '{sales}',
-                    CASE WHEN opened IS NULL OR d.day >= opened THEN b.sales END),
-                'orders', souqak.investor_measure(access, '{orders}',
-                    CASE WHEN opened IS NULL OR d.day >= opened THEN b.orders END),
-                -- Against the same day of the period before.
+        'weeks', (WITH counted AS (
+                SELECT w.first, b.sales, b.orders, b.orders < least_orders AS small,
+                    -- Against the same week of the period before.
+                    CASE WHEN o.orders >= least_orders THEN o.sales END AS sales_before
+                FROM (SELECT first_day + 7 * x AS first FROM generate_series(0, days / 7 - 1) x) w
+                CROSS JOIN LATERAL souqak.sales_between(store, w.first, w.first + 6) b
+                CROSS JOIN LATERAL souqak.sales_between(store, w.first - days, w.first - days + 6) o
+            ), marked AS (
+                -- The total of the period less the weeks shown would give away the hidden ones when they
+                -- have too few orders together. Then the smallest of the others is hidden with them.
+                SELECT c.*, c.small OR (row_number() OVER (PARTITION BY c.small ORDER BY c.orders, c.first) = 1
+                    AND coalesce(sum(c.orders) FILTER (WHERE c.small) OVER (), 0)
+                        BETWEEN 1 AND least_orders - 1) AS hidden
+                FROM counted c
+            )
+            SELECT jsonb_agg(jsonb_build_object('from', m.first, 'to', m.first + 6,
+                'salesMinor', souqak.investor_measure(access, '{sales}', CASE WHEN NOT m.hidden THEN m.sales END, y.why),
+                'orders', souqak.investor_measure(access, '{orders}', CASE WHEN NOT m.hidden THEN m.orders END, y.why),
                 'salesGrowthPercent', souqak.investor_measure(access, '{growth}',
-                    souqak.change_of(b.sales, o.sales), 'no_period_before')) ORDER BY d.day)
-            FROM (SELECT first_day + x AS day FROM generate_series(0, days - 1) x) d
-            CROSS JOIN LATERAL souqak.sales_between(store, d.day, d.day) b
-            CROSS JOIN LATERAL souqak.sales_between(store, d.day - days, d.day - days) o),
-        'months', (SELECT jsonb_agg(jsonb_build_object('month', to_char(m.first, 'YYYY-MM'),
+                    CASE WHEN NOT m.hidden THEN souqak.change_of(m.sales, m.sales_before) END,
+                    CASE WHEN m.hidden THEN y.why ELSE 'no_period_before' END)) ORDER BY m.first)
+            FROM marked m CROSS JOIN LATERAL (SELECT CASE WHEN opened > m.first + 6 THEN 'no_data'
+                ELSE 'too_few_orders' END AS why) y),
+        'months', (SELECT jsonb_agg(jsonb_build_object('month', to_char(m.month, 'YYYY-MM'),
+                'from', m.first, 'to', m.last,
                 'salesMinor', souqak.investor_measure(access, '{sales}',
-                    CASE WHEN opened IS NULL OR m.last >= opened THEN b.sales END)) ORDER BY m.first)
-            FROM (SELECT g::date AS first, (g + interval '1 month')::date - 1 AS last
-                FROM generate_series(date_trunc('month', souqak.riyadh_today()::timestamp) - interval '5 months',
-                    date_trunc('month', souqak.riyadh_today()::timestamp), interval '1 month') g) m
+                    CASE WHEN b.orders >= least_orders THEN b.sales END,
+                    CASE WHEN opened > m.last THEN 'no_data' ELSE 'too_few_orders' END)) ORDER BY m.month)
+            FROM (SELECT date_trunc('month', e.last::timestamp) AS month, min(e.last) - 6 AS first, max(e.last) AS last
+                FROM (SELECT souqak.investor_last_day() - 7 * x AS last FROM generate_series(0, 35) x) e
+                -- Over when the next Saturday lies in another month.
+                WHERE date_trunc('month', e.last::timestamp)
+                    < date_trunc('month', (souqak.investor_last_day() + 7)::timestamp)
+                GROUP BY 1 ORDER BY 1 DESC LIMIT 6) m
             CROSS JOIN LATERAL souqak.sales_between(store, m.first, m.last) b),
         'products', CASE WHEN access->>'products' = 'open' THEN jsonb_build_object('value', products)
             ELSE jsonb_build_object('value', NULL, 'reason', access->>'products') END);
@@ -459,7 +550,7 @@ DECLARE
     last_day date;
     chosen text[];
 BEGIN
-    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.report_period(wanted - 'stores') p;
+    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.investor_period(wanted - 'stores') p;
     IF first_day IS NULL THEN
         RETURN jsonb_build_object('outcome', 'invalid', 'field', 'period', 'error', 'invalid');
     END IF;
@@ -563,12 +654,12 @@ $$;
 -- The investor's side.
 
 -- {"search","category","city","watched","sort": name|newest|sales|growth,"page","size"}.
--- The cards show the last 30 days. A closed figure never takes part in sorting or in a total.
+-- The cards show the last four weeks. A closed figure never takes part in sorting or in a total.
 CREATE FUNCTION souqak.investor_stores(wanted jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     investor text := souqak.investor_business('investor.store.read');
-    last_day date := souqak.riyadh_today();
+    last_day date := souqak.investor_last_day();
     page integer := coalesce((wanted->>'page')::integer, 1);
     size integer := least(coalesce((wanted->>'size')::integer, 10), 50);
     ordering text := coalesce(wanted->>'sort', 'name');
@@ -590,7 +681,7 @@ BEGIN
           AND (wanted->>'city' IS NULL OR souqak.search_text(l.card->>'city') = souqak.search_text(wanted->>'city'))
           AND (wanted->>'watched' IS NULL OR l.watched)
     ), counted AS MATERIALIZED (
-        SELECT f.*, souqak.investor_summary(f.id, investor, last_day - 29, last_day, false) AS summary FROM found f
+        SELECT f.*, souqak.investor_summary(f.id, investor, last_day - 27, last_day, false) AS summary FROM found f
     ), ordered AS (
         SELECT c.*, row_number() OVER (ORDER BY
             CASE ordering WHEN 'sales' THEN (c.summary #>> '{salesMinor,value}')::numeric
@@ -631,7 +722,7 @@ BEGIN
     IF investor IS NULL THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
-    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.report_period(wanted) p;
+    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.investor_period(wanted) p;
     IF first_day IS NULL THEN
         RETURN jsonb_build_object('outcome', 'invalid', 'field', 'period', 'error', 'invalid');
     END IF;
@@ -876,6 +967,8 @@ REVOKE ALL ON FUNCTION souqak.investor_plan_of(text), souqak.investor_return_per
     souqak.investor_listed(text), souqak.investor_business(text), souqak.investor_access(text, text),
     souqak.investor_measure(jsonb, text[], numeric, text), souqak.investor_card(text),
     souqak.best_sellers_between(text, date, date, integer, integer),
+    souqak.investor_last_day(), souqak.investor_period(jsonb), souqak.investor_least_orders(),
+    souqak.investor_product_orders(text, text, date, date),
     souqak.investor_numbers(text, date, date, boolean),
     souqak.investor_summary(text, text, date, date, boolean),
     souqak.investor_details(text, text, date, date), souqak.investor_rounded(numeric),
