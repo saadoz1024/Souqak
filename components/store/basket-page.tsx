@@ -46,8 +46,8 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   });
   const now: Prices = Object.fromEntries(sold.map(line => [line.slug, line.priceMinor!]));
   const priced = basket.loaded ? JSON.stringify(now) : "";
-  const short = JSON.stringify(sold.filter(line => line.short).map(({ slug }) => slug));
-  const shorts = useRef<string[] | null>(null);
+  const short = JSON.stringify(Object.fromEntries(sold.map(line => [line.slug, line.short])));
+  const shorts = useRef<Record<string, Line["short"]> | null>(null);
   const seen = useRef<Prices | null>(null);
   const seer = useRef(visitor);
   const [was, setWas] = useState<Prices>({});
@@ -65,10 +65,10 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     keepSeen(now);
     setWas(told => changedPrices(now, last, other ? {} : told));
     const changed = sold.filter(({ slug }) => slug in changedPrices(now, last));
-    // What runs out while the page is open leaves the total, and that is said.
+    // What runs short while the page is open leaves the total, and that is said, also when only the reason changes.
     const before = shorts.current;
     shorts.current = JSON.parse(short);
-    const out = before ? sold.filter(line => line.short && !before.includes(line.slug)) : [];
+    const out = before ? sold.filter(line => line.short && line.short !== before[line.slug]) : [];
     if (changed.length + out.length) setSaid([...changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`),
       ...out.map(line => `${name(line)}: ${shortWords(line.short!, lang)}`)].join(" "));
   }, [priced, short, ended, visitor]);
