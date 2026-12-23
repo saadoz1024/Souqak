@@ -168,7 +168,7 @@ test("wrong input gets a code for each field and never reaches the database", as
   for (const [method, path, body, fields] of cases)
     assert.deepEqual(await ask(method, path, body), { status: 400, allow: null, body: { error: "invalid", fields } });
 
-  for (const [body, status] of [["[]", 400], ["{", 400], ["null", 400], [`{"text":"${"a".repeat(65536)}"}`, 400]] as const)
+  for (const [body, status] of [["[]", 400], ["{", 400], ["null", 400], [`{"text":"${"a".repeat(65536)}"}`, 413]] as const)
     assert.equal((await ask("POST", "", body)).status, status);
   assert.equal((await ask("POST", "", start, { "content-type": "text/plain" })).status, 415);
   assert.equal((await ask("POST", "?show=all", start)).status, 400);
@@ -206,7 +206,7 @@ test("every answer of the database has its status, and no detail leaves the serv
     [null, 503, { error: "unavailable" }],
     [Error("relation messaging.messages: password=secret"), 503, { error: "unavailable" }],
     // Nobody knows whether it is saved, so the answer does not say that it is not. Nothing is sent again.
-    [lost, 503, { error: "uncertain" }],
+    [lost, 503, { error: "unconfirmed" }],
   ] as const) {
     const { ask, queries } = setup(answer);
     assert.deepEqual(await ask("POST", `/${id}`, hello), { status, allow: null, body });
@@ -214,5 +214,5 @@ test("every answer of the database has its status, and no detail leaves the serv
   }
   const broken = createMessages({ person: () => Promise.reject(Error("down")), member: () => Promise.reject(Error("down")) }, origin);
   const response = await broken(new Request(`${origin}/api/messages`, { headers: { host: "souqak.example" } }));
-  assert.deepEqual([response.status, await response.text()], [503, ""]);
+  assert.deepEqual([response.status, await response.json()], [503, { error: "unavailable" }]);
 });

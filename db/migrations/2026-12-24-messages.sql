@@ -1,5 +1,6 @@
 -- Messages: conversations between two sides about one subject.
--- Apply after the accounts, permissions, shared files and products, under the same migration owner.
+-- Apply after the accounts, permissions, products, shared files and notifications, under the same
+-- migration owner.
 --
 -- One side asks: a person, or a business. The other side answers: always a business. Nobody else
 -- finds the conversation. Every call checks again who may read, so a person who loses access
@@ -42,6 +43,11 @@ CREATE TABLE messaging.conversations (
     asker_business text REFERENCES souqak.stores,
     answerer text NOT NULL REFERENCES souqak.stores,
     last_number integer NOT NULL DEFAULT 0,
+    -- How many of them the asking side wrote. With it, unread messages are counted without reading
+    -- the messages: a list of thousands of conversations stays quick.
+    asked integer NOT NULL DEFAULT 0,
+    -- What the list searches besides the name of the other side: title and last message, plain.
+    search text NOT NULL DEFAULT '',
     last_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     CHECK (num_nonnulls(asker_person, asker_business) = 1),
     CHECK (asker_business <> answerer),
@@ -58,6 +64,8 @@ CREATE TABLE messaging.messages (
     -- everything after the last number it has can therefore never miss a message.
     number integer NOT NULL CHECK (number > 0),
     by_asker boolean NOT NULL,
+    -- How many messages of the asking side there are up to and including this one.
+    asked integer NOT NULL,
     sender text NOT NULL REFERENCES souqak.identities,
     -- Chosen by the page for one message, so that a double click sends it once.
     request_key uuid NOT NULL,
@@ -75,6 +83,8 @@ CREATE TABLE messaging.readers (
     by_asker boolean NOT NULL,
     person text NOT NULL REFERENCES souqak.identities,
     read_number integer NOT NULL DEFAULT 0,
+    -- `asked` of the message at read_number.
+    read_asked integer NOT NULL DEFAULT 0,
     favorite boolean NOT NULL DEFAULT false,
     typing_at timestamptz,
     PRIMARY KEY (conversation_id, by_asker, person)
@@ -136,13 +146,20 @@ LANGUAGE sql IMMUTABLE AS $$
                 WHEN c.answerer = business THEN false END
 $$;
 
+-- What the other side wrote after the last message this person has read.
+CREATE FUNCTION messaging.unread(last_number integer, asked integer, read_number integer, read_asked integer,
+    asking boolean) RETURNS integer
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT CASE WHEN asking THEN (last_number - asked) - (coalesce(read_number, 0) - coalesce(read_asked, 0))
+        ELSE asked - coalesce(read_asked, 0) END
+$$;
+
 -- Everything the person finds, with their own unread count. Without a fixed search_path, so that
 -- the planner can open it up and use the indexes. Every name in it has its schema.
 CREATE FUNCTION messaging.inbox(me text, business text) RETURNS SETOF messaging.entry
 LANGUAGE sql STABLE AS $$
     SELECT t, side.asking,
-        (SELECT count(*)::integer FROM messaging.messages m WHERE m.conversation_id = t.id
-            AND m.number > coalesce(r.read_number, 0) AND m.by_asker <> side.asking),
+        messaging.unread(t.last_number, t.asked, r.read_number, r.read_asked, side.asking),
         coalesce(r.favorite, false)
     FROM messaging.conversations t
     CROSS JOIN LATERAL (SELECT messaging.asks(t, me, business) AS asking) side
@@ -158,9 +175,9 @@ $$;
 CREATE FUNCTION messaging.product_subject(ref text, person text, business text) RETURNS messaging.subject
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT person, NULL::text, p.merchant_id,
-        CASE WHEN NOT s.active THEN 'closed' WHEN p.published THEN 'open' ELSE 'reply' END,
+        CASE WHEN p.published THEN 'open' ELSE 'reply' END,
         p.name_ar, p.name_en
-    FROM souqak.products p JOIN souqak.stores s ON s.id = p.merchant_id
+    FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
     WHERE p.slug = ref AND person IS NOT NULL
 $$;
 
@@ -168,11 +185,10 @@ $$;
 CREATE FUNCTION messaging.store_subject(ref text, person text, business text) RETURNS messaging.subject
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT person, NULL::text, s.id,
-        CASE WHEN NOT s.active THEN 'closed'
-             WHEN EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = s.id AND p.published) THEN 'open'
+        CASE WHEN EXISTS (SELECT FROM souqak.products p WHERE p.merchant_id = s.id AND p.published) THEN 'open'
              ELSE 'reply' END,
         NULL::text, NULL::text
-    FROM souqak.stores s
+    FROM souqak.open_shops s
     WHERE s.id = ref AND person IS NOT NULL
 $$;
 
@@ -257,16 +273,10 @@ BEGIN
 END
 $$;
 
-DO $$
-BEGIN
-    IF to_regclass('souqak.file_purposes') IS NOT NULL THEN
-        UPDATE souqak.file_purposes SET gate = 'messaging.message_files',
-            read_permissions = '{business.message.read,shopper.message.read}',
-            write_permissions = '{business.message.send,shopper.message.send}'
-        WHERE name = 'message-attachment';
-    END IF;
-END
-$$;
+UPDATE souqak.file_purposes SET gate = 'messaging.message_files',
+    read_permissions = '{business.message.read,shopper.message.read}',
+    write_permissions = '{business.message.send,shopper.message.send}'
+WHERE name = 'message-attachment';
 
 -- ---------------------------------------------------------------- What the pages show
 
@@ -291,12 +301,24 @@ $$;
 -- What the other side is called, or null. Never an email or a phone number. The pieces that keep
 -- the names of people and of stores replace this function.
 CREATE FUNCTION messaging.name_of(person text, business text) RETURNS jsonb
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT coalesce(
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN coalesce(
         (SELECT d.item->'name' FROM directory.profiles d
          WHERE d.merchant_id = business AND d.active AND d.listed ORDER BY d.kind LIMIT 1),
         (SELECT messaging.label(p.store_label, p.store_label) FROM souqak.products p
-         WHERE p.merchant_id = business AND p.published ORDER BY p.id LIMIT 1))
+         WHERE p.merchant_id = business AND p.published ORDER BY p.id LIMIT 1));
+END
+$$;
+
+-- Does the name of this side hold the searched words?
+CREATE FUNCTION messaging.named(person text, business text, wanted text) RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    name jsonb := messaging.name_of(person, business);
+BEGIN
+    RETURN name IS NOT NULL AND strpos(messaging.plain(concat_ws(' ', name->>'ar', name->>'en')), wanted) > 0;
+END
 $$;
 
 CREATE FUNCTION messaging.message_view(m messaging.messages, asking boolean) RETURNS jsonb
@@ -386,15 +408,42 @@ BEGIN
             RETURN jsonb_build_object('outcome', 'files', 'reason', refusal);
         END IF;
     END IF;
-    INSERT INTO messaging.messages (conversation_id, number, by_asker, sender, request_key, body, files)
-    VALUES (c.id, c.last_number + 1, asking, me, key, words, file_ids) RETURNING * INTO saved;
-    UPDATE messaging.conversations t SET last_number = saved.number, last_at = saved.sent_at WHERE t.id = c.id;
+    INSERT INTO messaging.messages (conversation_id, number, by_asker, asked, sender, request_key, body, files)
+    VALUES (c.id, c.last_number + 1, asking, c.asked + asking::integer, me, key, words, file_ids)
+    RETURNING * INTO saved;
+    UPDATE messaging.conversations t SET last_number = saved.number, asked = saved.asked, last_at = saved.sent_at,
+        search = messaging.plain(concat_ws(' ', t.title_ar, t.title_en,
+            left(regexp_replace(words, '\s+', ' ', 'g'), 100)))
+    WHERE t.id = c.id;
     UPDATE messaging.readers r SET typing_at = NULL
     WHERE r.conversation_id = c.id AND r.by_asker = asking AND r.person = me AND r.typing_at IS NOT NULL;
     RETURN jsonb_build_object('outcome', 'ok', 'repeated', false, 'conversation', c.id,
         'message', messaging.message_view(saved, asking));
 END
 $$;
+
+-- ---------------------------------------------------------------- Telling the other side
+-- A trigger, as in the notices of the other steps: saved with the message or not at all. A business
+-- hears of it through the members who may read its messages.
+CREATE FUNCTION messaging.tell_message() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    c messaging.conversations%ROWTYPE;
+    business text;
+BEGIN
+    SELECT * INTO c FROM messaging.conversations t WHERE t.id = NEW.conversation_id;
+    business := CASE WHEN NEW.by_asker THEN c.answerer ELSE c.asker_business END;
+    IF business IS NULL THEN
+        PERFORM souqak.notify('shop.message.new', c.id::text, person => c.asker_person, step => NEW.number::text);
+    ELSE
+        PERFORM souqak.notify((SELECT s.kind FROM souqak.stores s WHERE s.id = business) || '.message.new',
+            c.id::text, business => business, permission => 'business.message.read', step => NEW.number::text);
+    END IF;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER tell_message AFTER INSERT ON messaging.messages
+    FOR EACH ROW EXECUTE FUNCTION messaging.tell_message();
 
 -- ---------------------------------------------------------------- For the app
 
@@ -481,30 +530,30 @@ CREATE FUNCTION messaging.list_conversations(show text, find text, before_place 
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     wanted text := nullif(messaging.plain(find), '');
-    mine messaging.entry[];
+    me text := souqak.request_user();
+    acting_for text := messaging.business();
     page messaging.entry[];
 BEGIN
     IF messaging.may('read') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     PERFORM messaging.note_presence();
-    mine := ARRAY(SELECT e FROM messaging.inbox(souqak.request_user(), messaging.business()) e);
+    -- Only the conversations of the page are turned into what the screen shows.
     page := ARRAY(
-        SELECT e FROM unnest(mine) e
+        SELECT e FROM messaging.inbox(me, acting_for) e
         WHERE (before_place IS NULL OR messaging.place(e) < before_place)
           AND CASE show WHEN 'unread' THEN e.unread > 0 WHEN 'favorite' THEN e.favorite ELSE true END
-          AND (wanted IS NULL OR strpos(messaging.plain((
-              SELECT concat_ws(' ', v#>>'{counterparty,name,ar}', v#>>'{counterparty,name,en}',
-                  v#>>'{subject,title,ar}', v#>>'{subject,title,en}', v#>>'{last,text}')
-              FROM messaging.conversation_view(e) v)), wanted) > 0)
-        ORDER BY messaging.place(e) DESC LIMIT size + 1);
+          AND (wanted IS NULL OR strpos((e.c).search, wanted) > 0
+              OR CASE WHEN e.asking THEN messaging.named(NULL, (e.c).answerer, wanted)
+                  ELSE messaging.named((e.c).asker_person, (e.c).asker_business, wanted) END)
+        ORDER BY (e.c).last_at DESC LIMIT size + 1);
     RETURN jsonb_build_object('outcome', 'ok',
-        'conversations', (SELECT coalesce(jsonb_agg(messaging.conversation_view(e) ORDER BY messaging.place(e) DESC), '[]')
+        'conversations', (SELECT coalesce(jsonb_agg(messaging.conversation_view(e) ORDER BY (e.c).last_at DESC), '[]')
             FROM unnest(page[1:size]) e),
         'next', CASE WHEN cardinality(page) > size THEN messaging.place(page[size])::text END,
         'counts', (SELECT jsonb_build_object('all', count(*), 'unread', count(*) FILTER (WHERE e.unread > 0),
                 'favorite', count(*) FILTER (WHERE e.favorite), 'messages', coalesce(sum(e.unread), 0))
-            FROM unnest(mine) e));
+            FROM messaging.inbox(me, acting_for) e));
 END
 $$;
 
@@ -521,8 +570,14 @@ BEGIN
     IF messaging.may('read') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
-    SELECT * INTO e FROM messaging.inbox(souqak.request_user(), messaging.business()) i
-    WHERE (i.c).id = conversation;
+    SELECT t, side.asking,
+        messaging.unread(t.last_number, t.asked, r.read_number, r.read_asked, side.asking),
+        coalesce(r.favorite, false)
+    INTO e FROM messaging.conversations t
+    CROSS JOIN LATERAL (SELECT messaging.asks(t, souqak.request_user(), messaging.business()) AS asking) side
+    LEFT JOIN messaging.readers r
+        ON r.conversation_id = t.id AND r.by_asker = side.asking AND r.person = souqak.request_user()
+    WHERE t.id = conversation AND side.asking IS NOT NULL;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
@@ -561,6 +616,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     me text := souqak.request_user();
     c messaging.conversations%ROWTYPE;
+    reached integer;
+    reached_asked integer;
 BEGIN
     IF messaging.may('read') IS NOT TRUE OR (typing AND messaging.may('send') IS NOT TRUE) THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -570,11 +627,16 @@ BEGIN
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
-    INSERT INTO messaging.readers AS r (conversation_id, by_asker, person, read_number, favorite, typing_at)
-    VALUES (c.id, messaging.asks(c, me, messaging.business()), me, least(coalesce(read_to, 0), c.last_number),
+    reached := greatest(least(coalesce(read_to, 0), c.last_number), 0);
+    SELECT m.asked INTO reached_asked FROM messaging.messages m
+    WHERE m.conversation_id = c.id AND m.number = reached;
+    INSERT INTO messaging.readers AS r
+        (conversation_id, by_asker, person, read_number, read_asked, favorite, typing_at)
+    VALUES (c.id, messaging.asks(c, me, messaging.business()), me, reached, coalesce(reached_asked, 0),
         coalesce(favored, false), CASE WHEN typing THEN clock_timestamp() END)
     ON CONFLICT (conversation_id, by_asker, person) DO UPDATE SET
         read_number = greatest(r.read_number, excluded.read_number),
+        read_asked = greatest(r.read_asked, excluded.read_asked),
         favorite = coalesce(favored, r.favorite),
         typing_at = CASE WHEN typing IS NULL THEN r.typing_at ELSE excluded.typing_at END;
     RETURN jsonb_build_object('outcome', 'ok');

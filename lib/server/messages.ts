@@ -2,7 +2,9 @@
 // joins is written at the top of db/migrations/2026-12-24-messages.sql.
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";
+import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
 import type { Member, Person, Who } from "./request.ts";
+import type { Result as Answer } from "./route.ts";
 
 /** A person for themselves, or a member for one business. Only lib/server/request.ts makes one. */
 export type Actor = Pick<Person, "accountId" | "query"> & Partial<Pick<Member, "merchantId" | "memberships">>;
@@ -53,7 +55,12 @@ export type Sent = { conversation: string; message: Message; repeated: boolean }
 export type FieldError = "required" | "invalid" | "too_long" | "too_many" | "not_supported"
   // From the files piece: not this person's draft, stopped by the virus scan, or no room.
   | "missing" | "refused" | "full";
-type Failure = "denied" | "missing" | "closed" | "conflict" | "uncertain" | "unavailable";
+type Failure = "denied" | "missing" | "closed" | "conflict" | "unconfirmed" | "unavailable";
+type Errors = [field: string, error: FieldError][];
+type Input = Record<string, unknown>;
+
+export type Result<T> = Answer<T, Failure>;
+
 type Errors = [field: string, error: FieldError][];
 type Input = Record<string, unknown>;
 
@@ -62,9 +69,8 @@ export type Result<T> =
   | { ok: false; code: "invalid"; errors: Record<string, FieldError> }
   | { ok: false; code: Failure };
 
-const statuses: Record<Failure, number> = {
-  denied: 403, missing: 404, closed: 409, conflict: 409, uncertain: 503, unavailable: 503,
-};
+const failures: ReadonlySet<string> = new Set<Failure>(
+  ["denied", "missing", "closed", "conflict", "unconfirmed", "unavailable"]);
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const idForm = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -104,10 +110,10 @@ async function call<T>(actor: Actor, sql: string, values: unknown[] = []): Promi
     const { outcome, reason, ...value } = (rows[0]?.answer ?? {}) as Input;
     if (outcome === "ok") return { ok: true, value: value as T };
     if (outcome === "files") return invalid([["files", reason as FieldError]]);
-    return refuse(typeof outcome === "string" && Object.hasOwn(statuses, outcome) ? outcome as Failure : "unavailable");
+    return refuse(typeof outcome === "string" && failures.has(outcome) ? outcome as Failure : "unavailable");
   } catch (error) {
     // Saved or not, nobody knows. The page looks first. Sending the same key again is then safe.
-    return refuse(isCommitUnknown(error) ? "uncertain" : "unavailable");
+    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
 }
 
@@ -203,78 +209,38 @@ export async function countUnread(actor: Actor): Promise<Result<{ conversations:
   return may(actor, "read") ? call(actor, "count_unread()") : refuse("denied");
 }
 
-const headers = { "Cache-Control": "no-store" };
-const failure = (status: number, extra?: Record<string, string>) =>
-  new Response(null, { status, headers: { ...headers, ...extra } });
-
-function reply(result: Result<object>) {
-  if (!result.ok)
-    return Response.json({ error: result.code, ...("errors" in result && { fields: result.errors }) },
-      { status: result.code === "invalid" ? 400 : statuses[result.code], headers });
-  const saved = "repeated" in result.value && !result.value.repeated;
-  return Response.json({ result: result.value }, { status: saved ? 201 : 200, headers });
-}
-
-// Room for 4000 characters and ten files, even with every character escaped.
-const bodyLimit = 65536;
-
-async function readJson(request: Request): Promise<Input | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
+// A message that was saved now, not before.
+const reply = (result: Result<object>) =>
+  send(result, result.ok && "repeated" in result.value && !result.value.repeated ? 201 : 200);
 
 /** `/api/messages` lists and starts, `/api/messages/unread` counts, `/api/messages/<id>` reads, sends and marks.
  * With `?business=<store>` a member writes for that business, without it a person for themselves. The page
  * says it each time, so that a second tab with another business can never send from the wrong side. */
 export function createMessages(who: Pick<Who, "person" | "member">, origin: string) {
-  const { host } = new URL(origin);
   return async function messages(request: Request, id?: string): Promise<Response> {
     const { method } = request;
-    const allowed = id === undefined ? ["GET", "POST"] : id === "unread" ? ["GET"] : ["GET", "POST", "PATCH"];
-    if (!allowed.includes(method)) return failure(405, { Allow: allowed.join(", ") });
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((method !== "GET" || sent !== null) && sent !== origin))
-      return failure(403);
-
+    const stopped = stop(request, origin,
+      id === undefined ? ["GET", "POST"] : id === "unread" ? ["GET"] : ["GET", "POST", "PATCH"]);
+    if (stopped) return stopped;
     try {
+      // The body can arrive slowly, so who is asking is looked up after it. Its limit has room for
+      // 4000 characters and ten files, even with every character escaped.
+      const body = method === "GET" ? null : await readJson(request);
       const { business, ...asked }: Input = Object.fromEntries(new URL(request.url).searchParams);
-      if (business !== undefined && !isId(business)) return failure(400);
+      if (business !== undefined && !isId(business)) return send(invalid([["business", "invalid"]]));
       const actor = await (business === undefined ? who.person(request.headers) : who.member(request.headers, business));
-      if (!actor) return failure(401);
-      if (method === "GET") {
-        if (id === "unread") return reply(await countUnread(actor));
-        if (id !== undefined) return reply(await readConversation(actor, id, asked));
-        return reply(await ("kind" in asked || "id" in asked ? lookUp(actor, asked) : listConversations(actor, asked)));
+      if (!actor) return refuseRequest(401, "signed_out");
+      if (body instanceof Response) return body;
+      if (!body) {
+        if (id === "unread") return send(await countUnread(actor));
+        if (id !== undefined) return send(await readConversation(actor, id, asked));
+        return send(await ("kind" in asked || "id" in asked ? lookUp(actor, asked) : listConversations(actor, asked)));
       }
-      if (Object.keys(asked).length) return failure(400);
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415);
-      const input = await readJson(request);
-      if (!input) return failure(400);
-      if (id === undefined) return reply(await startConversation(actor, input));
-      return reply(await (method === "POST" ? sendMessage : markConversation)(actor, id, input));
-    } catch {
-      return failure(503);
+      if (Object.keys(asked).length) return send(invalid(unexpected(asked)));
+      if (id === undefined) return reply(await startConversation(actor, body));
+      return reply(await (method === "POST" ? sendMessage : markConversation)(actor, id, body));
+    } catch (error) {
+      return failed(error);
     }
   };
 }

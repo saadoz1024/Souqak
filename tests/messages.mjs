@@ -32,8 +32,6 @@ test("messages between two sides about one subject", async t => {
   const folder = new URL("../db/migrations/", import.meta.url);
   const migrations = (await readdir(folder)).filter(name => name.endsWith(".sql")).sort();
   for (const name of migrations) await db.exec(await readFile(new URL(name, folder), "utf8"));
-  const skipFiles = migrations.some(name => name.endsWith("-shared-files.sql"))
-    ? false : "the files piece is not in this tree yet";
 
   // What another piece adds in its own migration. 'sample' stands for an order, a quote or a request.
   await db.exec(`
@@ -191,9 +189,9 @@ test("messages between two sides about one subject", async t => {
   await t.test("older messages come page by page, and polling misses nothing", async () => {
     const { conversation } = await good(startConversation(sami, about("product", "plate", "Message 1")));
     await db.exec(`
-      INSERT INTO messaging.messages (conversation_id, number, by_asker, sender, request_key, body)
-      SELECT '${conversation}', n, true, 'sami', gen_random_uuid(), 'Message ' || n FROM generate_series(2, 120) n;
-      UPDATE messaging.conversations SET last_number = 120 WHERE id = '${conversation}'`);
+      INSERT INTO messaging.messages (conversation_id, number, by_asker, asked, sender, request_key, body)
+      SELECT '${conversation}', n, true, n, 'sami', gen_random_uuid(), 'Message ' || n FROM generate_series(2, 120) n;
+      UPDATE messaging.conversations SET last_number = 120, asked = 120 WHERE id = '${conversation}'`);
     const numbers = async asked => {
       const page = await good(readConversation(sami, conversation, asked));
       return [page.messages.map(m => m.number), page.more];
@@ -408,6 +406,32 @@ test("messages between two sides about one subject", async t => {
     assert.equal((await good(readConversation(amal, cup))).online, true, "Noura has just looked");
   });
 
+  await t.test("the other side is told once about each new message", async () => {
+    const told = async () => (await db.query(`SELECT person_id, merchant_id, kind, subject_id, step
+      FROM souqak.notifications WHERE kind LIKE '%.message.new' ORDER BY person_id`)).rows;
+    await db.exec("DELETE FROM souqak.simulated_outbox; DELETE FROM souqak.notifications");
+    const input = words("Is it blue?");
+    const { message } = await good(sendMessage(noura, cup, input));
+    await good(sendMessage(noura, cup, input));
+    // Everybody at the store who may read, and nobody else.
+    assert.deepEqual(await told(), ["amal", "badr", "viewer"].map(person_id =>
+      ({ person_id, merchant_id: "shop-a", kind: "vendor.message.new", subject_id: cup, step: String(message.number) })));
+    await db.exec("DELETE FROM souqak.simulated_outbox; DELETE FROM souqak.notifications");
+    const answer = await good(sendMessage(amal, cup, words("Yes")));
+    assert.deepEqual(await told(), [{ person_id: "noura", merchant_id: null, kind: "shop.message.new",
+      subject_id: cup, step: String(answer.message.number) }]);
+  });
+
+  await t.test("a store that does not sell to the public is not reached by shoppers", async () => {
+    // A supplier shows its products to traders, never to shoppers.
+    await db.exec(`INSERT INTO souqak.stores (id, active, kind) VALUES ('maker', true, 'supplier');
+      INSERT INTO souqak.products VALUES ('drum','maker','drum',true,'برميل','Drum','c','d','home','brand',100,100,4,'The maker',50)`);
+    for (const [kind, id] of [["store", "maker"], ["product", "drum"]]) {
+      assert.equal(await refusal(lookUp(sami, { kind, id })), "missing");
+      assert.equal(await refusal(startConversation(sami, about(kind, id, "Hi"))), "missing");
+    }
+  });
+
   await t.test("nothing stays behind when a step fails", async () => {
     const state = async () => JSON.stringify([
       (await db.query("SELECT * FROM messaging.conversations ORDER BY id")).rows, await count("messaging.messages"),
@@ -424,7 +448,7 @@ test("messages between two sides about one subject", async t => {
     assert.equal((await good(startConversation(sami, first))).message.number, 1, "The same key works after the failure");
   });
 
-  await t.test("a file goes with one message and opens for its two sides only", { skip: skipFiles }, async () => {
+  await t.test("a file goes with one message and opens for its two sides only", async () => {
     const draft = async owner => {
       const id = `f-${randomUUID()}`;
       await db.query(`INSERT INTO souqak.files (id, person_id, purpose, name, media_type, bytes, sha256, storage_key,
