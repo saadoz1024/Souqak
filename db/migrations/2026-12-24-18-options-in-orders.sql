@@ -498,6 +498,7 @@ BEGIN
         EXIT WHEN NOT EXISTS (SELECT FROM souqak.shopper_orders o WHERE o.id = new_id);
     END LOOP;
 
+    PERFORM souqak.lock_coupon_tries();
     -- Everything in this block is saved together or not at all.
     BEGIN
         quote := souqak.checkout_quote(person, new_id, choice);
@@ -558,6 +559,8 @@ BEGIN
             END IF;
         END LOOP;
     EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+        -- A changed review also says what a code gives, so it counts like looking.
+        PERFORM souqak.note_coupon_try(choice->>'coupon', answer->'review'->'coupon'->>'outcome');
         RETURN answer;
     END;
     RETURN jsonb_build_object('outcome', 'ok', 'order', souqak.order_view(new_id));

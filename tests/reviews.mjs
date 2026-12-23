@@ -197,6 +197,68 @@ test("reviews", async t => {
     assert.equal(await openFile(own, "judge"), "ok");
   });
 
+  await t.test("who works at the store neither writes, edits nor votes there, nor at the owner's other store", async () => {
+    const vote = (name, id, helpful) => server.changeReview(person(name), id, { action: "vote", helpful });
+    const edit = (name, id, revision) => server.changeReview(person(name), id,
+      { action: "edit", revision, stars: 2, text: "new words" });
+    const join = (name, store) => admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,'{}')", [name, store]);
+    for (const name of ["kim", "dana", "amal", "boss"]) {
+      await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
+      await bought(name, "p-3");
+    }
+    const old = good(await write("amal", "p-3", { stars: 4, text: "Fine" })).review;
+    const other = good(await write("dana", "p-3", { stars: 3, text: "Ordinary" })).review;
+
+    // A member of this store, whatever the rights, also one who received the product.
+    await join("kim", "shop-a");
+    assert.equal(await code(write("kim", "p-3", { stars: 5 })), "own");
+    assert.equal((await list({}, "kim", "p-3")).mine.mayWrite, false);
+    assert.equal(await code(vote("kim", old.id, true)), "own");
+    assert.equal(await code(vote("kim", old.id, null)), "own");
+
+    // Somebody who left may again.
+    await admin("UPDATE souqak.memberships SET active=false WHERE user_id='kim'");
+    assert.equal((await list({}, "kim", "p-3")).mine.mayWrite, true);
+    good(await vote("kim", old.id, true));
+    const written = good(await write("kim", "p-3", { stars: 5 })).review;
+    assert.equal(good(await write("kim", "p-3", { stars: 5 })).review.id, written.id, "a double click");
+
+    // Another store of the same owner. The team records say who owns: boss owns shop-a and shop-c.
+    await admin("INSERT INTO souqak.stores VALUES ('shop-c',true)");
+    await admin(`INSERT INTO team_private.state (merchant_id, payload) VALUES ('shop-c',
+      '{"members":[["boss",{"owner":true}]],"pending":[],"events":[]}')`);
+    await join("dana", "shop-c");
+    good(await edit("dana", other.id, "1"));  // No record yet joins the two stores.
+    await admin(`UPDATE team_private.state SET payload = jsonb_set(payload, '{members}',
+      (payload->'members') || '[["boss",{"owner":true,"permissions":[]}]]') WHERE merchant_id='shop-a'`);
+    await admin("UPDATE souqak.memberships SET active=false WHERE user_id='boss' AND merchant_id='shop-a'");
+    assert.equal(await code(edit("dana", other.id, "2")), "own");
+    assert.equal(await code(vote("dana", old.id, true)), "own");
+    assert.equal(await code(write("dana", "p-3", { stars: 5 })), "own");
+
+    // A person who only shares a store that is not the owner's is not held back.
+    assert.equal((await list({}, "rival", "p-3")).mine.mayWrite, false, "has not received it");
+    await bought("rival", "p-3");
+    good(await write("rival", "p-3", { stars: 1 }));
+
+    // The old review of a person who joined later stays, but cannot be changed, photos included.
+    await join("amal", "shop-a");
+    assert.equal(await code(edit("amal", old.id, "1")), "own");
+    assert.ok((await list({}, undefined, "p-3")).list.some(r => r.id === old.id));
+    // The file routes ask this gate, as the owner of the schema, before a picture is added or changed.
+    await pglite.exec(`SET ROLE sq_owner;
+      CREATE FUNCTION souqak.test_may_change(parent text) RETURNS boolean
+      LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+        SELECT souqak.review_files(NULL, parent, 'change') $$;
+      GRANT EXECUTE ON FUNCTION souqak.test_may_change(text) TO sq_app;
+      RESET ROLE`);
+    const may = async name => (await person(name).query("SELECT souqak.test_may_change($1) AS may", [old.id])).rows[0].may;
+    assert.equal(await may("amal"), false);
+    await admin("UPDATE souqak.memberships SET active=false WHERE user_id='amal'");
+    assert.equal(await may("amal"), true);
+    good(await edit("amal", old.id, "1"));
+  });
+
   await t.test("the app login reaches neither the tables nor the inner functions", async () => {
     for (const sql of ["SELECT * FROM souqak.reviews", "DELETE FROM souqak.review_votes",
       "SELECT souqak.store_rating('shop-a')", "SELECT souqak.review_files(NULL,'x','read')",
