@@ -170,10 +170,9 @@
   const carryOrder = {
     run: (el, demo) => {
       const row = el.closest("tr");
-      const no = demo.label(el).match(/\d+/)?.[0];
       demo.save({ vendorOrder: {
-        no, name: row?.cells[1]?.textContent.trim(), price: row?.cells[2]?.textContent.trim(),
-        status: [...(row?.querySelector(".chip")?.classList ?? [])].find((name) => name.startsWith("s-")),
+        no: digits(demo.label(el)), customer: row.sectionRowIndex, price: digits(row.cells[2].textContent),
+        status: [...row.querySelector(".chip").classList].find((name) => name.startsWith("s-")),
       } });
     },
   };
@@ -207,17 +206,66 @@
     const no = digits(drawer.querySelector(".dr-no, dl .num")?.textContent);
     paintChip(demo, drawer.querySelector(".dr-tag, dl .chip"), kept[no]);
   };
+
+  /* The pages hide rows by the data they were drawn with. This looks once more, at what the rows show now, so that an order or a
+     customer changed in the demo stands under its new tab. The number on each tab moves with it. */
+  const CITY = ["riyadh", "jeddah", "riyadh", "dammam", "jeddah", "dammam", "riyadh"];
+  /* V016 lists the orders of V011 without a status and a date: these are the seven, with the month. */
+  const ORDER = [["new", 11], ["busy", 11], ["done", 10], ["done", 12], ["busy", 11], ["off", 12], ["done", 12]];
+  const drawnState = (row) => row.querySelector(".chip")?.className.match(/\bs-(\w+)/)[1];
+  const stateOf = (row) => drawnState(row) ?? SouqakDemo.read().orderStatus?.[digits(row.cells[0].textContent)]?.slice(2) ?? ORDER[row.dataset.i][0];
+  const firstStates = () => { for (const row of document.querySelectorAll("main .grid tr[data-i]")) row.dataset.first = drawnState(row) ?? ORDER[row.dataset.i][0]; };
+  const refilter = () => {
+    const tabs = [...document.querySelectorAll("main .tabs button")];
+    if (!tabs.length) return;
+    const rows = [...document.querySelectorAll("main .grid tbody tr:not(.none)")];
+    const field = (id) => document.getElementById(id);
+    const words = (id) => (field(id)?.value ? field(id).selectedOptions[0].textContent.trim() : "");
+    /* An active customer has the green mark of a completed order. */
+    const fits = (key, state) => !key || key === "all" || state === (key === "on" ? "done" : key);
+    const inCity = (row) => (row.dataset.i ? CITY[row.dataset.i] === field("f-city").value : row.querySelector("small").textContent.trim() === words("f-city"));
+    const tab = tabs.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.tab;
+    const search = field("q").value.trim().toLowerCase();
+    for (const row of rows) {
+      row.hidden = !(fits(tab, stateOf(row)) && fits((field("f-status") ?? field("f-state")).value, stateOf(row))
+        && `${row.cells[0].textContent} ${row.querySelector("b").textContent}`.toLowerCase().includes(search)
+        && (!field("f-period")?.value || ORDER[row.dataset.i][1] === Number(field("f-period").value)) && (!words("f-city") || inCity(row)));
+    }
+    const shown = rows.filter((row) => !row.hidden).length;
+    document.querySelector("main .grid tr.none").hidden = shown > 0;
+    const number = (element, value) => {
+      const text = element.textContent.replace(/\d+/, value);
+      if (text !== element.textContent) element.textContent = text;
+    };
+    number(document.querySelector("main p.sr[role=status]"), shown);
+    for (const button of tabs) {
+      const count = button.querySelector(".n, .count");
+      button.dataset.first ??= digits(count.textContent);
+      const now = rows.filter((row) => fits(button.dataset.tab, stateOf(row))).length;
+      const first = rows.filter((row) => row.dataset.first && fits(button.dataset.tab, row.dataset.first)).length;
+      number(count, Number(button.dataset.first) + now - first);
+    }
+  };
+  /* The page answers a click, a key or a choice first: it draws a drawer or hides rows. */
+  const afterPage = (run) => { for (const kind of ["click", "input", "change"]) document.addEventListener(kind, () => setTimeout(run, 0), true); };
+
   const keepStatus = (demo, no, style) => {
     demo.save({ orderStatus: { ...demo.read().orderStatus, [no]: style } });
     paintOrders(demo);
+    refilter();
     say(demo, "تغيّرت حالة الطلب في العرض التجريبي فقط.", "Order status changed in the demo only.");
   };
   window.SouqakVendorOrderStatus = (no, style) => keepStatus(SouqakDemo, no, style);
   const orderPage = (demo) => {
-    paintOrders(demo);
-    /* After the page's own click has drawn a drawer. */
-    document.addEventListener("click", () => setTimeout(() => paintOrders(demo), 0), true);
+    const paint = () => { paintOrders(demo); refilter(); };
+    firstStates();
+    paint();
+    afterPage(paint);
   };
+  /* For walk.mjs: this order was in progress. */
+  for (const [from, see] of [["V011", " .chip.s-off"], ["V016", ":not([hidden])"]]) {
+    add(from, "main .tabs [data-tab=off]", undefined, { native: true, setup: [(demo) => demo.save({ orderStatus: { 958673: "s-off" } })], see: `main tr[data-i='1']${see}` });
+  }
 
   /* A customer is the same one in both languages: by the number in a sample name. */
   const customerKey = (name) => {
@@ -243,10 +291,16 @@
     if (name && blocked.includes(customerKey(name))) mark(drawer.querySelector(".dr-tag"), "عميل محظور", "Blocked customer");
   };
   const customerPage = (demo) => {
+    const paint = () => { paintBlocked(demo); refilter(); };
+    firstStates();
     /* The route that adds the demo's own customer rows runs after this step. */
-    setTimeout(() => paintBlocked(demo), 0);
-    document.addEventListener("click", () => setTimeout(() => paintBlocked(demo), 0), true);
+    setTimeout(paint, 0);
+    afterPage(paint);
   };
+  /* For walk.mjs: this customer was active. */
+  add("V013", "main .tabs [data-tab=off]", undefined, {
+    native: true, setup: [(demo) => demo.save({ blockedCustomers: ["#3"] })], see: "main tr[data-i='2'] .chip.s-off",
+  });
 
   /* The page opens its own drawer for the chosen row; the demo gives it its frame and a place in history. */
   const opened = (frame) => (el, demo) => {
@@ -286,21 +340,22 @@
   };
   add("V012", "dialog.drawer .act.primary", undefined, { run: (el, demo) => setStatus(demo, "s-busy"), see: ".dr-tag.s-busy" });
   add("V012", "dialog.drawer .act.reject", undefined, { run: (el, demo) => setStatus(demo, "s-off"), see: ".dr-tag.s-off" });
-  /* The order chosen on the overview is not in this list: the drawer takes its number, name, status and price. */
+  /* The order chosen on the overview is not in this list: the drawer takes its number, status and price. The overview has customers 1 to 5
+     in this order; the names come from the rows here, so they are in the language of the page. */
   const chosenOrder = (demo) => {
     const chosen = demo.read().vendorOrder;
     const drawer = document.querySelector("dialog.drawer");
     if (!chosen?.no || !drawer) return;
-    const set = (selector, text) => {
-      const item = drawer.querySelector(selector);
-      if (item && text) item.textContent = text;
-    };
+    const set = (selector, text) => drawer.querySelectorAll(selector).forEach((item) => { item.textContent = text; });
+    const sum = (amount) => demo.t(`${amount} ر.س`, `SAR ${amount}`);
+    const names = [...new Set([...document.querySelectorAll("main tr[data-i] b")].map((name) => name.textContent))];
     set(".dr-no", `#${chosen.no}`);
-    set(".dr-name", chosen.name);
-    /* The demo's row carries only one price: no savings and free shipping. */
-    set(".sums .sub dd", chosen.price);
-    set(".sums .total dd", chosen.price);
-    if (chosen.price) drawer.querySelector(".sums .save")?.setAttribute("hidden", "");
+    set(".dr-name", names[chosen.customer]);
+    /* The overview has only one price: two products of half of it, no savings and free shipping. */
+    set(".item .price", sum(chosen.price / 2));
+    set(".sums .sub dd, .sums .total dd", sum(chosen.price));
+    set(".sums .ship dd", demo.t("0 ر.س (مجاني)", "SAR 0 (free)"));
+    drawer.querySelector(".sums .save").hidden = true;
     paintChip(demo, drawer.querySelector(".dr-tag"), demo.read().orderStatus?.[chosen.no] ?? chosen.status);
   };
   enter.V053 = (demo) => {
@@ -501,6 +556,8 @@
     hero.querySelector(".heart").setAttribute("aria-label", demo.t(`إضافة إلى المفضلة: ${ar}`, `Add to favourites: ${en}`));
     /* The same photo as on the card. art.js takes the first entry that fits a box. */
     if (cover) window.SOUQAK_ART.frames[demo.frame].unshift({ on: ".hero > .hero-pic", art: cover, fit: "cover", keep: true });
+    /* The only flag there is a Saudi one. */
+    hero.querySelector(".hero-t .flag").hidden = placeEn !== "Saudi Arabia";
     /* The figures below the name of V031 agree with it. */
     const figures = document.querySelectorAll("main .kpis bdi");
     if (figures.length) [figures[1].textContent, figures[2].textContent] = [products, orders];
