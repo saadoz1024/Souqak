@@ -10,7 +10,7 @@ export type Fields = Record<string, FieldError>;
 const refusals = new Set([
   "invalid", "denied", "missing", "stale", "conflict", "active", "inactive", "ended",
   // Why a code gives this basket nothing.
-  "unknown", "not_started", "stopped", "used_up", "used_by_you", "below_minimum", "not_applicable",
+  "too_many", "unknown", "not_started", "stopped", "used_up", "used_by_you", "below_minimum", "not_applicable",
   // Reviews.
   "not_received", "exists", "closed", "hidden", "answered", "own",
   "unavailable", "unconfirmed",

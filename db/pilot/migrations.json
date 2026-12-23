@@ -142,11 +142,11 @@
   ],
   [
     "2026-12-24-15-coupons-reviews.sql",
-    "3cdcff1641a98f6b5faeb3fadae94e8e79a595c183f2297884d994a071a6ef1d"
+    "083b0635424b614a657c1f09e9ce4db882f03e88e65660f7ff5466fe9eb48080"
   ],
   [
     "2026-12-24-16-orders.sql",
-    "65808a9029a4e78449ee14253511339889b1348d0f5db5abb7cdd1c60784e106"
+    "d212ad18421b98854641205056b1a8a7d74c62fa0a5e1d6f9ccd73bb4b36b79f"
   ],
   [
     "2026-12-24-17-product-options.sql",
@@ -154,7 +154,7 @@
   ],
   [
     "2026-12-24-18-options-in-orders.sql",
-    "49f982cf8a95504d7d70f2e8a28218517f9b65a26c3219acfd93bc2583aad6c3"
+    "f8cf61553eece8896e60bb908b7d33de18f2ed3072aaf5b974c9993017c16bfc"
   ],
   [
     "2026-12-24-19-quotes.sql",
@@ -187,5 +187,9 @@
   [
     "2026-12-25-reports.sql",
     "a8992a4e4d8678c9113ebbe171ae9cf1cf3cd001818ecc6c0bb71879150b227b"
+  ],
+  [
+    "2026-12-26-investors.sql",
+    "9b48f30c201da99efb320ca48b02f884783f9a3fc850367bd801476e541b0c17"
   ]
 ]
