@@ -1,8 +1,8 @@
 # Backend piece 13: notifications
 
-- Status: complete. Part 1 (telling people) is joined into `backend/base`. Part 2 (reading and settings) is built, pushed and waiting to be joined
+- Status: complete. Parts 1 and 2 are in `backend/base` (`926972b5`). The support test, the notice triggers and the speed work are pushed and waiting to be joined
 - Owner session: backend builder for piece 13. Reports go to the Backend Vice Head
-- Branch: `backend/notifications`, part 2 at `e838cc6d`, with `backend/base` merged in up to `63a598e9`
+- Branch: `backend/notifications`, with `backend/base` merged in up to `926972b5`
 - Running version: none, not released
 - Updated: 23 December 2026
 
@@ -47,17 +47,46 @@ The kinds are the 84 rows of `souqak.notification_kinds`. `step` is needed only 
 
 A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notifications.ts`. No notice has a file as its subject, so piece 7 has no check.
 
+## Who is told
+`db/migrations/2026-12-25-notices.sql` holds triggers on the tables of the other pieces. No file of theirs changed. Proven in `tests/notices.mjs`.
+
+| Step | Kinds |
+|---|---|
+| Order paid, payment failed | `shop.order.placed`, `vendor.order.new`, `shop.payment.failed` |
+| A store's part accepted, shipped, completed, cancelled | `shop.order.*` to the buyer, `vendor.order.*` to members with `vendor.order.read` |
+| Application sent, more asked, approved, refused | `account.application.*` |
+| Support answered or closed | `account.support.replied` to the customer, or to whoever opened a store's case while still a member |
+| Team invited, changed, removed, joined | `account.team.*`; `vendor.team.joined` to members with `vendor.setup.read` |
+
+No function moves an order part yet. The test updates the part, as `2026-12-24-orders.sql` says to.
+
+A store's support notice also shows in the bell of the shop, where it opens as `missing`. From the bell of the business it opens.
+
+## Missing, not built
+- **Product approved or refused:** no kind. It needs `vendor.product.approved` and `.refused` (and the supplier's), and someone to write the texts.
+- **Disputes:** no kind, and the support texts speak of a support request. It needs kinds for an answer and a decision, for both sides, and a `subjectChecks` entry.
+- **Money:** `shop.payment.received` is not sent (it would double "order received"). No money reaches a store, so no `vendor.payment.*`, payout or refund notice.
+- **Low stock (S001, S009):** no product has a limit yet (piece 4). Then:
+  `PERFORM souqak.notify('vendor.stock.low', product_id, business => store_id, permission => 'vendor.catalog.read', vals => jsonb_build_object('count', left), step => <what makes this crossing new>);` A supplier: `supplier.stock.low`, `supplier.catalog.read`.
+- **Staff:** no kind and no bell at all. Staff are not told of: a sent application, a product waiting for approval, a new support case or dispute, a new message on a case, a case assigned to them.
+- **Not built by their pieces:** returns, quotes, purchases, messages, manufacturing, reviews, offers, investors, payouts. Their kinds wait, and their subjects open as `missing`, as do team, invitation and supplier orders.
+- A new sign-in, a changed password, address or phone (`account.*` of pieces 2 and 20) have kinds and no trigger. This round did not name them.
+
+## Speed
+20,000 notices for one person, embedded database, in the bell of the shop and of a business:
+
+| Call | Before | Now |
+|---|---|---|
+| First page | 115 to 1,000 ms | under 40 ms; once 320 ms before the database had statistics |
+| Topic with no match | up to 670 ms | under 35 ms |
+| Unread count, mark one | under 15 ms | under 20 ms |
+| Mark all 20,000 | 920 to 2,000 ms | 200 to 600 ms, the shared PC varies |
+
+The texts are written for the page only; the person is looked up once per statement; `notifications` keeps half of each page free and no index names `read_at`, so marking rewrites no index (the table is about twice the size). Faster marking of everything would need another way of keeping read state.
+
 ## Must be joined
-- `db/pilot/migrations.json`: the checksum of `2026-12-23-shared-notifications.sql` changed. At `e838cc6d` it is `0df1cfe991558d41ebdc4d5a0c4184176808e785b6ebbce8d4a02c3d0f787304`.
-- Nothing in the base calls `souqak.notify` yet. Orders, applications, listing review and support each have to add their calls, or no notice appears.
-- Low stock (S001, S009), for piece 4, which owns the limit of each product:
-  `PERFORM souqak.notify('vendor.stock.low', product_id, business => store_id, permission => 'vendor.catalog.read', vals => jsonb_build_object('count', left), step => <what makes this crossing new>);`
-  A supplier: `supplier.stock.low` with `supplier.catalog.read`.
-- Supplier orders have no check yet, so a `supplier.order.new` notice opens as `missing`.
-- `vendor.team.invite` can choose receivers now that it is in `souqak.permissions`. The team piece has to call `notify`.
-- Piece 20 planned to call it from TypeScript. That is not possible: a trigger on its `auth_private.history` can do it.
+- `db/pilot/migrations.json`: `2026-12-23-shared-notifications.sql` changed, and `2026-12-25-notices.sql` is new. LF checksums: `23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d` and `6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040`.
 - A real sender needs the address from the profile piece. Accounts keep only a digest of it.
-- There are no notices for Souqak staff. No kind and no bell for them.
 
 ## For Saad
 - W009, who may send offers to shoppers: nothing sends offers. Who may?
@@ -72,19 +101,14 @@ A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notif
 - A notice holds no name and no typed words, only an order number, amount, count or percentage.
 - No route and no TypeScript can tell anybody anything: only a database function can.
 
-## Checked at `e838cc6d`
+## Checked
 | Check | Result |
 |---|---|
-| `tests/notifications.mjs`, embedded database | 15 of 15, counting the parent |
-| The same with the permission filter of the bell removed on purpose | the business case fails |
-| `tests/*.test.ts` | 526 of 527 pass, none fails |
-| permissions, account-store, product-management, files, files-routes, orders, applications | 158 of 158 |
-| addresses, listing-review, shared-connection, sign-in, account-routes, supplier-products, inventory, stock-reservation | 85 of 85 |
-| app-database, shopper-basket, basket-price-inventory, checkout-review, web-049, team-grant-change | 37 pass, 1 skipped by the suite itself |
-| Type check | clean |
-| `tools/test-db.mjs migrations` | fails on the old pin, until the Vice Head pins the file |
+| At `125fda2d`: every database suite (21) and `tests/*.test.ts` | none fails, 1 skipped by its own suite |
+| After the speed change: notifications, notices, permissions, orders, applications, support | 79 of 79 |
+| The support test with the schema name removed on purpose | fails |
 
-Not checked: a real PostgreSQL server, two transactions at the same moment, speed with many notices, a build of the app, and how the texts read to an Arabic speaker.
+Not checked: a real PostgreSQL server, two transactions at the same moment, a build of the app, the Arabic texts with a reader.
 
 ## Approvals given
 None. Nobody has approved a grant, a database change on test, or a release.
