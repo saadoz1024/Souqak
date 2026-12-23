@@ -65,25 +65,21 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, about 08:00. This part wins over everything below. A fresh session reads only this part and "Limits".**
+**Newest, 23 December, after the fresh start. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **State**
-- **180 = `96ddd0e3`: PASS from Code, Functional and Quality, all checks green. Leave it unchanged; the Head merges it.**
-- **`backend/base` = `bd1d7cc7`, pushed.** Holds the three switches, the direct access, and files 01, 02, 03 and the role files exactly as in 180. 176 was all green on `57910a25` (base `5c4ede70`, the direct access). It runs `bd1d7cc7` as `3b89cb6c`, **result open**; the only difference is a comment in file 01 and its pin.
-- **Base against main:** Quality's comparison on the base: 2,048 reads, 0 different, no right lost (`D:/Souqak-Setup/backend/own-docs/out-base.txt`). New for old logins: `staff_allowed`, `shopper_allowed`, `catalog_allowed` (yes or no about the person; the row rules of products ask the last one) and two new columns of the person's own basket lines, `saved_at` and `option_id`, through the rights on the whole table that main gives.
-- **Real causes of the red parts** (not the old files 01 and 03: the switches branch already had the new ones). db3: a test did not know the new field `store` of `open_file`. db4: `account-store.mjs` made `sq_app` after the migrations. db1: my test put an empty list of rights into the team record, and the base copies a CHANGE of that record to the membership. On main the two are apart, so in the base a manager's change of a member also changes what that person's old login may do. Meant so, but name it to the Head.
-- **Direct access:** 47 grants moved to `sq_app`; `tests/old-logins.mjs` reads all rights and names six exceptions with their reasons.
-
-**Built, local, NOT pushed**, branch `backend/late-payment`, worktree `backend-order-try`, on `bd1d7cc7`:
-1. `4553b353` investors: whole weeks that are over, 10 orders (`investor_settings.least_orders`, in `values-for-saad.md`), never a single day. Its full check ran as `31a2969e` in worktree `backend-next`: eight parts green, `runner` was open (`logs-investor-weeks`). Known limits: two different periods can still give away one WEEK with few orders; a cancellation in a past week changes its total; the total less the shown products can point to a hidden product.
-2. `e2f7782c` late payment: `souqak.late_payments`, `/api/staff/money/late` (GET with `state`, `page`, `size`; POST `orderId`, `revision`). Types and the suites orders, money, money-routes, wrong-account and old-logins passed, **full check not run**. The buyer is only told "conflict"; no page says yet that the money comes back.
+- **180 = `96ddd0e3`: every PASS, leave it alone, the Head merges it** after the demo release is decided.
+- **`backend/base` = `ec576007`, pushed**, all nine check parts green (`logs-team-ceiling`), scan clean. 176 was all green on `bd1d7cc7` (Frontend has that commit for `app/basket`) and runs `ec576007` as `d5583c8b`, **result open**.
+- **Investors:** only whole weeks that are over and months made of them; `days` 7, 30, 90, no `from`/`to` (400). Every sum adds up only the weeks that are shown, with `weeksLeftOut`. A month without one shown week shows its sum when it has 10 orders. Left, named in `handoffs/backend-investors.md`: a cancellation in a past week changes its sum; a week's sales less its shown products is what the hidden products sold.
+- **Late payment:** staff list and mark as returned (`/api/staff/money/late`); the buyer gets `shop.payment.late`, once, no day named. Simulated.
+- **Teams:** nobody gives a right they do not hold in that store now, checked in `copy_team`. The text for part 7 is in `plans/to-main.md`.
 
 **Next, in order**
-1. Full check of `backend/late-payment`: `sh D:/Souqak-Setup/backend/check.sh <worktree> D:/Souqak-Setup/backend/logs-late-payment` in the background (it covers the investors too). Scan from `bd1d7cc7`, fast-forward the base, push, merge into `backend/two-at-once` (worktree `backend-pr174`), push, look at 176.
-2. Tell Frontend the commit: `days` became `weeks: [{from,to,...}]`, months have `from` and `to`, reason `too_few_orders`, the new staff route.
-3. Parts 2 and following, locally. Then the browser round.
+1. Result of 176 on `d5583c8b`, then send Frontend the commit and the changed fields of the investors (`weeks`, months with `from`/`to`, `weeksLeftOut`, reason `too_few_orders`; `fixed_periods_only` is gone).
+2. Parts 2 and following, locally, order in `plans/to-main.md`, suites on each part alone. No push, no pull request before 180 is merged and Saad has given their own yes.
+3. One browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
 
-**Branches.** All commits of these are in the base, so they are finished and no longer used: `backend/coupons-reviews`, `backend/fulfilment`, `backend/investors`, `backend/money`, `backend/returns`. Still used: `backend/base`, `backend/two-at-once` (176) and `app/basket` (Frontend's, takes files 01 and 03 by merging the base). Delete no branch. The worktree `backend-next` with `backend/investor-weeks` is not needed after step 1; its `node_modules` is a junction, take that away first with `rmdir`.
+**Worktrees.** `backend-base` holds the base, `backend-pr174` the branch of 176, `backend-next` (`backend/team-ceiling`) and `backend-order-try` (`backend/late-payment`) are joined and free; the `node_modules` of `backend-next` is a junction, take it away first with `rmdir`. Delete no branch.
 
 **Older, about 07:10.**
 
