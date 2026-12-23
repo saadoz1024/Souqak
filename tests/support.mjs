@@ -126,6 +126,44 @@ test("support cases and disputes", async t => {
     assert.ok(good(await readCase(buyer, "dispute", made.id)).waitingSince);
   });
 
+  await t.test("files travel with a message and open for both sides and the assignee", async () => {
+    async function upload(name) {
+      const who = app.person(name), keys = [randomUUID(), randomUUID()], id = `f-${randomUUID()}`;
+      const ask = async (sql, values) => (await who.query(sql, values)).rows[0].answer;
+      assert.equal((await ask("SELECT souqak.begin_upload($1,$2,NULL,'case-attachment',NULL,9) AS answer", keys)).outcome, "ok");
+      const content = { mediaType: "image/png", width: 9, height: 9, name: `${name}.png`, bytes: 9, sha256: "a".repeat(64) };
+      assert.equal((await ask("SELECT souqak.finish_upload($1,$2,NULL,'case-attachment',NULL,$3,$4::jsonb) AS answer",
+        [...keys, id, JSON.stringify(content)])).outcome, "ok");
+      return id;
+    }
+    const opened = async (who, id) => (await who.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
+    const [mine, theirs] = [await upload("buyer"), await upload("other")];
+    const before = await rows();
+    assert.deepEqual(why(await openCase(buyer, "support", first("x", { files: [theirs] }))), { files: "invalid" });
+    assert.deepEqual(await rows(), before, "no case without its file");
+    const input = first("See the picture", { files: [mine] });
+    const made = good(await openCase(buyer, "support", input));
+    assert.deepEqual(made.messages[0].files, [{ id: mine, name: "buyer.png", bytes: 9 }]);
+    assert.equal(good(await openCase(buyer, "support", input)).id, made.id);
+    assert.equal(why(await openCase(buyer, "support", { ...input, files: [] })), "reused");
+    assert.deepEqual(why(await writeCase(buyer, "support", made.id, "again", randomUUID(), [mine])), { files: "invalid" });
+    assert.deepEqual(why(await writeCase(buyer, "support", made.id, "x", randomUUID(), "f")), { files: "invalid" });
+
+    assert.equal(await opened(buyer, mine), "waiting");
+    for (const who of [other, rival, app.person("judge")]) assert.equal(await opened(who, mine), "missing");
+    const taken = good(await changeCase(judge, "support", made.id, { action: "take", revision: made.revision }));
+    assert.equal(await opened(app.person("judge"), mine), "missing", "no look yet");
+    good(await openStaffCase(judge, "support", made.id));
+    assert.equal(await opened(app.person("judge"), mine), "waiting");
+    assert.equal(await opened(app.person("second"), mine), "missing");
+    good(await changeCase(judge, "support", made.id, { action: "assign", revision: taken.revision, personId: "second", words: "Away" }));
+    assert.equal(await opened(app.person("judge"), mine), "missing", "the earlier one is out");
+
+    const shops = good(await openCase(owner, "support", first("Ours", { files: [await upload("owner")] })));
+    assert.equal(await opened(helper, shops.messages[0].files[0].id), "waiting", "the store's readers");
+    assert.equal(await opened(rival, shops.messages[0].files[0].id), "missing");
+  });
+
   await t.test("staff take no part in a case of their own", async () => {
     const made = good(await openCase(app.person("judge"), "support", first("My own question")));
     assert.equal(why(await changeCase(judge, "support", made.id, { action: "take", revision: made.revision })), "own");
