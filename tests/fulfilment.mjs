@@ -290,8 +290,9 @@ test("fulfilment", async t => {
 
     // A size or colour that the accepted quote holds: sold when it has left, free again when declined.
     await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id = 'mina'",
-      // The first two stand in for a right that suppliers do not have yet, as tests/quotes.mjs does.
-      [["vendor.taxonomy.write", "vendor.taxonomy.publish", "supplier.stock.write"]]);
+      // The vendor.taxonomy ones stand in for a right that suppliers do not have yet, as tests/quotes.mjs does.
+      [["vendor.taxonomy.write", "vendor.taxonomy.publish", "supplier.stock.write", "supplier.catalog.read",
+        "supplier.catalog.write", "supplier.catalog.publish"]]);
     const call = (sql, values) => ask("mina", `SELECT ${sql} AS answer`, values, "store-m");
     const width = await call("souqak.change_term($1,$2::bigint,'create',$3::jsonb)",
       [`t-${randomUUID()}`, null, JSON.stringify(form("attribute", "Width", { values: [value("Wide")] }))]);
@@ -329,6 +330,9 @@ test("fulfilment", async t => {
     assert.deepEqual(await stock(), [15, 5]);
     await good(act(mina, refusing, "decline", { reason: "No width" }, "supplier"));
     assert.deepEqual(await stock(), [15, 0], "given back");
+    const counted = async order => (await one("SELECT status FROM souqak.orders WHERE id=$1", [order])).status;
+    assert.deepEqual([await counted(refusing), await counted(sending)], ["cancelled", "pending"],
+      "reports do not count a declined order");
     assert.equal((await read(mina, refusing, "supplier")).lines[0].optionEn, "Wide");
   });
 

@@ -139,6 +139,18 @@ CREATE TRIGGER move_wholesale_stock AFTER UPDATE ON souqak.wholesale_orders
     FOR EACH ROW WHEN (NEW.status <> OLD.status AND NEW.status IN ('shipped', 'cancelled'))
     EXECUTE FUNCTION souqak.move_wholesale_stock();
 
+-- Reports and the dashboard read souqak.orders: a declined order is no sale and is no longer waiting.
+CREATE FUNCTION souqak.cancel_wholesale() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    UPDATE souqak.orders SET status = 'cancelled' WHERE id = NEW.order_id;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER cancel_wholesale AFTER UPDATE ON souqak.wholesale_orders
+    FOR EACH ROW WHEN (NEW.status <> OLD.status AND NEW.status = 'cancelled')
+    EXECUTE FUNCTION souqak.cancel_wholesale();
+
 -- Quotes accepted before this migration.
 SELECT souqak.open_wholesale(q) FROM sourcing.quotes q WHERE q.order_id IS NOT NULL;
 
@@ -716,6 +728,7 @@ $$;
 -- Who may call what.
 
 REVOKE ALL ON FUNCTION souqak.open_wholesale(sourcing.quotes), souqak.start_wholesale(), souqak.move_wholesale_stock(),
+    souqak.cancel_wholesale(),
     souqak.ordered_lines(text,text), souqak.unpacked_lines(text,text), souqak.stage(text,text,text),
     souqak.parcels_view(text,text), souqak.decline_reason(text,text), souqak.wholesale_view(text,text),
     souqak.seller_view(text,text,text), souqak.make_parcel(text,text,text,jsonb),
