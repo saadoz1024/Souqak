@@ -85,92 +85,100 @@
     "ef6bbf924511f29cf887c1d2b7897b610413ba42124a80a12d4b621c24cd1481"
   ],
   [
-    "2026-12-22-app-connection.sql",
+    "2026-12-24-01-app-connection.sql",
     "f220eb04eed49582fa3ee1000c5940b01f606354a0b31c984384ec78847811e3"
   ],
   [
-    "2026-12-23-accounts.sql",
-    "2410525e84347f56bdce65e93d304f40c9ec856d770c572b0f1b5894b070659f"
+    "2026-12-24-02-permissions.sql",
+    "1a7bb0096c61e979ecd4e04622d619666d874141cb0d5d8a9c8cf864399b2bd1"
   ],
   [
-    "2026-12-23-permissions.sql",
-    "34c51d904146cacf180f0ce6476b9a85e1e6dde7752b94ae2f42d312a1928e01"
-  ],
-  [
-    "2026-12-23-product-management.sql",
-    "7b072a59d5e556756b1a497f9d5f6f8fa4abbb45098112563382de56aff36911"
-  ],
-  [
-    "2026-12-23-shared-files.sql",
-    "35dc3eabb397a9a6432928d00cffc8126090bf239fad44a960cd87fa6a8fb6d8"
-  ],
-  [
-    "2026-12-23-shared-notifications.sql",
-    "7f1c3ec41fb8b12b49767dee23e821cc800cfe453806b1b2ef31db82516de910"
-  ],
-  [
-    "2026-12-24-account-security.sql",
-    "c5e0caa739d1c210d526a6faf9873583d320bbb22fc13449b82129ac748210d8"
-  ],
-  [
-    "2026-12-24-applications.sql",
-    "d46d8a49005bbf5ebc8bc0b715672981ecaed86352df9d79979eb21305608522"
-  ],
-  [
-    "2026-12-24-coupons-reviews.sql",
-    "16a3b2150e20e519fc996e3a7ca0d387803ac081842d4452d947db537b90b59d"
-  ],
-  [
-    "2026-12-24-listing-review.sql",
-    "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
-  ],
-  [
-    "2026-12-24-manufacturing.sql",
-    "3fdb88bf04a1dbcb01913e80bc67ae1fce0c1f6d660c6418a7b8d729e7b7a357"
-  ],
-  [
-    "2026-12-24-messages.sql",
-    "28dfba360a8a7f565db0593e35168d63b80d68b5a63d1e41963404a923214ca7"
-  ],
-  [
-    "2026-12-24-orders.sql",
-    "05fc8cba4f6227023810b2d0328977839ab431de9637ef2548cd21b337b11ee4"
-  ],
-  [
-    "2026-12-24-people-lists.sql",
-    "231e1bd9c6ee6fb882cdd7a20eca47b099bd431a7497a915317d7589bcb46ad7"
-  ],
-  [
-    "2026-12-24-product-options.sql",
-    "f24ae6c3c22f82c50a26c935f40372b6878fa11b9c4f9cce6ceae8c786061b87"
-  ],
-  [
-    "2026-12-24-quotes.sql",
-    "177a410c63906000e74da1d83a93aa2ed0069f327cb2ec3a3883fe8eb00a801c"
-  ],
-  [
-    "2026-12-24-shared-connection.sql",
+    "2026-12-24-03-shared-connection.sql",
     "c980cf1e9ae2d69271ffe6702e7ca9eda851ac1739530b1bbc26d3db0f25d8d0"
   ],
   [
-    "2026-12-24-sign-in-codes.sql",
-    "57d0027e163eef6f445bb28242af915151041bec5b189ffcbbce6773af34c69e"
+    "2026-12-24-04-shared-notifications.sql",
+    "7f1c3ec41fb8b12b49767dee23e821cc800cfe453806b1b2ef31db82516de910"
   ],
   [
-    "2026-12-24-sign-in-tidy.sql",
-    "8b34b6e588a40cc8a6c9d49f5fbfdf66aff85c83633735d27ded8856447dc1cf"
+    "2026-12-24-05-accounts.sql",
+    "733b994aa6958be4292629e43944a63f9cdf5d9bfae1588aca81ad230de3d80f"
   ],
   [
-    "2026-12-24-sign-in.sql",
+    "2026-12-24-06-sign-in.sql",
     "275557d3f7281404ab16f2a69dca6fe5dc187fba12aba7c969b21d9fbdbc93fc"
   ],
   [
-    "2026-12-24-store-settings.sql",
-    "a04aaf52638f1d9c89ffa1da3e8a851b6b984db3f70868a431cf26373c796061"
+    "2026-12-24-07-sign-in-codes.sql",
+    "57d0027e163eef6f445bb28242af915151041bec5b189ffcbbce6773af34c69e"
   ],
   [
-    "2026-12-25-notices.sql",
+    "2026-12-24-08-sign-in-tidy.sql",
+    "53f44820b7240b6f5f973d74188d038539ee8886029d4bc4134c709f2e2a013e"
+  ],
+  [
+    "2026-12-24-09-account-security.sql",
+    "2af3aa98cb764585bdfd35db38d54fb29422b40ba93a675909a5403e71342af6"
+  ],
+  [
+    "2026-12-24-10-product-management.sql",
+    "1509a268d5cfbca74f48ba83e4a0bedd0b71153b28c5c56ebe6d24421593a047"
+  ],
+  [
+    "2026-12-24-11-listing-review.sql",
+    "9ba27affd2299451ae5a7ae41c79acd60c9be62b75942cf9d5126709cb64dc18"
+  ],
+  [
+    "2026-12-24-12-shared-files.sql",
+    "35dc3eabb397a9a6432928d00cffc8126090bf239fad44a960cd87fa6a8fb6d8"
+  ],
+  [
+    "2026-12-24-13-applications.sql",
+    "d46d8a49005bbf5ebc8bc0b715672981ecaed86352df9d79979eb21305608522"
+  ],
+  [
+    "2026-12-24-14-people-lists.sql",
+    "4786cc6f12b43d9bc9e0a54b30b56d2f8d9f1c272ca9f50a9bfd659dbcede058"
+  ],
+  [
+    "2026-12-24-15-coupons-reviews.sql",
+    "3cdcff1641a98f6b5faeb3fadae94e8e79a595c183f2297884d994a071a6ef1d"
+  ],
+  [
+    "2026-12-24-16-orders.sql",
+    "65808a9029a4e78449ee14253511339889b1348d0f5db5abb7cdd1c60784e106"
+  ],
+  [
+    "2026-12-24-17-product-options.sql",
+    "51855b2c4ec81aba9de2765983ecc4bdffe8f1ad77afc4322c81086bfcd141a3"
+  ],
+  [
+    "2026-12-24-18-options-in-orders.sql",
+    "fb6829f462f967bef92007ff43005e179d7cc820a09d9216c2af5e1e798f3a14"
+  ],
+  [
+    "2026-12-24-19-quotes.sql",
+    "21708974a80b2e284da8d92cb20e5bc02ec18e2fab4b10be6bbe456bb9e94c3c"
+  ],
+  [
+    "2026-12-24-20-manufacturing.sql",
+    "3fdb88bf04a1dbcb01913e80bc67ae1fce0c1f6d660c6418a7b8d729e7b7a357"
+  ],
+  [
+    "2026-12-24-21-messages.sql",
+    "ab88f81d464dde54de945a680470abb721aa608021a5799f1c5754afc0189350"
+  ],
+  [
+    "2026-12-24-22-store-settings.sql",
+    "8f4e762bfe96bf366606603cf51fc3739a473b069c173fa9e1546ab0d9116835"
+  ],
+  [
+    "2026-12-24-23-notices.sql",
     "6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040"
+  ],
+  [
+    "2026-12-25-money.sql",
+    "b76a7ece53ee1ca49bdd715c02cc7ac1fb5bd0ac1de163ee464bf475db61c177"
   ],
   [
     "2026-12-25-reports.sql",

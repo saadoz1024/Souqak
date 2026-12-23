@@ -1,5 +1,5 @@
 // Souqak's own content: the home page, the help topics and how to reach Souqak. Server only.
-// Tables and database checks: db/migrations/2026-12-24-store-settings.sql.
+// Tables and database checks: db/migrations/2026-12-24-22-store-settings.sql.
 import { staffPermits } from "../membership.ts";
 import type { Query } from "./db.ts";
 import type { Staff, Who } from "./request.ts";

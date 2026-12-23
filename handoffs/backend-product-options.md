@@ -22,7 +22,7 @@ Functions WEB-031, 038, 043, 045, 078, VEN-021, 022, 071. Screens V022 to V029, 
 | Pictures of terms and combinations | Open. The ids are stored and not checked |
 | `lib/server/taxonomy.ts`, `lib/server/product-options.ts`, routes, unit tests | Open |
 
-Files: `db/migrations/2026-12-24-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
+Files: `db/migrations/2026-12-24-17-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
 
 ## The Head's order for the public search (done)
 W031 reads the whole product list and sends it to the browser. Filter, sort, counts and pages move into one database query with a limit on the page size. Counts follow the chosen filters, so `public_filter_facts` becomes part of it and is not built twice.

@@ -13,10 +13,7 @@ INSERT INTO souqak.permissions (name, kind) VALUES
 -- What a store is. A store from before this file sells to the public. Whoever forgets to say what a
 -- new store is leaves it unusable, not public: a supplier's rights do not open a vendor's products.
 ALTER TABLE souqak.stores ADD COLUMN kind text NOT NULL DEFAULT 'vendor'
-        CHECK (kind IN ('vendor', 'supplier', 'factory', 'investor')),
-    -- The name for people, which the first product takes over. The next ones take the name that the
-    -- store's products carry. Null for a store from before this file.
-    ADD COLUMN label text CHECK (btrim(label) <> '');
+        CHECK (kind IN ('vendor', 'supplier', 'factory', 'investor'));
 
 -- The one place that says which stores the public may buy from. A supplier sells to traders only.
 -- Every reader for shoppers and guests joins this instead of souqak.stores. FOR SHARE works through
@@ -94,7 +91,7 @@ ALTER TABLE souqak.products
     ADD CONSTRAINT products_archived_is_hidden CHECK (archived_at IS NULL OR NOT published);
 
 -- Souqak's approval before a product is published. The switch is off until a staff member turns it
--- on: 2026-12-24-listing-review.sql, which also holds the decision. The newest line is the switch.
+-- on: 2026-12-24-11-listing-review.sql, which also holds the decision. The newest line is the switch.
 CREATE TABLE souqak.listing_review_switch (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     is_on boolean NOT NULL,

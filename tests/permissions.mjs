@@ -48,7 +48,7 @@ test("permission names", async t => {
     `SELECT name FROM souqak.permissions WHERE kind=$1 ORDER BY name COLLATE "C"`, [kind])).rows.map(row => row.name);
 
   // Members from before this change: one for each old name, and one of every other sort.
-  const at = files.indexOf("2026-12-23-permissions.sql");
+  const at = files.indexOf("2026-12-24-02-permissions.sql");
   await migrate(files.slice(0, at));
   await db.exec("INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true),('closed',false)");
   const members = [
@@ -73,8 +73,8 @@ test("permission names", async t => {
   const filled = { business: await names("business"), shopper: await names("shopper"), staff: await names("staff") };
   await migrate(files.slice(at + 1));
 
-  await t.test("the table starts with the seven old names and one for shoppers", () => {
-    assert.deepEqual(filled, { business: old.toSorted(), shopper: ["shopper.basket.own"], staff: [] });
+  await t.test("the table starts with the seven old names", () => {
+    assert.deepEqual(filled, { business: old.toSorted(), shopper: [], staff: [] });
   });
 
   await t.test("nobody's access changes, nobody receives a new name and nobody is staff", async () => {

@@ -1,6 +1,6 @@
 // Product reviews: a shopper who received a product rates it, the store answers once, Souqak's staff can hide
 // one, and everybody reads. Server only. Who may write and how the average is counted live in
-// db/migrations/2026-12-24-coupons-reviews.sql. Buyer photos are uploaded through the file routes, with the
+// db/migrations/2026-12-24-15-coupons-reviews.sql. Buyer photos are uploaded through the file routes, with the
 // purpose "review-picture".
 import { permits, shopperPermits, staffPermits } from "../membership.ts";
 import {

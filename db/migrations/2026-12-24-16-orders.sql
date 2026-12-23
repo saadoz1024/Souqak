@@ -497,15 +497,6 @@ BEGIN
 END
 $$;
 
--- A store has no name of its own yet, only the label on its products.
-CREATE FUNCTION souqak.order_store_name(store text) RETURNS TABLE (name_ar text, name_en text)
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT label, label FROM (
-        SELECT coalesce((SELECT s.label FROM souqak.stores s WHERE s.id = store),
-                        (SELECT p.store_label FROM souqak.products p
-                         WHERE p.merchant_id = store AND p.published ORDER BY p.id LIMIT 1), store) AS label) AS found
-$$;
-
 ---------------------------------------------------------------------------------------------------
 -- What the person sees. The lists call these for every row, so they are plpgsql: PostgreSQL plans an
 -- SQL function again on every call.
@@ -1110,7 +1101,7 @@ REVOKE ALL ON FUNCTION souqak.order_part_may_move(text,text), souqak.guard_order
     souqak.record_order_history(), souqak.restock_cancelled_part(), inventory.hold_stock(text,text,text,text,bigint,integer,uuid),
     inventory.release_stock(text,text,uuid), inventory.spend_stock(text,text,uuid),
     souqak.product_is_ordered(text), souqak.order_addresses(jsonb), souqak.delivery_quote(text,text,jsonb),
-    souqak.order_store_name(text), souqak.order_time(timestamptz), souqak.order_status(souqak.shopper_orders),
+    souqak.order_time(timestamptz), souqak.order_status(souqak.shopper_orders),
     souqak.order_steps(text,text), souqak.order_lines_view(text,text), souqak.order_view(text),
     souqak.store_order_view(text,text), souqak.checkout_quote(text,text,jsonb),
     souqak.checkout_deliveries(jsonb,jsonb), souqak.finish_order(text,text), souqak.new_order_id(),

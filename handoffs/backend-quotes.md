@@ -12,7 +12,7 @@ A vendor asks a supplier for a quote with products, quantities and delivery wish
 Functions SUP-004, 005, 006, 007, 024 and VEN-030, 059. Screens S003 to S007, V031, V032.
 
 ## Files and tables
-- `db/migrations/2026-12-24-quotes.sql`: schema `sourcing` (`quotes`, `versions`, `lines`, `minimums`, `minimum_history`, `history`, view `shown_products`), eight permission names
+- `db/migrations/2026-12-24-19-quotes.sql`: schema `sourcing` (`quotes`, `versions`, `lines`, `minimums`, `minimum_history`, `history`, view `shown_products`), eight permission names
 - `lib/server/quotes.ts`, routes under `app/api/vendor/quotes` and `app/api/supplier/quotes`, eight names in `lib/membership.ts`
 - `lib/server/supplier-quote.ts`: the preview's arithmetic is exported as `calculateQuoteLines`
 - `tests/quotes.test.ts`, `tests/quotes.mjs`, `tests/quotes-native.mjs`
