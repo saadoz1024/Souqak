@@ -110,7 +110,7 @@
   ],
   [
     "2026-12-24-applications.sql",
-    "0b7735a02e7758ca53c34d4c1bde15dc378b7cb5e73409b799237510d6460bf1"
+    "eacbc287261bb43bfad347f13a142e0e07f4b349790c8e9c9292faff768cbe88"
   ],
   [
     "2026-12-24-listing-review.sql",
@@ -122,11 +122,11 @@
   ],
   [
     "2026-12-24-people-lists.sql",
-    "df5d3e673ba75379044b60cff660e882a80931013a479db82605b39e5f307e9e"
+    "6b1fdccef7f13f215bccc3842b61bb742d5fa8acc8b9eb7ae0802801259e10ee"
   ],
   [
     "2026-12-24-product-options.sql",
-    "1c7d37455becdc0c49d5983a7c020bf81f53992080453a4c3e0358e9c6b9f69c"
+    "802f5c95bb7b88d870495652c0749036d1ddd6c65083855f0415397e5d2d82ed"
   ],
   [
     "2026-12-24-shared-connection.sql",
