@@ -260,11 +260,11 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
     if (!what) dialog.current?.close();
   }, [what]);
   const id = useId();
-  const all = what === "all", line = what && typeof what === "object" ? what : null, device = typeof what === "number";
+  const all = what === "all", line = what && typeof what === "object" ? what : null, device = typeof what === "number", one = what === 1;
   return (
     <dialog ref={dialog} className={css.remove} aria-labelledby={id + "title"} aria-describedby={id + "text"} onClose={keep}>
       <button type="button" className={css.close} aria-label={t("إغلاق", "Close")} onClick={keep}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg></button>
-      <h2 id={id + "title"}>{device ? t("إزالتها من هذا الجهاز؟", "Remove them from this device?") : all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
+      <h2 id={id + "title"}>{device ? one ? t("إزالته من هذا الجهاز؟", "Remove it from this device?") : t("إزالتها من هذا الجهاز؟", "Remove them from this device?") : all ? t("مسح السلة كلها؟", "Clear the whole basket?") : t("إزالة العنصر من السلة؟", "Remove the item from the basket?")}</h2>
       <p className={css["remove-text"]} id={id + "text"}>{device ? <>{name && <><bdi>{name}</bdi><br /></>}{t(`${countItems(what, "ar")}. لا يمكن التراجع عن ذلك.`, `${countItems(what, "en")}. This cannot be undone.`)}</> : all ? t("ستخرج كل المنتجات من السلة. تبقى المفضلة كما هي.", "Every product leaves the basket. Your favourites stay as they are.")
         : line?.priceMinor === null ? t("هل تريد إزالة هذا العنصر؟ لم يعد معروضًا للبيع، فلا يمكنك إضافته مرة أخرى الآن.", "Do you want to remove this item? It is no longer for sale, so you cannot add it again now.")
         : t("هل تريد إزالة هذا العنصر؟ يمكنك إضافته مرة أخرى لاحقًا إذا غيرت رأيك.", "Do you want to remove this item? You can add it again later if you change your mind.")}</p>
@@ -275,7 +275,7 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
         </div>
       )}
       <button type="button" className={css["choice-remove"]} onClick={() => { dialog.current?.close(); remove(); }}>{all ? t("مسح الكل", "Clear all") : t("إزالة", "Remove")}</button>
-      <button type="button" className={css["choice-keep"]} autoFocus data-safe onClick={keep}>{all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
+      <button type="button" className={css["choice-keep"]} autoFocus data-safe onClick={keep}>{device ? one ? t("لا، احتفظ به", "No, keep it") : t("لا، احتفظ بها", "No, keep them") : all ? t("لا، احتفظ بها", "No, keep it") : t("لا، احتفظ بهذا", "No, keep it")}</button>
     </dialog>
   );
 }
