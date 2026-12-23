@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { changeSellerOrder, confirmReceived } from "../lib/server/fulfilment.ts";
+import { subjectChecks } from "../lib/server/notifications.ts";
 import { cancelOrder, changeStoreReturn, createReturnsDoor, listStoreReturns, readOrderReturns, readReturn, readStoreReturn,
   requestReturn, withdrawReturn } from "../lib/server/returns.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
@@ -224,6 +225,9 @@ test("returns", async t => {
     assert.equal(await code(withdrawReturn(buyer, again.id, { revision: refused.revision })), "state");
     assert.equal(await code(requestReturn(buyer, id, wanted(1))), "invalid", "refused pieces are not asked twice");
     assert.ok((await told(a.id, again.id)).includes("shop.return.declined"));
+    const opens = who => subjectChecks.return(who, again.id);
+    assert.deepEqual([await opens(buyer), await opens(clerk), await opens(stranger), await opens(shopB)],
+      [true, true, false, false], "who may open the notice");
   });
 
   await t.test("three returns of a discounted line give back exactly what was paid", async () => {

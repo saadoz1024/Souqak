@@ -516,6 +516,11 @@ BEGIN
     IF NOT souqak.allowed(store, 'vendor.return.receive') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
+    -- The part first, as when a return is asked for: return_refund counts what the other returns of this
+    -- part gave back, so two of them must not be received at the same moment.
+    PERFORM 1 FROM souqak.shopper_order_stores s
+    WHERE (s.order_id, s.merchant_id) = (SELECT r.order_id, r.merchant_id FROM souqak.returns r
+        WHERE r.id = target AND r.merchant_id = store) FOR UPDATE;
     SELECT * INTO held FROM souqak.returns r WHERE r.id = target AND r.merchant_id = store FOR UPDATE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
