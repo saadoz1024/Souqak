@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { changeManufacturing, createManufacturing, listManufacturing, readManufacturing, type Side } from "../lib/server/manufacturing.ts";
-import type { Actor } from "../lib/server/products.ts";
+import type { Member } from "../lib/server/request.ts";
 import * as supplierList from "../app/api/supplier/manufacturing/[store]/route.ts";
 import * as supplierPage from "../app/api/supplier/manufacturing/[store]/[request]/route.ts";
 import * as factoryList from "../app/api/factory/manufacturing/[store]/route.ts";
@@ -21,10 +21,11 @@ const everyone = [
 
 function actor(answer: unknown = { outcome: "ok", request: { id } }, permissions = everyone) {
   const calls: { sql: string; values: unknown[] }[] = [];
-  const value: Actor = {
+  const value: Member = {
     accountId: "user-a", merchantId: "shop-a",
     memberships: [{ userId: "user-a", merchantId: "shop-a", active: true, permissions }],
     query: async (sql, values = []) => { calls.push({ sql, values }); return { rows: [{ answer }], rowCount: 1 }; },
+    transaction: async () => assert.fail("one statement is enough"),
   };
   return { value, calls };
 }
@@ -90,16 +91,14 @@ test("an unknown action, and an action of the other side, is refused", async () 
   assert.deepEqual(await errors("factory", null, { key }), { action: "required" });
 });
 
-test("files need the check of the file storage piece", async () => {
-  const input = { key, picture: "file-a", files: ["file-b", "file-c"] };
-  assert.deepEqual(await errors("supplier", null, input), { picture: "not_supported", "files.0": "not_supported", "files.1": "not_supported" });
+test("files are named by the ids of the file storage, and the database says whose they are", async () => {
+  const file = (n: number) => `f-${String(n).padStart(8, "0")}-1111-4111-8111-111111111111`;
+  assert.deepEqual(await errors("supplier", null, { key, picture: "file-a", files: [file(1), "f-1", file(1)] }),
+    { picture: "invalid", "files.1": "invalid", "files.2": "repeated" });
+  assert.deepEqual(await errors("supplier", null, { key, files: Array.from({ length: 21 }, (_, n) => file(n)) }), { files: "too_many" });
   const { value, calls } = actor();
-  const refused = await changeManufacturing("supplier", value, null, input, async () => ["file-a", "file-c"]);
-  assert.deepEqual(refused, { ok: false, code: "invalid", errors: { "files.0": "unavailable" } });
-  const broken = await changeManufacturing("supplier", value, null, input, async () => { throw Error("secret path"); });
-  assert.deepEqual(broken, { ok: false, code: "unavailable" });
-  assert.equal(calls.length, 0);
-  assert.ok((await changeManufacturing("supplier", value, null, input, async (_, ids) => ids)).ok);
+  assert.ok((await changeManufacturing("supplier", value, null, { key, picture: file(1), files: [file(2)] })).ok);
+  assert.deepEqual(JSON.parse(calls[0]!.values[5] as string), { picture: file(1), files: [file(2)] });
 });
 
 test("a list takes only its known filters", async () => {
@@ -129,25 +128,25 @@ function request(body?: unknown, extra: Record<string, string> = {}, method = "P
 test("the handler refuses the wrong origin, person, business, method and body", async () => {
   const { value, calls } = actor();
   for (const side of ["supplier", "factory"] as const) {
-    const handle = createManufacturing(side, () => value, origin);
+    const handle = createManufacturing(side, async () => value, origin);
     assert.equal((await handle(request({}, { origin: "http://evil.invalid" }), "shop-a", id)).status, 403);
     assert.equal((await handle(request({}, { host: "evil.invalid" }), "shop-a", id)).status, 403);
     assert.equal((await handle(request(undefined, { origin: "http://evil.invalid" }, "GET"), "shop-a")).status, 403);
     assert.equal((await handle(request(undefined, {}, "DELETE"), "shop-a", id)).status, 405);
-    assert.equal((await createManufacturing(side, () => null, origin)(request({}), "shop-a", id)).status, 401);
+    assert.equal((await createManufacturing(side, async () => null, origin)(request({}), "shop-a", id)).status, 401);
     assert.equal((await handle(request({}), "shop-b", id)).status, 403);
     assert.equal((await handle(request(undefined, {}, "GET"), "shop-b")).status, 403);
     assert.equal((await handle(request({}, { "content-type": "text/plain" }), "shop-a", id)).status, 415);
     assert.equal((await handle(request("{"), "shop-a", id)).status, 400);
     assert.equal((await handle(request("[]"), "shop-a", id)).status, 400);
-    assert.equal((await handle(request(JSON.stringify({ notes: "x".repeat(70000) })), "shop-a", id)).status, 400);
+    assert.equal((await handle(request(JSON.stringify({ notes: "x".repeat(70000) })), "shop-a", id)).status, 413);
     assert.equal((await handle(request({}, {}, "POST", "?page=1"), "shop-a", id)).status, 400);
     assert.equal((await handle(request(undefined, {}, "GET"), "shop-a", "not-an-id")).status, 404);
   }
-  const factory = await createManufacturing("factory", () => value, origin)(request({ key }), "shop-a");
+  const factory = await createManufacturing("factory", async () => value, origin)(request({ key }), "shop-a");
   assert.deepEqual([factory.status, factory.headers.get("allow")], [405, "GET"]);
   assert.equal(calls.length, 0);
-  const created = await createManufacturing("supplier", () => value, origin)(request({ key }), "shop-a");
+  const created = await createManufacturing("supplier", async () => value, origin)(request({ key }), "shop-a");
   assert.deepEqual([created.status, created.headers.get("cache-control"), await created.json()], [201, "no-store", { result: { id } }]);
 });
 
@@ -166,11 +165,11 @@ test("each refusal of the database has a clear status and only its own details",
     [{}, 503, { error: "unavailable" }],
   ];
   for (const [answer, status, body] of cases) {
-    const response = await createManufacturing("factory", () => actor(answer).value, origin)(request(act("review")), "shop-a", id);
+    const response = await createManufacturing("factory", async () => actor(answer).value, origin)(request(act("review")), "shop-a", id);
     assert.deepEqual([response.status, await response.json()], [status, body]);
   }
   const down = { ...actor().value, query: async () => { throw Error("secret table name"); } };
-  const response = await createManufacturing("supplier", () => down, origin)(request(undefined, {}, "GET"), "shop-a");
+  const response = await createManufacturing("supplier", async () => down, origin)(request(undefined, {}, "GET"), "shop-a");
   assert.deepEqual([response.status, await response.json()], [503, { error: "unavailable" }]);
 });
 
@@ -185,16 +184,17 @@ test("without the permission the database is not asked", async () => {
   assert.equal(calls.length, 0);
 });
 
-test("the routes stay closed until a launcher supplies the database", async () => {
+test("a write with no answer to its commit may be saved, a read with none is only unavailable", async () => {
+  const lost = { ...actor().value, query: async () => { throw Object.assign(Error("no answer"), { code: "COMMIT_UNKNOWN" }); } };
+  const handle = createManufacturing("factory", async () => lost, origin);
+  const write = await handle(request(act("review")), "shop-a", id);
+  assert.deepEqual([write.status, await write.json()], [503, { error: "unconfirmed" }]);
+  const read = await handle(request(undefined, {}, "GET"), "shop-a", id);
+  assert.deepEqual([read.status, await read.json()], [503, { error: "unavailable" }]);
+});
+
+test("the routes stay closed without a database", async () => {
   const context = { params: Promise.resolve({ store: "shop-a", request: id }) };
   for (const handle of [supplierList.GET, supplierList.POST, supplierPage.GET, supplierPage.POST, factoryList.GET, factoryPage.GET, factoryPage.POST])
     assert.equal((await handle(request({ key }), context)).status, 404);
-  const server = globalThis as { souqakManufacturing?: object };
-  server.souqakManufacturing = { supplier: createManufacturing("supplier", () => actor().value, origin) };
-  try {
-    assert.equal((await supplierPage.GET(request(undefined, {}, "GET"), context)).status, 200);
-    assert.equal((await factoryPage.GET(request(undefined, {}, "GET"), context)).status, 404);
-  } finally {
-    delete server.souqakManufacturing;
-  }
 });

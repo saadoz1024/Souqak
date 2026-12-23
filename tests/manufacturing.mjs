@@ -42,8 +42,7 @@ const wish = {
   fabric: label("Heavy cotton"), notes: "خامة شتوية ثقيلة\nمع طباعة واضحة", speed: "normal", packaging: "custom",
   requirements: "فحص قبل الشحن",
 };
-const fileOwners = { "file-picture": "shop-s", "file-one": "shop-s", "file-two": "shop-s", "file-rival": "shop-x" };
-const attachable = async (who, ids) => ids.filter(id => fileOwners[id] === who.merchantId);
+const fileId = () => `f-${randomUUID()}`;
 
 test("manufacturing requests, quotes, production and receipt", async t => {
   const db = new PGlite();
@@ -56,17 +55,11 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO migrator', current_database()); END $$;
     SET ROLE migrator`);
   const migrations = new URL("../db/migrations/", import.meta.url);
-  const files = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
-  for (const file of files) {
-    // Stands in for piece 4's permissions migration while it is not in this tree.
-    if (file.endsWith("-manufacturing.sql") && !files.some(name => name.endsWith("-permissions.sql")))
-      await db.exec(`CREATE TABLE souqak.permissions (name text PRIMARY KEY, kind text NOT NULL);
-        ALTER TABLE souqak.memberships DROP CONSTRAINT memberships_permissions_check`);
-    await db.exec(await readFile(new URL(file, migrations), "utf8"));
-  }
+  const migrationFiles = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
+  for (const file of migrationFiles) await db.exec(await readFile(new URL(file, migrations), "utf8"));
   await db.exec("RESET ROLE");
   const stores = [...new Set(Object.values(people).map(([store]) => store))];
-  for (const store of stores) await db.query("INSERT INTO souqak.stores VALUES ($1,true)", [store]);
+  for (const store of stores) await db.query("INSERT INTO souqak.stores (id, active) VALUES ($1,true)", [store]);
   for (const [name, [store, , permissions]] of Object.entries(people)) {
     await db.query("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     await db.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
@@ -126,7 +119,17 @@ test("manufacturing requests, quotes, production and receipt", async t => {
   async function input(id, action, fields) {
     return { key: randomUUID(), ...(id && { action, revision: await version(id, action, fields) }), ...fields };
   }
-  const send = (who, id, body) => changeManufacturing(who.side, who, id, body, attachable);
+  const send = (who, id, body) => changeManufacturing(who.side, who, id, body);
+  // A scanned draft, as piece 7 leaves it after an upload.
+  async function upload(by = "person-buyer", store = people[by][0]) {
+    const id = fileId();
+    await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, name, media_type, bytes, sha256, storage_key, scan,
+      uploaded_by, upload_key) VALUES ($1,$2,'manufacturing-attachment','drawing.pdf','application/pdf',1000,$3,$4,'clean',$5,$6)`,
+      [id, store, "a".repeat(64), randomUUID(), by, randomUUID()]);
+    return id;
+  }
+  const files = { picture: await upload(), one: await upload(), two: await upload(), rival: await upload("person-rival"),
+    colleague: await upload("person-watcher"), none: fileId() };
 
   /** One click that works. */
   async function click(who, id, action, fields = {}) {
@@ -204,13 +207,13 @@ test("manufacturing requests, quotes, production and receipt", async t => {
       return first.value;
     }
 
-    const draft = await step(buyer, null, "create", { ...wish, files: ["file-one", "file-two"], picture: "file-picture" });
+    const draft = await step(buyer, null, "create", { ...wish, files: [files.one, files.two], picture: files.picture });
     assert.deepEqual([draft.status, draft.revision, draft.offers], ["draft", "1", []]);
     assert.deepEqual(draft.factories.map(factory => [factory.id, factory.available, factory.name.en]),
       [["maker-a", true, "Factory a"], ["maker-b", true, "Factory b"], ["maker-c", true, "Factory c"]]);
     const { factories: _, ...written } = wish;
     assert.deepEqual(draft.specification,
-      { ...written, wishedOn: null, files: ["file-one", "file-two"], picture: "file-picture" });
+      { ...written, wishedOn: null, files: [files.one, files.two], picture: files.picture });
     const id = draft.id;
     assert.equal((await step(buyer, id, "edit", { ...wish, quantity: 450 })).specification.quantity, 450);
     for (const who of [anna, bob, carl])
@@ -269,7 +272,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
   });
 
   await t.test("a factory finds no trace of the others, and neither side finds ids or people of the other", async () => {
-    const request = await sent({ files: ["file-one"] });
+    const request = await sent({ files: [await upload()] });
     const copy = copies(request);
     await click(bob, copy["maker-b"], "quote", { ...quote, totalMinor: 1_987_654 });
     await click(carl, copy["maker-c"], "reject", { reason: "Reason of c" });
@@ -379,7 +382,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     const { rows } = await db.query(`SELECT p.proname AS name FROM pg_proc p
       WHERE p.pronamespace='manufacturing'::regnamespace AND has_function_privilege('app_login', p.oid, 'EXECUTE') ORDER BY 1`);
     assert.deepEqual(rows.map(row => row.name),
-      ["change_offer", "change_request", "file_allowed", "list_offers", "list_requests", "read_offer", "read_request"]);
+      ["change_offer", "change_request", "list_offers", "list_requests", "read_offer", "read_request"]);
     assert.equal((await one("SELECT count(*)::integer AS n FROM pg_class WHERE relnamespace='manufacturing'::regnamespace AND relkind='r' AND NOT relrowsecurity")).n, 0);
   });
 
@@ -595,36 +598,120 @@ test("manufacturing requests, quotes, production and receipt", async t => {
   });
 
   await t.test("files stay with the asked factory, for a member who may open them, while the request is open", async () => {
-    await refused(buyer, null, "create", { ...wish, picture: "file-rival", files: ["file-one", "file-none"] },
+    await refused(buyer, null, "create", { ...wish, picture: files.rival, files: [await upload(), files.none] },
       wrong({ picture: "unavailable", "files.1": "unavailable" }));
-    const without = await changeManufacturing("supplier", buyer, null, { key: randomUUID(), ...wish, files: ["file-one"] });
-    assert.deepEqual(without, { ok: false, ...wrong({ "files.0": "not_supported" }) }, "no check, no files");
+    await refused(buyer, null, "create", { ...wish, files: [files.colleague] }, wrong({ "files.0": "unavailable" }));
 
-    const request = await sent({ factories: ["maker-a", "maker-b"], picture: "file-picture", files: ["file-two"] });
+    const [picture, one, two] = [await upload(), await upload(), await upload()];
+    const draft = await click(buyer, null, "create", { ...wish, factories: ["maker-a", "maker-b"], picture, files: [one] });
+    assert.deepEqual([draft.specification.picture, draft.specification.files], [picture, [one]]);
+    // Naming the same files again changes nothing, and leaving one out removes nothing.
+    const again = await click(buyer, draft.id, "edit", { ...wish, factories: ["maker-a", "maker-b"], picture, files: [two] });
+    assert.deepEqual(again.specification.files, [one, two]);
+    // Only piece 7 calls the gate. The test lends the app the right for as long as it asks.
+    await db.exec("GRANT EXECUTE ON FUNCTION manufacturing.request_files(text,text,text) TO sq_member");
+    const gate = async (name, parent, step, store = "shop-s") =>
+      (await as(name, "SELECT manufacturing.request_files($1,$2,$3) AS ok", [store, parent, step])).rows[0].ok;
+    for (const step of ["read", "add", "change"]) assert.equal(await gate("person-buyer", draft.id, step), true, step);
+    assert.equal(await gate("person-buyer", null, "add"), true);
+    assert.equal(await gate("person-anna", draft.id, "read"), false, "a draft is nobody's request");
+
+    const request = await click(buyer, draft.id, "send");
     const copy = copies(request);
-    const opens = async (name, ...values) => (await as(name,
-      `SELECT manufacturing.file_allowed(${values.map((_, index) => `$${index + 1}`)}) AS ok`, values)).rows[0].ok;
     const viewer = actor("person-viewer");
     const seen = async who => {
       const page = await copyOf(who, copy["maker-a"]);
       const { items } = (await listManufacturing("factory", who, new URLSearchParams({ q: page.number }))).value;
       return [page.specification.picture, page.specification.files, items[0].picture];
     };
-    assert.deepEqual(await seen(anna), ["file-picture", ["file-two"], "file-picture"]);
+    assert.deepEqual(await seen(anna), [picture, [one, two], picture]);
     assert.deepEqual(await seen(viewer), [null, null, null]);
-    for (const file of ["file-picture", "file-two"]) {
-      assert.equal(await opens("person-anna", file), true);
-      assert.equal(await opens("person-anna", file, "shop-s"), true);
-      assert.equal(await opens("person-anna", file, "shop-x"), false, "attached by somebody who does not own it");
-      for (const name of ["person-viewer", "person-carl", "person-dora", "person-buyer", "person-rival"])
-        assert.equal(await opens(name, file), false, name);
+    // Through piece 7 itself: what the download route asks.
+    const open = async (name, id) => (await as(name, "SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
+    for (const file of [picture, one]) {
+      assert.equal(await open("person-anna", file), "ok");
+      assert.equal(await open("person-buyer", file), "ok");
+      for (const name of ["person-viewer", "person-carl", "person-dora", "person-rival", "person-porter"])
+        assert.equal(await open(name, file), "missing", name);
     }
-    assert.equal(await opens("person-anna", "file-rival"), false);
+    assert.equal(await gate("person-anna", draft.id, "read", "shop-x"), false, "the request is not that store's");
+    for (const step of ["add", "change"]) {
+      assert.equal(await gate("person-buyer", draft.id, step), false, `${step} after sending`);
+      assert.equal(await gate("person-anna", draft.id, step), false, step);
+    }
+    assert.equal(await gate("person-buyer", "not-an-id", "read"), false);
+    await db.exec("REVOKE EXECUTE ON FUNCTION manufacturing.request_files(text,text,text) FROM sq_member");
+
     await click(bob, copy["maker-b"], "quote", quote);
     await click(buyer, request.id, "accept", { offer: copy["maker-b"] });
     assert.deepEqual(await seen(anna), [null, null, null], "not chosen");
-    assert.equal(await opens("person-anna", "file-two"), false);
-    assert.equal(await opens("person-bob", "file-two"), true);
+    assert.equal(await open("person-anna", one), "missing");
+    assert.equal(await open("person-bob", one), "ok");
+
+    const gone = await upload();
+    const thrown = await click(buyer, null, "create", { files: [gone] });
+    await click(buyer, thrown.id, "delete");
+    assert.equal((await db.query("SELECT id FROM souqak.files WHERE id=$1", [gone])).rows.length, 0);
+    assert.equal((await db.query("SELECT 1 FROM souqak.file_leftovers")).rows.length > 0, true);
+  });
+
+  await t.test("a person with two stores reads and changes only the one they are connected for", async () => {
+    const request = await sent({ factories: ["maker-a"] });
+    await db.query("INSERT INTO souqak.memberships VALUES ('person-buyer','shop-x',true,$1)", [all.supplier]);
+    for (const [call, value] of [["read_request($1,$2::uuid)", request.id], ["list_requests($1,$2::jsonb)", "{}"]]) {
+      const ask = merchant => as("person-buyer", `SELECT manufacturing.${call} AS answer`, ["shop-s", value], merchant);
+      assert.equal((await ask("shop-s")).rows[0].answer.outcome, "ok");
+      assert.deepEqual((await ask("shop-x")).rows[0].answer, { outcome: "denied" }, call);
+    }
+    const changed = await as("person-buyer", "SELECT manufacturing.change_request($1,$2,$3,'withdraw',2,'{}') AS answer",
+      ["shop-s", randomUUID(), request.id], "shop-x");
+    assert.deepEqual(changed.rows[0].answer, { outcome: "denied" });
+    await db.exec("DELETE FROM souqak.memberships WHERE user_id='person-buyer' AND merchant_id='shop-x'");
+  });
+
+  await t.test("each step tells the other side once", async () => {
+    await db.exec("DELETE FROM souqak.simulated_outbox; DELETE FROM souqak.notifications");
+    const request = await sent({ factories: ["maker-a", "maker-b", "maker-c"] });
+    const copy = copies(request);
+    const told = async () => (await db.query(`SELECT person_id AS person, kind, subject_id AS subject, vals->>'number' AS number
+      FROM souqak.notifications ORDER BY person_id COLLATE "C", kind`)).rows.map(row => {
+      assert.equal(row.number, request.number);
+      return `${row.person.slice(7)} ${row.kind}`;
+    });
+    const fresh = async () => { const rows = await told(); await db.exec("DELETE FROM souqak.simulated_outbox; DELETE FROM souqak.notifications"); return rows; };
+    // person-viewer may read the factory's requests, so it is told as well.
+    assert.deepEqual(await fresh(), ["anna factory.request.new", "bob factory.request.new", "carl factory.request.new",
+      "viewer factory.request.new"]);
+    const buyerAndWatcher = kind => [`buyer ${kind}`, `watcher ${kind}`];
+    const body = await input(copy["maker-a"], "quote", quote);
+    await send(anna, copy["maker-a"], body);
+    await send(anna, copy["maker-a"], body);
+    assert.deepEqual(await fresh(), buyerAndWatcher("supplier.production.quoted"), "a double click tells once");
+    await click(bob, copy["maker-b"], "quote", quote);
+    await click(carl, copy["maker-c"], "reject", { reason: "no" });
+    assert.deepEqual((await fresh()).filter(line => line.includes("declined")), buyerAndWatcher("supplier.production.declined"));
+    await click(buyer, request.id, "accept", { offer: copy["maker-a"] });
+    assert.deepEqual(await fresh(), ["anna factory.quote.accepted", "bob factory.quote.declined",
+      "viewer factory.quote.accepted"]);
+    await click(anna, copy["maker-a"], "plan", { quantity: 500, steps });
+    const batch = (await lastBatch(copy["maker-a"])).id;
+    await click(anna, copy["maker-a"], "start", { batch, step: 1 });
+    assert.deepEqual(await told(), buyerAndWatcher("supplier.production.started"));
+    await click(anna, copy["maker-a"], "finish", { batch, step: 1 });
+    await click(anna, copy["maker-a"], "start", { batch, step: 2 });
+    assert.deepEqual(await fresh(), buyerAndWatcher("supplier.production.started"), "started is said once");
+    await click(anna, copy["maker-a"], "finish", { batch, step: 2 });
+    await click(anna, copy["maker-a"], "handover", { batch, quantity: 500 });
+    assert.deepEqual(await fresh(), buyerAndWatcher("supplier.production.handed-over"));
+    await click(buyer, request.id, "receive", { batch, accepted: 500, damaged: 0 });
+    assert.deepEqual(await fresh(), ["anna factory.batch.received", "anna factory.production.finished",
+      "viewer factory.batch.received", "viewer factory.production.finished"]);
+
+    const withdrawn = await sent({ factories: ["maker-b"] });
+    await db.exec("DELETE FROM souqak.simulated_outbox; DELETE FROM souqak.notifications");
+    await click(buyer, withdrawn.id, "withdraw");
+    assert.deepEqual((await db.query("SELECT person_id, kind FROM souqak.notifications")).rows,
+      [{ person_id: "person-bob", kind: "factory.request.cancelled" }]);
   });
 
   await t.test("lists filter, count and turn pages", async () => {
@@ -728,7 +815,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
       [today, two.offers[0].id]);
     await assert.rejects(db.query("UPDATE manufacturing.offers SET quantity=1,total_minor=1,ready_on=$1,quoted_at=now(),accepted_at=now(),status='accepted' WHERE id=$2",
       [today, two.offers[1].id]), /one_chosen_factory/);
-    const sql = await readFile(new URL(files.find(name => name.endsWith("-manufacturing.sql")), migrations), "utf8");
+    const sql = await readFile(new URL(migrationFiles.find(name => name.endsWith("-manufacturing.sql")), migrations), "utf8");
     assert.doesNotMatch(sql, /(INSERT INTO|UPDATE) souqak\.memberships/i);
   });
 });

@@ -268,7 +268,8 @@ async function call<T>(actor: Member, name: string, types: string, values: unkno
     return { ok: false, code: outcome as Failure, ...(Object.keys(rest).length && { details: rest }) };
   } catch (error) {
     // Database detail stays out of the answer. A lost commit reply is ambiguous: send the same key again.
-    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
+    // Only a write can be "saved or not".
+    return refuse(name.startsWith("change_") && isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
 }
 
