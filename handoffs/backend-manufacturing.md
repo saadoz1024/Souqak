@@ -1,7 +1,7 @@
 # Backend piece 12: manufacturing
 
 - Status: complete on its branch, waiting for review and joining. No pull request, no release.
-- Branch: `backend/manufacturing`, `backend/base` joined at a4f82862. Reports go to the Backend Vice Head.
+- Branch: `backend/manufacturing`, `backend/base` joined at 7ad9c6a2. Reports go to the Backend Vice Head.
 - Updated: 23 December 2026.
 
 ## What it does
@@ -44,13 +44,14 @@ confirms accepted and damaged units. Both sides read a timeline. Functions SUP-0
 | Check | Result |
 |---|---|
 | `tests/manufacturing.mjs` | 20 of 20 |
-| All unit tests, in two halves | 571 pass, 1 skipped, no failure |
-| `tests/files.mjs`, `files-routes.mjs`, `permissions.mjs` | 51 of 51 |
-| All 33 embedded suites, in four shards | 3fdb88bf04a1dbcb01913e80bc67ae1fce0c1f6d660c6418a7b8d729e7b7a357RDS |
+| All unit tests, in two halves | 588 pass, 1 skipped, no failure |
+| `tests/files.mjs`, `files-routes.mjs`, `permissions.mjs` (inside the run above too) | pass |
+| All 33 embedded suites, in four shards | 522 of 522 |
 | Type check | clean |
 | Version check of `change_request` switched off on purpose | the conflict test failed; restored |
 
 ## Not tested
+- `backend/base` at c3741a59 (messages), pushed after the last run: a trial merge has no conflict, nothing was run on it.
 - Real parallel requests: PGlite has one connection. The locks are read, not proven. A native test needs PostgreSQL 17, not allowed here.
 - `tools/test-db.mjs migrations`: needs the new checksum in `db/pilot/migrations.json`.
 - The routes in a running app, a real upload through `/api/files` and any screen. The build has not run.
