@@ -24,6 +24,7 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
   const [busy, setBusy] = useState(false), [answer, setAnswer] = useState<Accepted | null>(null), [stuck, setStuck] = useState(false);
   const title = useRef<HTMLHeadingElement>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en, next = lang === "ar" ? "en" : "ar";
+  const unnamed = t("متجر على سوقك", "a store on Souqak");
   const one = invitations.length === 1 ? invitations[0]! : null;
   const done = answer && !answer.refusal ? answer : null, ended = answer?.refusal && over.has(answer.refusal) ? answer.refusal : null;
   const signInAddress = "/sign-in?next=" + encodeURIComponent(invitationAddress(asked));
@@ -57,10 +58,10 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
       <button type="button" className={css.main} disabled={!live} onClick={() => void leave()}>{t("الدخول بحساب آخر", "Use another account")}</button>
       <p className={css.note}><Clock size={18} strokeWidth={1.5} aria-hidden="true" /><span>{t("إذا انتهت الدعوة فاطلب من المتجر تجديدها.", "If the invitation has ended, ask the store to renew it.")}</span></p></>;
     if (!one) return <>{head(Store, t("دعواتك", "Your invitations"), t("اختر الدعوة التي تريد فتحها.", "Choose the invitation that you want to open."))}
-      <ul className={css.choices}>{invitations.map(({ id, store, role }) => <li key={id}><a href={invitationAddress(id)}><bdi>{store.name}</bdi><small>{t(...roleWords[role])}</small></a></li>)}</ul></>;
+      <ul className={css.choices}>{invitations.map(({ id, store, role }) => <li key={id}><a href={invitationAddress(id)}><bdi>{store.name ?? unnamed}</bdi><small>{t(...roleWords[role])}</small></a></li>)}</ul></>;
     if (done) {
       const page = done.status === "active" ? firstPage(done.store, one.permissions) : null;
-      return <>{head(CircleCheck, <>{t("انضممت إلى ", "You joined ")}<bdi>{one.store.name}</bdi></>, done.status === "inactive"
+      return <>{head(CircleCheck, <>{t("انضممت إلى ", "You joined ")}<bdi>{one.store.name ?? unnamed}</bdi></>, done.status === "inactive"
         ? t("لم يفعّل المتجر حسابك بعد. يمكنك فتح لوحة المتجر عندما يفعّله.", "The store has not activated your account yet. You can open its dashboard once it does.")
         : page ? t("يمكنك فتح لوحة المتجر الآن.", "You can open the store's dashboard now.")
           : t("صفحات دورك لم تُفتح في سوقك بعد.", "The pages for your job role are not open on Souqak yet."))}
@@ -72,9 +73,9 @@ export function InvitationPage({ lang, asked, kind, who, invitations = [] }: {
     const rights = areas.map(area => ({ area, level: levelOf(area, one.permissions) })).filter(({ level }) => level !== "none")
       .sort((a, b) => Number(b.level === "change") - Number(a.level === "change"));
     return <>
-      {head(Store, <>{t("دعوة للانضمام إلى ", "Join ")}<bdi>{one.store.name}</bdi></>, t("دعاك هذا المتجر للعمل معه على سوقك.", "This store invited you to work with it on Souqak."))}
+      {head(Store, <>{t("دعوة للانضمام إلى ", "Join ")}<bdi>{one.store.name ?? unnamed}</bdi></>, t("دعاك هذا المتجر للعمل معه على سوقك.", "This store invited you to work with it on Souqak."))}
       <dl className={css.facts}>
-        <div><dt>{t("المتجر", "Store")}</dt><dd><bdi>{one.store.name}</bdi></dd></div>
+        {one.store.name && <div><dt>{t("المتجر", "Store")}</dt><dd><bdi>{one.store.name}</bdi></dd></div>}
         <div><dt>{t("دورك", "Your job role")}</dt><dd>{t(...roleWords[one.role])}</dd></div>
       </dl>
       <h2>{t("ما الذي ستراه وتعمل عليه", "What you will see and work on")}</h2>

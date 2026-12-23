@@ -40,6 +40,7 @@ export default async function check({ origin, people, as }) {
   const invite = (more = {}) => team("", { key: randomUUID(), name: "Invited Person", email: people.shopper.email, role: "orders", status: "active", ...more });
   const clear = () => as(null, "UPDATE team_private.people SET email=NULL, email_key=NULL WHERE merchant_id='test-one' AND account_id=$1", [people.shopper.accountId])
     .then(() => as(null, "DELETE FROM team_private.people WHERE merchant_id='test-one' AND state='invited' AND name='Invited Person'"));
+  const nameStore = (id, name) => as(null, "UPDATE souqak.stores SET label=$2 WHERE id=$1", [id, name]);
   const link = person => "/invitation?id=" + person.id;
   const accept = main => main.getByRole("button", { name: "Accept the invitation" });
 
@@ -51,6 +52,7 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual(errors, []);
   }
   try {
+    await Promise.all([nameStore("test-one", "Test Store One"), nameStore("test-two", "Test Store Two")]);
     await Promise.all(["vendor", "shopper", "twoStores"].map(async who => {
       const context = await browser.newContext(), page = await context.newPage();
       await page.goto(origin + "/invitation?id=some-link", { timeout: 60_000 });
@@ -81,6 +83,10 @@ export default async function check({ origin, people, as }) {
             try {
               if (out) await shown.page.screenshot({ path: `${out}/invitation-${name}-${lang}-${width}.png`, fullPage: true });
               await sound(shown, width);
+              if (name === "open") {
+                await shown.main.getByRole("heading", { level: 1, name: /Test Store One$/ }).waitFor();
+                assert.equal(await shown.main.locator("dd").first().innerText(), "Test Store One");
+              }
               assert.equal(await shown.page.locator("html").getAttribute("dir"), lang === "en" ? "ltr" : "rtl");
             } finally { await shown.close(); }
           }
@@ -101,6 +107,15 @@ export default async function check({ origin, people, as }) {
       await main.getByText("Signed in as " + people.shopper.email).waitFor();
       assert.equal(await main.getByRole("button", { name: /Decline/ }).count(), 0);
       await shown.close();
+    });
+    await step("a store without a recorded name", async () => {
+      await nameStore("test-one", null);
+      try {
+        const shown = await open("shopper", link(person));
+        await shown.main.getByRole("heading", { level: 1, name: "Join a store on Souqak" }).waitFor();
+        assert.equal(await shown.main.getByText("Store", { exact: true }).count(), 0, "no empty row");
+        await shot(shown.page, "unnamed"); await sound(shown, 1440); await shown.close();
+      } finally { await nameStore("test-one", "Test Store One"); }
     });
     await step("another account sees nothing of it, and can change the account", async () => {
       const { page, main, close } = await open("twoStores", link(person));
@@ -145,7 +160,7 @@ export default async function check({ origin, people, as }) {
       await shot(page, "lost"); await sound(shown, 1440);
       await page.unroute("**/api/account/invitations");
       await accept(main).dblclick();
-      await main.getByRole("heading", { name: /^You joined/ }).waitFor();
+      await main.getByRole("heading", { name: "You joined Test Store One" }).waitFor();
       await shot(page, "joined"); await sound(shown, 1440);
       const [{ permissions }] = await as(null, "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id='test-one' AND active", [people.shopper.accountId]);
       assert.ok(permissions.includes("vendor.order.accept"));
@@ -169,7 +184,7 @@ export default async function check({ origin, people, as }) {
       await as(null, `INSERT INTO team_private.people (merchant_id, name, email, email_key, role, permissions, state, granted_by, expires_at)
         SELECT 'test-two', 'Second', email, email_key, 'support', permissions, 'invited', $2, now() + interval '3 days' FROM team_private.people WHERE id=$1`, [person.id, people.twoStores.accountId]);
       const shown = await open("shopper", "/invitation"), { main } = shown;
-      assert.equal(await main.locator("ul a").count(), 2);
+      assert.deepEqual((await main.locator("ul a bdi").allInnerTexts()).sort(), ["Test Store One", "Test Store Two"]);
       await shot(shown.page, "two"); await sound(shown, 1440);
       await main.locator(`ul a[href$="${person.id}"]`).click();
       await accept(main).click();
