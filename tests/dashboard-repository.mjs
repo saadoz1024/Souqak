@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { access, mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -161,9 +161,10 @@ async function matrix(db) {
   assert.equal(total, 64);
 }
 
-test("native scoped homes, restart and live revocation", async () => {
+test("native scoped homes, restart and live revocation", async t => {
   const bin = resolve(process.env.SOUQAK_PG_BIN ?? "node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("db-"));
+  t.after(() => rm(host, { recursive: true, force: true, maxRetries: 3 }));
   assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
   execFileSync(join(bin, "initdb"), ["-D", join(host, "data"), "-U", "fixture",
     "--auth-local=trust", "--auth-host=reject", "--no-locale", "-E", "UTF8"],

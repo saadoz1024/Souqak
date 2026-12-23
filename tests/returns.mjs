@@ -258,7 +258,7 @@ test("returns", async t => {
     const { n } = await one("SELECT souqak.returned_units('shop-a-cup','shop-a','-infinity','infinity') AS n");
     assert.ok(n >= 3, "reports see the pieces");
     const share = async () => Number((await one(
-      "SELECT souqak.investor_return_percent('shop-a', current_date - 2, current_date + 2) AS p")).p);
+      "SELECT souqak.investor_return_percent('shop-a', ARRAY[current_date - 2]) AS p")).p);
     const { sold } = await one(`SELECT sum(l.quantity)::int AS sold FROM souqak.shopper_order_lines l
       JOIN souqak.shopper_order_stores s USING (order_id, merchant_id)
       WHERE s.merchant_id='shop-a' AND s.status NOT IN ('unpaid','cancelled')`);

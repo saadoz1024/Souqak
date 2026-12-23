@@ -19,8 +19,12 @@ Changed by the migration: `souqak.investor_may_see` (piece 9), `souqak.report_be
   `null` with that reason. Average order needs sales and orders; a product's amount needs products and sales.
 - A store that never agreed, one that withdrew and one that does not exist answer the same.
 - Every figure is counted by the reports migration (`sales_between`, `customer_rows`, `best_sellers_between`).
-- "Customers with a second order" is of all customers until today, not of the period.
-- Market average: stores that agreed to the group, at least 5, two significant digits, only 7, 30 and 90 days.
+- Only whole weeks that are over (Sunday to Saturday) and months made of them; 7, 30 and 90 days are the last 1, 4
+  and 13 weeks. No free dates. A week with fewer than 10 orders is hidden everywhere.
+- Every sum adds up only the weeks that are shown and says how many it left out (`weeksLeftOut`), so no hidden week
+  comes out of a subtraction. A month without one shown week shows its whole sum when that has 10 orders.
+- "Customers with a second order" is of all customers until the end of the last shown week.
+- Market average: stores that agreed to the group, at least 5, two significant digits.
 - Enquiry: new, read, answered (a message of the store in the chat), declined, withdrawn. History names a person
   by account ID, and only of the reader's own business (`actor`), as quotes and manufacturing do.
 - Chat: subject `investment`, id `chat` from a store page or an enquiry.
@@ -38,7 +42,8 @@ Changed by the migration: `souqak.investor_may_see` (piece 9), `souqak.report_be
 - New for guests: `GET /api/stores/[store]/investment` answers whether a store takes investors.
 
 ## Limits and risks
-- A small store: the figures of a single day can be the value of one single order, without a name.
+- A cancellation in a past week changes that week's sum, so a daily reader sees the value of that order.
+- A week's sales less its shown products is what the products with too few orders sold.
 - The average is coarse, not proof: by comparing it before and after a store leaves, somebody can still
   estimate that store's figure roughly (with five stores, to within about half of the average).
 - Figures of 100 stores in one comparison take about 1 s, nearly all the market average; it grows with the number
@@ -49,7 +54,7 @@ Changed by the migration: `souqak.investor_may_see` (piece 9), `souqak.report_be
 ## For Saad to decide (starting value)
 - Every plan opens all four groups, also without a subscription.
 - A market average needs 5 stores.
-- Is it fine that single days of a small store show the value of single orders?
+- Is 10 the right number of orders before a week is shown?
 
 ## Not built (in the gallery or the gap list)
 Investment profile text (VEN-047 is consent only), a filter by expected amount (it is the investor's own words),

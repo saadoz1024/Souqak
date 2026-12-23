@@ -184,4 +184,10 @@ test("notices of orders", async t => {
   await pay(failed, "failed");
   await pay(failed, "failed");
   assert.deepEqual(await told(failed), [["b", "shop.payment.failed"]]);
+
+  // A payment that comes after that: the buyer is told once that nothing was ordered and the money
+  // goes back. No store hears of it.
+  await pay(failed, "succeeded");
+  await pay(failed, "succeeded");
+  assert.deepEqual((await told(failed)).slice(1), [["b", "shop.payment.late"]]);
 });

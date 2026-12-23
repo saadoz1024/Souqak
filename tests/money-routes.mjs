@@ -138,4 +138,41 @@ test("money routes", async t => {
     const check = await read(await staffMoney(request("/api/staff/money/differences", { cookie: stranger.cookie }), "differences"));
     assert.equal(check.status, 200);
   });
+
+  await t.test("staff see a payment that came too late, and that it went back", async () => {
+    const id = "ord-260101-00000001";
+    await as(null, `INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
+        status, held_until, delivery, ship_to, bill_to, items_minor, savings_minor, discount_minor, shipping_minor,
+        tax_minor, total_minor)
+      VALUES ($1,$2,$3,'d',1,'expired',now(),'standard','{"name":"x","city":"Riyadh"}','{}',700,0,0,0,0,700)`,
+    [id, owner.id, randomUUID()]);
+    await as(null, "INSERT INTO souqak.late_payments VALUES ($1,'expired','card',700,'SAR')", [id]);
+    const path = "/api/staff/money/late";
+    const list = async (search = "", who = stranger) => read(await staffMoney(request(path + search, { cookie: who.cookie }), "late"));
+    const give = async (body, who = stranger) =>
+      read(await staffMoney(request(path, { cookie: who.cookie, id: who.id, body }), "late"));
+    for (const answer of [await list("", owner), await give({ orderId: id, revision: "1" }, owner)])
+      assert.equal(answer.status, 403);
+    const { payments: [payment], total, simulated } = (await list("?state=to_return")).result;
+    assert.deepEqual([total, simulated, payment.orderId, payment.orderStatus, payment.amountMinor, payment.state, payment.returnedAt],
+      [1, true, id, "expired", 700, "to_return", null]);
+    assert.ok(!JSON.stringify(payment).includes(owner.id), "nothing about the buyer");
+    assert.equal((await list("?state=paid")).status, 400);
+    assert.equal((await give({ orderId: id })).status, 400);
+    assert.equal((await give({ orderId: "ord-260101-00000002", revision: "1" })).status, 404);
+    assert.equal((await give({ orderId: id, revision: "2" })).status, 409);
+
+    // Who may only read changes nothing, in the database too.
+    await as(null, "UPDATE souqak.staff SET permissions = ARRAY['staff.money.read'] WHERE user_id = $1", [stranger.id]);
+    assert.equal((await list()).status, 200);
+    assert.equal((await give({ orderId: id, revision: "1" })).status, 403);
+    await as(null, "UPDATE souqak.staff SET permissions = ARRAY['staff.money.read','staff.money.manage'] WHERE user_id = $1", [stranger.id]);
+
+    const back = await give({ orderId: id, revision: payment.revision });
+    assert.deepEqual([back.status, back.result.state, back.result.revision], [200, "returned", "2"]);
+    assert.deepEqual((await give({ orderId: id, revision: payment.revision })).result, back.result, "a double click");
+    assert.equal((await list("?state=to_return")).result.total, 0);
+    assert.equal((await list("?state=returned")).result.total, 1);
+    assert.deepEqual(await as(null, "SELECT returned_by FROM souqak.late_payments"), [{ returned_by: stranger.id }]);
+  });
 });
