@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 6, 10, 20, 8 and 19b (the last three started about 03:36). No place is free.** 1, 3, 4, 5, 7, 9, 13 and 14 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
+3. **At work now: 10, 20, 8, 19b and 12 (12 started about 03:50, after 6 was complete). No place is free; 19a is next.** 1, 3, 4, 5, 6, 7, 9, 13 and 14 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,6 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
+- **Joined, NOT pushed: `a4f82862`**, piece 6 (`600a894c`) with its migration pinned. Its check runs, logs in `D:/Souqak-Setup/backend/logs-join6`. When all nine parts pass: push, merge the base into `backend-pr174` and push (176), tell 10, 20, 8, 19b, 12 and Frontend. I read its change of `souqak.product_files`: only `read` is wider, for a person with `vendor.quote.request` in an open vendor store, and only for published products of open, listed suppliers. Sound; it is still new access, so name it in the release request.
 - **Pushed: `d0ee6f04`**, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. All six checks green on 176 as `92499d73`. Told: 6, 10, 20, 8, 19b, Frontend.
 - Before it `dafc74f9`, all nine check parts passed (990 passed, 1 skipped). New: upgrade of an old pilot database (`29ced3a4`), routes of options and categories, faster filter facts (`5bc67345`). All six checks green on 176 as `bc8e1c77`, with the new native upgrade suite.
 - Before it `7fe5c8ac`, all nine check parts passed on that exact version (980 passed, 1 skipped), scan clean. New: followed stores, search words, interests, favourite factories and supplier products (`0313ef85`). Piece 9 is complete. Told: 6, 10, Frontend. 3, 13 and 14 merge it by themselves. Its run on 176 was replaced by the next push; both native parts were green.
@@ -88,7 +89,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 6, 10, 20, 8 and 19b at work, 1, 3, 4, 5, 7, 9, 13 and 14 complete, 2 waits, all others stopped
+## The builders: 10, 20, 8, 19b and 12 at work, 6 complete, 1, 3, 4, 5, 7, 9, 13 and 14 complete, 2 waits, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -99,7 +100,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 3 Checks on GitHub | `mcp:launch:19eacba7c04ca570efa0fb18b59beeb6a81942ed32d40b747d1ae7dc8ac887a3` | `124536e4`, merged as 177; `29ced3a4`, joined. Complete | none | Quality's smaller points, when a place is free |
 | 4 Products | `mcp:launch:55a9ac68d5cd455a8e9dd68758ccb683be996846d7c362981959e498520ed28c` | `e74115b6`, joined | `03da7680`, joined. Complete | Its rows of Frontend's map |
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
-| 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Started again 23 December, fresh context, Sonnet 5.6 Medium. Its ten points are in my message: merge, run, `route.ts`, `trader_products`, V031, files, minimum order, native test |
+| 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `600a894c`, joined in `a4f82862`. Complete | none | Open: no notices for quote steps (piece 13), supplier home does not show quotes, S003 to S007 draw email and phone that are not served. For Saad: may a supplier offer unasked (now only to stores that asked); may it withdraw early (yes); does accepting hold stock (no); no VAT on any quote screen |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `0313ef85`, joined. Complete | none | Nothing. Its thread is at 325k: fresh context if ever needed |
@@ -179,7 +180,7 @@ Conditions before accounts open to the public, none blocks the pages. First the 
 | C. Search reads the whole list | Piece 10, after its present list, told | Contract with Frontend before any code or change to W031. 5,000 invented products |
 | D. No other site may show the app in a frame | I | **Corrected 23 December:** only `X-Frame-Options: DENY`. A `Content-Security-Policy` in `next.config.ts` made Next drop the stricter one that a route writes itself (customer test page; later also `sandbox` of uploaded files). `web-edge.mjs` now checks that and failed on the old build. Built with B: `next.config.ts`, tested on the built app: page, refused answer, missing page, picture, gallery page. Neither the app, the gallery nor the demo uses a frame (searched) |
 
-**Next for B and D:** break D once on purpose, unit tests and runner tests (`tools/test-db.mjs` and `pr-checks.yml` changed), push, open the pull request to main, watch it, send the exact head to Quality, ask the Head before any merge. Say in it that the page headers of the customer test route were not looked at, or look first (`lib/customer-test/view.ts` sets its own policy, also with `frame-ancestors 'none'`).
+**B and D are [178](https://github.com/saadoz1024/Souqak/pull/178)**, head `3ccdb40d`, watched. Proven here: the test fails without the frame rule and passes with it. Quality has the exact head. **Next:** its findings, all checks green, then ask the Head. Nobody merges before the Head's order.
 
 B and D are one pull request: to the Head before any merge, exact head to Quality directly (Quality is free for our pull requests).
 
