@@ -498,6 +498,17 @@ BEGIN
         VALUES (a.person, a.link, version_id, 'appearance.read'), (a.person, a.link, version_id, 'appearance.save');
         INSERT INTO appearance_private.publish_entitlements (user_id, merchant_id, membership_version)
         VALUES (a.person, a.link, version_id);
+        -- A draft only: nothing is public before the owner publishes it. The form asks for the name
+        -- in one language, so its letters say which one. The function comes with the store settings.
+        IF souqak.begin_store_page(a.link, jsonb_build_object('profile', jsonb_strip_nulls(jsonb_build_object(
+                'handle', a.link,
+                'name', CASE WHEN a.steps->'store'->>'name' ~ '[\u0600-\u06FF]'
+                    THEN jsonb_build_object('ar', a.steps->'store'->'name', 'en', '')
+                    ELSE jsonb_build_object('ar', '', 'en', a.steps->'store'->'name') END,
+                'logoFileId', a.steps->'store'->'logoId',
+                'coverFileId', nullif(a.steps->'store'->'coverId', a.steps->'store'->'logoId'))))) IS NOT NULL THEN
+            RAISE EXCEPTION 'The link of the application cannot be used';
+        END IF;
     END IF;
 END
 $$;

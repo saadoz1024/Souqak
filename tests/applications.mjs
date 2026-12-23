@@ -9,6 +9,7 @@ import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
 } from "../lib/server/staff.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
+import { readPage } from "../lib/server/store-settings.ts";
 import { teamEngine } from "../lib/server/team.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -53,7 +54,7 @@ test("store applications and their review", async t => {
   const opened = async (person, id) => (await person.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
 
   /** A complete application of a fresh person, not sent yet. */
-  async function filled(kind = "vendor", link = `shop-${randomUUID()}`) {
+  async function filled(kind = "vendor", link = `shop-${randomUUID().slice(0, 13)}`) {
     const name = `p-${randomUUID()}`;
     await app.addPerson(name);
     const person = app.person(name);
@@ -122,8 +123,18 @@ test("store applications and their review", async t => {
       [version, product.id])).outcome, "ok");
     assert.equal((await asked("SELECT on_hand FROM inventory.read_stock('sara','test-shop',$1,$2)",
       [version, product.id])).on_hand, "5");
-    assert.equal((await asked("SELECT outcome FROM appearance_private.access_draft('sara','test-shop',$1,0,'{}')",
+    assert.equal((await asked("SELECT outcome FROM appearance_private.access_draft('sara','test-shop',$1,1,'{}')",
       [version])).outcome, "ok");
+  });
+
+  await t.test("a new vendor starts with a page draft that nobody else sees, other kinds without one", async () => {
+    const owner = await app.member("sara", "test-shop");
+    const { page, live } = good(await readPage(owner));
+    assert.deepEqual([page.profile, live], [{ handle: "test-shop", name: { ar: answers.store.name, en: "" } }, null]);
+    assert.equal((await app.one("SELECT souqak.public_store('test-shop') AS answer")).answer.outcome, "missing");
+    const { application, link } = await sent("supplier");
+    good(await decideApplication(reviewer, application.id, application.revision, "approve"));
+    assert.equal(await count("appearance_private.drafts", `merchant_id='${link}'`), 0);
   });
 
   await t.test("each kind gets the rights of its kind and no others", async () => {
@@ -162,9 +173,9 @@ test("store applications and their review", async t => {
     assert.equal(counted.outcome, "ok");
     assert.deepEqual(good(await listProducts(owner, { stock: "in" })).items.map(p => [p.id, p.stock]), [[made.id, 7]]);
 
-    // Open: stock per size or colour asks for vendor.stock.write, which no supplier can hold (piece 10).
+    // Stock per size or colour asks for the supplier's own stock right.
     const { rows: [options] } = await owner.query("SELECT souqak.set_option_stock($1,'[]') AS answer", [made.id]);
-    assert.equal(options.answer.outcome, "denied");
+    assert.equal(options.answer.outcome, "ok");
   });
 
   await t.test("a double click does everything once", async () => {
@@ -304,12 +315,19 @@ test("store applications and their review", async t => {
     const save = (link, from = second) => saveApplication(from.person, from.application.id, from.application.revision,
       "store", { ...answers.store, link });
     assert.deepEqual(why(await save("same-link")), taken);
+    assert.deepEqual(why(await save("x".repeat(41))), { link: "too_long" });
+    // Nor can a store take the link that an applicant waits for, or the id of another store.
+    const refusal = async (store, link) => (await app.one("SELECT souqak.handle_refusal($1,$2) AS no", [store, link])).no;
+    assert.deepEqual([await refusal("test-shop", "same-link"), await refusal("other", "test-shop"),
+      await refusal("test-shop", "free-link")], ["taken", "taken", null]);
     // Ids of a running store, a closed one, a removed one, a team without a store and a directory profile.
     await db.exec(`INSERT INTO souqak.stores VALUES ('closed-shop',false),('gone-shop',true);
       DELETE FROM souqak.stores WHERE id='gone-shop';
       INSERT INTO team_private.state VALUES ('team-only',0,'{"members":[["x",{}]],"pending":[],"events":[]}');
       INSERT INTO directory.identifiers VALUES ('profile-only',false)`);
-    for (const link of ["test-shop", "closed-shop", "gone-shop", "team-only", "profile-only"])
+    // And a link that a store has taken for its page, or that the site needs.
+    await db.exec("INSERT INTO souqak.store_handles VALUES ('taken-handle','test-shop')");
+    for (const link of ["test-shop", "closed-shop", "gone-shop", "team-only", "profile-only", "taken-handle", "wishlist"])
       assert.deepEqual(why(await save(link)), taken, link);
     assert.equal(good(await readApplication(second.person)).revision, second.application.revision);
 
@@ -408,6 +426,8 @@ test("store applications and their review", async t => {
     const moved = (await db.query("SELECT id, merchant_id, person_id, purpose, parent_id FROM souqak.files WHERE merchant_id=$1 ORDER BY purpose", [link])).rows;
     assert.deepEqual(moved.map(f => [f.id, f.person_id, f.purpose, f.parent_id]),
       [[two, null, "store-document", "documents"], [picture, null, "store-picture", "logo"]]);
+    const { page } = good(await readPage(await app.member(person.accountId, link)));
+    assert.deepEqual([page.profile.logoFileId, "coverFileId" in page.profile], [picture, false], "one file for both stays the logo");
     const owner = await app.member(person.accountId, link);
     assert.equal(await opened(owner, two), "waiting", "now the store's");
     assert.equal(await opened(staffPerson, two), "missing");

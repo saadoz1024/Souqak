@@ -31,6 +31,8 @@ export type Product = {
 export type ListedProduct = Omit<Product, "descriptionAr" | "descriptionEn"> & { stock: number | null };
 
 export type ProductList = {
+  /** The store of this list. While it is not `active`, `unpublish` is the only change it may make. */
+  store: { id: string; name: { ar: string; en: string }; active: boolean };
   /** Newest first. An archived product appears only when `status` asks for it. */
   items: ListedProduct[];
   /** How many products match the search and the choices. */
@@ -218,8 +220,8 @@ export async function listProducts(actor: Actor, input: unknown = {}): Promise<R
     checked.filter as Partial<Record<string, string>>;
   return call(actor, "SELECT souqak.list_products($1,$2,$3,$4,$5::integer,$6::integer) AS answer",
     [search, category, status, stock, page, size],
-    ({ items, total, counts, categories }) =>
-      ({ items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
+    ({ store, items, total, counts, categories }) =>
+      ({ store, items, total, page: Number(page), size: Number(size), counts, categories }) as ProductList);
 }
 
 /** `product` is null for a deleted draft. `history` has the newest 100 lines of `historyTotal`. */

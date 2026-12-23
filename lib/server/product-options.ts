@@ -107,10 +107,10 @@ export function validateStock(input: unknown): { lines: unknown[] } | { errors: 
 
 type Step = "read" | "write" | "count";
 
-/** Vendors and suppliers keep products; counting stock per option is the vendor's right only. */
+/** Vendors and suppliers keep products and count their stock, each with rights of their own. */
 function may({ accountId, merchantId, memberships }: Actor, step: Step) {
   const has = (name: string) => permits({ userId: accountId, merchantId }, memberships, name, merchantId);
-  return step === "count" ? has("vendor.stock.write")
+  return step === "count" ? has("vendor.stock.write") || has("supplier.stock.write")
     : has(`vendor.catalog.${step}`) || has(`supplier.catalog.${step}`);
 }
 
