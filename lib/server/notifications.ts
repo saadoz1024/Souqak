@@ -69,7 +69,7 @@ export const subjectChecks: CanSee = {
   async "support-request"(actor, id) {
     if (!shopperPermits(actor.accountId, "shopper.support.own")) return false;
     const read = async (store: string | null) =>
-      seen(await askService(actor.query, "read_case($1,$2,$3)", ["support", store, id], () => null));
+      seen(await askService(actor.query, "service_private.read_case($1,$2,$3)", ["support", store, id], () => null));
     return await read(null) || (member(actor) && await read(actor.merchantId));
   },
 };
