@@ -126,7 +126,7 @@ test("a route refuses the wrong method, place, person and body before any work",
 test("a step reaches the database checked, and the answers keep their codes", async () => {
   const { app, calls } = open({ outcome: "ok", application: { id: "a-1", revision: "3" } });
   const saved = await applications(app, send({ action: "save", revision: "2", step: "activities", value: ["toys"] }), "a-1");
-  assert.deepEqual([saved.status, await saved.json()], [200, { result: { id: "a-1", revision: "3" } }]);
+  assert.deepEqual([saved.status, await saved.json()], [200, { result: { id: "a-1", revision: "3", uploadsOpen: false } }]);
   assert.deepEqual(calls[0].values, ["a-1", "2", "activities", `["toys"]`]);
   assert.match(calls[0].sql, /^SELECT service_private\.save_application\(/);
   for (const [input, fields] of [
@@ -144,6 +144,9 @@ test("a step reaches the database checked, and the answers keep their codes", as
     [{ outcome: "stale", revision: "9" }, 409, { error: "stale", revision: "9" }],
     [{ outcome: "closed" }, 409, { error: "closed" }], [{ outcome: "missing" }, 404, { error: "missing" }],
     [{ outcome: "denied" }, 403, { error: "denied" }], [{ outcome: "surprise" }, 503, { error: "unavailable" }],
+    // Uploads are closed: nobody can add the document, so the answer is not "fill this in".
+    [{ outcome: "invalid", fields: { documents: "required", store: "required" } }, 409, { error: "uploads_closed" }],
+    [{ outcome: "invalid", fields: { documents: "invalid" } }, 400, { error: "invalid", fields: { documents: "invalid" } }],
     [{ outcome: "invalid", fields: { link: "taken" } }, 400, { error: "invalid", fields: { link: "taken" } }],
     [null, 503, { error: "unavailable" }],
   ] as const) {
