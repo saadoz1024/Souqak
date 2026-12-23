@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { changedPrices, forgetSeen, keepSeen, readSeen, type Prices } from "../../lib/seen-prices";
-import { countItems, readListings, refusedWords, sums, type Line } from "../../lib/shop-basket";
+import { countItems, payable, readListings, refusedWords, shortWords, sums, type Line } from "../../lib/shop-basket";
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
@@ -46,6 +46,8 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   });
   const now: Prices = Object.fromEntries(sold.map(line => [line.slug, line.priceMinor!]));
   const priced = basket.loaded ? JSON.stringify(now) : "";
+  const short = JSON.stringify(sold.filter(line => line.short).map(({ slug }) => slug));
+  const shorts = useRef<string[] | null>(null);
   const seen = useRef<Prices | null>(null);
   const seer = useRef(visitor);
   const [was, setWas] = useState<Prices>({});
@@ -63,8 +65,13 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     keepSeen(now);
     setWas(told => changedPrices(now, last, other ? {} : told));
     const changed = sold.filter(({ slug }) => slug in changedPrices(now, last));
-    if (changed.length) setSaid(changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`).join(" "));
-  }, [priced, ended, visitor]);
+    // What runs out while the page is open leaves the total, and that is said.
+    const before = shorts.current;
+    shorts.current = JSON.parse(short);
+    const out = before ? sold.filter(line => line.short && !before.includes(line.slug)) : [];
+    if (changed.length + out.length) setSaid([...changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`),
+      ...out.map(line => `${name(line)}: ${shortWords(line.short!, lang)}`)].join(" "));
+  }, [priced, short, ended, visitor]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
   async function remove() {
@@ -75,9 +82,9 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     title.current?.focus();
   }
 
-  const box = (label: string, checked: boolean, some: boolean, change: (on: boolean) => void) => (
+  const box = (label: string, checked: boolean, some: boolean, change: (on: boolean) => void, why?: string | false) => (
     <label className={css.round}>
-      <input type="checkbox" aria-label={label} checked={checked} ref={input => { if (input) input.indeterminate = some; }}
+      <input type="checkbox" aria-label={label} checked={checked} disabled={why !== undefined} aria-describedby={why || undefined} ref={input => { if (input) input.indeterminate = some; }}
         onChange={event => change(event.target.checked)} />
       <Check />
     </label>
@@ -86,11 +93,11 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     const id = "line-" + line.slug;
     return (
       <li className={css.product} key={line.slug} data-testid="basket-line">
-        {line.priceMinor !== null && box(t("اختيار للدفع: ", "Choose for payment: ") + name(line), !left.has(line.slug), false, on => choose([line], on))}
+        {line.priceMinor !== null && box(t("اختيار للدفع: ", "Choose for payment: ") + name(line), payable(line) && !left.has(line.slug), false, on => choose([line], on), line.short ? id + "-why" : undefined)}
         <div className={css.shot}>{line.image ? <img src={line.image} alt="" /> : <ImageOff size={40} strokeWidth={1.2} aria-hidden="true" />}</div>
         <div className={css.details}>
           <h3 id={id}>{line.name ? <a href={"/?product=" + line.slug}>{name(line)}</a> : name(line)}</h3>
-          {line.short && <p className={css.short}>{line.short === "all" ? t("نفد من المخزون الآن.", "Out of stock now.") : t("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose.")}</p>}
+          {line.short && <p className={css.short} id={id + "-why"}>{shortWords(line.short, lang)}</p>}
           {line.priceMinor !== null && was[line.slug] !== undefined && (
             <p className={css.was}>{t("تغيّر السعر. كان ", "The price changed. It was ")}<bdi dir="ltr">{price(was[line.slug]!)}</bdi>.</p>
           )}
@@ -144,11 +151,11 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
               ) : (
                 <div className={css.stores}>
                   {[...groups].map(([store, lines], i) => {
-                    const on = lines.filter(line => !left.has(line.slug)).length;
+                    const can = lines.filter(payable), on = can.filter(line => !left.has(line.slug)).length;
                     return (
                       <section className={css.store} key={store} aria-labelledby={"store-" + i}>
                         <div className={css["store-head"]}>
-                          {box(t("اختيار كل منتجات ", "Choose everything from ") + store, on === lines.length, on > 0 && on < lines.length, all => choose(lines, all))}
+                          {box(t("اختيار كل منتجات ", "Choose everything from ") + store, on > 0 && on === can.length, on > 0 && on < can.length, all => choose(can, all), can.length ? undefined : false)}
                           <span className={css["store-logo"]} aria-hidden="true"><Store size={18} strokeWidth={1.6} /></span>
                           <h2 id={"store-" + i}><bdi>{store}</bdi></h2>
                         </div>
@@ -184,7 +191,7 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
                   <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")} ({countItems(count, lang)})</dt><dd><bdi dir="ltr">{price(total + saving)}</bdi></dd></div>
                   {saving > 0 && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(saving)}</bdi></dd></div>}
                   <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
-                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")}</dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
+                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")} <small>{t("دون الشحن", "Without shipping")}</small></dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
                 </dl>
                 <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
                 <p className={css.note} id="why-next">{t("الدفع غير متاح بعد.", "Payment is not available yet.")}</p>
@@ -236,6 +243,8 @@ function Question({ t, what, name, keep, remove }: { t: Words; what: Line | "all
 function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket: ShopBasket; done: (words: string) => void }) {
   const { device } = basket;
   const [listings, setListings] = useState<Listing[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   // The server takes 100 at a time. The next hundred is offered after this one.
@@ -245,16 +254,39 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
   useEffect(() => {
     let here = true;
     setListings(null);
-    if (slugs.length) void readListings(slugs).then(answer => { if (here && "value" in answer) setListings(answer.value.listings); });
+    if (slugs.length) void readListings(slugs).then(answer => {
+      if (!here) return;
+      setFailed(!("value" in answer));
+      if ("value" in answer) setListings(answer.value.listings);
+    });
     return () => { here = false; };
-  }, [key]);
-  if (hidden || !listings?.length) return null;
+  }, [key, tries]);
+  if (hidden || !slugs.length || !listings && !failed) return null;
+  if (!listings?.length) return (
+    <section className={css.device} aria-labelledby="device-title">
+      <h2 id="device-title">{t("منتجات اخترتها على هذا الجهاز", "Products chosen on this device")}</h2>
+      <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
+        : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
+      <div>
+        {listings ? <button type="button" className={css.join} onClick={() => void drop()}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
+          : <button type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
+        <button type="button" className={css.later} onClick={() => setHidden(true)}>{t("ليس الآن", "Not now")}</button>
+      </div>
+    </section>
+  );
 
   const words = (listing: Listing) => {
     const [mine, theirs] = [basket.items[listing.slug], device.items[listing.slug]];
     return theirs === undefined ? t("إلى المفضلة", "to your favourites")
       : mine ? t(`في سلتك من قبل، وتبقى الكمية ${mine}`, `already in your basket, the quantity stays ${mine}`) : t(`الكمية ${theirs}`, `quantity ${theirs}`);
   };
+  async function drop() {
+    if (every.length === slugs.length) return void await device.clear();
+    for (const slug of slugs) {
+      if (device.items[slug]) device.quantity(slug, 0);
+      if (device.saved.includes(slug)) device.toggle(slug);
+    }
+  }
   async function join() {
     setBusy(true);
     // The same request keeps the same number, so that trying again after a broken connection adds nothing twice.
@@ -268,11 +300,7 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
     const refused = await basket.save({ type: "merge", id, items: listings!.map(({ slug, productId, merchantId }) =>
       ({ slug, quantity: device.items[slug] ?? null, saved: device.saved.includes(slug), selection: { productId, merchantId } })) });
     if (refused === null || refused === "used") {
-      if (every.length === slugs.length) await device.clear();
-      else for (const slug of slugs) {
-        if (device.items[slug]) device.quantity(slug, 0);
-        if (device.saved.includes(slug)) device.toggle(slug);
-      }
+      await drop();
       try { localStorage.removeItem("souqak.join"); } catch { /* It is only a number. */ }
       done(t("أُضيفت المنتجات إلى سلتك.", "The products were added to your basket."));
     }

@@ -5,8 +5,9 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { GET, POST } from "../app/api/shopper/basket/route.ts";
+import { POST as checkout } from "../app/api/shopper/checkout/route.ts";
 import { GET as listings } from "../app/api/shopper/basket/listings/route.ts";
-import { changeStored, readListings, readStored } from "../lib/shop-basket.ts";
+import { changeStored, payable, readListings, readStored, storedLines } from "../lib/shop-basket.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 const origin = "http://127.0.0.1:3000", host = "127.0.0.1:3000";
@@ -55,6 +56,19 @@ test("a basket is saved for its own person only, and refusals change nothing", a
   assert.deepEqual([value.count, value.items.find(({ slug }) => slug === c).priceMinor], [0, null], "no longer for sale");
   ({ value } = await change(value.revision, { type: "clear" }));
   assert.deepEqual(value.items.map(({ slug, quantity, saved }) => [slug, quantity, saved]), [[b, null, true]], "favourites stay");
+  // The page and the order have one rule for what can be ordered.
+  for (const [stock, sold] of [[3, true], [2, true], [1, false], [0, false], [null, false]]) {
+    await as(null, "DELETE FROM inventory.stock WHERE product_id = (SELECT id FROM souqak.products WHERE slug = $1)", [a]);
+    if (stock !== null) await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) SELECT id, merchant_id, $2, 1 FROM souqak.products WHERE slug = $1", [a, stock]);
+    ({ value } = await change((await saved()).revision, { type: "quantity", slug: a, quantity: 2 }));
+    const [line] = storedLines(await saved(), "en");
+    const response = await checkout(new Request(origin + "/api/shopper/checkout", { method: "POST",
+      headers: { host, origin, cookie: shopper, "content-type": "application/json" }, body: JSON.stringify({ delivery: "standard" }) }));
+    const { result } = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual([payable(line), result.lines[0].availability === "sufficient", result.review !== null], [sold, sold, sold], `stock ${stock}`);
+  }
+  ({ value } = await change((await saved()).revision, { type: "clear" }));
   const strange = await mine("/api/shopper/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision: value.revision, change: { type: "clear", all: true } }) });
   assert.equal(strange.status, 400);
 });

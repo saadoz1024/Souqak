@@ -101,6 +101,9 @@ export default async function check({ origin, people, as }) {
   }
   const find = ({ lang }, n) => "/search?q=" + encodeURIComponent(lang === "ar" ? `منتج تجريبي ${n}` : `Test product ${n}`);
 
+  // Without a number in stock nothing can be ordered. And the test store gets a name that looks like one.
+  await as(null, "INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) SELECT id, merchant_id, 50, 1 FROM souqak.products WHERE id = ANY($1)", [["chair", "sweater", "perfume"]]);
+  await as(null, "UPDATE souqak.products SET store_label = 'Souqak Test Store' WHERE merchant_id = 'test-one'");
   // Five tries a minute for each person: sign in once and share the cookie.
   await Promise.all(runs.map(async ({ who }) => {
     const context = await browser.newContext(), page = await context.newPage();
@@ -142,7 +145,7 @@ export default async function check({ origin, people, as }) {
       await page.reload({ waitUntil: "networkidle" });
       await settle(page);
       assert.equal(await page.getByTestId("basket-line").count(), 5);
-      await line(none).getByText(w("نفد من المخزون الآن.", "Out of stock now.")).waitFor();
+      await line(none).getByText(w("نفد من المخزون الآن، ولا يدخل في الإجمالي.", "Out of stock now. Not in the total.")).waitFor();
       await shot(page, `W036-${file}-built`);
       await healthy(page, errors, width);
       assert.deepEqual(await page.getByTestId("basket-line").evaluateAll(lines => lines.map(line => {
@@ -150,6 +153,19 @@ export default async function check({ origin, people, as }) {
         return price.top < step.bottom && step.top < price.bottom;
       })), [true, true, true, true, true], "price and quantity stand side by side");
       await compare(page, "W036", run);
+      // The sold-out line is not chosen, cannot be, and costs nothing. The rest of its store still can.
+      const all = 689 + 349 + 2 * 249, sar = n => n.toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
+      const { total } = hands(page, lang), choice = line(none).getByRole("checkbox");
+      assert.deepEqual([await choice.isChecked(), await choice.isDisabled(), await line(two).getByRole("checkbox").isChecked()], [false, true, true]);
+      assert.equal(await total(), sar(all + two * 10));
+      const whole = page.getByRole("checkbox", { name: w("اختيار كل منتجات ", "Choose everything from ") + "Souqak Test Store" });
+      assert.equal(await whole.isChecked(), true);
+      await whole.locator("xpath=..").click();
+      await until("the store is left out", total, sar(all));
+      await whole.locator("xpath=..").click();
+      await until("the store is chosen again", total, sar(all + two * 10));
+      assert.equal(await choice.isChecked(), false);
+      for (const [ar, en] of [["ركن المفروشات", "Living Corner"]]) await page.getByRole("heading", { name: w(ar, en), exact: true }).waitFor();
       const chair = page.getByTestId("basket-line").filter({ has: page.locator('a[href="/?product=chair"]') });
       await chair.getByRole("button").last().click();
       await dialog.waitFor();
@@ -159,6 +175,20 @@ export default async function check({ origin, people, as }) {
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       assert.equal((await stored(page)).chair, 1, "Escape removes nothing");
+      // Fewer in stock than chosen, and then a basket with nothing that can be ordered.
+      await elsewhere(page, { type: "clear" }, put("chair", 1), put(slugOf(two), 9));
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await total(), "689.00 SAR");
+      assert.deepEqual([await line(two).getByRole("checkbox").isChecked(), await whole.isDisabled()], [false, true]);
+      await settle(page);
+      await shot(page, `fewer-${file}`);
+      await healthy(page, errors, width);
+      await elsewhere(page, { type: "clear" }, put(slugOf(none), 1));
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await total(), "0.00 SAR");
+      await settle(page);
+      await shot(page, `all-sold-out-${file}`);
+      await healthy(page, errors, width);
       await elsewhere(page, { type: "clear" });
       await page.close();
     });
@@ -179,10 +209,11 @@ export default async function check({ origin, people, as }) {
       assert.equal(await h.total(), cost(2));
       for (let n = 0; n < 3; n++) await h.plus(two);
       await until("three quick clicks on plus add three", () => stored(page), { [slugOf(two)]: 5 });
-      assert.equal(await h.total(), cost(5));
-      await h.line(two).getByText(h.w("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose.")).waitFor();
+      await until("more than the stock costs nothing", () => h.total(), cost(0));
+      await h.line(two).getByText(h.w("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total.")).waitFor();
       for (let n = 0; n < 4; n++) await h.minus(two);
       await until("minus", () => stored(page), { [slugOf(two)]: 1 });
+      await until("it counts again", () => h.total(), cost(1));
       await h.out(two);
       await h.dialog.getByRole("button", { name: h.w("لا، احتفظ بهذا", "No, keep it"), exact: true }).click();
       assert.deepEqual(await stored(page), { [slugOf(two)]: 1 }, "keeping it removes nothing");
@@ -190,7 +221,7 @@ export default async function check({ origin, people, as }) {
       // The last one in stock.
       await elsewhere(page, put(slugOf(one), 1));
       await page.reload({ waitUntil: "networkidle" });
-      const few = h.line(one).getByText(h.w("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose."));
+      const few = h.line(one).getByText(h.w("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total."));
       const stock = one === 10 ? 2 : 1;
       if (stock === 2) await h.plus(one);
       await until("the last one", () => stored(page), { [slugOf(one)]: stock, [slugOf(two)]: 1 });
@@ -204,7 +235,9 @@ export default async function check({ origin, people, as }) {
       await as(null, "UPDATE souqak.products SET price_halalas = 12345, original_halalas = 20000 WHERE id = $1", [slugOf(two)]);
       await page.evaluate(() => dispatchEvent(new Event("focus")));
       await h.line(two).getByText("123.45 SAR").waitFor();
-      await h.line(one).getByText(h.w("نفد من المخزون الآن.", "Out of stock now.")).waitFor();
+      await h.line(one).getByText(h.w("نفد من المخزون الآن، ولا يدخل في الإجمالي.", "Out of stock now. Not in the total.")).waitFor();
+      assert.equal(await h.total(), "123.45 SAR", "what ran out left the total");
+      await until("and that is said", async () => /(نفد من المخزون الآن|Out of stock now)/.test(await page.locator('main p.spoken[role="status"]').first().textContent()), true);
       await shot(page, `price-${file}`);
       await healthy(page, errors, width);
 
@@ -242,6 +275,9 @@ export default async function check({ origin, people, as }) {
       await until("what was saved shows", () => h.quantity(two), 6);
 
       // Leaving out of the payment, then emptying it.
+      await elsewhere(shop, put(slugOf(two), 1));
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await until("one of them can be ordered", () => h.total(), "123.45 SAR");
       await h.line(two).locator("label").click();
       await until("nothing chosen costs nothing", () => h.total(), "0.00 SAR");
       await h.clear();
@@ -282,6 +318,13 @@ export default async function check({ origin, people, as }) {
       await page.reload({ waitUntil: "networkidle" });
       const box = page.getByRole("region", { name: h.w("منتجات اخترتها على هذا الجهاز", "Products chosen on this device") });
       await box.waitFor();
+      // Its products cannot be read: that is said, and nothing is lost.
+      await page.route("**/api/shopper/basket/listings*", route => route.abort(), { times: 1 });
+      await page.reload({ waitUntil: "networkidle" });
+      await box.getByText(h.w("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")).waitFor();
+      await box.getByRole("button", { name: h.w("حاول مرة أخرى", "Try again") }).click();
+      await box.getByRole("button", { name: h.w("أضفها إلى سلتي", "Add them to my basket") }).waitFor();
+      errors.splice(0); // the browser logs the broken request itself
       assert.deepEqual(await stored(page), {});
       await shot(page, `join-${file}`);
       await healthy(page, errors, width);

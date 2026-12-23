@@ -1,5 +1,6 @@
 // The basket of the account, as the browser sees it: the calls, the sums and what the person reads.
 import type { Locale, Product } from "./catalog.ts";
+import { stores } from "./labels.ts";
 import type { Basket, Listing } from "./server/shopper-basket.ts";
 
 export type Change =
@@ -57,32 +58,54 @@ export function refusedWords(refused: Refused, lang: Locale): string {
 /** One product in the basket. Names, store and prices are null when it is no longer for sale. */
 export type Line = {
   slug: string; name: { ar: string; en: string } | null; store: string | null; image: string | null;
-  quantity: number; priceMinor: number | null; originalMinor: number | null; short: "some" | "all" | null;
+  quantity: number; priceMinor: number | null; originalMinor: number | null;
+  /** Why it cannot be ordered in this quantity: fewer in stock, none, or nobody entered the stock. */
+  short: "some" | "all" | "unknown" | null;
 };
 
-export function storedLines(basket: Basket): Line[] {
+const shortages = { insufficient: "some", "out-of-stock": "all", unknown: "unknown" } as const;
+
+/** The product carries its store's label. The one place that turns it into a name, for guests and accounts. */
+const storeName = (label: string, lang: Locale) => stores.find(({ slug }) => slug === label)?.[lang] ?? label;
+
+export function storedLines(basket: Basket, lang: Locale): Line[] {
   return basket.items.flatMap(item => item.quantity === null ? [] : [{
     slug: item.slug, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
-    store: item.storeName, image: item.image, quantity: item.quantity,
+    store: item.storeName && storeName(item.storeName, lang), image: item.image, quantity: item.quantity,
     priceMinor: item.priceMinor, originalMinor: item.originalPriceMinor,
-    short: item.availability === "insufficient" ? "some" as const : item.availability === "out-of-stock" ? "all" as const : null,
+    short: shortages[item.availability as keyof typeof shortages] ?? null,
   }]);
 }
 
 /** A guest's basket knows only the products of the public list, and nothing about stock. */
-export function deviceLines(items: Record<string, number>, products: Product[], pictures: Record<string, string | null>, storeName: (slug: string) => string): Line[] {
+export function deviceLines(items: Record<string, number>, products: Product[], pictures: Record<string, string | null>, lang: Locale): Line[] {
   return products.flatMap(product => items[product.slug] ? [{
-    slug: product.slug, name: product.name, store: storeName(product.store), image: pictures[product.slug] ?? null,
+    slug: product.slug, name: product.name, store: storeName(product.store, lang), image: pictures[product.slug] ?? null,
     quantity: items[product.slug]!, priceMinor: product.priceHalalas,
     originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: null,
   }] : []);
 }
 
-/** What the chosen products cost, in halalas. Something that is no longer for sale costs nothing. */
+/** Only this can be chosen and counts in the sums. The order has the same rule: review_checkout wants "sufficient" for every line. */
+export const payable = ({ priceMinor, short }: Line) => priceMinor !== null && !short;
+
+/** How many pieces lie in the basket, also those that cannot be ordered now. */
+export const pieces = (lines: Line[]) => lines.reduce((sum, { priceMinor, quantity }) => priceMinor === null ? sum : sum + quantity, 0);
+
+export function shortWords(short: NonNullable<Line["short"]>, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  switch (short) {
+    case "all": return t("نفد من المخزون الآن، ولا يدخل في الإجمالي.", "Out of stock now. Not in the total.");
+    case "some": return t("الكمية المتوفرة أقل من المطلوبة. قلّل الكمية ليدخل في الإجمالي.", "There are fewer in stock than you chose. Lower the quantity to have it in the total.");
+    case "unknown": return t("لا يمكن طلبه الآن، ولا يدخل في الإجمالي.", "It cannot be ordered just now. Not in the total.");
+  }
+}
+
+/** What the chosen products cost, in halalas. Something that cannot be ordered costs nothing. */
 export function sums(lines: Line[]) {
   let count = 0, total = 0, saving = 0;
-  for (const { quantity, priceMinor, originalMinor } of lines) {
-    if (priceMinor === null) continue;
+  for (const line of lines.filter(payable)) {
+    const { quantity, originalMinor } = line, priceMinor = line.priceMinor!;
     count += quantity;
     total += quantity * priceMinor;
     saving += quantity * ((originalMinor ?? priceMinor) - priceMinor);

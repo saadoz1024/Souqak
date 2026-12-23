@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
-import { stores } from "../../lib/labels";
-import { changeStored, deviceLines, readStored, storedLines, sums, type Change, type Refused } from "../../lib/shop-basket";
+import { changeStored, deviceLines, pieces, readStored, storedLines, type Change, type Refused } from "../../lib/shop-basket";
 import type { Basket } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { useBasket } from "../basket";
@@ -112,7 +111,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, first }:
     return answer;
   }
   if (!account) {
-    const lines = deviceLines(device.items, products, pictures, slug => stores.find(store => store.slug === slug)?.[lang] ?? slug);
+    const lines = deviceLines(device.items, products, pictures, lang);
     return {
       account, device, lines, items: device.items, saved: device.saved, count: device.count, loaded: device.loaded || device.error,
       refused: device.error ? "device" as const : null, forget,
@@ -135,12 +134,12 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, first }:
     else if (wish.quantity !== undefined) items[slug] = wish.quantity;
     if (wish.saved !== undefined) saved[wish.saved ? "add" : "delete"](slug);
   }
-  const known = stored ? storedLines(stored) : [];
+  const known = stored ? storedLines(stored, lang) : [];
   const lines = known.flatMap(line => items[line.slug] ? [{ ...line, quantity: items[line.slug]! }] : []);
   const added = Object.keys(items).filter(slug => !known.some(line => line.slug === slug));
   return {
     account, device, lines, items, saved: [...saved], loaded: stored !== null, refused, forget,
-    count: sums(lines).count + added.reduce((sum, slug) => sum + items[slug]!, 0),
+    count: pieces(lines) + added.reduce((sum, slug) => sum + items[slug]!, 0),
     add: (slug: string) => once(slug, async () => await save({ type: "quantity", slug, quantity: Math.min(99, (items[slug] ?? 0) + 1) }) === null),
     set: (slug: string, quantity: number | null) => void save({ type: "quantity", slug, quantity }),
     toggle: (slug: string) => void save({ type: "save", slug, saved: !saved.has(slug) }),

@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Basket as Stored, BasketItem } from "../lib/server/shopper-basket.ts";
-import { changeStored, countItems, deviceLines, readListings, readStored, refusedWords, storedLines, sums } from "../lib/shop-basket.ts";
+import { changeStored, countItems, deviceLines, payable, pieces, readListings, readStored, refusedWords, shortWords, storedLines, sums } from "../lib/shop-basket.ts";
 import { component } from "./fixtures/draw.ts";
 
 const { Basket } = await component("store/basket-page");
@@ -14,7 +14,7 @@ const item = (slug: string, more: Partial<BasketItem> = {}): BasketItem => ({
 });
 const gone = { nameAr: null, nameEn: null, storeName: null, priceMinor: null, originalPriceMinor: null, availability: "unavailable" } as const;
 const stored = (items: BasketItem[]): Stored => {
-  const { count, total, saving } = sums(storedLines({ items } as Stored));
+  const { count, total, saving } = sums(storedLines({ items } as Stored, "en"));
   return { revision: "3", currency: "SAR", items, count, itemsMinor: total, savingsMinor: saving };
 };
 const draw = (lang: "ar" | "en", first: Stored | null, more = {}) => renderToStaticMarkup(createElement(Basket, {
@@ -24,7 +24,10 @@ test("the stored basket shows its stores, prices, notes about stock and sums", (
   const html = draw("en", stored([item("a", { quantity: 2 }), item("b", { storeName: "Tea shop", availability: "insufficient" }),
     item("c", { storeName: "Tea shop", availability: "out-of-stock" }), item("d", gone), item("e", { quantity: null, saved: true })]));
   for (const words of ["Your basket (4 items)", "Cup shop", "Tea shop", "No longer for sale", "There are fewer in stock", "Out of stock now",
-    "Subtotal (4 items)", "500.00 SAR", "-100.00 SAR", "400.00 SAR", "No saved address yet", "Payment is not available yet"]) assert.ok(html.includes(words), words);
+    "Subtotal (2 items)", "250.00 SAR", "-50.00 SAR", "200.00 SAR", "Without shipping", "No saved address yet", "Payment is not available yet"]) assert.ok(html.includes(words), words);
+  // Neither of the Tea shop's lines can be ordered, so its three boxes are off. The fourth is the gift.
+  assert.equal(html.match(/<input type="checkbox"[^>]*disabled=""/g)?.length, 4);
+  assert.equal(html.match(/<input type="checkbox"[^>]*checked=""/g)?.length, 2);
   assert.equal(html.split('data-testid="basket-line"').length - 1, 4, "a favourite is not in the basket");
   assert.doesNotMatch(html.replaceAll("العربية", ""), /MISSING-|[\u0600-\u06ff]/);
   assert.match(html, /<button type="button" class="confirm" disabled=""/);
@@ -43,11 +46,29 @@ test("a basket that could not be read never looks empty", () => {
   assert.ok(draw("en", null, { visitor: "out", address: null }).includes("Loading the basket"), "a guest waits for this device");
 });
 
+test("only what the order would accept is chosen and counted", () => {
+  const lines = storedLines({ items: (["sufficient", "insufficient", "out-of-stock", "unknown"] as const).map(availability =>
+    item(availability, { availability, quantity: 2 })).concat(item("d", gone)) } as Stored, "en");
+  assert.deepEqual(lines.map(payable), [true, false, false, false, false]);
+  assert.deepEqual(sums(lines), { count: 2, total: 20000, saving: 5000 });
+  assert.equal(pieces(lines), 8, "all of them still lie in the basket");
+  for (const lang of ["ar", "en"] as const) assert.equal(new Set((["all", "some", "unknown"] as const).map(short => shortWords(short, lang))).size, 3);
+});
+
+test("a store has one name, for a guest and for an account", () => {
+  const product = { slug: "a", name: { ar: "كوب", en: "Cup" }, description: { ar: "", en: "" }, category: "home", brand: "b", priceHalalas: 900, originalHalalas: 0, image: "", rating: 0, store: "living" };
+  for (const [lang, name] of [["ar", "ركن المفروشات"], ["en", "Living Corner"]] as const) {
+    assert.equal(storedLines({ items: [item("a", { storeName: "living" })] } as Stored, lang)[0]!.store, name);
+    assert.equal(deviceLines({ a: 1 }, [product], {}, lang)[0]!.store, name);
+  }
+  assert.equal(storedLines({ items: [item("a", { storeName: "Tea shop" })] } as Stored, "ar")[0]!.store, "Tea shop");
+});
+
 test("something that is no longer for sale costs nothing", () => {
-  assert.deepEqual(sums(storedLines({ items: [item("a", { quantity: 3 }), item("d", gone)] } as Stored)), { count: 3, total: 30000, saving: 7500 });
+  assert.deepEqual(sums(storedLines({ items: [item("a", { quantity: 3 }), item("d", gone)] } as Stored, "en")), { count: 3, total: 30000, saving: 7500 });
   assert.deepEqual(sums([]), { count: 0, total: 0, saving: 0 });
   const product = { slug: "a", name: { ar: "كوب", en: "Cup" }, description: { ar: "", en: "" }, category: "home", brand: "b", priceHalalas: 900, originalHalalas: 0, image: "", rating: 0, store: "s" };
-  assert.deepEqual(sums(deviceLines({ a: 2, other: 5 }, [product], {}, () => "Shop")), { count: 2, total: 1800, saving: 0 });
+  assert.deepEqual(sums(deviceLines({ a: 2, other: 5 }, [product], {}, "en")), { count: 2, total: 1800, saving: 0 });
 });
 
 test("the answers of the server become the right message", async () => {

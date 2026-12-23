@@ -24,7 +24,7 @@
 .round input { grid-area: 1 / 1; appearance: none; inline-size: 20px; block-size: 20px; margin: 0; border: 1px solid #868c9b; border-radius: 50%; background: #fff; } /* original #ceced2, too light for a control */
 .round input:checked { border-color: #4a32e3; background: #4a32e3; }
 .round input:indeterminate { border: 6px solid #4a32e3; }
-.round input:disabled { border-color: #ceced2; }
+.round input:disabled { border-color: #ceced2; background: #f1f3f7; cursor: not-allowed; }
 .round svg { grid-area: 1 / 1; z-index: 1; color: #fff; visibility: hidden; pointer-events: none; }
 .round input:checked + svg { visibility: visible; }
 .round input:indeterminate + svg { visibility: hidden; }
@@ -77,6 +77,7 @@
 .ruled { margin-block-start: 16px; padding-block-start: 16px; background: repeating-linear-gradient(to right, #ceced2 0 2px, #0000 0 4px) top / 100% 1px no-repeat; }
 .total { min-block-size: 46px; }
 .total dt { font-size: 18px; font-weight: 500; line-height: 28px; }
+.total small { display: block; color: #686e7d; font-size: 12px; font-weight: 400; line-height: 18px; }
 .total dd { color: #7444a4; font-size: 20px; font-weight: 600; line-height: 30px; }
 /* The approved empty basket draws the button that cannot be pressed in the lighter purple. */
 .confirm { inline-size: 100%; min-block-size: 48px; margin-block-start: 28px; border: 1px solid transparent; border-radius: 12px; background: #bba4ff; color: #fff; font-weight: 500; line-height: 20px; cursor: not-allowed; }
