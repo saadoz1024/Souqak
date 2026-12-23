@@ -21,6 +21,8 @@ export const privateActions: ReadonlySet<string> = new Set([
   "supplier.catalog.publish",
   "supplier.catalog.archive",
   "vendor.team.invite",
+  "vendor.favorite.own",
+  "investor.watchlist.own",
   "vendor.order.read",
   "supplier.order.read",
   "supplier.document.read",
@@ -49,6 +51,7 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.file.own",
   "shopper.address.own",
   "shopper.profile.own",
+  "shopper.saved.own",
   "shopper.support.own",
   "shopper.dispute.own",
 ]);

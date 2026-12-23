@@ -1,8 +1,8 @@
 # Backend piece 9: address book, profile, saved products, favourites, watchlist
 
 - Status: at work, 23 December 2026, after the restart. `backend/base` `ca576d50` is merged in.
-- Done: the address book; the profile (its database tests run now); the findings, each with a test.
-- Open: routes of the profile on `lib/server/route.ts`, `rememberEmail` with piece 2, `order_address` and `delivery_quote`, the lists, the gap rows.
+- Done: address book, profile, findings (joined as `cd596fe1`); routes on `lib/server/route.ts`; saved products, favourite suppliers, watchlist.
+- Open: piece 2 passes `rememberEmail` in `lib/server/request.ts` (asked); the gap rows of `D:/Souqak-Setup/app/map/gaps.md`.
 - Reports go to the Backend Vice Head, `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`.
 - Rules for all pieces: `D:/Souqak-Setup/backend/BRIEF.md`. Sonnet 5.6 Medium, no workflows, no new threads, at most two Sonnet helpers.
 
@@ -62,16 +62,20 @@ deleted. The `key` of "add" becomes the id: the same key adds once, with other w
 City is text, because no list of Saudi cities is decided. The building types besides "office" are the builder's choice.
 
 ## Next step
-1. Run what has not run: `node --test tests/profile.mjs` (the first call of every profile function in the migration, so expect to repair
-   something) and `npx tsc --noEmit`, both through `slot.sh`, side by side. Then `tests/addresses.mjs` and `tests/permissions.mjs` again,
-   because `own-records.ts` and the migration changed.
-2. `git fetch origin && git merge origin/backend/base`. **Asked by the Vice Head:** when `lib/server/route.ts` is there (piece 2 has it on
-   `origin/backend/sign-in`, commit bb82dca6), put `stop`, `readJson`, `send`, `failed` in the place of `reply`, `readJson` and the origin checks in
-   `lib/server/own-records.ts`. `createRoute`, `call` and the field checks may stay on top. `send` knows no `too_many`: answer that one with
-   `refuse(429, "too_many", { retryAfterMs }, { "Retry-After": ... })`, as `lib/server/account.ts` of piece 2 does. The unit tests then change where
-   the shared file differs: a refusal has a body, broken JSON is `not_json`, a body that is too large is 413.
-3. Write `lib/server/lists.ts`, its SQL, routes and tests (below). Push.
-4. Break checks of the profile and the lists on purpose, run every suite, update this file, send the last report (under 200 words).
+1. Gap rows, after the Vice Head has seen which are taken: follow a store with its number of followers, search history, the three
+   interests of registration, favourite factories and supplier products.
+2. The migration is not on main: keep adding to the same file, the Vice Head pins it.
+
+## Built: saved lists (`lib/server/lists.ts`)
+| Route | Permission | Read | Write |
+|---|---|---|---|
+| `/api/account/saved` | `shopper.saved.own` | `?page&size` (10 or 20) | `{ slug, saved }` |
+| `/api/vendor/favorite-suppliers/[store]` | `vendor.favorite.own` | the same | `{ supplier, favorite }`, the directory's id |
+| `/api/investor/watchlist/[store]` | `investor.watchlist.own` | the same | `{ store, watched }` |
+- A list is `{ items, total, hidden, page, size }`. At most 500 of each. No version or key: doing the same twice changes nothing.
+- `shopper_items` has `saved_at`, set by a trigger. Saving does not raise the basket's version.
+- `souqak.investor_may_see(store)` is for piece 18 to replace: today any open store.
+- Owners approved before this migration do not get the two business names.
 
 ## Built: profile
 Files: `lib/server/profile.ts`, `app/api/account/profile/`, `tests/profile.test.ts`, `tests/profile.mjs`, and the SQL in the migration.
@@ -93,27 +97,13 @@ Files: `lib/server/profile.ts`, `app/api/account/profile/`, `tests/profile.test.
 - The person contract has no session, so a code is tied to the `key` that only the asking browser knows, and to the account.
 - Two accounts may confirm the same number, because nobody signs in with it.
 
-## Lists: design, accepted, nothing written
-- **Saved products** stay in `souqak.shopper_items.saved`, the same row as the basket line (key: account and slug). Add `saved_at`, set by a
-  trigger, because `shopper-basket.ts` writes `saved` too. Lock the basket row and do **not** raise `shopper_baskets.revision`: checkout
-  compares it. Match by product id, so a changed slug cannot save one product twice. Permission `shopper.saved.own`.
-- "On sale" means present in `souqak.shopper_catalog`. The list has pages (10 or 20) with the total and a count of saved things hidden now.
-- **Favourite suppliers and watchlist:** key = person, business, target. Permissions `vendor.favorite.own` and `investor.watchlist.own`
-  (business). The SQL takes the store from `current_setting('souqak.merchant_id', true)`, not from a parameter, and asks `souqak.allowed`.
-- Suppliers: `directory.profiles`, kind `supplier`, visible when `active`, `listed` and the store is active. The public id is `item->>'id'`. It can
-  change and is never the store id: keep the profile's own key inside and send out only the public id. Adding must not reveal a supplier the
-  person may not see. `directory.snapshot` needs a read-only transaction and its own entitlement rows.
-- Watchlist: no table says yet that a store agreed to be shown to investors (piece 18). One small function decides, and can only check `active`.
-  Store names come from the store settings piece.
-- No history lines for hearts: `saved_at` and `added_at` are enough.
-
 ## How things are done here
 - Route files call `app()` from `lib/server/request.ts` and answer 404 when it is null. The person is resolved again after the body arrived.
   Input is checked before the permission (`docs/CODE-STYLE.md`).
 - History keeps field names in the form the screens use, never values. `record_shopper_history` is a trigger for any table with `account_id`.
 - Database tests: `start(t, new PGlite())` from `tests/fixtures/people-lists.mjs` runs the real `db.ts`. The test file must import PGlite itself,
   otherwise `tools/test-db.mjs` refuses it.
-- The queue is slow, so run parts side by side: `SOUQAK_TEST_CONCURRENCY=1` and
+- Before every report run all four shards: a changed function has callers in other pieces' tests. The queue is slow, so run parts side by side: `SOUQAK_TEST_CONCURRENCY=1` and
   `sh D:/Souqak-Setup/backend/slot.sh node tools/test-db.mjs embedded --shard=1/4` to `4/4` in one call. `tests/account-store.mjs` alone takes 2 minutes.
 - Deliberate breaks: copy `lib`, `db`, `tests/fixtures`, `package.json` and the test into `.t3/mutants` (ignored by Git, finds `node_modules`), change
   one line there, run the test.
@@ -149,8 +139,7 @@ The samples show Indonesia and dollars. Souqak needs Saudi Arabia, +966 and riya
 | `node tools/test-db.mjs migrations`, before the staff join | applies all. The pilot list check fails until the Vice Head adds the line |
 
 ## Not tested or not certain
-- **`tests/profile.mjs` is written and has not run once**, so the SQL of the profile is unproven. No check of the profile was broken on purpose.
-- The type check of `ded5bb8e`, and every database suite since `own-records.ts` and the migration changed and the staff join came in.
+- The native suite `tests/people-lists-native.mjs` runs on GitHub only. The lists have no case there.
 - Two people saving at the very same moment. The embedded database has one connection, so the locks need a run on GitHub's PostgreSQL.
 - The routes with a real session, and `npm run build` with the new routes.
 - That a save during an open checkout leaves the stock hold valid.
