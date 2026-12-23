@@ -228,9 +228,10 @@ export default async function check({ origin, as }) {
   cases["act-forward-at-once"] = async () => {
     const at = await open("supplier"), { page, drawer } = at;
     await at.go(list);
+    await page.evaluate(() => { window.steps = []; addEventListener("popstate", () => steps.push(location.search), { capture: true }); });
     for (let n = 0; n < 3; n++) {
       await at.row(made.requested).click(); await drawer.waitFor(); await rest(page);
-      await page.evaluate(() => { window.steps = []; addEventListener("popstate", () => steps.push(location.search), { capture: true });
+      await page.evaluate(() => { steps.length = 0;
         addEventListener("popstate", () => { history.forward(); const end = performance.now() + 150; while (performance.now() < end); }, { capture: true, once: true }); });
       await page.keyboard.press("Escape"); await page.waitForFunction(() => steps.length === 2);
       assert.deepEqual(await page.evaluate(() => steps.map(one => one.includes("quote="))), [false, true], "Back, then Forward");

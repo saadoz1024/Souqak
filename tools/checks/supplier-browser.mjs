@@ -47,6 +47,9 @@ export async function openBrowser({ origin, world }) {
     const cut = await page.evaluate(where => [...document.querySelectorAll(where + " *")].filter(e => e.checkVisibility() && !e.children.length && e.textContent.trim() && !e.closest(".spoken, thead, select")
       && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map(e => e.textContent), where);
     assert.deepEqual(cut, [], "nothing is cut");
+    // Where the table became cards, its head is one hidden pixel.
+    assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(where + " thead")].filter(e => e.clientWidth > 1).flatMap(e => [...e.querySelectorAll("th")])
+      .filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent), where), [], "every heading fits its column");
     if (width < 1100) assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(`${where} a, ${where} button, ${where} select, ${where} input, ${where} textarea`)]
       .filter(e => e.checkVisibility() && (e.closest("label") ?? e).getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 90)), where), [], "at least 44 px");
     const { violations } = await new AxeBuilder({ page }).include(where).analyze();
