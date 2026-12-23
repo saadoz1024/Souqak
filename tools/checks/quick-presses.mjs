@@ -21,6 +21,14 @@ export const watch = context => context.addInitScript(() => {
   }, true);
 });
 
+/** Waits until a button lies still and the pause is over. Playwright's trial click would be a real press for the page. */
+export async function calm(button) {
+  await button.waitFor();
+  await button.scrollIntoViewIfNeeded();
+  await button.page().waitForFunction(() => !("hold" in document.documentElement.dataset));
+  await button.page().waitForTimeout(60);
+}
+
 /** The same numbers for the same seed. */
 export function dice(seed) {
   let state = seed * 2654435761 >>> 0;
@@ -33,7 +41,7 @@ export async function pressAround({ page, random, aims, touch, presses = 45 }) {
     const at = await aims[Math.floor(random() * aims.length)]();
     if (at) await (touch ? page.touchscreen.tap(...at) : page.mouse.click(...at));
     // Mostly quick, sometimes long enough to answer on purpose.
-    await page.waitForTimeout(random() < .15 ? 900 : random() * 420);
+    await page.waitForTimeout(random() < .25 ? 900 : random() * 420);
   }
 }
 export const place = async found => { const box = await found.boundingBox({ timeout: 300 }).catch(() => null); return box && [box.x + box.width / 2, box.y + box.height / 2]; };

@@ -2,7 +2,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, CirclePower, EllipsisVertical, Eye, EyeOff, ImageOff, Search, SlidersVertical, SquarePen, SquarePlus, Trash, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { pageNumbers } from "../../lib/search-results";
@@ -97,14 +97,17 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     if ((new URLSearchParams(location.search).get("page") ?? "1") !== address.page)
       router.replace(listAddress(store, address, { page: address.page }), { scroll: false });
   }, [list, waiting]);
+  // Another row may lie under the pointer now: the second press of a double click must not change that one. At once with the
+  // new rows: an ordinary effect comes a moment later, and a press gets in between.
+  useLayoutEffect(() => {
+    if (drawn.current !== rows) changed();
+    drawn.current = rows;
+  }, [rows]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
     setOld(null);
     ended.current = false;
     setSaved({});
-    // Another row may lie under the pointer now: the second press of a double click must not change that one.
-    if (drawn.current !== rows) changed();
-    drawn.current = rows;
     if (!returning.current) return;
     returning.current = false;
     if (pressed.current.rows !== rows) hold(pause - (performance.now() - pressed.current.at));

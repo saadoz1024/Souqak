@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, api = "/api/shopper/basket";
@@ -394,13 +394,13 @@ export default async function check({ origin, people, as }) {
       ]) {
         await opener.click();
         const yes = dialog.getByRole("button", { name: words, exact: true });
-        await yes.click({ trial: true });
+        await calm(yes);
         const answer = await middle(yes);
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
         for (const gap of [0, 100, 300, 500]) {
           await opener.scrollIntoViewIfNeeded();
-          await opener.click({ trial: true });
+          await calm(opener);
           await press(page, await middle(opener), touch);
           await page.waitForTimeout(gap);
           await press(page, answer, touch);
@@ -415,7 +415,7 @@ export default async function check({ origin, people, as }) {
       const first = lines(page).first(), more = first.getByRole("button", { name: "Increase quantity" });
       await last.getByRole("button", { name: "Remove from the basket" }).click();
       const yes = dialog.getByRole("button", { name: "Remove", exact: true });
-      await yes.click({ trial: true });
+      await calm(yes);
       await page.evaluate(() => scrollTo(0, 0));
       const [under, answer] = [await middle(more), await middle(yes)];
       await press(page, answer, touch);
@@ -527,7 +527,7 @@ export default async function check({ origin, people, as }) {
     for (const gap of how === "enter" ? [0, 200, "held"] : [0, 100, 300]) {
       await join(page).waitFor();
       await join(page).scrollIntoViewIfNeeded();
-      await join(page).click({ trial: true });
+      await calm(join(page));
       const at = await middle(join(page));
       if (how === "enter") { await join(page).focus(); await page.keyboard.down("Enter"); if (gap !== "held") await page.keyboard.up("Enter"); } else await press(page, at, touch);
       await gone.waitFor();
@@ -556,7 +556,7 @@ export default async function check({ origin, people, as }) {
     const before = await state();
     for (const gap of [60, 250]) {
       await later.scrollIntoViewIfNeeded();
-      await later.click({ trial: true });
+      await calm(later);
       const at = await middle(later);
       // The worst place: a button of the basket comes to lie exactly under the finger.
       await press(page, at, width === 390);
@@ -765,6 +765,8 @@ export default async function check({ origin, people, as }) {
     await fill("vendor", { chair: 1, sweater: 1 });
     await focus(page);
     await until("two products", () => lines(page).count(), 2);
+    // A key counts once the change is on the screen.
+    await page.waitForTimeout(300);
     const title = /^Your basket/;
     await lines(page).first().getByRole("button", { name: "Remove from the basket" }).focus();
     await page.keyboard.press("Enter");
