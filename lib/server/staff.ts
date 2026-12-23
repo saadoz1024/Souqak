@@ -27,7 +27,7 @@ export async function listApplications(staff: Staff, status: unknown = "submitte
     if (!isId(after)) return invalid({ after: after === undefined ? "required" : "invalid" });
     if (!moment(afterAt)) return invalid({ afterAt: afterAt === undefined ? "required" : "invalid" });
   }
-  return ask(staff.query, "list_applications($1,$2::timestamptz,$3)", [wanted.value, afterAt ?? null, after ?? null],
+  return ask(staff.query, "service_private.list_applications($1,$2::timestamptz,$3)", [wanted.value, afterAt ?? null, after ?? null],
     answer => answer.applications as WaitingApplication[]);
 }
 
@@ -36,7 +36,7 @@ export async function openApplication(staff: Staff, id: unknown):
   Promise<Result<{ application: Application; history: Line[] }>> {
   if (!staffPermits(staff.granted, "staff.application.read")) return refuse("denied");
   if (!isId(id)) return refuse("missing");
-  return ask(staff.query, "open_application($1,NULL)", [id],
+  return ask(staff.query, "service_private.open_application($1,NULL)", [id],
     answer => ({ application: answer.application as Application, history: answer.history as Line[] }));
 }
 
@@ -45,7 +45,7 @@ export async function openDocument(staff: Staff, id: unknown, file: unknown):
   Promise<Result<{ id: string; name: string; bytes: number }>> {
   if (!staffPermits(staff.granted, "staff.application.review")) return refuse("denied");
   if (!isId(id) || !isId(file)) return refuse("missing");
-  return ask(staff.query, "open_application($1,$2)", [id, file],
+  return ask(staff.query, "service_private.open_application($1,$2)", [id, file],
     answer => answer.document as { id: string; name: string; bytes: number });
 }
 
@@ -64,7 +64,7 @@ export async function decideApplication(staff: Staff, id: unknown, revision: unk
     if ("error" in checked) return invalid({ reason: checked.error });
     why = checked.value;
   } else if (reason !== undefined) return invalid({ reason: "not_supported" });
-  return ask(staff.query, "decide_application($1,$2::bigint,$3,$4)", [id, revision, action, why],
+  return ask(staff.query, "service_private.decide_application($1,$2::bigint,$3,$4)", [id, revision, action, why],
     answer => answer.application as Decided);
 }
 
@@ -72,7 +72,7 @@ export type StaffPerson = { personId: string; active: boolean; permissions: stri
 
 export async function listStaff(staff: Staff): Promise<Result<(StaffPerson & { history: Line[] })[]>> {
   if (!staffPermits(staff.granted, "staff.rights.manage")) return refuse("denied");
-  return ask(staff.query, "list_staff()", [], answer => answer.people as (StaffPerson & { history: Line[] })[]);
+  return ask(staff.query, "service_private.list_staff()", [], answer => answer.people as (StaffPerson & { history: Line[] })[]);
 }
 
 /** "give" or "withdraw" one right, or "end" all of a person's rights. Nobody changes their own
@@ -91,7 +91,7 @@ export async function changeStaff(staff: Staff, personId: unknown, action: unkno
   if (!isId(personId)) return refuse("missing");
   if (personId === staff.accountId) return refuse("own");
   if (action === "give" && !staffPermits(staff.granted, permission as string)) return refuse("beyond");
-  return ask(staff.query, "change_staff($1,$2,$3,$4)", [personId, action, permission ?? null, version],
+  return ask(staff.query, "service_private.change_staff($1,$2,$3,$4)", [personId, action, permission ?? null, version],
     answer => answer.person as StaffPerson | null);
 }
 
