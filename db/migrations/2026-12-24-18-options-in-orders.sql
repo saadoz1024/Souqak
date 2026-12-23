@@ -630,6 +630,6 @@ $$;
 
 REVOKE ALL ON FUNCTION souqak.is_ticked(jsonb,text,text), souqak.require_option_in_basket(), souqak.shopper_basket_option_lines(),
     inventory.hold_stock(text,text,text,text,bigint,integer,uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.shopper_basket_option_lines() TO sq_shopper;
+GRANT EXECUTE ON FUNCTION souqak.shopper_basket_option_lines() TO sq_app;
 
 COMMIT;

@@ -709,8 +709,8 @@ REVOKE ALL ON FUNCTION souqak.may_act_for_store(text), souqak.riyadh_day(timesta
     souqak.coupon_wait(text), souqak.note_coupon_try(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.create_coupon(uuid,jsonb), souqak.change_coupon(text,bigint,text,jsonb),
     souqak.list_coupons(text,text,integer,integer), souqak.read_coupon(text),
-    souqak.list_coupon_uses(text,text,integer,integer) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.check_coupon(text,jsonb) TO sq_shopper;
+    souqak.list_coupon_uses(text,text,integer,integer) TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.check_coupon(text,jsonb) TO sq_app;
 
 ---------------------------------------------------------------------------------------------------
 -- Reviews: one for each person and product, by somebody who received it.
@@ -1219,11 +1219,11 @@ REVOKE ALL ON FUNCTION souqak.review_edit_period(), souqak.received_purchase(tex
     souqak.review_page(text,text,integer,integer), souqak.list_store_reviews(text,integer,integer),
     souqak.list_all_reviews(text,integer,integer), souqak.read_review(text),
     souqak.may_open_review(text), souqak.store_rating(text), souqak.review_files(text,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.list_reviews(text,integer,text,integer,integer) TO sq_guest;
+GRANT EXECUTE ON FUNCTION souqak.list_reviews(text,integer,text,integer,integer) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.write_review(text,integer,text,text[]), souqak.edit_review(text,bigint,integer,text),
-    souqak.vote_on_review(text,boolean), souqak.may_open_review(text) TO sq_shopper;
+    souqak.vote_on_review(text,boolean), souqak.may_open_review(text) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.answer_review(text,bigint,text), souqak.list_store_reviews(text,integer,integer),
     souqak.hide_review(text,bigint,text), souqak.list_all_reviews(text,integer,integer),
-    souqak.read_review(text) TO sq_member;
+    souqak.read_review(text) TO sq_app;
 
 COMMIT;

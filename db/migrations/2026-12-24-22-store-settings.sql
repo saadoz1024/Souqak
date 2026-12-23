@@ -1339,16 +1339,16 @@ REVOKE ALL ON FUNCTION souqak.search_text(text), souqak.may_change_store(text,te
     souqak.step_content(text,text,bigint,text), souqak.public_home(), souqak.public_help(),
     souqak.public_articles(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.read_content(text), souqak.save_content(text,text,bigint,jsonb),
-    souqak.step_content(text,text,bigint,text) TO sq_member;
+    souqak.step_content(text,text,bigint,text) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.public_home(), souqak.public_help(), souqak.public_articles(text,text)
-    TO sq_guest, sq_member;
+    TO sq_app;
 
 GRANT EXECUTE ON FUNCTION souqak.read_store_page(text), souqak.save_store_page(text,bigint,jsonb),
     souqak.publish_store_page(text,bigint), souqak.restore_store_page(text,bigint,bigint),
     souqak.read_settings(text,text), souqak.save_setting(text,text,text,bigint,jsonb),
     souqak.step_setting(text,text,text,bigint,text), souqak.record_carrier_test(text,text,bigint,text,boolean),
-    souqak.workspace_look(text,jsonb) TO sq_member;
+    souqak.workspace_look(text,jsonb) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.public_stores(text,integer), souqak.public_store(text),
-    souqak.public_branches(text), souqak.public_arrivals(text,text,integer,integer,integer) TO sq_guest, sq_member;
+    souqak.public_branches(text), souqak.public_arrivals(text,text,integer,integer,integer) TO sq_app;
 
 COMMIT;

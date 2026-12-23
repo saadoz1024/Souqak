@@ -1113,11 +1113,11 @@ CREATE TRIGGER tell AFTER INSERT ON manufacturing.events
     FOR EACH ROW WHEN (NEW.offer_id IS NOT NULL) EXECUTE FUNCTION manufacturing.tell();
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA manufacturing FROM PUBLIC;
-GRANT USAGE ON SCHEMA manufacturing TO sq_member;
+GRANT USAGE ON SCHEMA manufacturing TO sq_app;
 GRANT EXECUTE ON FUNCTION
     manufacturing.change_request(text,uuid,uuid,text,bigint,jsonb),
     manufacturing.change_offer(text,uuid,uuid,text,bigint,jsonb),
     manufacturing.read_request(text,uuid), manufacturing.read_offer(text,uuid),
-    manufacturing.list_requests(text,jsonb), manufacturing.list_offers(text,jsonb) TO sq_member;
+    manufacturing.list_requests(text,jsonb), manufacturing.list_offers(text,jsonb) TO sq_app;
 
 COMMIT;

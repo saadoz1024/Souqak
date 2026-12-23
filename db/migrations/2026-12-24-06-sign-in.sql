@@ -15,7 +15,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     ORDER BY m.merchant_id COLLATE "C"
 $$;
 REVOKE ALL ON FUNCTION souqak.my_memberships() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.my_memberships() TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.my_memberships() TO sq_app;
 
 -- Empty for everybody who is not active Souqak staff.
 CREATE FUNCTION souqak.my_staff_rights() RETURNS text[]
@@ -25,6 +25,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
         WHERE s.user_id = souqak.request_user() AND s.active), '{}')
 $$;
 REVOKE ALL ON FUNCTION souqak.my_staff_rights() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.my_staff_rights() TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.my_staff_rights() TO sq_app;
 
 COMMIT;

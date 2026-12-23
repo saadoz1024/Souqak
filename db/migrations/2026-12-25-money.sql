@@ -1150,6 +1150,6 @@ GRANT EXECUTE ON FUNCTION souqak.money_overview(date,date),
     souqak.money_wallet(), souqak.money_destination(bigint,text,text,text), souqak.money_preview(bigint),
     souqak.money_withdraw(uuid,bigint), souqak.money_requests(text,integer,integer),
     souqak.money_close(uuid,bigint,text), souqak.money_differences(), souqak.money_plan(),
-    souqak.money_change_plan(text,bigint,uuid,text,text) TO sq_member;
+    souqak.money_change_plan(text,bigint,uuid,text,text) TO sq_app;
 
 COMMIT;

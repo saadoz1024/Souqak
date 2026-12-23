@@ -25,7 +25,7 @@ INSERT INTO souqak.permissions (name, kind) VALUES
 
 CREATE SCHEMA messaging;
 REVOKE ALL ON SCHEMA messaging FROM PUBLIC;
-GRANT USAGE ON SCHEMA messaging TO sq_member, sq_shopper;
+GRANT USAGE ON SCHEMA messaging TO sq_app;
 
 CREATE TYPE messaging.subject AS (
     asker_person text, asker_business text, answerer text, contact text, title_ar text, title_en text
@@ -705,6 +705,6 @@ GRANT EXECUTE ON FUNCTION
     messaging.read_conversation(uuid, integer, integer, text, integer),
     messaging.mark_conversation(uuid, integer, boolean, boolean),
     messaging.count_unread()
-TO sq_member, sq_shopper;
+TO sq_app;
 
 COMMIT;

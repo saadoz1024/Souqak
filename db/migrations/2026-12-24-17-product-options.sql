@@ -1624,8 +1624,8 @@ END
 $$;
 GRANT EXECUTE ON FUNCTION souqak.change_term(text,bigint,text,jsonb), souqak.read_term(text), souqak.list_terms(jsonb),
     souqak.save_product_options(text,bigint,jsonb), souqak.set_option_stock(text,jsonb),
-    souqak.read_product_options(text), souqak.save_product_details(text,bigint,jsonb) TO sq_member;
+    souqak.read_product_options(text), souqak.save_product_details(text,bigint,jsonb) TO sq_app;
 GRANT EXECUTE ON FUNCTION souqak.search_catalog(jsonb), souqak.public_product(text), souqak.public_labels(text[]), souqak.public_filter_facts(),
-    souqak.public_categories(text) TO sq_guest, sq_shopper;
+    souqak.public_categories(text) TO sq_app;
 
 COMMIT;

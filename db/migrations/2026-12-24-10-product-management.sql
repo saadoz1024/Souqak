@@ -416,7 +416,7 @@ BEGIN
 END
 $$;
 REVOKE ALL ON FUNCTION souqak.list_products(text,text,text,text,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION souqak.list_products(text,text,text,text,integer,integer) TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.list_products(text,text,text,text,integer,integer) TO sq_app;
 
 -- The page makes the key once, so a double click finds the product of the first click.
 CREATE FUNCTION souqak.create_product(request_key uuid, fields jsonb) RETURNS jsonb
@@ -585,7 +585,7 @@ $$;
 REVOKE ALL ON FUNCTION souqak.create_product(uuid,jsonb),
     souqak.change_product(text,bigint,text,jsonb), souqak.read_product(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.create_product(uuid,jsonb),
-    souqak.change_product(text,bigint,text,jsonb), souqak.read_product(text) TO sq_member;
+    souqak.change_product(text,bigint,text,jsonb), souqak.read_product(text) TO sq_app;
 
 -- A member may call publish_product directly, past change_product. So it locks the store itself, before
 -- its update looks at the kind and the rights. Only the store of this request: nobody blocks another one.
