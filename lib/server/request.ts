@@ -7,9 +7,10 @@
 // SOUQAK_TWO_STEP_KEY allows two-step sign-in (see security.ts).
 import { isIP } from "node:net";
 import { privateActions, type Membership } from "../membership.ts";
-import type { StoredAuth } from "./auth.ts";
+import type { CodeRules, StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
 import { createAccountSecurity, type AccountSecurity } from "./security.ts";
+import { localMailbox, readCodeRules } from "./mailbox.ts";
 import { rememberEmail } from "./profile.ts";
 import { WrongAccount } from "./route.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
@@ -59,17 +60,22 @@ export type Accounts = App & Readonly<{
   authFor(headers: Headers): StoredAuth;
   /** Password change, two-step sign-in and own sessions. */
   security: AccountSecurity;
+  /** How a code for a new account looks and whether mails can go out now, or null while no mailbox is connected. */
+  mail: Mail | null;
   /** The caller's network address, or undefined when no setting names its header. */
   address(headers: Headers): string | undefined;
   /** Hands the profile the typed address of a person who has just signed in. Never throws. */
   keepEmail(accountId: string, email: string): Promise<void>;
 }>;
 
+type Mail = CodeRules & Readonly<{ ready(): Promise<boolean> }>;
+
 export type Settings = Readonly<{ origin: string | undefined; addressHeader?: string | undefined }>;
 type Parts = Readonly<{
   security: AccountSecurity;
   /** The profile's own function. It accepts an address only when its hash belongs to the person. */
   rememberEmail?: (person: Person, email: string) => Promise<unknown>;
+  mail?: Mail | null;
 }>;
 
 /** Browsers send exactly this text as Origin. Plain http is for this computer only. */
@@ -156,6 +162,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     device: deviceCookie(origin),
     authFor,
     security,
+    mail: parts.mail ?? null,
     address: headers => addressHeader ? networkOf(headers.get(addressHeader)) : undefined,
     async keepEmail(accountId, email) {
       try {
@@ -199,11 +206,13 @@ export async function accounts(): Promise<Accounts | null> {
   if (!database) return null;
   if (shared.souqakAccounts?.database !== database) {
     const settings = readSettings(process.env);
-    // No mail company is connected yet, so a code cannot leave the app.
+    // No mail company is connected yet, so a code cannot leave this computer.
+    const mailbox = localMailbox(process.env, settings.origin!);
+    const codes = readCodeRules(process.env);
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
       { security: createAccountSecurity({ database, key: readTwoStepKey(process.env.SOUQAK_TWO_STEP_KEY),
-        deliver: noMailbox, contactInbox: noMailbox }), rememberEmail }) };
+        deliver: mailbox?.deliver ?? noMailbox, contactInbox: noMailbox, codes }), rememberEmail, mail: mailbox && { ...codes, ready: mailbox.ready } }) };
   }
   return shared.souqakAccounts.accounts;
 }

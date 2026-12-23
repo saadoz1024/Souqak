@@ -231,5 +231,9 @@
   [
     "2027-01-02-team-people.sql",
     "e7d903187d7baa9cdacd77be8cbdb669bcf6deea15c449964dcf93f50b59d870"
+  ],
+  [
+    "2027-01-03-owner-team-rights.sql",
+    "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
   ]
 ]

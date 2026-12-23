@@ -1,5 +1,5 @@
 // Local Node prototype. Keep the inbox capability inside the test harness.
-import { createHash, createHmac, randomBytes, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt, randomUUID, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   createMemoryAccountStore, type AccountStore, type Credentials, type Purpose,
 } from "./account-store.ts";
@@ -13,6 +13,16 @@ export const limits = Object.freeze({
   addressAttempts: 30,
   windowMs: 60_000,
   confirmationMs: 3_600_000,
+  // Mails to one address in that time, from everybody together. More would only fill a stranger's mailbox.
+  confirmationMails: 10,
+  // The share of one network address in them, so that one stranger cannot use up all of them.
+  confirmationMailsFrom: 3,
+  // For one registration with a short code. Whoever has used them up registers again.
+  shortCodeTries: 10,
+  // For one address in a day, over all its registrations: from everybody together, and from one network address.
+  shortCodeDayTries: 50,
+  shortCodeDayTriesFrom: 10,
+  shortCodeDayMs: 86_400_000,
   recoveryMs: 900_000,
   // Mails to one address in that time.
   recoveryMails: 3,
@@ -28,6 +38,8 @@ export const limits = Object.freeze({
 type Inbox = (recipient: string, purpose: Purpose, code: string) => void;
 type Failure = { ok: false; retryAfterMs?: number };
 type Result = { ok: true } | Failure;
+// `ticket` only with short codes: the browser that registered shows it together with the code.
+type Registered = { ok: true; ticket?: string } | Failure;
 // `device` is for the browser to keep. It shows later that this browser knew the password.
 type Login = { ok: true; session: string; device: string } | Failure;
 type Reset = { ok: true; device: string } | Failure;
@@ -57,15 +69,22 @@ export interface ContactAuth extends Auth {
 
 /** The same operations over a store that may be a database, so each one returns a promise. */
 export type StoredAuth = {
-  [K in Exclude<keyof ContactAuth, "confirm">]: ContactAuth[K] extends (...args: infer A) => infer R
+  [K in Exclude<keyof ContactAuth, "confirm" | "register">]: ContactAuth[K] extends (...args: infer A) => infer R
     ? (...args: A) => Promise<R> : never;
 } & {
   /**
    * Needs the password that was typed at the registration. Anybody can register an address, so a code
    * alone could let the owner of the mailbox confirm a stranger's password.
    */
-  confirm(code: string, password: string, from?: string): Promise<Result>;
+  confirm(code: string, password: string, from?: string, ticket?: string): Promise<Result>;
+  register(email: string, password: string, from?: string): Promise<Registered>;
 };
+
+/**
+ * How many digits a code for a new registration has. Without it the code has 64 characters and nobody can guess it.
+ * A short code counts only for the browser that registered, a few times. A new password always needs the long code.
+ */
+export type CodeRules = Readonly<{ digits?: number | undefined }>;
 
 // Settings are stored beside each hash, so they can be raised for new passwords.
 const scryptSettings = { n: 32768, r: 8, p: 1 };
@@ -115,10 +134,27 @@ export function normalizeEmail(email: string) {
   return /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value) ? value : "";
 }
 
-export function validPassword(password: string) {
-  return typeof password === "string" && password.length >= 12 && password.length <= 256
+/** The shortest new password: SOUQAK_PASSWORD_LENGTH, or 12. Passwords from before keep working. */
+export function leastPassword(env: Record<string, string | undefined> = process.env) {
+  const text = env.SOUQAK_PASSWORD_LENGTH || "12";
+  const length = Number(text);
+  if (!/^\d{1,2}$/.test(text) || length < shortestPassword || length > 64) {
+    throw Object.assign(new Error(`SOUQAK_PASSWORD_LENGTH must be a number from ${shortestPassword} to 64`),
+      { code: "SOUQAK_PASSWORD_LENGTH" });
+  }
+  return length;
+}
+
+const shortestPassword = 8;
+
+/** Whether this may become somebody's password. */
+export function validPassword(password: string, least = leastPassword()) {
+  return typeof password === "string" && password.length >= least && password.length <= 256
     && password.isWellFormed();
 }
+
+/** Whether this can be a password that somebody has, whatever the setting was then. */
+export const possiblePassword = (password: string) => validPassword(password, shortestPassword);
 
 function opaque(value: string) {
   return typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
@@ -186,7 +222,7 @@ export async function passwordMatches(password: string, known: Credentials): Pro
 }
 
 function operations(clock: () => number, deliver: Inbox, contactInbox: ContactInbox | undefined,
-  store: AccountStore, stored: boolean, background: Background = () => {}) {
+  store: AccountStore, stored: boolean, background: Background = () => {}, { digits }: CodeRules = {}) {
   const hash = stored ? hashInTurn : hashNow;
   // Stands in for an unknown account. No password leads to it, so it needs no hash of its own.
   const dummy: Credentials = { salt: randomBytes(16), hash: randomBytes(hashBytes), ...scryptSettings };
@@ -263,34 +299,85 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     yield* sendThen(() => deliver(email, purpose, code), () => keep({ digest: digest(code), expiresAt }));
   }
 
-  function* register(email: string, password: string, from?: string): Step<Result> {
+  // Counts one use in every bucket, or in none when one of them is full. The wait is then the longest of the full
+  // ones, so that whoever waits that long really gets through.
+  function* spend(time: number, ...buckets: [string | false | undefined, limit: number, windowMs: number][]): Step<Failure | undefined> {
+    const counted: string[] = [];
+    let longest: number | undefined;
+    for (const [key, limit, windowMs] of buckets) {
+      if (!key) continue;
+      const retryAfterMs = yield* wait(store.throttle(key, limit, windowMs, time));
+      if (retryAfterMs === undefined) counted.push(key);
+      else longest = Math.max(longest ?? 0, retryAfterMs);
+    }
+    if (longest === undefined) return undefined;
+    if (counted.length) yield* wait(store.giveBack(counted));
+    return { ok: false, retryAfterMs: longest };
+  }
+
+  // The ticket of a registration with a short code: 64 random characters and the key of its address, which the
+  // tries are counted for. The proof is made of all of it, so a ticket with another address never fits a code.
+  const newTicket = (key: string) => randomBytes(32).toString("hex") + key;
+  const isTicket = (ticket: string) => typeof ticket === "string" && /^[a-f0-9]{128}$/.test(ticket);
+
+  // Bound to the ticket, so that a code of one registration says nothing about any other.
+  const shortProof = (ticket: string, code: string) => digest(ticket + ":" + code);
+
+  function* register(email: string, password: string, from?: string): Step<Registered> {
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
     const key = digest(recipient);
     const blocked = yield* throttle("register", seen, key, from, network(from));
     if (blocked) return blocked;
     if (!recipient || !validPassword(password)) return { ok: false };
+    // Counted and refused before the account is looked up, so the answer is the same for a taken address.
+    const caller = network(from);
+    const full = yield* spend(seen,
+      [caller && "confirmationMailsFrom:" + key + ":" + caller, limits.confirmationMailsFrom, limits.confirmationMs],
+      ["confirmationMails:" + key, limits.confirmationMails, limits.confirmationMs]);
+    if (full) return full;
     const existing = yield* wait(store.byEmail(key, seen));
     const credentials = yield* derive(hash, password);
-    if (!existing) {
-      yield* issue(recipient, "confirmation", at + limits.confirmationMs, function* (proof) {
-        yield* wait(store.claim(key, randomUUID(), credentials, proof, seen));
-      });
+    const claim = function* (proof: { digest: string; expiresAt: number }): Step<void> {
+      yield* wait(store.claim(key, randomUUID(), credentials, proof, seen));
+    };
+    const expiresAt = at + limits.confirmationMs;
+    if (digits === undefined) {
+      if (!existing) yield* issue(recipient, "confirmation", expiresAt, claim);
+      return { ok: true };
     }
-    return { ok: true };
+    // Given for a taken address too.
+    const ticket = newTicket(key);
+    if (!existing) {
+      const code = String(randomInt(10 ** digits)).padStart(digits, "0");
+      yield* sendThen(() => deliver(recipient, "confirmation", code),
+        () => claim({ digest: shortProof(ticket, code), expiresAt }));
+    }
+    return { ok: true, ticket };
   }
 
-  function* confirm(code: string, password: string, from?: string): Step<Result> {
+  function* confirm(code: string, password: string, from?: string, ticket = ""): Step<Result> {
     const { seen } = yield* now();
-    const found = opaque(code) ? yield* wait(store.unconfirmed(digest(code), seen)) : undefined;
-    const blocked = yield* throttle("confirm", seen, found?.id, from);
+    const short = digits !== undefined && isTicket(ticket) && typeof code === "string"
+      && code.length === digits && /^[0-9]+$/.test(code);
+    const proof = digits === undefined ? opaque(code) && digest(code) : short && shortProof(ticket, code);
+    const found = proof ? yield* wait(store.unconfirmed(proof, seen)) : undefined;
+    const blocked = yield* throttle("confirm", seen, short ? digest(ticket) : found?.id, from);
     if (blocked) return blocked;
-    if (!found) return { ok: false };
+    if (short) {
+      const address = ticket.slice(64), caller = network(from);
+      const spent = yield* spend(seen,
+        ["shortCode:" + digest(ticket), limits.shortCodeTries, limits.confirmationMs],
+        [caller && "shortCodeDayFrom:" + address + ":" + caller, limits.shortCodeDayTriesFrom, limits.shortCodeDayMs],
+        ["shortCodeDay:" + address, limits.shortCodeDayTries, limits.shortCodeDayMs]);
+      if (spent) return spent;
+    }
+    if (!proof || !found) return { ok: false };
     // The in-memory version has one person only, so it does not ask.
-    if (stored && !(validPassword(password) && (yield* matches(hash, password, found.credentials)))) {
+    if (stored && !(possiblePassword(password) && (yield* matches(hash, password, found.credentials)))) {
       return { ok: false };
     }
-    return { ok: yield* wait(store.confirm(digest(code), seen)) };
+    return { ok: yield* wait(store.confirm(proof, seen)) };
   }
 
   function* signIn(email: string, password: string, from?: string, device?: string): Step<Login> {
@@ -302,7 +389,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const known = shown && knownDevice(shown, account);
     const blocked = yield* throttle("signIn", seen, key, from, known ? "device-" + known : network(from), !!known);
     if (blocked) return blocked;
-    if (!validPassword(password)) return { ok: false };
+    if (!possiblePassword(password)) return { ok: false };
     // Read once in both cases, so that the number of steps tells nothing.
     if (!shown) account = yield* wait(store.byEmail(key, seen));
     // Unknown accounts do the same slow work and give the same answer.
@@ -369,7 +456,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const blocked = yield* throttle("requestContactChange", seen, account.id, from);
     if (blocked) return blocked;
     const recipient = normalizeEmail(newEmail);
-    if (!recipient || !validPassword(currentPassword)) return { ok: false };
+    if (!recipient || !possiblePassword(currentPassword)) return { ok: false };
     if (!(yield* matches(hash, currentPassword, account.credentials))) return { ok: false };
 
     // Acknowledge only acceptance. Never disclose occupancy or inbox failure.
@@ -426,7 +513,7 @@ export function createAuth(clock: () => number, deliver: Inbox, contactInbox?: C
  * Without a contact inbox the two contact change operations are absent.
  */
 export function createStoredAuth(clock: () => number, deliver: Inbox, store = createMemoryAccountStore(),
-  contactInbox?: ContactInbox, background?: Background): StoredAuth {
-  const source = operations(clock, deliver, contactInbox, store, true, background);
+  contactInbox?: ContactInbox, background?: Background, codes?: CodeRules): StoredAuth {
+  const source = operations(clock, deliver, contactInbox, store, true, background, codes);
   return bind(source, async steps => drive(steps)) as unknown as StoredAuth;
 }

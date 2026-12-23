@@ -23,6 +23,8 @@ type Value<T> = T | Promise<T>;
 export interface AccountStore {
   /** Counts one try. Returns the wait in milliseconds when the bucket is full. */
   throttle(key: string, limit: number, windowMs: number, time: number): Value<number | undefined>;
+  /** Takes back one counted try of each. */
+  giveBack(keys: string[]): Value<void>;
   prune(time: number): Value<void>;
   /** The confirmed account at this address. */
   byEmail(emailKey: string, time: number): Value<AccountRecord | undefined>;
@@ -118,6 +120,12 @@ export function createMemoryAccountStore(): AccountStore {
       if (budget.count >= limit) return budget.end - time;
       budget.count++;
       return undefined;
+    },
+    giveBack(keys) {
+      for (const key of keys) {
+        const budget = budgets.get(key);
+        if (budget && budget.count > 0) budget.count--;
+      }
     },
     prune(time) {
       for (const [key, budget] of budgets) {
@@ -243,6 +251,7 @@ export function createPostgresAccountStore(query: Query, read = query): AccountS
       const wait = await value("throttle", key, limit, windowMs, time);
       return wait === null || wait === undefined ? undefined : Number(wait);
     },
+    async giveBack(keys) { await call("give_back", keys); },
     async prune(time) { await call("prune", time); },
     async byEmail(emailKey, time) { return account((await call("by_email", emailKey, time))[0]); },
     async unconfirmed(digest, time) {

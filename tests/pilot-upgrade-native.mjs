@@ -134,6 +134,13 @@ function access(sql) {
   ) AS all_lines(line) ORDER BY line`).split("\n");
 }
 
+// 2027-01-03-owner-team-rights.sql gives the recorded owners of the two pilot stores two rights, in the membership and in
+// the team record. Nothing else of an old row may change.
+const given = {
+  "souqak.memberships": ["{vendor.catalog.read}", '"{vendor.catalog.read,vendor.team.manage,vendor.team.read}"'],
+  "team_private.state": ['[""vendor.catalog.read""]', '[""vendor.catalog.read"", ""vendor.team.manage"", ""vendor.team.read""]'],
+};
+
 test("an existing pilot database upgrades to the same access as a new one, and keeps its rows",
   { timeout: 240_000 }, async t => {
     const old = await startPilot(t);
@@ -150,10 +157,14 @@ test("an existing pilot database upgrades to the same access as a new one, and k
       if (table === "pilot_bootstrap.history") {
         assert.equal(was.length, released);
         assert.deepEqual(was.filter(row => !now.includes(row)), [], table);
+      } else if (given[table]) {
+        const [from, to] = given[table];
+        assert.ok(was.length === 2 && was.every(row => row.includes("pilot-") && row.split(from).length === 2), table);
+        assert.deepEqual(now, was.map(row => row.replace(from, to)), table);
       } else assert.deepEqual(now, was, table);
       counted += was.length;
     }
-    t.diagnostic(`${counted} old rows in ${before.tables.size} tables are unchanged`);
+    t.diagnostic(`${counted} old rows in ${before.tables.size} tables are as expected`);
 
     const fresh = await startPilot(t);
     fresh.run(runner, "--initialize");
