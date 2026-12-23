@@ -73,12 +73,17 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 - Not tested: 11 native suites that cannot run on Windows, 2 suites that need the built app, a browser, the editor, a running Next server.
 - Tools: `check.sh` for the full check, `native.sh <worktree> <new log folder>` for the native suites (it uses a PostgreSQL folder that has `psql`).
 
-**Small jobs left, reported to the Head, not started**
-1. `storeRevision: null` answers 400. Accept null, or the editor leaves the name out.
-2. Older fault: a logo or cover that was deleted after the draft of the store page was saved still goes out as a dead id (`go_live`).
-3. WhatsApp as a contact link: the store page has no field for it.
+**Small job from the Head, running:** `backend/store-contact` 23f2f4ef from 19bd908a (worktree `backend-site-pages`), on GitHub as `save/store-contact`.
+- Done: `storeRevision: null` means not given; a deleted logo or cover stops both publications and is null for shoppers; WhatsApp number in the store page and as a contact link (Head decided). Nine rules broken on purpose, all caught.
 
-**Waiting for:** the Head's next job; Frontend's answer about the shape; Saad's own yes for parts 2 to 23, which stay untouched. No own pages, collections or domains: they are planned with Saad first.
+**Left, in order**
+1. Full check in `logs-store-contact`, native suites in `logs-store-contact-native` of the tools folder. Both must be green on 23f2f4ef.
+2. Code Review was asked to read 19bd908a..23f2f4ef. Wait, no polling. ISSUES: repair, it reads only the difference.
+3. PASS: normal merge into `backend/base`, full check there with `SLOT_FIRST=0`, push.
+4. Tell the Vendor Dashboard officer that it is in `backend/base`. That officer builds the editor on `app/site-editor` and answers for the shape instead of Frontend. Send changes of the shape there directly.
+5. One report to the Head.
+
+**Closed:** parts 2 to 23 (Saad has not answered), pull requests, releases, connected database, uploads, public pages. No own pages, collections or domains: they are planned with Saad first.
 
 **Before this session, sixth session, older:**
 
