@@ -162,9 +162,9 @@ test("store applications and their review", async t => {
     assert.equal(counted.outcome, "ok");
     assert.deepEqual(good(await listProducts(owner, { stock: "in" })).items.map(p => [p.id, p.stock]), [[made.id, 7]]);
 
-    // Open: stock per size or colour asks for vendor.stock.write, which no supplier can hold (piece 10).
+    // Stock per size or colour asks for the supplier's own stock right.
     const { rows: [options] } = await owner.query("SELECT souqak.set_option_stock($1,'[]') AS answer", [made.id]);
-    assert.equal(options.answer.outcome, "denied");
+    assert.equal(options.answer.outcome, "ok");
   });
 
   await t.test("a double click does everything once", async () => {
