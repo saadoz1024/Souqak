@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS;
@@ -583,13 +583,13 @@ export default async function check({ origin, people, as }) {
     await tick.check();
     const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
     await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     const answer = await middle(yes);
     const close = async () => { if (await dialog.count()) { await page.keyboard.press("Escape"); await dialog.waitFor({ state: "hidden" }); } };
     const held = async () => { for (let n = 0; n < 12; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); };
     for (const gap of [0, 100, 300, 500]) {
       await close();
-      await ask.click({ trial: true });
+      await calm(ask);
       if (how === "Enter held") { await ask.focus(); await held(); }
       else if (how === "Enter twice") { await ask.focus(); await page.keyboard.press("Enter"); await page.waitForTimeout(gap); await page.keyboard.press("Enter"); }
       else { await press(await middle(ask)); await page.waitForTimeout(gap); await press(answer); }
@@ -598,7 +598,7 @@ export default async function check({ origin, people, as }) {
       if (!how.startsWith("Enter")) assert.equal(await dialog.count(), 1, "the question stays to be read");
     }
     if (!await dialog.count()) await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     // On purpose, so not right after the presses before.
     await page.waitForTimeout(900);
     // The answer twice: it deletes what was asked, once.
@@ -618,7 +618,7 @@ export default async function check({ origin, people, as }) {
     const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
     await page.getByRole("checkbox", { name: /early-b/ }).check();
     await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     const answer = await middle(yes);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -645,7 +645,7 @@ export default async function check({ origin, people, as }) {
     await context.close();
   });
   for (const [width, seed] of [[1440, 1], [1440, 2], [390, 3], [390, 4]]) await step(`a double and random quick presses ${width} ${seed}: nothing is deleted without an answer`, async () => {
-    const own = `quick${seed}-`, ids = [..."abcdef"].map(x => own + x), random = dice(seed), touch = width === 390, seen = [];
+    const random = dice(seed), touch = width === 390, seen = [];
     const context = await browser.newContext({ viewport: { width, height: touch ? 844 : 1024 }, reducedMotion: "reduce", ...(touch && { isMobile: true, hasTouch: true }) });
     await watch(context);
     await context.addCookies([...contexts.get("vendor").cookies, { name: "souqak-lang", value: "en", url: origin }]);
@@ -654,8 +654,10 @@ export default async function check({ origin, people, as }) {
     page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/") && request.postDataJSON().action === "delete") losses.push({ at: Date.now(), what: request.url().split("/").at(-1) }); });
     await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 50 + random() * 550)); await route.fulfill({ response }).catch(() => {}); });
     for (let round = 0; round < 3; round++) {
+      // New ones each time: the number of a deleted product is never given again.
+      const own = `quick${seed}-${round}-`, ids = [..."abcdef"].map(x => own + x);
       losses = [];
-      for (const [i, id] of ids.entries()) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج سريع',$1,'وصف','Text','home','brand',1000,1000,4,'store',1) ON CONFLICT (id) DO UPDATE SET published = $2`, [id, i > 3]);
+      for (const [i, id] of ids.entries()) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج سريع',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id, i > 3]);
       await page.goto(origin + list + (round % 2 ? "" : "&status=draft") + "&search=" + own, { waitUntil: "networkidle" });
       // Where the answer comes to lie.
       await page.getByRole("checkbox", { name: new RegExp(own) }).first().check();
@@ -731,10 +733,9 @@ export default async function check({ origin, people, as }) {
     await page.getByRole("checkbox", { name: new RegExp(id) }).check();
     return { ...opened, dialog, ask: page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes: dialog.getByRole("button", { name: "Delete", exact: true }), no: dialog.getByRole("button", { name: "No, keep this" }) };
   }
-  await step("gap keyboard: Enter twice on Delete after a notice and Back", async () => {
-    const id = "gap-back";
-    await make(id);
-    const { context, page } = await open("vendor", "en", 1440, list + "&search=" + id), dialog = page.getByRole("dialog"), who = people.vendor.accountId;
+  /** Filter, "no right" notice, right given back, Back: the browser draws the list by itself, without a full load. */
+  async function overNotice(page) {
+    const who = people.vendor.accountId;
     const [{ rights }] = await as(null, "SELECT to_jsonb(m) AS rights FROM souqak.memberships m WHERE to_jsonb(m)::text LIKE '%' || $1 || '%' AND to_jsonb(m)::text LIKE '%test-one%'", [who]);
     const column = Object.keys(rights).find(name => Array.isArray(rights[name])), person = Object.keys(rights).find(name => rights[name] === who), store = Object.keys(rights).find(name => rights[name] === "test-one");
     const give = value => as(null, `UPDATE souqak.memberships SET ${column} = $1 WHERE ${person} = $2 AND ${store} = 'test-one'`, [value, who]);
@@ -744,6 +745,12 @@ export default async function check({ origin, people, as }) {
       await page.getByText("You do not have the right to see this store's products").waitFor();
     } finally { await give(rights[column]); }
     await page.goBack();
+  }
+  await step("gap keyboard: Enter twice on Delete after a notice and Back", async () => {
+    const id = "gap-back";
+    await make(id);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=" + id), dialog = page.getByRole("dialog");
+    await overNotice(page);
     await page.getByRole("checkbox", { name: new RegExp(id) }).check();
     const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first();
     await ask.focus();
@@ -756,6 +763,40 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual([await inShop(id), place], [1, "No, keep this"], "[still there, where the keyboard is]");
     await context.close();
   });
+  // On a page that was loaded in full, and on one that the browser drew by itself.
+  for (const key of ["Enter", "Space"]) for (const held of [false, true]) await step(`gap key ${key} ${held ? "held" : "twice"}: the question opens on the safe answer and nothing is deleted`, async () => {
+    const id = `gap-key-${key.toLowerCase()}-${held}`, { context, page, dialog, ask, yes } = await ready(id);
+    for (const drawn of [false, true]) {
+      if (drawn) {
+        await overNotice(page);
+        const tick = page.getByRole("checkbox", { name: new RegExp(id) });
+        await tick.waitFor();
+        await tick.setChecked(true);
+        await page.waitForTimeout(900);
+      }
+      for (const gap of held ? [35] : [60, 300]) {
+        await ask.focus();
+        for (let n = 0; n < (held ? 25 : 2); n++) { await page.keyboard.down(key); if (!held) await page.keyboard.up(key); await page.waitForTimeout(gap); }
+        if (held) await page.keyboard.up(key);
+        await page.waitForTimeout(400);
+        assert.equal(await inShop(id), 1, `deleted, ${gap} ms`);
+        if (await dialog.count()) {
+          assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "No, keep this");
+          await page.keyboard.press("Escape");
+          await dialog.waitFor({ state: "hidden" });
+        }
+        await page.waitForTimeout(900);
+      }
+    }
+    // On purpose, the same key does delete.
+    await ask.focus();
+    await page.keyboard.press(key);
+    await yes.focus();
+    await page.waitForTimeout(900);
+    await page.keyboard.press(key);
+    await until(() => inShop(id), 0);
+    await context.close();
+  });
   await step("gap message: the second press on No does not close the message", async () => {
     await make("gap-msg-a");
     await make("gap-msg-b", true);
@@ -763,7 +804,7 @@ export default async function check({ origin, people, as }) {
     for (const box of await page.getByRole("checkbox", { name: /gap-msg-/ }).all()) await box.check();
     await page.locator("main").getByRole("button", { name: "Delete", exact: true }).first().click();
     const no = dialog.getByRole("button", { name: "No, keep this" });
-    await no.click({ trial: true });
+    await calm(no);
     const [first, second] = [await middleOf(no), await middleOf(close)];
     await page.mouse.click(...first);
     await page.waitForTimeout(90);
@@ -783,7 +824,7 @@ export default async function check({ origin, people, as }) {
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("checkbox", { name: new RegExp(id) }).check();
     await ask.click();
-    await no.click({ trial: true });
+    await calm(no);
     const [x, y] = await middleOf(no), cdp = await context.newCDPSession(page), sent = [];
     // The worst place: the switch that publishes comes to lie exactly under the finger.
     await page.addStyleTag({ content: `main input[role="switch"] { position: fixed !important; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
@@ -804,7 +845,7 @@ export default async function check({ origin, people, as }) {
   for (const how of ["mouse", "touch"]) await step(`gap hang ${how}: a press handed over late does not reach what lies below`, async () => {
     const id = "gap-hang-" + how, touch = how === "touch", { context, page, dialog, ask, no } = await ready(id, touch ? 390 : 1440);
     await ask.click();
-    await no.click({ trial: true });
+    await calm(no);
     const [x, y] = await middleOf(no), cdp = await context.newCDPSession(page), sent = [];
     await page.addStyleTag({ content: `main input[role="switch"] { position: fixed !important; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
     await page.evaluate(() => document.querySelector("dialog[open]").addEventListener("close", () => setTimeout(() => { const until = performance.now() + 1500; while (performance.now() < until); }, 30)));
@@ -823,7 +864,7 @@ export default async function check({ origin, people, as }) {
   await step("gap again: four quick presses do not outlast the pause", async () => {
     const { context, page, dialog, ask, yes } = await ready("gap-again");
     await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     const answer = await middleOf(yes);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -841,7 +882,7 @@ export default async function check({ origin, people, as }) {
   await step("gap elsewhere: the press before it counts, wherever it was", async () => {
     const { context, page, dialog, ask, yes } = await ready("gap-else");
     await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     const answer = await middleOf(yes), words = await middleOf(dialog.getByRole("heading"));
     await page.waitForTimeout(200);
     await page.mouse.click(...words);
@@ -854,7 +895,7 @@ export default async function check({ origin, people, as }) {
   await step("gap aid: a click without a press counts, also just after a key", async () => {
     const { context, page, dialog, ask, yes } = await ready("gap-aid");
     await ask.click();
-    await yes.click({ trial: true });
+    await calm(yes);
     // Enter on nothing, let go a moment before.
     await page.evaluate(() => document.activeElement.blur());
     await page.keyboard.press("Enter");
@@ -880,7 +921,7 @@ export default async function check({ origin, people, as }) {
       sent = 0;
       await page.locator("tbody").getByRole("checkbox").first().check();
       if (how === "Enter held") { await hide.focus(); for (let n = 0; n < 20; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); }
-      else { await hide.click({ trial: true }); const { x, y, width: w, height: h } = await hide.boundingBox(), at = [x + w / 2, y + h / 2], press = () => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at); await press(); await page.waitForTimeout(gap); await press(); }
+      else { await calm(hide); const { x, y, width: w, height: h } = await hide.boundingBox(), at = [x + w / 2, y + h / 2], press = () => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at); await press(); await page.waitForTimeout(gap); await press(); }
       await page.waitForTimeout(900);
       assert.deepEqual([(await shown()).length, sent], [2, 1], `${gap} ms`);
     }

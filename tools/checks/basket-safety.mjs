@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, dice, place, pressAround, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, place, pressAround, watch } from "./quick-presses.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, api = "/api/shopper/basket";
@@ -394,13 +394,13 @@ export default async function check({ origin, people, as }) {
       ]) {
         await opener.click();
         const yes = dialog.getByRole("button", { name: words, exact: true });
-        await yes.click({ trial: true });
+        await calm(yes);
         const answer = await middle(yes);
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
         for (const gap of [0, 100, 300, 500]) {
           await opener.scrollIntoViewIfNeeded();
-          await opener.click({ trial: true });
+          await calm(opener);
           await press(page, await middle(opener), touch);
           await page.waitForTimeout(gap);
           await press(page, answer, touch);
@@ -415,7 +415,7 @@ export default async function check({ origin, people, as }) {
       const first = lines(page).first(), more = first.getByRole("button", { name: "Increase quantity" });
       await last.getByRole("button", { name: "Remove from the basket" }).click();
       const yes = dialog.getByRole("button", { name: "Remove", exact: true });
-      await yes.click({ trial: true });
+      await calm(yes);
       await page.evaluate(() => scrollTo(0, 0));
       const [under, answer] = [await middle(more), await middle(yes)];
       await press(page, answer, touch);
@@ -432,7 +432,7 @@ export default async function check({ origin, people, as }) {
     const context = await device("vendor"), page = await open(context), errors = [];
     page.on("pageerror", error => errors.push(error.message));
     let real = 1;
-    for (const answer of [{ json: {} }, { json: { result: {} } }, { contentType: "text/html", body: "<html>Welcome to the hotel</html>" }]) {
+    for (const answer of [{ json: {} }, { json: { result: {} } }, { json: { result: "ok" } }, { contentType: "text/html", body: "<html>Welcome to the hotel</html>" }]) {
       await page.route("**" + api, route => route.request().method() === "POST" ? route.fulfill(answer) : route.continue());
       await plus(page).click();
       await alert(page).getByText("may have been saved").waitFor();
@@ -527,7 +527,7 @@ export default async function check({ origin, people, as }) {
     for (const gap of how === "enter" ? [0, 200, "held"] : [0, 100, 300]) {
       await join(page).waitFor();
       await join(page).scrollIntoViewIfNeeded();
-      await join(page).click({ trial: true });
+      await calm(join(page));
       const at = await middle(join(page));
       if (how === "enter") { await join(page).focus(); await page.keyboard.down("Enter"); if (gap !== "held") await page.keyboard.up("Enter"); } else await press(page, at, touch);
       await gone.waitFor();
@@ -556,7 +556,7 @@ export default async function check({ origin, people, as }) {
     const before = await state();
     for (const gap of [60, 250]) {
       await later.scrollIntoViewIfNeeded();
-      await later.click({ trial: true });
+      await calm(later);
       const at = await middle(later);
       // The worst place: a button of the basket comes to lie exactly under the finger.
       await press(page, at, width === 390);
@@ -594,6 +594,39 @@ export default async function check({ origin, people, as }) {
       await box(page).waitFor({ state: "hidden" });
       await page.reload({ waitUntil: "networkidle" });
       assert.equal(await box(page).count(), 0);
+    } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'test-one-product-2'"); }
+    await context.close();
+  });
+  for (const key of ["Enter", "Space"]) await step(`gap key ${key}: no question of the basket is answered by a second or held key`, async () => {
+    const all = { chair: 1, sweater: 1 };
+    await fill("vendor", all);
+    const context = await device(null);
+    await choose(context, other);
+    await as(null, "UPDATE souqak.products SET published = false WHERE id = 'test-one-product-2'");
+    try {
+      await swap(context, "vendor");
+      const page = await open(context, lounge), dialog = page.getByRole("dialog");
+      // Loaded in full, and drawn by the browser itself after another page.
+      for (const drawn of [false, true]) {
+        if (drawn) { await page.goto(origin + lounge, { waitUntil: "networkidle" }); await page.evaluate(() => { window.same = true; window.next.router.push("/basket"); }); }
+        else await page.goto(origin + "/basket", { waitUntil: "networkidle" });
+        await box(page).waitFor();
+        assert.equal(await page.evaluate(() => !!window.same), drawn, "the way there");
+        for (const [what, opener] of [["the last minus", lines(page).first().getByRole("button", { name: "Remove from the basket" })],
+          ["Clear all", page.locator("main").getByRole("button", { name: "Clear all", exact: true })], ["this device", box(page).getByRole("button", { name: "Remove them from this device" })]]) for (const held of [false, true]) {
+          await page.waitForTimeout(900);
+          await opener.focus();
+          for (let n = 0; n < (held ? 25 : 2); n++) { await page.keyboard.down(key); if (!held) await page.keyboard.up(key); await page.waitForTimeout(held ? 35 : 150); }
+          if (held) await page.keyboard.up(key);
+          await page.waitForTimeout(300);
+          assert.deepEqual([await stored("vendor"), await box(page).count()], [all, 1], `${what}, ${held ? "held" : "twice"}, ${drawn ? "drawn" : "loaded"}`);
+          if (await dialog.count()) {
+            assert.equal(await page.evaluate(() => document.activeElement.textContent.trim()), "No, keep it", what);
+            await page.keyboard.press("Escape");
+            await dialog.waitFor({ state: "hidden" });
+          }
+        }
+      }
     } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'test-one-product-2'"); }
     await context.close();
   });
@@ -732,6 +765,8 @@ export default async function check({ origin, people, as }) {
     await fill("vendor", { chair: 1, sweater: 1 });
     await focus(page);
     await until("two products", () => lines(page).count(), 2);
+    // A key counts once the change is on the screen.
+    await page.waitForTimeout(300);
     const title = /^Your basket/;
     await lines(page).first().getByRole("button", { name: "Remove from the basket" }).focus();
     await page.keyboard.press("Enter");
