@@ -164,6 +164,79 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT array_agg(coalesce(d.share, 0)::bigint ORDER BY l.n) FROM line l LEFT JOIN dealt d USING (n)
 $$;
 
+-- A person may try only so many unknown codes in a while. Not decided by the owner yet.
+CREATE TABLE souqak.coupon_try_settings (
+    only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    wrong_codes integer NOT NULL DEFAULT 10 CHECK (wrong_codes BETWEEN 1 AND 1000),
+    window_minutes integer NOT NULL DEFAULT 15 CHECK (window_minutes BETWEEN 1 AND 1440)
+);
+INSERT INTO souqak.coupon_try_settings DEFAULT VALUES;
+-- Each code once for each person: a page that refreshes does not count again. A code that gave a
+-- discount is remembered, so that the limit never stands between a person and an accepted code.
+CREATE TABLE souqak.coupon_tries (
+    person_id text NOT NULL REFERENCES souqak.identities,
+    code text NOT NULL,
+    accepted boolean NOT NULL,
+    at timestamptz NOT NULL,
+    PRIMARY KEY (person_id, code)
+);
+ALTER TABLE souqak.coupon_try_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.coupon_tries ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.coupon_try_settings, souqak.coupon_tries
+    FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- Held until the transaction ends, so that two requests of one person count one after the other.
+-- Take it before a block that is rolled back: a lock taken inside goes with it.
+CREATE FUNCTION souqak.lock_coupon_tries() RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended('souqak.coupon_tries:' || souqak.request_user(), 0));
+END
+$$;
+
+-- Milliseconds this person must wait before this code is looked up, or null: it may be now.
+CREATE FUNCTION souqak.coupon_wait(typed text) RETURNS bigint
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    setting souqak.coupon_try_settings%ROWTYPE;
+    moment timestamptz := clock_timestamp();
+    oldest timestamptz;
+BEGIN
+    SELECT * INTO setting FROM souqak.coupon_try_settings;
+    IF EXISTS (SELECT FROM souqak.coupon_tries t WHERE t.person_id = person AND t.accepted
+        AND t.code = souqak.coupon_code(typed) AND t.at > moment - interval '1 day') THEN
+        RETURN NULL;
+    END IF;
+    -- The wrong code that has to drop out of the window before there is room for another.
+    SELECT t.at INTO oldest FROM souqak.coupon_tries t
+    WHERE t.person_id = person AND NOT t.accepted AND t.at > moment - make_interval(mins => setting.window_minutes)
+    ORDER BY t.at DESC OFFSET setting.wrong_codes - 1 LIMIT 1;
+    RETURN ceil(extract(epoch FROM oldest + make_interval(mins => setting.window_minutes) - moment) * 1000);
+END
+$$;
+
+-- After a code was looked up. Only 'unknown' counts, and only 'ok' is remembered as accepted.
+-- Call it outside a block that is rolled back, or nothing is counted.
+CREATE FUNCTION souqak.note_coupon_try(typed text, outcome text) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    wanted text := souqak.coupon_code(typed);
+    moment timestamptz := clock_timestamp();
+BEGIN
+    -- What is not the shape of a code can never be one, so typing it tells nothing.
+    IF wanted IS NULL OR outcome IS NULL OR outcome NOT IN ('ok', 'unknown') THEN
+        RETURN;
+    END IF;
+    DELETE FROM souqak.coupon_tries t USING souqak.coupon_try_settings s
+    WHERE t.person_id = person
+      AND t.at <= moment - CASE WHEN t.accepted THEN interval '1 day' ELSE make_interval(mins => s.window_minutes) END;
+    INSERT INTO souqak.coupon_tries AS t VALUES (person, wanted, outcome = 'ok', moment)
+    ON CONFLICT (person_id, code) DO UPDATE SET accepted = true, at = EXCLUDED.at WHERE EXCLUDED.accepted;
+END
+$$;
+
 -- What each of these coupons gives for the basket at this moment, or the reason why not.
 -- The basket is [{"line","productId","amountMinor"}], and amountMinor is price times quantity.
 -- It only reads. To save the result, lock the coupons first and call this in a LATER statement:
@@ -244,9 +317,16 @@ DECLARE
     valid boolean;
     ids text[];
     taken jsonb;
+    wait bigint;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.coupon.use') THEN
         RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    -- After too many unknown codes, the same answer for every code, whether it exists or not.
+    PERFORM souqak.lock_coupon_tries();
+    wait := souqak.coupon_wait(typed);
+    IF wait IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'too_many', 'retryAfterMs', wait);
     END IF;
     -- Every line has its own name and a known product, and the sum stays exact in JavaScript.
     SELECT count(*) = jsonb_array_length(basket) AND count(DISTINCT l.line) = count(*)
@@ -573,27 +653,42 @@ END
 $$;
 
 CREATE FUNCTION souqak.check_coupon(typed text, choice jsonb) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
-    basket jsonb := souqak.coupon_basket(choice);
-    ids text[] := ARRAY(
-        SELECT c.id FROM souqak.coupons c WHERE c.code = souqak.coupon_code(typed) AND c.state <> 'draft'
-          AND c.merchant_id IN (SELECT p.merchant_id FROM jsonb_to_recordset(basket) AS l("productId" text)
-              JOIN souqak.basket_product_identities p ON p.product_id = l."productId"));
+    basket jsonb;
+    ids text[];
     taken jsonb;
+    answer jsonb;
+    wait bigint;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.coupon.use') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
+    PERFORM souqak.lock_coupon_tries();
+    wait := souqak.coupon_wait(typed);
+    IF wait IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'too_many', 'retryAfterMs', wait);
+    END IF;
+    basket := souqak.coupon_basket(choice);
+    ids := ARRAY(
+        SELECT c.id FROM souqak.coupons c WHERE c.code = souqak.coupon_code(typed) AND c.state <> 'draft'
+          AND c.merchant_id IN (SELECT p.merchant_id FROM jsonb_to_recordset(basket) AS l("productId" text)
+              JOIN souqak.basket_product_identities p ON p.product_id = l."productId"));
     SELECT jsonb_agg(jsonb_build_object('code', c.code, 'kind', c.kind, 'value', c.value, 'currency', c.currency,
         'discountMinor', w.discount_minor, 'lines', w.lines) ORDER BY c.id)
     INTO taken
     FROM souqak.weigh_coupons(ids, person, basket, clock_timestamp()) w JOIN souqak.coupons c USING (id)
     WHERE w.refusal IS NULL;
     IF taken IS NULL THEN
-        RETURN souqak.coupon_refusal(ids, person, basket, clock_timestamp());
+        answer := souqak.coupon_refusal(ids, person, basket, clock_timestamp());
+        -- With nothing in the basket every code is unknown, so there is nothing to guess.
+        IF basket <> '[]' THEN
+            PERFORM souqak.note_coupon_try(typed, answer->>'outcome');
+        END IF;
+        RETURN answer;
     END IF;
+    PERFORM souqak.note_coupon_try(typed, 'ok');
     taken := souqak.coupon_answer(basket, taken);
     -- The names of the lines go back as the two fields they came from.
     RETURN jsonb_set(taken, '{lines}', (SELECT jsonb_agg(jsonb_build_object('slug', split_part(l->>'line', ':', 1),
@@ -610,7 +705,8 @@ REVOKE ALL ON FUNCTION souqak.may_act_for_store(text), souqak.riyadh_day(timesta
     souqak.coupon_errors(text,jsonb), souqak.create_coupon(uuid,jsonb),
     souqak.change_coupon(text,bigint,text,jsonb), souqak.list_coupons(text,text,integer,integer),
     souqak.read_coupon(text), souqak.list_coupon_uses(text,text,integer,integer),
-    souqak.coupon_basket(jsonb), souqak.check_coupon(text,jsonb) FROM PUBLIC;
+    souqak.coupon_basket(jsonb), souqak.check_coupon(text,jsonb), souqak.lock_coupon_tries(),
+    souqak.coupon_wait(text), souqak.note_coupon_try(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.create_coupon(uuid,jsonb), souqak.change_coupon(text,bigint,text,jsonb),
     souqak.list_coupons(text,text,integer,integer), souqak.read_coupon(text),
     souqak.list_coupon_uses(text,text,integer,integer) TO sq_member;
@@ -694,6 +790,24 @@ BEGIN
 END
 $$;
 
+-- Whether this person works at the store that sells, now: as its member, or as a member of another
+-- store of the same owner. Who owns a store is written in its team record. A store without that record
+-- counts by its own members only. Somebody who left no longer counts.
+CREATE FUNCTION souqak.own_store(person text, store text) RETURNS boolean
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT FROM souqak.memberships m
+        WHERE m.user_id = person AND m.active AND (m.merchant_id = store OR EXISTS (
+            SELECT FROM team_private.state here
+            CROSS JOIN LATERAL jsonb_array_elements(here.payload->'members') AS owner(member)
+            JOIN team_private.state there ON there.merchant_id = m.merchant_id
+                AND there.payload->'members' @> jsonb_build_array(
+                    jsonb_build_array(owner.member->0, '{"owner":true}'::jsonb))
+            WHERE here.merchant_id = store AND owner.member->1->'owner' = 'true')));
+END
+$$;
+
 -- The language of the first letter, as dir="auto" decides it in a browser.
 CREATE FUNCTION souqak.text_language(words text) RETURNS text
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -772,6 +886,8 @@ BEGIN
             'mine', CASE WHEN person IS NOT NULL THEN jsonb_build_object(
                 'review', CASE WHEN mine.id IS NOT NULL THEN souqak.own_review(mine) END,
                 'mayWrite', mine.id IS NULL
+                    AND NOT souqak.own_store(person,
+                        (SELECT c.merchant_id FROM souqak.shopper_catalog c WHERE c.product_id = product LIMIT 1))
                     AND EXISTS (SELECT FROM souqak.received_purchase(person, product))) END)
         FROM souqak.reviews r WHERE r.product_id = product AND r.hidden_reason IS NULL);
 END
@@ -794,6 +910,8 @@ BEGIN
     SELECT c.product_id, c.merchant_id INTO product FROM souqak.shopper_catalog c WHERE c.slug = product_slug;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
+    ELSIF souqak.own_store(person, product.merchant_id) THEN
+        RETURN jsonb_build_object('outcome', 'own');
     END IF;
     SELECT * INTO bought FROM souqak.received_purchase(person, product.product_id);
     IF NOT FOUND THEN
@@ -843,6 +961,8 @@ BEGIN
     SELECT * INTO before FROM souqak.reviews r WHERE r.id = target_id AND r.person_id = person FOR UPDATE;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
+    ELSIF souqak.own_store(person, before.merchant_id) THEN
+        RETURN jsonb_build_object('outcome', 'own');
     ELSIF before.revision IS DISTINCT FROM expected THEN
         RETURN jsonb_build_object('outcome', 'stale', 'revision', before.revision::text);
     ELSIF before.hidden_reason IS NOT NULL THEN
@@ -878,7 +998,7 @@ BEGIN
     SELECT * INTO target FROM souqak.reviews r WHERE r.id = target_id AND r.hidden_reason IS NULL;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'missing');
-    ELSIF target.person_id = person THEN
+    ELSIF target.person_id = person OR souqak.own_store(person, target.merchant_id) THEN
         RETURN jsonb_build_object('outcome', 'own');
     ELSIF choice IS NULL THEN
         DELETE FROM souqak.review_votes v WHERE v.review_id = target_id AND v.person_id = person;
@@ -1066,6 +1186,7 @@ BEGIN
     SELECT * INTO saved FROM souqak.reviews r
     WHERE r.id = parent AND r.person_id = souqak.request_user() FOR SHARE;
     RETURN FOUND AND saved.hidden_reason IS NULL
+        AND NOT souqak.own_store(saved.person_id, saved.merchant_id)
         AND clock_timestamp() < saved.written_at + souqak.review_edit_period();
 END
 $$;
@@ -1091,7 +1212,7 @@ END
 $$;
 
 REVOKE ALL ON FUNCTION souqak.review_edit_period(), souqak.received_purchase(text,text), souqak.text_language(text),
-    souqak.review_view(souqak.reviews,text), souqak.own_review(souqak.reviews),
+    souqak.own_store(text,text), souqak.review_view(souqak.reviews,text), souqak.own_review(souqak.reviews),
     souqak.list_reviews(text,integer,text,integer,integer), souqak.write_review(text,integer,text,text[]),
     souqak.edit_review(text,bigint,integer,text), souqak.vote_on_review(text,boolean),
     souqak.answer_review(text,bigint,text), souqak.hide_review(text,bigint,text),

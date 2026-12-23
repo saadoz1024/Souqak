@@ -161,7 +161,8 @@ export async function listCouponUses(member: Member, input: unknown):
     [coupon ?? null, search ?? null, page, size]);
 }
 
-/** What the code takes off this person's own basket right now. It saves and holds nothing. `lines` are the
+/** What the code takes off this person's own basket right now. It holds nothing, and counts unknown codes:
+ * after too many the answer is `too_many` with `retryAfterMs`. `lines` are the
  * ticked lines of the basket, or nothing for the whole basket. Prices never come from the browser. */
 export async function checkCoupon(person: Person, input: unknown): Promise<Result<{
   discountMinor: number;
@@ -193,6 +194,11 @@ export function createVendorCouponUses(resolve: Who["member"], origin: string) {
 export function createShopperCoupon(resolve: Who["person"], origin: string) {
   return (request: Request) => serve(request, origin, ["POST"], resolve, async (person, input) => {
     const result = await checkCoupon(person, input);
+    if (!result.ok && result.code === "too_many") {
+      const { retryAfterMs } = result as { retryAfterMs?: number };
+      return refuse(429, result.code, { retryAfterMs },
+        { "Retry-After": String(Math.ceil((retryAfterMs ?? 0) / 1000)) });
+    }
     if (result.ok || result.code !== "below_minimum") return result;
     // The screen says how much is missing.
     const { minimumMinor, basketMinor } = result as { minimumMinor?: number; basketMinor?: number };
