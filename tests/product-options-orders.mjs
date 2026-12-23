@@ -41,11 +41,11 @@ test("a product with options is bought one combination at a time", async t => {
   assert.equal((await ask("SELECT souqak.add_address($1,$2::jsonb,false,20) AS answer",
     [address.id, JSON.stringify(home)])).outcome, "ok");
   const choice = JSON.stringify({ delivery: "express", method: "card", address });
-  const review = () => ask("SELECT souqak.review_checkout($1::jsonb) AS answer", [choice]);
-  const place = async () => {
-    const seen = await review();
+  const review = (wanted = choice) => ask("SELECT souqak.review_checkout($1::jsonb) AS answer", [wanted]);
+  const place = async (choice_ = choice) => {
+    const seen = await review(choice_);
     const placed = await ask("SELECT souqak.place_order($1,$2,$3::jsonb) AS answer",
-      [randomUUID(), seen.review.review, choice]);
+      [randomUUID(), seen.review.review, choice_]);
     assert.equal(placed.outcome, "ok", JSON.stringify(placed));
     return placed.order;
   };
@@ -87,6 +87,25 @@ test("a product with options is bought one combination at a time", async t => {
     assert.deepEqual(lines, [["S", "صغير", 2, 300], ["M", "وسط", 1, 500]]);
     assert.equal((await pay(order.id, "abandoned")).outcome, "ok");
     assert.deepEqual(await goods(), before);
+  });
+
+  await t.test("only the ticked size is reviewed, held and paid, the other stays in the basket", async () => {
+    const ticked = (...lines) => JSON.stringify({ ...JSON.parse(choice), lines });
+    const one = { slug: "shop-a-cup", optionId: medium };
+    const seen = (await review(ticked(one))).review;
+    assert.deepEqual(seen.lines.map(l => [l.optionId, l.optionAr, l.optionEn]), [[medium, "وسط", "M"]]);
+    assert.equal((await review(ticked({ slug: "shop-a-cup", optionId: null }))).outcome, "empty", "the product alone chooses no size");
+    assert.equal((await review(ticked({ slug: "shop-b-cup", optionId: null }))).review.lines.length, 1);
+    const order = await place(ticked(one));
+    assert.deepEqual(await goods(), [[5, 0], [2, 1]]);
+    assert.deepEqual(order.stores.flatMap(s => s.lines.map(l => [l.optionId, l.optionAr, l.optionEn])), [[medium, "وسط", "M"]]);
+    const other = await ask("SELECT souqak.place_order($1,$2,$3::jsonb) AS answer", [randomUUID(), seen.review, ticked({ ...one, optionId: small })]);
+    assert.equal(other.outcome, "open");
+    assert.equal((await pay(order.id, "abandoned")).outcome, "ok");
+    assert.deepEqual(await goods(), before);
+    const swapped = await ask("SELECT souqak.place_order($1,$2,$3::jsonb) AS answer", [randomUUID(), seen.review, ticked({ ...one, optionId: small })]);
+    assert.equal(swapped.outcome, "changed", "a size that was not reviewed is not ordered");
+    assert.deepEqual((await read()).items.length, 3);
   });
 
   await t.test("a paid order sells each combination, and cancelling a part returns it", async () => {

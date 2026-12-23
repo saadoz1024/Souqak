@@ -54,7 +54,7 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 | `read_store_order(id)` | `ok` with `order`, `missing`. Needs `vendor.order.read` |
 | `expire_unpaid_orders(batch)` | the number of orders that ended |
 
-`choice`: `slugs`, `delivery` (`standard`, `express`, `same-day`), `coupon`, `address` and `billing` (each `{id, revision}` from the address book), `method`.
+`choice`: `lines` (the ticked lines, each `{slug, optionId}`, `optionId` null without options; left out: the whole basket), `delivery` (`standard`, `express`, `same-day`), `coupon`, `address` and `billing` (each `{id, revision}` from the address book), `method`.
 
 ## Checked on 23 December, embedded PostgreSQL
 | Check | Result |
@@ -68,11 +68,13 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 
 ## The routes, for Frontend
 Under `app/api/shopper`, in the shared form of `lib/server/route.ts`: `{ result }`, or `{ error }` with `fields`, `field`, `revision`, `order` or `review` beside it.
+**Payment is closed unless `SOUQAK_SIMULATED_PAYMENT=1`, and closed whatever is set when `SOUQAK_ORIGIN` is not plain http on this computer or `SOUQAK_PREVIEW_MODE` is set.** Then placing and paying answer 503 `payment_closed` and hold no stock, and the review says `payment: null` (open: `"simulated"`).
+Each line of a review and of an order has `optionId`, `optionAr`, `optionEn`, null without options.
 404 `missing` without a database. A signed-out person gets 401 `signed_out`.
 
 | Route | Sends | Answers |
 |---|---|---|
-| POST `checkout` | `slugs`, `delivery`, `coupon`, `address`, `billing`, `method`, all optional | The review: lines, prices, deliveries, `review` (null: cannot be bought now). 409 `open` with `order`, 409 `empty`, 404 `missing` or 409 `stale` with `field` |
+| POST `checkout` | `lines`, `delivery`, `coupon`, `address`, `billing`, `method`, all optional | The review: lines, prices, deliveries, `review` (null: cannot be bought now). 409 `open` with `order`, 409 `empty`, 404 `missing` or 409 `stale` with `field` |
 | POST `orders` | The same, with `delivery`, `address` and `method` required, plus `key` (a new UUID for each attempt) and `review` | The order. 409 `changed` with the new `review`; `open`, `empty`, `conflict`, `stale` |
 | GET `checkout/[key]` | | The order of that attempt. 404: nothing was saved, so the same key may be sent again |
 | POST `orders/[id]/payment` | SIMULATED: `result` is `succeeded`, `failed` or `abandoned` | The order. 409 `conflict` with `order`: it had ended otherwise |
@@ -186,7 +188,7 @@ The id is the order number: `ord-261223-7k3m9qxt`, the Riyadh date and 8 random 
 6. Check price and availability again. The page sends back a `review` token (SHA-256 of lines, prices and charges). A difference answers `changed` with the fresh review.
 7. Use the coupon, write the rows, hold every line, start the payment, write the history.
 
-Any failure leaves nothing behind and names the lines with availability words only. An optional list of slugs selects the ticked lines and also serves "Buy now".
+Any failure leaves nothing behind and names the lines with availability words only. An optional list `lines` selects the ticked lines and also serves "Buy now".
 
 ### Settle the payment
 - Separate transaction. Lock basket, order, then stock in product order.

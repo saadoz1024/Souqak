@@ -105,7 +105,7 @@ outcome := souqak.move_option_stock(option_id text, units integer, step text);
 - Replaced: `inventory.hold_stock` (new last argument, default NULL), `release_stock`, `spend_stock`, `restock_cancelled_part`, `checkout_quote`, `finish_order`, `expire_unpaid_orders`, `place_order` (piece 5), `set_saved` (piece 9), `shopper_basket_availability`. When piece 5 or 9 changes one of these, the copy here must follow.
 - New: `shopper_basket_option_lines()` (app: shopper) and the guard `require_option_in_basket`.
 - Edited piece 1's file `lib/server/shopper-basket.ts`: `optionId` in every change and merge item; a line with a combination answers with `optionId`, `optionAr`, `optionEn` and its own price; new error `choose_option` with `field`. A line without a combination answers as before. **Frontend and the Vice Head must be told.**
-- Choosing slugs at checkout buys every line of that slug.
+- At checkout `lines` names each ticked line by `slug` and `optionId`. `souqak.is_ticked(choice, slug, option_id)` decides it in `checkout_quote` and `place_order`: whoever replaces these keeps the call.
 - Not changed: `basket-price-check.ts` and the older `submit_basket_checkout`. Nothing in the app calls them; with a line that has a combination they fail, they do not sell.
 
 ## Public search (built, contract agreed with Frontend on 23 December)
