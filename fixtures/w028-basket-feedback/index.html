@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'sha256-VO2rhirB1PfH6oCkaVtGF0LpZlCAv6qsCs8frXE3IJ4='; script-src 'sha256-NaX357ge+72MAOmcfz1JAgrJL1SN3M+V7xcbTEEoRyQ='; form-action 'none'; base-uri 'none'"
+    />
+    <title>معاينة تأكيد الإضافة إلى السلة</title>
+    <style>
+      :root {
+        color: #0c0a20;
+        background: #fff;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        --purple: #7444a4;
+        --line: #e4e7ec;
+        --soft: #f1f3f7;
+        --edge: #7c8494;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body,
+      p,
+      h1 {
+        margin: 0;
+      }
+      html:has(dialog[open]) {
+        overflow: hidden;
+      }
+      button {
+        min-block-size: 44px;
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        color: inherit;
+        font: inherit;
+      }
+      button:disabled {
+        opacity: 1;
+        cursor: default;
+      }
+      button:focus-visible {
+        outline: 3px solid var(--purple);
+        outline-offset: 3px;
+      }
+      .utility,
+      .storefront {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-inline: clamp(16px, 2.78vw, 40px);
+        border-block-end: 1px solid var(--line);
+      }
+      .utility {
+        min-block-size: 60px;
+        color: #475467;
+        font-size: 0.875rem;
+      }
+      .utility .language {
+        border-color: var(--edge);
+      }
+      .storefront {
+        min-block-size: 100px;
+      }
+      .wordmark {
+        color: #392265;
+        font-size: 1.6rem;
+        font-weight: 800;
+      }
+      .search {
+        flex: 1;
+        max-inline-size: 840px;
+        background: var(--soft);
+        text-align: start;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 17fr) minmax(0, 10fr);
+        grid-template-areas: "gallery details";
+        gap: clamp(16px, 3.34vw, 48px);
+        max-inline-size: 1440px;
+        margin-inline: auto;
+        padding: clamp(16px, 3.34vw, 48px);
+      }
+      body:has(dialog[open]) main {
+        grid-template-columns: minmax(0, 10fr) minmax(0, 17fr);
+        grid-template-areas: "details gallery";
+      }
+      .gallery {
+        grid-area: gallery;
+      }
+      .details {
+        grid-area: details;
+      }
+      .hero {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 816 / 624;
+        background: #f9fafc;
+        border-radius: 16px;
+      }
+      .laptop {
+        display: grid;
+        justify-items: center;
+        inline-size: 68%;
+      }
+      .screen {
+        inline-size: 85%;
+        aspect-ratio: 16 / 10;
+        border: 6px solid #242832;
+        border-radius: 9px 9px 3px 3px;
+        background:
+          radial-gradient(ellipse at 22% 90%, #cff4ee, transparent 60%),
+          linear-gradient(140deg, #254b68, #849dd3);
+      }
+      .base {
+        inline-size: 100%;
+        block-size: 9px;
+        border-radius: 0 0 45% 45%;
+        background: linear-gradient(#c8d0d9, #6c7584);
+      }
+      .details h1 {
+        font-size: clamp(1.25rem, 2.2vw, 2rem);
+        line-height: 1.3;
+      }
+      .details {
+        display: grid;
+        align-content: start;
+        gap: 16px;
+      }
+      .details .price {
+        color: var(--purple);
+        font-size: 1.5rem;
+        font-weight: 750;
+      }
+      .detail-line {
+        padding-block: 14px;
+        border-block: 1px solid var(--line);
+      }
+      .actions {
+        display: grid;
+        gap: 16px;
+      }
+      .actions button {
+        min-block-size: 48px;
+        font-weight: 650;
+      }
+      .muted {
+        background: var(--soft);
+        color: #475467;
+      }
+      .primary {
+        background: var(--purple);
+        border-color: var(--purple);
+        color: #fff;
+      }
+      dialog {
+        inline-size: min(400px, calc(100% - 32px));
+        max-inline-size: none;
+        max-block-size: calc(100% - 32px);
+        padding: 24px;
+        border: 0;
+        border-radius: 16px;
+        color: inherit;
+        background: #fff;
+      }
+      dialog::backdrop {
+        background: rgb(12 10 32 / 20%);
+      }
+      .dialog-tools {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-block-end: 12px;
+        gap: 8px;
+      }
+      .dismiss {
+        font-size: 1.5rem;
+        line-height: 1;
+        inline-size: 44px;
+        padding: 0;
+        border: 1px solid var(--edge);
+        border-radius: 50%;
+        background: var(--soft);
+      }
+      .dialog-tools .language {
+        border-color: transparent;
+        font-size: 0.875rem;
+      }
+      .confirmation {
+        display: grid;
+        justify-items: center;
+        gap: 12px;
+        text-align: center;
+      }
+      .confirmation h1 {
+        font-size: 1.75rem;
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+      }
+      .confirmation p {
+        color: #475467;
+      }
+      .illustration {
+        display: grid;
+        place-items: center;
+        inline-size: 180px;
+        block-size: 180px;
+        margin-block-end: 12px;
+        border-radius: 50%;
+        background: radial-gradient(circle, #f3ebfa 0 61%, transparent 62%);
+      }
+      .bag {
+        position: relative;
+        display: grid;
+        place-items: center;
+        inline-size: 86px;
+        block-size: 79px;
+        margin-block-start: 18px;
+        border-radius: 10px 10px 16px 16px;
+        background: var(--purple);
+        color: #fff;
+        font-size: 2rem;
+      }
+      .bag::before {
+        content: "";
+        position: absolute;
+        inset-block-start: -23px;
+        inline-size: 34px;
+        block-size: 26px;
+        border: 4px solid var(--purple);
+        border-block-end: 0;
+        border-radius: 20px 20px 0 0;
+      }
+      .summary {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px;
+        min-block-size: 96px;
+        margin-block: 32px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .summary .hero {
+        flex: 0 0 72px;
+        aspect-ratio: 1;
+      }
+      .summary .screen {
+        border-width: 2px;
+        border-radius: 3px;
+      }
+      .summary .base {
+        block-size: 3px;
+      }
+      .summary div:last-child {
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
+      }
+      .summary .price {
+        font-size: 0.875rem;
+        color: #475467;
+      }
+      @media (min-width: 721px) {
+        .confirmation {
+          min-block-size: 296px;
+          align-content: start;
+        }
+      }
+      @media (max-width: 720px) {
+        .storefront {
+          min-block-size: 72px;
+        }
+        .search {
+          display: none;
+        }
+        main,
+        body:has(dialog[open]) main {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas: "gallery" "details";
+        }
+        dialog {
+          padding: 16px;
+        }
+        .dialog-tools {
+          margin-block-end: 12px;
+        }
+        .illustration {
+          inline-size: 132px;
+          block-size: 132px;
+          margin-block-end: 4px;
+        }
+        .confirmation h1 {
+          font-size: 1.5rem;
+        }
+        .summary {
+          margin-block: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="utility">
+        <span data-en="Product preview">معاينة المنتج</span>
+        <button type="button" class="language" lang="en" data-en="العربية">
+          English
+        </button>
+      </div>
+      <div class="storefront">
+        <span class="wordmark" data-en="Souqak">سوقك</span>
+        <button type="button" class="search" disabled data-en="Search products">
+          ابحث عن المنتجات
+        </button>
+        <button type="button" disabled data-en="Cart">السلة</button>
+      </div>
+    </header>
+    <main>
+      <div class="gallery hero" aria-hidden="true">
+        <div class="laptop">
+          <span class="screen"></span><span class="base"></span>
+        </div>
+      </div>
+      <section class="details" aria-labelledby="product">
+        <h1 id="product" data-en="Nada Air 14-inch laptop, mist blue">
+          حاسوب ندى إير المحمول، ١٤ بوصة، أزرق ضبابي
+        </h1>
+        <p class="price"><bdi data-en="SAR 1,899.00">١٬٨٩٩٫٠٠ ر.س.</bdi></p>
+        <p class="detail-line" data-en="256 GB · In stock">
+          ٢٥٦ جيجابايت · متوفر
+        </p>
+        <div class="actions">
+          <button
+            type="button"
+            id="preview"
+            class="primary"
+            data-en="Preview basket confirmation"
+          >
+            معاينة تأكيد الإضافة إلى السلة
+          </button>
+          <button type="button" class="muted" disabled data-en="Add to Cart">
+            أضف إلى السلة
+          </button>
+          <button type="button" class="muted" disabled data-en="Buy now">
+            اشتر الآن
+          </button>
+        </div>
+        <p data-en="Shopping actions are unavailable in this preview.">
+          إجراءات الشراء غير متاحة في هذه المعاينة.
+        </p>
+      </section>
+    </main>
+
+    <dialog aria-labelledby="confirmation" aria-describedby="preview-note">
+      <div class="dialog-tools">
+        <button
+          type="button"
+          class="dismiss"
+          autofocus
+          aria-label="إغلاق المعاينة"
+          data-en-label="Close preview"
+        >
+          ×
+        </button>
+        <button type="button" class="language" lang="en" data-en="العربية">
+          English
+        </button>
+      </div>
+      <div class="confirmation">
+        <div class="illustration" aria-hidden="true">
+          <span class="bag">✓</span>
+        </div>
+        <h1 id="confirmation" data-en="Added to your cart">
+          تمت الإضافة إلى السلة بنجاح
+        </h1>
+        <p
+          id="preview-note"
+          data-en="Preview only. Shopping actions are unavailable."
+        >
+          هذه معاينة فقط. إجراءات الشراء غير متاحة.
+        </p>
+      </div>
+      <div class="summary" role="group" aria-labelledby="summary-product">
+        <div class="hero" aria-hidden="true">
+          <div class="laptop">
+            <span class="screen"></span><span class="base"></span>
+          </div>
+        </div>
+        <div>
+          <p id="summary-product" data-en="Nada Air 14-inch laptop, mist blue">
+            حاسوب ندى إير المحمول، ١٤ بوصة، أزرق ضبابي
+          </p>
+          <p class="price">
+            <bdi data-en="SAR 1,899.00">١٬٨٩٩٫٠٠ ر.س.</bdi>
+            <span data-en="· Quantity 1">· الكمية ١</span>
+          </p>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" disabled data-en="Go to Cart">
+          اذهب إلى السلة
+        </button>
+        <button
+          type="button"
+          class="muted"
+          disabled
+          data-en="Continue exploring"
+        >
+          تابع الاستكشاف
+        </button>
+      </div>
+    </dialog>
+
+    <script>
+      const dialog = document.querySelector("dialog");
+      const openPreview = document.querySelector("#preview");
+      const languageButtons = document.querySelectorAll(".language");
+      const translations = [
+        ...document.querySelectorAll("[data-en], [data-en-label]"),
+      ].map((element) => {
+        const isLabel = element.hasAttribute("data-en-label");
+        return {
+          element,
+          isLabel,
+          arabic: isLabel
+            ? element.getAttribute("aria-label")
+            : element.textContent,
+          english: isLabel ? element.dataset.enLabel : element.dataset.en,
+        };
+      });
+
+      function showLanguage(language) {
+        const isEnglish = language === "en";
+        document.documentElement.lang = language;
+        document.documentElement.dir = isEnglish ? "ltr" : "rtl";
+        document.title = isEnglish
+          ? "Basket confirmation preview"
+          : "معاينة تأكيد الإضافة إلى السلة";
+        for (const button of languageButtons)
+          button.lang = isEnglish ? "ar" : "en";
+        for (const { element, isLabel, arabic, english } of translations) {
+          const text = isEnglish ? english : arabic;
+          if (isLabel) element.setAttribute("aria-label", text);
+          else element.textContent = text;
+        }
+      }
+
+      for (const button of languageButtons) {
+        button.addEventListener("click", () =>
+          showLanguage(document.documentElement.lang === "ar" ? "en" : "ar"),
+        );
+      }
+      openPreview.addEventListener("click", () => dialog.showModal());
+      dialog
+        .querySelector(".dismiss")
+        .addEventListener("click", () => dialog.close());
+      dialog.addEventListener("close", () => {
+        if (!dialog.open) openPreview.focus();
+      });
+      showLanguage(
+        new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar",
+      );
+      dialog.showModal();
+    </script>
+  </body>
+</html>
