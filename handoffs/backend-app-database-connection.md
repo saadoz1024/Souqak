@@ -30,7 +30,7 @@ catch (error) { if (isCommitUnknown(error)) return "check before you try again";
 Everything before COMMIT has 15 seconds. PostgreSQL stops its own 5-second clock before it commits (`finish_xact_command` in its source), so for COMMIT our limit is the only one.
 
 ## Files
-`lib/server/db.ts`, `lib/server/shopper-basket-reader.ts` (the moved reader is `createDatabaseShopperBasketReader`; the old one stays), `db/migrations/2026-12-22-app-connection.sql`, `tests/db.test.ts`, `tests/app-database.mjs`, `tests/app-database-native.mjs`, `tests/fixtures/app-database.mjs`. `pg` came from piece 3 by merging `d5b6565b`.
+`lib/server/db.ts`, `lib/server/shopper-basket-reader.ts` (the moved reader is `createDatabaseShopperBasketReader`; the old one stays), `db/migrations/2026-12-24-01-app-connection.sql`, `tests/db.test.ts`, `tests/app-database.mjs`, `tests/app-database-native.mjs`, `tests/fixtures/app-database.mjs`. `pg` came from piece 3 by merging `d5b6565b`.
 
 Line for `db/pilot/migrations.json`, added by the Vice Head, not here. SHA-256 with LF line ends:
 `f220eb04eed49582fa3ee1000c5940b01f606354a0b31c984384ec78847811e3`
@@ -80,7 +80,7 @@ All versions give the same answer in nine cases: the app login with two people, 
 In the words of the Backend Vice Head, 23 December 2026:
 
 > New branch backend/shared-connection from the newest backend/base: move the server files in your list "still expect one login per person" to the one connection, so that appDatabase() serves dashboards, directories, stock, documents, baskets, selections, price check and order reading. Without this, piece 21 cannot connect a single dashboard.
-> - Missing grants for the app login (dashboard, directory, documents) come in ONE migration, 2026-12-24-shared-connection.sql. Do not grant aftercare_private.cancel_order or request_return: they trust the store and buyer they are given.
+> - Missing grants for the app login (dashboard, directory, documents) come in ONE migration, 2026-12-24-03-shared-connection.sql. Do not grant aftercare_private.cancel_order or request_return: they trust the store and buyer they are given.
 > - Start with a short plan in your handoff: file, today's way, new way. Then the smallest group first, and push after each group. The old tests keep every assertion.
 > - Leave lib/dashboard-server.ts, pages and routes as they are.
 > - The old instruction to use a dedicated session_user is still in lib/server/basket-price-check.ts line 133 and lib/server/stock-reservation.ts line 59.

@@ -197,8 +197,19 @@ test("orders", async t => {
     await admin("UPDATE souqak.products SET price_halalas=101 WHERE id='shop-b-cup'");
   });
 
+  await t.test("a store that does not take this person's orders stops the order and leaves nothing behind", async () => {
+    const { review: { review: seen } } = await review(a);
+    const before = [await stock(), await counts()];
+    const { was } = await one("SELECT pg_get_functiondef('souqak.may_order_from(text,text)'::regprocedure) AS was");
+    await admin(`CREATE OR REPLACE FUNCTION souqak.may_order_from(account text, store text) RETURNS boolean
+      LANGUAGE sql STABLE AS $$ SELECT NOT (account = '${a.id}' AND store = 'shop-b') $$`);
+    assert.deepEqual(await place(a, randomUUID(), seen), { outcome: "cannot_order" });
+    assert.deepEqual([await stock(), await counts()], before);
+    await admin(was);
+  });
+
   await t.test("only the ticked lines are bought", async () => {
-    const only = { ...choice, slugs: ["shop-b-cup"] };
+    const only = { ...choice, lines: [{ slug: "shop-b-cup", optionId: null }] };
     const { id, stores } = await order(a, only);
     assert.deepEqual(stores.map(s => s.lines.map(l => l.slug)), [["shop-b-cup"]]);
     assert.equal((await pay(a, id, "succeeded")).outcome, "ok");
@@ -428,7 +439,7 @@ test("orders", async t => {
     await fresh();
     const origin = "http://127.0.0.1:3000";
     const routesOf = person => createShopperOrders(async () =>
-      ({ accountId: person.id, query: (sql, values) => db.query({ personId: person.id }, sql, values) }), origin);
+      ({ accountId: person.id, query: (sql, values) => db.query({ personId: person.id }, sql, values) }), origin, true);
     const send = async (work, body, search = "") => {
       const response = await work(new Request(origin + "/api/shopper/orders" + search, { method: body ? "POST" : "GET",
         headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" }, body: body && JSON.stringify(body) }));
@@ -470,7 +481,7 @@ test("orders", async t => {
       VALUES ('shop-a-new','shop-a','shop-a-new',true,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
     await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ('shop-a-new','shop-a',7,1)");
     await put(a, "shop-a-new", 1);
-    const only = { ...choice, slugs: ["shop-a-new"] };
+    const only = { ...choice, lines: [{ slug: "shop-a-new", optionId: null }] };
     const { id } = await order(a, only);
     assert.equal(await ordered("shop-a-new"), true, "waiting for the payment");
     await pay(a, id, "abandoned");

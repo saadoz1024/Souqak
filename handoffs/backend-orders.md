@@ -2,7 +2,7 @@
 
 - Status: active, 23 December 2026. Built. The tables and functions are in `backend/base` since e82499e6. **After that join `product_is_ordered` changed, and the server part and routes are new: join again.**
 - Branch: `backend/orders`, with `backend/base` 2bc8e5e1 merged. Reports go to the Backend Vice Head (thread named in the brief).
-- Migration: `db/migrations/2026-12-24-orders.sql`, SHA-256 with LF line ends `f3a23cbe7df2d9438a5fe469fd31b797e912f5d66d8649dd134a8cc4b97939b2`.
+- Migration: `db/migrations/2026-12-24-16-orders.sql`, SHA-256 with LF line ends `f3a23cbe7df2d9438a5fe469fd31b797e912f5d66d8649dd134a8cc4b97939b2`.
 
 ## What pieces 11, 15, 16 and 17 may use
 Everything is in schema `souqak`. The app login has no right on the tables or on the functions of the second table. Use them
@@ -54,7 +54,7 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 | `read_store_order(id)` | `ok` with `order`, `missing`. Needs `vendor.order.read` |
 | `expire_unpaid_orders(batch)` | the number of orders that ended |
 
-`choice`: `slugs`, `delivery` (`standard`, `express`, `same-day`), `coupon`, `address` and `billing` (each `{id, revision}` from the address book), `method`.
+`choice`: `lines` (the ticked lines, each `{slug, optionId}`, `optionId` null without options; left out: the whole basket), `delivery` (`standard`, `express`, `same-day`), `coupon`, `address` and `billing` (each `{id, revision}` from the address book), `method`.
 
 ## Checked on 23 December, embedded PostgreSQL
 | Check | Result |
@@ -68,11 +68,13 @@ Triggers raise the revision, set `received_at` at `completed`, write the history
 
 ## The routes, for Frontend
 Under `app/api/shopper`, in the shared form of `lib/server/route.ts`: `{ result }`, or `{ error }` with `fields`, `field`, `revision`, `order` or `review` beside it.
+**Payment is closed unless `SOUQAK_SIMULATED_PAYMENT=1`, and closed whatever is set when `SOUQAK_ORIGIN` is not plain http on this computer or `SOUQAK_PREVIEW_MODE` is set.** Then placing and paying answer 503 `payment_closed` and hold no stock, and the review says `payment: null` (open: `"simulated"`).
+Each line of a review and of an order has `optionId`, `optionAr`, `optionEn`, null without options.
 404 `missing` without a database. A signed-out person gets 401 `signed_out`.
 
 | Route | Sends | Answers |
 |---|---|---|
-| POST `checkout` | `slugs`, `delivery`, `coupon`, `address`, `billing`, `method`, all optional | The review: lines, prices, deliveries, `review` (null: cannot be bought now). 409 `open` with `order`, 409 `empty`, 404 `missing` or 409 `stale` with `field` |
+| POST `checkout` | `lines`, `delivery`, `coupon`, `address`, `billing`, `method`, all optional | The review: lines, prices, deliveries, `review` (null: cannot be bought now). 409 `open` with `order`, 409 `empty`, 404 `missing` or 409 `stale` with `field` |
 | POST `orders` | The same, with `delivery`, `address` and `method` required, plus `key` (a new UUID for each attempt) and `review` | The order. 409 `changed` with the new `review`; `open`, `empty`, `conflict`, `stale` |
 | GET `checkout/[key]` | | The order of that attempt. 404: nothing was saved, so the same key may be sent again |
 | POST `orders/[id]/payment` | SIMULATED: `result` is `succeeded`, `failed` or `abandoned` | The order. 409 `conflict` with `order`: it had ended otherwise |
@@ -130,7 +132,7 @@ The samples show dollars. Souqak shows riyals.
 | V011, V012 store side | Number, customer name and phone, price, discount code, price after discount, status new, processing, completed, cancelled, date, products, payment method |
 
 ## What the code already has
-- **Pattern to follow:** `lib/server/products.ts`, `app/api/vendor/products/[store]/route.ts`, `db/migrations/2026-12-23-product-management.sql`, `tests/products.test.ts`, `tests/product-management.mjs`. Read them again after merging the base, because piece 4 changed them.
+- **Pattern to follow:** `lib/server/products.ts`, `app/api/vendor/products/[store]/route.ts`, `db/migrations/2026-12-24-10-product-management.sql`, `tests/products.test.ts`, `tests/product-management.mjs`. Read them again after merging the base, because piece 4 changed them.
 - **Stock holds:** `souqak.reserve_basket_stock` (current body in `2026-12-21-synthetic-checkout.sql`) and `souqak.release_basket_stock` (`2026-12-15-stock-reservation.sql`). Both ask the gate `inventory.lock_basket_stock_permission`, which compares `identities.principal` with `session_user` and needs one row per store in `inventory.basket_stock_entitlements`. A person of the app login has no principal, so they can never pass it.
 - `inventory.basket_stock_holds` has the key (account, request_key): one hold for each key, so every order line needs its own uuid. A person has at most one open hold per product and per slug.
 - **Basket:** `souqak.shopper_baskets.revision` and `souqak.shopper_items` (quantity is NULL for an item that is only saved). No basket route exists.
@@ -186,7 +188,7 @@ The id is the order number: `ord-261223-7k3m9qxt`, the Riyadh date and 8 random 
 6. Check price and availability again. The page sends back a `review` token (SHA-256 of lines, prices and charges). A difference answers `changed` with the fresh review.
 7. Use the coupon, write the rows, hold every line, start the payment, write the history.
 
-Any failure leaves nothing behind and names the lines with availability words only. An optional list of slugs selects the ticked lines and also serves "Buy now".
+Any failure leaves nothing behind and names the lines with availability words only. An optional list `lines` selects the ticked lines and also serves "Buy now".
 
 ### Settle the payment
 - Separate transaction. Lock basket, order, then stock in product order.
@@ -213,7 +215,7 @@ Shopper: `shopper.checkout.submit`, `shopper.order.read`. Business: `vendor.orde
 ## Joins with other pieces
 | Piece | What |
 |---|---|
-| 4 permissions | `2026-12-23-permissions.sql` is joined in the Vice Head's local `backend/base` (34b38ef9) but was not pushed when this was written. `shopperPermits` comes with it |
+| 4 permissions | `2026-12-24-02-permissions.sql` is joined in the Vice Head's local `backend/base` (34b38ef9) but was not pushed when this was written. `shopperPermits` comes with it |
 | 4 products | `souqak.change_product` and `souqak.keep_ordered_products` look only at `inventory.checkout_orders` and open holds. They must also look at `shopper_order_lines` |
 | 9 addresses | A SQL function will return a copy of the person's own address by id, inside the order's transaction. Until then the server takes that call as a parameter |
 | 10 options | Stock per option. The two "one open hold per product" indexes must then include the option |

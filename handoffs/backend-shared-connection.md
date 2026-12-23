@@ -79,7 +79,7 @@ Each function keeps its name and place of its parameter. Where it took a login p
 | `document-service.ts`, `document-metadata-read.ts` | The same, and the login's name must be the account | The same helper. On the app's login the database must name the person |
 | `team-repository.ts` | An owner pool reads the whole team | A second reader on the app's database: only the person's own place in the team |
 
-## Migration `2026-12-24-shared-connection.sql`
+## Migration `2026-12-24-03-shared-connection.sql`
 - `sq_member` may read the dashboard, ask the directory and read document details. The row rules and gates that exist decide what a person sees.
 - One new function gives a person their own place in a store's team, with the version that the stock and document gates compare.
 - No right on `aftercare_private.cancel_order` and `request_return`: they trust the store and buyer they are given.
@@ -105,7 +105,7 @@ No page or route of the real app reaches them (searched `app`, `lib`, `tools`), 
 ## Group 2: team place, dashboards, directories
 - `lib/server/account-scope.ts`: one transaction of a person for a business, on the app's database or on their own login (same statements and order as before).
 - `createDashboardService` and `createDirectoryService` take either as `connect`. `createOwnTeamReader(db)` in `team-repository.ts` is their `readTeam`: only the person's own place (`souqak.my_team_place`).
-- Migration `2026-12-24-shared-connection.sql`: the rights for dashboard, directory and document details, and that function. `db/pilot/migrations.json` needs its digest (Vice Head's file); `test-db.mjs migrations` fails until then.
+- Migration `2026-12-24-03-shared-connection.sql`: the rights for dashboard, directory and document details, and that function. `db/pilot/migrations.json` needs its digest (Vice Head's file); `test-db.mjs migrations` fails until then.
 - No page or route of the app calls these services yet, and they still ask the older session and selection (`actor.resolveSelection`).
 - Measured: a dashboard with 3,000 rows in about 0.3 s on the embedded database. No change to the row rule.
 - Not run: the older `dashboard-*.mjs` and `directories*.mjs` suites need a native PostgreSQL.

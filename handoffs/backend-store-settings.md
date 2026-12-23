@@ -13,7 +13,7 @@ Screens V006, V007, V037 to V048, V050 to V052, W001, W033 to W035, W051. The fu
 ## Files that are mine
 | File | Content |
 |---|---|
-| `db/migrations/2026-12-24-store-settings.sql` | One file for the whole piece |
+| `db/migrations/2026-12-24-22-store-settings.sql` | One file for the whole piece |
 | `lib/server/settings-shared.ts` | Field rules, the database call. Request checks come from `route.ts` |
 | `lib/server/store-settings.ts`, `lib/server/content.ts` | Store settings and public store pages; home content and help |
 | `app/api/vendor/store/[store]/[[...path]]`, `app/api/stores`, `app/api/staff/content`, `app/api/content` | Routes. All answer 404 without a database |

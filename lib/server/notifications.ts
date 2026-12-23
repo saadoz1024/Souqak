@@ -1,5 +1,5 @@
 // The bell of each person: list, unread count, mark, open and settings. Server only. Who is told what
-// is decided in db/migrations/2026-12-23-shared-notifications.sql, by souqak.notify().
+// is decided in db/migrations/2026-12-24-04-shared-notifications.sql, by souqak.notify().
 import { shopperPermits } from "../membership.ts";
 import { readApplication } from "./applications.ts";
 import { isCommitUnknown } from "./db.ts";
@@ -68,6 +68,8 @@ export const subjectChecks: CanSee = {
     return seen(found) && found.ok && found.value.product !== null;
   },
   conversation: async (actor, id) => seen(await readConversation(actor, id)),
+  review: async (actor, id) =>
+    (await actor.query("SELECT souqak.may_open_review($1) AS yes", [id])).rows[0]?.yes === true,
   async "support-request"(actor, id) {
     if (!shopperPermits(actor.accountId, "shopper.support.own")) return false;
     const read = async (store: string | null) =>

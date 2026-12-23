@@ -14,10 +14,10 @@
 - Whoever loses the membership or the permission is refused at the next request. A closed business can read but not send.
 
 ## Files
-`db/migrations/2026-12-24-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, `tests/messages-native.mjs` (GitHub), four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
+`db/migrations/2026-12-24-21-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, `tests/messages-native.mjs` (GitHub), four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
 
 ## Addresses
-Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. Closed (404) until `app()` in `lib/server/request.ts` answers.
+Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. 404 without a database. **With one, every method of both routes answers 503 `messages_closed` unless the server has `SOUQAK_MESSAGES=1`** (`messagesOpen`), before anybody is identified. Not the same as 409 `closed`, one conversation in which nobody can write.
 
 | Address | Does |
 |---|---|
@@ -50,7 +50,7 @@ Each new message is told to the other side by a trigger (`<kind of store>.messag
 ## To join
 | Piece | What |
 |---|---|
-| Vice Head | Pin `2026-12-24-messages.sql` in `db/pilot/migrations.json`, SHA-256 (LF) `c3c7747819dd4078a309fe73363779904a436580719ab9044b0155418d878380` |
+| Vice Head | Pin `2026-12-24-21-messages.sql` in `db/pilot/migrations.json`, SHA-256 (LF) `c3c7747819dd4078a309fe73363779904a436580719ab9044b0155418d878380` |
 | 13 notifications | A `conversation` line in `subjectChecks` (`lib/server/notifications.ts`): today opening a message notice answers `missing`. `vendor.message.new` says "a customer", also when a vendor gets an answer from a supplier |
 | 6 quotes (in base), 5 orders, 12, 18 | `quote`, `order`, `manufacturing`, `investment` subjects |
 | 9 profile, 19 store settings | Replace `messaging.name_of(person, business)`. It is called for many rows in a search: keep it `plpgsql` |

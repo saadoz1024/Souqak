@@ -1,0 +1,111 @@
+# Backend piece 19a: coupons and product reviews
+
+- Status: active. Coupons proven on base 7ad9c6a2. Reviews: the SQL is in the migration; server part, routes and tests not written yet.
+- Branch: `backend/coupons-reviews`, `backend/base` 7ad9c6a2 merged.
+- Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
+- Updated: 23 December 2026
+
+## Goal
+Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W039.
+- **Coupons:** a store makes one (percent or amount, start and end, smallest basket, uses in total and per person, all or some products), stops it and sees its use. A check gives the exact discount per line in whole minor units, with the rounding written down and tested. A use is counted once with the order, also when two people take the last one at the same moment.
+- **Reviews:** only a person who received the product, one per product, stars and text, editable for a while. The store answers once. Staff hide one with a reason. The average and the counts per star are exact.
+
+## What has run (base 7ad9c6a2)
+| Check | Result |
+|---|---|
+| `tests/coupons.mjs` (with options) | 23 of 23, counting the parent test |
+| `coupons.test.ts`, `membership.test.ts` | Pass |
+| `tests/orders.mjs` with the real coupon functions, `tests/permissions.mjs` | 27 of 27 |
+| `npx tsc --noEmit` | Clean |
+| Build, two people taking the last use at once, everything about reviews | Never run |
+
+## Changed after the merge
+- Coupon routes answer `{ result }` / `{ error }` through `lib/server/route.ts`. An unknown code is now 409 `unknown`, not 404.
+- `souqak.utc_text` belongs to the people lists: mine is `souqak.review_time`.
+- The check prices a line with `souqak.sale_line`, as the order does. A line with a chosen option is named `slug:optionId`.
+
+## Next step
+1. `lib/server/reviews.ts`, routes, `tests/reviews.mjs`. Check `received_purchase` against piece 5's tables (option label, `received_at`).
+2. The store rating function for 19b (average and counts), the notices (`handoffs/backend-notifications.md`), buyer photos through piece 7 with our own gate.
+3. `tests/coupons-native.mjs` for the race. Fill the join points, break one check on purpose, type check, unit tests, build, last report.
+
+## Contract with piece 5 (unchanged, now exact)
+- `souqak.use_coupon(order_id text, code text, lines jsonb) returns jsonb`, called inside their transaction from their SECURITY DEFINER function. Not granted to the app login.
+- `lines`: every line of the order, all stores: `[{"line":"1","productId":"p-..","amountMinor":2100}]`, where `amountMinor` is price times quantity.
+- ok: `{"outcome":"ok","discountMinor":420,"currency":"SAR","lines":[{"line":"1","discountMinor":420}],"coupons":[{"id","merchantId","code","kind","value","discountMinor"}]}`. `lines` has one entry for every line sent, in the same order, with 0 for a line that loses nothing.
+- Otherwise nothing is saved: `unknown, not_started, ended, stopped, used_up, used_by_you, below_minimum, not_applicable, invalid, denied`. `below_minimum` also carries `minimumMinor` and `basketMinor`.
+- `souqak.release_coupon(order_id text)` gives the use back. It checks no person. Safe to repeat.
+- To tell them: compare `discountMinor` with what the shopper saw. When two stores share a code, one of the two coupons can run out in between, and the answer is still `ok` with a smaller discount.
+- To tell them: V016 needs their orders. Join `souqak.coupon_uses` on order id and store, with `released_at IS NULL`.
+- They were asked for: who bought which product, in which order line, and a state that means "received".
+
+## Coupon design, as written
+- One code per store. The order has one code box, so a code applies to every store in the basket that has it, each coupon to its own store's lines. When none applies, the shopper hears the reason closest to working.
+- `souqak.coupon_code()` is the only place that spells a code. Then `^[A-Z0-9$_-]{3,30}$`.
+- `souqak.coupon_shares()` is the only place that rounds, `souqak.weigh_coupons()` the only place that decides. The check and the use both call them.
+- States in the table: draft, active, stopped. Shown: draft, scheduled, running, used_up, ended, stopped.
+- Dates are days in Riyadh, both included. `use_coupon_at` takes the moment, for tests only.
+- The last use: `use_coupon_at` locks the coupons `ORDER BY id FOR NO KEY UPDATE` and counts in a LATER statement. Do not join those two statements.
+- `coupon_uses` has its own id and a unique index on (order, coupon) for uses that are not released. A released row stays as a record.
+- The write gate is the existing `souqak.may_change_catalog(store, permission)`, with the store from `current_setting('souqak.merchant_id', true)`.
+- Creating takes a uuid key and the id is `c-<key>`. The first history line holds the sent fields, and a repeat is compared with it.
+- Refusal words for the store: `stale`, `conflict` (key used for something else), `active` (already started), `inactive` (not running), `ended`. Field words: `taken`, `unknown`, `before_start`. `unconfirmed`: the change may be saved or not, check before trying again.
+
+## Review design (SQL in the patch, never run)
+Where the patch differs from the design below, the patch is newer:
+- No columns for photos or language. The language follows from the first letter. `photos` is an empty list and `name` is null until pieces 7 and 9 are joined, so `public_name` and `review_photos_ok` do not exist.
+- The list holds reviews with text; the average and the counts hold every rating. Sort: newest, highest, lowest, helpful.
+- `received_purchase` reads piece 5's draft tables `shopper_orders`, `shopper_order_stores` (`received_at`) and `shopper_order_lines` when they exist. Check the names once they are pushed.
+- Extra lists for the store and the staff, so that they can find a review. Refusals: `not_received`, `exists`, `closed`, `hidden`, `answered`, `own`, `stale`, `missing`, `denied`.
+- Open question for Saad: may a member of a store review its own products? Today nothing stops it.
+
+**Tables:** `souqak.reviews`, `souqak.review_votes`, `souqak.review_history`. Products are linked through `souqak.basket_product_identities (product_id, merchant_id)`.
+- One per person and product (unique). Whole stars 1 to 5. Text is optional, because W024 counts ratings and reviews separately. Up to 2000 characters, line breaks allowed, other control characters refused (`text(2000, { lines: true })` exists).
+- The text is kept as written, with its language (`ar` or `en`).
+- Kept from the purchase: order id, line id and the options bought, for the colour and size on the screen.
+- Editable for 30 days after writing, from one function `souqak.review_edit_period()`. Not editable while hidden.
+- The store answers once and cannot change it. Staff hide with a reason and can show again. Hidden reviews leave the list, the average and the counts.
+- Edit, answer, hide and show carry the version. Writing twice with the same content returns the same review.
+- Average: `round(sum / count, 1)` in `numeric`, always computed from the visible rows. The totals stay those of the whole product when a filter is on.
+- Public reading works without a person (`guest` from `app()`) and never returns a person's id. A signed-in reader also gets `mine`: may write, or the own review.
+- Helpful or not: one vote per person, changeable, not on the own review.
+
+**Product rating on the cards.** Do not write `products.rating` from a trigger: it raises the product's version and gives vendors false conflicts. Change the view `souqak.public_catalog` by reading `pg_get_viewdef`, replacing `p.rating` with `coalesce(<average>, p.rating)`, and stopping if the text does not match. Never restate the view: other pieces may change it too. A test must check the catalogue, so a later piece that erases this is noticed.
+
+## Join points
+Each is one small function that refuses until the other piece is there. Tests replace it with a stand-in.
+| Function | Until joined | Comes from |
+|---|---|---|
+| `souqak.received_purchase(person, product)` | returns nothing, nobody can write | pieces 5 and 11 |
+| `souqak.public_name(person)` | null, the screen says "Verified buyer" | piece 9, still a design |
+| `souqak.review_photos_ok(person, ids)` | only an empty list | piece 7 |
+| `souqak.coupon_basket(picked)`, written | price of the product | piece 10, price of the chosen option |
+
+Hiding needs no join point any more: use `souqak.staff_allowed('staff.review.hide')`, `staffActions` and `staffPermits`. Piece 14 gives the right to people.
+
+## Permissions
+- business: `vendor.coupon.read`, `vendor.coupon.write`, `vendor.coupon.publish` (start, stop, and edit while started), later `vendor.review.answer`
+- shopper: `shopper.coupon.use`, later `shopper.review.write`, `shopper.review.vote`
+- staff: later `staff.review.hide`
+- Nobody receives a permission automatically.
+
+## Routes still to write
+`reviews/[product]` (by slug), `vendor/reviews/[store]/[review]`, `staff/reviews/[review]`, under `app/api`, with `app()` from `lib/server/request.ts` like the coupon routes.
+
+## Tests still to write
+- Reviews: not received, second review, edit after the period, answer twice, hide and show, exact average and counts, filter and sort, another person's review, no person id in the public answer.
+- The coupon race on GitHub. It cannot be proven on this PC. Say so in the report.
+
+## To report
+- Settings for Saad: 30 days to edit a review, stars without text allowed, the store's answer is final, both coupon limits optional.
+- V016 has no box for the discount value, smallest basket, uses per person or products, and no start or stop button.
+- No screen has a place to write a review or shows the store's answer.
+- A code can be guessed: there is no limit on wrong tries yet.
+- The Vice Head adds the migration's line to `db/pilot/migrations.json`. Until then the pilot list check fails on this branch.
+- The queue for backend jobs is full of demo jobs: 41 of 59 waiting processes at 01:10.
+
+## Approvals given
+None for the product rules: they are the builder's choices, not Saad's decisions. The Vice Head accepted the design on 23 December.
+
+## Limits
+PGlite only, no PostgreSQL server on this PC, no browser. Heavy commands through the queue, each under about 100 seconds. No subagents, workflows or threads. No pull request, merge into the base or release. Do not edit `lib/server/db.ts`, `package.json`, the lock file, `db/pilot/migrations.json`, `lib/dashboard-server.ts`, pages or the gallery. The repository is public.
