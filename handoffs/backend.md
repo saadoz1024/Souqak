@@ -65,13 +65,24 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, about 07:00 (fresh start). This part wins over everything below.**
-- **Point 1 done:** `backend/base` = `90502b91`, pushed, nine check parts passed (1,364 passed, 1 skipped, `logs-account-2`), scan clean. 176 runs it as `f615c89c`, **result open**. Frontend has the commit and the rules for guests, sign-in, sign-out and older pages.
-- **Point 2, pull request 180:** `8abcd4e8` in worktree `backend-main-1`, committed, **not pushed**. 16 rights moved from `sq_member` to `sq_app`. Full check in `logs-180-rights`. Quality is told. **Next:** check green, scan (from `6abff852`), push, correct the text of the pull request (list of rights, "gives nobody new access" is wrong), give the difference to Code Review and Functional, same change into the base with the list pinned again, then the one report to the Head. No merge.
-  - Rights left for old logins: `staff_allowed` (sq_member) and `shopper_allowed` (sq_shopper), both answer only about the person itself. Lists: `D:/Souqak-Setup/backend/order/rights.mjs` and `r-*.txt`.
-  - **For the Head:** in the whole base the later parts grant about 250 functions to the shared older roles, so an old personal login can call them directly, past the server switches.
-- **Point 3 built:** `76caba06`, local, branch `backend/more-switches`, worktree `backend-switches` (`node_modules` is a junction). Touched suites and types passed, full check open. `SOUQAK_INVESTOR_FIGURES`, `SOUQAK_RETURN_PHOTOS`, `SOUQAK_SUPPLIER_PICTURES`.
-- Then points 4 and 5 of the order below.
+**Newest, 23 December, about 07:10. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+Order of the Head at the fresh start (five points, then one round of the main routes in a browser with made-up accounts and real sign-in). Nothing of parts 2 to 16 goes to main before 180 is merged and Saad has given their own yes. Independent test parts at the same time, long ones in the background, never more than the queue allows.
+
+1. **Wrong person's write: done.** `backend/base` = `90502b91`, pushed, nine check parts passed (1,364 passed, 1 skipped), scan clean. 176 runs it as `f615c89c`: the app and both native jobs are green, `database` and `verify` were still open. Look once; Frontend was told that I write again only if it fails. A planted unsafe route made `tests/wrong-account.mjs` fail, so a new route cannot be left out.
+2. **Pull request 180: pushed** as `96ddd0e3`, text corrected, scan clean. 16 rights moved from `sq_member` to `sq_app`. The full run (617 passed, 1 skipped) was on `8abcd4e8`; `96ddd0e3` differs only in a test label, and that suite and the types ran again. **Open:** its GitHub checks; the review of `6abff852..96ddd0e3` by Code Review and by Functional, both asked. No merge by me. The report to the Head is sent.
+   - Old logins keep two new rights, each a yes-or-no about the person itself: `staff_allowed`, `shopper_allowed`.
+   - `bound_ids` shows only the own store's documents, also unscanned ones. It never listed those of all stores: that sentence was my mistake and is corrected with Quality.
+   - Lists of rights: `node D:/Souqak-Setup/backend/order/rights.mjs <worktree> [last file]`, results in `r-*.txt` beside it.
+   - For the Head, reported: in the base the later parts grant about 250 functions to `sq_guest`, `sq_member` and `sq_shopper`. An old personal login could call them directly, past the server switches. Not changed, waits for the Head's answer.
+3. **Three switches: built, not pushed.** Worktree `backend-switches` (`node_modules` is a junction), branch `backend/more-switches`: `76caba06` the switches, `a8ab45a1` the change of 180 for the base, list pinned. Types and the touched suites passed on `76caba06`.
+   - `SOUQAK_INVESTOR_FIGURES`: list, store, comparison and file answer 503 `investors_closed`.
+   - `SOUQAK_RETURN_PHOTOS`: a store gets `pictures: []` and `hiddenPictures: <number>`, the file itself is 404. The buyer always sees the own photos.
+   - `SOUQAK_SUPPLIER_PICTURES`: `pictureId` is null for a vendor, the file is 404. The supplier always sees its own.
+   - **Next:** the full check from the start in a NEW log folder (`logs-switches-3` is void, the commit changed while it ran): `sh D:/Souqak-Setup/backend/check.sh <worktree> <log folder>` in the background. Then scan from `90502b91`, fast-forward `backend/base`, push `backend/base:backend/base`, merge into `backend/two-at-once` (worktree `backend-pr174`) and push, tell Frontend the switches and fields.
+   - Advice for the Head: a store with few orders shows no single day, only weeks or months with enough orders. Not built.
+4. **Late payment: nothing built.** Read: `souqak.settle_simulated_payment` in `2026-12-24-16-orders.sql:984`. A late "succeeded" on an order that is over answers `conflict` and is recorded nowhere. Wanted: record it once, show it to staff, mark it to be returned, no sale and no stock. Simulation only. Look at `finish_order`, `money.events` and the staff money routes first. Part 9 is unreleased, so its file may still change.
+5. **Parts 2 and following:** not started. Write into `D:/Souqak-Setup/backend/plans/to-main.md`: a lost answer to a stock change must not lead to the same change twice (`merchant-inventory.ts:106`), and a deleted permission name still works for people who hold it.
 
 **Before this fresh start:**
 **Newest. `backend/base` = `9131dee1`, pushed** (06:30): piece 15 and the store names. All nine check parts passed (1,361 passed, 1 skipped, logs in `D:/Souqak-Setup/backend/logs-store-names`), scan clean. 176 was all green on `0007b8ee` with the race of two returns; it runs `9131dee1` as `9e6dc2f2`, **result open**. Told: Frontend, Quality. **The one report to the Head is sent**; it asks for the review of 180.
