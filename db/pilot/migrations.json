@@ -119,5 +119,13 @@
   [
     "2026-12-24-09-account-security.sql",
     "2af3aa98cb764585bdfd35db38d54fb29422b40ba93a675909a5403e71342af6"
+  ],
+  [
+    "2026-12-24-10-product-management.sql",
+    "26468514c5370a58f436b7e44dde07fd1dacb07d80dd13897b3c133dc3b03428"
+  ],
+  [
+    "2026-12-24-11-listing-review.sql",
+    "ecf87856f4dd1afe6946ebf1fd7f00e05922cefe9c11220daf32a315922c995a"
   ]
 ]
