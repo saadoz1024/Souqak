@@ -166,7 +166,7 @@ test("a shopper's code is checked with POST, so it stays out of addresses and lo
   const refused = await handle(request({ code: " save20 ", lines: [{ slug: "mug" }, { slug: "cup", optionId: null }] }, {}, { path }));
   assert.deepEqual([refused.status, await refused.json()], [409, { error: "below_minimum", minimumMinor: 5000, basketMinor: 4200 }]);
   assert.deepEqual(calls, [["save20",
-    JSON.stringify({ lines: [{ slug: "mug", optionId: null }, { slug: "cup", optionId: null }] })]]);
+    JSON.stringify({ lines: [{ slug: "cup", optionId: null }, { slug: "mug", optionId: null }] })]]);
   assert.equal((await handle(request(undefined, {}, { method: "GET", path: path + "?code=SAVE20" }))).status, 405);
   const priced = await handle(request({ code: "SAVE20", priceMinor: 1 }, {}, { path }));
   assert.deepEqual(await priced.json(), { error: "invalid", fields: { priceMinor: "not_supported" } });

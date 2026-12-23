@@ -1016,6 +1016,18 @@ BEGIN
 END
 $$;
 
+-- Whether the one who asks may open this review: its author always, and while it is shown a member who
+-- may answer it. The notices ask this before they lead anybody there.
+CREATE FUNCTION souqak.may_open_review(target_id text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (SELECT FROM souqak.reviews r WHERE r.id = target_id
+        AND (r.person_id = souqak.request_user()
+             OR (r.hidden_reason IS NULL AND r.merchant_id = current_setting('souqak.merchant_id', true)
+                 AND souqak.allowed(r.merchant_id, 'vendor.review.answer'))));
+END
+$$;
+
 -- For the store pages: the exact average and counts over every product of a store. The average is null
 -- while nobody has rated. Call it from a SECURITY DEFINER function; no role of the app may.
 CREATE FUNCTION souqak.store_rating(store text) RETURNS jsonb
@@ -1085,10 +1097,10 @@ REVOKE ALL ON FUNCTION souqak.review_edit_period(), souqak.received_purchase(tex
     souqak.answer_review(text,bigint,text), souqak.hide_review(text,bigint,text),
     souqak.review_page(text,text,integer,integer), souqak.list_store_reviews(text,integer,integer),
     souqak.list_all_reviews(text,integer,integer), souqak.read_review(text),
-    souqak.store_rating(text), souqak.review_files(text,text,text) FROM PUBLIC;
+    souqak.may_open_review(text), souqak.store_rating(text), souqak.review_files(text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.list_reviews(text,integer,text,integer,integer) TO sq_guest;
 GRANT EXECUTE ON FUNCTION souqak.write_review(text,integer,text,text[]), souqak.edit_review(text,bigint,integer,text),
-    souqak.vote_on_review(text,boolean) TO sq_shopper;
+    souqak.vote_on_review(text,boolean), souqak.may_open_review(text) TO sq_shopper;
 GRANT EXECUTE ON FUNCTION souqak.answer_review(text,bigint,text), souqak.list_store_reviews(text,integer,integer),
     souqak.hide_review(text,bigint,text), souqak.list_all_reviews(text,integer,integer),
     souqak.read_review(text) TO sq_member;

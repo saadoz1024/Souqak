@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { subjectChecks } from "../lib/server/notifications.ts";
 import * as server from "../lib/server/reviews.ts";
 import { open } from "./fixtures/coupons-reviews.mjs";
 
@@ -138,6 +139,10 @@ test("reviews", async t => {
     assert.equal(good(await answer("owner", "2", "Thank you")).review.revision, "3", "a double click");
     assert.equal(await code(answer("owner", "3", "Something else")), "answered");
     assert.deepEqual(await notices("shop.review.answered"), ["sara"]);
+    const opens = (who, id = first.id) => subjectChecks.review(who, id);
+    assert.deepEqual([await opens(person("sara")), await opens(member("owner"))], [true, true]);
+    assert.deepEqual([await opens(person("omar")), await opens(member("rival")), await opens(member("reader")),
+      await opens(person("sara"), "nothing")], [false, false, false, false]);
     const waiting = good(await server.listStoreReviews(member("owner"), { state: "waiting" }));
     assert.deepEqual([waiting.total, waiting.reviews[0].product.slug], [1, "p-1"]);
     assert.equal(good(await server.listStoreReviews(member("owner"), { state: "answered" })).total, 1);
