@@ -136,7 +136,8 @@ test("a backup restores on a second server as the same database, and it works", 
     source.run("pg_dumpall", ["--roles-only", "--no-role-passwords", "-f", rolesFile]);
     source.run("pg_dump", ["--format=custom", "-f", dumpFile, "-d", database]);
     const dumpMs = performance.now() - started;
-    const checksum = await sha256(dumpFile);
+    const files = [rolesFile, dumpFile];
+    const checksums = await Promise.all(files.map(sha256));
 
     const late = await before.create(vendor, "Written after the backup");
     assert.equal(late.outcome, "ok");
@@ -145,7 +146,7 @@ test("a backup restores on a second server as the same database, and it works", 
     await source.stop();
 
     const copy = await startCluster(t);
-    assert.equal(await sha256(dumpFile), checksum, "the dump file is the one that was written");
+    assert.deepEqual(await Promise.all(files.map(sha256)), checksums, "the files are the ones that were written");
     const rolesText = await readFile(rolesFile, "utf8");
     assert.doesNotMatch(rolesText, /PASSWORD/, "the roles file holds no password");
     // The one role that a new server already has.

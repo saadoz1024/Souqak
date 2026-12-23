@@ -49,9 +49,11 @@ test("a database that holds rows takes the newer migrations and ends like an emp
       // The columns that were there before, read again. A table or column that is gone fails the query.
       const now = await contents(filled.admin, before);
       for (const [name, rows] of was) {
-        const kept = new Set(now.get(name));
+        // Both lists are sorted. Each old row is looked for once, so one of two equal rows cannot go unseen.
+        const kept = now.get(name);
         checked += rows.length;
-        if (rows.some(row => !kept.has(row))) changed.push(`${step.name} ${name}`);
+        let at = 0;
+        if (rows.some(row => { while (at < kept.length && kept[at] !== row) at++; return at++ >= kept.length; })) changed.push(`${step.name} ${name}`);
       }
     });
     assert.deepEqual(changed, rowChanges, "rows that a migration changed or removed");

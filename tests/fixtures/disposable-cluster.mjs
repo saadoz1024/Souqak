@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, open, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,10 +87,13 @@ export async function startCluster(t) {
   }
   for (let attempt = 0; ; attempt++) {
     try {
-      await (await connect("postgres")).query("SELECT 1");
+      const { rows: [found] } = await (await connect("postgres")).query("SHOW data_directory");
+      // The port was free a moment ago. Another server that took it since must not be touched.
+      if (await realpath(found.data_directory) !== await realpath(data))
+        throw Object.assign(Error("Another server answers on this port"), { foreign: true });
       break;
     } catch (error) {
-      if (server.exitCode !== null || attempt === 60) throw error;
+      if (error.foreign || server.exitCode !== null || attempt === 60) throw error;
       await delay(150);
     }
   }
