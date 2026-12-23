@@ -33,7 +33,7 @@ function setup(answer: unknown = { outcome: "ok" }, permissions = ["business.mes
         memberships: [{ userId: "amal", merchantId: "shop-a", active: true, permissions }] } : null;
     },
   };
-  const handle = createMessages(who, origin);
+  const handle = createMessages(who, origin, true);
   async function ask(method: string, path = "", body?: unknown, headers: Record<string, string | null> = {}) {
     const all = { host: "souqak.example", origin, cookie: "session", "content-type": "application/json", ...headers };
     const request = new Request(`${origin}/api/messages${path}`, {
@@ -57,6 +57,29 @@ test("without a database every message route is closed", async () => {
     const response = await answer;
     assert.deepEqual([response.status, response.headers.get("cache-control"), await response.text()], [404, "no-store", ""]);
   }
+});
+
+test("with a database both routes stay closed until the server's own setting opens them", async t => {
+  const settings = { SOUQAK_DATABASE_URL: "postgres://unused.invalid/unused", SOUQAK_ORIGIN: "http://127.0.0.1:3000" };
+  Object.assign(process.env, settings);
+  t.after(() => { for (const name of [...Object.keys(settings), "SOUQAK_MESSAGES"]) delete process.env[name]; });
+  const params = Promise.resolve({ conversation: id });
+  const request = (method: string) => new Request(`${settings.SOUQAK_ORIGIN}/api/messages`, { method,
+    headers: { host: "127.0.0.1:3000", origin: settings.SOUQAK_ORIGIN, "content-type": "application/json" },
+    ...(method !== "GET" && { body: JSON.stringify(hello) }) });
+  const all = async () => await Promise.all([listRoute.GET(request("GET")), listRoute.POST(request("POST")),
+    conversationRoute.GET(request("GET"), { params }), conversationRoute.POST(request("POST"), { params }),
+    conversationRoute.PATCH(request("PATCH"), { params })].map(async answer => {
+    const response = await answer;
+    return [response.status, (await response.json()).error];
+  }));
+  for (const value of [undefined, "", "0", "true"]) {
+    if (value === undefined) delete process.env.SOUQAK_MESSAGES;
+    else process.env.SOUQAK_MESSAGES = value;
+    assert.deepEqual(await all(), Array(5).fill([503, "messages_closed"]), String(value));
+  }
+  process.env.SOUQAK_MESSAGES = "1";
+  assert.deepEqual(await all(), Array(5).fill([401, "signed_out"]), "open: now it asks who it is");
 });
 
 test("a request from elsewhere is refused before anybody is identified", async () => {
@@ -212,7 +235,7 @@ test("every answer of the database has its status, and no detail leaves the serv
     assert.deepEqual(await ask("POST", `/${id}`, hello), { status, allow: null, body });
     assert.equal(queries.length, 1);
   }
-  const broken = createMessages({ person: () => Promise.reject(Error("down")), member: () => Promise.reject(Error("down")) }, origin);
+  const broken = createMessages({ person: () => Promise.reject(Error("down")), member: () => Promise.reject(Error("down")) }, origin, true);
   const response = await broken(new Request(`${origin}/api/messages`, { headers: { host: "souqak.example" } }));
   assert.deepEqual([response.status, await response.json()], [503, { error: "unavailable" }]);
 });
