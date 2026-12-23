@@ -104,6 +104,12 @@
   side(words("Store verification", "توثيق المتجر"), "V050");
   side(words("Shipping", "Shipping companies", "Manage shipping companies", "الشحن", "إدارة شركات الشحن"), "V037");
   side(words("Shipping settings", "إعدادات الشحن"), "V043");
+  /* The zones are a part of the shipping settings. */
+  side(words("Shipping zones", "Shipping areas", "مناطق الشحن"), "V043", { run: (el, demo) => {
+    if (demo.frame !== "V043") { demo.save({ toZones: true }); return true; }
+    document.querySelector("section.zones").scrollIntoView();
+    return false;
+  } });
   side(words("Notifications", "الإشعارات"), "V035");
   side(words("Security", "الأمان"), "V044");
   side(words("Appearance", "المظهر", "تخصيص المظهر"), "V045");

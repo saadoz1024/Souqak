@@ -151,15 +151,17 @@ for (const item of readdirSync(gallery, { recursive: true, withFileTypes: true }
 // The picture maps, and the pictures that the art folder has for them.
 const artFrames = {};
 const artLike = {};
+const artProducts = [];
 for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json")).sort()) {
   const map = JSON.parse(readFileSync(join(here, "art", name), "utf8"));
   for (const [frame, entries] of Object.entries(map.frames)) (artFrames[frame] ??= []).push(...entries);
   Object.assign(artLike, map.like);
+  artProducts.push(...(map.products ?? []));
 }
 /* "like" lets a frame, such as a panel over a page, reuse that page's entries after its own. */
 const own = { ...artFrames };
 for (const [frame, others] of Object.entries(artLike)) artFrames[frame] = [...(own[frame] ?? []), ...[].concat(others).flatMap((other) => own[other] ?? [])];
-const wanted = [...new Set(Object.values(artFrames).flat().flatMap((entry) => [].concat(entry.art)).filter(Boolean))];
+const wanted = [...new Set([...Object.values(artFrames).flat(), ...artProducts].flatMap((entry) => [].concat(entry.art)).filter((key) => key && key !== "product"))];
 const artFiles = artFolder ? wanted.filter((key) => existsSync(join(artFolder, `${key}.webp`))) : [];
 if (artFiles.length) {
   mkdirSync(join(out, "_art"), { recursive: true });
@@ -174,7 +176,7 @@ writeFileSync(
     readFileSync(join(here, "flow.js"), "utf8"),
     ...routes.map((name) => withoutTags(words(readFileSync(join(here, "routes", name), "utf8"), `routes/${name}`))),
     "window.SouqakDemo.start();",
-    `window.SOUQAK_ART = ${JSON.stringify({ base, files: artFiles, frames: artFrames })};`,
+    `window.SOUQAK_ART = ${JSON.stringify({ base, files: artFiles, frames: artFrames, products: artProducts })};`,
     readFileSync(join(here, "art.js"), "utf8"),
   ].join("\n"),
 );
