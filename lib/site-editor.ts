@@ -84,8 +84,9 @@ export async function saveDraft(account: string, store: string, revision: string
     return { kind: "refused", why: typeof newest === "string" ? newest : "unsure" };
   }
   const mine = unclear.some(one => samePage(newest.data, one));
-  // The draft has moved on, so nothing that was sent before can still arrive.
-  unclear.length = 0;
+  // The draft has moved on, so nothing else that was sent before can still arrive. The one that did arrive stays known:
+  // if the save below gets lost, the next one meets it again.
+  unclear.splice(0, unclear.length, ...(mine ? [newest.data!] : []));
   if (samePage(newest.data, checked.value)) return { kind: "saved", revision: newest.revision };
   return mine ? saveDraft(account, store, newest.revision, page, send, unclear) : { kind: "stale", theirs: newest };
 }

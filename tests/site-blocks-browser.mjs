@@ -273,10 +273,17 @@ export default async function check({ origin, people, as }) {
     await as(null, "UPDATE souqak.products SET published=false WHERE id='many-7'");
     await put(store, [{ type: "Products", props: { id: "shelf", title: both("كراسي", "Chairs"), pick: "chosen", count: 8, products: ["many-1", "many-130", "many-7"].map(product => ({ product })) } },
       { type: "Button", props: { id: "go", value: both("اذهب", "Go"), to: { kind: "home" } } }, { type: "Words", props: { id: "text", value: both("نص", "Text") } }]);
+    // Looking up the products on the page fails until the editor stands open. Then it has to ask again by itself.
+    let down = true;
+    await page.route(/\/api\/vendor\/site-products\/.*[?&]id=/, async route => { if (down) await route.fulfill({ status: 200, contentType: "text/plain", body: "" }); else await route.continue(); });
     const shop = await open(page, store), block = async id => (await stored(store)).data.content.find(({ props }) => props.id === id).props;
     const save = async () => { await sameVisit(page); await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
     await page.getByRole("button", { name: "الأقسام", exact: true }).click();
     await page.locator('[data-row="shelf"] [data-do="choose"]').click();
+    await seen(page.getByRole("checkbox", { name: "جارٍ البحث عن المنتج" })).waitFor();
+    await page.waitForTimeout(1500);
+    assert.equal(await shop.locator(".shop-card").count(), 1, "only the product that the editor knows");
+    down = false;
     await shop.locator(".shop-card").nth(1).waitFor();
     assert.equal(await shop.locator(".shop-card").count(), 2, "the hidden product is not drawn, the two others are, wherever they stand in the list");
     assert.ok(await seen(page.getByRole("switch", { name: "إظهار السعر" })).isChecked(), "prices are shown, and the switch says so");
@@ -288,6 +295,14 @@ export default async function check({ origin, people, as }) {
       await seen(page.getByText("النتائج: 1")).waitFor();
       await seen(page.getByRole("checkbox", { name: "مقعد رقم " + number })).check();
     }
+    await box.fill("");
+    // Ticking moves nothing, so a double click never takes the product that would have come next.
+    const listed = () => page.getByRole("checkbox").filter({ visible: true }).evaluateAll(all => all.map(one => one.closest("li")?.innerText).filter(Boolean));
+    const places = await listed(), late = page.getByRole("checkbox", { name: places.at(-1), exact: true }).filter({ visible: true }).first(), ticked = await page.getByRole("checkbox", { checked: true }).filter({ visible: true }).count();
+    await late.check();
+    assert.deepEqual(await listed(), places, "a ticked product keeps its place");
+    await late.uncheck();
+    assert.deepEqual([await listed(), await page.getByRole("checkbox", { checked: true }).filter({ visible: true }).count()], [places, ticked]);
     await shot(page, "choosing-products-1440");
     await save();
     assert.deepEqual((await block("shelf")).products.map(({ product }) => product), ["many-1", "many-130", "many-7", "many-2", "many-129"]);
@@ -315,6 +330,9 @@ export default async function check({ origin, people, as }) {
     assert.notEqual(await scale(), auto);
     assert.match(await scale(), /^matrix\(0\.5,/);
     assert.equal(await zoom.innerText(), "50%");
+    const middle = what => what.evaluate(one => { const { top, height } = one.getBoundingClientRect(); return top + height / 2; });
+    const off = await middle(zoom.locator("span").first()) - await middle(page.locator("[data-puck-viewport-controls] button svg").first());
+    assert.ok(Math.abs(off) <= 1.5, `the zoom stands level with the buttons beside it, not ${off} away`);
     assert.match(await zoom.evaluate(one => getComputedStyle(one).fontFamily), /^"Souqak Readex"/);
     step("the shared drop-down with the keyboard, a link keeps its old target until the new one is chosen, and the zoom box");
 

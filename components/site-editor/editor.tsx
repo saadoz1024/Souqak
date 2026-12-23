@@ -162,7 +162,10 @@ function Header() {
   async function keepMine() {
     const other = theirs!;
     question.current!.close();
-    if (await save(other.revision)) keep({ page: other.data, mine: false, at: other.savedAt });
+    // Aside first: when the answer gets lost, the save may still have replaced their version on the server.
+    const theirOne: Kept = { page: other.data, mine: false, at: other.savedAt }, known = aside.some(old => samePage(old.page, other.data));
+    keep(theirOne);
+    if (!await save(other.revision) && !unclear.current.length && !known) setAside(list => list.filter(old => old !== theirOne));
   }
   function takeTheirs() {
     const other = theirs!, mine = pageOf(now().appState.data);
@@ -223,16 +226,18 @@ function Sections({ children }: { children: React.ReactNode }) {
     return [String(props.id), titleOf({ type, props } as Block, lang, view).filter(Boolean).join(": ")];
   }), [content, lang, view]);
   const unknown = useMemo(() => state === "ok" ? productsOn(content as Block[]).filter(id => !gone.includes(id) && !products.some(one => one.id === id)).slice(0, limits.products).join(" ") : "", [content, products, gone, state]);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!unknown) return;
-    let over = false;
+    let over = false, wait: ReturnType<typeof setTimeout> | undefined;
     void findProducts(account, store, { ids: unknown.split(" ") }).then(answer => {
-      if (over || typeof answer === "string") return;
+      if (over || answer === "denied") return;
+      if (typeof answer === "string") { wait = setTimeout(() => setTries(tries + 1), 10_000); return; }
       learn(answer.list);
       miss(unknown.split(" ").filter(id => !answer.list.some(one => one.id === id)));
     });
-    return () => { over = true; };
-  }, [unknown, account, store, learn, miss]);
+    return () => { over = true; clearTimeout(wait); };
+  }, [unknown, account, store, learn, miss, tries]);
   return <SectionsContext.Provider value={list}>{children}</SectionsContext.Provider>;
 }
 

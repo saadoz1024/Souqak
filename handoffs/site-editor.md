@@ -5,27 +5,18 @@
 - Updated: 23 December 2026
 
 ## Next
-1. **The column fault: cause found, proof still to run.** The page was loaded again in the middle of the check. Unsaved work is gone then, "Add" is open again, and the new text lands at the end: both columns empty.
-   Seen on 23 December, 12:46: two failure pictures show an editor that started over, and the log shows a second navigation. The moving code is right: Puck's own reducer does the same steps correctly in Node.
-   Most likely the development server reloads open pages while it compiles another one. **Not proven yet.** The check now stops with "the page was loaded again" (`sameVisit`).
-   Proof: `reload.mjs` (one reload on purpose) must print the old symptom, and a finished build must pass without any reload. If a finished build reloads too, it is our fault: look again.
-2. Run on a finished build, WITHOUT `--dev`. A build was started at 12:50, result in `build.log`; build again if a file of the app changed since. Each line in the background with its own log, on its own port, side by side (a finished build allows several):
-   `sh D:/Souqak-Setup/demo/fix/slot.sh node tools/app-local.mjs 3162 D:/Souqak-Setup/plan/logs-editor/both.mjs` (step 1, then step 2, then `slow` alone) and `... 3163 D:/Souqak-Setup/plan/logs-editor/reload.mjs`.
-   `both.mjs`, `reload.mjs`, `quick.sh` (types, unit, route, side by side) and all logs are in `D:/Souqak-Setup/plan/logs-editor`, pictures in `D:/Souqak-Setup/plan/shots-editor`. The queue for a place can take 15 minutes.
-3. What the last run (development, 12:45) proved and did not prove:
+State on 23 December, 13:45. **Steps 1 and 2 passed on a finished build with the repairs below, every part, no browser errors.** Pictures looked at: good.
 
-   | Part | State |
-   |---|---|
-   | Step 1 with a second clash; all 33 blocks in both languages; English at 1440 and 390; page before approval | Passed |
-   | Moving with the mouse, list and page: lifts, tilts, dashed place | Passed at 12:21, stopped by the reload at 12:46 |
-   | Moving with the keyboard, list and page, into a column, undo | Passed at 12:21 |
-   | Free board | **Not proven.** The check used a hidden copy (Puck draws the fields twice); corrected, not run to its end since |
-   | Choosing among 130 products, half a link, zoom box, 33 pictures counted, dragging and pressing them (`choosing`) | **Not proven**, stopped by the reload |
-   | `slow`: into a column 13 times, processor up to 12 times slower | **Not proven.** Two rounds passed. Then a block was pressed before it had its tab stop, so the key went nowhere; the check now waits for the tab stop |
-4. Look at the pictures again. Seen and good: add list with the small pictures (Arabic, English), drop-downs, zoom box, 390 in English, versions kept aside. In `all-blocks-*` a banner and a gap were far too high: the check copied the page without a doctype. Corrected, look again.
-   Then report to Head once, with a full page, a section being moved and English, and what was not tested. Send Code Review 6d228c40 alone for step 1, and say that its screen checks stand in the step 2 commit.
-5. Then step 3: publish and versions. **Merge `backend/base` 635a1cd9 first** (Backend, 23 December: reviewed, tested, pushed). It brings `keep: true` on `save` (use it in `keepMine`), `open` in `GET .../home` and in the answer to `publish` (after `show`, read again), and `GET|POST /api/vendor/opening/{store}`. A local database with an earlier `2026-12-31-store-opening.sql` must be rebuilt.
+1. **Code Review of 6d228c40: two faults, two small things. Repaired in the commit that brings this text; Code Review has to read it.** `lib/site-editor.ts` (a page that did arrive stays known), `keepMine` in `editor.tsx` (their version aside before saving),
+   `Goods` in `fields.tsx` (ticking moves nothing), `Sections` in `editor.tsx` (looks up again after 10 seconds). Also the zoom box stands level. Every one has a test that was seen to fail on the build without the repair.
+   When Code Review has passed: send Frontend (app/join, thread mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67) the commit id; it holds d7b39f32 and waits.
+2. **The reload: proven.** The development server loads open pages again while it compiles another one (`watch.mjs`: again and again). A finished build with 8 other addresses opened beside it: never. One reload on purpose gives the old symptom (`reload.mjs`).
+3. `sh D:/Souqak-Setup/plan/logs-editor/all.sh` builds and runs every job on its own port (3161 to 3166), then the watch on a development server (3167). Logs are named after the jobs; `all.sh nobuild` skips the build.
+4. Unsaved work and a reload: Head wants it to survive. Not built; the way proposed in the report to Head waits for an answer.
+5. Then step 3: publish and versions. **Merge `backend/base` 635a1cd9 first** (Backend, 23 December: reviewed, tested, pushed; one conflict, in `handoffs/backend-site-pages.md`). It brings `keep: true` on `save` (use it in `keepMine`), `open` in `GET .../home` and in the answer to `publish` (after `show`, read again), and `GET|POST /api/vendor/opening/{store}`. A local database with an earlier `2026-12-31-store-opening.sql` must be rebuilt.
+   Code Review wants to see the part where links get real addresses.
 
+Unsaved work today: it lives only in the open page. Leaving or reloading makes the browser ask first; after "yes", or after a crash, it is gone.
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.
 
 ## Code Review of step 1, 23 December: ISSUES, all seven repaired in 6d228c40

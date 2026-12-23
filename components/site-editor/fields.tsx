@@ -153,6 +153,9 @@ function Goods({ chosen, only, full, onPick, readOnly }: { chosen: string[]; onl
     }, 300);
     return () => { over = true; clearTimeout(wait); };
   }, [more, wanted, account, store, learn]);
+  // The chosen ones stand first, as they were when the list opened or a search began. Ticking moves nothing: another product
+  // would come under the pointer, and the second press of a double click would take it.
+  const [top, setTop] = useState(chosen);
   const has = ({ name }: ShopProduct) => [name.ar, name.en].some(one => one.toLocaleLowerCase().includes(wanted.toLocaleLowerCase()));
   const answer = found && found !== "failed" && found.search === wanted ? found : null;
   const hits = !wanted ? published : answer ? answer.ids.flatMap(id => published.filter(one => one.id === id)) : published.filter(has);
@@ -161,8 +164,8 @@ function Goods({ chosen, only, full, onPick, readOnly }: { chosen: string[]; onl
     <li key={id}><label><input type={only ? "radio" : "checkbox"} name={group} checked={chosen.includes(id)} disabled={readOnly || full && !chosen.includes(id)} onChange={event => onPick(id, event.target.checked)} /><bdi>{nameOne(id)}</bdi></label></li>
   );
   return <>
-    {none ? <p className={css.hint}>{none}</p> : total > 10 && !readOnly && <input type="search" value={search} aria-label={t("ابحث باسم المنتج", "Search by product name")} placeholder={t("ابحث باسم المنتج", "Search by product name")} onChange={event => setSearch(event.target.value)} />}
-    <ul>{[...chosen, ...hits.map(({ id }) => id).filter(id => !chosen.includes(id))].map(line)}</ul>
+    {none ? <p className={css.hint}>{none}</p> : total > 10 && !readOnly && <input type="search" value={search} aria-label={t("ابحث باسم المنتج", "Search by product name")} placeholder={t("ابحث باسم المنتج", "Search by product name")} onChange={event => { setSearch(event.target.value); setTop(chosen); }} />}
+    <ul>{[...new Set([...top, ...chosen.filter(id => !hits.some(one => one.id === id)), ...hits.map(({ id }) => id)])].map(line)}</ul>
     {wanted && <p className={css.hint} role="status">{found === "failed" && more ? t("تعذّر البحث الآن. حاول مرة أخرى.", "Searching did not work just now. Try again.")
       : more && !answer ? t("جارٍ البحث", "Searching") : t(`النتائج: ${answer?.total ?? hits.length}`, `Found: ${answer?.total ?? hits.length}`)}</p>}
     {rest > 0 && <p className={css.hint}>{t(`و${rest.toLocaleString("en-US")} غيرها. ابحث بالاسم لتجدها.`, `And ${rest.toLocaleString("en-US")} more. Search by name to find them.`)}</p>}

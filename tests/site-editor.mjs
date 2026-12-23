@@ -75,6 +75,15 @@ test("opening, saving and two people at one page", async t => {
   assert.equal((await mine("ط ي", send("vendor"), "8")).kind, "stale");
   assert.equal((await read()).data.content[0].props.value, "الزميل");
 
+  // The connection breaks twice: a first save arrives unseen, and the automatic second save of the next page is lost.
+  const again = (value, how) => saveDraft(me, "test-one", "10", page(value), how, unclear);
+  assert.deepEqual(await again("ك", blind), { kind: "refused", why: "unsure" });
+  let posts = 0;
+  const secondLost = async (address, init) => { if (init.method === "POST" && ++posts === 2) throw TypeError("Failed to fetch"); return send("vendor")(address, init); };
+  assert.deepEqual(await again("ك ل", secondLost), { kind: "refused", why: "unsure" });
+  assert.equal(posts, 2);
+  assert.deepEqual(await again("ك ل م", send("vendor")), { kind: "saved", revision: "12" }, "still one's own save, not somebody else's");
+
   // Before Souqak has approved a store there is no editor, and the server refuses too.
   const screen = (who, store) => siteScreen(new Headers({ host, cookie: cookies[who] }), store);
   assert.deepEqual([(await screen("vendor", "test-one")).kind, (await screen("vendor", "")).store], ["open", "test-one"]);
@@ -94,8 +103,8 @@ test("opening, saving and two people at one page", async t => {
   assert.equal(await readDraft(their, "test-one", send("other")), "denied");
   assert.deepEqual(await saveDraft(me, "test-one", "4", page("x"), send("other")), { kind: "refused", why: "other_account" }, "somebody else signed in in another tab");
   cookies.vendor = "souqak-session=nobody";
-  assert.deepEqual(await save("10", "x"), { kind: "refused", why: "signed_out" });
-  assert.deepEqual((await as(null, "SELECT revision::text FROM appearance_private.site_drafts")).map(row => row.revision), ["10"]);
+  assert.deepEqual(await save("12", "x"), { kind: "refused", why: "signed_out" });
+  assert.deepEqual((await as(null, "SELECT revision::text FROM appearance_private.site_drafts")).map(row => row.revision), ["12"]);
 });
 
 test("a store with more products than the editor holds", async t => {
