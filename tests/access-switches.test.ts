@@ -14,6 +14,7 @@ import type { Actor } from "../lib/server/reports.ts";
 import type { App, Member, Person } from "../lib/server/request.ts";
 import { changeStoreReturn, listStoreReturns, readReturn, readStoreReturn } from "../lib/server/returns.ts";
 import { changeReview, createProductReviews, createShopperReview, listReviews, writeReview } from "../lib/server/reviews.ts";
+import { publicSitePage } from "../lib/server/site.ts";
 import { createPublicStores, publicArrivals, publicBranches, publicStore, publicStores } from "../lib/server/store-settings.ts";
 import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 
@@ -70,13 +71,13 @@ test("store pages, followers and reviews are closed, for a page that calls the f
   for (const value of offValues) {
     set(t, "stores", value);
     for (const answer of [publicStores(query, null), publicStore(query, "cedar"), publicBranches(query, "cedar"),
-      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), takesInvestors(query, "shop-a"), listReviews(query, "cup", {}),
+      publicArrivals(query, "cedar", null, 1), publicSitePage(query, "cedar", "home"), storeFollowers(query, "shop-a"), takesInvestors(query, "shop-a"), listReviews(query, "cup", {}),
       writeReview(person(query), "cup", { stars: 5 }), changeReview(person(query), "r-1", { action: "vote", helpful: true })])
       assert.deepEqual(await answer, { ok: false, code: "stores_closed" }, String(value));
     const stores = createPublicStores(query, origin);
     const reviews = createProductReviews(async () => person(query), query, origin);
     for (const answer of [stores(request()), stores(request(), ["cedar"]), stores(request(), ["cedar", "branches"]),
-      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"), sendTakesInvestors(query, "shop-a"),
+      stores(request(), ["cedar", "arrivals"]), stores(request(), ["cedar", "pages", "home"]), sendFollowers(query, "shop-a"), sendTakesInvestors(query, "shop-a"),
       reviews(request(), "cup"),
       reviews(request("POST", { stars: 5 }), "cup"),
       createShopperReview(async () => person(query), origin)(request("POST", { action: "vote" }), "r-1")])

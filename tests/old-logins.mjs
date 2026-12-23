@@ -7,7 +7,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 
-// The first file of the one connection. Older logins keep exactly what the files before it give.
+// The first file of the one connection. Older logins keep what the files before it give, except `closed`.
 const firstNew = "2026-12-24-01-app-connection.sql";
 
 // New, and still open to an older role. Each needs its reason.
@@ -21,6 +21,13 @@ const exceptions = {
   "sq_publish: EXECUTE function souqak.catalog_allowed(text,text)": "the row rules of the products",
   "sq_publish: EXECUTE function souqak.hold_store_of(text)": "inside souqak.publish_product",
   "sq_publish: EXECUTE function souqak.listing_review_on()": "inside souqak.publish_product",
+};
+
+// Taken away on purpose. Each needs its reason.
+const closed = {
+  // Both write the draft that the store page now keeps, past its checks. The website pages took their place.
+  "sq_member: EXECUTE function appearance_private.access_draft(text,text,text,bigint,jsonb)": "the pilot's old editor",
+  "sq_member: EXECUTE function appearance_private.publish_draft(text,text,text,bigint)": "the pilot's old editor",
 };
 
 // Every right on a schema, function, table, view, sequence or column that is not the owner's.
@@ -69,9 +76,9 @@ test("rights in the database", async t => {
     assert.deepEqual(opened(after), Object.keys(exceptions).sort());
   });
 
-  await t.test("older logins lose nothing", () => {
+  await t.test("older logins lose nothing, except what is named here", () => {
     assert.ok(before.length > 40);
-    assert.deepEqual(before.filter(line => !after.includes(line)), []);
+    assert.deepEqual(before.filter(line => !after.includes(line)).sort(), Object.keys(closed).sort());
   });
 
   await t.test("the app may call only what the server code calls", async () => {
