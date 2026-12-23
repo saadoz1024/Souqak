@@ -68,7 +68,7 @@ Two actions work only when a later part is in: approving a vendor (7 needs 15), 
 
 ## 6. What the Head added
 
-- Renaming only after Frontend's written answer that no database is worth keeping, and after 6 and 19a are joined. One commit, full check, 176 green. 11, 16 and 17 know the names; their files keep `2026-12-25-`.
+- Renaming only after Frontend's written answer that no database is worth keeping, and after 6 and 19a are joined. Both answered "none". **Two commits in one push, as Quality asked:** first only renames, the SQL files byte for byte the same, with nothing but the pilot list and the file names in tests adjusted, and no file that main already has renamed; then the moves of content (`order_store_name`, `label`, `shopper.basket.own`, part 11 as its own file). Full check, 176 green. 11, 16 and 17 know the names; their files keep `2026-12-25-`.
 - **Part 1 is ordered.** The `shopper.basket.own` line moves to part 3. The pull request shows: the suites on this part alone, old migrations plus this part on real PostgreSQL, dashboards, stock and documents as before without a database. Code Review and Quality check it, hardest on code that main already uses. **I do not merge it:** I report the exact commit, the Head chooses the moment, because a demo release is prepared on today's main.
 - Parts 2 to 16 wait for Saad's own yes. Cuts may be prepared locally, no pull request.
 - Parts 10 and 15 are cut in two, tables first, then server. Their pull requests name the public routes and test the guest rules of `docs/CODE-APPROVAL.md`: published products of active stores only, chosen before search and counts, no private fields.
