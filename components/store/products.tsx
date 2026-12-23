@@ -63,7 +63,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { items, counts, total, page, size } = list;
-  const rows = items.map(({ id }) => id).join(), drawn = useRef(rows), panel = useRef<HTMLElement>(null);
+  const rows = items.map(({ id }) => id).join(), drawn = useRef(rows), panel = useRef<HTMLElement>(null), room = useRef<HTMLDivElement>(null);
   const seesStock = counts.outOfStock !== null;
   const pages = Math.max(1, Math.ceil(total / size));
   const picked = items.filter(({ id }) => ticked.has(id));
@@ -104,6 +104,12 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     if (drawn.current !== rows) moved(drawn.current && rows ? panel.current!.querySelector("table") : panel.current);
     drawn.current = rows;
   }, [rows]);
+  // The message leaves with the next press. At the end of the page everything would slide down then, and the second press of a
+  // double click would change the next product. So the page never gets shorter: the room of the highest message stays.
+  useLayoutEffect(() => {
+    const box = room.current;
+    if (box?.childElementCount) box.style.minBlockSize = box.getBoundingClientRect().height + "px";
+  }, [message, old]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
     setOld(null);
@@ -402,18 +408,6 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
         )}
       </section>
 
-      <div className={css.messageBox} role="status">
-        {(message.length > 0 || old) && (
-          <div className={css.message}>
-            <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
-            {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
-            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page })) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
-            {/* As long as the list is old, the way to read it again stays. */}
-            {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
-          </div>
-        )}
-      </div>
-
       <div className={css.pager}>
         <p role="status">{total ? t(`عرض ${(page - 1) * size + 1} إلى ${(page - 1) * size + items.length} من ${total} نتيجة`,
           `Showing ${(page - 1) * size + 1} to ${(page - 1) * size + items.length} of ${total} results`) : t("0 نتيجة", "0 results")}</p>
@@ -431,6 +425,19 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
         <div className={css.size}><span id="size-label">{t("عرض", "Show")}</span>
           <span className={css.pick}><select aria-labelledby="size-label" value={chosen.size} onChange={event => go({ size: event.target.value })}>
             {pageSizes.map(n => <option key={n}>{n}</option>)}</select><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></span></div>
+      </div>
+
+      {/* The last thing on the page, so that nothing lies below it that it could push. */}
+      <div ref={room} className={css.messageBox} role="status">
+        {(message.length > 0 || old) && (
+          <div className={css.message}>
+            <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
+            {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
+            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page })) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
+            {/* As long as the list is old, the way to read it again stays. */}
+            {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
+          </div>
+        )}
       </div>
 
       {/* V055. The server cannot bring a deleted product back, so the page asks first. */}

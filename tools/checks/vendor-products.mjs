@@ -990,6 +990,87 @@ export default async function check({ origin, people, as }) {
     assert.equal((await as(null, "SELECT id FROM souqak.products WHERE id = 'said-b'")).length, 0);
     await context.close();
   });
+  // The message under the list comes, goes and changes its height. At the end of the page everything slid down when it left, and
+  // the second press of a double click published the next product. Only with a slow answer: a fast one holds the page again.
+  const roomy = [["ar", 1440, 900], ["en", 1440, 900], ["ar", 1440, 700], ["en", 1440, 700], ["en", 1024, 768], ["ar", 390, 844]];
+  const middles = () => { window.middle = e => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }; };
+  async function room(lang, width, height, own, before) {
+    await as(null, "INSERT INTO souqak.products SELECT $1 || n, 'test-one', $1 || n, false, $1 || n, $1 || n, 'وصف', 'Text', 'home', 'brand', 1000, 1000, 4, 'store', 1 FROM generate_series(1, 9) n", [own]);
+    const { context, page } = await open("vendor", lang, width, list + "&search=" + own), api = "**/api/vendor/products/**";
+    await page.setViewportSize({ width, height });
+    await page.evaluate(middles);
+    const message = page.locator('main div[role="status"] li'), sent = [];
+    if (before === "one line") await page.getByRole("switch").first().click();
+    if (before === "several lines") {
+      // Three products whose answers never came, each named in the message.
+      await page.route(api, route => route.abort());
+      for (const n of [0, 1, 2]) await page.locator("tbody input:not([role])").nth(n).check();
+      await page.getByRole("button", { name: lang === "ar" ? "نشر" : "Publish", exact: true }).click();
+    }
+    if (before) {
+      await message.nth(before === "one line" ? 0 : 2).waitFor();
+      await page.unroute(api);
+      await page.waitForLoadState("networkidle");
+      await page.waitForTimeout(1200);
+    }
+    await page.route(api, async route => { await new Promise(done => setTimeout(done, 600)); await route.continue().catch(() => {}); });
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push(request.url().split("/").at(-1)); });
+    return { context, page, message, sent, ticks: () => page.locator("tbody input:not([role]):checked").count(), press: at => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at) };
+  }
+  for (const [lang, width, height] of roomy) for (const how of ["one line", "several lines", "one that arrives"]) await step(`room ${how} ${lang} ${width}x${height}: a double click on a switch changes that product only`, () => Promise.all([80, 250, 400].map(async gap => {
+    const own = `room-${how.length}-${lang}${width}x${height}-${gap}-`;
+    const { context, page, message, sent, ticks, press } = await room(lang, width, height, own, how === "one that arrives" ? "" : how);
+    const free = () => page.evaluate(() => {
+      const all = [...document.querySelectorAll("tbody [role=switch]")].filter(e => { const [x, y] = window.middle(e); return !e.checked && !e.disabled && y > 0 && document.elementFromPoint(x, y)?.closest("label") === e.closest("label"); });
+      const one = all.at(-2) ?? all.at(-1);
+      return { at: window.middle(one), name: one.getAttribute("aria-label").match(/room\S+/)[0] };
+    });
+    const stands = () => page.evaluate(() => [scrollY, document.querySelector("table").getBoundingClientRect().top, document.querySelector("#size-label").getBoundingClientRect().top].map(Math.round));
+    await page.evaluate(() => scrollTo(0, 1e6));
+    await page.waitForTimeout(900);
+    if (how === "one that arrives") {
+      // Its answer comes between the two presses.
+      await page.getByRole("switch").first().evaluate(e => e.click());
+      await page.evaluate(() => scrollTo(0, 1e6));
+      await page.waitForTimeout(600 - gap / 2);
+    }
+    const first = sent.length, { at, name } = await free(), before = await stands();
+    await press(at);
+    await page.waitForTimeout(gap);
+    const between = await stands();
+    await press(at);
+    await message.first().waitFor();
+    await page.waitForTimeout(1500);
+    const after = await stands();
+    assert.deepEqual([[...new Set(sent.slice(first))], await ticks() > (how === "several lines" ? 3 : 0)], [[name], false], `${gap} ms: nothing else was changed`);
+    assert.deepEqual([between, after], [before, before], `${gap} ms: nothing slides`);
+    // One press on purpose, on the next one.
+    const next = await free();
+    await press(next.at);
+    await until(async () => sent.at(-1), next.name);
+    await context.close();
+  })));
+  for (const [lang, width, height] of roomy) await step(`room cross ${lang} ${width}x${height}: a double click on the cross reaches nothing below it`, () => Promise.all([80, 250, 400].map(async gap => {
+    const { context, page, sent, ticks, press } = await room(lang, width, height, `room-x-${lang}${width}x${height}-${gap}-`, "one line");
+    const at = await page.evaluate(() => {
+      // Right above something of the list that can be pressed, if the page can stand so.
+      const x = document.querySelector('main div[role="status"] button:last-child');
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 6) {
+        scrollTo(0, y);
+        const at = window.middle(x);
+        if (document.elementFromPoint(...at)?.closest("button") === x && document.elementsFromPoint(...at).some(e => e.closest("table label"))) return at;
+      }
+    });
+    if (at) {
+      await page.waitForTimeout(900);
+      await press(at);
+      await page.waitForTimeout(gap);
+      await press(at);
+      await page.waitForTimeout(1300);
+      assert.deepEqual([sent, await ticks()], [[], 0], `${gap} ms`);
+    } else if (gap === 80) console.log("     nothing of the list can lie under the cross here");
+    await context.close();
+  })));
   await step("switch: a double click hides one product, not the next one too", async () => {
     const ids = ["a", "b", "c"].map(x => "flip-" + x);
     for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج يخفى',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);

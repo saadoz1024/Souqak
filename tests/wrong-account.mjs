@@ -24,8 +24,6 @@ const others = {
   "local-shopper/orders/[id]": "old local demo, refuses every write",
   "supplier/quote-preview": "old local demo, saves nothing",
   "vendor/appearance/[store]": "old store editor with its own session",
-  "vendor/appearance/[store]/draft": "old store editor with its own session",
-  "vendor/appearance/[store]/publish": "old store editor with its own session",
   "vendor/handover/[store]": "closed: nothing connects it",
   "vendor/handover/[store]/invitations": "closed: nothing connects it",
   "vendor/inventory": "old stock page with its own session",
@@ -40,6 +38,7 @@ const right = {
   "files/mine/[purpose]/[[...record]]": { purpose: "return-picture", record: [uuid] },
   "files/of/[store]/[purpose]/[[...record]]": { purpose: "store-document", record: ["one"] },
   "staff/content/[[...path]]": { path: ["items"] },
+  "vendor/site/[store]/[[...path]]": { path: ["home"] },
   "vendor/store/[store]/[[...path]]": { path: [] },
 };
 const bodies = { "catalog/visits": { kind: "product", name: "test-one-product-1" } };

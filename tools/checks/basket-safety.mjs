@@ -543,6 +543,8 @@ export default async function check({ origin, people, as }) {
     await page.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
     await box(page).waitFor({ state: "hidden" });
     await context.close();
+    // The other cases choose this product without options.
+    await as(null, "DELETE FROM souqak.product_combinations WHERE product_id = 'test-one-product-2'");
   });
   for (const width of [1440, 390]) await step(`later ${width}: a second press on Not now reaches nothing below it`, async () => {
     const who = width === 390 ? "twoStores" : "closedStore", all = { chair: 3, sweater: 3, perfume: 3 };

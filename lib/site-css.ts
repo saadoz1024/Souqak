@@ -1,0 +1,51 @@
+// Turns the design options of a block (`look` in lib/site-blocks.ts) into CSS. Only names, numbers in their range and
+// colours get through, so nothing that a person typed ever becomes CSS by itself.
+import { look, type Field } from "./site-blocks.ts";
+
+export const siteFonts: Record<string, string> = {
+  "readex-pro": '"Readex Pro Variable"', alexandria: '"Alexandria Variable"', inter: '"Inter Variable"', "inter-tight": '"Inter Tight Variable"',
+};
+const hover: Record<string, string> = { lift: "translate:0 -8px", grow: "scale:1.05", fade: "opacity:.6" };
+const plain: Record<string, [property: string, unit?: string]> = {
+  width: ["max-width", "px"], minh: ["min-height", "px"], pt: ["padding-block-start", "px"], pb: ["padding-block-end", "px"],
+  ps: ["padding-inline-start", "px"], pe: ["padding-inline-end", "px"], mt: ["margin-block-start", "px"], mb: ["margin-block-end", "px"],
+  gap: ["gap", "px"], ai: ["align-items"], order: ["order"], fs: ["font-size", "px"], fw: ["font-weight"], lh: ["line-height"],
+  ta: ["text-align"], col: ["color"], op: ["opacity"], bw: ["border-width", "px"], bs: ["border-style"], bc: ["border-color"],
+  r: ["border-radius", "px"], rot: ["rotate", "deg"], sc: ["scale"],
+};
+
+function clean(field: Field, value: unknown): string | number | boolean | undefined {
+  if (field.kind === "number") return typeof value === "number" && value >= field.min && value <= field.max ? value : undefined;
+  if (field.kind === "choice") return field.of.find(one => one === value);
+  if (field.kind === "colour") return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
+  return field.kind === "yes" && typeof value === "boolean" ? value : undefined;
+}
+
+function rules(name: string, given: unknown): string {
+  const raw = (given ?? {}) as Record<string, unknown>;
+  const v = Object.fromEntries(Object.entries(look).flatMap(([key, field]) => {
+    const value = clean(field, raw[key]);
+    return value === undefined ? [] : [[key, value]];
+  }));
+  const out = Object.entries(v).flatMap(([key, value]) => plain[key] ? [`${plain[key][0]}:${value}${plain[key][1] ?? ""}`] : []);
+  if (v.cols) out.push(`display:grid;grid-template-columns:repeat(${v.cols},minmax(0,1fr))`);
+  if (v.self) out.push(`margin-inline:${v.self === "start" ? "0 auto" : v.self === "end" ? "auto 0" : "auto"}`);
+  if (v.sticky !== undefined) out.push(v.sticky ? "position:sticky;top:0;z-index:5" : "position:static");
+  if (v.font) out.push(`font-family:${siteFonts[String(v.font)]},sans-serif`);
+  if (v.bg) out.push(v.bg2 ? `background:linear-gradient(${v.ang ?? 90}deg,${v.bg},${v.bg2})` : `background:${v.bg}`);
+  if (v.bw && !v.bs) out.push("border-style:solid");
+  if (v.sh) out.push(`box-shadow:0 ${Number(v.sh) / 3}px ${v.sh}px #16152433`);
+  if (v.ent && v.ent !== "none") out.push(`animation:shop-${v.ent} .7s both`);
+  if (v.hide) out.push("display:none!important");
+  return (out.length ? `.${name}{${out.join(";")}}` : "") + (hover[String(v.hov)] ? `.${name}:hover{${hover[String(v.hov)]}}` : "");
+}
+
+/** The class of one block. Ids are letters, digits, "-" and "_" already; this holds for a page that nobody checked too. */
+export const blockClass = (id: unknown) => "b-" + String(id).replace(/[^\w-]/g, "");
+
+/** The CSS of one block: for all devices, then what phones change. */
+export function lookCss(id: unknown, given: unknown): string {
+  const { all, phone } = (given ?? {}) as { all?: unknown; phone?: unknown };
+  const small = rules(blockClass(id), phone);
+  return rules(blockClass(id), all) + (small && `@media(max-width:600px){${small}}`);
+}

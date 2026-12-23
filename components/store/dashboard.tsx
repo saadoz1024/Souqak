@@ -26,6 +26,7 @@ export type HeaderData = {
 /** The vendor's menu. A place without an address has no real page yet. */
 const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; en: string; href?: string }[] = [
   { key: "home", icon: "home", ar: "الرئيسية", en: "Home" },
+  { key: "site", icon: "shapes", ar: "موقعي", en: "My website", href: "/vendor/site" },
   { key: "orders", icon: "box", ar: "الطلبات", en: "Orders" },
   { key: "products", icon: "bag", on: "bagOn", ar: "المنتجات", en: "Products", href: "/vendor/products" },
   { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers" },

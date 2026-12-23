@@ -607,7 +607,8 @@ async function testNativePilot(t, prefix) {
   assert.equal(sql(`SELECT count(*), count(published_at), count(published_by) FROM appearance_private.published_versions`),
     prefix === 17 ? "1|0|0" : "0|0|0");
   if (prefix === 17) {
-    assert.equal(sql(publish), "ok|3");
+    // The website pages took the place of the older editor. What it published stays.
+    assert.throws(() => sql(publish), /permission denied for (?:schema|function)/);
     assert.equal(publicationState(), savedPublication);
   }
   checkDashboards();

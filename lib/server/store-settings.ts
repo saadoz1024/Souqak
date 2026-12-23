@@ -1,8 +1,8 @@
 // The settings of a store and its public page. Server only.
 // Tables and database checks: db/migrations/2026-12-24-22-store-settings.sql.
-import { sections } from "../appearance.ts";
 import { permits } from "../membership.ts";
 import { closed } from "./access-switches.ts";
+import { isSitePage, publicSitePage } from "./site.ts";
 import type { Query } from "./db.ts";
 import type { Member, Who } from "./request.ts";
 import { refuse as refuseRequest, send } from "./route.ts";
@@ -66,24 +66,8 @@ const profile = shape({
   policies: optional(shape(Object.fromEntries(policies.map(name => [name, optional(eitherLanguage(5000, true))])))),
 }, true);
 
-// A kind and an id, never a free address, so a menu cannot lead to a foreign site.
-const target: Rule = raw => {
-  const kind = (raw as Fields | null)?.kind;
-  const id = kind === "section" ? oneOf(...sections) : kind === "policy" ? oneOf(...policies)
-    : kind === "category" || kind === "product" ? slug : null;
-  return shape({ kind: required(oneOf("home", "section", "category", "product", "branches", "policy")),
-    ...(id && { id: required(id) }) })(raw);
-};
-const page = shape({
-  theme: oneOf("default", "blue", "green", "yellow"),
-  heading: optional(eitherLanguage(80)),
-  sections: list(shape({ id: required(oneOf(...sections)), visible: yesNo }), sections.length),
-  products: list(slug, 24),
-  fonts: shape({ ar: oneOf("alexandria", "readex-pro"), en: oneOf("inter", "inter-tight") }),
-  menu: list(shape({ label: required(eitherLanguage(40)), to: required(target) }), 12),
-  header: shape({ follow: yesNo, chat: yesNo, branches: yesNo, share: yesNo }),
-  profile,
-}, true);
+// How the website looks is not here: lib/server/site.ts.
+const page = shape({ profile }, true);
 
 const linkField = "profile.handle";
 const savedPage = (answer: Fields) => ({ revision: answer.revision as string, page: answer.page as Fields | null });
@@ -304,10 +288,8 @@ export async function publicStore(guest: Query, handle: string, now = Date.now()
   if (!found.ok) return found;
   const store = found.value;
   return { ok: true, value: {
-    ...card(store), heading: shown(store.heading), opening: openingToday(store.hours as Hours | null, now),
+    ...card(store), opening: openingToday(store.hours as Hours | null, now),
     policies: Object.fromEntries(Object.entries(store.policies ?? {}).map(([name, value]) => [name, shown(value)])),
-    menu: (store.menu as Fields[]).map(entry => ({ ...entry, label: shown(entry.label) })),
-    products: await productCards(guest, store.products as string[]),
   } };
 }
 
@@ -393,7 +375,7 @@ export function createStoreSettings(resolve: Who["member"], origin: string,
   };
 }
 
-/** /api/stores lists the open stores. /{link} is one page, with /branches and /arrivals below it. */
+/** /api/stores lists the open stores. /{link} is one store, with /branches, /arrivals and /pages/{page} of its website below it. */
 export function createPublicStores(guest: Query, origin: string) {
   return (request: Request, path: readonly string[] = []): Promise<Response> => receive(request, origin, ["GET"],
     async () => guest, async () => {
@@ -402,6 +384,8 @@ export function createPublicStores(guest: Query, origin: string) {
       if (!search) return refuseRequest(400, "invalid");
       if (handle === undefined)
         return search.after === undefined || isId(search.after) ? send(await publicStores(guest, search.after ?? null)) : refuseRequest(400, "invalid");
+      if (part === "pages" && isId(handle) && rest.length === 1 && isSitePage(rest[0]))
+        return send(await publicSitePage(guest, handle, rest[0]));
       if (rest.length || !isId(handle)) return refuseRequest(404, "missing");
       if (part === undefined) return send(await publicStore(guest, handle));
       if (part === "branches") return send(await publicBranches(guest, handle));

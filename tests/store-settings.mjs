@@ -36,7 +36,7 @@ test("store page", async t => {
   await t.test("a draft is private until it is published, and later changes too", async () => {
     assert.deepEqual(good(await readPage(owner)),
       { revision: "0", page: null, live: null, versions: [], history: [] });
-    const draft = good(await savePage(owner, "0", { theme: "blue", profile: profile("cedar") }));
+    const draft = good(await savePage(owner, "0", { profile: profile("cedar") }));
     assert.equal(draft.revision, "1");
     assert.equal((await publicStore(guest, "cedar")).code, "missing");
     assert.deepEqual(good(await publicStores(guest, null)).stores, []);
@@ -44,7 +44,7 @@ test("store page", async t => {
     assert.deepEqual(good(await publishPage(owner, "1")), { live: "1" });
     const store = good(await publicStore(guest, "cedar"));
     // The form had one box: the visitor reads that name in both languages.
-    assert.deepEqual([store.handle, store.theme, store.name], ["cedar", "blue", { ar: "Cedar", en: "Cedar" }]);
+    assert.deepEqual([store.handle, store.name], ["cedar", { ar: "Cedar", en: "Cedar" }]);
     assert.deepEqual([store.rating.average, store.rating.ratings], [null, 0], "unknown, never invented");
     assert.deepEqual(good(await publicStores(guest, null)).stores.map(one => one.handle), ["cedar"]);
 
@@ -57,15 +57,13 @@ test("store page", async t => {
   await t.test("a save changes the parts it was given and leaves the others", async () => {
     const before = good(await readPage(owner));
     good(await savePage(owner, before.revision, {
-      fonts: { ar: "readex-pro", en: "inter" }, header: { follow: true, chat: false, branches: true, share: true },
       profile: { contact: { phone: "+966 50 000 0000", email: "" }, hours: { sun: [{ from: "09:00", to: "17:00" }] } },
     }));
     const { page, history } = good(await readPage(reader));
-    assert.equal(page.theme, "blue");
     assert.equal(page.profile.handle, "cedar");
     assert.deepEqual(page.profile.contact, { phone: "+966500000000", email: null });
     assert.deepEqual([history[0].actor, history[0].action, history[0].changes.parts],
-      ["owner", "edit", ["fonts", "header", "profile.contact", "profile.hours"]]);
+      ["owner", "edit", ["profile.contact", "profile.hours"]]);
     assert.match(history[0].at, /^\d{4}-\d\d-\d\dT.*Z$/);
   });
 
@@ -82,7 +80,7 @@ test("store page", async t => {
 
   await t.test("a double click saves and publishes once", async () => {
     const seen = await revisionOf(owner);
-    const wish = { theme: "green" };
+    const wish = { profile: { name: { ar: "", en: "Twice" } } };
     const [first, again] = [await savePage(owner, seen, wish), await savePage(owner, seen, wish)];
     assert.deepEqual(good(again), good(first));
     const before = [await versions("shop-a"), await lines()];
@@ -164,14 +162,14 @@ test("store page", async t => {
     const seen = await revisionOf(owner);
     let asked = 0;
     const unasked = { ...reader, query: () => { asked++; throw Error(); } };
-    assert.equal((await savePage(unasked, seen, { theme: "blue" })).code, "denied");
+    assert.equal((await savePage(unasked, seen, { profile: { name: { ar: "", en: "Blue" } } })).code, "denied");
     assert.equal((await publishPage(unasked, seen)).code, "denied");
     assert.equal((await restorePage(unasked, seen, "1")).code, "denied");
     assert.equal(asked, 0, "the server refuses before it asks");
 
     // These claim every permission, so only the database can stop them.
     for (const liar of [member("reader", { permissions: all }), member("other", { merchantId: "shop-a" })]) {
-      assert.equal((await savePage(liar, seen, { theme: "blue" })).code, "denied");
+      assert.equal((await savePage(liar, seen, { profile: { name: { ar: "", en: "Blue" } } })).code, "denied");
       assert.equal((await publishPage(liar, seen)).code, "denied");
       assert.equal((await restorePage(liar, seen, "1")).code, "denied");
     }
@@ -202,11 +200,11 @@ test("store page", async t => {
     await db.exec("UPDATE souqak.stores SET active=false WHERE id='shop-a'");
     assert.equal((await publicStore(guest, "cedar")).code, "missing");
     assert.ok(!good(await publicStores(guest, null)).stores.some(one => one.handle === "cedar"));
-    assert.equal((await savePage(owner, await revisionOf(owner), { theme: "blue" })).code, "denied");
+    assert.equal((await savePage(owner, await revisionOf(owner), { profile: { name: { ar: "", en: "Blue" } } })).code, "denied");
     await db.exec("UPDATE souqak.stores SET active=true WHERE id='shop-a'");
   });
 
-  await t.test("products, menu, categories and arrivals show only what is public now", async () => {
+  await t.test("categories and arrivals show only what is public now", async () => {
     const add = (id, store, category, published) => db.query(`INSERT INTO souqak.products (id, merchant_id, slug,
       published, name_ar, name_en, description_ar, description_en, category, brand, price_halalas, original_halalas,
       rating, store_label, cost_halalas) VALUES ($1,$2,$1,false,'ا','A','ا','A',$3,'b',100,100,0,'s',0)`,
@@ -215,21 +213,13 @@ test("store page", async t => {
     await add("plate", "shop-a", "kitchen", true);
     await add("lamp", "shop-a", "light", false);
     await add("foreign", "shop-b", "kitchen", true);
-    const label = { ar: "", en: "x" };
-    const to = (kind, id) => ({ label: { ar: "", en: `${kind} ${id ?? ""}` }, to: { kind, ...(id && { id }) } });
-    good(await savePage(owner, await revisionOf(owner), { products: ["plate", "lamp", "foreign", "cup"],
-      menu: [to("home"), to("product", "cup"), to("product", "lamp"), to("product", "foreign"), to("category", "kitchen"),
-        to("category", "light"), to("branches"), to("policy", "returns"), to("policy", "privacy")],
+    good(await savePage(owner, await revisionOf(owner), {
       profile: { policies: { returns: { ar: "", en: "Seven days" } } } }));
     good(await publishPage(owner, await revisionOf(owner)));
     const store = good(await publicStore(guest, "cedar"));
-    assert.deepEqual(store.products.map(one => one.slug), ["plate", "cup"]);
-    assert.deepEqual(store.menu.map(one => one.label.en.trim()),
-      ["home", "product cup", "category kitchen", "policy returns"]);
     assert.deepEqual(store.categories, [{ id: "kitchen", productCount: 2 }]);
     assert.equal(store.productCount, 2);
     assert.equal(store.policies.privacy, null);
-    assert.ok(label);
 
     const fresh = good(await publicArrivals(guest, "cedar", null, 1));
     assert.deepEqual([fresh.total, fresh.products.map(one => one.slug)], [2, ["plate", "cup"]]);
@@ -251,22 +241,17 @@ test("store page", async t => {
     assert.deepEqual([last.stores.map(one => one.handle), last.next], [["oak"], null]);
   });
 
-  await t.test("the older editor changes its four parts and keeps the new ones", async () => {
-    await db.query("INSERT INTO team_private.state (merchant_id, payload) VALUES ('shop-a',$1)", [JSON.stringify(
-      { members: [["owner", { membershipVersion: "v1" }]], pending: [], events: [] })]);
-    await db.exec(`INSERT INTO appearance_private.entitlements VALUES ('owner','shop-a','v1','appearance.read'),
-      ('owner','shop-a','v1','appearance.save')`);
+  await t.test("the look is no longer part of this page", async () => {
     const before = good(await readPage(owner));
-    const old = { theme: "linen", heading: { ar: "أ", en: "a" }, sections: [], products: [] };
-    const save = (expected, layout) => as("owner", "shop-a",
-      "SELECT * FROM appearance_private.access_draft('owner','shop-a','v1',$1,$2::jsonb)", [expected, layout && JSON.stringify(layout)]);
-    const [saved] = (await save(before.revision, old)).rows;
-    assert.deepEqual([saved.outcome, saved.layout], ["ok", old]);
-    const after = good(await readPage(owner));
-    assert.deepEqual(after.page.profile, before.page.profile);
-    assert.deepEqual(after.page.menu, before.page.menu);
-    assert.equal(after.page.theme, "linen");
-    assert.deepEqual((await save(null, null)).rows[0].layout, old);
+    assert.deepEqual((await savePage(owner, before.revision, { theme: "blue" })).errors, { theme: "not_supported" });
+    // An older draft can still hold it. The next save drops it, also when the server let it through.
+    await db.exec(`UPDATE appearance_private.drafts SET layout = layout || '{"theme":"blue","menu":[]}' WHERE merchant_id='shop-a'`);
+    const { rows: [{ answer }] } = await as("owner", "shop-a", "SELECT souqak.save_store_page('shop-a',$1,$2::jsonb) AS answer",
+      [before.revision, JSON.stringify({ theme: "green", profile: { name: { ar: "", en: "Plain" } } })]);
+    assert.equal(answer.outcome, "ok");
+    assert.deepEqual(Object.keys(good(await readPage(owner)).page), ["profile"]);
+    const store = good(await publicStore(guest, "cedar"));
+    for (const part of ["theme", "heading", "sections", "fonts", "header", "menu", "products"]) assert.ok(!(part in store), part);
   });
 
   await t.test("an approved application starts with its link and draft", async () => {
@@ -376,11 +361,11 @@ test("store page", async t => {
     assert.equal(page.status, 200);
     assert.equal(page.headers.get("cache-control"), "no-store");
     const { revision } = (await page.json()).result;
-    const saved = await send(settings, "POST", { action: "save", revision, page: { theme: "yellow" } })("", "shop-a", []);
-    assert.deepEqual([saved.status, (await saved.json()).result.page.theme], [200, "yellow"]);
-    const late = await send(settings, "POST", { action: "save", revision, page: { theme: "blue" } })("", "shop-a", []);
+    const saved = await send(settings, "POST", { action: "save", revision, page: { profile: { name: { ar: "", en: "Yellow" } } } })("", "shop-a", []);
+    assert.deepEqual([saved.status, (await saved.json()).result.page.profile.name.en], [200, "Yellow"]);
+    const late = await send(settings, "POST", { action: "save", revision, page: { profile: { name: { ar: "", en: "Blue" } } } })("", "shop-a", []);
     assert.deepEqual([late.status, await late.json()], [409, { error: "stale", revision: String(Number(revision) + 1) }]);
-    const foreign = await send(settings, "POST", { action: "save", revision, page: { theme: "blue" } },
+    const foreign = await send(settings, "POST", { action: "save", revision, page: { profile: { name: { ar: "", en: "Blue" } } } },
       { origin: "https://elsewhere.test" })("", "shop-a", []);
     assert.equal(foreign.status, 403);
     assert.equal((await send(settings, "GET")("", "shop-b", [])).status, 401);

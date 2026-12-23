@@ -1,0 +1,101 @@
+/* Souqak's own controls around the store. Values from docs/DESIGN-SYSTEM.md. */
+.editor { position: fixed; inset: 0; --ink: #1f242e; --edge: #8d93a2; color: var(--ink); background: #f9fafc; font-size: 14px; line-height: 20px; }
+.editor :global(.Puck) {
+  --puck-font-family: "Souqak Readex", Tahoma, Arial, sans-serif;
+  --puck-color-azure-01: #21133a; --puck-color-azure-02: #392265; --puck-color-azure-03: #623890; --puck-color-azure-04: #7444a4; --puck-color-azure-05: #7444a4;
+  --puck-color-azure-06: #a283c4; --puck-color-azure-07: #b79fd2; --puck-color-azure-08: #ccbadf; --puck-color-azure-09: #e0d5ec; --puck-color-azure-10: #efe9f5;
+  --puck-color-azure-11: #f7f4fa; --puck-color-azure-12: #fbf9fc;
+  --puck-color-grey-04: #4e5663; --puck-color-grey-05: #686e7d; --puck-color-grey-09: #e9ebf0; --puck-color-grey-10: #f1f3f7; --puck-color-grey-11: #f9fafc; --puck-color-grey-12: #fff;
+  /* Puck works these out on the whole page, so changing the colours above does not reach them. */
+  --puck-color-interactive: #7444a4; --puck-color-interactive-hover: #623890; --puck-color-interactive-active: #392265; --puck-color-focus-ring: #7444a4;
+  --puck-color-interactive-soft: #f7f4fa; --puck-color-interactive-soft-hover: #fbf9fc; --puck-color-interactive-subtle: #efe9f5;
+  --puck-color-selection-border: #a283c4; --puck-color-line-placeholder: #a283c4;
+}
+.top { grid-area: header; background: #fff; border-block-end: 1px solid #e9ebf0; }
+.bar { display: flex; align-items: center; gap: 12px; min-block-size: 72px; padding: 12px 24px; }
+.back, .steps button { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border: 1px solid #d1d5de; border-radius: 12px; }
+.steps { display: flex; gap: 8px; }
+.steps button:disabled { opacity: .5; }
+.name { flex: 1; min-inline-size: 0; }
+.name h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.name p { overflow: hidden; color: #686e7d; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.view, .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #f1f3f7; }
+.view button, .tabs button { min-block-size: 40px; padding-inline: 14px; border-radius: 8px; color: #4e5663; }
+.view [aria-pressed="true"], .tabs [aria-pressed="true"] { color: var(--purple); background: #fff; font-weight: 500; box-shadow: 0 1px 2px #2c363514; }
+.state { color: #686e7d; font-size: 12px; line-height: 18px; }
+.save { min-block-size: 48px; padding-inline: 24px; border-radius: 12px; color: #fff; background: var(--purple); font-size: 16px; font-weight: 500; }
+.save:hover { background: #623890; }
+.save[aria-disabled="true"] { opacity: .5; cursor: default; }
+.trouble, .aside { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 12px 24px; }
+.trouble { color: #b92f55; background: #fdf8f9; border-block-start: 1px solid #eab1bf; }
+.trouble li + li { margin-block-start: 4px; }
+.aside { color: #6b5310; background: #fefce8; border-block-start: 1px solid #ecd9a0; }
+.aside button { min-block-size: 44px; color: var(--purple); font-weight: 500; }
+.question { inline-size: min(400px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 16px; color: var(--ink); }
+.question::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
+.question[open] { display: grid; gap: 12px; }
+.question h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.question button { min-block-size: 48px; border-radius: 12px; font-size: 16px; font-weight: 500; }
+.question button:not(.save) { background: #f1f3f7; }
+
+.field, .group, .look { display: grid; gap: 6px; min-inline-size: 0; }
+.group { gap: 12px; }
+.look details .field, .look details .switch { margin-block-start: 12px; }
+.label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 24px; font-weight: 500; }
+.lang { color: #686e7d; font-size: 12px; font-weight: 400; }
+.clear { min-block-size: 24px; padding-inline: 4px; color: var(--purple); font-size: 12px; }
+.field :is(input:not([type="range"], [type="color"], [type="checkbox"]), textarea, select) { inline-size: 100%; min-inline-size: 0; min-block-size: 48px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; color: var(--ink); background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+.field textarea { display: block; resize: vertical; }
+.field [aria-invalid="true"] { border-color: #c93527 !important; }
+.hint, .wrong { font-size: 12px; line-height: 18px; }
+.hint { color: #686e7d; }
+.wrong { color: #c93527; }
+.hint:empty { display: none; }
+.closed { padding: 12px; border: 1px dashed var(--edge); border-radius: 12px; color: #686e7d; }
+.number { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: 12px; }
+.number > :only-child { grid-column: 1 / -1; }
+.number input[type="range"] { inline-size: 100%; accent-color: var(--purple); }
+.colour { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; }
+.colour input[type="color"] { inline-size: 48px; block-size: 48px; padding: 4px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 44px; font-weight: 500; }
+.switch label { flex: 1; }
+.switch input { position: relative; flex: none; inline-size: 38px; block-size: 20px; margin: 0; appearance: none; border: 1px solid var(--edge); border-radius: 10px; background: #fff; cursor: pointer; direction: ltr; }
+.switch input::before { content: ""; position: absolute; inset-block-start: 2px; left: 2px; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--edge); transition: transform .15s; }
+.switch input:checked { border-color: var(--purple); background: var(--purple); }
+.switch input:checked::before { background: #fff; transform: translateX(18px); }
+.products { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.products legend { padding: 0; font-weight: 500; }
+.products ul { max-block-size: 260px; margin-block-start: 6px; overflow: auto; border: 1px solid #e9ebf0; border-radius: 12px; }
+.products li label { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; }
+.products input { inline-size: 18px; block-size: 18px; accent-color: var(--purple); }
+.look { gap: 8px; }
+.look h3 { font-size: 16px; font-weight: 600; line-height: 24px; }
+.tabs button { flex: 1; }
+.look details { padding-inline: 12px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; }
+.look details[open] { padding-block-end: 12px; }
+.look summary { display: flex; align-items: center; justify-content: space-between; min-block-size: 44px; font-weight: 500; cursor: pointer; }
+.dot { inline-size: 8px; block-size: 8px; border: 1px solid transparent; border-radius: 50%; background: var(--purple); }
+
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; }
+.begin { display: grid; gap: 12px; max-inline-size: 760px; margin-inline: auto; padding: 40px 16px; font-size: 14px; line-height: 20px; }
+.begin > a { justify-self: start; display: flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; }
+.begin h1 { font-size: 28px; font-weight: 600; line-height: 32px; }
+.begin > p { color: #686e7d; }
+.begin > .wrong { color: #c93527; }
+.begin ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-block-start: 12px; }
+.begin li button { display: grid; gap: 6px; inline-size: 100%; padding: 16px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; text-align: start; }
+.begin li button:hover { border-color: var(--purple); }
+.begin li b { font-size: 18px; font-weight: 500; line-height: 24px; }
+.begin li span:last-child { color: #686e7d; }
+.swatch { block-size: 72px; border-radius: 12px; }
+@media (max-width: 760px) {
+  .bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .back, .steps button { inline-size: 44px; block-size: 44px; }
+  .name { flex: 1 1 100px; }
+  .name h1 { font-size: 16px; line-height: 22px; }
+  .view { order: 1; }
+  .state { order: 2; flex: 1; text-align: end; }
+  .save { min-block-size: 44px; padding-inline: 16px; font-size: 14px; }
+  .view button { min-block-size: 44px; }
+  .trouble, .aside { padding-inline: 12px; }
+}
