@@ -147,8 +147,8 @@ test("product options, combinations and stock", async t => {
     await assert.rejects(reserve(id), { code: "23514" });
     const goods = await row("SELECT held::int, revision::int FROM inventory.stock WHERE product_id=$1", [id]);
     assert.deepEqual(goods, { held: 0, revision: 1 });
-    // The column that the orders piece adds is already read.
-    await db.exec("BEGIN; ALTER TABLE inventory.basket_stock_holds ADD COLUMN option_id text");
+    // A hold that names its combination is taken.
+    await db.exec("BEGIN");
     const hold = option => db.query(`INSERT INTO inventory.basket_stock_holds (account_id, request_key, product_id, merchant_id,
       slug, basket_revision, quantity, option_id) VALUES ('shopper',gen_random_uuid(),$1,'shop-a',$1,1,1,$2)`, [id, option]);
     await hold(made.combinations[0].id);
@@ -476,7 +476,8 @@ test("product options, combinations and stock", async t => {
       WHERE has_function_privilege(role, name, 'EXECUTE') ORDER BY name, role`, [shop.made]);
     assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(), [
       ...open.map(name => "sq_member souqak." + name),
-      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name])].sort());
+      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name]),
+      "sq_shopper souqak.shopper_basket_option_lines()"].sort());
     const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_specifications", "product_warnings", "product_options",
       "product_combinations", "combination_values", "catalog_history", "option_settings"];
     const reach = await db.query(`SELECT t, role FROM unnest($1::text[]) AS t,
