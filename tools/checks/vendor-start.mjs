@@ -137,7 +137,7 @@ export default async function check({ origin, people, as }) {
       await shows(main, titles.applicantDraft[n]);
       await settle(page);
       const before = sent.length, dead = main.locator("button:disabled");
-      assert.equal(await dead.count(), 2);
+      assert.equal(await dead.count(), 1);
       for (const button of await dead.all()) { await button.dblclick({ force: true }); await button.press("Enter", { timeout: 1000 }).catch(() => {}); }
       assert.deepEqual([sent.slice(before), new URL(page.url()).pathname], [[], "/vendor/start"]);
       await context.close();

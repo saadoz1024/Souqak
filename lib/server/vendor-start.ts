@@ -5,6 +5,7 @@ import { readPlan } from "./plans.ts";
 import { listProducts } from "./products.ts";
 import { app, type App, type Business, type Member } from "./request.ts";
 import { readSitePage } from "./site.ts";
+import { isRegistered } from "./vendor-documents.ts";
 
 const phases = { draft: "draft", submitted: "checking", more: "correction", refused: "refused" } as const;
 const both = (name: unknown) => typeof name === "string" && name ? { ar: name, en: name } : null;
@@ -13,7 +14,7 @@ function beforeApproval({ status, steps, reason }: Application & { status: keyof
   const store = steps.store as { name?: unknown; link?: unknown } | undefined;
   return {
     phase: phases[status], store: null, name: both(store?.name), link: typeof store?.link === "string" ? store.link : null, reason,
-    registered: !!steps.person && !!store,
+    registered: isRegistered({ steps }),
     // There is no store yet, so nothing of it can be done.
     site: { state: "open", drafted: false }, product: "open", shipping: "open", plan: { state: "open", name: null }, products: 0,
   };

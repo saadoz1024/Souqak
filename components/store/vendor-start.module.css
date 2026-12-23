@@ -65,7 +65,7 @@ a.row:hover b { color: var(--purple); }
 
 .say { display: grid; justify-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
 .round { display: grid; place-items: center; inline-size: 48px; block-size: 48px; margin-block-end: 8px; border-radius: 50%; color: var(--purple); background: rgb(116 68 164 / 5%); }
-.say h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.say h1, .say h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
 .say p { color: #4e5663; font-size: 16px; line-height: 24px; }
 .say div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-block-start: 16px; }
 .bone { display: block; flex: none; max-inline-size: 100%; border-radius: 12px; background: var(--surface); }

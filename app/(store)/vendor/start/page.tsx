@@ -48,14 +48,14 @@ async function Content({ lang, asked, here }: { lang: Locale; asked: string; her
     readOnboardingArtwork(sent),
   ]);
   // The registering pages exist only as a demo that saves nothing. The real app does not open them, so no button leads there.
-  const documents = demo ? "/vendor/onboarding?lang=" + lang : null;
+  const register = demo ? "/vendor/onboarding?lang=" + lang : null;
   // The drawings are private, and the repository is public: a server may have them in this folder, and Git never does.
   const art = { setup: shownPicture("/design/vendor-start/setup.webp"), store: shownPicture("/design/vendor-start/store.webp") };
   return (
     <Dashboard lang={lang} current="home" phoneMenu locked={screen.kind === "open" && !isApproved(screen.start) || screen.kind === "none"}
       header={{ products, categories: visibleLabels(products ?? []).categories, visitor, owner: person?.accountId ?? null, first: basket, here }}>
-      {screen.kind === "open" ? <VendorStart lang={lang} start={screen.start} documents={documents} art={art} />
-        : <StartNotice lang={lang} kind={screen.kind} stores={screen.kind === "choose" ? screen.stores : []} register={documents} />}
+      {screen.kind === "open" ? <VendorStart lang={lang} start={screen.start} demo={register} art={art} />
+        : <StartNotice lang={lang} kind={screen.kind} stores={screen.kind === "choose" ? screen.stores : []} register={register} />}
     </Dashboard>
   );
 }

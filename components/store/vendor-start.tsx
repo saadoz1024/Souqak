@@ -3,6 +3,7 @@ import { isApproved, stepStates, type Start, type StepState } from "../../lib/ve
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import css from "./vendor-start.module.css";
 
+const documentsPage = "/vendor/documents";
 type Say = (ar: string, en: string) => string;
 const say = (lang: Locale): Say => (ar, en) => lang === "ar" ? ar : en;
 
@@ -22,7 +23,7 @@ type Row = {
 };
 
 /** Six rows, always the same ones. A row is a link only when its page exists and this vendor may use it now. */
-function rowsOf(start: Start, documents: string | null, t: Say): Row[] {
+function rowsOf(start: Start, t: Say): Row[] {
   const next = <Label kind="now">{t("الخطوة التالية", "Next step")}</Label>;
   const done = <Label kind="good">{t("تمت", "Done")}</Label>;
   const later = <Label>{t("غير متاح بعد", "Not available yet")}</Label>;
@@ -30,12 +31,12 @@ function rowsOf(start: Start, documents: string | null, t: Say): Row[] {
 
   const first: Row = { title: t("حسابك واسم متجرك", "Your account and store name"),
     ...(start.registered ? { text: t("أكملتها عند التسجيل.", "You finished this when you registered."), mark: "done", label: done }
-      : { text: t("أكمل بياناتك واسم متجرك.", "Finish your details and your store's name."), mark: "now", label: next, href: documents }) };
+      : { text: t("أكمل بياناتك واسم متجرك.", "Finish your details and your store's name."), mark: "now", label: next }) };
   const papers: Row = { title: t("موافقة سوقك على مستنداتك", "Souqak approves your documents"), ...(({
     draft: { text: t("أرسل المستندات المطلوبة لنشاطك.", "Send the documents your business needs."),
-      ...(start.registered ? { mark: "now", label: next, href: documents } : { mark: "number" }) },
+      ...(start.registered ? { mark: "now", label: next, href: documentsPage } : { mark: "number" }) },
     checking: { text: t("أرسلتها. ننتظر نتيجة المراجعة.", "Sent. The result of the check is not out yet."), mark: "wait", label: <Label kind="care">{t("قيد المراجعة", "In review")}</Label> },
-    correction: { text: t("مستنداتك تحتاج إلى تصحيح.", "Your documents need a correction."), mark: "now", label: <Label kind="care">{t("تحتاج إلى تصحيح", "Needs a correction")}</Label>, href: documents },
+    correction: { text: t("مستنداتك تحتاج إلى تصحيح.", "Your documents need a correction."), mark: "now", label: <Label kind="care">{t("تحتاج إلى تصحيح", "Needs a correction")}</Label>, href: documentsPage },
     refused: { text: t("لم توافق سوقك على طلبك.", "Souqak did not approve your application."), mark: "bad", label: <Label kind="bad">{t("لم تتم الموافقة", "Not approved")}</Label> },
     approved: { text: t("وافقت سوقك على مستنداتك.", "Souqak approved your documents."), mark: "done", label: <Label kind="good">{t("تمت الموافقة", "Approved")}</Label> },
   } satisfies Record<Start["phase"], Omit<Row, "title">>) as Record<Start["phase"], Omit<Row, "title">>)[phase] };
@@ -65,13 +66,13 @@ function rowsOf(start: Start, documents: string | null, t: Say): Row[] {
 
 const marks = { done: "check", wait: "clock", lock: "lock", bad: "info" } as const satisfies Record<string, MenuIconName>;
 
-/** `documents` is the page for sending them, null while there is none. `art` are the drawings, null where this server has none. */
-export function VendorStart({ lang, start, documents, art }: {
-  lang: Locale; start: Start; documents: string | null; art: { setup: string | null; store: string | null };
+/** `demo` are the registering pages of a local review server, null in the real app. `art` are the drawings, null where this server has none. */
+export function VendorStart({ lang, start, demo, art }: {
+  lang: Locale; start: Start; demo: string | null; art: { setup: string | null; store: string | null };
 }) {
   const t = say(lang), { phase } = start;
   const states = stepStates(start), done = states.filter(state => state === "done").length;
-  const rows = rowsOf(start, documents, t);
+  const rows = rowsOf(start, t);
   return (
     <div className={css.page}>
       <div className={css.head}>
@@ -80,7 +81,7 @@ export function VendorStart({ lang, start, documents, art }: {
       </div>
       <div className={css.two}>
         <div className={css.stack}>
-          <Lead lang={lang} start={start} documents={documents} art={art} />
+          <Lead lang={lang} start={start} demo={demo} art={art} />
           <section className={css.card + " " + css.box} aria-labelledby="steps">
             <div className={css.boxHead}><h2 id="steps">{t("خطوات الافتتاح", "Steps before opening")}</h2><span>{t(`تمت ${done} من ${rows.length}`, `${done} of ${rows.length} done`)}</span></div>
             <div className={css.bar} aria-hidden="true"><i style={{ inlineSize: `${done / rows.length * 100}%` }} /></div>
@@ -120,15 +121,16 @@ export function VendorStart({ lang, start, documents, art }: {
 }
 
 /** The large card: the one thing to do now. */
-function Lead({ lang, start, documents, art }: { lang: Locale; start: Start; documents: string | null; art: { setup: string | null; store: string | null } }) {
+function Lead({ lang, start, demo, art }: { lang: Locale; start: Start; demo: string | null; art: { setup: string | null; store: string | null } }) {
   const t = say(lang);
   const card = (title: string, body: React.ReactNode, action: React.ReactNode, picture: React.ReactNode) =>
     <section className={css.card + " " + css.lead + (picture ? "" : " " + css.alone)}><div><h2>{title}</h2>{body}{action}</div>{picture}</section>;
   const go = (words: string, href: string) => <a className={css.button + " " + css.main} href={href}>{words}<MenuIcon name="arrow" className={css.turn} /></a>;
-  /** Until the page for documents exists, the button says so and leads nowhere. */
-  const send = (words: string) => documents ? go(words, documents) : <>
+  const send = (words: string) => go(words, documentsPage);
+  /** The registering pages exist only as a demo. Until they are real, the button says so and leads nowhere. */
+  const register = (words: string) => demo ? go(words, demo) : <>
     <button type="button" className={css.button + " " + css.main} disabled aria-describedby="not-yet">{words}<MenuIcon name="arrow" className={css.turn} /></button>
-    <p className={css.why} id="not-yet">{t("صفحة إرسال المستندات قيد الإعداد.", "The page for sending documents is being prepared.")}</p></>;
+    <p className={css.why} id="not-yet">{t("صفحة إكمال التسجيل قيد الإعداد.", "The page for finishing your registration is being prepared.")}</p></>;
   const drawing = (src: string | null) => src && <figure><img className={css.art} src={src} alt="" width="250" height="190" /></figure>;
   const reason = (kind: string, without: string) => <p className={css.reason + " " + kind}><MenuIcon name="info" /><span dir="auto">{start.reason ?? without}</span></p>;
 
@@ -137,7 +139,7 @@ function Lead({ lang, start, documents, art }: { lang: Locale; start: Start; doc
       ? card(t("أرسل مستنداتك", "Send your documents"), <p>{t("تراجع سوقك مستنداتك أولًا. بعد الموافقة تبني موقعك وتضيف منتجاتك.", "Souqak checks your documents first. After approval you build your website and add your products.")}</p>,
         send(t("أرسل مستنداتك", "Send your documents")), drawing(art.setup))
       : card(t("أكمل التسجيل", "Finish registering"), <p>{t("أكمل بياناتك واسم متجرك، ثم أرسل مستنداتك.", "Finish your details and your store's name, then send your documents.")}</p>,
-        send(t("أكمل التسجيل", "Finish registering")), drawing(art.setup));
+        register(t("أكمل التسجيل", "Finish registering")), drawing(art.setup));
     case "checking": return card(t("سوقك تراجع مستنداتك", "Souqak is checking your documents"),
       <p>{t("وصلتنا مستنداتك. لا تحتاج إلى فعل شيء الآن، وستظهر النتيجة هنا.", "We have your documents. You do not need to do anything now. The result appears here.")}</p>,
       <Label kind="care">{t("قيد المراجعة", "In review")}</Label>, drawing(art.setup));
@@ -217,6 +219,23 @@ export function StartLoading({ lang }: { lang: Locale }) {
         </div>
         <div className={css.card + " " + css.box + " " + css.stack}>{bone(80, "80px")}{bone(20, "50%")}{bone(16, "100%")}{bone(16, "100%")}{bone(16, "100%")}{bone(48, "100%")}</div>
       </div>
+    </div>
+  );
+}
+
+/** The page for documents when there is nothing to send. "sent" is the approved V009. */
+export function DocumentsNotice({ lang, kind }: { lang: Locale; kind: "closed" | "failed" | "denied" | "sent" | "unfinished" }) {
+  if (kind !== "sent" && kind !== "unfinished") return <StartNotice lang={lang} kind={kind} register={null} />;
+  const t = say(lang), sent = kind === "sent";
+  return (
+    <div className={css.page}>
+      <section className={css.card + " " + css.say}>
+        <span className={css.round} aria-hidden="true"><MenuIcon name={sent ? "check" : "info"} size={24} /></span>
+        <h1>{sent ? t("تم إرسال طلبك", "Your request has been sent") : t("أكمل التسجيل أولًا", "Finish registering first")}</h1>
+        <p>{sent ? t("جارٍ مراجعة طلبك. تظهر النتيجة في الصفحة الرئيسية للوحة متجرك.", "We are reviewing your request. The result appears on the Home page of your dashboard.")
+          : t("بياناتك أو اسم متجرك غير مكتملة. ترسل المستندات بعد ذلك.", "Your details or your store's name are not complete. You send the documents after that.")}</p>
+        <div><a className={css.button + " " + css.main} href="/vendor/start">{t("العودة إلى الرئيسية", "Back to Home")}</a></div>
+      </section>
     </div>
   );
 }
