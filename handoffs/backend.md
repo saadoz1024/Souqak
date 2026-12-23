@@ -65,6 +65,20 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, seventh session. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+**The website pages are finished on our side.** `backend/site-pages` 55490431, the same commit on GitHub as `save/site-pages`. No pull request, not in `backend/base`, nothing released or connected.
+- Full check on 55490431, all nine parts: 1404 passed, 0 failed, 1 skipped (an old local case that needs a web server).
+- PostgreSQL 17.12, the 18 suites that can run on Windows: 93 passed, 0 failed, 0 skipped. Fifteen of them ran on a1b5e870; only one test file and a handoff changed after it.
+- Not tested: 11 native suites that cannot run on Windows, the 2 suites that need the built app, a browser, the editor, a running Next server.
+- Gitleaks on both commits: no leaks. The diff was read once more by the fresh session: nothing to change in the code.
+- Found by the full check: `old-logins.mjs` expects that older logins lose nothing. The new migration closes the two functions of the old editor on purpose. The test names exactly these two now.
+- For the native suites that need `psql`, use the `pgsql/bin` folder under `Souqak-WEB050-teardown-tools` in the local application data. The packages of `ft-pr180` have no `psql`. `SOUQAK_CHECKOUT_PG_DEPS` and `SOUQAK_AFTERCARE_PG_DEPS` must be the real `backend-base` folder when `node_modules` is a junction.
+
+**Waiting for:** Frontend's answer about the shape, in `handoffs/backend-site-pages.md`; the Head's word for `backend/base`; Saad's own yes for parts 2 to 23.
+
+**Before this session, sixth session, older:**
+
 **Newest, 23 December, sixth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **Job from the Head:** the backend for the vendor's own website builder. Full order: the seven points are answered in `handoffs/backend-site-pages.md` on branch `backend/site-pages` (worktree `backend-site-pages`, `node_modules` is a junction to `backend-base`: remove it with `rmdir` before the worktree goes).
