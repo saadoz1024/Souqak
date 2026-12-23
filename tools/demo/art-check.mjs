@@ -45,7 +45,7 @@ async function open(site, width, lang, frame) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => message.type() === "error" && !message.location().url.endsWith("favicon.ico") && errors.push(`${message.text()} ${message.location().url}`));
-  await page.goto(`${site.origin}/demo-app/en.html`);
+  await page.goto(`${site.origin}/demo-app/start-en.html`);
   await page.waitForFunction(() => window.SouqakDemo?.ready);
   const address = await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang]);
   /* The start page only gives the address. Errors count from the frame under test. */

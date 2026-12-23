@@ -13,14 +13,14 @@
     {"words": ["cat food", "طعام قطط"], "art": "p054", "fit": "auto 80%", "alt": {"ar": "طعام قطط", "en": "Cat food"}},
     {"words": ["handbag", "حقيبة يد"], "art": "p044", "fit": "auto 72%", "alt": {"ar": "حقيبة يد", "en": "Handbag"}},
     {"words": ["perfume", "عطر"], "art": "p010", "fit": "auto 72%", "alt": {"ar": "عطر", "en": "Perfume"}},
-    {"words": ["s/m/l"], "art": "p007", "fit": "auto 68%", "alt": {"ar": "سويت شيرت", "en": "Sweatshirt"}},
+    {"words": ["s/m/l"], "with": ["navy", "كحلي"], "art": "p007", "fit": "auto 68%", "alt": {"ar": "سويت شيرت", "en": "Sweatshirt"}},
     {"words": ["watch", "ساعة"], "art": "p035", "fit": "auto 76%", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}}
   ],
   "frames": {
     "*": [
       {"on": ".main-bar > .logo,.vf-bar > .vf-logo,.bar > .logo,.mainBar > .logo,.mainBar > .brand,.masthead > .brand,.store > .brand,.storefront > .wordmark,.brand > .wordmark,.header-top > .wordmark,.navigation > .wordmark,.navigation > strong,.store-row > .wordmark,[class*=\"fixture_bar\"] > [class*=\"fixture_logo\"]", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
       {"on": ".footer-logo,.foot-top > .logo", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
-      {"on": ".vf-flag", "art": "flag"},
+      {"on": ".vf-flag,.language > .flag", "art": "flag"},
       {"on": ".profile-picture,.vf-avatar,.masthead button > .avatar,.bar button > .avatar", "art": "p001", "fit": "cover"}
     ]
   }

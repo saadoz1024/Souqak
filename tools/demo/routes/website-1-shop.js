@@ -8,11 +8,7 @@
 
   /* Frames that carry the website header. */
   const HEADER = ["W001", "W002", "W003", "W004", "W005", "W006", "W007", "W008", "W009", "W010", "W022", "W023", "W024", "W025", "W026", "W027", "W029", "W030", "W031", "W032", "W033", "W034", "W035", "W036", "W037", "W038", "W039", "W040", "W041", "W042", "W044", "W051"];
-  /* Some frames open with a box or panel over the header; it works once the person has closed it. */
-  const uncover = () => {
-    for (const box of document.querySelectorAll("dialog[open]")) box.close();
-    if (document.querySelector("#language-panel:not([hidden]), #account-panel:not([hidden]), #cart-panel:not([hidden]), #notice-panel:not([hidden])")) document.body.click();
-  };
+  const { uncover } = SouqakEntry;
   const PRODUCT = ["W022", "W023", "W024", "W025", "W026", "W027", "W029", "W030"];
   const SEARCH = ["W005", "W006", "W007"];
   const except = (list, ...out) => list.filter((frame) => !out.includes(frame));
@@ -147,7 +143,7 @@
   addEventListener("popstate", sameProduct);
   const openProduct = (card) => {
     const product = identify(card);
-    demo.save({ product });
+    demo.save({ product, photo: null });
     /* From one product to another the address stays the same, and the browser would show the old entry again. */
     if (demo.address("W022") === location.pathname + location.search) history.pushState({ product }, "");
   };
@@ -441,6 +437,17 @@
     main.setAttribute("aria-label", thumbs[next].getAttribute("aria-label"));
     /* Without the design's pictures there is only the highlight. */
     showPhoto(main, thumbs[next].querySelector(".ph"));
+    demo.save({ photo: photoKey(thumbs[next].querySelector(".ph")) });
+  };
+  const photoKey = (small) => small?.dataset.artKey?.split("@")[0] ?? null;
+  /* The photo that was chosen stays the large one on the other tabs of the product and in the window that enlarges it.
+     The small pictures get their keys when they have loaded. */
+  const samePhoto = (tries = 50) => {
+    const key = demo.read().photo;
+    if (!key || key === "p004") return;
+    const small = all(demo.frame === "W027" ? ".viewer-list .ph" : ".strip .thumb .ph").find((picture) => photoKey(picture) === key);
+    if (small) small.closest("button").click();
+    else if (tries) setTimeout(() => samePhoto(tries - 1), 100);
   };
   /* Arrows move the cards along by one, so they work at every width. */
   const turn = (arrow) => {
@@ -590,6 +597,7 @@
       showChoice();
       /* The page's own script marks the chosen photo first. */
       $("#viewer")?.addEventListener("click", () => setTimeout(() => showPhoto($("#viewer-photo"), $(".viewer-list [aria-current] .ph")), 0));
+      samePhoto();
       return;
     }
     const name = pick(product.name);
@@ -1186,7 +1194,7 @@
       { setup: [uncover], from: "W008", on: '.store-header [data-label="cart"]', back: true, to: "W001" },
       { setup: [uncover], from: HEADER, not: "W009", on: ".store-header #bell-button", to: "W009" },
       { setup: [uncover], from: "W009", on: ".store-header #bell-button", back: true, to: "W001" },
-      { setup: [uncover], from: HEADER, not: "W002", on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
+      { setup: [uncover, SouqakEntry.asMember], from: HEADER, not: "W002", on: ".store-header #profile-button", to: "W002" },
       { setup: [uncover], from: "W002", on: ".store-header #profile-button", back: true, to: "W001" },
 
       /* After a search, the box shows the history; after one with no results, suggestions for what was typed. */
@@ -1215,7 +1223,7 @@
       { from: "W007", on: "#search-panel .row-action", run: (button) => { button.closest("li").remove(); return false; } },
 
       /* Home */
-      { from: "W001", on: ".stores-buttons .solid", to: "V001" },
+      { from: "W001", on: ".stores-buttons .solid", to: "W016" },
       { from: "W001", on: ".stores-buttons .outline", run: () => { allStores(); return false; } },
       { from: "W001", on: ".store-grid .store .browse", to: (control) => openStore(control.closest(".store").dataset.store) },
       { from: "W001", on: ".store-grid .invest", run: (control) => { invest(control.closest(".store").querySelector("h3").textContent.trim()); return false; } },

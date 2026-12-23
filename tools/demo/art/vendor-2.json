@@ -118,7 +118,8 @@
       {"on": "span.who > span.pic", "art": "product", "color": "#f3f4f6"},
       {"on": ".p-pic > span[data-picture=watch]", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
       {"on": ".p-pic > span[data-picture=none]", "art": null},
-      {"on": ".p-pic > span", "art": "product", "near": ".drawer", "words": "h3", "fit": "contain"}
+      {"on": ".p-pic > span", "art": "product", "near": ".drawer", "words": "h3", "fit": "contain"},
+      {"on": ".p-more > span", "art": null}
     ],
     "V055": [
       {"on": "a.language > svg.lucide-globe", "art": "flag"},

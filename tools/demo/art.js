@@ -6,13 +6,19 @@
   const art = window.SOUQAK_ART;
   const demo = window.SouqakDemo;
   if (!art || !demo) return;
+  /* The language switch shows the flag of the language it leads to. The maps name the British one, for the Arabic pages. */
+  const flag = (key) => (key === "flag" && (document.documentElement.lang.slice(0, 2) || demo.lang) === "en" ? "v030-flag" : key);
   /* "product" picks the picture by the product's name, wherever its row stands: the first item of the list in shared.json
-     that has one of its words. The name is read from the box's parent, or from "words" inside "near". */
+     that has one of its words, and one of "with" if it names any. The name is read from the box's parent, or from "words"
+     inside "near". A box without a picture shows the same small sign everywhere (art.css). */
   art.choose = (element, entry, index) => {
-    if (entry.art !== "product") return { entry, key: [].concat(entry.art)[index % [].concat(entry.art).length] };
+    if (entry.art !== "product") return { entry, key: flag([].concat(entry.art)[index % [].concat(entry.art).length]) };
+    /* The page of one product may settle it: "watch", or "none" for a product that has no picture (vendor-2). */
+    const kind = element.closest("main[data-picture]")?.dataset.picture;
+    if (kind === "none") return { entry, key: null };
     const place = entry.near ? element.closest(entry.near) : element.parentElement;
-    const name = (entry.words ? [...(place?.querySelectorAll(entry.words) ?? [])] : [place]).map((part) => part?.textContent ?? "").join(" ").toLowerCase();
-    const product = art.products.find((item) => item.words.some((word) => name.includes(word)));
+    const name = kind || (entry.words ? [...(place?.querySelectorAll(entry.words) ?? [])] : [place]).map((part) => part?.textContent ?? "").join(" ").toLowerCase();
+    const product = art.products.find((item) => [item.words, item.with ?? [""]].every((words) => words.some((word) => name.includes(word))));
     return { entry: { ...product, ...entry }, key: product?.art ?? null };
   };
 
@@ -49,10 +55,17 @@
     for (const name of ["art", "artKey", "artWanted"]) delete element.dataset[name];
   };
 
+  /* A product's box without a picture says so with a sign, so that it does not look like a picture that failed to load. */
+  const sign = (element, entry) => {
+    if (entry.art === null || entry.product) element.dataset.artEmpty = entry.keep ? "behind" : "box";
+  };
+
   const fill = async (element, entry, key) => {
     element.dataset.artWanted = key;
     const url = await load(key);
-    if (!url || element.dataset.artWanted !== key) return;
+    if (element.dataset.artWanted !== key) return;
+    if (!url) return sign(element, entry);
+    delete element.dataset.artEmpty;
     const set = (name, value) => element.style.setProperty(name, value, "important");
     set("background-image", `url("${url}")`);
     set("background-size", entry.fit ?? "contain");
@@ -79,10 +92,12 @@
         /* The first entry that matches a box wins, so a frame can override a shared one. */
         if (taken.has(element)) return;
         taken.add(element);
-        const { entry: found, key } = art.choose(element, entry, index);
+        const chosen = art.choose(element, entry, index);
+        const found = { ...chosen.entry, product: entry.art === "product" }, key = chosen.key;
         /* A page may copy a box while its picture still loads: the copy is marked as wanted but has no picture yet. */
         if (key && have.has(key) && (element.dataset.artWanted !== key || !element.dataset.art)) fill(element, found, key);
         if (!key && element.dataset.artWanted) empty(element);
+        if (!key || !have.has(key)) sign(element, found);
       });
     }
   };

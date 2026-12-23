@@ -48,7 +48,7 @@
       if (mine.length === 1) best.frame = mine[0];
     }
     if (query.has("lang")) best.lang = query.get("lang") === "en" ? "en" : "ar";
-    if (!best.frame && location.pathname.endsWith("/en.html")) best.lang = "en";
+    if (!best.frame && location.pathname.endsWith("-en.html")) best.lang = "en";
     return best;
   };
   const landed = here();
@@ -162,7 +162,7 @@
   /* The second press of a double click or double tap does not count: not on a button with words, not on whatever takes that
      button's place, and not on the page that it opened. Quick presses that are meant still count: plus, minus, arrows, hearts,
      switches, fields, next and previous, and a button that sorts. On a new page only a heart, a plus, a minus or an arrow counts
-     right after another one. A press by the keyboard or by a script is never a double click. */
+     right after another one. A bin or a cross counts once: its row is gone, and the next row's one lies there. A press by the keyboard or by a script is never a double click. */
   const PRESS = "souqak-demo-press";
   const opened = `${Date.now()} ${Math.random()}`;
   const pressable = (target) => target.closest(`${CONTROLS},[tabindex]`) ?? target;
@@ -171,9 +171,11 @@
     const named = (control.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => (id && document.getElementById(id)?.textContent) || "").join(" ").trim();
     return named || label(control);
   };
+  const removes = (control) => /\b(remove|delete)\b|إزالة|حذف/i.test(spoken(control)) && !/favourites|المفضلة/i.test(spoken(control));
   const repeats = (control) => {
     if (control.matches(MANY)) return true;
     const name = spoken(control);
+    if (removes(control)) return false;
     if (/basket|cart|سلة/i.test(name)) return false;
     return !/\p{L}{2}/u.test(control.textContent) || /^(next|previous|التالي|السابق|sort by|star rating|ترتيب حسب|نجمة التقييم)/i.test(name);
   };
@@ -191,15 +193,30 @@
     const after = now.at - before.at;
     const near = Math.hypot(now.x - before.x, now.y - before.y) < 30;
     const again = near && (before.page !== opened ? after < 600 && !(before.quick && now.quick)
-      : after < 500 && (leaving || (control === pressed ? !repeats(control) : !control.matches(MANY) && !repeats(control))));
+      : after < 500 && (leaving || (control === pressed ? !repeats(control) : removes(pressed) || (!control.matches(MANY) && !repeats(control)))));
     if (!again) {
-      /* A press that does not count is not kept, so the wait does not start again. */
       try { sessionStorage.setItem(PRESS, JSON.stringify(now)); } catch { /* nothing kept */ }
       pressed = control;
       return;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    /* A burst of presses on one button is one press, however long it lasts: only a pause makes the next one count.
+       After a new page the wait is not made longer. */
+    if (before.page === opened && !leaving) {
+      try { sessionStorage.setItem(PRESS, JSON.stringify({ ...before, at: now.at })); } catch { /* nothing kept */ }
+    }
+    /* A second tap on a heart can come before the page that the first one opens stands: still on the old page, or on the
+       unfinished new one (early.js). It then counts for the heart that stands there once the new page is ready. */
+    if (before.quick && (before.page === opened ? leaving && now.quick : !demo.ready)) early.owe(now.x, now.y);
+  };
+  const early = window.SOUQAK_DEMO_EARLY;
+  const pay = () => {
+    for (const { x, y } of early.take()) {
+      const there = document.elementFromPoint(x, y);
+      const control = there && outside(there) && pressable(there);
+      if (control && quick(control)) control.click();
+    }
   };
   /* A key between two presses, such as Escape on a window, means that both were meant. */
   const meant = (event) => {
@@ -207,8 +224,8 @@
     try { sessionStorage.removeItem(PRESS); } catch { /* nothing kept */ }
   };
 
-  /* Demo guide: five starting points and every screen. */
-  const areas = [["Website", "الموقع", "W001"], ["Vendor", "البائع", "V010"], ["Supplier", "المورد", "S001"], ["Factory", "المصنع", "F001"], ["Investor", "المستثمر", "I001"]];
+  /* Demo guide: where to start, and every screen for those who look for one. */
+  const starts = [["W001", "المتسوق", "Shopper"], ["V002", "حساب جديد", "New account"], ["V010", "البائع", "Vendor"], ["S001", "المورد", "Supplier"], ["F001", "المصنع", "Factory"], ["I001", "المستثمر", "Investor"]];
   const guide = () => {
     const host = document.createElement("div");
     host.id = "souqak-demo-guide";
@@ -245,23 +262,33 @@
         } catch { /* nothing kept */ }
         location.assign(`/demo-app/${lang === "en" ? "en" : "index"}.html`);
       });
-      const seen = new Set(read().seen);
-      for (const [area, ar, first] of areas) {
-        const list = Object.entries(frames).filter(([, item]) => item.area === area).sort(([a], [b]) => a.localeCompare(b));
-        const box = line("details", "", dialog);
-        box.open = area === frames[current]?.area;
-        line("summary", `${t(ar, area)} · ${list.filter(([frame]) => seen.has(frame)).length}/${list.length}`, box);
-        const start = line("a", t("ابدأ من هنا", "Start here"), box);
-        start.href = address(first);
-        const items = line("ul", "", box);
-        for (const [frame, item] of list) {
-          const link = line("a", `${seen.has(frame) ? "✓ " : ""}${frame} ${t(item.titleAr, item.title)}`, line("li", "", items));
+      const list = (entries, parent) => {
+        const items = line("ul", "", parent);
+        for (const [frame, text] of entries) {
+          const link = line("a", text, line("li", "", items));
           link.href = address(frame);
           if (frame === current) link.setAttribute("aria-current", "page");
         }
+      };
+      list(starts.map(([frame, ar, en]) => [frame, t(ar, en)]), dialog);
+      line("a", t("اختر من أين تبدأ", "Choose where to start"), dialog).href = `/demo-app/start-${lang}.html`;
+      const all = line("details", "", dialog);
+      line("summary", t("كل الشاشات", "All screens"), all);
+      for (const [first, ar, en] of starts) {
+        /* The steps of a new account stand with their own area. */
+        if (first === "V002") continue;
+        line("h2", t(ar, en), all);
+        list(Object.entries(frames).filter(([, item]) => item.area === frames[first].area)
+          .sort(([a], [b]) => a.localeCompare(b)).map(([frame, item]) => [frame, t(item.titleAr, item.title)]), all);
       }
     };
     button.addEventListener("click", () => { draw(); dialog.showModal(); });
+    /* A tap beside the panel closes it. The browser reports it as a click on the dialog itself, like one on its own edge. */
+    dialog.addEventListener("click", (event) => {
+      const box = dialog.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (event.target === dialog && !inside) dialog.close();
+    });
     host.append(button, dialog);
     document.documentElement.append(host);
     /* Coming back with the browser must not show the guide still open. */
@@ -301,28 +328,51 @@
       added = need;
       document.body.style.marginBlockEnd = need ? `${need}px` : "";
     }
-    /* On a phone, content scrolls out from under the button, so only a bar, sheet or drawer that stays on screen
-       makes it move. On a wider screen it never rests on any control: it moves up, or else to the other corner. */
+    /* It never rests on a control: it moves up, or else to the other corner. A phone is narrow, so there it takes the
+       corner with the shorter way up and may lie on the edge of a tall area, such as a place to drop files. A phone form can
+       be full of fields: with no free place near, it lies on the end of a wide field, which stays usable, never on a button.
+       It moves away from a message that stays on screen at any width, and comes back when the message goes. */
     const wide = innerWidth >= 700;
-    const covered = () => {
+    const messages = [...document.body.querySelectorAll("[role=status],[role=alert]")].filter((message) =>
+      message.textContent.trim() && message.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && stuck(message));
+    const tall = (element, box) => !wide && box.height > 120 && !stuck(element);
+    const field = (element, box) => element.matches("label") || (box.width > 240 && element.matches("select,textarea,input:not([type=checkbox],[type=radio],[type=button],[type=submit])"));
+    const covered = (fields) => {
       const own = button.getBoundingClientRect();
-      return controls.find((element) => {
+      return [...controls, ...messages].find((element) => {
         const box = element.getBoundingClientRect();
         const left = Math.max(box.left, own.left), right = Math.min(box.right, own.right);
         const top = Math.max(box.top, own.top), bottom = Math.min(box.bottom, own.bottom);
-        if (right <= left || bottom <= top || !(wide || stuck(element))) return false;
+        if (right <= left || bottom <= top) return false;
+        if (messages.includes(element)) return true;
+        if (tall(element, box) || (fields && field(element, box))) return false;
         const hit = document.elementsFromPoint((left + right) / 2, (top + bottom) / 2).find(outside);
         return !!hit && element.contains(hit);
       });
     };
-    for (const corner of ["start", "end"]) {
-      place(button, corner);
-      for (let tries = 0; tries < 8; tries++) {
-        const under = covered();
-        if (!under) return;
-        const lift = innerHeight - under.getBoundingClientRect().top + 8;
-        if (lift > innerHeight * 0.7) break;
-        button.style.insetBlockEnd = `${lift}px`;
+    /* How far up it may go, and whether it may lie on a wide field. */
+    for (const [highest, fields] of wide ? [[0.7, false]] : [[0.3, false], [0.7, true]]) {
+      let best = null;
+      /* The words of a field begin at its start, so its end comes first. */
+      for (const corner of fields ? ["end", "start"] : ["start", "end"]) {
+        place(button, corner);
+        let lift = 0;
+        for (let tries = 0; tries < 12; tries++) {
+          const under = covered(fields);
+          if (!under) {
+            if (wide || !lift) return;
+            if (!best || lift < best.lift) best = { corner, lift };
+            break;
+          }
+          lift = innerHeight - under.getBoundingClientRect().top + 8;
+          if (lift > innerHeight * highest) break;
+          button.style.insetBlockEnd = `${lift}px`;
+        }
+      }
+      if (best) {
+        place(button, best.corner);
+        button.style.insetBlockEnd = `${best.lift}px`;
+        return;
       }
     }
     place(button, "start");
@@ -417,8 +467,6 @@
     current = frame;
     name();
     document.documentElement.dataset.demoFrame = frame;
-    const seen = new Set(read().seen);
-    save({ seen: [...seen.add(frame)] });
   };
   /* A page may close its own window, with Escape or a click beside it, and then the screen behind it is the open one.
      It may also open the same window again without loading. Nothing happens on the way to another screen. */
@@ -542,8 +590,10 @@
         }, true);
         demo.ready = true;
         document.documentElement.dataset.demoReady = "1";
+        pay();
       };
       /* From the start: the second tap of a double tap may land before the new page has loaded. */
+      early.stop();
       addEventListener("click", twice, true);
       addEventListener("keydown", meant, true);
       /* The page is drawn already, so its own title need not show until everything has loaded. */
