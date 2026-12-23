@@ -1115,6 +1115,8 @@ SELECT money.record_wholesale_sale(q) FROM sourcing.quotes q WHERE q.state = 'ac
 INSERT INTO money.wholesale_received (order_id)
 SELECT q.order_id FROM sourcing.quotes q JOIN souqak.orders o ON o.id = q.order_id
 WHERE q.state = 'accepted' AND o.status = 'completed';
+-- The balance of these entries is checked now: a table with checks still to come cannot be altered below.
+SET CONSTRAINTS ALL IMMEDIATE;
 
 ---------------------------------------------------------------------------------------------------
 ALTER TABLE money.settings ENABLE ROW LEVEL SECURITY;
