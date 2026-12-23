@@ -65,7 +65,16 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, about 07:10. This part wins over everything below. A fresh session reads only this part and "Limits".**
+**Newest, 23 December, about 07:35. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+- **`backend/base` = `5c4ede70`, pushed**, all nine check parts green (logs `logs-switches-4`, `logs-app-only`), scan clean. 176 runs it as `57910a25`, **result open**. On `91f0d6a4` only `database-native (2)` failed: a test expected the missing role `sq_accounts` first, now `sq_app` stops earlier. The test proves both stops.
+- **Switches, the three red parts:** all were tests, no fault. The old login was given an empty list in the team record; the base copies a CHANGE of that record to the membership. So a manager who changes a member of the team also changes what that person's old login may do; on main the two records were apart. 180 needs no change: Quality compared 2,048 reads, no difference from main.
+- **Direct access: done.** 47 grants moved to `sq_app`. `tests/old-logins.mjs` compares all rights with the 21 files of main and names six exceptions. The app holds no function that no server code uses (`product_pictures` lost its right).
+- **Code Review passed 180** (`96ddd0e3`), all GitHub checks green. Functional is open. Do not merge.
+- **Investors: built**, `31a2969e` on `backend/investor-weeks`, worktree `backend-next` (`node_modules` is a junction), NOT pushed. Full check in `logs-investor-weeks`. Then scan from `5c4ede70`, push base, 176, send Frontend the commit: `days` became `weeks`, new reason `too_few_orders`. Known limit: two different periods can still give away one WEEK with few orders, and a cancellation in a past week changes its total.
+- **Next:** late payment (order 4 below), then parts 2 and following.
+
+**Older, about 07:10.**
 
 **Decisions of the Head, about 07:00, and the order for the next session. This block wins over the numbered list below.**
 1. GitHub results: **both are fully green**, 176 on `f615c89c` (holds `90502b91`) and 180 on `96ddd0e3`. Nothing more to look at. Then the three switches: correct the failures below, full check, push.
