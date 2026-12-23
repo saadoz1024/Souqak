@@ -15,7 +15,7 @@ export type Errors = Record<string, FieldError>;
 // The answers of the database functions and of this server. `unconfirmed`: maybe saved, maybe not, so the
 // person must look again before trying again.
 const failures = ["denied", "missing", "stale", "used", "full", "too_many", "unconfirmed", "unavailable"] as const;
-export type Failure = typeof failures[number] | Closed;
+export type Failure = typeof failures[number] | Closed | "messages_closed";
 
 export type Result<T> =
   | { ok: true; value: T }
