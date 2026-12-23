@@ -8,7 +8,7 @@ import { app, type Business } from "./request.ts";
 import { readSitePage } from "./site.ts";
 import { readPage } from "./store-settings.ts";
 
-export type SiteProduct = { id: string; name: Text; priceMinor: number; originalMinor: number; picture: string | null };
+export type SiteProduct = { id: string; name: Text; priceMinor: number; originalMinor: number; picture: string | null; category: string };
 export type SiteScreen =
   | { kind: "closed" | "failed" | "denied" | "signed_out" }
   /** No store that Souqak has approved and that is open. The builder starts only after that (owner, 23 December 2026). */
@@ -44,7 +44,7 @@ export async function siteScreen(headers: Headers, asked: string): Promise<SiteS
     kind: "open", owner: member.accountId, store: business.id, draft: { revision, data, savedAt, live },
     name: { ar: named.ar || business.name.ar, en: named.en || business.name.en },
     mayEdit: permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, "vendor.store.write", member.merchantId),
-    products: list.ok ? list.value.items.map(({ id, slug, nameAr, nameEn, priceMinor, originalPriceMinor }) =>
-      ({ id, name: { ar: nameAr, en: nameEn }, priceMinor, originalMinor: originalPriceMinor, picture: productPicture(slug) })) : [],
+    products: list.ok ? list.value.items.map(({ id, slug, nameAr, nameEn, priceMinor, originalPriceMinor, category }) =>
+      ({ id, name: { ar: nameAr, en: nameEn }, priceMinor, originalMinor: originalPriceMinor, picture: productPicture(slug), category })) : [],
   };
 }

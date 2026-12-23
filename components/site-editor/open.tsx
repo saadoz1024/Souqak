@@ -6,6 +6,7 @@ import type { Locale } from "../../lib/catalog";
 import type { SitePage } from "../../lib/site-blocks";
 import { startFrom, type Draft } from "../../lib/site-editor";
 import { siteTemplates } from "../../lib/site-templates";
+import { ShopContext, SiteView } from "../site/views";
 import type { EditorProps } from "./editor";
 import css from "./editor.module.css";
 
@@ -37,8 +38,10 @@ export function OpenEditor({ draft, ...props }: Omit<EditorProps, "draft"> & { d
       <p>{mayEdit ? t("اختر صفحة جاهزة ثم غيّر كل ما فيها. لا يراها أحد قبل أن تنشرها.", "Choose a ready page, then change everything in it. Nobody sees it before you publish it.")
         : t("لم يبدأ أحد هذا الموقع بعد.", "Nobody has started this website yet.")}</p>
       {trouble && <p role="alert" className={css.wrong}>{trouble}</p>}
-      {mayEdit && <ul>{siteTemplates.map(({ id, name, about, data }) => <li key={id}><button type="button" aria-disabled={!!busy || undefined} onClick={() => void choose(id)}>
-        <span className={css.swatch} style={{ background: String(data.root.props.accent) }} /><b>{busy === id ? t("جارٍ الفتح", "Opening") : name[lang]}</b><span>{about[lang]}</span></button></li>)}</ul>}
+      {mayEdit && <ul>{siteTemplates.map(({ id, name, about, data }) => <li key={id}>
+        {/* The real page, small. It is only a picture here: the button says what it is. */}
+        <div className={css.mini} aria-hidden="true" inert><ShopContext.Provider value={{ name: props.name, products: props.products, view: lang }}><SiteView page={data} /></ShopContext.Provider></div>
+        <button type="button" aria-disabled={!!busy || undefined} onClick={() => void choose(id)}><b>{busy === id ? t("جارٍ الفتح", "Opening") : name[lang]}</b><span>{about[lang]}</span></button></li>)}</ul>}
     </main>
   );
 }

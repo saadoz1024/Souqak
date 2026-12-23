@@ -76,6 +76,47 @@
 .look summary { display: flex; align-items: center; justify-content: space-between; min-block-size: 44px; font-weight: 500; cursor: pointer; }
 .dot { inline-size: 8px; block-size: 8px; border: 1px solid transparent; border-radius: 50%; background: var(--purple); }
 
+.editor :global(.Puck) nav [role="button"]:focus-visible { outline: 3px solid var(--purple); outline-offset: -3px; }
+.sections, .adding { display: grid; gap: 12px; align-content: start; }
+.sections { padding: 16px; }
+.sections h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
+.rows { position: relative; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.row { position: relative; min-inline-size: 0; }
+.card { border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; }
+.card[data-on] { border-color: var(--purple); background: #fbf9fc; }
+.row:has(> .card > .line > .grip:active) > .card { box-shadow: 0 12px 28px #1615242e; }
+.gap { position: absolute; inset-inline: 0; border: 2px dashed #7444a4; border-radius: 12px; background: #f7f4fa; }
+.line { display: flex; align-items: center; min-block-size: 52px; }
+.grip { display: grid; place-items: center; align-self: stretch; flex: none; inline-size: 32px; color: #686e7d; cursor: grab; touch-action: none; }
+.grip:active { cursor: grabbing; }
+.choose { flex: 1; display: grid; min-inline-size: 0; min-block-size: 48px; align-content: center; padding-inline: 4px; border-radius: 8px; text-align: start; }
+.choose b { font-weight: 500; }
+.choose span { overflow: hidden; color: #686e7d; font-size: 12px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.arrows { display: flex; flex: none; }
+.arrows button { display: grid; place-items: center; inline-size: 36px; block-size: 44px; border-radius: 8px; color: #4e5663; }
+.arrows button:hover { background: #f1f3f7; }
+.arrows [aria-disabled="true"], .acts [aria-disabled="true"] { opacity: .4; cursor: default; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+.acts button { display: flex; align-items: center; gap: 6px; min-block-size: 44px; padding-inline: 10px; border: 1px solid #d1d5de; border-radius: 10px; background: #fff; }
+.acts label { display: grid; flex: 1 1 100%; gap: 4px; font-weight: 500; }
+.acts select { inline-size: 100%; min-block-size: 44px; padding-inline: 10px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); background: #fff; font: inherit; }
+.inside { display: grid; gap: 6px; margin-block-start: 6px; margin-inline-start: 14px; padding-inline-start: 10px; border-inline-start: 2px solid #e9ebf0; }
+.inside > p { color: #686e7d; font-size: 12px; line-height: 18px; }
+.here { display: flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px; border: 1px dashed var(--edge); border-radius: 12px; color: var(--purple); font-weight: 500; }
+.where { color: #686e7d; font-size: 12px; line-height: 18px; }
+.where b { color: var(--ink); font-weight: 500; }
+.where button { min-block-size: 32px; padding-inline: 8px; color: var(--purple); font-weight: 500; }
+.adding :global([data-puck-drawer-item]) { cursor: pointer; }
+.adding :global([data-puck-drawer-item]:focus-visible) { outline: 3px solid var(--purple); outline-offset: 2px; border-radius: 8px; }
+.fields:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.boardField { display: grid; gap: 10px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.boardField legend { padding: 0; margin-block-end: 6px; font-weight: 500; }
+.boardField .acts { padding: 0; }
+.board { position: relative; aspect-ratio: 2; overflow: hidden; border: 1px dashed var(--edge); border-radius: 12px; background: #fff; }
+.board button { position: absolute; overflow: hidden; min-block-size: 28px; padding: 2px 6px; border: 1px solid #b79fd2; border-radius: 6px; background: #efe9f5; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; cursor: grab; touch-action: none; }
+.board button[aria-pressed="true"] { border-color: var(--purple); box-shadow: 0 0 0 1px var(--purple); }
+.board button[data-held] { box-shadow: 0 8px 18px #1615243d; cursor: grabbing; }
+
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; }
 .begin { display: grid; gap: 12px; max-inline-size: 760px; margin-inline: auto; padding: 40px 16px; font-size: 14px; line-height: 20px; }
 .begin > a { justify-self: start; display: flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; }
@@ -83,11 +124,16 @@
 .begin > p { color: #686e7d; }
 .begin > .wrong { color: #c93527; }
 .begin ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-block-start: 12px; }
-.begin li button { display: grid; gap: 6px; inline-size: 100%; padding: 16px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; text-align: start; }
-.begin li button:hover { border-color: var(--purple); }
-.begin li b { font-size: 18px; font-weight: 500; line-height: 24px; }
-.begin li span:last-child { color: #686e7d; }
-.swatch { block-size: 72px; border-radius: 12px; }
+.begin li { position: relative; display: grid; gap: 12px; padding: 16px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; }
+.begin li:hover { border-color: var(--purple); }
+.begin li button { display: grid; gap: 6px; text-align: start; }
+.begin li button::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.begin li button:focus-visible { outline: none; }
+.begin li button:focus-visible::after { outline: 3px solid var(--purple); outline-offset: 2px; }
+.begin button b { font-size: 18px; font-weight: 500; line-height: 24px; }
+.begin button span { color: #686e7d; }
+.mini { position: relative; block-size: 220px; overflow: hidden; border: 1px solid #e9ebf0; border-radius: 12px; pointer-events: none; }
+.mini > :global(.shop) { zoom: .2; }
 @media (max-width: 760px) {
   .bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .back, .steps button { inline-size: 44px; block-size: 44px; }
@@ -98,4 +144,5 @@
   .save { min-block-size: 44px; padding-inline: 16px; font-size: 14px; }
   .view button { min-block-size: 44px; }
   .trouble, .aside { padding-inline: 12px; }
+  .arrows button { inline-size: 44px; }
 }

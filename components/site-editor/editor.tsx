@@ -5,12 +5,14 @@ import "@puckeditor/core/no-external.css";
 import { ArrowLeft, ArrowRight, Redo2, Undo2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
-import { blocks, root, type BlockName, type SitePage } from "../../lib/site-blocks";
-import { pageOf, samePage, saveDraft, say, type Draft, type Refusal } from "../../lib/site-editor";
+import { blocks, root, type Block, type BlockName, type SitePage } from "../../lib/site-blocks";
+import { pageOf, samePage, saveDraft, type Draft, type Refusal } from "../../lib/site-editor";
 import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
 import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
 import { openQuestion } from "../store/question";
 import { EditorLang, SectionsContext, lookField, puckFields, useWords } from "./fields";
+import { AddItem, AddList, FieldsPlace, PageKeys, SectionList, WorkBench, titleOf } from "./sections";
+import "./drag.css";
 import css from "./editor.module.css";
 
 export type EditorProps = {
@@ -29,16 +31,40 @@ export type EditorProps = {
 const usePuck = createUsePuck();
 const both = (ar: string, en: string): Text => ({ ar, en });
 
-/** What a new block starts with. Everything else starts empty. */
+const write = both("اكتب عنوانك", "Write your title"), here = both("اكتب هنا", "Write here"), newest = { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4 };
+const home = { title: both("الرئيسية", "Home"), to: { kind: "home" } }, header = { search: true, basket: true, links: [home] };
+const named = (many: number, ar: string, en: string, more = {}) => Array.from({ length: many }, (_, at) => ({ title: both(`${ar} ${at + 1}`, `${en} ${at + 1}`), ...more }));
+
+/** What a new block starts with. Everything else starts empty. It promises nothing, because a store could publish it as it is. */
 const first: Partial<Record<BlockName, Record<string, unknown>>> = {
-  SqHeader: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
-  Header: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
-  SqBanner: { title: both("اكتب عنوانك", "Write your title"), tone: "dark" },
-  SqTwo: { rows: [{ title: both("اكتب عنوانك", "Write your title"), tone: "purple" }, { title: both("اكتب عنوانك", "Write your title"), tone: "soft" }] },
-  SqDeals: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4 },
-  Products: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4, row: 4, price: true },
+  SqHeader: header, Header: header,
+  SqBanner: { title: write, tone: "dark" },
+  SqTwo: { rows: [{ title: write, tone: "purple" }, { title: write, tone: "soft" }] },
+  SqTiles: { rows: [{ title: write, tone: "dark" }, { title: write, tone: "soft" }, { title: write, tone: "sand" }, { title: write, tone: "purple" }] },
+  SqCats: { title: both("تصفح الأقسام", "Browse the categories"), rows: named(4, "قسم", "Category") },
+  Categories: { title: both("التصنيفات", "Categories"), rows: named(4, "تصنيف", "Category") },
+  SqDeals: newest,
+  Products: { ...newest, row: 4, price: true },
+  MgMarquee: { pick: "newest", count: 8, speed: 30 },
+  SqFooter: { cols: [{ title: both("المتجر", "Store"), links: [home] }] },
+  Footer: { text: here, links: [home] },
+  Bar: { text: both("اكتب إعلانك هنا", "Write your notice here") },
+  Marquee: { text: both("اكتب نصًا يتحرك", "Write a text that moves") },
+  MgHero: { title: write, text: here },
+  Hero: { title: write, words: here },
+  MgBento: { rows: [{ title: write, wide: true }, { title: write }, { title: write }, { title: write, wide: true }] },
+  Slides: { rows: named(3, "شريحة", "Slide") },
+  Offer: { title: write, text: here },
+  MgNumbers: { rows: named(3, "معنى الرقم", "Meaning of number", { value: 0 }) },
+  Numbers: { rows: [1, 2, 3].map(() => ({ title: both("رقم", "Number"), text: both("معناه", "Its meaning") })) },
+  Trust: { rows: named(3, "ميزة", "Advantage") },
+  Questions: { rows: [{ title: both("اكتب سؤالًا", "Write a question"), text: both("اكتب الجواب", "Write the answer") }] },
+  List: { rows: named(3, "سطر", "Line") },
+  Free: { pieces: [{ kind: "text", text: write, x: 8, y: 14, w: 50, size: 44 }, { kind: "text", text: here, x: 48, y: 60, w: 40, size: 22 }] },
+  Columns: { ratio: "equal" },
+  Picture: { fit: "cover", ratio: "wide" },
   Heading: { value: both("اكتب عنوانًا", "Write a heading"), level: "h2" },
-  Words: { value: both("اكتب هنا", "Write here") },
+  Words: { value: here },
   Button: { value: both("اكتب كلمة الزر", "Write the button's words"), kind: "full" },
   Space: { size: 40 },
 };
@@ -184,20 +210,22 @@ function Sections({ children }: { children: React.ReactNode }) {
   const lang = useContext(EditorLang), { view } = useContext(ShopContext);
   const content = usePuck(state => state.appState.data.content);
   const list = useMemo(() => content.map(({ type, props }): [string, string] => {
-    const own = say(props.title ?? props.value, view), name = blockWords[type as BlockName]?.[lang] ?? type;
-    return [String(props.id), own ? `${name}: ${own.slice(0, 40)}` : name];
+    return [String(props.id), titleOf({ type, props } as Block, lang, view).filter(Boolean).join(": ")];
   }), [content, lang, view]);
   return <SectionsContext.Provider value={list}>{children}</SectionsContext.Provider>;
 }
 
-const overrides = { header: Header, puck: ({ children }: { children: React.ReactNode }) => <Sections>{children}</Sections> };
+const overrides = {
+  header: Header, outline: SectionList, drawer: AddList, drawerItem: AddItem, iframe: PageKeys, fields: FieldsPlace,
+  puck: function Whole({ children }: { children: React.ReactNode }) { return <Sections><WorkBench mayEdit={useContext(Editing)!.mayEdit}>{children}</WorkBench></Sections>; },
+};
 const looking = { drag: false, duplicate: false, delete: false, edit: false, insert: false };
 
 export default function SiteEditor({ products, draft, ...props }: EditorProps) {
   const { lang, name, mayEdit } = props;
   const [view, setView] = useState<Locale>("ar");
   const config = useMemo(() => configFor(lang), [lang]);
-  const shop = useMemo(() => ({ name, products, view }), [name, products, view]);
+  const shop = useMemo(() => ({ name, products, view, editing: true }), [name, products, view]);
   const viewports = useMemo(() => [
     { width: 1280, height: "auto" as const, icon: "Monitor" as const, label: lang === "ar" ? "الكمبيوتر" : "Computer" },
     { width: 390, height: "auto" as const, icon: "Smartphone" as const, label: lang === "ar" ? "الجوال" : "Phone" },

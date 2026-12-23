@@ -1,19 +1,21 @@
 "use client";
 // The boxes of the editor, all drawn from lib/site-blocks.ts. There is no second list of what a block has.
 import type { Field as PuckField, Fields as PuckFields } from "@puckeditor/core";
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useCallback, useContext, useId, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { contacts, look, policies, targets, type Field, type Fields } from "../../lib/site-blocks";
 import { say, write, written } from "../../lib/site-editor";
 import { choiceWords, contactWords, fieldWords, lookGroups, lookWords, nameOf, policyWords, targetWords } from "../../lib/site-words";
+import { categoryName } from "../../lib/vendor-products";
 import { ShopContext } from "../site/views";
+import { Board } from "./board";
 import css from "./editor.module.css";
 
 /** The language of the editor's own words. The language of the store being written is `view` in ShopContext. */
 export const EditorLang = createContext<Locale>("ar");
 export const useWords = () => {
   const lang = useContext(EditorLang);
-  return { lang, t: (ar: string, en: string) => lang === "ar" ? ar : en };
+  return { lang, t: useCallback((ar: string, en: string) => lang === "ar" ? ar : en, [lang]) };
 };
 
 type BoxProps<T> = { label: string; value: T | null | undefined; onChange: (value: T | null) => void; readOnly?: boolean };
@@ -126,6 +128,8 @@ function LinkBox({ label, value, onChange, readOnly, sections }: BoxProps<Link> 
   const { lang, t } = useWords(), { products } = useContext(ShopContext);
   const options: Record<string, [string, string][]> = {
     product: products.map(({ id, name }) => [id, say(name, lang)]), section: sections,
+    // Only categories with something in them: a link to an empty shelf helps nobody.
+    category: [...new Set(products.map(({ category }) => category))].map(slug => [slug, categoryName(slug, lang)]),
     policy: policies.map(name => [name, policyWords[name]![lang]]), contact: contacts.map(name => [name, contactWords[name]![lang]]),
   };
   const [half, setHalf] = useState("");
@@ -133,8 +137,7 @@ function LinkBox({ label, value, onChange, readOnly, sections }: BoxProps<Link> 
   return (
     <div className={css.group}>
       <Pick label={label} value={kind} readOnly={readOnly} none={t("لا يؤدي إلى مكان", "Leads nowhere")}
-        // A category is chosen from the store's own list. The page does not have that list yet.
-        options={Object.keys(targets).filter(name => name !== "category" || kind === "category").map(name => [name, targetWords[name]![lang]])}
+        options={Object.keys(targets).map(name => [name, targetWords[name]![lang]])}
         onChange={next => {
           const more = next && targets[next as keyof typeof targets];
           // Half a link would be refused by the server, so it waits here for its second part.
@@ -195,7 +198,7 @@ function LookBox({ value, onChange, readOnly }: Omit<BoxProps<Look>, "label">) {
 export const SectionsContext = createContext<[string, string][]>([]);
 
 /** One box for every kind of field that is not a list or a place for blocks. */
-function Box({ field, name, value, onChange, readOnly }: { field: Field; name: string; value: unknown; onChange: (value: unknown) => void; readOnly?: boolean }) {
+export function Box({ field, name, value, onChange, readOnly }: { field: Field; name: string; value: unknown; onChange: (value: unknown) => void; readOnly?: boolean }) {
   const lang = useContext(EditorLang), sections = useContext(SectionsContext);
   // The value was checked against this very field, so each box may trust its type.
   const same = { label: name, value: value as never, onChange, readOnly };
@@ -223,6 +226,7 @@ export function puckFields(fields: Fields, owner: string, lang: Locale): PuckFie
   const one = (name: string, field: Field): PuckField => {
     const label = nameOf(fieldWords, name, lang, owner);
     if (field.kind === "slot") return { type: "slot" };
+    if (owner === "Free" && name === "pieces") return { type: "custom", label, render: ({ value, onChange, readOnly }) => <Board label={label} value={value} onChange={onChange} readOnly={readOnly} /> };
     if (field.kind === "list") return {
       type: "array", label, max: field.max, defaultItemProps: {},
       arrayFields: Object.fromEntries(Object.entries(field.of).map(([key, inner]) => [key, one(key, inner)])),

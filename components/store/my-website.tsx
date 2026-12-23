@@ -39,10 +39,8 @@ export function SiteNotice({ lang, kind, stores = [], to = "/vendor/site" }: { l
       <div className={css.head}><div><h1>{t("موقعي", "My website")}</h1></div></div>
       <div className={css.card}>
         <p role={kind === "failed" ? "alert" : undefined}>{words}</p>
-        {/* The way to the documents. It becomes a link when that page is real: today only its demo exists, which the real app does not open. */}
-        {kind === "unapproved" && <p>{t("صفحة إرسال المستندات غير متاحة هنا بعد.", "The page for sending the documents is not available here yet.")}</p>}
         {kind === "choose" ? <ul>{stores.map(({ id, name }) => <li key={id}><a href={`${to}?store=${id}`}><bdi>{name[lang]}</bdi></a></li>)}</ul>
-          : kind === "failed" ? <a href="">{t("حاول مرة أخرى", "Try again")}</a> : <a href="/">{t("العودة إلى الصفحة الرئيسية", "Back to the home page")}</a>}
+          : kind === "failed" ? <a href="">{t("حاول مرة أخرى", "Try again")}</a> : kind === "unapproved" ? <a className={css.main} href="/vendor/start">{t("شاهد خطوتك التالية", "See your next step")}</a> : <a href="/">{t("العودة إلى الصفحة الرئيسية", "Back to the home page")}</a>}
       </div>
     </div>
   );

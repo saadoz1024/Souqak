@@ -49,3 +49,26 @@ export function lookCss(id: unknown, given: unknown): string {
   const small = rules(blockClass(id), phone);
   return rules(blockClass(id), all) + (small && `@media(max-width:600px){${small}}`);
 }
+
+// ---------------------------------------------------------------- The store's colour, and words that stay readable with it
+
+const channels = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+const light = (rgb: number[]) => {
+  const [r = 0, g = 0, b = 0] = rgb.map(one => one / 255).map(one => one <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ink = "#161524";
+
+/** White on a dark colour and dark on a light one, whichever is easier to read. */
+export const onAccent = (hex: string) => {
+  const back = light(channels(hex));
+  return 1.05 / (back + 0.05) >= (back + 0.05) / (light(channels(ink)) + 0.05) ? "#ffffff" : ink;
+};
+
+/** The same colour, darkened until words in it reach 4.5 to 1 on white and on the light grey of the store (#eceef3). */
+export function readable(hex: string): string {
+  let rgb = channels(hex);
+  const ground = light(channels("#eceef3"));
+  while ((ground + 0.05) / (light(rgb) + 0.05) < 4.5) rgb = rgb.map(one => Math.floor(one * 0.95));
+  return "#" + rgb.map(one => one.toString(16).padStart(2, "0")).join("");
+}
