@@ -88,6 +88,8 @@ Tests:
 - On PostgreSQL 17: `store-opening-native` 3 and `product-stock-native` 5 passed, each run alone.
 - 19 native suites on 15cc30f4: running when this was written, detached, logs and `.exit` files in `logs-native-opening` of the tools folder. If they stopped, start the missing ones again on a7265dda with a new log folder: `native.sh <worktree> <new folder> <suite ...>`; both new suites are in its list now. `site-pages-native` must run again on a7265dda.
 
+- **One native suite is red: `merchant-pilot-db`** (9 passed, 2 failed, one of them the parent test), at "shopper order write is denied and rolls back the reservation". The message is `connection to server ... timeout expired` from psql, so probably the busy computer, as in the seventh session. Not proven: run it again alone on the newest commit. If it fails again, compare with `backend/base` before the merge. The Head was told "7 finished, all green" before this one ended.
+
 **Next, in order**
 1. Native results. Send them to Code Review (mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb), together with a7265dda, which it does not know yet. It reads the parts for main first; no verdict on this line yet.
 2. Vendor officer (mcp:launch:fd8789b0ee2c161007ac507bc09f611f1d3de34a5ec6017ab3213ab7992f2c90): `open` is in GET site/{store}/home and in the answer of publish, as asked. Not in the answer of `show`: read again after it. Told; they still want the commit when it is in `backend/base`.
