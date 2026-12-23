@@ -1,7 +1,7 @@
 # Backend piece 11: accept, decline, ship and track an order
 
-- Status: built and reported to nobody yet. One step left after the merge of backend/base 4f53a10d, see "Next step".
-- Branch: `backend/fulfilment`, with `backend/base` 88da0d74 merged. Reports go to the Backend Vice Head.
+- Status: complete, pushed and reported to the Backend Vice Head.
+- Branch: `backend/fulfilment`, with `backend/base` cd75d3dd merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 
 ## Goal
@@ -49,44 +49,35 @@ declined or shipped: none exists, because nothing is released yet.
 - Delivery days for search: the store's `days_to`, else 7.
 
 ## Must be joined
-- Migration names of `backend/base` change soon (Vice Head); this file keeps its name and runs after all of them.
+- This migration keeps its name and runs after all of base's `2026-12-24-NN-` files.
 - `db/pilot/migrations.json`: pin `2026-12-25-fulfilment.sql` (Vice Head).
 - `souqak.checkout_quote` and `checkout_deliveries` are replaced here, with `souqak.is_ticked` of the product options migration.
 - Piece 10 (search): `souqak.delivery_days(store_id)` for "delivery speed" (0 today, 1 tomorrow, up to 3 a few days).
 - Notifications: a wholesale order tells the supplier (`supplier.order.new`). No kind exists to tell the vendor that a
   wholesale order was accepted, declined or shipped. `subjectChecks` opens a supplier order as `missing`.
-- `dashboard.activity` keeps `pending` for wholesale orders; the dashboards should read the lists here (17, 21).
+- `souqak.orders` of a wholesale order stays `pending` until it is declined, then `cancelled` (so reports do not count
+  it as a sale). Shipped and completed also read `pending` there; the dashboards should read the lists here (17, 21).
 - Members who already exist do not get the new permission names; only new owners do.
 
-## Checked, embedded PostgreSQL, at 14c6f79b
+## Checked, embedded PostgreSQL, with base cd75d3dd
 | Check | Result |
 |---|---|
-| `fulfilment`, `product-options-orders`, `orders`, `notices`, `permissions`, `quotes` | 73 of 73 |
+| `fulfilment` | 11 of 11 |
+| `quotes`, `orders`, `product-options-orders`, `notices` | 59 of 59 |
+| `permissions`, `reports`, `coupons`, `reviews`, `shared-basket`, `checkout-review` | 76 of 76 |
+| `tests/*.test.ts`, `*.test.mjs`, `e7` | 647 pass, 1 skipped, 0 fail |
 | Type check | Clean |
-| `tests/*.test.ts`, `*.test.mjs`, `e7` | 636 pass, 1 skipped, 0 fail |
-| The limit "never more pieces than ordered" removed on purpose | the parcel test fails; restored |
 
-Not run: the other database suites, the migrations and runner parts (they need the pin), a build, a real PostgreSQL
-(two people at the very same moment were only queued on one connection), a browser, routes with a real session.
+`checkout_quote` and `checkout_deliveries` of base are unchanged since this migration replaced them.
+Not run: the other database suites, the pilot migration and runner suites on a real PostgreSQL (the file is not pinned
+yet), a build, two people at the very same moment on a real PostgreSQL, a browser, routes with a real session.
 
 ## Not built
 Averages of shipping cost and delivery time (V037, shared with piece 17): the data is in the parts and `souqak.parcels`.
 Contact with a driver (W046, W048). A tracking link by email (V043).
 
 ## Next step
-1. `tests/fulfilment.mjs` FAILS in the wholesale test: the option part copies a quote by hand and breaks `one_draft`.
-   Replace that part (from "A size or colour that the accepted quote holds") by the real flow: quotes now take
-   `lines[].optionId` and accepting holds the stock (see `tests/quotes.mjs`, search `optionId`). Product `sheet` needs a
-   combination as in the test (plus `product_options`, `combination_values`).
-2. Run `fulfilment`, `quotes`, `orders`, `product-options-orders`, `notices`, `permissions`, `reports`, coupons and
-   reviews suites, then typecheck (through slot.sh). `checkout_quote` of base 4f53a10d was not compared again: check that no
-   migration of base replaces it, `checkout_deliveries` or `delivery_quote` (grep said none so far).
-3. Reports (piece 17) adds `souqak.wholesale_sales` over quotes and orders: check whether it should read the states here
-   (`2026-12-25-reports.sql` sorts after this migration).
-4. Push, update "Checked", then report to the Backend Vice Head (thread
-   `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`), under 200 words: commit; what works;
-   tests with counts; not tested; risks; joins; settings for Saad. Say that the supplier's order IS in this piece's list
-   (they asked). This is both the first and the last report.
+None. Waiting for the Vice Head to pin the migration and join the branch.
 
 ## Approvals given
 None.
