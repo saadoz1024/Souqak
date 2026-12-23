@@ -48,7 +48,7 @@ test("permission names", async t => {
     `SELECT name FROM souqak.permissions WHERE kind=$1 ORDER BY name COLLATE "C"`, [kind])).rows.map(row => row.name);
 
   // Members from before this change: one for each old name, and one of every other sort.
-  const at = files.indexOf("2026-12-23-permissions.sql");
+  const at = files.indexOf("2026-12-24-02-permissions.sql");
   await migrate(files.slice(0, at));
   await db.exec("INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true),('closed',false)");
   const members = [

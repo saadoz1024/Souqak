@@ -17,7 +17,7 @@ export const people = {
   other: ["shop-b", everything],
 };
 const migrations = new URL("../../db/migrations/", import.meta.url);
-const own = "2026-12-24-product-options.sql";
+const own = "2026-12-24-17-product-options.sql";
 
 /** A migrated database with two shops. `made` lists the functions that this piece added. */
 export async function shops(t) {

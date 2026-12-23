@@ -75,7 +75,7 @@ test("files in the database", async t => {
   const keyOf = async id => (await db.query("SELECT storage_key FROM souqak.files WHERE id=$1", [id])).rows[0].storage_key;
   const scan = async (id, result = "clean") => scanner("set_scan_result($1,$2)", [await keyOf(id), result]);
   // Every function that the migration of this piece makes.
-  const declared = async () => (await readFile(new URL("2026-12-23-shared-files.sql", folder), "utf8"))
+  const declared = async () => (await readFile(new URL("2026-12-24-12-shared-files.sql", folder), "utf8"))
     .matchAll(/^CREATE FUNCTION souqak\.(\w+)/gm).map(([, name]) => name);
   const count = async sql => Number((await db.query(`SELECT count(*) FROM souqak.${sql}`)).rows[0].count);
 
