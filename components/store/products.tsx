@@ -15,9 +15,10 @@ const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, arch
 const amount = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
 
 /** The vendor's product list, V056, on the stored products. */
-export function Products({ lang, store, open, address, list, pictures, rights }: {
+export function Products({ lang, store, storeName, open, address, list, pictures, rights }: {
   lang: Locale;
   store: string;
+  storeName: { ar: string; en: string };
   /** Whether the store itself is open. A closed one can hide products, but not publish them. */
   open: boolean;
   address: ListAddress;
@@ -178,7 +179,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
     ...(counts.archived || chosen.status === "archived" ? ["archived" as const] : [])];
   const allTicked = items.length > 0 && picked.length === items.length;
   const soon = t("غير متاح بعد", "Not available yet");
-  // The server refuses every change in a closed store. Hiding follows as soon as it allows that.
+  // In a closed store the server allows hiding and nothing else.
   const closed = open ? undefined : "closed-note";
 
   return (
@@ -186,7 +187,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
       <div className={css.head}>
         <div>
           <h1 ref={top} tabIndex={-1}>{t("المنتجات", "Products")}</h1>
-          <p>{t("إدارة منتجات متجرك بسهولة", "Manage your store's products easily")}</p>
+          <p><bdi className={css.storeName}>{storeName[lang]}</bdi> · {t("إدارة منتجات متجرك بسهولة", "Manage your store's products easily")}</p>
         </div>
         {/* V057 is not built yet. */}
         <div className={css.add}>
@@ -195,7 +196,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
         </div>
       </div>
 
-      {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء، ولا يمكن نشر المنتجات أو إخفاؤها أو حذفها. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products, and products cannot be published, hidden or deleted. To open it again, ask the Souqak team.")}</p>}
+      {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء. يمكنك إخفاء منتج، ولا يمكن نشره أو حذفه قبل فتح المتجر. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products. You can hide a product, but not publish or delete one until the store is open. To open it again, ask the Souqak team.")}</p>}
 
       <ul className={css.figures} data-n={figures.length}>
         {figures.map(({ key, name, tone, label, value }) => (
@@ -251,7 +252,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
               <div className={css.bulks}>
                 {rights.delete && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("delete")}><Trash size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("حذف", "Delete")}</span></button>}
                 {rights.publish && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("publish")}><CirclePower size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("نشر", "Publish")}</span></button>}
-                {rights.publish && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("unpublish")}><EyeOff size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("إخفاء", "Hide")}</span></button>}
+                {rights.publish && <button type="button" aria-describedby={closed} onClick={() => bulk("unpublish")}><EyeOff size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("إخفاء", "Hide")}</span></button>}
               </div>
             </>
           )}
@@ -300,7 +301,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
                     <td role="cell" className={css.end}>
                       <span className={css.acts}>
                         <label className={css.hit}><input type="checkbox" role="switch" checked={shown} aria-label={t("إظهار في المتجر: ", "Show in the store: ") + name(product)}
-                          disabled={!rights.publish || status === "archived" || !open} aria-describedby={closed}
+                          disabled={!rights.publish || status === "archived" || (!open && !shown)} aria-describedby={closed}
                           onChange={event => void save(event.target.checked ? "publish" : "unpublish", [product])} /></label>
                         <span className={css.gap} />
                         {([[SquarePen, t("تعديل: ", "Edit: ")], [Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
@@ -395,13 +396,13 @@ export function Notice({ lang, kind }: { lang: Locale; kind: "closed" | "denied"
   );
 }
 
-/** For a person with several stores. A store has no name for people yet, so its ID stands here. */
-export function StoreChoice({ lang, stores }: { lang: Locale; stores: string[] }) {
+/** For a person with several stores. */
+export function StoreChoice({ lang, stores }: { lang: Locale; stores: { id: string; name: { ar: string; en: string } }[] }) {
   return (
     <div className={css.page}>
       <div className={css.head}><div><h1>{lang === "ar" ? "المنتجات" : "Products"}</h1><p>{lang === "ar" ? "اختر المتجر" : "Choose the store"}</p></div></div>
       <ul className={css.stores}>
-        {stores.map(store => <li key={store}><a href={"/vendor/products?store=" + store}><bdi>{store}</bdi></a></li>)}
+        {stores.map(({ id, name }) => <li key={id}><a href={"/vendor/products?store=" + id}><bdi>{name[lang]}</bdi></a></li>)}
       </ul>
     </div>
   );

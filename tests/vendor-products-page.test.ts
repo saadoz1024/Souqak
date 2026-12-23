@@ -18,7 +18,7 @@ const product = (id: string, more = {}) => ({ id, number: 100001, slug: id, stat
 const items = [product("a"), product("b", { status: "draft", priceMinor: 1050 }), product("c", { stock: 0 }), product("d", { stock: null, category: "uncategorized" })];
 const list = (more = {}) => ({ items, total: 24, page: 2, size: 10, categories: ["home", "uncategorized"],
   counts: { all: 24, published: 20, waiting: 0, draft: 4, archived: 0, outOfStock: 1 }, ...more });
-const page = (lang: "ar" | "en", more = {}) => draw(Products, { lang, store: "test-one", open: true, address: { ...none, page: "2" }, list: list(),
+const page = (lang: "ar" | "en", more = {}) => draw(Products, { lang, store: "test-one", storeName: { ar: "متجر الورد", en: "Rose store" }, open: true, address: { ...none, page: "2" }, list: list(),
   pictures: { a: "/design/a.webp" }, rights: { publish: true, delete: true }, ...more });
 
 test("both languages show the approved words and only stored values", () => {
@@ -42,7 +42,10 @@ test("without a right its controls and numbers are gone", () => {
   assert.equal(seen.match(/role="switch"[^>]*disabled=""/g)?.length, 4);
   const closed = page("en", { open: false });
   assert.match(closed, /Your store is closed/);
-  assert.equal(closed.match(/role="switch"[^>]*disabled=""/g)?.length, 4, "the server refuses every change in a closed store");
+  assert.equal(closed.match(/role="switch"[^>]*disabled=""/g)?.length, 1, "a closed store can still hide");
+  assert.match(closed, /<button type="button" aria-describedby="closed-note"[^>]*>(?:(?!<\/button>).)*>Hide</);
+  assert.match(closed, /<button type="button" disabled="" aria-describedby="closed-note"[^>]*>(?:(?!<\/button>).)*>Delete</);
+  assert.match(closed, /Rose store/);
   assert.match(closed, /ask the Souqak team/);
 });
 
@@ -52,7 +55,7 @@ test("empty, nothing found, no access, failed and closed each say so", () => {
   assert.match(page("en", { ...empty, address: { ...none, search: "x" } }), /Nothing matches/);
   const said = ["denied", "failed", "closed"].map(kind => draw(Notice, { lang: "en", kind }));
   assert.equal(new Set(said).size, 3);
-  assert.match(draw(StoreChoice, { lang: "en", stores: ["s-1", "s-2"] }), /href="\/vendor\/products\?store=s-2"/);
+  assert.match(draw(StoreChoice, { lang: "en", stores: [{ id: "s-1", name: { ar: "أ", en: "One" } }, { id: "s-2", name: { ar: "ب", en: "Two" } }] }), /href="\/vendor\/products\?store=s-2"><bdi>Two</);
 });
 
 test("the frame marks the page, links only to real pages and offers to log out", () => {

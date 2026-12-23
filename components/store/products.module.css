@@ -5,6 +5,7 @@
 }
 .head { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; min-block-size: 52px; margin-block-end: 20px; }
 .head h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.head .storeName { color: var(--ink); font-weight: 500; }
 .head h1:focus { outline: 0; }
 .head h1 + p { margin-block-start: 4px; color: var(--grey); }
 .add { display: flex; align-items: center; gap: 12px; }

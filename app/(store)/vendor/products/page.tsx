@@ -55,7 +55,7 @@ export default async function ProductsPage({ searchParams }: {
 
   const mine = businesses.filter(({ permissions }) => permissions.includes("vendor.catalog.read"));
   if (!asked && mine.length === 1) redirect(listAddress(mine[0]!.id, address, { page: address.page }));
-  if (!asked && mine.length) return frame("in", <StoreChoice lang={lang} stores={mine.map(({ id }) => id)} />);
+  if (!asked && mine.length) return frame("in", <StoreChoice lang={lang} stores={mine.map(({ id, name }) => ({ id, name }))} />);
   const business = mine.find(({ id }) => id === asked);
   if (!business) return frame("in", <Notice lang={lang} kind="denied" />);
 
@@ -70,7 +70,7 @@ export default async function ProductsPage({ searchParams }: {
   const pages = Math.max(1, Math.ceil(list.total / list.size));
   if (list.page > pages) redirect(listAddress(business.id, address, { page: String(pages) }));
 
-  return frame("in", <Products lang={lang} store={business.id} open={business.active} address={address} list={list}
+  return frame("in", <Products lang={lang} store={business.id} storeName={business.name} open={business.active} address={address} list={list}
     pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
     rights={{ publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive") }} />);
 }
