@@ -53,13 +53,13 @@ membership, a lost setting and a wrong sequence.
 
 ## Measured on 23 December 2026
 
-One Windows PC, busy with other tests. PostgreSQL 17, migrations up to 2026-12-31.
+One Windows PC, busy with other tests. PostgreSQL 17, migrations up to 2027-01-02.
 
 | What | Value |
 |---|---|
-| Tables, rows | 166 tables, 398 rows in 62 of them |
-| Save | 0.9 s, 1.6 MB |
-| Restore | 9.9 s |
+| Tables, rows | 169 tables, 424 rows in 65 of them |
+| Save | 1.3 s, 1.7 MB |
+| Restore | 6.8 s |
 
 The time is nearly all structure, because there are few rows. It says nothing about a full database.
 

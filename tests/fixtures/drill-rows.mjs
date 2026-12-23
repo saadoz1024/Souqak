@@ -114,6 +114,18 @@ export const rowsBefore = {
                      ${vendor})) a(person, status, steps, store);
     INSERT INTO service_private.history (about, about_id, actor, action, revision)
       VALUES ('application', 'a-drill-submitted', 'drill-buyer', 'send', 1)`,
+  // Listed on the curator's yes alone. The owner has never agreed to it.
+  "2027-01-01-business-profile.sql": `
+    UPDATE directory.profiles SET listed = true, approved_revision = revision WHERE merchant_id = ${supplier}`,
+  // A team from before: the owner may invite, the second member may not.
+  "2027-01-02-team-people.sql": `
+    INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
+      VALUES ('drill-buyer', ${vendor}, true, '{vendor.catalog.read}');
+    INSERT INTO team_private.state (merchant_id, payload) SELECT ${vendor}, jsonb_build_object('pending', '[]'::jsonb,
+      'events', '[]'::jsonb, 'members', jsonb_agg(jsonb_build_array(m.user_id, jsonb_build_object('membershipVersion', 'v1',
+        'owner', m.user_id = 'drill-vendor-owner', 'manage', m.user_id = 'drill-vendor-owner', 'permissions',
+        to_jsonb(m.permissions || CASE m.user_id WHEN 'drill-vendor-owner' THEN '{vendor.team.invite}' ELSE '{}' END::text[])))))
+      FROM souqak.memberships m WHERE m.merchant_id = ${vendor} AND m.active`,
 };
 
 // What the migrations themselves change in rows that were there before: "migration table". Anything else
@@ -128,6 +140,8 @@ export const rowChanges = [
   "2026-12-24-21-messages.sql souqak.file_purposes",
   "2026-12-24-22-store-settings.sql souqak.file_purposes",
   "2026-12-26-investors.sql souqak.notification_kinds",
+  "2027-01-01-business-profile.sql directory.profiles",
+  "2027-01-02-team-people.sql souqak.memberships",
 ];
 
 // What the newer migrations must have made out of the old rows: [what, query, expected].
@@ -148,6 +162,14 @@ export const backfills = [
   ["the old received supplier order is noted", "SELECT count(*) FROM money.wholesale_received", 1],
   ["old buyers are store customers", "SELECT count(*) FROM souqak.store_customers", 1],
   ["stores from before stay open to shoppers", "SELECT count(*) FROM souqak.stores WHERE NOT is_open", 0],
+  ["old supplier profiles have a draft", "SELECT count(*) FROM directory.profiles p WHERE p.kind IN ('supplier', 'factory')"
+    + " AND NOT EXISTS (SELECT FROM directory.drafts d WHERE d.merchant_id = p.merchant_id)", 0],
+  ["the old team is in the list of people", "SELECT count(*) FROM team_private.people WHERE state = 'active' AND merchant_id = 'drill-vendor'", 2],
+  ["with one owner", "SELECT count(*) FROM team_private.people WHERE role = 'owner' AND account_id = 'drill-vendor-owner'", 1],
+  ["only who could invite can invite",
+    "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id <> 'drill-vendor-owner'", 0],
+  ["and still can",
+    "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id = 'drill-vendor-owner'", 1],
   ["no constraint is left unchecked", "SELECT count(*) FROM pg_constraint WHERE NOT convalidated", 0],
   ["the ledger balances", "SELECT coalesce(sum(amount_minor), 0) FROM money.entries", 0],
 ];
