@@ -21,6 +21,21 @@ export const watch = context => context.addInitScript(() => {
   }, true);
 });
 
+/** Keeps the browser's own times of the presses of this page. */
+export const timed = page => page.evaluate(() => { window.downs = []; addEventListener("pointerdown", event => window.downs.push(event.timeStamp), true); });
+/** The last two presses (or `count`) were one double click. `changed`: whether this try changed something, only for the log. On a busy PC the second one can come too late, and then the page is right to take it:
+ * such a try says nothing, and `patient` makes it again. */
+export async function wasDouble(page, changed, count = 2) {
+  const downs = await page.evaluate(count => window.downs.slice(-count), count), longest = Math.max(...downs.slice(1).map((at, i) => at - downs[i]));
+  if (downs.length < count || !(longest < 780)) throw Object.assign(Error(`the PC was too slow for a double click: ${Math.round(longest)} ms, it changed ${changed ? "something" : "nothing"}`), { late: true });
+}
+export async function patient(work) {
+  for (let n = 1; ; n++) try { return await work(); } catch (error) {
+    if (!error.late || n === 6) throw error;
+    console.log("     " + error.message + ", once more");
+  }
+}
+
 /** Waits until a button lies still and the pause is over. Playwright's trial click would be a real press for the page. */
 export async function calm(button) {
   await button.waitFor();
