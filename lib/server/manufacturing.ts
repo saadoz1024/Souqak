@@ -4,7 +4,9 @@
 // functions in db/migrations/2026-12-24-manufacturing.sql check the permission again and decide
 // whether the step is possible now.
 import { permits } from "../membership.ts";
-import type { Actor } from "./products.ts";
+import { isCommitUnknown } from "./db.ts";
+import type { Member } from "./request.ts";
+import { failed, readJson, refuse as answerRefusal, stop } from "./route.ts";
 
 export type Side = "supplier" | "factory";
 export type Label = { ar: string; en: string };
@@ -25,7 +27,8 @@ export type Specification = {
   requirements: string | null;
   wishedOn: string | null;
   picture: string | null;
-  /** Ids only. Null when the person may not see the files. */
+  /** Ids of the other files piece 7 has at the request. Null when the person may not see the files.
+   * Naming a draft of your own in `files` or `picture` attaches it. A file is removed through /api/files. */
   files: string[] | null;
 };
 
@@ -106,7 +109,7 @@ export type Errors = Record<string, FieldError>;
 
 const statuses = {
   denied: 403, missing: 404, stale: 409, reused: 409, status: 409, order: 409, busy: 409, expired: 409,
-  under_way: 409, nothing_received: 409, unavailable: 503,
+  under_way: 409, nothing_received: 409, unavailable: 503, unconfirmed: 503,
 } as const;
 type Failure = keyof typeof statuses;
 
@@ -174,13 +177,14 @@ const record = (fields: Fields, required: readonly string[] = []): Check => (val
 
 const slug = matching(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const uuid = matching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i);
+const file = matching(/^f-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
 const label = record({ ar: text(120), en: text(120) }, ["ar", "en"]);
 const units = whole(1, 10_000_000);
 const notes = text(2000, true);
 
 /** A draft may be incomplete. The database says what is missing when it is sent. */
 const draft: Fields = {
-  factories: list(slug, 10), category: label, productType: label, sku: text(64), picture: slug, files: list(slug, 10),
+  factories: list(slug, 10), category: label, productType: label, sku: text(64), picture: file, files: list(file, 20),
   quantity: units, color: label, sizes: text(120), print: label, fabric: label, notes,
   speed: oneOf("economy", "normal", "fast"), packaging: oneOf("none", "custom", "basic"),
   requirements: notes, wishedOn: day,
@@ -248,12 +252,12 @@ function check(input: unknown, fields: Fields, required: readonly string[]):
 
 // ---------- work ----------
 
-function may(actor: Actor, permission: string) {
+function may(actor: Member, permission: string) {
   return permits({ userId: actor.accountId, merchantId: actor.merchantId },
     actor.memberships, permission, actor.merchantId);
 }
 
-async function call<T>(actor: Actor, name: string, types: string, values: unknown[],
+async function call<T>(actor: Member, name: string, types: string, values: unknown[],
   pick: (answer: Record<string, unknown>) => T): Promise<Result<T>> {
   try {
     const { rows } = await actor.query(`SELECT manufacturing.${name}(${types}) AS answer`, values);
@@ -262,29 +266,17 @@ async function call<T>(actor: Actor, name: string, types: string, values: unknow
     if (outcome === "invalid") return invalid(rest.errors as Errors);
     if (typeof outcome !== "string" || !Object.hasOwn(statuses, outcome)) return refuse("unavailable");
     return { ok: false, code: outcome as Failure, ...(Object.keys(rest).length && { details: rest }) };
-  } catch {
+  } catch (error) {
     // Database detail stays out of the answer. A lost commit reply is ambiguous: send the same key again.
-    return refuse("unavailable");
+    return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
-}
-
-/** Which of these files may this business attach? Comes from the file storage piece. */
-export type Attachable = (actor: Actor, fileIds: readonly string[]) => Promise<readonly string[]>;
-
-async function fileErrors(actor: Actor, fields: Record<string, unknown>, attachable?: Attachable): Promise<Errors> {
-  const files: [string, string][] = ((fields.files ?? []) as string[]).map((id, index) => [`files.${index}`, id]);
-  if (typeof fields.picture === "string") files.push(["picture", fields.picture]);
-  if (!files.length) return {};
-  if (!attachable) return Object.fromEntries(files.map(([path]) => [path, "not_supported"]));
-  const allowed = await attachable(actor, files.map(([, id]) => id));
-  return Object.fromEntries(files.filter(([, id]) => !allowed.includes(id)).map(([path]) => [path, "unavailable"]));
 }
 
 const plain = (query: URLSearchParams): Check => (value, path, fail) =>
   query.getAll(path).length > 1 ? fail(path, "repeated") : text(100)(value, path, fail);
 
 /** status, q, month (YYYY-MM) and page, and sku for a factory. */
-export async function listManufacturing(side: Side, actor: Actor, query: URLSearchParams):
+export async function listManufacturing(side: Side, actor: Member, query: URLSearchParams):
   Promise<Result<Record<string, unknown>>> {
   if (!may(actor, sides[side].read)) return refuse("denied");
   const once = plain(query);
@@ -301,7 +293,7 @@ export async function listManufacturing(side: Side, actor: Actor, query: URLSear
     [actor.merchantId, JSON.stringify({ ...checked.fields, q: q || undefined })], answer => answer);
 }
 
-export async function readManufacturing<S extends Side>(side: S, actor: Actor, id: unknown):
+export async function readManufacturing<S extends Side>(side: S, actor: Member, id: unknown):
   Promise<Result<S extends "supplier" ? SupplierRequest : FactoryRequest>> {
   if (!may(actor, sides[side].read)) return refuse("denied");
   if ("errors" in check({ id }, { id: uuid }, ["id"])) return refuse("missing");
@@ -313,8 +305,8 @@ export async function readManufacturing<S extends Side>(side: S, actor: Actor, i
  * The key names one click: sending it again returns the current state and does nothing twice.
  * The answer is null after deleting a draft, and only id, number, status and revision for
  * somebody who may act but not read. */
-export async function changeManufacturing(side: Side, actor: Actor, id: unknown, input: unknown,
-  attachable?: Attachable): Promise<Result<SupplierRequest | FactoryRequest | null>> {
+export async function changeManufacturing(side: Side, actor: Member, id: unknown, input: unknown):
+  Promise<Result<SupplierRequest | FactoryRequest | null>> {
   const { action: given, ...rest } = (input ?? {}) as Record<string, unknown>;
   const action = id === null ? "create" : given;
   const { steps, sql } = sides[side];
@@ -332,13 +324,6 @@ export async function changeManufacturing(side: Side, actor: Actor, id: unknown,
   const { key, revision = null, ...fields } = checked.fields;
 
   const errors: Errors = {};
-  if (own === draft) {
-    try {
-      Object.assign(errors, await fileErrors(actor, fields, attachable));
-    } catch {
-      return refuse("unavailable");
-    }
-  }
   if (action === "plan") {
     const wanted = fields.steps as { startsOn: string; endsOn: string }[];
     if (!wanted.length) errors.steps = "required";
@@ -352,88 +337,38 @@ export async function changeManufacturing(side: Side, actor: Actor, id: unknown,
 
 // ---------- requests ----------
 
-const headers = { "Cache-Control": "no-store" };
-const bodyLimit = 65536;
-
 function reply<T>(result: Result<T>, created = false) {
-  if (result.ok) return Response.json({ result: result.value }, { status: created ? 201 : 200, headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  return Response.json({ ...("details" in result && result.details), error: result.code },
-    { status: statuses[result.code], headers });
+  if (result.ok) return Response.json({ result: result.value }, { status: created ? 201 : 200,
+    headers: { "Cache-Control": "no-store" } });
+  if (result.code === "invalid") return answerRefusal(400, result.code, { fields: result.errors });
+  return answerRefusal(statuses[result.code], result.code, "details" in result ? result.details : undefined);
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
-/** `resolve` turns the request's trusted session into the person, their business and their database query.
- * Configure origin from the launcher. Never derive it from a request header.
- * Without `attachable` a request cannot carry files. */
+/** `resolve` answers who is asking for this store, from the checked session. `origin` comes from the
+ * settings, never from a request header. */
 export function createManufacturing(side: Side,
-  resolve: (headers: Headers) => Actor | null | Promise<Actor | null>, origin: string, attachable?: Attachable) {
-  const { host } = new URL(origin);
+  resolve: (headers: Headers) => Promise<Member | null>, origin: string) {
   return async function manufacturing(request: Request, store: string, id?: string): Promise<Response> {
-    const failure = (status: number, extra?: Record<string, string>) =>
-      new Response(null, { status, headers: { ...headers, ...extra } });
-    const allowed = side === "factory" && id === undefined ? ["GET"] : ["GET", "POST"];
-    if (!allowed.includes(request.method)) return failure(405, { Allow: allowed.join(", ") });
-    const write = request.method === "POST";
-    const sent = request.headers.get("origin");
-    if (request.headers.get("host") !== host || ((write || sent !== null) && sent !== origin)) return failure(403);
-
+    const stopped = stop(request, origin, side === "factory" && id === undefined ? ["GET"] : ["GET", "POST"]);
+    if (stopped) return stopped;
     try {
-      const actor = await resolve(request.headers);
-      if (!actor) return failure(401);
-      if (actor.merchantId !== store) return failure(403);
+      const member = await resolve(request.headers);
+      if (!member) return answerRefusal(401, "signed_out");
+      if (member.merchantId !== store) return answerRefusal(403, "denied");
       const query = new URL(request.url).searchParams;
-      if (!write && id === undefined) return reply(await listManufacturing(side, actor, query));
-      if (query.size) return failure(400);
-      if (!write) return reply(await readManufacturing(side, actor, id));
-      if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-        return failure(415);
+      const write = request.method === "POST";
+      if (!write && id === undefined) return reply(await listManufacturing(side, member, query));
+      if (query.size) return answerRefusal(400, "invalid");
+      if (!write) return reply(await readManufacturing(side, member, id));
       const input = await readJson(request);
-      if (!input) return failure(400);
-      return reply(await changeManufacturing(side, actor, id ?? null, input, attachable), id === undefined);
-    } catch {
-      return failure(503);
+      if (input instanceof Response) return input;
+      // A slow upload gives time to sign out or to lose a permission.
+      const current = await resolve(request.headers);
+      if (!current) return answerRefusal(401, "signed_out");
+      if (current.accountId !== member.accountId || current.merchantId !== store) return answerRefusal(403, "denied");
+      return reply(await changeManufacturing(side, current, id ?? null, input), id === undefined);
+    } catch (error) {
+      return failed(error);
     }
-  };
-}
-
-type Handler = ReturnType<typeof createManufacturing>;
-
-/** Answers 404 until a launcher supplies the handler for this side. */
-export function manufacturingRoute(side: Side) {
-  return async function route(request: Request,
-    { params }: { params: Promise<{ store: string; request?: string }> }): Promise<Response> {
-    const { souqakManufacturing } = globalThis as typeof globalThis & {
-      readonly souqakManufacturing?: Partial<Record<Side, Handler>>;
-    };
-    const handle = souqakManufacturing?.[side];
-    if (!handle) return new Response(null, { status: 404, headers });
-    const { store, request: id } = await params;
-    return handle(request, store, id);
   };
 }

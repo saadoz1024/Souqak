@@ -60,9 +60,8 @@ CREATE TABLE manufacturing.requests (
     category jsonb CHECK (manufacturing.is_label(category)),
     product_type jsonb CHECK (manufacturing.is_label(product_type)),
     sku text CHECK (length(sku) BETWEEN 1 AND 64),
-    -- Ids only. The file storage piece keeps the files and says who owns them.
+    -- Which attached file is the main picture. The files themselves are piece 7's, at this request.
     picture text CHECK (length(picture) BETWEEN 1 AND 80),
-    files text[] NOT NULL DEFAULT '{}' CHECK (cardinality(files) <= 10),
     quantity integer CHECK (quantity BETWEEN 1 AND 10000000),
     color jsonb CHECK (manufacturing.is_label(color)),
     sizes text CHECK (length(sizes) BETWEEN 1 AND 120),
@@ -208,14 +207,6 @@ CREATE TRIGGER next_revision BEFORE UPDATE ON manufacturing.batches
 
 -- ---------- who, when and once ----------
 
-CREATE FUNCTION manufacturing.may_read(owner_id text, permission text) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-BEGIN
-    PERFORM set_config('souqak.merchant_id', owner_id, true);
-    RETURN souqak.allowed(owner_id, permission);
-END
-$$;
-
 -- Writes lock the membership and the store, so that a revocation and the write have a definite order.
 CREATE FUNCTION manufacturing.may_change(owner_id text, permission text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -223,7 +214,7 @@ BEGIN
     PERFORM 1 FROM souqak.memberships m JOIN souqak.stores s ON s.id = m.merchant_id
     WHERE m.user_id = souqak.request_user() AND m.merchant_id = owner_id AND s.active
     FOR SHARE OF m, s;
-    RETURN FOUND AND manufacturing.may_read(owner_id, permission);
+    RETURN FOUND AND souqak.allowed(owner_id, permission);
 END
 $$;
 
@@ -234,8 +225,10 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 CREATE FUNCTION manufacturing.utc(moment timestamptz) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"');
+END
 $$;
 
 -- The only place that writes the timeline.
@@ -279,6 +272,22 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     FROM manufacturing.offers o, manufacturing.settings s WHERE o.id = target
 $$;
 
+-- The ids of the files at a request, without the main picture, and the picture while it is still there.
+CREATE FUNCTION manufacturing.file_ids(owner_id text, request uuid, picture text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT coalesce(jsonb_agg(f.id ORDER BY f.position, f.id) FILTER (WHERE f.id IS DISTINCT FROM picture), '[]')
+        FROM souqak.files_at(owner_id, 'manufacturing-attachment', request::text) f);
+END
+$$;
+
+CREATE FUNCTION manufacturing.picture_of(owner_id text, request uuid, picture text) RETURNS text
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT f.id FROM souqak.files_at(owner_id, 'manufacturing-attachment', request::text) f WHERE f.id = picture);
+END
+$$;
+
 CREATE FUNCTION manufacturing.specification(r manufacturing.requests, with_files boolean) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT jsonb_build_object('category', r.category, 'productType', r.product_type, 'sku', r.sku,
@@ -286,8 +295,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
         'notes', r.notes, 'speed', r.speed, 'packaging', r.packaging, 'requirements', r.requirements,
         'wishedOn', r.wished_on,
         -- Null, not an empty list, tells the screen that this person may not see the files.
-        'picture', CASE WHEN with_files THEN r.picture END,
-        'files', CASE WHEN with_files THEN to_jsonb(r.files) END)
+        'picture', CASE WHEN with_files THEN manufacturing.picture_of(r.merchant_id, r.id, r.picture) END,
+        'files', CASE WHEN with_files THEN manufacturing.file_ids(r.merchant_id, r.id, r.picture) END)
 $$;
 
 CREATE FUNCTION manufacturing.batches_view(target uuid, viewer text) RETURNS jsonb
@@ -416,6 +425,9 @@ DECLARE
     seen bigint;
     wrong jsonb;
     finished text;
+    given record;
+    added text[] := '{}';
+    refusal text;
 BEGIN
     required := CASE step
         WHEN 'create' THEN 'supplier.manufacturing.write'
@@ -440,8 +452,8 @@ BEGIN
     END IF;
 
     IF step = 'create' THEN
-        -- A new draft starts empty and is then filled like any other edit.
-        INSERT INTO manufacturing.requests (merchant_id) VALUES (owner_id) RETURNING * INTO saved;
+        -- Files are attached before the first write, so the id is chosen here.
+        saved.id := gen_random_uuid();
     ELSE
         -- Both sides lock the request first and the offer second. The other order can deadlock.
         SELECT * INTO saved FROM manufacturing.requests r
@@ -477,18 +489,50 @@ BEGIN
     END IF;
 
     IF step IN ('create', 'edit') THEN
+        -- The files named that are not at the request yet. Each must be a draft of this person's own.
+        wrong := '{}';
+        FOR given IN
+            SELECT fields->>'picture' AS id, 'picture' AS field WHERE fields->>'picture' IS NOT NULL
+            UNION ALL
+            SELECT f.id, 'files.' || (f.n - 1) FROM jsonb_array_elements_text(coalesce(fields->'files', '[]'))
+                WITH ORDINALITY AS f(id, n)
+        LOOP
+            IF EXISTS (SELECT FROM souqak.files x WHERE x.id = given.id AND x.merchant_id = owner_id
+                    AND x.purpose = 'manufacturing-attachment' AND x.parent_id = saved.id::text) THEN
+                CONTINUE;
+            ELSIF NOT EXISTS (SELECT FROM souqak.files x WHERE x.id = given.id AND x.merchant_id = owner_id
+                    AND x.purpose = 'manufacturing-attachment' AND x.parent_id IS NULL
+                    AND x.uploaded_by = souqak.request_user() AND x.scan <> 'refused') THEN
+                wrong := wrong || jsonb_build_object(given.field, 'unavailable');
+            ELSIF NOT given.id = ANY(added) THEN
+                added := added || given.id;
+            END IF;
+        END LOOP;
+        IF wrong <> '{}' THEN
+            RETURN jsonb_build_object('outcome', 'invalid', 'errors', wrong);
+        END IF;
+        refusal := souqak.attach_files(owner_id, 'manufacturing-attachment', saved.id::text, added);
+        IF refusal IS NOT NULL THEN
+            RETURN jsonb_build_object('outcome', 'invalid', 'errors', jsonb_build_object('files',
+                CASE WHEN refusal IN ('too_many', 'full') THEN 'too_many' ELSE 'unavailable' END));
+        END IF;
+        IF step = 'create' THEN
+            -- A new draft starts empty and is then filled like any other edit.
+            INSERT INTO manufacturing.requests (id, merchant_id) VALUES (saved.id, owner_id);
+        END IF;
         UPDATE manufacturing.requests r SET
             factories = coalesce(f.factories, '{}'), category = f.category, product_type = f."productType",
-            sku = f.sku, picture = f.picture, files = coalesce(f.files, '{}'), quantity = f.quantity,
+            sku = f.sku, picture = f.picture, quantity = f.quantity,
             color = f.color, sizes = f.sizes, print = f.print, fabric = f.fabric, notes = f.notes,
             speed = f.speed, packaging = f.packaging, requirements = f.requirements, wished_on = f."wishedOn"
         FROM jsonb_to_record(fields) AS f(factories text[], category jsonb, "productType" jsonb, sku text,
-            picture text, files text[], quantity integer, color jsonb, sizes text, print jsonb, fabric jsonb,
+            picture text, quantity integer, color jsonb, sizes text, print jsonb, fabric jsonb,
             notes text, speed text, packaging text, requirements text, "wishedOn" date)
         WHERE r.id = saved.id;
         PERFORM manufacturing.note(saved.id, NULL, owner_id, 'supplier', step, '{}');
 
     ELSIF step = 'delete' THEN
+        PERFORM souqak.delete_files_of(owner_id, 'manufacturing-attachment', target_id::text);
         DELETE FROM manufacturing.requests r WHERE r.id = target_id;
         PERFORM manufacturing.note(target_id, NULL, owner_id, 'supplier', step, '{}');
 
@@ -614,16 +658,17 @@ CREATE FUNCTION manufacturing.line_free_on(owner_id text, wanted text, first_day
 RETURNS date LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     day date := first_day;
+    today date := manufacturing.today();
     busy_until date;
 BEGIN
     LOOP
-        SELECT max(greatest(s.ends_on, manufacturing.today())) INTO busy_until
+        SELECT max(greatest(s.ends_on, today)) INTO busy_until
         FROM manufacturing.steps s
         JOIN manufacturing.batches b ON b.id = s.batch_id
         JOIN manufacturing.offers o ON o.id = b.offer_id
         WHERE o.factory_id = owner_id AND b.id IS DISTINCT FROM own AND b.status IN ('planned', 'started')
           AND s.finished_at IS NULL AND lower(s.line) = lower(wanted)
-          AND s.starts_on <= day + (last_day - first_day) AND greatest(s.ends_on, manufacturing.today()) >= day;
+          AND s.starts_on <= day + (last_day - first_day) AND greatest(s.ends_on, today) >= day;
         IF busy_until IS NULL THEN
             RETURN day;
         END IF;
@@ -852,11 +897,11 @@ $$;
 -- ---------- reading ----------
 
 CREATE FUNCTION manufacturing.read_request(owner_id text, target_id uuid) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     found jsonb;
 BEGIN
-    IF NOT manufacturing.may_read(owner_id, 'supplier.manufacturing.read') THEN
+    IF NOT souqak.allowed(owner_id, 'supplier.manufacturing.read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     SELECT manufacturing.supplier_view(r) INTO found FROM manufacturing.requests r
@@ -867,11 +912,11 @@ END
 $$;
 
 CREATE FUNCTION manufacturing.read_offer(owner_id text, target_id uuid) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     found jsonb;
 BEGIN
-    IF NOT manufacturing.may_read(owner_id, 'factory.request.read') THEN
+    IF NOT souqak.allowed(owner_id, 'factory.request.read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     SELECT manufacturing.factory_view(o) INTO found FROM manufacturing.offers o
@@ -883,14 +928,14 @@ $$;
 
 -- filters: status, q, month (YYYY-MM, business days) and page. The counts ignore the filters.
 CREATE FUNCTION manufacturing.list_requests(owner_id text, filters jsonb) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     page_size constant integer := 20;
     page integer := coalesce((filters->>'page')::integer, 1);
     words text := lower(filters->>'q');
     answer jsonb;
 BEGIN
-    IF NOT manufacturing.may_read(owner_id, 'supplier.manufacturing.read') THEN
+    IF NOT souqak.allowed(owner_id, 'supplier.manufacturing.read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     WITH mine AS (
@@ -912,7 +957,8 @@ BEGIN
             'cancelled', count(*) FILTER (WHERE m.status = 'cancelled')) FROM mine m),
         'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'number', p.number::text,
                 'status', p.status, 'revision', p.revision::text, 'category', p.category,
-                'productType', p.product_type, 'sku', p.sku, 'picture', p.picture, 'quantity', p.quantity,
+                'productType', p.product_type, 'sku', p.sku,
+                'picture', manufacturing.picture_of(owner_id, p.id, p.picture), 'quantity', p.quantity,
                 'createdAt', manufacturing.utc(p.created_at), 'sentAt', manufacturing.utc(p.sent_at),
                 'asked', cardinality(p.factories), 'quotes', o.quotes, 'factory', o.chosen)
                 ORDER BY p.number DESC), '[]')
@@ -925,16 +971,9 @@ BEGIN
 END
 $$;
 
--- The four groups of the factory's list.
-CREATE FUNCTION manufacturing.status_group(status text) RETURNS text
-LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT CASE WHEN status IN ('new', 'completed') THEN status
-        WHEN status IN ('rejected', 'closed') THEN 'cancelled' ELSE 'progress' END
-$$;
-
 -- As above, with sku. status is a group or one exact status.
 CREATE FUNCTION manufacturing.list_offers(owner_id text, filters jsonb) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     page_size constant integer := 20;
     page integer := coalesce((filters->>'page')::integer, 1);
@@ -942,13 +981,15 @@ DECLARE
     files_too boolean;
     answer jsonb;
 BEGIN
-    IF NOT manufacturing.may_read(owner_id, 'factory.request.read') THEN
+    IF NOT souqak.allowed(owner_id, 'factory.request.read') THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
     files_too := souqak.allowed(owner_id, 'factory.attachment.read');
     WITH mine AS (
-        SELECT o.id, o.status, manufacturing.status_group(o.status) AS part, o.revision, o.sent_at, o.accepted_at,
+        SELECT o.id, o.status, CASE WHEN o.status IN ('new', 'completed') THEN o.status
+                WHEN o.status IN ('rejected', 'closed') THEN 'cancelled' ELSE 'progress' END AS part, o.revision, o.sent_at, o.accepted_at,
             o.finished_at, o.total_minor, o.currency, o.factory->'minimumUnits' AS minimum, r.number, r.requester,
+            r.id AS request_id, r.merchant_id AS owner,
             r.product_type, r.sku, r.picture, r.sizes, r.color, coalesce(o.quantity, r.quantity) AS quantity
         FROM manufacturing.offers o JOIN manufacturing.requests r ON r.id = o.request_id
         WHERE o.factory_id = owner_id
@@ -975,7 +1016,8 @@ BEGIN
         'items', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'number', p.number::text,
                 'status', p.status, 'group', p.part, 'revision', p.revision::text, 'trader', p.requester,
                 'productType', p.product_type, 'sku', p.sku, 'sizes', p.sizes, 'color', p.color,
-                'picture', CASE WHEN files_too AND p.part <> 'cancelled' THEN p.picture END,
+                'picture', CASE WHEN files_too AND p.part <> 'cancelled'
+                    THEN manufacturing.picture_of(p.owner, p.request_id, p.picture) END,
                 'quantity', p.quantity, 'minimumUnits', p.minimum, 'totalMinor', p.total_minor,
                 'currency', p.currency, 'sentAt', manufacturing.utc(p.sent_at)) ORDER BY p.sent_at DESC, p.id), '[]')
             FROM (SELECT * FROM found f ORDER BY f.sent_at DESC, f.id
@@ -985,20 +1027,90 @@ BEGIN
 END
 $$;
 
--- For the file storage piece: may this person open the file, because a request with it was sent to
--- their active business? Pass the file's owner too. Then a supplier who attaches somebody else's
--- file opens it for nobody.
-CREATE FUNCTION manufacturing.file_allowed(file_id text, file_owner text DEFAULT NULL) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT EXISTS (
-        SELECT FROM manufacturing.offers o JOIN manufacturing.requests r ON r.id = o.request_id
-        WHERE o.factory_id = current_setting('souqak.merchant_id', true)
-          AND o.status NOT IN ('rejected', 'closed')
-          AND (r.picture = file_id OR file_id = ANY(r.files))
-          AND (file_owner IS NULL OR r.merchant_id = file_owner)
-          AND souqak.allowed(o.factory_id, 'factory.request.read')
-          AND souqak.allowed(o.factory_id, 'factory.attachment.read'))
+-- Piece 7 asks this before anything happens to a file of a request. The supplier adds and changes
+-- files of its drafts. A factory only reads, and only while its copy of the request is open.
+CREATE FUNCTION manufacturing.request_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    target uuid;
+BEGIN
+    IF parent IS NULL THEN
+        RETURN step = 'add' AND souqak.allowed(store_id, 'supplier.manufacturing.write');
+    END IF;
+    IF parent !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
+        RETURN false;
+    END IF;
+    target := parent::uuid;
+    IF step = 'read' THEN
+        RETURN EXISTS (SELECT FROM manufacturing.requests r WHERE r.id = target AND r.merchant_id = store_id
+                AND souqak.allowed(store_id, 'supplier.manufacturing.read'))
+            OR EXISTS (SELECT FROM manufacturing.offers o JOIN manufacturing.requests r ON r.id = o.request_id
+                WHERE r.id = target AND r.merchant_id = store_id AND o.status NOT IN ('rejected', 'closed')
+                  AND souqak.allowed(o.factory_id, 'factory.request.read')
+                  AND souqak.allowed(o.factory_id, 'factory.attachment.read'));
+    END IF;
+    IF step NOT IN ('add', 'change') OR NOT souqak.allowed(store_id, 'supplier.manufacturing.write') THEN
+        RETURN false;
+    END IF;
+    PERFORM 1 FROM manufacturing.requests r
+    WHERE r.id = target AND r.merchant_id = store_id AND r.status = 'draft' FOR SHARE;
+    RETURN FOUND;
+END
 $$;
+
+-- The gate decides. The names are the ones the server asks for before it: any one is enough.
+UPDATE souqak.file_purposes SET gate = 'manufacturing.request_files',
+    read_permissions = read_permissions || '{supplier.manufacturing.read,factory.attachment.read}',
+    write_permissions = write_permissions || '{supplier.manufacturing.write}'
+WHERE name = 'manufacturing-attachment';
+
+-- ---------- notices ----------
+
+-- The timeline is written once for each real step, so it says who on the other side is told. A
+-- factory is told about its own copy, a supplier about its request.
+CREATE FUNCTION manufacturing.tell() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    request manufacturing.requests%ROWTYPE;
+    offer manufacturing.offers%ROWTYPE;
+    what text;
+BEGIN
+    SELECT * INTO request FROM manufacturing.requests r WHERE r.id = NEW.request_id;
+    SELECT * INTO offer FROM manufacturing.offers o WHERE o.id = NEW.offer_id;
+    IF NEW.side = 'supplier' THEN
+        what := CASE NEW.action
+            WHEN 'send' THEN 'factory.request.new'
+            WHEN 'accept' THEN 'factory.quote.accepted'
+            -- Withdrawn, or another quote was taken. A factory that gave none hears nothing of the second.
+            WHEN 'close' THEN CASE WHEN request.status = 'cancelled' THEN 'factory.request.cancelled'
+                WHEN offer.total_minor IS NOT NULL THEN 'factory.quote.declined' END
+            WHEN 'receive' THEN 'factory.batch.received'
+            WHEN 'complete' THEN 'factory.production.finished'
+            WHEN 'end' THEN 'factory.production.finished' END;
+        IF what IS NOT NULL THEN
+            PERFORM souqak.notify(what, offer.id::text, business => offer.factory_id,
+                permission => 'factory.request.read', step => NEW.id::text,
+                vals => jsonb_build_object('number', request.number::text));
+        END IF;
+    ELSE
+        what := CASE NEW.action
+            WHEN 'quote' THEN 'supplier.production.quoted'
+            WHEN 'reject' THEN 'supplier.production.declined'
+            WHEN 'start' THEN 'supplier.production.started'
+            WHEN 'handover' THEN 'supplier.production.handed-over' END;
+        IF what IS NOT NULL THEN
+            -- "Started" is said once for a request, however many steps follow.
+            PERFORM souqak.notify(what, request.id::text, business => request.merchant_id,
+                permission => 'supplier.manufacturing.read',
+                step => CASE WHEN NEW.action = 'start' THEN '' ELSE NEW.id::text END,
+                vals => jsonb_build_object('number', request.number::text));
+        END IF;
+    END IF;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER tell AFTER INSERT ON manufacturing.events
+    FOR EACH ROW WHEN (NEW.offer_id IS NOT NULL) EXECUTE FUNCTION manufacturing.tell();
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA manufacturing FROM PUBLIC;
 GRANT USAGE ON SCHEMA manufacturing TO sq_member;
@@ -1006,7 +1118,6 @@ GRANT EXECUTE ON FUNCTION
     manufacturing.change_request(text,uuid,uuid,text,bigint,jsonb),
     manufacturing.change_offer(text,uuid,uuid,text,bigint,jsonb),
     manufacturing.read_request(text,uuid), manufacturing.read_offer(text,uuid),
-    manufacturing.list_requests(text,jsonb), manufacturing.list_offers(text,jsonb),
-    manufacturing.file_allowed(text,text) TO sq_member;
+    manufacturing.list_requests(text,jsonb), manufacturing.list_offers(text,jsonb) TO sq_member;
 
 COMMIT;
