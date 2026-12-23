@@ -56,12 +56,13 @@ export function useList<A extends Address>({ lang, address, list, page, rows, hr
   function go(change: Partial<A>, replace = false, then?: () => void) {
     clearTimeout(timer.current);
     const next = { ...chosen, search: words.trim(), page: "1", ...change }, mine = ++turn.current;
+    // Now and not after the wait: what is said meanwhile, such as "the draft was deleted", has to stay.
+    say([]);
     start(async () => {
       choose(next);
       const way = await reachable();
       if (mine !== turn.current) return;
       if (!way) return say([lang === "ar" ? "تعذّر الوصول إلى سوقك. تحقق من اتصالك ثم حاول مرة أخرى." : "Souqak cannot be reached. Check your connection, then try again."]);
-      say([]);
       sent.current = next.search;
       then?.();
       // After an await React needs to be told again that this belongs to the transition.

@@ -141,6 +141,21 @@ export default async function check({ origin, as }) {
     return at;
   };
 
+  // The same, but Forward always comes before the page has drawn what Back asked for. Without the repair it fails each time.
+  cases["act-forward-at-once"] = async () => {
+    const at = await open("supplier"), { page, drawer } = at;
+    await at.go(list);
+    for (let n = 0; n < 3; n++) {
+      await at.row(newest("new")).click(); await drawer.waitFor(); await rest(page);
+      await page.evaluate(() => { window.steps = []; addEventListener("popstate", () => steps.push(location.search), { capture: true });
+        addEventListener("popstate", () => { history.forward(); const end = performance.now() + 150; while (performance.now() < end); }, { capture: true, once: true }); });
+      await page.keyboard.press("Escape"); await page.waitForFunction(() => steps.length === 2);
+      assert.deepEqual(await page.evaluate(() => steps.map(one => one.includes("order="))), [false, true], "Back, then Forward");
+      await drawer.waitFor({ timeout: 4000 }); await rest(page);
+      await page.keyboard.press("Escape"); await page.waitForURL(url => !url.search.includes("order=")); await rest(page);
+    }
+    return at;
+  };
   // Close and at once Forward, again and again: once in eight times the order stayed hidden.
   cases["act-forward"] = async () => {
     const at = await open("supplier"), { page, drawer } = at;

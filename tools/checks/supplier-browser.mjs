@@ -41,6 +41,9 @@ export async function openBrowser({ origin, world }) {
   const rest = page => page.waitForTimeout(900);
   async function sound(page, width, where) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
+    // In a page from the right, what runs out at the left does not always make it scroll.
+    assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(`${where} a, ${where} button, ${where} select, ${where} input, ${where} textarea`)]
+      .filter(e => e.checkVisibility()).filter(e => { const { left, right } = e.getBoundingClientRect(); return left < 0 || right > innerWidth; }).map(e => e.outerHTML.slice(0, 90)), where), [], "every control lies in the window");
     const cut = await page.evaluate(where => [...document.querySelectorAll(where + " *")].filter(e => e.checkVisibility() && !e.children.length && e.textContent.trim() && !e.closest(".spoken, thead, select")
       && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map(e => e.textContent), where);
     assert.deepEqual(cut, [], "nothing is cut");

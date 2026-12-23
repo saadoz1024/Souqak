@@ -161,7 +161,7 @@ export function SupplierQuotes({ lang, owner, store, storeName, address, list, f
       </div>
 
       {shown && <Details key={shown.id} lang={lang} owner={owner} store={store} quote={shown} rights={rights} here={href(address, { page: address.page })} close={close}
-        took={gone => { dirty.current = true; if (gone) { setMessage([t("حُذفت المسودة.", "The draft was deleted.")]); close(); } else refresh(); }}
+        took={gone => { dirty.current = true; if (gone) { close(); setMessage([t("حُذفت المسودة.", "The draft was deleted.")]); } else refresh(); }}
         other={() => { setOther(true); dispatchEvent(new Event("focus")); }} />}
     </div>
   );

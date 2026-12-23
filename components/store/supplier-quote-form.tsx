@@ -150,7 +150,7 @@ export function SupplierQuoteForm({ lang, owner, store, traders, quote: given, p
                 {step === 2 && <button type="button" id="add-product" className={css.line} onClick={() => setPicking(true)}><Plus size={20} strokeWidth={1.5} aria-hidden="true" /><span>{t("إضافة منتج", "Add a product")}</span></button>}
               </div>
               {step === 2 ? <>
-                {form.lines.length ? <div className={shared.panel}><table className={shared.list + " " + css.products} role="table" aria-label={t("منتجات العرض", "Products of the quote")}>
+                {form.lines.length ? <div className={shared.panel + " " + css.table}><table className={shared.list + " " + css.products} role="table" aria-label={t("منتجات العرض", "Products of the quote")}>
                   <thead role="rowgroup"><tr role="row">{[t("المنتج", "Product"), t("السعر (للوحدة)", "Price (each)"), t("المخزون", "Stock"), t("الحد الأدنى للطلب", "Minimum order"), t("الكمية", "Quantity"), t("حذف", "Remove")]
                     .map(name => <th role="columnheader" scope="col" key={name}>{name}</th>)}</tr></thead>
                   <tbody role="rowgroup">{form.lines.map((line, n) => {
