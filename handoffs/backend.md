@@ -81,10 +81,10 @@ All five branches are pushed. Not joined: `backend/base` is still 1bc8b5bf. **No
 **Full check on 4acea620** (`logs-services-full-1`): 8 of 9 parts green. db4 failed only on the list in `tests/applications.mjs` of functions that the app may call; the new names were added (bbf2a74b, df27f5d5) and that file is 30 of 30. The nine parts were NOT run again on the final commits.
 **Not run:** full check on invitations and booking, `migrations-native`, `pilot-upgrade-native` and the other native suites on any of them, the real Mailpit, speed.
 
-**Shapes:** services and affiliates agreed with Design Review unchanged. The booking shape and the invitation fields were sent, no answer read yet. Design Review has the texts (thread messages of 23 December).
+**Shapes:** services and affiliates agreed with Design Review unchanged. Booking and the invitation fields are agreed too, unchanged. Promised: send Design Review the commit when each piece (money rule, parcels, services, affiliates, invitations, booking) is in `backend/base`. Design Review has the texts (thread messages of 23 December).
 
 **Next, when Saad says go on**
-1. Read the answers of Code Review (money, waybill, three tests) and of Design Review (booking). Send Code Review the four new pieces, with the changed list in `tests/applications.mjs` named.
+1. Read the answers of Code Review (money, waybill, three tests). Send Code Review the four new pieces, with the changed list in `tests/applications.mjs` named.
 2. Join in `backend-base`: money, waybill, services, invitations, booking, and main from part 14 on. `lib/membership.ts`, `access-switches.ts`, `tests/applications.mjs` and `db/pilot/migrations.json` may collide (`pin-migrations.mjs`). Full check, native suites, push, tell Frontend, Design Review, GitHub & Deployment.
 3. The one report on services and affiliates, the real Mailpit once, then speed (measure first).
 
