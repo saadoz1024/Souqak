@@ -600,7 +600,10 @@ async function testNativePilot(t, prefix) {
   await stopServer();
   await startServer();
   assert.equal(history(), expectedHistory(expanded.length));
-  assert.equal(state(), before);
+  // 2027-01-03-owner-team-rights.sql gives the recorded owners of the two stores two rights. All else stays.
+  const owned = before.split('"permissions": ["vendor.catalog.read"]');
+  assert.equal(owned.length, 3);
+  assert.equal(state(), owned.join('"permissions": ["vendor.catalog.read", "vendor.team.manage", "vendor.team.read"]'));
   assert.equal(publicationState(), savedPublication);
   // What later migrations add stays empty in rows from before: nobody knows the option, the time or the person.
   assert.equal(sql(`SELECT count(*), count(option_id) FROM inventory.basket_stock_holds`), "1|0");
