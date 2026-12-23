@@ -99,5 +99,25 @@
   [
     "2026-12-24-04-shared-notifications.sql",
     "5176754f37960dd4dfdc88389f4d388d06bd749a605b2da76e2f1edc88501414"
+  ],
+  [
+    "2026-12-24-05-accounts.sql",
+    "733b994aa6958be4292629e43944a63f9cdf5d9bfae1588aca81ad230de3d80f"
+  ],
+  [
+    "2026-12-24-06-sign-in.sql",
+    "759c4ec145f979b95fa4e56dff3d756aaeceb3358243ff92919d84e542412086"
+  ],
+  [
+    "2026-12-24-07-sign-in-codes.sql",
+    "57d0027e163eef6f445bb28242af915151041bec5b189ffcbbce6773af34c69e"
+  ],
+  [
+    "2026-12-24-08-sign-in-tidy.sql",
+    "53f44820b7240b6f5f973d74188d038539ee8886029d4bc4134c709f2e2a013e"
+  ],
+  [
+    "2026-12-24-09-account-security.sql",
+    "2af3aa98cb764585bdfd35db38d54fb29422b40ba93a675909a5403e71342af6"
   ]
 ]
