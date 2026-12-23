@@ -147,7 +147,8 @@ test("a double click on Clear demo data does not confirm it", async ({ page }) =
         JSON.stringify({ items: { iphone: 1 }, saved: ["watch"] }),
       );
   });
-  await page.goto("/privacy");
+  await page.goto("/");
+  await page.getByTestId("cart").click();
   const start = page.getByTestId("clear-device");
   const confirm = page.getByTestId("confirm-clear");
   await start.click();
