@@ -98,7 +98,7 @@ Later: when Frontend's pages send the store id, take the old word out.
 
 For the Head from 15: new access, a store sees the buyer's photos of returned goods once a scan passed (no scanner yet).
 
-**This paragraph wins over the steps below. Updated about 06:05.**
+**Older, from 06:05. "Newest" above wins.**
 - **`backend/base` = `33732a4e`, pushed**: `5430ad5c` plus one native test and 19a's handoff. 176 on `12bc1c39` failed in `database-native (1)`, only `people-lists-native.mjs`: since 18 an investor may watch only a store that agreed, and the test had no agreement. Only its setup is corrected. It cannot run on this PC; 176 runs it as `512ae6b3`, **look at the result**. After a rule changes, search the native suites too.
 - 19a is complete, last report `e65a0fbe`. For Saad also: an accepted code stays usable for a day during a block.
 - Before it `5430ad5c`, pushed, all nine check parts passed (1,349 passed, 1 skipped), scan clean. New: 18 (`31e36848`, its guest route behind the stores switch) and 19a (`0d18583c`). 176 ran it as `12bc1c39`, see above. Told: Frontend, Quality, 15.
