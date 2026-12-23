@@ -823,6 +823,7 @@ BEGIN
         END IF;
     END IF;
     choice := choice || jsonb_build_object('shipTo', addresses->'shipTo');
+    PERFORM souqak.lock_coupon_tries();
     BEGIN
         quote := souqak.checkout_quote(person, 'ord-review', choice);
         -- Variables survive this, rows do not: the coupon is not used up by looking.
@@ -830,6 +831,7 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'SQ001' THEN
         NULL;
     END;
+    PERFORM souqak.note_coupon_try(choice->>'coupon', quote->'coupon'->>'outcome');
     IF quote IS NULL THEN
         RETURN jsonb_build_object('outcome', 'empty');
     END IF;

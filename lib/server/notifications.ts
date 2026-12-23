@@ -2,6 +2,7 @@
 // is decided in db/migrations/2026-12-24-04-shared-notifications.sql, by souqak.notify().
 import { shopperPermits } from "../membership.ts";
 import { readApplication } from "./applications.ts";
+import { readEnquiry } from "./investor.ts";
 import { isCommitUnknown } from "./db.ts";
 import { readConversation } from "./messages.ts";
 import { readOrder, readStoreOrder } from "./orders.ts";
@@ -68,6 +69,7 @@ export const subjectChecks: CanSee = {
     return seen(found) && found.ok && found.value.product !== null;
   },
   conversation: async (actor, id) => seen(await readConversation(actor, id)),
+  investment: async (actor, id) => member(actor) && seen(await readEnquiry(actor, id)),
   review: async (actor, id) =>
     (await actor.query("SELECT souqak.may_open_review($1) AS yes", [id])).rows[0]?.yes === true,
   async "support-request"(actor, id) {
