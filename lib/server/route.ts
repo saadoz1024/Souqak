@@ -30,7 +30,7 @@ export type Result<T, Code extends string = string> =
 
 // Every other code is a conflict with what is stored, such as stale, used or archived.
 const statuses = new Map([
-  ["invalid", 400], ["denied", 403], ["own", 403], ["beyond", 403], ["missing", 404],
+  ["invalid", 400], ["denied", 403], ["own", 403], ["beyond", 403], ["owner_unclear", 403], ["missing", 404],
   ["unavailable", 503], ["unconfirmed", 503],
   // lib/server/access-switches.ts
   ["stores_closed", 503], ["sales_closed", 503], ["customers_closed", 503], ["investors_closed", 503],

@@ -76,7 +76,8 @@ test("only the owner takes money out", async t => {
     await older("shop-one", people.sara, ["vendor.money.read", right]);
     const sara = await app.member(people.sara, "shop-one");
     assert.ok(sara.memberships[0].permissions.includes(right), "it is still there");
-    assert.ok((await readWallet(sara)).ok);
+    assert.equal(good(await readWallet(sara)).withdrawClosed, "owner_only");
+    assert.equal(good(await readWallet(boss)).withdrawClosed, null);
     for (const [what, run] of Object.entries(wallet(sara))) assert.equal(why(await run()), "denied", what);
     good(await wallet(boss).account());
     assert.equal(good(await wallet(boss).preview()).receiveMinor, 100);
@@ -124,7 +125,7 @@ test("only the owner takes money out", async t => {
     await db.query(`UPDATE team_private.state SET payload = jsonb_set(payload, '{members}', payload->'members' || $1::jsonb)
       WHERE merchant_id = 'supply'`, [JSON.stringify([[people.clerk, { permissions: rights, manage: false, owner: false, membershipVersion: randomUUID() }]])]);
     const clerk = await app.member(people.clerk, "supply");
-    assert.ok((await readWallet(clerk)).ok);
+    assert.equal(good(await readWallet(clerk)).withdrawClosed, "owner_only");
     for (const [what, run] of Object.entries(wallet(clerk))) assert.equal(why(await run()), "denied", what);
     good(await wallet(maker).account());
     // The owner is not closed out: also another account later, with nobody else able to.
@@ -134,6 +135,38 @@ test("only the owner takes money out", async t => {
     assert.equal(good(await readWallet(maker)).destination.lastFour, "7755");
     good(await wallet(maker).withdraw());
   });
+
+  for (const [store, first, second] of [["shop-one", "boss", "clerk"], ["supply", "maker", "omar"]])
+    await t.test(`while the one owner of ${store} is not clear, nobody takes money out, and the page learns why`, async () => {
+      const kind = store === "supply" ? "supplier" : "vendor";
+      const rights = [`${kind}.money.read`, `${kind}.money.withdraw`];
+      const record = payload => db.query("UPDATE team_private.state SET payload = $2::jsonb WHERE merchant_id = $1", [store, JSON.stringify(payload)]);
+      const account = () => one("SELECT * FROM money.destinations WHERE merchant_id = $1", [store]);
+      const asked = async () => (await one("SELECT count(*)::int AS n FROM money.withdrawals")).n;
+      const { payload } = await one("SELECT payload FROM team_private.state WHERE merchant_id = $1", [store]);
+      const before = [await account(), await asked()];
+      const closedFor = async reason => {
+        for (const name of [first, second]) {
+          const who = await app.member(people[name], store);
+          assert.equal(good(await readWallet(who)).withdrawClosed, reason, name);
+          for (const [what, run] of Object.entries(wallet(who))) assert.equal(why(await run()), "owner_unclear", `${reason} ${name} ${what}`);
+        }
+      };
+      await db.query(`INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions) VALUES ($1,$2,true,$3)
+        ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = $3`, [people[second], store, rights]);
+      const members = [...payload.members.filter(([id]) => id !== people[second]),
+        [people[second], { permissions: rights, manage: true, owner: true, membershipVersion: randomUUID() }]];
+      await record({ ...payload, members });
+      await closedFor("several_owners");
+      await record({ ...payload, members: members.map(([id, grant]) => [id, { ...grant, owner: false }]) });
+      await closedFor("no_owner");
+      assert.deepEqual([await account(), await asked()], before, "nothing moved");
+
+      await record(payload);
+      const owner = await app.member(people[first], store);
+      assert.equal(good(await readWallet(owner)).withdrawClosed, null, "settled: open again");
+      good(await wallet(owner).withdraw());
+    });
 
   await t.test("one line opens it again", async () => {
     await older("shop-one", people.sara, ["vendor.money.read", right]);

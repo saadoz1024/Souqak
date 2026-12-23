@@ -16,13 +16,16 @@ export type FieldError =
   | "full_number";
 
 type Failure = "denied" | "missing" | "stale" | "conflict" | "no_destination" | "too_long"
-  | "unavailable" | "unconfirmed";
+  | "unavailable" | "unconfirmed"
+  // Nobody withdraws or changes the bank account until it is settled who the one owner of the store is.
+  | "owner_unclear";
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Record<string, FieldError> }
   | { ok: false; code: Failure; revision?: string };
 
-const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "conflict", "no_destination", "too_long"]);
+const failures: ReadonlySet<string> = new Set(["denied", "missing", "stale", "conflict", "no_destination", "too_long",
+  "owner_unclear"]);
 
 export const invalid = (errors: Record<string, FieldError>) => ({ ok: false, code: "invalid", errors }) as const;
 export const refuse = (code: Failure) => ({ ok: false, code }) as const;
@@ -209,7 +212,10 @@ export async function readStatement(actor: Actor, input: Record<string, unknown>
     answer => ({ from: period.from!, to: period.to!, csv: statementCsv(answer.lines as StatementLine[]) }));
 }
 
-/** The available amount, the chosen bank account and the last 100 requests. */
+/**
+ * The available amount, the chosen bank account and the last 100 requests. `withdrawClosed` says why this person may not
+ * withdraw or change the account: no_right, owner_only, several_owners, no_owner, no_record, owner_not_active, or null.
+ */
 export async function readWallet(actor: Actor) {
   if (!may(actor, "read")) return refuse("denied");
   return call(actor.query, "SELECT souqak.money_wallet() AS answer", [], answer => answer.wallet);
