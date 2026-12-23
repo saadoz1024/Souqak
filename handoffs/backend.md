@@ -77,7 +77,7 @@ From now on no folder paths of this PC and no thread numbers in new text here (o
 
 **Point 1, full checks of 18 to 23**
 - 18, 19, 20, 21, 22 and 23: green in all nine check parts. So all parts 2 to 23 are green.
-- Part 23 together with the new main (branch `backend/try-23-on-main`, trial only): **result pending**, see the log folder `logs-main-23-on-main`.
+- Part 23 together with the new main (branch `backend/try-23-on-main`, trial only): green in all nine check parts too.
 
 **Point 2, exact commits on GitHub**
 - Parts 2 to 23 are saved as `save/exact-<n>-<name>`, each the same commit as here, no workflow started. The six swapped copies are untouched. Tool: `order/save-exact.sh <n> ...`; it refuses a name that exists.
