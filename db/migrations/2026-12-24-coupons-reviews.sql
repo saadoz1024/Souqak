@@ -676,19 +676,17 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- The latest order in which this person received this product, or nothing. The orders have their own
--- migration, which runs after this one, so their tables are looked up when this is called.
+-- migration, which runs after this one: plpgsql looks their tables up when this is called.
 CREATE FUNCTION souqak.received_purchase(person text, product text)
 RETURNS TABLE (order_id text, option_ar text, option_en text)
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
-    IF to_regclass('souqak.shopper_order_lines') IS NOT NULL THEN
-        RETURN QUERY SELECT l.order_id, l.option_ar, l.option_en
-        FROM souqak.shopper_orders o
-        JOIN souqak.shopper_order_stores s ON s.order_id = o.id
-        JOIN souqak.shopper_order_lines l ON l.order_id = s.order_id AND l.merchant_id = s.merchant_id
-        WHERE o.account_id = person AND l.product_id = product AND s.received_at IS NOT NULL
-        ORDER BY s.received_at DESC, l.order_id, l.line LIMIT 1;
-    END IF;
+    RETURN QUERY SELECT l.order_id, l.option_ar, l.option_en
+    FROM souqak.shopper_orders o
+    JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+    JOIN souqak.shopper_order_lines l ON l.order_id = s.order_id AND l.merchant_id = s.merchant_id
+    WHERE o.account_id = person AND l.product_id = product AND s.received_at IS NOT NULL
+    ORDER BY s.received_at DESC, l.order_id, l.line LIMIT 1;
 END
 $$;
 
@@ -718,8 +716,11 @@ BEGIN
         'answer', CASE WHEN r.answer IS NOT NULL THEN jsonb_build_object('text', r.answer,
             'language', souqak.text_language(r.answer), 'at', souqak.review_time(r.answered_at)) END,
         'helpful', helped, 'notHelpful', others, 'vote', own_vote, 'revision', r.revision::text,
-        -- People have no public name yet, so the screen says "Verified buyer". Photos wait for the files.
-        'name', NULL, 'photos', '[]'::jsonb);
+        -- No public name is decided, so the screen says "Verified buyer". Nothing else about the person,
+        -- not even the name of a file: only what a picture needs to be shown.
+        'name', NULL, 'photos', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'width', f.width,
+            'height', f.height) ORDER BY f.position), '[]') FROM souqak.files f
+            WHERE f.purpose = 'review-picture' AND f.parent_id = r.id AND f.scan = 'clean'));
 END
 $$;
 
@@ -727,7 +728,7 @@ CREATE FUNCTION souqak.own_review(r souqak.reviews) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     RETURN souqak.review_view(r, r.person_id) || jsonb_build_object('hiddenReason', r.hidden_reason,
-        'editableUntil', souqak.review_time(r.written_at + souqak.review_edit_period()));
+        'files', souqak.files_of(NULL, 'review-picture', r.id), 'editableUntil', souqak.review_time(r.written_at + souqak.review_edit_period()));
 END
 $$;
 
@@ -772,13 +773,16 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION souqak.write_review(product_slug text, given_stars integer, words text) RETURNS jsonb
+-- photos are the person's own uploaded drafts. Later changes of them go through the file routes.
+CREATE FUNCTION souqak.write_review(product_slug text, given_stars integer, words text, photos text[])
+RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
     product record;
     bought record;
     saved souqak.reviews%ROWTYPE;
+    refusal text;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.review.write') THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -791,21 +795,33 @@ BEGIN
     IF NOT FOUND THEN
         RETURN jsonb_build_object('outcome', 'not_received');
     END IF;
-    INSERT INTO souqak.reviews (product_id, merchant_id, person_id, order_id, option_ar, option_en, stars, body)
-    VALUES (product.product_id, product.merchant_id, person,
-        bought.order_id, bought.option_ar, bought.option_en, given_stars, words)
-    ON CONFLICT (person_id, product_id) DO NOTHING RETURNING * INTO saved;
-    IF FOUND THEN
-        INSERT INTO souqak.review_history (review_id, actor, action, revision)
-        VALUES (saved.id, person, 'write', saved.revision);
-    ELSE
-        -- A double click gets the review it made. Anything else is an edit, and that needs the version.
-        SELECT * INTO saved FROM souqak.reviews r
-        WHERE r.person_id = person AND r.product_id = product.product_id;
-        IF (saved.stars, saved.body) IS DISTINCT FROM (given_stars, words) THEN
-            RETURN jsonb_build_object('outcome', 'exists');
+    BEGIN
+        INSERT INTO souqak.reviews (product_id, merchant_id, person_id, order_id, option_ar, option_en, stars, body)
+        VALUES (product.product_id, product.merchant_id, person,
+            bought.order_id, bought.option_ar, bought.option_en, given_stars, words)
+        ON CONFLICT (person_id, product_id) DO NOTHING RETURNING * INTO saved;
+        IF FOUND THEN
+            refusal := souqak.attach_files(NULL, 'review-picture', saved.id, photos);
+            IF refusal IS NOT NULL THEN
+                RAISE EXCEPTION USING ERRCODE = 'SQ019';
+            END IF;
+            INSERT INTO souqak.review_history (review_id, actor, action, revision)
+            VALUES (saved.id, person, 'write', saved.revision);
+            PERFORM souqak.notify('vendor.review.new', saved.id, business => saved.merchant_id,
+                permission => 'vendor.review.answer');
+        ELSE
+            -- A double click gets the review it made. Anything else is an edit, and that needs the version.
+            SELECT * INTO saved FROM souqak.reviews r
+            WHERE r.person_id = person AND r.product_id = product.product_id;
+            IF (saved.stars, saved.body) IS DISTINCT FROM (given_stars, words) THEN
+                RETURN jsonb_build_object('outcome', 'exists');
+            END IF;
         END IF;
-    END IF;
+    EXCEPTION WHEN SQLSTATE 'SQ019' THEN
+        -- Leaving this block has taken the review back.
+        RETURN jsonb_build_object('outcome', 'invalid', 'fields', jsonb_build_object('photos',
+            CASE refusal WHEN 'missing' THEN 'unknown' ELSE 'invalid' END));
+    END;
     RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.own_review(saved));
 END
 $$;
@@ -895,6 +911,7 @@ BEGIN
     WHERE r.id = target_id RETURNING * INTO saved;
     INSERT INTO souqak.review_history (review_id, actor, action, revision, changes)
     VALUES (target_id, souqak.request_user(), 'answer', saved.revision, jsonb_build_object('answer', words));
+    PERFORM souqak.notify('shop.review.answered', saved.id, person => saved.person_id);
     RETURN jsonb_build_object('outcome', 'ok', 'review', souqak.review_view(saved, NULL));
 END
 $$;
@@ -995,6 +1012,53 @@ BEGIN
 END
 $$;
 
+-- For the store pages: the exact average and counts over every product of a store. The average is null
+-- while nobody has rated. Call it from a SECURITY DEFINER function; no role of the app may.
+CREATE FUNCTION souqak.store_rating(store text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT jsonb_build_object('average', round(avg(r.stars), 1), 'ratings', count(*),
+            'reviews', count(r.body), 'stars', jsonb_build_object('1', count(*) FILTER (WHERE r.stars = 1),
+                '2', count(*) FILTER (WHERE r.stars = 2), '3', count(*) FILTER (WHERE r.stars = 3),
+                '4', count(*) FILTER (WHERE r.stars = 4), '5', count(*) FILTER (WHERE r.stars = 5)))
+        FROM souqak.reviews r WHERE r.merchant_id = store AND r.hidden_reason IS NULL);
+END
+$$;
+
+-- Buyer photos (piece 7). They belong to the person, and everybody sees them while the review is shown.
+CREATE FUNCTION souqak.review_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved souqak.reviews%ROWTYPE;
+BEGIN
+    IF store_id IS NOT NULL THEN
+        RETURN false;
+    ELSIF step IN ('public', 'read') THEN
+        IF EXISTS (SELECT FROM souqak.reviews r JOIN souqak.products p ON p.id = r.product_id
+            JOIN souqak.open_shops s ON s.id = p.merchant_id
+            WHERE r.id = parent AND r.hidden_reason IS NULL AND p.published) THEN
+            RETURN true;
+        END IF;
+        RETURN step = 'read' AND (souqak.staff_allowed('staff.review.hide') OR EXISTS (
+            SELECT FROM souqak.reviews r WHERE r.id = parent AND r.person_id = souqak.request_user()));
+    ELSIF step NOT IN ('add', 'change') OR NOT souqak.shopper_allowed('shopper.review.write') THEN
+        RETURN false;
+    ELSIF parent IS NULL THEN
+        RETURN step = 'add';
+    END IF;
+    -- As long as the author may still change the words.
+    SELECT * INTO saved FROM souqak.reviews r
+    WHERE r.id = parent AND r.person_id = souqak.request_user() FOR SHARE;
+    RETURN FOUND AND saved.hidden_reason IS NULL
+        AND clock_timestamp() < saved.written_at + souqak.review_edit_period();
+END
+$$;
+
+INSERT INTO souqak.file_purposes (name, owner_kind, media_types, max_bytes, max_files, max_owner_bytes,
+    read_permissions, write_permissions, gate, public)
+VALUES ('review-picture', 'person', '{image/jpeg,image/png,image/gif}', 10485760, 5, 524288000,
+    '{shopper.review.write}', '{shopper.review.write}', 'souqak.review_files', true);
+
 -- The product cards show the average of the reviews. A product without one keeps the rating it has.
 -- Only this column is rewritten, so that what another migration changes in the view stays.
 DO $$
@@ -1012,13 +1076,14 @@ $$;
 
 REVOKE ALL ON FUNCTION souqak.review_edit_period(), souqak.received_purchase(text,text), souqak.text_language(text),
     souqak.review_view(souqak.reviews,text), souqak.own_review(souqak.reviews),
-    souqak.list_reviews(text,integer,text,integer,integer), souqak.write_review(text,integer,text),
+    souqak.list_reviews(text,integer,text,integer,integer), souqak.write_review(text,integer,text,text[]),
     souqak.edit_review(text,bigint,integer,text), souqak.vote_on_review(text,boolean),
     souqak.answer_review(text,bigint,text), souqak.hide_review(text,bigint,text),
     souqak.review_page(text,text,integer,integer), souqak.list_store_reviews(text,integer,integer),
-    souqak.list_all_reviews(text,integer,integer), souqak.read_review(text) FROM PUBLIC;
+    souqak.list_all_reviews(text,integer,integer), souqak.read_review(text),
+    souqak.store_rating(text), souqak.review_files(text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.list_reviews(text,integer,text,integer,integer) TO sq_guest;
-GRANT EXECUTE ON FUNCTION souqak.write_review(text,integer,text), souqak.edit_review(text,bigint,integer,text),
+GRANT EXECUTE ON FUNCTION souqak.write_review(text,integer,text,text[]), souqak.edit_review(text,bigint,integer,text),
     souqak.vote_on_review(text,boolean) TO sq_shopper;
 GRANT EXECUTE ON FUNCTION souqak.answer_review(text,bigint,text), souqak.list_store_reviews(text,integer,integer),
     souqak.hide_review(text,bigint,text), souqak.list_all_reviews(text,integer,integer),
