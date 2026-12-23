@@ -154,7 +154,8 @@ async function testNativePilot(t, prefix) {
   const state = () => sql(`SELECT id, active FROM souqak.stores ORDER BY id;
     SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
     SELECT product_id, revision, on_hand, held, hold_count FROM inventory.stock ORDER BY product_id;
-    SELECT * FROM inventory.basket_stock_holds ORDER BY merchant_id, account_id, product_id;
+    -- Every column but the one a later migration adds. The upgrade checks that one by itself.
+    SELECT to_jsonb(h) - 'option_id' FROM inventory.basket_stock_holds h ORDER BY merchant_id, account_id, product_id;
     SELECT * FROM appearance_private.drafts ORDER BY merchant_id`);
   if (prefix === 0) {
     await bootstrap(runner, "--initialize");
@@ -181,7 +182,8 @@ async function testNativePilot(t, prefix) {
       const path = "db/" + (kind === "fixture" ? "pilot/" : "migrations/") + file;
       await cp(new URL("../" + path, import.meta.url), join(target, path));
     }
-    await cp(new URL("../db/pilot/roles.sql", import.meta.url), join(target, "db", "pilot", "roles.sql"));
+    for (const name of ["roles.sql", "app-roles.sql"])
+      await cp(new URL("../db/pilot/" + name, import.meta.url), join(target, "db", "pilot", name));
     const script = join(target, "tools", "merchant-pilot-db.mjs");
     await cp(runner, script);
     await writeFile(manifest(target), JSON.stringify(pins));
@@ -561,7 +563,8 @@ async function testNativePilot(t, prefix) {
     SELECT * FROM appearance_private.publish_draft('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1', 3)`;
   const publicationState = () => sql(`SELECT * FROM appearance_private.publish_entitlements ORDER BY merchant_id, user_id;
     SELECT * FROM appearance_private.reviewed_drafts ORDER BY merchant_id, revision;
-    SELECT * FROM appearance_private.published_versions ORDER BY merchant_id, revision`);
+    SELECT to_jsonb(v) - ARRAY['published_at', 'published_by'] FROM appearance_private.published_versions v
+    ORDER BY merchant_id, revision`);
   let savedPublication = "";
   if (prefix === 17) {
     sql(`INSERT INTO appearance_private.publish_entitlements VALUES ('pilot-cedar-owner', 'pilot-cedar', 'pilot-cedar-v1');
@@ -599,6 +602,10 @@ async function testNativePilot(t, prefix) {
   assert.equal(history(), expectedHistory(expanded.length));
   assert.equal(state(), before);
   assert.equal(publicationState(), savedPublication);
+  // What later migrations add stays empty in rows from before: nobody knows the option, the time or the person.
+  assert.equal(sql(`SELECT count(*), count(option_id) FROM inventory.basket_stock_holds`), "1|0");
+  assert.equal(sql(`SELECT count(*), count(published_at), count(published_by) FROM appearance_private.published_versions`),
+    prefix === 17 ? "1|0|0" : "0|0|0");
   if (prefix === 17) {
     assert.equal(sql(publish), "ok|3");
     assert.equal(publicationState(), savedPublication);
