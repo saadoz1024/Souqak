@@ -5,11 +5,11 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { guarded, signIn, signOut, whoAmI } from "../lib/server/account.ts";
-import { createPostgresAccountStore } from "../lib/server/account-store.ts";
-import { createStoredAuth, limits } from "../lib/server/auth.ts";
+import { limits } from "../lib/server/auth.ts";
 import { createDatabase } from "../lib/server/db.ts";
 import { createVendorProducts } from "../lib/server/products.ts";
 import { createAccounts } from "../lib/server/request.ts";
+import { createAccountSecurity } from "../lib/server/security.ts";
 import { prepare } from "./fixtures/app-database.mjs";
 import { embeddedPool } from "./fixtures/embedded-pool.mjs";
 
@@ -25,10 +25,12 @@ const database = createDatabase(pool);
 let time = Date.now();
 const codes = [];
 const kept = [];
-const store = createPostgresAccountStore((sql, values) => database.query(null, sql, values));
-const auth = createStoredAuth(() => time, (_to, _purpose, code) => { codes.push(code); }, store);
+const security = createAccountSecurity({
+  database, key: null, clock: () => time, deliver: (_to, _purpose, code) => { codes.push(code); }, contactInbox: () => {},
+});
+const auth = security.authFor(new Headers());
 const parts = createAccounts(database, { origin, addressHeader: "x-caller" }, {
-  auth, rememberEmail: async (person, email) => { kept.push([person.accountId, email]); },
+  security, rememberEmail: async (person, email) => { kept.push([person.accountId, email]); },
 });
 const { who } = parts;
 const routes = {
@@ -301,7 +303,7 @@ test("trouble in the middle of a sign-in leaves the person with a session that w
   const own = await signedIn();
   const log = t.mock.method(console, "error", () => {});
   const send = async over => {
-    const troubled = createAccounts(database, { origin }, { auth: { ...auth, ...over } });
+    const troubled = createAccounts(database, { origin }, { security: { ...security, authFor: () => ({ ...auth, ...over }) } });
     const response = await guarded(troubled, "POST", signIn)(new Request(origin, {
       method: "POST", body: JSON.stringify({ email: own.email, password: own.password }),
       headers: { host: "shop.example", origin, "content-type": "application/json", cookie: own.browser.cookie },
@@ -340,7 +342,7 @@ test("a sign-in that still waits for a code sets the cookie and opens nothing", 
   const known = await person();
   const early = [];
   const waiting = createAccounts(database, { origin }, {
-    auth: { ...auth, resolve: async () => null }, rememberEmail: async (_person, email) => { early.push(email); },
+    security: { ...security, authFor: () => ({ ...auth, resolve: async () => null }) }, rememberEmail: async (_person, email) => { early.push(email); },
   });
   const response = await guarded(waiting, "POST", signIn)(new Request(origin, {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json" }, body: JSON.stringify(known),
@@ -356,7 +358,7 @@ test("the profile's trouble does not stop a sign-in, and no address reaches the 
   const known = await person();
   const log = t.mock.method(console, "error", () => {});
   const troubled = createAccounts(database, { origin }, {
-    auth, rememberEmail: async (_person, email) => { throw new Error("cannot keep " + email); },
+    security, rememberEmail: async (_person, email) => { throw new Error("cannot keep " + email); },
   });
   const response = await guarded(troubled, "POST", signIn)(new Request(origin, {
     method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json" }, body: JSON.stringify(known),
