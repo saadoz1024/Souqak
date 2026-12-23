@@ -73,8 +73,8 @@ test("permission names", async t => {
   const filled = { business: await names("business"), shopper: await names("shopper"), staff: await names("staff") };
   await migrate(files.slice(at + 1));
 
-  await t.test("the table starts with the seven old names and one for shoppers", () => {
-    assert.deepEqual(filled, { business: old.toSorted(), shopper: ["shopper.basket.own"], staff: [] });
+  await t.test("the table starts with the seven old names", () => {
+    assert.deepEqual(filled, { business: old.toSorted(), shopper: [], staff: [] });
   });
 
   await t.test("nobody's access changes, nobody receives a new name and nobody is staff", async () => {

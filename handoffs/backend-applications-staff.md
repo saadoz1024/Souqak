@@ -60,7 +60,7 @@ First: `git fetch origin && git merge origin/backend/base`. It has steps 2 to 4 
 ## What is built
 | File | Holds |
 |---|---|
-| `db/migrations/2026-12-24-applications.sql` | Schema `service_private`: tables `applications` and `history`, and the functions |
+| `db/migrations/2026-12-24-13-applications.sql` | Schema `service_private`: tables `applications` and `history`, and the functions |
 | `lib/server/service.ts` | Shared by this piece: `Result`, `ask` (one database function), field checks, `serve` (request checks) |
 | `lib/server/applications.ts` | The person's side, the field checks per step, and the setup list |
 | `lib/server/staff.ts` | Review of applications, and staff rights |

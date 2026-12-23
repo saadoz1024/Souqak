@@ -17,7 +17,7 @@ export const people = {
   other: ["shop-b", everything],
 };
 const migrations = new URL("../../db/migrations/", import.meta.url);
-const own = "2026-12-24-17-product-options.sql";
+const own = ["2026-12-24-17-product-options.sql", "2026-12-24-18-options-in-orders.sql"];
 
 /** A migrated database with two shops. `made` lists the functions that this piece added. */
 export async function shops(t) {
@@ -33,11 +33,11 @@ export async function shops(t) {
     SET ROLE migrator`);
   const functions = async () => (await db.query(`SELECT p.oid::regprocedure::text AS name FROM pg_proc p
     WHERE p.pronamespace IN ('souqak'::regnamespace, 'inventory'::regnamespace)`)).rows.map(row => row.name);
-  let made;
+  const made = [];
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort()) {
-    const before = file === own ? await functions() : [];
+    const before = own.includes(file) ? await functions() : [];
     await db.exec(await readFile(new URL(file, migrations), "utf8"));
-    if (file === own) made = (await functions()).filter(name => !before.includes(name)).sort();
+    if (own.includes(file)) made.push(...(await functions()).filter(name => !before.includes(name)));
   }
   await db.exec("RESET ROLE; INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true)");
   for (const [name, [store, permissions]] of Object.entries(people)) {

@@ -1,7 +1,7 @@
 // Manufacturing requests between a supplier and factories. Server only.
 //
 // This file checks the permission and the input, and gives each wrong field its own code. The
-// functions in db/migrations/2026-12-24-manufacturing.sql check the permission again and decide
+// functions in db/migrations/2026-12-24-20-manufacturing.sql check the permission again and decide
 // whether the step is possible now.
 import { permits } from "../membership.ts";
 import { isCommitUnknown } from "./db.ts";

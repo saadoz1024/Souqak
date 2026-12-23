@@ -1,5 +1,5 @@
 -- Password change, two-step sign-in, a person's own sessions and the security history.
--- Apply after 2026-12-23-accounts.sql and 2026-12-23-permissions.sql, under the same migration
+-- Apply after 2026-12-24-05-accounts.sql and 2026-12-24-02-permissions.sql, under the same migration
 -- owner. The app's login may run the functions granted at the end and reads no table.
 -- Every bigint time is in milliseconds from the app's clock, as in the accounts migration.
 -- A timestamptz comes from the database.

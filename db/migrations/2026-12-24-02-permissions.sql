@@ -37,8 +37,7 @@ INSERT INTO souqak.permissions (name, kind) VALUES
     ('supplier.document.read', 'business'),
     ('investor.metrics.read', 'business'),
     ('factory.request.read', 'business'),
-    ('factory.attachment.read', 'business'),
-    ('shopper.basket.own', 'shopper');
+    ('factory.attachment.read', 'business');
 
 -- The trigger below replaces the fixed list of names. The constraint that stays gets a new
 -- name on purpose: a migration that still replaces the old list fails instead of erasing names.
@@ -93,5 +92,19 @@ END
 $$;
 REVOKE ALL ON FUNCTION souqak.staff_allowed(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.staff_allowed(text) TO sq_member;
+
+-- The name for people, which the first product takes over. The next ones take the name that the
+-- store's products carry. Null for a store from before this file.
+ALTER TABLE souqak.stores ADD COLUMN label text CHECK (btrim(label) <> '');
+
+-- A store has no name of its own yet, only the label on its products.
+CREATE FUNCTION souqak.order_store_name(store text) RETURNS TABLE (name_ar text, name_en text)
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT label, label FROM (
+        SELECT coalesce((SELECT s.label FROM souqak.stores s WHERE s.id = store),
+                        (SELECT p.store_label FROM souqak.products p
+                         WHERE p.merchant_id = store AND p.published ORDER BY p.id LIMIT 1), store) AS label) AS found
+$$;
+REVOKE ALL ON FUNCTION souqak.order_store_name(text) FROM PUBLIC;
 
 COMMIT;

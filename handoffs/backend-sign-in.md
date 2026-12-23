@@ -17,13 +17,13 @@ Cookie, sessions, routes under `app/api/account`, and `app()` in `lib/server/req
 ## Pushed too: signing in, signing out, who is signed in
 `tests/sign-in.mjs`: 12 of 12. Sign-in, settings and account store together were broken on purpose in 70 ways, all caught, and three
 harmless changes survive as they should. The runner is in `D:/Souqak-Setup/backend/break-sign-in` (first `snapshot.mjs`, then `run.mjs` per group).
-- `db/migrations/2026-12-24-sign-in.sql`: `souqak.my_memberships()` (merchant_id, store_active, permissions) and `souqak.my_staff_rights()`. No parameter, only the asking person, EXECUTE for `sq_member` only.
+- `db/migrations/2026-12-24-06-sign-in.sql`: `souqak.my_memberships()` (merchant_id, store_active, permissions) and `souqak.my_staff_rights()`. No parameter, only the asking person, EXECUTE for `sq_member` only.
 - `lib/server/request.ts`: `createAccounts(database, settings, parts)`, `accounts()` for the account routes, `app()`, and `who.businesses(headers)`.
 - `lib/server/session-cookie.ts`, `lib/server/account.ts` (sign in, sign out, who am I), three files under `app/api/account`.
 - `tests/fixtures/embedded-pool.mjs`: the pool over PGlite for the real `db.ts`.
 
 ## New: limits per caller, and codes that belong to one request
-- `db/migrations/2026-12-24-sign-in-codes.sql`, a NEW file that must be added to `db/pilot/migrations.json`. Until then `node tools/test-db.mjs migrations` refuses it.
+- `db/migrations/2026-12-24-07-sign-in-codes.sql`, a NEW file that must be added to `db/pilot/migrations.json`. Until then `node tools/test-db.mjs migrations` refuses it.
 - Sign-in, registration and recovery count tries per account and caller (5 a minute), with 50 for the account as a whole. Counter names:
   `signIn:<address>:<caller>` and `signInAll:<address>`.
 - `auth.signIn` takes a fourth value and answers `device`; the cookie `__Host-souqak-device` keeps it for 180 days, also after signing out. It opens nothing.
@@ -32,7 +32,7 @@ harmless changes survive as they should. The runner is in `D:/Souqak-Setup/backe
 - `accounts.recovery_digest` and `recovery_expires` are no longer used. They stay because piece 20 still names them.
 
 ## New: settings, failures and tidying up
-- `db/migrations/2026-12-24-sign-in-tidy.sql`, a NEW file for `db/pilot/migrations.json`, after `sign-in-codes`.
+- `db/migrations/2026-12-24-08-sign-in-tidy.sql`, a NEW file for `db/pilot/migrations.json`, after `sign-in-codes`.
 - `readSettings(env)` in `request.ts`: an https `SOUQAK_ORIGIN` needs `SOUQAK_ADDRESS_HEADER`. A wrong setting answers 503 and the log names it.
   The proxy must overwrite that header itself.
 - At most 40 passwords wait for the four places; the next answers 503 (`BUSY` in the log).

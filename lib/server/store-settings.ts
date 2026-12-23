@@ -1,5 +1,5 @@
 // The settings of a store and its public page. Server only.
-// Tables and database checks: db/migrations/2026-12-24-store-settings.sql.
+// Tables and database checks: db/migrations/2026-12-24-22-store-settings.sql.
 import { sections } from "../appearance.ts";
 import { permits } from "../membership.ts";
 import type { Query } from "./db.ts";
