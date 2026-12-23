@@ -21,6 +21,14 @@ export const privateActions: ReadonlySet<string> = new Set([
   "supplier.catalog.write",
   "supplier.catalog.publish",
   "supplier.catalog.archive",
+  "vendor.store.read",
+  "vendor.store.write",
+  "vendor.store.publish",
+  "vendor.locations.write",
+  "vendor.shipping.write",
+  "vendor.tax.write",
+  "vendor.investment.write",
+  "vendor.workspace.look",
   "vendor.team.invite",
   "vendor.quote.read",
   "vendor.quote.request",
@@ -107,6 +115,7 @@ export const staffActions: ReadonlySet<string> = new Set<string>([
   "staff.dispute.read",
   "staff.dispute.decide",
   "staff.dispute.assign",
+  "staff.content.write",
   "staff.review.hide",
 ]);
 
