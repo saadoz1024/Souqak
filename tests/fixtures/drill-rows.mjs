@@ -142,6 +142,9 @@ export const rowChanges = [
   "2026-12-26-investors.sql souqak.notification_kinds",
   "2027-01-01-business-profile.sql directory.profiles",
   "2027-01-02-team-people.sql souqak.memberships",
+  "2027-01-03-owner-team-rights.sql souqak.memberships",
+  "2027-01-03-owner-team-rights.sql team_private.people",
+  "2027-01-03-owner-team-rights.sql team_private.state",
 ];
 
 // What the newer migrations must have made out of the old rows: [what, query, expected].
@@ -170,6 +173,10 @@ export const backfills = [
     "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id <> 'drill-vendor-owner'", 0],
   ["and still can",
     "SELECT count(*) FROM souqak.memberships WHERE 'vendor.team.invite' = ANY(permissions) AND user_id = 'drill-vendor-owner'", 1],
+  ["the old owner may see and manage the team, and nobody else", `SELECT count(*) FROM souqak.memberships
+    WHERE permissions && '{vendor.team.read,vendor.team.manage}' AND (user_id <> 'drill-vendor-owner' OR NOT permissions @> '{vendor.team.read,vendor.team.manage}')`, 0],
+  ["one owner got both rights",
+    "SELECT count(*) FROM souqak.memberships WHERE permissions @> '{vendor.team.read,vendor.team.manage}'", 1],
   ["no constraint is left unchecked", "SELECT count(*) FROM pg_constraint WHERE NOT convalidated", 0],
   ["the ledger balances", "SELECT coalesce(sum(amount_minor), 0) FROM money.entries", 0],
 ];
