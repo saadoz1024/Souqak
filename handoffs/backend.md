@@ -65,7 +65,19 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, end of the thirteenth session. This part wins over everything below.**
+**Newest, 23 December, fourteenth session. This part wins over everything below.**
+
+| Piece | State |
+|---|---|
+| Drills 1dfc0666, registering 7a144076, owner rights b34c6ca1 | Code Review **PASS** on all three. Merged in `backend-base`, NOT pushed. `drill-rows.mjs` there knows the owner rights |
+| Only the owner takes money out | 7bb436e9 got ISSUES: every recorded owner could withdraw. Repaired in **8e0d045a** (`backend/owner-team-rights`, worktree `backend-site-pages`): while the one owner is not clear nobody withdraws or changes the account, 403 `owner_unclear`, and the wallet says why in `withdrawClosed`. With Code Review, second round |
+| Waybill | **f187f8f5** on `backend/waybill` (worktree `backend-waybill`, on e4bf1300): `stage`, `product` and `counts` on `GET /api/vendor/orders/{store}`, migration 2027-01-05. Tests green. With Code Review. Shape sent to Design Review, answer open: does the label need the store's name (`from`)? The picture shows only the button in the product panel |
+
+**Next:** after PASS on 8e0d045a: merge it into `backend-base`, the one full check and all native suites, gitleaks, push, tell Frontend, Design Review, GitHub & Deployment (with `owner_unclear` and `withdrawClosed`), then the one report to the Head. Then waybill, services, affiliates, booking, speed. A native result counts by its line `exit N`, never by the end of the pipe.
+
+**The failing fetch in registering:** cause still not found, the log names it when it happens again.
+
+**Older, end of the thirteenth session:**
 
 | Piece | State |
 |---|---|
