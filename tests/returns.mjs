@@ -257,6 +257,12 @@ test("returns", async t => {
     assert.equal(await code(requestReturn(buyer, id, wanted(1))), "invalid");
     const { n } = await one("SELECT souqak.returned_units('shop-a-cup','shop-a','-infinity','infinity') AS n");
     assert.ok(n >= 3, "reports see the pieces");
+    const share = async () => Number((await one(
+      "SELECT souqak.investor_return_percent('shop-a', ARRAY[current_date - 2]) AS p")).p);
+    const { sold } = await one(`SELECT sum(l.quantity)::int AS sold FROM souqak.shopper_order_lines l
+      JOIN souqak.shopper_order_stores s USING (order_id, merchant_id)
+      WHERE s.merchant_id='shop-a' AND s.status NOT IN ('unpaid','cancelled')`);
+    assert.equal(await share(), Math.round(1000 * n / sold) / 10, "investors see the share");
   });
 
   await t.test("fewer pieces than asked, delivery on, and a failure saves nothing", async () => {
