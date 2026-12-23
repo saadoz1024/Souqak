@@ -1,8 +1,8 @@
 // Sales figures and statistics, all counted from the order record. Server only.
 // What counts and the second check of every permission are in db/migrations/2026-12-25-reports.sql.
-import { permits } from "../membership.ts";
+import { permits, shopperPermits } from "../membership.ts";
 import { call, createRoute, invalid, refuse, unexpected, type Errors, type FieldError, type Result,
-  type Route } from "./own-records.ts";
+  type Route, type Shopper } from "./own-records.ts";
 import type { Member } from "./request.ts";
 
 export type Actor = Member;
@@ -130,6 +130,53 @@ export async function digitalSales(actor: Actor): Promise<Result<{ available: fa
   return may(actor, "vendor.report.read") ? { ok: true, value: { available: false } } : refuse("denied");
 }
 
+export type SupplierFigures = {
+  from: string;
+  to: string;
+  currency: "SAR";
+  sales: StoreFigures["sales"];
+  orders: StoreFigures["orders"];
+  averageOrderMinor: number | null;
+  ordersToday: number;
+  days: StoreFigures["days"];
+  /** The ten products sold most. Amounts are of the lines, before the offer's discount and shipping. */
+  bestSellers: BestSeller[];
+};
+type Label = { ar: string; en: string };
+export type FactoryFigures = {
+  from: string;
+  to: string;
+  total: number;
+  /** The factory's own copies of requests, by state. */
+  states: Record<"new" | "review" | "ready" | "quoted" | "accepted" | "production" | "completed"
+    | "rejected" | "closed", number>;
+  mostRequested: { productType: Label; category: Label; requests: number; units: number }[];
+};
+export type ShopperTotals = { currency: "SAR"; paidMinor: number; productsBought: number };
+
+export async function supplierFigures(actor: Actor, input: Record<string, unknown>): Promise<Result<SupplierFigures>> {
+  if (!may(actor, "supplier.report.read")) return refuse("denied");
+  const checked = readPeriod(input);
+  if ("errors" in checked) return invalid(checked.errors);
+  return call(actor.query, "SELECT souqak.report_supplier_figures($1::jsonb) AS answer",
+    [JSON.stringify(checked.period)], answer => answer.figures as SupplierFigures);
+}
+
+export async function factoryFigures(actor: Actor, input: Record<string, unknown>): Promise<Result<FactoryFigures>> {
+  if (!may(actor, "factory.report.read")) return refuse("denied");
+  const checked = readPeriod(input);
+  if ("errors" in checked) return invalid(checked.errors);
+  return call(actor.query, "SELECT souqak.report_factory_figures($1::jsonb) AS answer",
+    [JSON.stringify(checked.period)], answer => answer.figures as FactoryFigures);
+}
+
+/** The person's own "products bought" and "total paid". */
+export async function shopperTotals(person: Shopper): Promise<Result<ShopperTotals>> {
+  if (!shopperPermits(person.accountId, "shopper.totals.read")) return refuse("denied");
+  return call(person.query, "SELECT souqak.shopper_totals() AS answer", [],
+    answer => answer.totals as ShopperTotals);
+}
+
 type Work = (actor: Actor, values: Record<string, unknown>, id?: string) => Promise<Result<object>>;
 
 /** A GET route of a store. `fields` are the names that the address may carry. */
@@ -148,5 +195,16 @@ export const createBestSellers = (resolve: Resolve, origin: string) =>
   createRead(resolve, origin, ["days", "from", "to", "page", "size"], bestSellers);
 export const createProductFigures = (resolve: Resolve, origin: string) =>
   createRead(resolve, origin, ["days", "from", "to"], (actor, values, id) => productFigures(actor, id, values));
+export const createSupplierFigures = (resolve: Resolve, origin: string) =>
+  createRead(resolve, origin, ["days", "from", "to"], supplierFigures);
+export const createFactoryFigures = (resolve: Resolve, origin: string) =>
+  createRead(resolve, origin, ["days", "from", "to"], factoryFigures);
+export const createShopperTotals = (resolve: (headers: Headers) => Shopper | null | Promise<Shopper | null>,
+  origin: string) => createRoute(resolve, origin, {
+  async read(person, search) {
+    const read = readSearch(search, []);
+    return "errors" in read ? invalid(read.errors) : shopperTotals(person);
+  },
+});
 export const createDigitalSales = (resolve: Resolve, origin: string) =>
   createRead(resolve, origin, [], digitalSales);

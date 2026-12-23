@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { listCustomers, readCustomer, setBlock } from "../lib/server/customers.ts";
-import { bestSellers, productFigures, storeFigures } from "../lib/server/reports.ts";
+import { exportCustomers, exportStoreOrders, exportSupplierOrders } from "../lib/server/exports.ts";
+import { bestSellers, factoryFigures, productFigures, shopperTotals, storeFigures,
+  supplierFigures } from "../lib/server/reports.ts";
+import { countVisit, createVisitLimit, unitsSold } from "../lib/server/visits.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
 const vendorRights = ["vendor.catalog.read", "vendor.report.read", "vendor.customer.read",
@@ -276,5 +279,159 @@ test("reports and customers", async t => {
     const history = await admin("SELECT actor, action, reason FROM souqak.store_customer_history ORDER BY id");
     assert.deepEqual(history.map(h => [h.actor, h.action, h.reason]),
       [[a.id, "block", "Test reason"], [a.id, "unblock", null]]);
+  });
+  await t.test("number sold, for everybody, of open shops only", async () => {
+    const guest = (sql, values) => db.query(null, sql, values);
+    const sold = ok(await unitsSold(guest, ["shop-a-cup", "shop-a-pot", "shop-a-draft", "none-such"]));
+    const count = slug => admin(`SELECT coalesce(sum(l.quantity),0)::int AS n FROM souqak.shopper_order_lines l
+      JOIN souqak.shopper_order_stores s USING (order_id, merchant_id)
+      WHERE l.product_id=$1 AND s.status<>'cancelled'`, [slug]).then(r => r[0].n);
+    assert.deepEqual(sold, { "shop-a-cup": await count("shop-a-cup"), "shop-a-pot": await count("shop-a-pot") });
+    await admin("UPDATE souqak.stores SET active=false WHERE id='shop-a'");
+    assert.deepEqual(ok(await unitsSold(guest, ["shop-a-cup"])), {});
+    await admin("UPDATE souqak.stores SET active=true WHERE id='shop-a'");
+    assert.equal((await unitsSold(guest, Array(101).fill("a"))).ok, false);
+    assert.equal((await unitsSold(guest, "shop-a-cup")).ok, false);
+  });
+
+  await t.test("visits count openings, without members of the store, and one caller is limited", async () => {
+    const guest = (sql, values) => db.query(null, sql, values);
+    const person = (p, store) => (sql, values) => db.query({ personId: p.id, businessId: store }, sql, values);
+    ok(await countVisit(guest, "product", "shop-a-cup"));
+    ok(await countVisit(person(b), "product", "shop-a-cup"));
+    ok(await countVisit(person(a), "product", "shop-a-cup"));
+    assert.equal(ok(await productFigures(shopA, "shop-a-cup", {})).visits, 2, "a member is not counted");
+    assert.deepEqual(await countVisit(guest, "product", "shop-a-draft"), { ok: false, code: "missing" });
+    assert.deepEqual(await countVisit(guest, "store", "no-such-page"), { ok: false, code: "missing" });
+    // Stand-ins: publishing a real store page is tested in tests/store-settings.mjs.
+    await admin(`CREATE OR REPLACE FUNCTION souqak.store_of_handle(wanted text) RETURNS text LANGUAGE sql AS
+      $$ SELECT CASE WHEN wanted = 'page-a' THEN 'shop-a' END $$`);
+    await admin(`CREATE OR REPLACE FUNCTION souqak.live_page(owner_id text) RETURNS jsonb LANGUAGE sql AS
+      $$ SELECT '{}'::jsonb $$`);
+    ok(await countVisit(guest, "store", "page-a"));
+    assert.equal(ok(await storeFigures(shopA, {})).storeVisits, 1);
+    const stored = JSON.stringify([await admin("SELECT * FROM souqak.product_visits"),
+      await admin("SELECT * FROM souqak.store_visits")]);
+    assert.ok(!stored.includes(a.id) && !stored.includes(b.id), "no person is stored");
+
+    let now = 0;
+    const counts = createVisitLimit(() => now, { samePageMs: 10, windowMs: 100, perWindow: 3, callers: 5 });
+    assert.deepEqual([counts("x", "p"), counts("x", "p"), counts("y", "p")], [true, false, true]);
+    now = 10;
+    assert.deepEqual([counts("x", "p"), counts("x", "q"), counts("x", "r")], [true, true, false]);
+    now = 110;
+    assert.equal(counts("x", "r"), true);
+  });
+
+  await t.test("the person's own totals", async () => {
+    const person = p => ({ accountId: p.id, query: (sql, values) => db.query({ personId: p.id }, sql, values) });
+    const mine = sales.filter(s => s.who === "a" && s.status !== "cancelled");
+    assert.deepEqual(ok(await shopperTotals(person(a))), { currency: "SAR",
+      paidMinor: mine.reduce((sum, s) => sum + s.total, 0),
+      productsBought: mine.reduce((sum, s) => sum + s.quantity, 0) });
+  });
+
+  await t.test("exports: what the person sees, harmless in a spreadsheet, and written down", async () => {
+    await admin(`UPDATE souqak.shopper_orders SET ship_to = ship_to || '{"name":"=HYPERLINK(1)","city":"+x"}'
+      WHERE account_id='shopper-d'`);
+    const out = ok(await exportCustomers(shopA, { language: "en" }));
+    assert.equal(out.csv[0], "\uFEFF");
+    assert.equal(out.csv.split("\r\n")[0], "\uFEFFCustomer,City,Number of orders,Total spent (SAR),Last order,Status");
+    assert.ok(out.csv.includes("\r\n'=HYPERLINK(1),'+x,"));
+    assert.ok(out.csv.includes(names.c) && !out.csv.includes("+966"));
+    assert.deepEqual([out.rows, out.limited], [5, false]);
+    assert.equal(ok(await exportCustomers(shopA, { city: "Jeddah" })).rows, 2);
+
+    const orders = ok(await exportStoreOrders(shopA, { language: "en", status: "processing" }));
+    assert.equal(orders.rows, sales.filter(s => s.store === "shop-a" && s.status === "accepted").length);
+    assert.equal(ok(await exportStoreOrders(shopA, { search: "amal" })).rows, 2);
+    assert.equal((await exportStoreOrders(shopA, { status: "unpaid" })).ok, false);
+
+    await admin("UPDATE souqak.report_settings SET export_rows=2");
+    const cut = ok(await exportCustomers(shopA, {}));
+    assert.deepEqual([cut.rows, cut.limited, cut.csv.split("\r\n").length], [2, true, 4]);
+    await admin("UPDATE souqak.report_settings SET export_rows=10000");
+
+    for (const actor of [member(a, "shop-a", ["vendor.customer.read", "vendor.order.read", "vendor.report.read"]),
+      member(b, "shop-a", [])]) {
+      assert.deepEqual(await exportCustomers(actor, {}), { ok: false, code: "denied" });
+      assert.deepEqual(await exportStoreOrders(actor, {}), { ok: false, code: "denied" });
+    }
+    // The database alone.
+    await admin(`UPDATE souqak.memberships SET permissions=ARRAY['vendor.customer.read']::text[] WHERE user_id=$1`, [a.id]);
+    assert.deepEqual(await exportCustomers(shopA, {}), { ok: false, code: "denied" });
+    await admin("UPDATE souqak.memberships SET permissions=$1", [vendorRights]);
+
+    const log = await admin("SELECT what, row_count, actor FROM souqak.export_log ORDER BY id");
+    assert.deepEqual(log.map(l => [l.what, l.row_count]),
+      [["customers", 5], ["customers", 2], ["orders", 1], ["orders", 2], ["customers", 2]]);
+    assert.ok(log.every(l => l.actor === a.id));
+  });
+
+  const supplierRights = ["supplier.report.read", "supplier.order.export"];
+  await t.test("figures and list of a supplier, from accepted quotes", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('sup-1',true,'supplier','Supplier One')");
+    await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-1',true,$2)", [a.id, supplierRights]);
+    const supplier = member(a, "sup-1", supplierRights);
+    let n = 0;
+    async function quote(daysAgo, state, product, quantity, price) {
+      const id = `q-2026-${String(++n).padStart(5, "0")}`;
+      const total = quantity * price;
+      const order = "so-" + id.slice(2);
+      const at = noon(daysAgo);
+      if (state === "accepted") await admin("INSERT INTO souqak.orders VALUES ($1,'sup-1','pending')", [order]);
+      await admin(`INSERT INTO sourcing.quotes (id, vendor_id, supplier_id, started_by, state, version,
+          closed_at, closed_by, order_id) VALUES ($1,'shop-a','sup-1','vendor',$2,1,$3,$4,$5)`,
+      [id, state, state === "accepted" ? at : null, state === "accepted" ? "vendor" : null,
+        state === "accepted" ? order : null]);
+      await admin(`INSERT INTO sourcing.versions (quote_id, version, notes, valid_until, delivery_days_min,
+          delivery_days_max, subtotal_halalas, discount_halalas, shipping_halalas, total_halalas)
+        VALUES ($1,1,'','2027-01-01',1,2,$2,0,0,$2)`, [id, total]);
+      await admin(`INSERT INTO sourcing.lines (quote_id, version, position, product_id, name_ar, name_en,
+          quantity, unit_price_halalas, total_halalas) VALUES ($1,1,1,$2,'ق',$2,$3,$4,$5)`,
+      [id, product, quantity, price, total]);
+      await admin("UPDATE sourcing.versions SET sent_at=$2 WHERE quote_id=$1", [id, at]);
+    }
+    await quote(1, "accepted", "cloth", 10, 500);
+    await quote(2, "accepted", "thread", 30, 10);
+    await quote(9, "accepted", "cloth", 5, 500);
+    await quote(1, "offered", "cloth", 100, 500);
+    const seen = ok(await supplierFigures(supplier, { days: "7" }));
+    assert.deepEqual([seen.sales.minor, seen.orders.count, seen.sales.previousMinor], [5300, 2, 2500]);
+    assert.equal(seen.sales.changePercent, 112);
+    assert.deepEqual(seen.bestSellers.map(p => [p.productId, p.sold, p.totalMinor]),
+      [["thread", 30, 300], ["cloth", 10, 5000]]);
+    const out = ok(await exportSupplierOrders(supplier, { language: "en" }));
+    assert.deepEqual([out.rows, out.csv.includes("Supplier One"), out.csv.includes("thread x30")], [3, false, true]);
+    assert.equal(ok(await exportSupplierOrders(supplier, { search: "so-2026-00002" })).rows, 1);
+    assert.deepEqual(await supplierFigures(member(a, "sup-1", ["supplier.order.export"]), {}),
+      { ok: false, code: "denied" });
+    assert.deepEqual(await supplierFigures(shopA, {}), { ok: false, code: "denied" });
+    assert.deepEqual(await supplierFigures(member(b, "sup-1", []), {}), { ok: false, code: "denied" });
+  });
+
+  await t.test("figures of a factory, from the requests that reached it", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind) VALUES ('fac-1',true,'factory'), ('fac-2',true,'factory')");
+    await admin("INSERT INTO souqak.memberships VALUES ($1,'fac-1',true,ARRAY['factory.report.read'])", [b.id]);
+    const factory = member(b, "fac-1", ["factory.report.read"]);
+    async function request(type, quantity, status, store = "fac-1") {
+      const id = randomUUID();
+      const label = JSON.stringify({ ar: type, en: type });
+      await admin(`INSERT INTO manufacturing.requests (id, merchant_id, status, factories, category,
+          product_type, quantity, packaging, speed, sent_at)
+        VALUES ($1,'sup-1','sent',ARRAY['f'],$2::jsonb,$2::jsonb,$3,'none','normal',now())`, [id, label, quantity]);
+      await admin(`INSERT INTO manufacturing.offers (request_id, factory_id, factory, status, reason)
+        VALUES ($1,$2,'{}',$3,$4)`, [id, store, status, status === "rejected" ? "no" : null]);
+    }
+    await request("Shirt", 100, "new");
+    await request("Shirt", 200, "rejected");
+    await request("Bag", 500, "review");
+    await request("Hat", 9000, "new", "fac-2");
+    const seen = ok(await factoryFigures(factory, {}));
+    assert.equal(seen.total, 3);
+    assert.deepEqual([seen.states.new, seen.states.review, seen.states.rejected, seen.states.quoted], [1, 1, 1, 0]);
+    assert.deepEqual(seen.mostRequested.map(m => [m.productType.en, m.requests, m.units]),
+      [["Shirt", 2, 300], ["Bag", 1, 500]]);
+    assert.deepEqual(await factoryFigures(shopA, {}), { ok: false, code: "denied" });
   });
 });

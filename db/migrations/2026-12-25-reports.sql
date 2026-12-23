@@ -34,7 +34,7 @@ CREATE TABLE souqak.report_settings (
     -- A customer is active while their last order is this young.
     active_days integer NOT NULL DEFAULT 90 CHECK (active_days BETWEEN 1 AND 3650),
     export_rows integer NOT NULL DEFAULT 10000 CHECK (export_rows BETWEEN 1 AND 100000),
-    -- How often one visitor's browser may be counted for one product or page in one day.
+    -- The most that one day counts for one product or page.
     visits_per_day integer NOT NULL DEFAULT 100000 CHECK (visits_per_day > 0)
 );
 INSERT INTO souqak.report_settings DEFAULT VALUES;
@@ -600,6 +600,323 @@ BEGIN
 END
 $$;
 
+---------------------------------------------------------------------------------------------------
+-- 3. "Number sold", for everybody. Only products that are in the shop of an open vendor store.
+
+CREATE FUNCTION souqak.units_sold(slugs text[]) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF coalesce(cardinality(slugs), 0) > 100 THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'slugs', 'error', 'too_long');
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'sold', coalesce((
+        SELECT jsonb_object_agg(p.slug, greatest(coalesce((
+                SELECT sum(l.quantity) FROM souqak.shopper_order_lines l
+                JOIN souqak.shopper_order_stores s USING (order_id, merchant_id)
+                WHERE l.product_id = p.id AND l.merchant_id = p.merchant_id
+                  AND s.status NOT IN ('unpaid', 'cancelled')), 0)
+            - souqak.returned_units(p.id, p.merchant_id, '-infinity', 'infinity'), 0))
+        FROM souqak.products p JOIN souqak.open_shops o ON o.id = p.merchant_id
+        WHERE p.slug = ANY(slugs) AND p.published), '{}'));
+END
+$$;
+
+---------------------------------------------------------------------------------------------------
+-- 4. Visits. A counter for each product or store page and day: it counts openings, not people. The
+-- server limits how much one caller can add. A member of the store is not counted.
+
+CREATE FUNCTION souqak.count_visit(kind text, wanted text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text;
+    product text;
+    today date := souqak.riyadh_today();
+    most integer := (SELECT r.visits_per_day FROM souqak.report_settings r);
+BEGIN
+    IF kind = 'product' THEN
+        SELECT p.merchant_id, p.id INTO store, product FROM souqak.products p
+        JOIN souqak.open_shops o ON o.id = p.merchant_id WHERE p.slug = wanted AND p.published;
+    ELSIF kind = 'store' THEN
+        SELECT o.id INTO store FROM souqak.open_shops o
+        WHERE o.id = souqak.store_of_handle(wanted) AND souqak.live_page(o.id) IS NOT NULL;
+    END IF;
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    IF EXISTS (SELECT FROM souqak.memberships m
+        WHERE m.user_id = souqak.request_user() AND m.merchant_id = store AND m.active) THEN
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    IF kind = 'product' THEN
+        INSERT INTO souqak.product_visits AS v (product_id, merchant_id, day, visits)
+        VALUES (product, store, today, 1)
+        ON CONFLICT (product_id, day) DO UPDATE SET visits = v.visits + 1 WHERE v.visits < most;
+    ELSE
+        INSERT INTO souqak.store_visits AS v (merchant_id, day, visits) VALUES (store, today, 1)
+        ON CONFLICT (merchant_id, day) DO UPDATE SET visits = v.visits + 1 WHERE v.visits < most;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok');
+END
+$$;
+
+---------------------------------------------------------------------------------------------------
+-- 8. Suppliers and factories, from their own records only.
+
+-- A wholesale sale is a quote that was accepted, with its order not cancelled.
+CREATE FUNCTION souqak.wholesale_sales(store text) RETURNS TABLE (
+    quote_id text, order_id text, version integer, vendor_id text, at timestamptz,
+    total bigint, status text)
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN QUERY
+    SELECT q.id, q.order_id, q.version, q.vendor_id, q.closed_at, v.total_halalas, o.status
+    FROM sourcing.quotes q
+    JOIN sourcing.versions v ON v.quote_id = q.id AND v.version = q.version
+    JOIN souqak.orders o ON o.merchant_id = q.supplier_id AND o.id = q.order_id
+    WHERE q.supplier_id = store AND q.state = 'accepted';
+END
+$$;
+
+CREATE FUNCTION souqak.report_supplier_figures(wanted jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := souqak.report_store('supplier.report.read');
+    first_day date;
+    last_day date;
+    days integer;
+    answer jsonb;
+BEGIN
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.report_period(wanted) p;
+    IF first_day IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'period', 'error', 'invalid');
+    END IF;
+    days := last_day - first_day + 1;
+
+    WITH mine AS MATERIALIZED (
+        SELECT w.*, (w.at AT TIME ZONE 'Asia/Riyadh')::date AS day
+        FROM souqak.wholesale_sales(store) w WHERE w.status <> 'cancelled'
+    ), now_rows AS (
+        SELECT * FROM mine m WHERE m.day BETWEEN first_day AND last_day
+    ), now_sum AS (
+        SELECT coalesce(sum(total), 0)::bigint AS sales, count(*) AS orders FROM now_rows
+    ), old_sum AS (
+        SELECT coalesce(sum(total), 0)::bigint AS sales, count(*) AS orders FROM mine m
+        WHERE m.day BETWEEN first_day - days AND first_day - 1
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'figures', jsonb_build_object(
+        'from', first_day, 'to', last_day, 'currency', 'SAR',
+        'sales', jsonb_build_object('minor', n.sales, 'previousMinor', o.sales,
+            'changePercent', souqak.change_of(n.sales, o.sales)),
+        'orders', jsonb_build_object('count', n.orders, 'previousCount', o.orders,
+            'changePercent', souqak.change_of(n.orders, o.orders)),
+        'averageOrderMinor', CASE WHEN n.orders > 0 THEN round(n.sales::numeric / n.orders) END,
+        'ordersToday', (SELECT count(*) FROM mine m WHERE m.day = souqak.riyadh_today()),
+        'days', (SELECT jsonb_agg(jsonb_build_object('day', d.day, 'salesMinor', coalesce(x.sales, 0),
+                    'orders', coalesce(x.orders, 0)) ORDER BY d.day)
+            FROM (SELECT first_day + k AS day FROM generate_series(0, days - 1) k) d
+            LEFT JOIN (SELECT r.day, sum(r.total) AS sales, count(*) AS orders
+                FROM now_rows r GROUP BY r.day) x USING (day)),
+        -- The amounts of the lines, before the discount and the shipping of the whole offer.
+        'bestSellers', (SELECT coalesce(jsonb_agg(jsonb_build_object('productId', b.product_id,
+                    'nameAr', b.name_ar, 'nameEn', b.name_en, 'sold', b.pieces, 'totalMinor', b.total)
+                    ORDER BY b.pieces DESC, b.total DESC, b.product_id), '[]')
+            FROM (SELECT l.product_id, max(l.name_ar) AS name_ar, max(l.name_en) AS name_en,
+                    sum(l.quantity) AS pieces, sum(l.total_halalas) AS total
+                FROM now_rows r JOIN sourcing.lines l ON l.quote_id = r.quote_id AND l.version = r.version
+                GROUP BY l.product_id
+                ORDER BY pieces DESC, total DESC, l.product_id LIMIT 10) b)))
+    INTO answer
+    FROM now_sum n CROSS JOIN old_sum o;
+    RETURN answer;
+END
+$$;
+
+-- What was asked of a factory: its own copies of the requests that reached it in the period.
+CREATE FUNCTION souqak.report_factory_figures(wanted jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := souqak.report_store('factory.report.read');
+    first_day date;
+    last_day date;
+    answer jsonb;
+BEGIN
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT p.first_day, p.last_day INTO first_day, last_day FROM souqak.report_period(wanted) p;
+    IF first_day IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'field', 'period', 'error', 'invalid');
+    END IF;
+    WITH mine AS MATERIALIZED (
+        SELECT o.status, r.product_type, r.category, coalesce(o.quantity, r.quantity) AS quantity
+        FROM manufacturing.offers o JOIN manufacturing.requests r ON r.id = o.request_id
+        WHERE o.factory_id = store
+          AND (o.sent_at AT TIME ZONE 'Asia/Riyadh')::date BETWEEN first_day AND last_day
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'figures', jsonb_build_object(
+        'from', first_day, 'to', last_day, 'total', (SELECT count(*) FROM mine),
+        'states', (SELECT jsonb_object_agg(k.status, coalesce(c.n, 0))
+            FROM unnest(ARRAY['new', 'review', 'ready', 'quoted', 'accepted', 'production',
+                'completed', 'rejected', 'closed']) k(status)
+            LEFT JOIN (SELECT m.status, count(*) AS n FROM mine m GROUP BY m.status) c USING (status)),
+        'mostRequested', (SELECT coalesce(jsonb_agg(jsonb_build_object('productType', t.product_type,
+                    'category', t.category, 'requests', t.n, 'units', t.units)
+                    ORDER BY t.n DESC, t.units DESC, t.product_type->>'en'), '[]')
+            FROM (SELECT m.product_type, m.category, count(*) AS n, sum(m.quantity) AS units
+                FROM mine m GROUP BY m.product_type, m.category
+                ORDER BY n DESC, units DESC, m.product_type->>'en' LIMIT 10) t)))
+    INTO answer;
+    RETURN answer;
+END
+$$;
+
+---------------------------------------------------------------------------------------------------
+-- 9. Lists to take out. The same rows and columns as on the screen. Each one leaves a line: who,
+-- when, what and how many rows, never the content.
+
+CREATE FUNCTION souqak.log_export(store text, what text, total integer) RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    INSERT INTO souqak.export_log (merchant_id, actor, what, row_count)
+    VALUES (store, souqak.request_user(), what, total);
+END
+$$;
+
+CREATE FUNCTION souqak.export_customers(wanted jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := souqak.report_store('vendor.customer.export');
+    most integer := (SELECT r.export_rows FROM souqak.report_settings r);
+    taken jsonb;
+    total integer;
+BEGIN
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH found AS (
+        SELECT * FROM souqak.customer_rows(store) r
+        WHERE souqak.customer_matches(r.name, r.city, r.state, r.blocked, wanted)
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('name', x.name, 'city', x.city, 'orders', x.orders,
+            'spentMinor', x.spent, 'lastOrderAt', souqak.order_time(x.last_order), 'state', x.state)
+            ORDER BY x.last_order DESC, x.customer_id), '[]'),
+        (SELECT count(*) FROM found) INTO taken, total
+    FROM (SELECT * FROM found f ORDER BY f.last_order DESC, f.customer_id LIMIT most) x;
+    PERFORM souqak.log_export(store, 'customers', least(total, most));
+    RETURN jsonb_build_object('outcome', 'ok', 'export',
+        jsonb_build_object('rows', taken, 'limited', total > most));
+END
+$$;
+
+CREATE FUNCTION souqak.export_store_orders(wanted jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := souqak.report_store('vendor.order.export');
+    most integer := (SELECT r.export_rows FROM souqak.report_settings r);
+    after_day date := (wanted->>'from')::date;
+    until_day date := (wanted->>'to')::date;
+    taken jsonb;
+    total integer;
+BEGIN
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH found AS MATERIALIZED (
+        SELECT s.order_id, s.placed_at, s.status, s.coupon_code, s.total_minor, s.discount_minor,
+            o.ship_to->>'name' AS customer
+        FROM souqak.shopper_order_stores s JOIN souqak.shopper_orders o ON o.id = s.order_id
+        WHERE s.merchant_id = store AND s.status <> 'unpaid'
+          -- The screen shows "processing" for both accepted and shipped.
+          AND (wanted->>'status' IS NULL OR s.status = wanted->>'status'
+               OR wanted->>'status' = 'processing' AND s.status IN ('accepted', 'shipped'))
+          AND (after_day IS NULL OR s.placed_at >= souqak.riyadh_start(after_day))
+          AND (until_day IS NULL OR s.placed_at < souqak.riyadh_start(until_day + 1))
+          AND (wanted->>'search' IS NULL
+               OR strpos(s.order_id, lower(ltrim(wanted->>'search', '#'))) > 0
+               OR strpos(lower(o.ship_to->>'name'), lower(wanted->>'search')) > 0)
+    ), shown AS (
+        SELECT * FROM found f ORDER BY f.placed_at DESC, f.order_id LIMIT most
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('number', '#' || upper(x.order_id), 'customer', x.customer,
+            'priceMinor', x.total_minor + x.discount_minor, 'discountCode', x.coupon_code,
+            'afterDiscountMinor', x.total_minor, 'status', x.status,
+            'placedAt', souqak.order_time(x.placed_at),
+            'paymentMethod', (SELECT p.method FROM souqak.shopper_order_payments p WHERE p.order_id = x.order_id),
+            'products', (SELECT jsonb_agg(jsonb_build_object('nameAr', l.name_ar, 'nameEn', l.name_en,
+                    'quantity', l.quantity) ORDER BY l.line)
+                FROM souqak.shopper_order_lines l WHERE l.order_id = x.order_id AND l.merchant_id = store))
+            ORDER BY x.placed_at DESC, x.order_id), '[]'),
+        (SELECT count(*) FROM found) INTO taken, total
+    FROM shown x;
+    PERFORM souqak.log_export(store, 'orders', least(total, most));
+    RETURN jsonb_build_object('outcome', 'ok', 'export',
+        jsonb_build_object('rows', taken, 'limited', total > most));
+END
+$$;
+
+CREATE FUNCTION souqak.export_supplier_orders(wanted jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := souqak.report_store('supplier.order.export');
+    most integer := (SELECT r.export_rows FROM souqak.report_settings r);
+    after_day date := (wanted->>'from')::date;
+    until_day date := (wanted->>'to')::date;
+    taken jsonb;
+    total integer;
+BEGIN
+    IF store IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH found AS MATERIALIZED (
+        SELECT w.*, sourcing.trader_view(w.vendor_id)->'name' AS trader
+        FROM souqak.wholesale_sales(store) w
+        WHERE (wanted->>'status' IS NULL OR w.status = wanted->>'status')
+          AND (after_day IS NULL OR w.at >= souqak.riyadh_start(after_day))
+          AND (until_day IS NULL OR w.at < souqak.riyadh_start(until_day + 1))
+    ), matched AS (
+        SELECT * FROM found f WHERE wanted->>'search' IS NULL
+            OR strpos(f.order_id, lower(ltrim(wanted->>'search', '#'))) > 0
+            OR strpos(lower(f.trader->>'en'), lower(wanted->>'search')) > 0
+    ), shown AS (
+        SELECT * FROM matched m ORDER BY m.at DESC, m.order_id LIMIT most
+    )
+    SELECT coalesce(jsonb_agg(jsonb_build_object('number', '#' || upper(x.order_id), 'trader', x.trader,
+            'totalMinor', x.total, 'status', x.status, 'placedAt', souqak.order_time(x.at),
+            'products', (SELECT jsonb_agg(jsonb_build_object('nameAr', l.name_ar, 'nameEn', l.name_en,
+                    'quantity', l.quantity) ORDER BY l.position)
+                FROM sourcing.lines l WHERE l.quote_id = x.quote_id AND l.version = x.version))
+            ORDER BY x.at DESC, x.order_id), '[]'),
+        (SELECT count(*) FROM matched) INTO taken, total
+    FROM shown x;
+    PERFORM souqak.log_export(store, 'supplier-orders', least(total, most));
+    RETURN jsonb_build_object('outcome', 'ok', 'export',
+        jsonb_build_object('rows', taken, 'limited', total > most));
+END
+$$;
+
+---------------------------------------------------------------------------------------------------
+-- 10. The person's own totals, for their profile.
+
+CREATE FUNCTION souqak.shopper_totals() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.totals.read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    RETURN (
+        SELECT jsonb_build_object('outcome', 'ok', 'totals', jsonb_build_object(
+            'currency', 'SAR',
+            'paidMinor', coalesce(sum(s.total_minor), 0),
+            'productsBought', coalesce(sum((SELECT sum(l.quantity) FROM souqak.shopper_order_lines l
+                WHERE l.order_id = s.order_id AND l.merchant_id = s.merchant_id)), 0)))
+        FROM souqak.shopper_orders o JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+        WHERE o.account_id = souqak.request_user() AND s.status NOT IN ('unpaid', 'cancelled'));
+END
+$$;
+
 REVOKE ALL ON FUNCTION souqak.keep_store_customer(), souqak.returned_units(text,text,date,date),
     souqak.may_order_from(text,text), souqak.report_store(text), souqak.riyadh_today(),
     souqak.riyadh_start(date), souqak.report_period(jsonb), souqak.change_of(bigint,bigint),
@@ -607,10 +924,20 @@ REVOKE ALL ON FUNCTION souqak.keep_store_customer(), souqak.returned_units(text,
     souqak.customer_matches(text,text,text,boolean,jsonb), souqak.customer_view(text,uuid,integer,integer),
     souqak.report_store_figures(jsonb), souqak.report_best_sellers(jsonb), souqak.report_product(text,jsonb),
     souqak.report_customers(jsonb), souqak.report_customer(uuid,integer,integer),
-    souqak.set_customer_block(uuid,boolean,text,bigint) FROM PUBLIC;
+    souqak.set_customer_block(uuid,boolean,text,bigint), souqak.units_sold(text[]),
+    souqak.count_visit(text,text), souqak.wholesale_sales(text), souqak.report_supplier_figures(jsonb),
+    souqak.report_factory_figures(jsonb), souqak.log_export(text,text,integer),
+    souqak.export_customers(jsonb), souqak.export_store_orders(jsonb),
+    souqak.export_supplier_orders(jsonb), souqak.shopper_totals() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.report_store_figures(jsonb), souqak.report_best_sellers(jsonb),
     souqak.report_product(text,jsonb), souqak.report_customers(jsonb),
     souqak.report_customer(uuid,integer,integer), souqak.set_customer_block(uuid,boolean,text,bigint)
     TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.report_supplier_figures(jsonb), souqak.report_factory_figures(jsonb),
+    souqak.export_customers(jsonb), souqak.export_store_orders(jsonb),
+    souqak.export_supplier_orders(jsonb) TO sq_member;
+GRANT EXECUTE ON FUNCTION souqak.shopper_totals() TO sq_shopper;
+GRANT EXECUTE ON FUNCTION souqak.units_sold(text[]), souqak.count_visit(text,text)
+    TO sq_guest, sq_shopper, sq_member;
 
 COMMIT;
