@@ -70,9 +70,11 @@ export default async function check({ origin, people }) {
         await close();
       }
     });
-    const { page, errors, close } = await open("vendor", "en", 1440), main = page.locator("main");
+    const { page, errors, close } = await open("vendor", "en", 1440);
+    page.setDefaultTimeout(12_000);
+    const main = page.locator("main");
     const rows = main.locator("tbody tr"), status = main.locator('[role="status"]').last();
-    const pick = async (label, option) => { await main.getByRole("combobox", { name: label, exact: true }).click(); await page.getByRole("option", { name: option, exact: true }).click(); };
+    const pick = async (label, option) => { await main.getByRole("combobox", { name: label, exact: true }).first().click(); await page.getByRole("option", { name: option, exact: true }).click(); };
     await step("search, role, status and pages", async () => {
       assert.equal(await rows.count(), 6);
       await main.getByRole("link", { name: "Page 4" }).click();
@@ -82,8 +84,8 @@ export default async function check({ origin, people }) {
       await main.getByText("Showing 1 - 1 of 1").waitFor();
       await main.getByRole("searchbox").fill("");
       await main.getByText("of 24", { exact: false }).waitFor();
-      await pick("Job role", "Accountant").catch(() => {});
-      await page.waitForURL(/role=accountant/);
+      await pick("Job role", "Accountant");
+      await page.waitForURL(/role=accountant/, { timeout: 15_000 });
       await main.getByRole("button", { name: "Filter" }).click();
       await main.getByRole("button", { name: "Not active", exact: true }).click();
       await page.waitForURL(/status=inactive/);
@@ -93,7 +95,7 @@ export default async function check({ origin, people }) {
     const form = main.locator("form").last();
     await step("add: errors, kept words, saved once, taken", async () => {
       await form.getByRole("button", { name: "Add a person" }).click();
-      assert.equal(await form.locator("[aria-invalid]").count(), 4);
+      assert.equal(await form.locator("[aria-invalid]:visible").count(), 4);
       await form.getByLabel("Full name").fill("Test Person");
       await form.getByLabel("Email").fill("new@example.test");
       await form.getByLabel("Phone (optional)").fill("0512");
@@ -123,6 +125,10 @@ export default async function check({ origin, people }) {
       await status.getByText("is renewed").waitFor();
       await rows.last().getByText("Invited", { exact: true }).waitFor();
       await page.goto(origin + home); await settle(page);
+    });
+    await step("the edge of a label is paler than its words", async () => {
+      const [edge, words] = await rows.first().locator("td").nth(4).locator("span").evaluate(e => [getComputedStyle(e).borderTopColor, getComputedStyle(e).color]);
+      assert.notEqual(edge, words);
     });
     const more = async (n, name) => { await rows.nth(n).getByRole("button", { name: /^More/ }).click(); if (name) await main.getByRole("button", { name }).click(); };
     await step("edit, stop, permissions, own row", async () => {

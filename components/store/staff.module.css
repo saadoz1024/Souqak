@@ -18,6 +18,7 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
 .figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .figures li { display: flex; align-items: center; gap: 12px; min-block-size: 104px; padding: 16px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
 .figures li > span:last-child { display: grid; min-inline-size: 0; color: var(--grey); font-size: 12px; line-height: 18px; }
+.figures small { font-size: 12px; }
 .figures b { color: var(--ink); font-size: 20px; font-weight: 600; line-height: 30px; }
 
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
@@ -45,7 +46,7 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
 .face { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: 50%; color: var(--purple); background: rgb(116 68 164 / 9%); font-size: 14px; }
 .mail { display: block; max-inline-size: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .none { color: var(--grey); }
-.pill { display: inline-block; padding: 2px 11px; border: 1px solid; border-radius: 12px; white-space: nowrap; }
+.pill { display: inline-block; padding: 2px 11px; border-width: 1px; border-style: solid; border-radius: 12px; white-space: nowrap; }
 .acts { display: flex; gap: 8px; }
 .more { position: relative; }
 .menu { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-end: 0; display: grid; inline-size: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214; font-size: 14px; line-height: 20px; }
