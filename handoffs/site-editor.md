@@ -10,7 +10,12 @@
 2. The part `dragging` has never run past its first lines: the check found the drag handle twice. That is corrected, and not run again. So tilt, dashed place, mouse on the page and the free board are **written, not proven**.
 3. Look at the pictures. Only the ready pages (before their repair), the page before approval and the top of the Arabic editor were looked at by a person. The long pictures of all blocks and the English ones exist and were not looked at.
 4. Run `tests/site-editor-browser.mjs` again (step 1's check), and write a small test for `lib/site-order.ts` and for `onAccent` and `readable` in `lib/site-css.ts`.
-5. Report to Head with three pictures: a full page with many blocks, a section being moved, English.
+5. **New from Head, 23 December, part of step 2:** every block in the list to add from gets a small drawn picture of its shape. Place: `AddItem` in `components/site-editor/sections.tsx`,
+   which now shows Puck's own row. Pressing, Enter and dragging must keep working, and all 33 need one (let a test compare with `blocks`).
+6. **New from Head, 23 December, part of step 2:** no browser lists. Use Souqak's shared drop-down, section "Drop-down" of
+   `C:/Users/saado/.t3/worktrees/Souqak/docs-head-coordination-a198912fe3e54b47/docs/DESIGN-SYSTEM.md` (not on this branch). Head named "Leads to" and the zoom box.
+   "Leads to" is `Pick` in `fields.tsx`, which also draws every other choice; the "Place" list in `sections.tsx` is a browser list too. The zoom box is Puck's own, and its text shows a different font.
+7. Report to Head with three pictures: a full page with many blocks, a section being moved, English.
 
 Run one part alone: `SOUQAK_PART=keys` or `all`, `dragging`, `early`. A whole round takes about a minute. The last one (12:05) stopped at its time limit with the processor at 100 % from other sessions, and says nothing about the code.
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.
