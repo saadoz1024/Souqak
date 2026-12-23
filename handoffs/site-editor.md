@@ -37,7 +37,8 @@ Words on the store's colour are now white or dark, whichever is readable, and co
 Links in the store are still plain words. They become real links with step 3, when shoppers see the page.
 
 ## Answers from Head, 23 December
-- `keep` on save is agreed: Backend builds it and tells us.
+- `keep` on save is agreed. Backend, 23 December: built and in check, **not in `backend/base` yet; Backend tells us**. `{ action: "save", revision, data, keep: true }` keeps the replaced draft among
+  the versions, with the same rights and the same limit of 20 kept drafts. Without `keep` nothing changes. Use it in `keepMine` in `editor.tsx`, where a person saves over a newer draft.
 - A store gets "open" and "not open", and publishing the website no longer makes the store public by itself. Plan step 3 for that and wait for Backend's shape.
 - In `components/store/dashboard.tsx` the line of `app/vendor-home` wins at the join.
 - The computer is shared: heavy checks side by side in independent groups, three browser places for everybody, skip no test. Under 5 GB free on C or D start no new round.
@@ -60,7 +61,7 @@ Links in the store are still plain words. They become real links with step 3, wh
 1. Step 2: see "Next".
 2. Step 3: publish. `GET .../home` answers `store` (what the first publication sends out). List it, send `store.revision` as `storeRevision`; `store_unseen`: read and show it again. Leave `storeRevision` out when `store` is null. Then versions, `restore` (tell `left`) and `show`.
 3. Step 4: pictures and cropping (react-easy-crop 6.2.5, MIT, tried in the trial) behind the closed upload switch.
-4. Backend's follow-up, commit 23f2f4ef on `save/store-contact`, is in review. **Do not merge it before Backend says so.** Then: `whatsapp` needs a name in `contactWords`;
+4. Backend's follow-up, commit 23f2f4ef, is in `backend/base` (Backend, 23 December: full check 1,409 passed, 0 failed, 1 skipped). **It may be merged now and is not on this branch yet.** With it: `whatsapp` needs a name in `contactWords`;
    the store page's `contact` is saved whole, so always send `phone`, `whatsapp` and `email`; each may be null, and `whatsapp` may be missing in older pages; publishing answers 400
    with `profile.logoFileId` or `profile.coverFileId` for a deleted picture; `storeRevision: null` is accepted only from there on.
 
