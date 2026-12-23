@@ -35,6 +35,7 @@ test("investors", async t => {
     await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1, true, 'vendor', $1)", [id]);
   for (const id of stores) await admin(`INSERT INTO souqak.products VALUES ($1 || '-cup', $1, $1 || '-cup', true,
     'كوب', 'Cup', 'c', 'd', 'cat', 'brand', 100, 100, 4, 'store', 1)`, [id]);
+  await admin("UPDATE souqak.stores SET label = 'Badr Trading' WHERE id = 'shop-b'");
   for (const id of ["fund-one", "fund-two"])
     await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ($1, true, 'investor', $1)", [id]);
   await admin("UPDATE souqak.memberships SET permissions=$1", [storeRights]);
@@ -171,7 +172,7 @@ test("investors", async t => {
     const list = ok(await investorStores(fund, { category: "kitchen" }));
     assert.deepEqual([list.total, list.stores[0].store], [1, "shop-a"]);
     assert.ok(list.categories.includes("kitchen"));
-    assert.equal(ok(await investorStores(fund, { search: "SHOP-C" })).total, 1);
+    assert.equal(ok(await investorStores(fund, { search: "BADR" })).total, 1);
     assert.equal(ok(await investorStores(fund, { size: "1", page: "2" })).stores.length, 1);
     assert.equal((await investorStores(fund, { sort: "profit" })).errors.sort, "invalid");
     for (const actor of [member(people.c, "fund-one", []), shopA])
@@ -212,5 +213,88 @@ test("investors", async t => {
     assert.deepEqual(await exportReport(member(people.c, "fund-one", ["investor.compare"]),
       { stores: "shop-a,shop-c" }), { ok: false, code: "denied" });
     await give(shopA, all);
+  });
+
+  const words = { store: "shop-a", interest: "growth", amount: "about 200 thousand riyals",
+    goal: "Open a second branch", message: "We would like to talk." };
+  let enquiry;
+
+  await t.test("an enquiry is sent once, and only to a store in the list", async () => {
+    const key = randomUUID();
+    enquiry = ok(await sendEnquiry(fund, { ...words, key }));
+    assert.equal(ok(await sendEnquiry(fund, { ...words, key })).id, enquiry.id, "a double click");
+    assert.deepEqual(await sendEnquiry(fund, { ...words, key, goal: "Other" }), { ok: false, code: "used" });
+    assert.equal((await admin("SELECT count(*)::int AS n FROM souqak.investor_enquiries"))[0].n, 1);
+    for (const store of ["no-such-shop", "fund-two"])
+      assert.deepEqual(await sendEnquiry(fund, { ...words, store, key: randomUUID() }),
+        { ok: false, code: "missing", field: "store" });
+    assert.deepEqual(Object.keys((await sendEnquiry(fund, { store: "shop-a" })).errors).sort(),
+      ["amount", "goal", "interest", "key", "message"]);
+    assert.deepEqual(await sendEnquiry(member(people.c, "fund-one", ["investor.store.read"]),
+      { ...words, key: randomUUID() }), { ok: false, code: "denied" });
+    const told = await admin("SELECT person_id, subject_id FROM souqak.notifications WHERE kind='vendor.investor.enquiry'");
+    assert.deepEqual(told, [{ person_id: a.id, subject_id: enquiry.id }]);
+  });
+
+  await t.test("the store lists, opens and declines; nobody else does", async () => {
+    const got = ok(await listEnquiries(shopA, true, { state: "new" }));
+    assert.deepEqual([got.total, got.investors, got.items[0].investor.id], [1, 1, "fund-one"]);
+    assert.equal(ok(await listEnquiries(shopB, true, {})).total, 0);
+    assert.equal(ok(await listEnquiries(other, false, {})).total, 0);
+    assert.deepEqual(await stepEnquiry(shopB, enquiry.id, { action: "open" }, ["open"]),
+      { ok: false, code: "missing" });
+    const read = ok(await stepEnquiry(shopA, enquiry.id, { action: "open" }, ["open", "decline"]));
+    assert.deepEqual([read.state, read.revision, read.history.at(-1).by], ["read", "2", a.id]);
+    assert.equal(ok(await listEnquiries(fund, false, {})).items[0].history.at(-1).by, null,
+      "the investor sees no person of the store");
+    const stale = await stepEnquiry(shopA, enquiry.id, { action: "decline", revision: "1" }, ["decline"]);
+    assert.deepEqual([stale.code, stale.revision], ["stale", "2"]);
+    assert.equal((await stepEnquiry(shopA, enquiry.id, { action: "withdraw", revision: "2" },
+      ["open", "decline"])).code, "invalid");
+    assert.equal(ok(await stepEnquiry(shopA, enquiry.id, { action: "decline", revision: "2" }, ["decline"])).state,
+      "declined");
+    assert.equal((await stepEnquiry(fund, enquiry.id, { action: "withdraw", revision: "3" }, ["withdraw"])).code,
+      "stale", "a declined one stays declined");
+  });
+
+  await t.test("chat: either side as the rules say, and no new message after withdrawal", async () => {
+    const investor = people.c;
+    const say = (person, store, sql, values) => db.query({ personId: person, businessId: store }, sql, values)
+      .then(r => r.rows[0].answer);
+    const start = (person, store, ref) => say(person, store,
+      "SELECT messaging.start_conversation('investment',$1,$2,'hello','{}') AS answer", [ref, randomUUID()]);
+
+    const seen = ok(await investorStore(fund, "shop-c", {}));
+    assert.equal((await start(a.id, "shop-a", seen.chat)).outcome, "missing", "another store");
+    assert.equal((await start(people.d, "fund-two", seen.chat)).outcome, "missing", "another investor");
+    const shopC = (await admin("SELECT ref FROM souqak.investor_chats WHERE merchant_id='shop-a'"))[0].ref;
+
+    const second = ok(await sendEnquiry(fund, { ...words, key: randomUUID() }));
+    assert.equal((await start(a.id, "shop-a", second.chat)).outcome, "ok", "the store starts after an enquiry");
+    assert.equal(second.chat, shopC);
+    assert.equal(ok(await listEnquiries(fund, false, { state: "answered" })).total, 1);
+    assert.equal((await start(investor, "fund-one", seen.chat)).outcome, "ok", "the investor starts");
+
+    await give(shopA, none);
+    for (const [person, store] of [[a.id, "shop-a"], [investor, "fund-one"]]) {
+      const answer = await start(person, store, second.chat);
+      assert.notEqual(answer.outcome, "ok", store);
+    }
+    const kept = await admin(`SELECT count(*)::int AS n FROM messaging.messages m JOIN messaging.conversations c
+      ON c.id = m.conversation_id WHERE c.subject_id = $1`, [second.chat]);
+    assert.equal(kept[0].n, 1, "the old message stays, no new one");
+    assert.deepEqual(await sendEnquiry(fund, { ...words, key: randomUUID() }),
+      { ok: false, code: "missing", field: "store" });
+    await give(shopA, all);
+  });
+
+  await t.test("a failed step leaves nothing behind", async () => {
+    await admin(`CREATE FUNCTION public.fail() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'broken'; END $$`);
+    await admin(`CREATE TRIGGER fail BEFORE INSERT ON souqak.investor_enquiry_history
+      FOR EACH ROW EXECUTE FUNCTION public.fail()`);
+    const before = await admin("SELECT count(*)::int AS n FROM souqak.investor_enquiries");
+    assert.deepEqual(await sendEnquiry(fund, { ...words, key: randomUUID() }), { ok: false, code: "unavailable" });
+    assert.deepEqual(await admin("SELECT count(*)::int AS n FROM souqak.investor_enquiries"), before);
   });
 });
