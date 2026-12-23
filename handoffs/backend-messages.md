@@ -1,7 +1,7 @@
 # Backend piece 8: messages (send, save, read state)
 
-- Status: built and tested on embedded PostgreSQL. Not released. Paused by the Head on 23 December until a place is free
-- Branch: `backend/messages`, with `backend/base` at `7557ae04` merged in
+- Status: complete on 23 December. Tested on embedded PostgreSQL. Not released, not joined
+- Branch: `backend/messages`, with `backend/base` at `a4f82862` merged in
 - Reports go to the Backend Vice Head. Rules: `D:/Souqak-Setup/backend/BRIEF.md`
 
 ## What works
@@ -14,7 +14,7 @@
 - Whoever loses the membership or the permission is refused at the next request. A closed business can read but not send.
 
 ## Files
-`db/migrations/2026-12-24-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
+`db/migrations/2026-12-24-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, `tests/messages-native.mjs` (GitHub), four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
 
 ## Addresses
 Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. Closed (404) until `app()` in `lib/server/request.ts` answers.
@@ -30,7 +30,7 @@ Add `?business=<store id>` when a member acts for a business. Without it a perso
 | `GET /api/messages/unread` | The number in the side menu |
 
 - `key` is a UUID that the page makes for each message and keeps when it tries again.
-- 201 sent, 200 already sent, 400 with a code for each field, 403 `denied`, 404 `missing`, 409 `closed` or `conflict`, 503 `unavailable` or `uncertain`. After `uncertain` the page looks first; sending the same key again is safe.
+- 201 sent, 200 already sent, 400 with a code for each field, 403 `denied`, 404 `missing`, 409 `closed` or `conflict`, 503 `unavailable` or `unconfirmed`. After `unconfirmed` the page looks first; sending the same key again is safe.
 - Polling: my suggestion is every 4 seconds in an open chat and every 20 to 30 in the side menu. The menu must ask more often than every 45 seconds, otherwise "online" goes out.
 
 ## How another piece adds its subject
@@ -41,28 +41,25 @@ REVOKE ALL ON FUNCTION messaging.order_subject(text, text, text) FROM PUBLIC;
 ```
 It is called with the side that wants to talk, and at every message with the side that asked. So it must answer for the customer and for the store. My test fails when the `REVOKE` is forgotten.
 
-Ready: `product` (by slug), `store` (by store id), `directory` (by public id, for businesses).
+Ready: `product` (by slug), `store` (by store id), `directory` (by public id, for businesses). Shoppers reach only stores in `souqak.open_shops`: any other store answers `missing` to a new question, and its old conversations are closed.
+
+Answers are those of `lib/server/route.ts`: `{ result }` or `{ error }`, 401 `signed_out`, 413 for a body over 64 KB.
+
+Each new message is told to the other side by a trigger (`<kind of store>.message.new`, or `shop.message.new` to a person), saved with the message.
 
 ## To join
 | Piece | What |
 |---|---|
-| 5 orders, 6 quotes, 12 manufacturing, 18 investment | `order`, `quote`, `manufacturing`, `investment` subjects |
-| 7 files | See the next step. A page that opens a message file must name the same business as for messages |
-| 9 profile, 19 store settings | Replace `messaging.name_of(person, business)`. Today: name in the directory, else the label on a published product, and no name for a person. Until then the store sees only "customer" |
-| 13 notifications | A trigger on `messaging.messages` |
+| Vice Head | Pin `2026-12-24-messages.sql` in `db/pilot/migrations.json`, SHA-256 (LF) `c3c7747819dd4078a309fe73363779904a436580719ab9044b0155418d878380` |
+| 13 notifications | A `conversation` line in `subjectChecks` (`lib/server/notifications.ts`): today opening a message notice answers `missing`. `vendor.message.new` says "a customer", also when a vendor gets an answer from a supplier |
+| 6 quotes (in base), 5 orders, 12, 18 | `quote`, `order`, `manufacturing`, `investment` subjects |
+| 9 profile, 19 store settings | Replace `messaging.name_of(person, business)`. It is called for many rows in a search: keep it `plpgsql` |
 | 17 customers | A blocked customer: `contact` = `closed` in `product_subject` and `store_subject` |
 | 19 store link | `store_subject` takes the store id. If pages know only the link, look it up there |
+| Frontend | A page that opens a message file names the same business as for messages |
 
 ## Next step
-First, what was left open on 23 December:
-- Run the type check.
-- In a copy, break three checks one at a time and see `tests/messages.mjs` fail: `messaging.asks` answers `false` for everybody, the key check in `messaging.write` finds nothing, `is_open` is not asked.
-- Make the list and its search fast (see the risks), then measure again.
-
-Then:
-1. When `2026-12-23-shared-files.sql` is in `backend/base`: merge. In my migration, turn the `DO` block around `UPDATE souqak.file_purposes` into the plain `UPDATE`. In `tests/messages.mjs`, remove `skipFiles`. Run the tests again.
-2. Write `tests/messages-native.mjs` for GitHub, in the way of `tests/app-database-native.mjs`: the same key on two connections at once, 20 messages at once without a gap in the numbers, two starts at once, and a removal against a send.
-3. Give the Vice Head the SHA-256 of the migration for `db/pilot/migrations.json`.
+Nothing is open in this piece. Run `tests/messages-native.mjs` on GitHub when a pull request exists.
 
 ## Decisions
 - Support cases and disputes stay in piece 14, by order of the Vice Head. There is no `support` subject here.
@@ -70,28 +67,37 @@ Then:
 - A draft, an unknown record and somebody else's conversation all give the same answer, `missing`.
 - An unpublished product keeps its conversations but starts none. A supplier that takes back its listing closes them.
 - Messages are never changed or deleted, so they are the history.
+- Unread is counted from counters (`asked`, `read_asked`), never by reading the messages. A function that writes messages must keep them.
 - "Attach a link" puts the link in the text. Files are the only attachments.
 - A file waits for the virus scan: the message shows its name and state as piece 7 gives them, never the content.
 
 ## Checked
 | Check | Result |
 |---|---|
-| `tests/messages.mjs`, this branch | 16 of 17, counting the parent. The files case is skipped until piece 7 is in |
-| The same with piece 7's draft | 17 of 17 |
-| `tests/messages.test.ts` | 8 of 8 |
-| `tests/permissions.mjs` and `tests/membership.test.ts` | 25 of 25 |
-| `tests/product-management.mjs` and `tests/app-database.mjs` | 19 of 19 |
-| Type check | One error, in the unit test. Fixed, but **not run again** |
-| Checks broken on purpose | **Not run.** Stopped when the Head ended the work |
+| `messages`, `permissions`, `membership`, `notifications`, `notices` (database and unit tests) | 79 of 79 |
+| `files`, `files-routes`, `product-management`, `app-database`, `quotes`, `route` | 124 of 124 |
+| Type check | No errors |
+| `tools/test-db.mjs migrations` | 38 apply in order. The pin check fails until the line above is added |
+| Broken on purpose, then restored | `asks` answers nobody: 17 fail. Key check finds nothing: 4 fail. `is_open` not asked: 8 fail |
+| `messages-native` steps, dry run on the embedded database | 5 of 5 (one connection, so no real overlap) |
+
+## Speed
+One store with 5,000 conversations of 20 messages, one chat of 20,000. Embedded database, busy PC (`dist/probe/speed.mjs`, not in Git).
+
+| Call | Before | After |
+|---|---|---|
+| List | 1.7 to 2.8 s | 31 to 53 ms |
+| Search with a hit | 3.6 to 8.5 s | 24 to 39 ms |
+| Search with no hit | not measured | 0.26 to 0.31 s |
+| Unread badge | 5.5 to 6.6 s | 8 to 9 ms |
+| Open the long chat | 0.55 to 0.70 s | 4 to 6 ms |
+| Search in the long chat | 0.72 to 0.90 s | 0.13 to 0.17 s |
 
 ## Not tested, and risks
-- **Too slow for a very large inbox:** for a business with 5,000 conversations the list took 3.2 to 3.7 seconds and a search in it 5.9 to 6.9, on a busy PC. The database stops a statement after 5 seconds, so that search would fail. The other functions were not measured. Measure `messaging.list_conversations` and `messaging.inbox` first, before other pieces build on them. The cause is not known yet. `dist/probe/speed.mjs` in this worktree measures it (not in Git).
-- The secret scan marks one line in commit `9ab41a42`: an invented message key in `tests/messages.test.ts`, not a credential. That commit was pushed before the result was read. The value is now made at run time.
-- Two clicks at the very same moment. The embedded database has one connection, so this needs step 2 on GitHub. The row lock and a unique key are there for it.
-- The other embedded suites, the build and a page in a browser were not run for this commit.
-- Piece 7's file is still being written. I tested against its unsaved draft of 23 December, about 01:25.
-- Nothing limits how many messages a person sends in a minute.
+- Two messages at the very same moment: only `messages-native.mjs` can show it, and it has not run on a real PostgreSQL.
+- The build and a page in a browser were not run. The other embedded suites were not run.
+- A search with no hit asks the name of every other side. Real names for persons (piece 9) will make it slower.
+- Nothing limits how many messages a person sends in a minute, and each one tells every member who may read.
 - A new member of a business starts with every old message unread, because memberships have no start date.
 - Chat with a driver (W046 to W048) is not possible: a driver has no account.
 - No screen in the gallery has a button for a product question, only for the store.
-- `readJson` in `lib/server/messages.ts` is a copy of the one in `products.ts`, which does not export it.
