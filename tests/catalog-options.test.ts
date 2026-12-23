@@ -84,6 +84,8 @@ test("options, details and stock name the line that is wrong", () => {
     "warnings.0.textEn": "required" } });
   assert.deepEqual(validateStock([{ id: combination, onHand: 1 }]),
     { errors: { "stock.0.stockRevision": "required" } });
+  assert.deepEqual(validateStock([{ onHand: 4, stockRevision: "0" }]), { lines: [{ id: null, onHand: 4, stockRevision: "0" }] });
+  assert.deepEqual(validateStock([{ id: "p-1", onHand: 4, stockRevision: "0" }]), { errors: { "stock.0.id": "invalid" } });
 });
 
 test("each action asks for its own right before the database is asked", async () => {
