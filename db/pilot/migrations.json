@@ -86,7 +86,7 @@
   ],
   [
     "2026-12-24-01-app-connection.sql",
-    "f220eb04eed49582fa3ee1000c5940b01f606354a0b31c984384ec78847811e3"
+    "2a7ac9a3e505fe7d4d708aa54072c21bc91d1a6da49f6d59c8b55bb564fcd3c9"
   ],
   [
     "2026-12-24-02-permissions.sql",
@@ -94,7 +94,7 @@
   ],
   [
     "2026-12-24-03-shared-connection.sql",
-    "c980cf1e9ae2d69271ffe6702e7ca9eda851ac1739530b1bbc26d3db0f25d8d0"
+    "2ec1fb66df7de3042c4a9ac3ca54992e5b005db339fde643ac80f96f7896e4d0"
   ],
   [
     "2026-12-24-04-shared-notifications.sql",
