@@ -131,6 +131,16 @@ test("Souqak approves a product before it is published", async t => {
     assert.deepEqual((await waiting()).products, []);
   });
 
+  await t.test("a closed store takes a waiting product back, and nothing else", async () => {
+    const product = await sent();
+    await admin("UPDATE souqak.stores SET active=false WHERE id='stall'");
+    assert.equal((await changeProduct(seller, product.id, "publish", product.revision)).code, "denied");
+    assert.equal((await change(product, "unpublish")).status, "draft");
+    assert.ok(!(await waiting()).products.some(one => one.id === product.id), "no longer in the queue");
+    assert.equal(await inShop(product), undefined);
+    await admin("UPDATE souqak.stores SET active=true WHERE id='stall'");
+  });
+
   await t.test("who decides, and what a decision answers", async () => {
     const product = await sent();
     const kept = await stored();

@@ -52,6 +52,16 @@ export const privateActions: ReadonlySet<string> = new Set([
   "investor.metrics.read",
   "factory.request.read",
   "factory.attachment.read",
+  "supplier.manufacturing.read",
+  "supplier.manufacturing.write",
+  "supplier.manufacturing.send",
+  "supplier.manufacturing.accept",
+  "supplier.manufacturing.receive",
+  "factory.request.quote",
+  "factory.request.reject",
+  "factory.production.plan",
+  "factory.production.progress",
+  "factory.production.handover",
   "vendor.setup.read",
   "business.document.read",
   "business.document.write",
@@ -61,6 +71,8 @@ export const privateActions: ReadonlySet<string> = new Set([
   "business.support.write",
   "business.dispute.read",
   "business.dispute.write",
+  "business.message.read",
+  "business.message.send",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
@@ -85,6 +97,8 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.search.own",
   "shopper.support.own",
   "shopper.dispute.own",
+  "shopper.message.read",
+  "shopper.message.send",
 ]);
 
 // Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
