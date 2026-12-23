@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, about 04:25
+- Updated: 2026-12-23, about 04:35, before a fresh start
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 12, 19a, 11, 16, and 6 again** (options in quotes, messages about a quote), all Sonnet 5.6 Medium. No place is free. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
+3. **At work now: 19a, 11, 16 and 6** (options in quotes, messages about a quote), all Sonnet 5.6 Medium. One place is free: 12 is complete. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,8 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Local, not pushed: `7d363890`**, one more test only (V056: a closed store takes a waiting product back), passes. Goes with the next join.
-- **Pushed: `c3741a59`**, all nine check parts passed (1,173 passed, 1 skipped), scan clean. New: piece 8 (`d5512cab`), `conversation` in `subjectChecks`, names of stores in chats, the corrected pilot upgrade test. 176 runs it as `07596a30`. Told: Frontend; 6.
+- **Local, NOT pushed: `82eca2c4`.** On top of `c3741a59`: a V056 test, piece 12 (`3f8e5fdc`, read in full, no blocker) and `messaging.manufacturing_subject` (ref = the id of the factory's copy; the factory may start only when the supplier's public profile went with the request). Pinned, scan done. messages, manufacturing and permissions suites pass, the full check has NOT run.
+- **Pushed: `c3741a59`**, all nine check parts passed (1,173 passed, 1 skipped), scan clean. New: piece 8 (`d5512cab`), `conversation` in `subjectChecks`, names of stores in chats, the corrected pilot upgrade test. 176 ran it as `07596a30`: all jobs green. Told: Frontend, 6, Head.
 - **Pushed: `7ad9c6a2`**, all nine check parts passed (1,145 passed, 1 skipped), scan clean. New: main `491e136b`, V056, pieces 10, 19b and 20, `begin_store_page` at the approval, links checked on both sides (at most 40 characters). 176 ran it as `abafed5c`: `database-native (2)` FAILED, only `merchant-pilot-db.mjs` (its `SELECT *` before and after an upgrade saw the new columns `option_id`, `published_at`, `published_by`; the data was intact). Corrected in the next push. Told: 8, 12, 19a, Frontend.
 - **Pushed: `a4f82862`**, all nine check parts passed (1,032 passed, 1 skipped), scan clean. New: piece 6 (`600a894c`). 176 runs it as `0e8bde7f`, all six checks green, the first real run of `quotes-native.mjs`. Told: 10, 20, 8, 19b, 12, Frontend. I read its change of `souqak.product_files`: only `read` is wider, for a person with `vendor.quote.request` in an open vendor store, and only for published products of open, listed suppliers. Sound; it is still new access, so name it in the release request.
 - Before it `d0ee6f04`, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. All six checks green on 176 as `92499d73`. Told: 6, 10, 20, 8, 19b, Frontend.
@@ -54,7 +54,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Command | What it does |
 |---|---|
 | `SLOT_FIRST=0 sh check.sh <worktree> <log folder>` | All checks of a join in eight parts, side by side through the queue, 2 to 5 minutes. Run it in the background and do not touch the worktree meanwhile |
-| `slot.sh` | The queue: two heavy jobs at once, first come first served since 01:22. `SLOT_FIRST=0` goes first, only for joins. A session stopped during a job leaves its place closed for 8 minutes |
+| `slot.sh` | The queue: two heavy jobs at once, first come first served. `SLOT_FIRST=0` goes first, only for joins. Since 04:30 a running job shows a sign of life in `beats/`, and the place of a killed job opens after a minute (tested in a separate folder; the old file is `slot-before-beats.sh`). Jobs that started with the old file still hold for 8 minutes |
 | `sh state.sh` | Every backend worktree with unsaved and unpushed work, 25 seconds |
 | `sh scan.sh <worktree> <from> <to>` | Looks for secrets in the added lines |
 | `node pin-migrations.mjs` | Rewrites the entries of the pilot list that are not on main. Run it after each join |
@@ -64,17 +64,19 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-Wait for 176 on `07596a30`, then the report to the Head (counts under "Pull requests", V056 done, the new questions for Saad). After it: 12 when it reports.
+1. Full check of the local commit: `SLOT_FIRST=0 sh D:/Souqak-Setup/backend/check.sh C:/Users/saado/.t3/worktrees/Souqak/backend-base D:/Souqak-Setup/backend/logs-join9`, in the background. Then push to `backend/base`, merge the base into `backend-pr174` and push (starts 176), tell Frontend (manufacturing: `handoffs/backend-manufacturing.md`; F001 and F002 read `list_offers`).
+2. Wait for the first reports of 11 and 16 (15 and 17 build on them), 19a and 6. Then the orders for 15, 17 and 18, as files in `orders/`. The free place: 15 as soon as 11 and 16 have their tables.
+3. The report to the Head went out at 04:30 (13 complete, 14 joined, database 13 of 19, eight questions for Saad). After the push of 12: complete 14, joined 15, database 14 of 19.
 
 Left over after the joins, nobody owns it yet:
-- Subjects for messages: `quote` (piece 6 at work), `order`, `manufacturing` (`messaging.<kind>_subject`, contract at the top of the messages migration). One small job after 11 and 12.
+- Subjects for messages: `quote` is with piece 6, `manufacturing` is done, `order` is open: an order has several stores, so its ref must name the store too. Give it to 11 or do it after 11.
 - Quotes with `optionId`: piece 6 is at work on it.
 - A file purpose for pictures of categories and brands (10 with 7). Suppliers cannot create attributes, so they have no options.
 - Profile fields of suppliers and factories in the directory: not built.
 - Checkout does not apply free delivery from an amount, the weight limit or carrier prices, because `delivery_quote` gets no basket: in the order of piece 11.
 - Changes of phone number and payout should use `withPassword` and `souqak.password_confirmed` of piece 20.
 
-New for Saad, not sent yet: may a store see the name of a customer who writes to it (start: no name); when earnings may be withdrawn (start: received plus 7 days); an approval for a new store name or logo (start: no); how long a product is "new" (30 days); at most five links per store; the logo size (screens say 3.1 and 2 MB); the font Cairo is on V045 but not installed; "available in stores" means in stock; the key `SOUQAK_TWO_STEP_KEY` must be made and backed up before two-step sign-in is switched on.
+The questions for Saad went to the Head in the report of 04:30. Not sent, minor: at most five links per store; "available in stores" means in stock; colour, size, print and fabric are optional in a manufacturing request.
 
 ## Pull requests
 
@@ -122,7 +124,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | `d5512cab`, joined after `7ad9c6a2`. Complete | none | Nothing |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `0313ef85`, joined. Complete | none | Nothing. Its thread is at 325k: fresh context if ever needed |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `def249a6`, joined in `7ad9c6a2`. Complete | none | Nothing |
-| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `39f3a173`: 20 of 20, routes and notices done | Merges `7ad9c6a2`, all suites, final report |
+| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | `3f8e5fdc`, joined locally in `82eca2c4`. Complete | none | Nothing. Left out: notice of production progress |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `21434d38`, joined. Complete | none | Kinds that are missing: product approval, disputes, staff, low stock |
 | 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `721b1166`, joined. Complete | none | Dashboard and appearance rows for team members are NOT built, my decision: those old tables hold samples only and have no right names |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
