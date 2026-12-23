@@ -82,7 +82,8 @@
 .total small { display: block; color: #686e7d; font-size: 12px; font-weight: 400; line-height: 18px; }
 .total dd { color: #7444a4; font-size: 20px; font-weight: 600; line-height: 30px; }
 /* The approved empty basket draws the button that cannot be pressed in the lighter purple. */
-.confirm { inline-size: 100%; min-block-size: 48px; margin-block-start: 28px; border: 1px solid transparent; border-radius: 12px; background: #bba4ff; color: #fff; font-weight: 500; line-height: 20px; cursor: not-allowed; }
+.confirm { inline-size: 100%; min-block-size: 48px; margin-block-start: 28px; border: 1px solid transparent; border-radius: 12px; background: #7444a4; color: #fff; font-weight: 500; line-height: 20px; }
+.confirm:disabled { background: #bba4ff; cursor: not-allowed; }
 .note { color: var(--grey); font-size: 12px; line-height: 18px; }
 .summary .note { margin-block-start: 8px; text-align: center; }
 .gift { display: flex; align-items: center; gap: 24px; min-block-size: 128px; margin-block-start: 16px; padding: 23px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; box-shadow: 0 1px 2px #2c363506; }

@@ -24,7 +24,7 @@ test("the stored basket shows its stores, prices, notes about stock and sums", (
   const html = draw("en", stored([item("a", { quantity: 2 }), item("b", { storeAr: "Tea shop", storeEn: "Tea shop", availability: "insufficient" }),
     item("c", { storeAr: "Tea shop", storeEn: "Tea shop", availability: "out-of-stock" }), item("d", gone), item("e", { quantity: null, saved: true })]));
   for (const words of ["Your basket (5 items)", "Cup shop", "Tea shop", "No longer for sale", "There are fewer in stock", "Out of stock now",
-    "Subtotal (2 items)", "250.00 SAR", "-50.00 SAR", "200.00 SAR", "Without shipping", "No saved address yet", "Payment is not available yet"]) assert.ok(html.includes(words), words);
+    "Subtotal (2 items)", "250.00 SAR", "-50.00 SAR", "200.00 SAR", "Without shipping", "No saved address yet"]) assert.ok(html.includes(words), words);
   // Neither of the Tea shop's lines can be ordered, so its three boxes are off. The fourth is the gift.
   assert.equal(html.match(/<input type="checkbox"[^>]*disabled=""/g)?.length, 4);
   assert.equal(html.match(/<input type="checkbox"[^>]*checked=""/g)?.length, 2);
@@ -33,7 +33,7 @@ test("the stored basket shows its stores, prices, notes about stock and sums", (
   assert.equal(html.match(/<button[^>]*aria-label="Increase quantity"[^>]*aria-disabled="true"/g)?.length, 2);
   assert.doesNotMatch(html, /<button[^>]*aria-label="(Decrease quantity|Remove from the basket)"[^>]*disabled/);
   assert.doesNotMatch(html.replaceAll("العربية", ""), /MISSING-|[\u0600-\u06ff]/);
-  assert.match(html, /<button type="button" class="confirm" disabled=""/);
+  assert.match(html, /<button type="button" class="confirm">/, "the payment can go on");
 });
 
 test("Arabic has its own words, and an empty basket leads to the products", () => {
@@ -113,4 +113,9 @@ test("the answers of the server become the right message", async () => {
 test("the word beside a number fits it", () => {
   assert.deepEqual([0, 1, 2, 3, 11, 100].map(n => countItems(n, "ar")), ["0 عنصر", "عنصر واحد", "عنصران", "3 عناصر", "11 عنصرًا", "100 عنصر"]);
   assert.deepEqual([1, 1200].map(n => countItems(n, "en")), ["1 item", "1,200 items"]);
+});
+
+test("the payment is off when nothing can go on, and says why", () => {
+  assert.match(draw("en", stored([item("a", { availability: "out-of-stock" })])), /class="confirm" disabled=""[^>]*aria-describedby="why-next".*Choose at least one product/s);
+  assert.match(draw("en", null, { visitor: "closed" }), /class="confirm" disabled=""[^>]*aria-describedby="why-next".*not available here yet/s);
 });

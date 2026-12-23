@@ -107,16 +107,20 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   async function pay() {
     // A guest's products join the account on this page, after signing in.
     if (visitor === "out") return location.assign("/sign-in?next=%2Fbasket");
+    if (going) return;
     setGoing(true);
     // The last press may still be on its way, and the order counts what the server has.
-    await basket.settled();
-    keepChoice({ lines: picked.map(({ slug, optionId }) => ({ slug, optionId })) });
     // Refused meanwhile: the person reads why first.
-    if (failing.current) return setGoing(false);
+    if (!await basket.settled()) return setGoing(false);
+    keepChoice({ lines: picked.map(({ slug, optionId }) => ({ slug, optionId })) });
     location.assign("/checkout");
   }
-  const failing = useRef(false);
-  useEffect(() => { failing.current = !!basket.refused; });
+  useEffect(() => {
+    // The browser's Back button can show this very page again.
+    const back = () => setGoing(false);
+    addEventListener("pageshow", back);
+    return () => removeEventListener("pageshow", back);
+  }, []);
   const whyWait = visitor === "closed" ? t("الدفع غير متاح هنا بعد.", "Payment is not available here yet.")
     : !basket.loaded ? t("السلة غير معروفة الآن.", "The basket is not known just now.")
     : !picked.length ? t("اختر منتجًا واحدًا على الأقل يمكن طلبه.", "Choose at least one product that can be ordered.")
@@ -238,7 +242,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
                   <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
                   <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")} <small>{t("دون الشحن", "Without shipping")}</small></dt><dd>{sum(total)}</dd></div>
                 </dl>
-                <button type="button" className={css.confirm} disabled={going || visitor === "closed" || !basket.loaded || !picked.length} aria-describedby={whyWait ? "why-next" : undefined} onClick={() => void pay()}>{t("المتابعة إلى الدفع", "Continue to payment")}</button>
+                <button type="button" className={css.confirm} disabled={visitor === "closed" || !basket.loaded || !picked.length} aria-disabled={going || undefined} aria-describedby={whyWait ? "why-next" : undefined} onClick={() => void pay()}>{t("المتابعة إلى الدفع", "Continue to payment")}</button>
                 {whyWait && <p className={css.note} id="why-next">{whyWait}</p>}
               </section>
             </div>

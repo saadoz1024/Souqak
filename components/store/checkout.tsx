@@ -124,7 +124,7 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
             <div>
               {told?.code === "signed_out" && <a className={css.main} href="/sign-in?next=%2Fcheckout">{t("تسجيل الدخول", "Sign in")}</a>}
               {told && !["signed_out", "other_account", "empty", "denied"].includes(told.code) && (
-                <button type="button" className={css.main} disabled={asking} onClick={() => owner === null ? location.reload() : setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>)}
+                <button type="button" className={css.main} aria-disabled={asking || undefined} onClick={() => { if (!asking) owner === null ? location.reload() : setTries(tries + 1); }}>{t("حاول مرة أخرى", "Try again")}</button>)}
               {told?.code === "other_account" && <button type="button" className={css.main} onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>}
               <a className={css.other} href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a>
             </div>

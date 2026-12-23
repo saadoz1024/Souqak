@@ -39,10 +39,13 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   const whose = useRef(owner);
   // What the person has just chosen shows at once. The server's answer replaces it.
   const [wishes, setWishes] = useState<Record<string, Wish>>({});
-  const [refused, setRefused] = useState<Refused | null>(null);
+  const [refused, show] = useState<Refused | null>(null);
+  // The same, for who waits: the page is drawn a moment later.
+  const why = useRef<Refused | null>(null);
+  const setRefused = (now: Refused | null) => { why.current = now; show(now); };
   const jobs = useRef<Job[]>([]);
   const working = useRef(false);
-  const waiting = useRef<(() => void)[]>([]);
+  const waiting = useRef<((fine: boolean) => void)[]>([]);
   const adding = useRef(new Map<string, Promise<boolean>>());
 
   function accept(basket: Basket, of: string | null) {
@@ -84,7 +87,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
       if ("value" in answer) {
         accept(answer.value, owner);
         // The same person is back.
-        setRefused(now => now && none.includes(now) ? null : now);
+        if (why.current && none.includes(why.current)) setRefused(null);
       } else if (none.includes(answer.refused)) leave(answer.refused);
     };
     addEventListener("focus", look);
@@ -151,10 +154,10 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
       done(failure);
     }
     working.current = false;
-    for (const go of waiting.current.splice(0)) go();
+    for (const go of waiting.current.splice(0)) go(why.current === null);
   }
-  /** Once every press has its answer from the server. */
-  const settled = () => new Promise<void>(go => { if (working.current) waiting.current.push(go); else go(); });
+  /** Once every press has its answer from the server: whether nothing was refused. */
+  const settled = () => new Promise<boolean>(go => { if (working.current) waiting.current.push(go); else go(why.current === null); });
   /** Null once it is saved, else the reason. */
   function save(change: Wanted, quiet = false): Promise<Refusal | null> {
     setRefused(null);

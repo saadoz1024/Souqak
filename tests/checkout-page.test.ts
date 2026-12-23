@@ -1,0 +1,65 @@
+// The checkout without a browser: what it keeps, what it sends and its words.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { addAddress, askReview, bookWords, draftOf, editAddress, fieldWords, problemWords, readAddresses, readChoice, shownPhone, whenWords, whyNot, type BookProblem, type Problem } from "../lib/checkout.ts";
+import type { Address } from "../lib/server/addresses.ts";
+import type { Review } from "../lib/server/checkout-submission.ts";
+
+const arabic = /[\u0600-\u06ff]/;
+const address = { id: "a1", revision: "4", country: "SA", firstName: "A", lastName: "B", region: "riyadh", city: "Riyadh", district: "Olaya", building: null,
+  buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Street", isDefault: true } as unknown as Address;
+const choice = { lines: [{ slug: "chair", optionId: null }], delivery: "express" as const, address: "a1" };
+
+test("the review names the account, the ticked lines and the version of the address on the screen", async () => {
+  let asked: [string, RequestInit] | undefined;
+  const answer = await askReview("me", choice, address, async (path, init) => { asked = [path, init!]; return Response.json({ result: { totalMinor: 5 } }); });
+  assert.deepEqual(answer, { review: { totalMinor: 5 } });
+  assert.equal(asked![0], "/api/shopper/checkout");
+  assert.equal(new Headers(asked![1].headers).get("x-souqak-account"), "me");
+  assert.deepEqual(JSON.parse(asked![1].body as string), { lines: choice.lines, delivery: "express", address: { id: "a1", revision: "4" } });
+});
+
+test("only the server's own answer counts", async () => {
+  const review = async (send: () => Promise<Response>) => await askReview("me", choice, null, send) as { problem: Problem };
+  assert.equal((await review(async () => { throw TypeError("offline"); })).problem.code, "unavailable");
+  assert.equal((await review(async () => new Response("<html>"))).problem.code, "unavailable");
+  assert.equal((await review(async () => Response.json({}))).problem.code, "unavailable");
+  assert.equal((await review(async () => Response.json({ error: "other_account" }, { status: 409 }))).problem.code, "other_account");
+  const book = async (send: () => Promise<Response>) => (await addAddress("me", "key", draftOf(), send) as { problem: BookProblem }).problem;
+  assert.equal(await book(async () => { throw TypeError("offline"); }), "unconfirmed");
+  assert.equal(await book(async () => new Response("<html>", { status: 502 })), "unconfirmed");
+  assert.equal(await book(async () => Response.json({ error: "unavailable" }, { status: 503 })), "failed");
+  assert.equal(await book(async () => Response.json({}, { status: 200 })), "failed");
+  assert.equal(((await readAddresses("me", async () => { throw TypeError("offline"); })) as { problem: BookProblem }).problem, "failed", "reading saves nothing");
+});
+
+test("editing keeps what the form does not show", async () => {
+  let body: { address: { district: string; phone: string }; revision: string } | undefined;
+  await editAddress("me", address, draftOf(address), async (_path, init) => { body = JSON.parse(init!.body as string); return Response.json({ result: { addresses: [address] } }); });
+  assert.deepEqual([body!.revision, body!.address.district, body!.address.phone], ["4", "Olaya", "500000000"]);
+});
+
+test("without a kept choice everything in the basket goes on", () => {
+  assert.deepEqual(readChoice(choice.lines), { lines: choice.lines, delivery: "standard", address: null });
+});
+
+test("a price that is missing is never free, and the first reason is said", () => {
+  const review = (more = {}) => ({ shippingMinor: 0, lines: [{ availability: "sufficient" }], ...more }) as Review;
+  assert.match(whyNot(review(), false, "en"), /Add an address/);
+  assert.match(whyNot(review({ lines: [{ availability: "choose" }] }), true, "en"), /cannot be ordered/);
+  assert.match(whyNot(review({ shippingMinor: null }), true, "en"), /another shipping type/);
+  assert.match(whyNot(review(), true, "en"), /not available yet/);
+});
+
+test("every state has its own words in both languages", () => {
+  const codes = ["open", "empty", "stale", "cannot_order", "too_many", "signed_out", "other_account", "denied", "unavailable"] as const;
+  const books = ["invalid", "stale", "missing", "full", "signed_out", "other_account", "denied", "unconfirmed", "failed"] as const;
+  for (const lang of ["ar", "en"] as const) {
+    const all = [...codes.map(code => problemWords({ code }, lang)), ...books.map(code => bookWords(code, lang)), fieldWords("phone", "invalid", lang), fieldWords("region", "required", lang)];
+    assert.equal(new Set(all).size, all.length);
+    for (const words of all) assert.equal(arabic.test(words), lang === "ar", words);
+  }
+  assert.equal(shownPhone("+966501234567"), "+966 50 123 4567");
+  assert.equal(whenWords({ daysMin: 5, daysMax: 7, businessDays: true, orderBefore: null } as never, "en"), "5–7 business days");
+  assert.equal(whenWords({ daysMin: 0, daysMax: 0, businessDays: false, orderBefore: "12:00" } as never, "en"), "Orders before 12:00");
+});
