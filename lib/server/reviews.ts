@@ -1,12 +1,13 @@
 // Product reviews: a shopper who received a product rates it, the store answers once, Souqak's staff can hide
 // one, and everybody reads. Server only. Who may write and how the average is counted live in
 // db/migrations/2026-12-24-15-coupons-reviews.sql. Buyer photos are uploaded through the file routes, with the
-// purpose "review-picture".
+// purpose "review-picture". Reading, writing and voting stay closed until SOUQAK_PUBLIC_STORES is on.
 import { permits, shopperPermits, staffPermits } from "../membership.ts";
 import {
   ask, invalid, isId, no, oneOf, optional, pages, readFields, revision, serve, text, wholeText, whole,
   type Rule,
 } from "./coupons-reviews-http.ts";
+import { closed } from "./access-switches.ts";
 import type { Query } from "./db.ts";
 import type { Member, Person, Staff, Who } from "./request.ts";
 import { refuse, type Result } from "./route.ts";
@@ -58,6 +59,8 @@ const photos: Rule<string[]> = value => Array.isArray(value) && value.length <= 
 
 /** `query` is the signed-in person's, or the guest's. */
 export async function listReviews(query: Query, slug: string, input: unknown): Promise<Result<Reviews>> {
+  const off = closed("stores");
+  if (off) return off;
   const read = readFields(input, {
     stars: optional(wholeText(1, 5)), sort: optional(oneOf("newest", "highest", "lowest", "helpful")), ...pages,
   });
@@ -70,6 +73,8 @@ export async function listReviews(query: Query, slug: string, input: unknown): P
 
 /** One for each person and product, after the product was received. */
 export async function writeReview(person: Person, slug: string, input: unknown): Promise<Result<{ review: OwnReview }>> {
+  const off = closed("stores");
+  if (off) return off;
   const read = readFields(input, { stars, text: words, photos: optional(photos) });
   if (read.fields) return invalid(read.fields);
   if (!shopperPermits(person.accountId, "shopper.review.write")) return no("denied");
@@ -82,6 +87,8 @@ export async function writeReview(person: Person, slug: string, input: unknown):
  * A vote without `helpful` is taken back. */
 export async function changeReview(person: Person, id: unknown, input: unknown):
   Promise<Result<{ review: Review | OwnReview }>> {
+  const off = closed("stores");
+  if (off) return off;
   const action = readFields({ action: (input as { action?: unknown } | null)?.action }, { action: oneOf("edit", "vote") });
   if (action.fields) return invalid(action.fields);
   if (action.values.action === "vote") {

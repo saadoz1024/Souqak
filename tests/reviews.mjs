@@ -7,6 +7,9 @@ import { subjectChecks } from "../lib/server/notifications.ts";
 import * as server from "../lib/server/reviews.ts";
 import { open } from "./fixtures/coupons-reviews.mjs";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const people = {
   owner: { "shop-a": ["vendor.review.answer"] }, reader: { "shop-a": ["vendor.coupon.read"] },
   rival: { "shop-b": ["vendor.review.answer"] }, sara: {}, omar: {}, lina: {}, noor: {}, judge: {},

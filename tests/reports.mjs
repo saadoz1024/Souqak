@@ -10,6 +10,10 @@ import { bestSellers, factoryFigures, productFigures, shopperTotals, storeFigure
 import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_SALES = "1";
+process.env.SOUQAK_CUSTOMER_LISTS = "1";
+
 const vendorRights = ["vendor.catalog.read", "vendor.report.read", "vendor.customer.read",
   "vendor.customer.block", "vendor.customer.export", "vendor.order.export", "vendor.order.read"];
 

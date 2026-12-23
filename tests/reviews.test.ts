@@ -8,6 +8,9 @@ import { GET as storeList } from "../app/api/vendor/reviews/[store]/route.ts";
 import { POST as answer } from "../app/api/vendor/reviews/[store]/[review]/route.ts";
 import { createProductReviews } from "../lib/server/reviews.ts";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const origin = "http://127.0.0.1:3000";
 const request = (method = "GET", body?: unknown) => new Request(origin + "/api/reviews/cup", {
   method, headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" },

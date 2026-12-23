@@ -18,7 +18,8 @@
 // storage takes the content, finish_upload makes the file. Whatever breaks in between, a later
 // cleaning deletes the content.
 import { createHash, randomUUID } from "node:crypto";
-import { permits, shopperPermits, staffActions, staffPermits } from "../membership.ts";
+import { permits, shopperActions, shopperPermits, staffActions, staffPermits } from "../membership.ts";
+import { isOpen } from "./access-switches.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { cleanName, inspect, type Content } from "./file-content.ts";
 import type { FileServices } from "./file-store.ts";
@@ -62,6 +63,14 @@ const isFileId = (value: unknown) => typeof value === "string" && value.startsWi
 const isRevision = (value: unknown) => typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
 const isId = (value: string | null) =>
   value === null || (value.length <= 128 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value));
+
+// Public pictures that belong to store pages and reviews. Pictures of products are not among them.
+const storePictures: ReadonlySet<string> = new Set(["store-picture", "review-picture"]);
+/** What the database found, no longer public while store pages are closed. */
+const withSwitch = (opened: Answer): Answer => opened.public && storePictures.has(opened.file!.purpose) && !isOpen("stores")
+  // What is left is the store's own right. Every account holds the shopper names, so they open nothing here.
+  ? { ...opened, public: false, permissions: (opened.permissions as string[]).filter(name => !shopperActions.has(name)) }
+  : opened;
 
 const invalid = (errors: Record<string, string>) => send({ ok: false, code: "invalid", errors });
 const busy = () => refuse(503, "busy", undefined, { "Retry-After": "10" });
@@ -303,12 +312,12 @@ export function createFiles({ who, guest, origin }: App, services: FileServices 
   async function file(request: Request, id: string): Promise<Response> {
     if (!isFileId(id)) return missing();
     const { method, headers } = request;
-    const open = (query: Query) => ask(query, "SELECT souqak.open_file($1) AS answer", [id]);
+    const open = async (query: Query) => withSwitch(await ask(query, "SELECT souqak.open_file($1) AS answer", [id]));
     if (method === "GET") {
       // A public picture is for everyone, also for next/image, whose own request has no headers at all.
       try {
         const opened = await open(guest);
-        if (opened.outcome === "ok") return await show(request, opened);
+        if (opened.outcome === "ok" && opened.public) return await show(request, opened);
       } catch (error) {
         return failed(error);
       }

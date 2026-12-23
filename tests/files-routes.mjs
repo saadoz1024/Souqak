@@ -15,6 +15,9 @@ import { createFiles } from "../lib/server/files.ts";
 import { createSimulatedFileStore, createSimulatedVirusScanner, simulatedVirus } from "../lib/server/simulated-file-store.ts";
 import { jpeg, pdf, png } from "./file-samples.ts";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const origin = "http://127.0.0.1:3000";
 const catalog = ["vendor.catalog.read", "vendor.catalog.write", "vendor.catalog.publish"];
 // A store and rights there, or nothing for people without a store.

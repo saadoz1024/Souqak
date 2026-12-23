@@ -2,6 +2,7 @@
 // checks every request passes. Server only.
 import type { Text } from "../catalog.ts";
 import { catalogEntries, publicCatalogSql } from "../database-contract.ts";
+import type { Closed } from "./access-switches.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { failed, readJson, refuse as refuseRequest, stop } from "./route.ts";
 
@@ -10,7 +11,7 @@ export type FieldError =
 export type Errors = Record<string, FieldError>;
 /** `unconfirmed`: saved or not, nobody knows. The person looks before trying again. */
 export type Failure =
-  | "denied" | "missing" | "stale" | "published" | "in_use" | "unconfirmed" | "unavailable";
+  | "denied" | "missing" | "stale" | "published" | "in_use" | "unconfirmed" | "unavailable" | Closed;
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Errors }
