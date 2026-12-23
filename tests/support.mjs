@@ -24,15 +24,6 @@ test("support cases and disputes", async t => {
     await db.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, rights]);
   for (const name of ["judge", "second", "both"])
     await db.query("INSERT INTO souqak.staff VALUES ($1,true,$2)", [name, staffRights]);
-  // Stand in for the orders of a later part.
-  await db.exec(`SET ROLE migrator;
-    CREATE TABLE souqak.shopper_orders (id text PRIMARY KEY, account_id text, request_key uuid, request_digest text,
-      basket_revision bigint, status text, held_until timestamptz, delivery text, ship_to jsonb, bill_to jsonb, items_minor bigint,
-      savings_minor bigint, discount_minor bigint, shipping_minor bigint, tax_minor bigint, total_minor bigint, paid_at timestamptz);
-    CREATE TABLE souqak.shopper_order_stores (order_id text, merchant_id text, store_name_ar text, store_name_en text, status text,
-      items_minor bigint, savings_minor bigint, discount_minor bigint, shipping_minor bigint, tax_minor bigint, total_minor bigint,
-      expected_on date, placed_at timestamptz);
-    RESET ROLE`);
   const delivery = "standard";
   for (const [id, part] of [[paid, "new"], [unpaid, "unpaid"]]) {
     const state = part === "unpaid" ? "awaiting_payment" : "paid";

@@ -12,6 +12,9 @@ const steps = ["read", "write", "publish", "archive"];
 const rights = kind => steps.map(step => `${kind}.catalog.${step}`);
 const input = { nameAr: "كوب جملة", nameEn: "Wholesale cup", descriptionAr: "وصف", descriptionEn: "Fictional",
   priceMinor: 1200, currency: "SAR" };
+const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
+  building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
+
 // Each call is a new form, unless a test sends the same key again.
 const create = (who, product, key = randomUUID()) => createProduct(who, product, key);
 
@@ -35,7 +38,7 @@ test("products of a supplier", async t => {
   const good = result => { assert.ok(result.ok, JSON.stringify(result)); return result.value; };
   const setKind = kind => admin("UPDATE souqak.stores SET kind=$1 WHERE id='maker'", [kind]);
 
-  // First "maker" is a vendor, and a shopper puts its cup in the basket.
+  // First "maker" is a vendor, and a shopper puts its cup in the basket and looks at the checkout.
   const made = good(await create(member("maker", "vendor"), input));
   good(await changeProduct(member("maker", "vendor"), made.id, "publish", "1"));
   await admin("INSERT INTO inventory.stock (product_id, merchant_id, on_hand, revision) VALUES ($1,'maker',9,1)", [made.id]);
@@ -47,6 +50,11 @@ test("products of a supplier", async t => {
     return basket.write(shopper.session, revision, { type: "quantity", slug: made.slug, quantity: 2,
       selection: await basket.select(shopper.session, made.slug) });
   }
+  const addressId = randomUUID();
+  await ask("SELECT souqak.add_address($1,$2::jsonb,false,20) AS answer", [addressId, JSON.stringify(home)]);
+  const choice = JSON.stringify({ delivery: "express", method: "card", address: { id: addressId, revision: "1" } });
+  const review = async () => (await ask("SELECT souqak.review_checkout($1::jsonb) AS answer", [choice])).review;
+  const place = seen => ask("SELECT souqak.place_order($1,$2,$3::jsonb) AS answer", [randomUUID(), seen, choice]);
   const revision = async () => (await one("SELECT revision FROM souqak.shopper_baskets WHERE account_id=$1", [shopper.id])).revision;
   const reserve = async key => ask("SELECT souqak.reserve_basket_stock($1,'maker',$2,$3,$4,2,$5) AS answer",
     [shopper.id, made.id, made.slug, await revision(), key]);
@@ -64,6 +72,8 @@ test("products of a supplier", async t => {
   }
 
   await put();
+  const seen = await review();
+  assert.match(seen.review, /^[0-9a-f]{64}$/);
   assert.deepEqual(await shown(), [true, true, 1, 1]);
   const oldHold = randomUUID();
   assert.equal(await reserve(oldHold), "reserved");
@@ -94,6 +104,15 @@ test("products of a supplier", async t => {
     const before = await revision();
     await put().catch(() => {});
     assert.equal(await revision(), before);
+  });
+
+  await t.test("no order comes of it, also with a checkout page from before", async () => {
+    const now = await review();
+    assert.deepEqual([now.review, now.totalMinor, now.lines.map(l => [l.availability, l.unitPriceMinor, l.nameEn])],
+      [null, null, [["unavailable", null, null]]]);
+    const placed = await place(seen.review);
+    assert.equal(placed.outcome, "changed");
+    assert.equal((await one("SELECT count(*)::int AS n FROM souqak.shopper_orders")).n, 0);
   });
 
   await t.test("the older checkout neither holds nor sells it", async () => {
