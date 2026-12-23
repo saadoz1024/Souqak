@@ -51,7 +51,8 @@ Writes need the header `x-souqak-account` as everywhere.
 - **Replaced:** its look parts (theme, heading, sections, products, fonts, menu, header). No page used them. They are refused now, and
   `GET /api/stores/{link}` no longer answers them.
 - **Removed:** the pilot's editor (`merchant-appearance.ts`, two routes, its browser suite). Nothing connected it. Its two database
-  functions are closed, its tables stay.
+  functions are closed, because they write the draft of the store page past its checks. Its tables stay. `tests/old-logins.mjs` names
+  the two as the only rights that older logins lose.
 - **Not touched, for Frontend:** the demo of V045 (`lib/server/appearance.ts`, `/vendor/appearance`, `/store/[store]`). It saves nothing in
   the database. When the builder has its screen, its page `/store/[store]` should go.
 
