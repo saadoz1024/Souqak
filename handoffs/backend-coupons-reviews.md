@@ -2,8 +2,8 @@
 
 **Closed since 23 December 2026:** Reading and writing reviews, votes and buyer photos answer 503 `stores_closed` until the server has `SOUQAK_PUBLIC_STORES=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
 
-- Status: coupon-try limit and own-review rule built and pushed on the branch, NOT joined: the Vice Head joins and pins the pilot list.
-- Branch: `backend/coupons-reviews`, `backend/base` c230ebd3 merged.
+- Status: coupon-try limit and own-review rule built and joined into `backend/base` (9d8c2cfa, pinned in 5430ad5c).
+- Branch: `backend/coupons-reviews`, `backend/base` 5430ad5c merged.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
 - Updated: 23 December 2026
 - Migration: `db/migrations/2026-12-24-15-coupons-reviews.sql`, changed in place. Two more lines each in `2026-12-24-16-orders.sql` (`review_checkout`) and `2026-12-24-18-options-in-orders.sql` (`place_order`), so their pilot-list sums change too.
