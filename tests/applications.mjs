@@ -9,7 +9,7 @@ import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
 } from "../lib/server/staff.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
-import { readPage } from "../lib/server/store-settings.ts";
+import { addSetting, readPage } from "../lib/server/store-settings.ts";
 import { teamEngine } from "../lib/server/team.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -115,7 +115,10 @@ test("store applications and their review", async t => {
       priceMinor: 1200, currency: "SAR",
     }, crypto.randomUUID()));
     assert.equal(good(await changeProduct(owner, product.id, "publish", "1")).status, "published");
-    assert.deepEqual(await app.one("SELECT store_label FROM souqak.public_catalog WHERE slug=$1", [product.slug]),
+    const seen = () => app.one("SELECT store_label FROM souqak.public_catalog WHERE slug=$1", [product.slug]);
+    assert.equal(await seen(), undefined, "nothing before the owner opens the store");
+    await db.exec("UPDATE souqak.stores SET is_open=true WHERE id='test-shop'");
+    assert.deepEqual(await seen(),
       { store_label: answers.store.name }, "shoppers read the store's name, not its id");
 
     // The team record is one the team code accepts, and its owner may invite somebody.
@@ -504,21 +507,21 @@ test("store applications and their review", async t => {
     const owner = await app.member("sara", "test-shop");
     const states = value => Object.fromEntries(value.steps.map(step => [step.name, step.state]));
     let now = good(await readSetup(owner));
-    assert.deepEqual([states(now), now.done], [{ product: "done", details: "done", documents: "done", shipping: "unknown" }, 3]);
-    now = good(await readSetup(owner, async member => member.merchantId === "test-shop"));
+    assert.deepEqual([states(now), now.done], [{ product: "done", details: "done", documents: "done", shipping: "open" }, 3]);
+    good(await addSetting(owner, "zone", randomUUID(), { country: "SA", priceMinor: 1500 }));
+    now = good(await readSetup(owner));
     assert.deepEqual([now.steps.at(-1), now.done], [{ name: "shipping", state: "done" }, 4]);
     await db.query("UPDATE service_private.applications SET steps = steps || $1 WHERE store_id='test-shop'",
       [{ documents: [{ id: "f-1", name: "a.pdf", bytes: 1 }] }]);
-    await db.exec("UPDATE souqak.products SET published=false WHERE merchant_id='test-shop'");
-    assert.deepEqual(states(good(await readSetup(owner, async () => false))),
+    await db.exec("UPDATE souqak.products SET published=false WHERE merchant_id='test-shop'; UPDATE souqak.store_zones SET active=false WHERE merchant_id='test-shop'");
+    assert.deepEqual(states(good(await readSetup(owner))),
       { product: "open", details: "done", documents: "done", shipping: "open" });
 
     // A store from before the applications: nobody can say, so nothing counts as done.
     await db.exec("INSERT INTO souqak.stores VALUES ('old-shop',true); INSERT INTO souqak.memberships VALUES ('omar','old-shop',true,'{vendor.setup.read}'),('sara','old-shop',true,'{vendor.catalog.read}')");
     now = good(await readSetup(await app.member("omar", "old-shop")));
     assert.equal(now.openedAt, null, "nobody knows when it opened");
-    assert.ok(Date.parse(good(await readSetup(owner)).openedAt) > 0);
-    assert.deepEqual([states(now), now.done], [{ product: "open", details: "unknown", documents: "unknown", shipping: "unknown" }, 0]);
+    assert.deepEqual([states(now), now.done], [{ product: "open", details: "unknown", documents: "unknown", shipping: "open" }, 0]);
     assert.equal(why(await readSetup(await app.member("sara", "old-shop"))), "denied");
     assert.equal(why(await readSetup(await app.member("sara", "old-shop", ["vendor.setup.read"]))), "denied");
     assert.equal(why(await readSetup(await app.member("omar", "test-shop", ["vendor.setup.read"]))), "denied");
@@ -821,7 +824,7 @@ test("store applications and their review", async t => {
     const open = Object.fromEntries(rows.filter(row => row.roles).map(row => [row.name, row.roles.join(" ")]));
     assert.deepEqual(open, Object.fromEntries(["own_application", "start_application", "save_application",
       "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff",
-      "setup_progress", "list_cases", "open_assigned_case", "answer_case", "change_case",
+      "setup_progress", "read_opening", "open_store", "list_cases", "open_assigned_case", "answer_case", "change_case",
       "open_case", "own_cases", "read_case", "write_case"].map(name => [name, "app_login"])));
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])

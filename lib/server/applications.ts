@@ -32,6 +32,9 @@ export type Application = {
   steps: Record<string, unknown>;
   /** What Souqak asks for. No list is decided yet: `types` is empty until then. */
   documentsAsked: { atLeast: number; types: { code: string; nameAr: string; nameEn: string; required: boolean }[] };
+  /** The plans of this kind of business. The step "plan" names one; it is optional and nothing is charged. */
+  plansOffered: { id: string; nameAr: string; nameEn: string; featuresAr: string[]; featuresEn: string[];
+    monthlyMinor: number; yearlyMinor: number; recommended: boolean }[];
   /** False: nobody can upload a document at the moment, so an application that needs one cannot be sent. */
   uploadsOpen: boolean;
   sentAt: string | null;
@@ -39,9 +42,6 @@ export type Application = {
   /** Why staff asked for more or refused. */
   reason: string | null;
 };
-
-/** Piece 11 or 19 provides this one: true, false, or null when unknown. */
-export type ShippingCheck = (member: Member) => Promise<boolean | null>;
 
 const file: Check = value => isId(value) ? { value } : { error: "invalid" };
 
@@ -85,6 +85,10 @@ const forms: Record<string, (entered: unknown) => ReturnType<typeof fields>> = {
       ? optional(digits(/^\d{5}$/)) : digits(/^\d{5}$/),
     city: words(100), buildingType: oneOf(["house", "flat", "office"]),
     buildingNumber: optional(words(20)), fullAddress: words(500, true),
+  }),
+  plan: entered => fields(entered, {
+    planId: value => value === undefined ? { error: "required" } : file(value),
+    period: oneOf(["month", "year"]),
   }),
 };
 const single: Record<string, Check> = {
@@ -139,7 +143,7 @@ export async function saveApplication(person: Person, id: unknown, revision: unk
     [id, revision, step, JSON.stringify(checked.value)], picked);
 }
 
-/** Sends it to Souqak's staff. Afterwards the person can change it only when staff ask for more. While uploads
+/** Sends it to Souqak's staff. Afterwards the person can change it only when staff ask for more, except the plan. While uploads
  * are closed nobody can add a document, so a missing one answers `uploads_closed` and not "fill this in". */
 export async function sendApplication(person: Person, id: unknown, revision: unknown, open = uploadsOpen()):
   Promise<Result<Application>> {
@@ -175,23 +179,22 @@ export function applications(app: App | null, request: Request, id?: string) {
 export type SetupStep = { name: "product" | "details" | "documents" | "shipping"; state: "done" | "open" | "unknown" };
 
 /** What is left to do before a new store can sell. A step nobody can answer for is "unknown", never done. */
-export async function readSetup(member: Member, shipping?: ShippingCheck):
+export async function readSetup(member: Member):
   Promise<Result<{ openedAt: string | null; steps: SetupStep[]; done: number }>> {
   if (!permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
     "vendor.setup.read", member.merchantId)) return refuse("denied");
   const found = await ask(member.query, "service_private.setup_progress($1)", [member.merchantId],
     answer => answer as unknown as { openedAt: string | null; steps: Record<string, boolean | null> });
   if (!found.ok) return found;
-  const known: Record<string, boolean | null> = { ...found.value.steps, shipping: await shipping?.(member) ?? null };
   const steps = (["product", "details", "documents", "shipping"] as const).map((name): SetupStep => {
-    const state = known[name] ?? null;
+    const state = found.value.steps[name] ?? null;
     return { name, state: state === null ? "unknown" : state ? "done" : "open" };
   });
   const done = steps.filter(step => step.state === "done").length;
   return { ok: true, value: { openedAt: found.value.openedAt, steps, done } };
 }
 
-export function setup(app: App | null, request: Request, store: string, shipping?: ShippingCheck) {
+export function setup(app: App | null, request: Request, store: string) {
   return serve(app, request, found => found.who.member(request.headers, store),
-    { GET: { run: member => readSetup(member, shipping) } });
+    { GET: { run: readSetup } });
 }

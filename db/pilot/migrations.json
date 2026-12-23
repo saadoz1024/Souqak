@@ -215,5 +215,13 @@
   [
     "2026-12-31-required-documents.sql",
     "51f8c60d4b39a975a1514f1ceac8f16187e96ea4755652e6127ab3ed281423a7"
+  ],
+  [
+    "2026-12-31-store-opening.sql",
+    "1571142eba9d54352e0dfe8b16c706d806c9846e2472f219b7d19fae2325430a"
+  ],
+  [
+    "2026-12-31-store-plan.sql",
+    "2c8399629c0174b74b797b3c1dd222761b0c100bd5f9b1b33f74bdc94676cded"
   ]
 ]
