@@ -40,10 +40,30 @@ test("public search", async t => {
       if (found.badPrice) for (const name of ["min", "max"]) usable.delete(name);
       // Nobody entered a stock number here, so everything is sold out.
       const expected = filterProducts(products, usable)
-        .map(p => ({ ...p, storeAr: "shop", storeEn: "shop", soldOut: true }));
+        .map(p => ({ ...p, storeId: "shop-a", storeAr: "shop", storeEn: "shop", soldOut: true }));
       assert.deepEqual(found.items, expected.slice(0, 18), query);
       assert.equal(found.total, expected.length, query);
     }
+  });
+
+  await t.test("a store is chosen by its id, and by the old word until no page sends it", async () => {
+    const shopA = { id: "shop-a", ar: "shop", en: "shop" };
+    for (const query of ["store=shop-a", "store=shop"]) {
+      const found = await search(query);
+      assert.deepEqual([found.total, found.store], [40, shopA], query);
+    }
+    assert.deepEqual((await search("store=shop-a&q=nothing-has-this")).store, shopA, "the filter keeps its name");
+    for (const query of ["", "store=nobody"]) assert.equal((await search(query)).store, null, query);
+    // Another store writes the first one's id and its word on a product.
+    await db.query(`INSERT INTO souqak.products (id, merchant_id, slug, published, name_ar, name_en, description_ar,
+      description_en, category, brand, price_halalas, original_halalas, rating, store_label, cost_halalas)
+      SELECT slug, 'shop-b', slug, true, 'كوب', 'Cup', 'x', 'x', 'home', 'Dell', 100, 100, 5, word, 0
+      FROM (VALUES ('b-id', 'shop-a'), ('b-word', 'shop')) w(slug, word)`);
+    assert.equal((await search("store=shop-a")).total, 40, "an id is never read as a word");
+    const both = await search("store=shop");
+    assert.deepEqual([both.total, both.store], [41, null], "a word that fits two stores names neither");
+    assert.deepEqual((await search("store=shop-b")).items.map(p => p.slug), ["b-id", "b-word"]);
+    await db.query("DELETE FROM souqak.products WHERE merchant_id = 'shop-b' AND id IN ('b-id', 'b-word')");
   });
 
   await t.test("pages hold 18, and a page that does not exist leads to a real one", async () => {
@@ -123,7 +143,8 @@ test("public search", async t => {
   await t.test("the basket's products: those for sale, never an empty list on failure", async () => {
     const asked = ["p-01", "draft", "p-00", "gone"];
     assert.deepEqual((await publicProducts(guest, asked)).map(p => p.slug), ["p-00", "p-01"]);
-    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], { ...products[0], storeAr: "shop", storeEn: "shop", soldOut: true });
+    assert.deepEqual((await publicProducts(guest, ["p-00"]))[0], { ...products[0], storeId: "shop-a", storeAr: "shop", storeEn: "shop",
+      soldOut: true });
     const origin = "http://127.0.0.1:3000";
     const ask = (query, run = guest) => createPublicProducts(run, origin)(new Request(origin + "/api/catalog/products" + query,
       { headers: { host: "127.0.0.1:3000" } }));
@@ -174,6 +195,7 @@ test("public search", async t => {
     assert.deepEqual([one.store, one.storeAr, one.storeEn], ["Shop", "أرز", "Cedar"]);
     const listed = (await search("store=Shop")).items.find(item => item.slug === plain);
     assert.deepEqual([listed.store, listed.storeAr, listed.storeEn], ["Shop", "أرز", "Cedar"]);
+    assert.deepEqual((await search("store=shop-a")).store, { id: "shop-a", ar: "أرز", en: "Cedar" });
     assert.ok(!JSON.stringify(one).match(/onHand|on_hand|held/));
     const labels = async slugs => (await guest("SELECT * FROM souqak.public_labels($1::text[])", [slugs])).rows;
     assert.deepEqual(await labels(["draft", "p-trade", "gone"]), [], "nothing about a product that is not for sale");
