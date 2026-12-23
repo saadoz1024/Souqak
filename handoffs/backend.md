@@ -67,15 +67,20 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 **Newest, 23 December, seventh session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
-**The website pages are finished on our side.** `backend/site-pages` 55490431, the same commit on GitHub as `save/site-pages`. No pull request, not in `backend/base`, nothing released or connected.
-- Full check on 55490431, all nine parts: 1404 passed, 0 failed, 1 skipped (an old local case that needs a web server).
-- PostgreSQL 17.12, the 18 suites that can run on Windows: 93 passed, 0 failed, 0 skipped. Fifteen of them ran on a1b5e870; only one test file and a handoff changed after it.
-- Not tested: 11 native suites that cannot run on Windows, the 2 suites that need the built app, a browser, the editor, a running Next server.
-- Gitleaks on both commits: no leaks. The diff was read once more by the fresh session: nothing to change in the code.
-- Found by the full check: `old-logins.mjs` expects that older logins lose nothing. The new migration closes the two functions of the old editor on purpose. The test names exactly these two now.
-- For the native suites that need `psql`, use the `pgsql/bin` folder under `Souqak-WEB050-teardown-tools` in the local application data. The packages of `ft-pr180` have no `psql`. `SOUQAK_CHECKOUT_PG_DEPS` and `SOUQAK_AFTERCARE_PG_DEPS` must be the real `backend-base` folder when `node_modules` is a junction.
+**The website pages wait for Code Review.** `backend/site-pages` 77507fec, the same commit on GitHub as `save/site-pages`. No pull request, not in `backend/base`, nothing released or connected.
+- The Head agreed to the shape, to the two closed functions of the old editor, and to leaving out typed opinions and the form. Frontend has not been asked yet and does not hold this up.
+- Added on the Head's order: Readex Pro for English, and the link target `contact` (phone or e-mail, read from the live store page). No WhatsApp: the store page has no field for it. Tell the Head in the report.
+- Full check on 77507fec: 1405 passed, 0 failed, 1 skipped (an old local case that needs a web server). PostgreSQL 17.12, 18 suites: 93 passed, 0 failed. Gitleaks: no leaks.
+- Not tested: 11 native suites that cannot run on Windows, 2 suites that need the built app, a browser, the editor, a running Next server.
+- Tools: `check.sh` for the full check, `native.sh <worktree> <new log folder>` for the native suites (it uses a PostgreSQL folder that has `psql`).
 
-**Waiting for:** Frontend's answer about the shape, in `handoffs/backend-site-pages.md`; the Head's word for `backend/base`; Saad's own yes for parts 2 to 23.
+**Left, in order**
+1. Code Review was asked to read b7548419..77507fec. Wait for its answer, no polling.
+2. ISSUES: repair, checks again, and Code Review reads only the difference.
+3. PASS: normal merge into `backend/base`, full check there (`SLOT_FIRST=0`), push `backend/base`.
+4. One report to the Head when it is in `backend/base`.
+
+**Closed:** no pull request, no release, no database, uploads and public pages off. The exact copies of parts 2 to 23 stay untouched: Saad has not answered. No own pages, collections or domains: they are planned with Saad first.
 
 **Before this session, sixth session, older:**
 
