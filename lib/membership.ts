@@ -62,6 +62,8 @@ export const privateActions: ReadonlySet<string> = new Set([
   "business.support.write",
   "business.dispute.read",
   "business.dispute.write",
+  "business.message.read",
+  "business.message.send",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
@@ -85,6 +87,8 @@ export const shopperActions: ReadonlySet<string> = new Set([
   "shopper.search.own",
   "shopper.support.own",
   "shopper.dispute.own",
+  "shopper.message.read",
+  "shopper.message.send",
   "shopper.coupon.use",
   "shopper.review.write",
   "shopper.review.vote",
