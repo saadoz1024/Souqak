@@ -67,7 +67,7 @@
   font-weight: 500;
   line-height: 24px;
 }
-.button:disabled { background: #bba4ff; cursor: not-allowed; }
+.button:disabled, .button[aria-disabled] { background: #bba4ff; cursor: not-allowed; }
 .reason { color: var(--grey); font-size: 12px; line-height: 18px; text-align: center; }
 .under { position: relative; }
 .under > .reason { position: absolute; inset: 100% 0 auto; padding-top: 3px; }
@@ -86,7 +86,7 @@
   .under > .reason { position: static; padding-top: 6px; }
 }
 @media (forced-colors: active) {
-  .button:disabled { color: GrayText; border-color: GrayText; }
+  .button:disabled, .button[aria-disabled] { color: GrayText; border-color: GrayText; }
   .wrong { outline-width: 2px; }
   .control:focus-within { outline: 3px dashed CanvasText; }
 }

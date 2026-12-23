@@ -41,6 +41,12 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dialog = useRef<HTMLDialogElement>(null);
   const top = useRef<HTMLHeadingElement>(null);
+  // Saves that are still on their way: their results are shown together.
+  const running = useRef(0);
+  // After a save the product may leave the list, and the keyboard's place with it.
+  const returning = useRef(false);
+  // The list may be old, because an answer was lost. `ended` means that the session is over.
+  const [old, setOld] = useState<"unconfirmed" | "ended" | null>(null);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const { items, counts, total, page, size } = list;
   const seesStock = counts.outOfStock !== null;
@@ -59,10 +65,30 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
+    setOld(null);
+    if (!returning.current) return;
+    returning.current = false;
+    if (!document.activeElement || document.activeElement === document.body) top.current?.focus({ preventScroll: true });
   }, [list]);
+  useEffect(() => {
+    if (old !== "unconfirmed") return;
+    addEventListener("online", readAgain);
+    return () => removeEventListener("online", readAgain);
+  }, [old]);
+
+  const offline = () => {
+    if (navigator.onLine) return false;
+    setMessage([t("لا يوجد اتصال بالإنترنت. حاول مرة أخرى عند عودته.", "There is no internet connection. Try again when it is back.")]);
+    return true;
+  };
+  /** Next opens the browser's own error page when a list cannot be fetched, so the way there is tried first. */
+  async function readAgain() {
+    if (await fetch("/design/logo.svg", { method: "HEAD", cache: "no-store" }).then(({ ok }) => ok, () => false)) start(() => router.refresh());
+  }
 
   function go(change: Partial<ListAddress>, replace = false) {
     clearTimeout(timer.current);
+    if (offline()) return;
     const next = { ...chosen, search: words.trim(), page: "1", ...change };
     sent.current = next.search;
     start(() => {
@@ -89,38 +115,51 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
     const list = products.filter(({ id }) => !(id in saving) && !moving.current.has(id));
     if (!list.length) return;
     for (const { id } of list) moving.current.add(id);
-    setMessage([]);
+    if (!running.current++) setMessage([]);
     setSaving(now => ({ ...now, ...Object.fromEntries(list.map(({ id }) => [id, change === "publish"])) }));
     const refused: string[] = [], kept = new Set<string>();
-    let saved = 0;
+    let saved = 0, lost: typeof old = null;
     for (const product of list) {
-      const refusal = await changeOne(store, product, change);
+      // Once the session is over every other request would be refused too.
+      const refusal = lost === "ended" ? "signed_out" : await changeOne(store, product, change);
       moving.current.delete(product.id);
       if (!refusal) { saved++; continue; }
       kept.add(product.id);
-      refused.push(`${name(product)}: ${refusalWords(refusal, lang)}`);
+      if (refusal === "signed_out") lost = "ended";
+      else refused.push(`${name(product)}: ${refusalWords(refusal, lang)}`);
+      if (refusal === "unconfirmed") lost ??= "unconfirmed";
     }
+    const unsaved = list.length - saved - refused.length;
+    if (unsaved) refused.push(t(`لم يتغير: ${countProducts(unsaved, lang)}. `, `Not changed: ${countProducts(unsaved, lang)}. `) + refusalWords("signed_out", lang));
+    running.current--;
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => !kept.has(id))));
     tick(list.filter(({ id }) => !kept.has(id)).map(({ id }) => id), false);
     const done = countProducts(saved, lang);
-    setMessage([
+    setMessage(earlier => [...earlier,
       ...(saved ? [change === "publish" ? t(`نُشر: ${done}`, `Published: ${done}`)
         : change === "unpublish" ? t(`أُخفي عن المتجر: ${done}`, `Hidden from the store: ${done}`) : t(`حُذف: ${done}`, `Deleted: ${done}`)] : []),
       ...refused, ...before,
     ]);
-    start(() => router.refresh());
+    // Reading the list now would lose this message, or the whole page.
+    if (lost) return setOld(now => now === "ended" ? now : lost);
+    returning.current = true;
+    // Nothing is left of the last page. The server would send us to the one before, but without the message.
+    const emptied = page > 1 && saved === items.length && (change === "delete" || !!address.status);
+    start(() => emptied ? router.replace(listAddress(store, address, { page: String(page - 1) }), { scroll: false }) : router.refresh());
   }
 
   function bulk(change: Change) {
     if (!picked.length) return setMessage([t("اختر منتجًا واحدًا على الأقل أولًا.", "Select at least one product first.")]);
-    const fit = picked.filter(product => can(change, product));
-    const rest = picked.length - fit.length;
-    const why = !rest ? [] : [change === "delete"
-      ? t(`${countProducts(rest, lang)} في المتجر أو في الأرشيف. أخفِ المنتج أولًا ثم احذفه.`, `${countProducts(rest, lang)} in the store or archived. Hide a product first, then delete it.`)
+    const busy = picked.filter(({ id }) => id in saving || moving.current.has(id));
+    const free = picked.filter(product => !busy.includes(product));
+    const fit = free.filter(product => can(change, product));
+    const rest = free.length - fit.length;
+    const late = busy.length ? [t(`ما زال يُحفظ، فلم يشمله هذا التغيير: ${countProducts(busy.length, lang)}`, `Still being saved, so not part of this change: ${countProducts(busy.length, lang)}`)] : [];
+    const why = !rest ? late : [...late, change === "delete" ? t(`${countProducts(rest, lang)} في المتجر أو في الأرشيف. أخفِ المنتج أولًا ثم احذفه.`, `${countProducts(rest, lang)} in the store or archived. Hide a product first, then delete it.`)
       : change === "publish" ? t(`لا يحتاج إلى نشر: ${countProducts(rest, lang)}`, `Nothing to publish: ${countProducts(rest, lang)}`)
         : t(`مخفي من قبل: ${countProducts(rest, lang)}`, `Already hidden: ${countProducts(rest, lang)}`)];
     // Already as asked: without its tick the next button cannot catch it by surprise.
-    if (change !== "delete") tick(picked.filter(product => !fit.includes(product)).map(({ id }) => id), false);
+    if (change !== "delete") tick(free.filter(product => !fit.includes(product)).map(({ id }) => id), false);
     if (!fit.length) return setMessage(why);
     if (change !== "delete") return void save(change, fit, why);
     setMessage(why);
@@ -139,6 +178,8 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
     ...(counts.archived || chosen.status === "archived" ? ["archived" as const] : [])];
   const allTicked = items.length > 0 && picked.length === items.length;
   const soon = t("غير متاح بعد", "Not available yet");
+  // The server refuses every change in a closed store. Hiding follows as soon as it allows that.
+  const closed = open ? undefined : "closed-note";
 
   return (
     <div className={css.page}>
@@ -154,7 +195,7 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
         </div>
       </div>
 
-      {!open && <p className={css.closed}>{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء ولا يمكن النشر.", "Your store is closed, so shoppers see no products and nothing can be published.")}</p>}
+      {!open && <p className={css.closed} id="closed-note">{t("متجرك مغلق الآن، فلا يظهر أي منتج للعملاء، ولا يمكن نشر المنتجات أو إخفاؤها أو حذفها. لإعادة فتحه تواصل مع فريق سوقك.", "Your store is closed, so shoppers see no products, and products cannot be published, hidden or deleted. To open it again, ask the Souqak team.")}</p>}
 
       <ul className={css.figures} data-n={figures.length}>
         {figures.map(({ key, name, tone, label, value }) => (
@@ -208,13 +249,13 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
               </label>
               <p className={css.picked}>{t(`${picked.length} محدد`, `${picked.length} selected`)}</p>
               <div className={css.bulks}>
-                {rights.delete && <button type="button" onClick={() => bulk("delete")}><Trash size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("حذف", "Delete")}</span></button>}
-                {rights.publish && <button type="button" disabled={!open} onClick={() => bulk("publish")}><CirclePower size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("نشر", "Publish")}</span></button>}
-                {rights.publish && <button type="button" onClick={() => bulk("unpublish")}><EyeOff size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("إخفاء", "Hide")}</span></button>}
+                {rights.delete && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("delete")}><Trash size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("حذف", "Delete")}</span></button>}
+                {rights.publish && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("publish")}><CirclePower size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("نشر", "Publish")}</span></button>}
+                {rights.publish && <button type="button" disabled={!open} aria-describedby={closed} onClick={() => bulk("unpublish")}><EyeOff size={16} strokeWidth={1.4} aria-hidden="true" /><span>{t("إخفاء", "Hide")}</span></button>}
               </div>
             </>
           )}
-          <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>
+          {items.length > 0 && <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>}
         </div>
 
         {items.length > 0 ? (
@@ -252,14 +293,14 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
                     <td role="cell" className={css.cCategory} data-l={t("الفئة", "Category")}><span className={css.cutText} title={categoryName(category, lang)}>{categoryName(category, lang)}</span></td>
                     {seesStock && (
                       <td role="cell" className={css.cStock} data-l={t("المخزون", "Stock")}>
-                        {stock === null ? <span><span aria-hidden="true">-</span><span className="spoken">{t("لم يُدخل بعد", "Not entered yet")}</span></span> : <bdi>{stock.toLocaleString("en-US")}</bdi>}
+                        {stock === null ? <span className={css.unknown}>{t("لم يُدخل بعد", "Not entered yet")}</span> : <bdi>{stock.toLocaleString("en-US")}</bdi>}
                       </td>
                     )}
                     <td role="cell" className={css.cStatus} data-l={t("الحالة", "Status")}><span className={css.pill + " " + tones[state]}>{word(statusWords[state])}</span></td>
                     <td role="cell" className={css.end}>
                       <span className={css.acts}>
                         <label className={css.hit}><input type="checkbox" role="switch" checked={shown} aria-label={t("إظهار في المتجر: ", "Show in the store: ") + name(product)}
-                          disabled={!rights.publish || status === "archived" || (!open && !shown)}
+                          disabled={!rights.publish || status === "archived" || !open} aria-describedby={closed}
                           onChange={event => void save(event.target.checked ? "publish" : "unpublish", [product])} /></label>
                         <span className={css.gap} />
                         {([[SquarePen, t("تعديل: ", "Edit: ")], [Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
@@ -278,6 +319,17 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
         )}
       </section>
 
+      <div className={css.messageBox} role="status">
+        {message.length > 0 && (
+          <div className={css.message}>
+            <ul>{message.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            {old === "unconfirmed" && <button type="button" className={css.again} onClick={() => void readAgain()}>{t("حدّث القائمة", "Load the list again")}</button>}
+            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page }))}>{t("تسجيل الدخول", "Sign in")}</a>}
+            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
+          </div>
+        )}
+      </div>
+
       <div className={css.pager}>
         <p role="status">{total ? t(`عرض ${(page - 1) * size + 1} إلى ${(page - 1) * size + items.length} من ${total} نتيجة`,
           `Showing ${(page - 1) * size + 1} to ${(page - 1) * size + items.length} of ${total} results`) : t("0 نتيجة", "0 results")}</p>
@@ -295,15 +347,6 @@ export function Products({ lang, store, open, address, list, pictures, rights }:
         <div className={css.size}><span id="size-label">{t("عرض", "Show")}</span>
           <span className={css.pick}><select aria-labelledby="size-label" value={chosen.size} onChange={event => go({ size: event.target.value })}>
             {pageSizes.map(n => <option key={n}>{n}</option>)}</select><ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" /></span></div>
-      </div>
-
-      <div className={css.messageBox} role="status">
-        {message.length > 0 && (
-          <div className={css.message}>
-            <ul>{message.map((line, i) => <li key={i}>{line}</li>)}</ul>
-            <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>
-          </div>
-        )}
       </div>
 
       {/* V055. The server cannot bring a deleted product back, so the page asks first. */}

@@ -16,8 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SignInPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const next = nextPage((await searchParams).next);
+  const { next: asked, ended } = await searchParams;
+  const next = nextPage(asked);
   const who = await visitor(await headers());
   if (who === "in") redirect(next);
-  return <SignIn lang={await locale()} next={next} open={who === "out"} />;
+  return <SignIn lang={await locale()} next={next} open={who === "out"} ended={ended === "1"} />;
 }

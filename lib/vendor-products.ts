@@ -12,7 +12,7 @@ export function readAddress(params: URLSearchParams): ListAddress {
   const [search, category, status, stock, page, size] = names.map(name => params.get(name)?.trim() ?? "");
   const known = (value: string, pattern: RegExp) => pattern.test(value) ? value : "";
   return {
-    search: search!.replace(/[\p{Cc}\p{Cs}\uFFFD]/gu, "").slice(0, 200),
+    search: search!.replace(/[\p{Cc}\p{Cs}\uFFFD]/gu, "").slice(0, 200).replace(/\p{Cs}$/u, ""), // half an emoji at the end
     category: category!.length <= 80 ? known(category!, /^[a-z0-9]+(?:-[a-z0-9]+)*$/) : "",
     status: known(status!, /^(published|waiting|draft|archived)$/),
     stock: known(stock!, /^(in|out)$/),
@@ -86,7 +86,9 @@ export async function changeOne(store: string, { id, revision }: Pick<ListedProd
   const { error } = await response.json().catch(() => ({ error: "" })) as { error?: unknown };
   if (typeof error === "string" && refusals.has(error)) return error as Refusal;
   // Somebody else was faster: it is already published, hidden or archived.
-  return response.status === 409 ? "stale" : "failed";
+  if (response.status === 409) return "stale";
+  // Without an answer of ours, as from a proxy (502, 504), nobody knows whether it was saved.
+  return response.status >= 500 && !error ? "unconfirmed" : "failed";
 }
 
 export function refusalWords(refusal: Refusal, lang: Locale): string {

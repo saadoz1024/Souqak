@@ -47,7 +47,10 @@ export default async function ProductsPage({ searchParams }: {
     return frame("out", <Notice lang={lang} kind="failed" />);
   }
   if (!running) return frame("closed", <Notice lang={lang} kind="closed" />);
-  if (!businesses) redirect("/sign-in?next=" + encodeURIComponent(here));
+  if (!businesses) {
+    const ended = (await cookies()).getAll().some(({ name }) => name.includes("souqak-session"));
+    redirect("/sign-in?next=" + encodeURIComponent(here) + (ended ? "&ended=1" : ""));
+  }
 
   const mine = businesses.filter(({ permissions }) => permissions.includes("vendor.catalog.read"));
   if (!asked && mine.length === 1) redirect(listAddress(mine[0]!.id, address, { page: address.page }));
