@@ -8,6 +8,10 @@
 --       vals => jsonb_build_object('number', order_number));
 --   PERFORM souqak.notify('vendor.order.new', order_id, business => store_id,
 --       permission => 'vendor.order.read', vals => jsonb_build_object('number', order_number));
+-- Low stock, for the piece that owns the limit of a product (step: what makes this crossing new):
+--   PERFORM souqak.notify('vendor.stock.low', product_id, business => store_id,
+--       permission => 'vendor.catalog.read', vals => jsonb_build_object('count', left), step => revision);
+--   A supplier: 'supplier.stock.low' with 'supplier.catalog.read'.
 -- A later migration adds a kind with one more line in souqak.notification_kinds.
 BEGIN;
 
@@ -525,5 +529,273 @@ $$;
 -- No grant on these. With one on notify, any route could tell any person anything from the list.
 REVOKE ALL ON FUNCTION souqak.notification_choices_of(text), souqak.after_quiet_hours(timestamptz, time, time),
     souqak.notice_text(text, jsonb, boolean), souqak.notify(text, text, text, text, text, jsonb, text) FROM PUBLIC;
+
+-- Reading and settings.
+--
+-- There is one bell without a business (the shop) and one for each business. A business bell shows
+-- the notices whose permission the person still holds there, and the notices of their own account.
+
+CREATE TABLE souqak.notification_history (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    person_id text NOT NULL REFERENCES souqak.identities,
+    at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    -- What the person asked to change.
+    changes jsonb NOT NULL
+);
+ALTER TABLE souqak.notification_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.notification_history FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- The names the person holds in this business now. Null: a business where they hold none, so the
+-- bell is refused. souqak.allowed() is true only for the business the request acts for.
+CREATE FUNCTION souqak.bell_rights(business text) RETURNS text[]
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    held text[];
+BEGIN
+    IF business IS NULL THEN
+        RETURN '{}';
+    END IF;
+    SELECT array_agg(n.name) INTO held
+    FROM souqak.memberships m CROSS JOIN LATERAL unnest(m.permissions) AS n(name)
+    WHERE m.user_id = souqak.request_user() AND m.merchant_id = business
+        AND souqak.allowed(business, n.name);
+    RETURN held;
+END
+$$;
+
+-- The notices of one bell. Without a SET clause, so that the planner can use the indexes.
+CREATE FUNCTION souqak.bell(business text, rights text[]) RETURNS SETOF souqak.notifications
+LANGUAGE sql STABLE AS $$
+    SELECT n.* FROM souqak.notifications n
+    WHERE n.person_id = souqak.request_user() AND CASE
+        WHEN business IS NULL THEN n.merchant_id IS NULL
+        ELSE n.merchant_id = business AND n.permission = ANY(rights)
+            OR n.merchant_id IS NULL AND n.kind LIKE 'account.%' END
+$$;
+
+CREATE FUNCTION souqak.unread_count(business text, rights text[]) RETURNS bigint
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT count(*) FROM souqak.bell(business, rights) b WHERE b.read_at IS NULL
+$$;
+
+CREATE FUNCTION souqak.list_notifications(
+    business text, wanted_topic text, wanted_state text, since timestamptz, before_id uuid, most integer
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    rights text[];
+    edge bigint;
+    size integer := least(greatest(coalesce(most, 20), 1), 50);
+    answer jsonb;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.read') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    rights := souqak.bell_rights(business);
+    IF rights IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    IF before_id IS NOT NULL THEN
+        SELECT b.seq INTO edge FROM souqak.bell(business, rights) b WHERE b.id = before_id;
+        IF NOT FOUND THEN
+            RETURN '{"outcome":"missing"}';
+        END IF;
+    END IF;
+    WITH page AS (
+        SELECT row_number() OVER (ORDER BY b.seq DESC) AS place, b.id, b.kind, k.topic, k.important,
+            jsonb_build_object('id', b.id, 'kind', b.kind, 'topic', k.topic, 'important', k.important,
+                'titleAr', k.title_ar, 'titleEn', k.title_en,
+                'textAr', souqak.notice_text(k.text_ar, b.vals, true),
+                'textEn', souqak.notice_text(k.text_en, b.vals, false),
+                'at', to_char(b.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+                'read', b.read_at IS NOT NULL) AS item
+        FROM souqak.bell(business, rights) b JOIN souqak.notification_kinds k ON k.kind = b.kind
+        WHERE (edge IS NULL OR b.seq < edge)
+            AND (wanted_topic IS NULL OR k.topic = wanted_topic)
+            AND (wanted_state IS NULL OR (b.read_at IS NULL) = (wanted_state = 'unread'))
+            AND (since IS NULL OR b.at >= since)
+        ORDER BY b.seq DESC LIMIT size + 1
+    )
+    SELECT jsonb_build_object('outcome', 'ok',
+        'items', coalesce(jsonb_agg(p.item ORDER BY p.place) FILTER (WHERE p.place <= size), '[]'),
+        -- Given back as "before" for the next page. Null on the last one.
+        'next', CASE WHEN count(*) > size THEN (array_agg(p.id ORDER BY p.place))[size] END,
+        'unread', souqak.unread_count(business, rights))
+    INTO answer FROM page p;
+    RETURN answer;
+END
+$$;
+
+CREATE FUNCTION souqak.count_notifications(business text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    rights text[];
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.read') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    rights := souqak.bell_rights(business);
+    IF rights IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'unread', souqak.unread_count(business, rights));
+END
+$$;
+
+-- Either the notices named, or everything up to the newest one on the screen, so that one that
+-- arrived since stays unread. Marking again changes nothing.
+CREATE FUNCTION souqak.mark_notifications(business text, ids uuid[], through uuid, wanted_topic text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    rights text[];
+    edge bigint;
+    chosen uuid[];
+    marked integer;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.write') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    rights := souqak.bell_rights(business);
+    IF rights IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    IF through IS NULL THEN
+        IF coalesce(cardinality(ids), 0) NOT BETWEEN 1 AND 100 THEN
+            RETURN '{"outcome":"missing"}';
+        END IF;
+        SELECT array_agg(b.id) INTO chosen FROM souqak.bell(business, rights) b WHERE b.id = ANY(ids);
+    ELSE
+        SELECT b.seq INTO edge FROM souqak.bell(business, rights) b WHERE b.id = through;
+        IF FOUND THEN
+            SELECT array_agg(b.id) INTO chosen
+            FROM souqak.bell(business, rights) b JOIN souqak.notification_kinds k ON k.kind = b.kind
+            WHERE b.seq <= edge AND (wanted_topic IS NULL OR k.topic = wanted_topic);
+            chosen := coalesce(chosen, '{}');
+        END IF;
+    END IF;
+    IF chosen IS NULL THEN
+        RETURN '{"outcome":"missing"}';
+    END IF;
+    UPDATE souqak.notifications n SET read_at = clock_timestamp()
+    WHERE n.id = ANY(chosen) AND n.read_at IS NULL;
+    GET DIAGNOSTICS marked = ROW_COUNT;
+    RETURN jsonb_build_object('outcome', 'ok', 'marked', marked,
+        'unread', souqak.unread_count(business, rights));
+END
+$$;
+
+-- What the notice leads to. The server then asks the piece that owns the subject whether this
+-- person may still see it. Opening does not mark it as read.
+CREATE FUNCTION souqak.open_notification(target uuid, business text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    rights text[];
+    answer jsonb;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.read') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    rights := souqak.bell_rights(business);
+    IF rights IS NULL THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    SELECT jsonb_build_object('outcome', 'ok', 'subject', jsonb_build_object('type', k.subject, 'id', b.subject_id))
+    INTO answer
+    FROM souqak.bell(business, rights) b JOIN souqak.notification_kinds k ON k.kind = b.kind
+    WHERE b.id = target;
+    RETURN coalesce(answer, '{"outcome":"missing"}');
+END
+$$;
+
+CREATE FUNCTION souqak.notification_settings_view(person text) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('revision', coalesce(s.revision, 0)::text, 'quiet', coalesce(s.quiet, false),
+        'quietFrom', to_char(coalesce(s.quiet_from, '22:00'), 'HH24:MI'),
+        'quietTo', to_char(coalesce(s.quiet_to, '07:00'), 'HH24:MI'),
+        'kinds', (SELECT jsonb_agg(jsonb_build_object('kind', k.kind, 'area', k.area, 'topic', k.topic,
+                'titleAr', k.title_ar, 'titleEn', k.title_en, 'important', k.important, 'fixed', k.fixed,
+                'on', c.enabled, 'email', c.email, 'sms', c.sms, 'push', c.push) ORDER BY k.kind)
+            FROM souqak.notification_choices_of(person) c JOIN souqak.notification_kinds k ON k.kind = c.kind))
+    FROM (VALUES (1)) AS one(x) LEFT JOIN souqak.notification_settings s ON s.person_id = person
+$$;
+
+CREATE FUNCTION souqak.read_notification_settings() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.read') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok',
+        'settings', souqak.notification_settings_view(souqak.request_user()));
+END
+$$;
+
+-- `entered` has any of quiet, quietFrom, quietTo and choices: {"<kind>": {"on", "email", "sms", "push"}}.
+-- `expected` is the revision the person was looking at.
+CREATE FUNCTION souqak.change_notification_settings(expected bigint, entered jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    saved souqak.notification_settings%ROWTYPE;
+    choices jsonb := coalesce(entered->'choices', '{}');
+    errors jsonb;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.notification.write') THEN
+        RETURN '{"outcome":"denied"}';
+    END IF;
+    SELECT jsonb_object_agg(w.field, w.error) INTO errors FROM (
+        SELECT 'choices.' || c.key AS field, 'unknown' AS error
+        FROM jsonb_each(choices) c
+        WHERE NOT EXISTS (SELECT FROM souqak.notification_kinds k WHERE k.kind = c.key)
+        UNION ALL
+        SELECT 'choices.' || c.key || '.' || v.key,
+            CASE WHEN v.key NOT IN ('on', 'email', 'sms', 'push') OR jsonb_typeof(v.value) <> 'boolean'
+                THEN 'invalid' ELSE 'locked' END
+        FROM jsonb_each(choices) c JOIN souqak.notification_kinds k ON k.kind = c.key
+        CROSS JOIN LATERAL jsonb_each(c.value) v
+        WHERE v.key NOT IN ('on', 'email', 'sms', 'push') OR jsonb_typeof(v.value) <> 'boolean'
+            OR v.key = ANY(k.fixed) AND v.value = 'false'
+    ) w;
+    IF errors IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'errors', errors);
+    END IF;
+
+    -- A first change makes the row. The lock then lets two changes of one person pass in turn.
+    INSERT INTO souqak.notification_settings (person_id) VALUES (person) ON CONFLICT DO NOTHING;
+    SELECT * INTO saved FROM souqak.notification_settings s WHERE s.person_id = person FOR UPDATE;
+    IF saved.revision <> expected THEN
+        RETURN jsonb_build_object('outcome', 'stale', 'revision', saved.revision::text);
+    END IF;
+    saved.quiet := coalesce((entered->>'quiet')::boolean, saved.quiet);
+    saved.quiet_from := coalesce((entered->>'quietFrom')::time, saved.quiet_from);
+    saved.quiet_to := coalesce((entered->>'quietTo')::time, saved.quiet_to);
+    IF saved.quiet_from = saved.quiet_to THEN
+        RETURN '{"outcome":"invalid","errors":{"quietTo":"invalid"}}';
+    END IF;
+    UPDATE souqak.notification_settings s SET revision = saved.revision + 1, quiet = saved.quiet,
+        quiet_from = saved.quiet_from, quiet_to = saved.quiet_to
+    WHERE s.person_id = person;
+    INSERT INTO souqak.notification_choices AS o (person_id, kind, enabled, email, sms, push)
+    SELECT person, c.key, (c.value->>'on')::boolean, (c.value->>'email')::boolean,
+        (c.value->>'sms')::boolean, (c.value->>'push')::boolean
+    FROM jsonb_each(choices) c
+    ON CONFLICT (person_id, kind) DO UPDATE SET enabled = coalesce(excluded.enabled, o.enabled),
+        email = coalesce(excluded.email, o.email), sms = coalesce(excluded.sms, o.sms),
+        push = coalesce(excluded.push, o.push);
+    INSERT INTO souqak.notification_history (person_id, changes) VALUES (person, entered);
+    RETURN jsonb_build_object('outcome', 'ok', 'settings', souqak.notification_settings_view(person));
+END
+$$;
+
+REVOKE ALL ON FUNCTION souqak.bell_rights(text), souqak.bell(text, text[]), souqak.unread_count(text, text[]),
+    souqak.notification_settings_view(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION souqak.list_notifications(text, text, text, timestamptz, uuid, integer),
+    souqak.count_notifications(text), souqak.mark_notifications(text, uuid[], uuid, text),
+    souqak.open_notification(uuid, text), souqak.read_notification_settings(),
+    souqak.change_notification_settings(bigint, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION souqak.list_notifications(text, text, text, timestamptz, uuid, integer),
+    souqak.count_notifications(text), souqak.mark_notifications(text, uuid[], uuid, text),
+    souqak.open_notification(uuid, text), souqak.read_notification_settings(),
+    souqak.change_notification_settings(bigint, jsonb) TO sq_shopper;
 
 COMMIT;
