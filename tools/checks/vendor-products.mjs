@@ -186,7 +186,7 @@ export default async function check({ origin, people, as }) {
     await shot(page, `V056-offline-${lang}-${width}`);
     await button("حدّث القائمة", "Load the list again").click();
     await main.locator("select").first().selectOption({ index: 1 });
-    await message.getByText(ar ? /لا يوجد اتصال/ : /There is no internet connection/).waitFor();
+    await message.getByText(ar ? /تعذّر الوصول إلى سوقك/ : /Souqak cannot be reached/).waitFor();
     await search.fill("zzz");
     await page.waitForTimeout(600);
     assert.equal(page.url(), before);
@@ -299,6 +299,7 @@ export default async function check({ origin, people, as }) {
     await page.getByText("Hidden from the store: 1 product").waitFor();
     await page.getByText(/^Not changed: \d+ products\. Your session has ended/).waitFor();
     assert.equal(sent, 2, "nothing is sent after that");
+    await shot(page, "V056-ended-en-1440");
     await page.unroute("**/api/vendor/products/**");
     await context.clearCookies({ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name });
     await page.getByRole("link", { name: "Sign in", exact: true }).last().click();
@@ -306,6 +307,93 @@ export default async function check({ origin, people, as }) {
     await context.addCookies([{ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name, value: "0".repeat(64), url: origin }]);
     await page.goto(origin + list);
     await page.getByText("Your session has ended. Sign in again to go on.").waitFor();
+    await context.close();
+  });
+  await step("the server cannot be reached, while the browser says it is online", async () => {
+    // Enough products for two pages, all in the store.
+    for (let n = 0; n < 12; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج شبكة','Net ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`net-${n}`]);
+    const { context, page } = await open("vendor", "en", 1440, list);
+    const main = page.locator("main"), message = main.locator('div[role="status"]'), rows = main.locator("tbody tr"), before = page.url();
+    const button = name => main.getByRole("button", { name, exact: true });
+    const gone = route => route.abort("connectionrefused");
+    const cannot = message.getByText(/Souqak cannot be reached/);
+    const still = async () => {
+      await cannot.waitFor();
+      await page.waitForTimeout(500);
+      assert.equal(page.url(), before);
+      assert.equal(await rows.count(), 10, "the list stays");
+      assert.equal(await page.evaluate(() => navigator.onLine), true);
+      await button("Close message").click();
+    };
+    const names = await main.locator("tbody bdi").allInnerTexts();
+    await page.route("**/*", gone);
+    await main.locator("select").first().selectOption({ index: 1 });
+    await still();
+    assert.equal(await main.locator("select").first().inputValue(), "", "the filter goes back");
+    await main.getByRole("searchbox").fill("zzz");
+    await still();
+    await main.getByRole("searchbox").fill("");
+    await still();
+    await main.getByRole("link", { name: "Page 2", exact: true }).click();
+    await still();
+    await main.getByRole("link", { name: "Next", exact: true }).click();
+    await still();
+    await page.unroute("**/*", gone);
+
+    // The connection drops after a change was saved.
+    let answered = false;
+    const after = async route => {
+      if (answered) return route.abort("connectionrefused");
+      if (!route.request().url().includes("/api/vendor/products/")) return route.continue();
+      const response = await route.fetch();
+      answered = true;
+      await route.fulfill({ response });
+    };
+    await page.route("**/*", after);
+    const toggle = rows.nth(0).getByRole("switch");
+    const on = await toggle.isChecked();
+    await toggle.click();
+    await message.getByText(on ? "Hidden from the store: 1 product" : "Published: 1 product").waitFor();
+    await cannot.waitFor();
+    await button("Close message").click();
+    await message.getByText("This list may be old.").waitFor();
+    await button("Load the list again").click();
+    await cannot.waitFor();
+    assert.equal(page.url(), before);
+    await page.unroute("**/*", after);
+    await button("Load the list again").click();
+    await until(() => button("Load the list again").count(), 0);
+    await until(() => rows.nth(0).getByRole("switch").isEnabled(), true);
+    assert.equal(await rows.nth(0).getByRole("switch").isChecked(), !on, "the saved change shows");
+    await until(() => page.evaluate(() => document.activeElement !== document.body), true);
+
+    // Two saves at once: one answer is lost and everything after the other one too.
+    let sent = 0, down = false;
+    const half = async route => {
+      if (!route.request().url().includes("/api/vendor/products/")) return down ? route.abort("connectionrefused") : route.continue();
+      if (sent++ === 0) { await new Promise(done => setTimeout(done, 300)); return route.abort("connectionrefused"); }
+      const response = await route.fetch();
+      await new Promise(done => setTimeout(done, 600));
+      down = true;
+      await route.fulfill({ response });
+    };
+    await page.route("**/*", half);
+    await rows.nth(1).getByRole("switch").click();
+    await rows.nth(2).getByRole("switch").click();
+    await message.getByText(/The connection broke/).waitFor();
+    await cannot.waitFor();
+    assert.equal(page.url(), before);
+    assert.equal(await rows.count(), 10);
+    await page.unroute("**/*", half);
+    await button("Load the list again").click();
+    await until(() => main.locator('[aria-busy="true"]').count(), 0);
+    assert.deepEqual(await main.locator("tbody bdi").allInnerTexts(), names);
+
+    // The page links still work, and leave the filter as it is.
+    await page.goto(origin + list + "&status=published&page=1", { waitUntil: "networkidle" });
+    await main.getByRole("link", { name: "Page 2", exact: true }).click();
+    await page.waitForURL(/page=2/);
+    await as(null, "DELETE FROM souqak.products WHERE id LIKE 'net-%'").catch(() => as(null, "UPDATE souqak.products SET published = false WHERE id LIKE 'net-%'"));
     await context.close();
   });
   await step("a closed store can hide, and nothing else", async () => {

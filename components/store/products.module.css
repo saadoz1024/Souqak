@@ -108,7 +108,7 @@
 .page input[role="switch"]:checked::after { left: auto; right: 1px; box-shadow: none; }
 .page input[role="switch"]:disabled { opacity: .5; cursor: default; }
 tr[aria-busy="true"] .acts { opacity: .6; }
-.empty { padding: 32px 16px; border-radius: 0 0 16px 16px; color: var(--grey); background: #fff; text-align: center; }
+.empty { padding: 32px 16px; border-radius: 16px; color: var(--grey); background: #fff; text-align: center; }
 
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-start: 28px; color: var(--grey); }
 .pager nav { display: flex; align-items: center; gap: 4px; }
