@@ -308,6 +308,20 @@ export default async function check({ origin, people, as }) {
     await page.getByText("Your session has ended. Sign in again to go on.").waitFor();
     await context.close();
   });
+  await step("a closed store can hide, and nothing else", async () => {
+    await as(null, `INSERT INTO souqak.products VALUES ('closed-1','test-closed','closed-1',true,'منتج مغلق','Closed product','وصف','Text','home','brand',1000,1000,4,'Closed shop',1)`);
+    const { context, page, errors } = await open("closedStore", "en", 1440, "/vendor/products");
+    const button = name => page.locator("main").getByRole("button", { name, exact: true });
+    await page.locator("h1 + p").getByText("Closed shop").waitFor();
+    assert.deepEqual([await button("Delete").isDisabled(), await button("Publish").isDisabled(), await button("Hide").isDisabled()], [true, true, false]);
+    await shot(page, "V056-closed-one-en-1440");
+    await page.getByRole("switch").click();
+    await page.getByText("Hidden from the store: 1 product").waitFor();
+    await until(() => page.getByRole("switch").isDisabled(), true);
+    assert.equal(await page.getByRole("switch").isChecked(), false);
+    await healthy(page, errors, 1440);
+    await context.close();
+  });
   await step("log out ends the session", async () => {
     const { context, page } = await open("closedStore", "en", 1440, "/vendor/products");
     await page.getByRole("button", { name: "Log out" }).click();
