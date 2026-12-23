@@ -1,6 +1,6 @@
 # Backend piece 11: accept, decline, ship and track an order
 
-- Status: complete on its branch, 23 December 2026. Waits to be joined.
+- Status: built and reported to nobody yet. One step left after the merge of backend/base 4f53a10d, see "Next step".
 - Branch: `backend/fulfilment`, with `backend/base` 88da0d74 merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.
 
@@ -72,6 +72,21 @@ Not run: the other database suites, the migrations and runner parts (they need t
 ## Not built
 Averages of shipping cost and delivery time (V037, shared with piece 17): the data is in the parts and `souqak.parcels`.
 Contact with a driver (W046, W048). A tracking link by email (V043).
+
+## Next step
+1. `tests/fulfilment.mjs` FAILS in the wholesale test: the option part copies a quote by hand and breaks `one_draft`.
+   Replace that part (from "A size or colour that the accepted quote holds") by the real flow: quotes now take
+   `lines[].optionId` and accepting holds the stock (see `tests/quotes.mjs`, search `optionId`). Product `sheet` needs a
+   combination as in the test (plus `product_options`, `combination_values`).
+2. Run `fulfilment`, `quotes`, `orders`, `product-options-orders`, `notices`, `permissions`, `reports`, coupons and
+   reviews suites, then typecheck (through slot.sh). `checkout_quote` of base 4f53a10d was not compared again: check that no
+   migration of base replaces it, `checkout_deliveries` or `delivery_quote` (grep said none so far).
+3. Reports (piece 17) adds `souqak.wholesale_sales` over quotes and orders: check whether it should read the states here
+   (`2026-12-25-reports.sql` sorts after this migration).
+4. Push, update "Checked", then report to the Backend Vice Head (thread
+   `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`), under 200 words: commit; what works;
+   tests with counts; not tested; risks; joins; settings for Saad. Say that the supplier's order IS in this piece's list
+   (they asked). This is both the first and the last report.
 
 ## Approvals given
 None.

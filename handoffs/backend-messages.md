@@ -17,7 +17,7 @@
 `db/migrations/2026-12-24-messages.sql` (schema `messaging`), `lib/server/messages.ts`, `app/api/messages/route.ts`, `app/api/messages/[conversation]/route.ts`, `tests/messages.mjs`, `tests/messages.test.ts`, `tests/messages-native.mjs` (GitHub), four names in `lib/membership.ts`: `business.message.read`, `business.message.send`, `shopper.message.read`, `shopper.message.send`.
 
 ## Addresses
-Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. Closed (404) until `app()` in `lib/server/request.ts` answers.
+Add `?business=<store id>` when a member acts for a business. Without it a person acts for themselves. 404 without a database. **With one, every method of both routes answers 503 `messages_closed` unless the server has `SOUQAK_MESSAGES=1`** (`messagesOpen`), before anybody is identified. Not the same as 409 `closed`, one conversation in which nobody can write.
 
 | Address | Does |
 |---|---|

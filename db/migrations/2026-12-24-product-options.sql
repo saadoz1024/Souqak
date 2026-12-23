@@ -2105,6 +2105,11 @@ BEGIN
                 'review', quote || jsonb_build_object('deliveries', souqak.checkout_deliveries(quote, choice)));
             RAISE EXCEPTION 'Not what the person saw' USING ERRCODE = 'SQ001';
         END IF;
+        IF EXISTS (SELECT FROM jsonb_array_elements(quote->'stores') s
+                   WHERE NOT souqak.may_order_from(person, s->>'merchantId')) THEN
+            answer := jsonb_build_object('outcome', 'cannot_order');
+            RAISE EXCEPTION 'A store does not take orders from this person' USING ERRCODE = 'SQ001';
+        END IF;
 
         INSERT INTO souqak.shopper_orders (id, account_id, request_key, request_digest, basket_revision,
             held_until, delivery, address_id, ship_to, bill_to, coupon_code, items_minor, savings_minor,

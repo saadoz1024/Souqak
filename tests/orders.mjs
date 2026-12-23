@@ -197,6 +197,17 @@ test("orders", async t => {
     await admin("UPDATE souqak.products SET price_halalas=101 WHERE id='shop-b-cup'");
   });
 
+  await t.test("a store that does not take this person's orders stops the order and leaves nothing behind", async () => {
+    const { review: { review: seen } } = await review(a);
+    const before = [await stock(), await counts()];
+    const { was } = await one("SELECT pg_get_functiondef('souqak.may_order_from(text,text)'::regprocedure) AS was");
+    await admin(`CREATE OR REPLACE FUNCTION souqak.may_order_from(account text, store text) RETURNS boolean
+      LANGUAGE sql STABLE AS $$ SELECT NOT (account = '${a.id}' AND store = 'shop-b') $$`);
+    assert.deepEqual(await place(a, randomUUID(), seen), { outcome: "cannot_order" });
+    assert.deepEqual([await stock(), await counts()], before);
+    await admin(was);
+  });
+
   await t.test("only the ticked lines are bought", async () => {
     const only = { ...choice, lines: [{ slug: "shop-b-cup", optionId: null }] };
     const { id, stores } = await order(a, only);
