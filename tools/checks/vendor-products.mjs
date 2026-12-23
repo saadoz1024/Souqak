@@ -800,6 +800,26 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual([published, await dialog.count()], [false, 0], "[published by the second press, questions open]");
     await context.close();
   });
+  // The page hangs while the question closes, so the second press is handed over after the pause has run out.
+  for (const how of ["mouse", "touch"]) await step(`gap hang ${how}: a press handed over late does not reach what lies below`, async () => {
+    const id = "gap-hang-" + how, touch = how === "touch", { context, page, dialog, ask, no } = await ready(id, touch ? 390 : 1440);
+    await ask.click();
+    await no.click({ trial: true });
+    const [x, y] = await middleOf(no), cdp = await context.newCDPSession(page), sent = [];
+    await page.addStyleTag({ content: `main input[role="switch"] { position: fixed !important; z-index: 9; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
+    await page.evaluate(() => document.querySelector("dialog[open]").addEventListener("close", () => setTimeout(() => { const until = performance.now() + 1500; while (performance.now() < until); }, 30)));
+    await page.waitForTimeout(900);
+    for (const n of [1, 2]) {
+      if (touch) sent.push(cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }), cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }));
+      else sent.push(...["mousePressed", "mouseReleased"].map(type => cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: n })));
+      await new Promise(done => setTimeout(done, 200));
+    }
+    await Promise.all(sent);
+    await page.waitForTimeout(1200);
+    const [{ published }] = await as(null, "SELECT published FROM souqak.products WHERE id = $1", [id]);
+    assert.deepEqual([published, await dialog.count()], [false, 0], "[published by the second press, questions open]");
+    await context.close();
+  });
   await step("gap again: four quick presses do not outlast the pause", async () => {
     const { context, page, dialog, ask, yes } = await ready("gap-again");
     await ask.click();
