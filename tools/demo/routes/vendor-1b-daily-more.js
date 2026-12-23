@@ -150,7 +150,7 @@
 
   act("V001", "button.button.soft.small", (element) => sheet(demo().label(element), (body) => {
     line(body, "عرض تجريبي: لا يُربط أي حساب ولا تُرسل بيانات.", "Demo: no account is connected and nothing is sent.");
-    button(t("متابعة بمستخدم تجريبي", "Continue as a sample user"), body, () => shut(() => { keep("signedIn", true); demo().go("V017"); }), true);
+    button(t("متابعة بمستخدم تجريبي", "Continue as a sample user"), body, () => shut(() => demo().go(SouqakEntry.land("merchant"))), true);
   }));
   act("V002", "button.help-button", () => sheet(t("المساعدة عبر واتساب", "Help on WhatsApp"), (body) =>
     line(body, "عرض تجريبي: لا تُفتح محادثة ولا يُرسل أي شيء.", "Demo: no chat is opened and nothing is sent.")));

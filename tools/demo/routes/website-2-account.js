@@ -195,12 +195,18 @@
   /* Sign-in with a provider: said plainly, and no real provider page is imitated. */
   const provider = (button) => {
     const name = button.textContent.trim();
-    const box = panel(button, t("دخول تجريبي", "Sample sign-in"));
-    box.text(t(`"${name}" خطوة تجريبية: لا يُستخدم أي حساب حقيقي ولا يُرسل أي شيء.`, `"${name}" is a sample step: no real account is used and nothing is sent.`));
-    box.button(t("تابع كمتسوق تجريبي", "Continue as a sample shopper"), () => {
-      demo.save({ signedIn: true });
-      box.close(() => demo.go("W001"));
-    }, true);
+    const words = t(`"${name}" خطوة تجريبية: لا يُستخدم أي حساب حقيقي ولا يُرسل أي شيء.`, `"${name}" is a sample step: no real account is used and nothing is sent.`);
+    if (demo.frame !== "W016") return whoIsIt(button, words);
+    const box = panel(button, t("حساب جديد", "New account"));
+    box.text(words);
+    box.button(t("متابعة", "Continue"), () => box.close(() => demo.go("V002")), true);
+  };
+  /* The real site knows whose account it is. The demo asks, unless the account was made in this tab. */
+  const whoIsIt = (button, words) => {
+    const box = panel(button, t("أي حساب تفتح؟", "Which account do you open?"));
+    if (words) box.text(words);
+    box.text(t("في الموقع الحقيقي يحدد حسابك الصفحة التي تفتح. اختر هنا:", "On the real site your account decides which page opens. Choose here:"));
+    for (const [kind, name] of Object.entries(SouqakEntry.NAMES)) box.button(t(...name), () => box.close(() => demo.go(SouqakEntry.land(kind))), kind === "customer");
   };
 
   /* ---------- W011-W021 ---------- */
@@ -211,33 +217,35 @@
       say($("#submit"), t("كلمة المرور غير صحيحة. حاول مرة أخرى.", "Wrong password. Try again."), true);
       return false;
     }
-    demo.save({ signedIn: true });
-    return true;
+    const kind = SouqakEntry.known($("#email").value);
+    if (kind) demo.go(SouqakEntry.land(kind));
+    else whoIsIt($("#submit"));
+    return false;
   };
   const need = (ids) => (button) => filled(button, ids);
   const account = ["name", "phone", "country", "year", "month", "day", "password"];
   const place = ["postcode", "city", "address"];
   const auth = [
-    { from: "W011", on: "#submit", run: signIn, to: () => ($("#password").value === "wrong" ? "W012" : "W001"), setup: [fill({ email: "shopper@example.com", password: "sample-only" })] },
+    { from: "W011", on: "#submit", run: signIn, to: () => ($("#password").value === "wrong" ? "W012" : undefined), see: "dialog.demo-panel[open]", setup: [fill({ email: "shopper@example.com", password: "sample-only" })] },
     { from: "W011", on: "#submit", to: "W012", native: true, setup: [fill({ email: "shopper@example.com", password: "wrong" })] },
-    { from: "W012", on: "#submit", run: signIn, to: "W001" },
+    { from: "W012", on: "#submit", run: signIn, see: "dialog.demo-panel[open]" },
     { from: ["W011", "W012"], on: 'a[href*="frame=w013"]', to: "W013", native: true },
     { from: ["W011", "W012"], on: 'a[href*="frame=w016"]', to: "W016", native: true },
     { from: "W013", on: "a[href*='frame=w011']", to: "W011", native: true },
     { from: "W013", on: "form button.primary", to: "W014", native: true, setup: [() => $$(".code input").forEach((digit, i) => (digit.value = digit.value || String(i)))] },
     { from: "W014", on: "form button.primary", to: "W015", native: true, setup: [fill({ password: "Sample-word1", again: "Sample-word1" })] },
     { from: "W015", on: "a[href*='frame=w011']", to: "W011", native: true },
-    { from: "W016", on: "form button.primary", run: need(["email"]), to: "W017", setup: [fill({ email: "shopper@example.com" })] },
+    { from: "W016", on: "form button.primary", run: (button) => { if (!filled(button, ["email"])) return false; SouqakEntry.joining($("#email").value); }, to: "V002", setup: [fill({ email: "shopper@example.com" })] },
     { from: "W016", on: "a[href*='frame=w011']", to: "W011", native: true },
-    /* The two business account types start the business sign-up; the shopper continues here. */
-    { from: "W017", on: "a.button", text: [/seller/i, /كبائع/], to: "V001" },
-    { from: "W017", on: "a.button", text: [/investor/i, /كمستثمر/], to: "I001" },
+    /* W017 is the older list of three kinds; V002 stands in its place. From the list of screens it still leads on. */
+    { from: "W017", on: "a.button", text: [/seller/i, /كبائع/], to: "V003" },
+    { from: "W017", on: "a.button", text: [/investor/i, /كمستثمر/], run: () => { SouqakEntry.join("investor"); }, to: "I001" },
     { from: "W017", on: "a.button", text: [/shopper/i, /كعميل/], to: "W018", native: true },
     { from: "W018", on: "form button.primary", run: need(account), to: "W019", setup: [fill({ name: "Sample Shopper", phone: "000", country: "sa", year: "2000", month: "01", day: "01", password: "sample-only" })] },
     { from: "W019", on: "form button.primary", run: need(place), to: "W020", setup: [fill({ postcode: "00000", city: "1", address: "Sample street" })] },
     { from: "W020", on: "form button.primary", to: "W021", native: true },
     { from: "W020", on: "a[href*='frame=w021']", to: "W021", native: true },
-    { from: "W021", on: ".finish button", run: () => demo.save({ signedIn: true }), to: "W001" },
+    { from: "W021", on: ".finish button", run: () => { SouqakEntry.join("customer"); }, to: "W001" },
     opens(["W011", "W012", "W016"], ".social button", provider),
   ];
 
@@ -1092,7 +1100,7 @@
     { from: headed, on: ".store-header .search-field", to: () => (demo.read().searched ? "W007" : "W005") },
     { from: headed, on: '.store-header [data-label="cart"]', to: cartFrame },
     { from: headed, on: ".store-header #bell-button", to: "W009" },
-    { from: headed, on: ".store-header #profile-button", to: () => (demo.read().signedIn === false ? "W011" : "W002") },
+    { from: headed, on: ".store-header #profile-button", to: "W002" },
   );
 
   /* ---------- Profile, W045 ---------- */
@@ -1638,7 +1646,6 @@
 
   const enter = {
     W013: () => { $(".code").dir = "ltr"; },
-    W015: () => demo.save({ signedIn: true }),
     W036: basketPage,
     W037: () => {
       const gift = $(".gift input");

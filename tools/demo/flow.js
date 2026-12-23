@@ -48,7 +48,7 @@
       if (mine.length === 1) best.frame = mine[0];
     }
     if (query.has("lang")) best.lang = query.get("lang") === "en" ? "en" : "ar";
-    if (!best.frame && location.pathname.endsWith("/en.html")) best.lang = "en";
+    if (!best.frame && location.pathname.endsWith("-en.html")) best.lang = "en";
     return best;
   };
   const landed = here();
@@ -225,7 +225,7 @@
   };
 
   /* Demo guide: where to start, and every screen for those who look for one. */
-  const starts = [["W001", "المتسوق", "Shopper"], ["V001", "بائع جديد", "New vendor"], ["V010", "البائع", "Vendor"], ["S001", "المورد", "Supplier"], ["F001", "المصنع", "Factory"], ["I001", "المستثمر", "Investor"]];
+  const starts = [["W001", "المتسوق", "Shopper"], ["V002", "حساب جديد", "New account"], ["V010", "البائع", "Vendor"], ["S001", "المورد", "Supplier"], ["F001", "المصنع", "Factory"], ["I001", "المستثمر", "Investor"]];
   const guide = () => {
     const host = document.createElement("div");
     host.id = "souqak-demo-guide";
@@ -271,11 +271,12 @@
         }
       };
       list(starts.map(([frame, ar, en]) => [frame, t(ar, en)]), dialog);
+      line("a", t("اختر من أين تبدأ", "Choose where to start"), dialog).href = `/demo-app/start-${lang}.html`;
       const all = line("details", "", dialog);
       line("summary", t("كل الشاشات", "All screens"), all);
       for (const [first, ar, en] of starts) {
-        /* The screens of a new vendor stand with the vendor's. */
-        if (first === "V001") continue;
+        /* The steps of a new account stand with their own area. */
+        if (first === "V002") continue;
         line("h2", t(ar, en), all);
         list(Object.entries(frames).filter(([, item]) => item.area === frames[first].area)
           .sort(([a], [b]) => a.localeCompare(b)).map(([frame, item]) => [frame, t(item.titleAr, item.title)]), all);

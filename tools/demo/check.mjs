@@ -37,7 +37,7 @@ async function open(frame, lang, { width = 390, height = width < 700 ? 700 : 900
   }
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${origin}/demo-app/en.html`);
+  await page.goto(`${origin}/demo-app/start-en.html`);
   await ready(page);
   await page.goto(origin + (await page.evaluate(([f, l]) => window.SouqakDemo.address(f, l), [frame, lang])));
   await ready(page);
@@ -340,7 +340,7 @@ checks["Start again clears the demo's data and leaves the real app's alone"] = a
   const { page, context } = await open("W001", "en");
   await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); window.SouqakDemo.save({ basket: 1 }); });
   await page.locator("#souqak-demo-guide > button").click();
-  await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
+  await Promise.all([page.waitForURL("**/demo-app/w001/index.html?lang=en&demo=W001"), page.getByRole("button", { name: "Start again" }).click()]);
   const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), sessionStorage.getItem("souqak-demo")]);
   if (kept[0] !== "keep" || kept[1] !== null || kept[2] !== null) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
@@ -593,6 +593,120 @@ checks["the chosen photo of a product stays on its other pages"] = async () => {
     await context.close();
   }
 };
+/* The way in, from the demo's own address, as a visitor goes. SHOTS=<folder> keeps a picture of each stop. */
+const KINDS = { customer: "W001", merchant: "V010", supplier: "S001", factory: "F001", investor: "I001" };
+const visitor = async (lang, width, work) => {
+  const context = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 1024 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const go = {
+    page,
+    at: async (frame) => {
+      await page.waitForFunction((to) => window.SouqakDemo?.ready && window.SouqakDemo.frame === to, frame)
+        .catch(async () => { throw Error(`${lang} ${width}: on ${(await state(page).catch(() => ({}))).frame} instead of ${frame}`); });
+      expect((await state(page)).lang === lang, `${lang} ${width} ${frame}: other language`);
+    },
+    /* A pause, so that no press counts as the second one of a double press. */
+    press: async (on, options) => { await page.waitForTimeout(650); await page.locator(on, options).filter({ visible: true }).first().click(); },
+    shot: async (name) => { if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: join(process.env.SHOTS, `${name}-${lang}-${width}.png`) }); } },
+    home: async () => { await page.goto(`${origin}/demo-app/${lang === "ar" ? "index" : "en"}.html`); await go.at("W001"); },
+    signOut: () => page.evaluate(() => window.SouqakDemo.save({ signedIn: false })),
+    signIn: async (address, stop) => {
+      await go.press(".demo-sign-in");
+      await go.at("W011");
+      await page.fill("#email", address);
+      await page.fill("#password", "sample-only");
+      await go.press("#submit");
+      if (stop) await go.shot(stop);
+    },
+  };
+  try { await work(go); expect(!errors.length, `${lang} ${width}: ${errors[0]}`); } finally { await context.close(); }
+};
+const everywhere = (work) => async () => { await Promise.all(VIEWS.map(([lang, width]) => visitor(lang, width, (go) => work(go, lang, width)))); };
+checks["the demo opens on the home page with a way in, and the guide leads to the list of starts"] = everywhere(async (go, lang, width) => {
+  await go.home();
+  await go.shot("home");
+  for (const on of [".demo-sign-in", ".demo-join"]) expect(await go.page.locator(on).isVisible(), `${lang} ${width}: no ${on}`);
+  expect(!(await go.page.locator("#profile-button").isVisible()), `${lang} ${width}: a visitor has a picture`);
+  expect(await go.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lang} ${width}: wider than the screen`);
+  await go.press("#souqak-demo-guide > button");
+  await go.shot("guide");
+  await Promise.all([go.page.waitForURL(`**/demo-app/start-${lang}.html`), go.press("#souqak-demo-guide dialog > a")]);
+  await go.shot("starts");
+  await Promise.all([go.page.waitForURL("**/w001/**"), go.press("a.home")]);
+});
+/* One check for each kind, so that they can run side by side. */
+for (const [kind, end] of Object.entries(KINDS)) checks[`a new ${kind} registers from the home page, lands on ${end} and signs in there again`] = everywhere(async (go, lang, width) => {
+  await go.home();
+  await go.press(".demo-join");
+  await go.at("W016");
+  await go.page.fill("#email", `${kind}@example.com`);
+  await go.press("form button.primary");
+  await go.at("V002");
+  await go.press(`.kind:has(input[value=${kind}])`);
+  await go.shot(`kind-${kind}`);
+  await go.press("form button[type=submit]");
+  if (kind === "merchant") {
+    for (const step of ["V003", "V004", "V005", "V006", "V007", "V008"]) { await go.at(step); await go.press("form button[type=submit]"); }
+    await go.at("V009");
+    await go.press("a.button.primary");
+    await go.at("V017");
+    await go.press("button.choice.k1");
+  }
+  if (kind === "customer") {
+    await go.at("W018");
+    for (const [id, value] of Object.entries({ name: "Sample Shopper", phone: "000", year: "2000", month: "01", day: "01", password: "sample-only" })) await go.page.fill(`#${id}`, value);
+    await go.page.selectOption("#country", "sa");
+    await go.press("form button.primary");
+    await go.at("W019");
+    await go.page.fill("#postcode", "00000");
+    await go.page.selectOption("#city", { index: 1 });
+    await go.page.fill("#address", "Sample street");
+    await go.press("form button.primary");
+    await go.at("W020");
+    await go.press("form button.primary");
+    await go.at("W021");
+    await go.press(".finish button");
+  }
+  await go.at(end);
+  const undrawn = await go.page.locator("#demo-undrawn").count();
+  expect(undrawn === (["supplier", "factory", "investor"].includes(kind) ? 1 : 0), `${lang} ${width} ${kind}: ${undrawn} lines about missing steps`);
+  await go.shot(`landed-${kind}`);
+  await go.home();
+  expect(await go.page.locator("#profile-button").isVisible() && !(await go.page.locator(".demo-join").isVisible()), `${lang} ${width} ${kind}: not signed in on the home page`);
+  await go.press("#profile-button");
+  await go.at("W002");
+  expect(await go.page.locator(".demo-dashboard").count() === (kind === "customer" ? 0 : 1), `${lang} ${width} ${kind}: way to the dashboard`);
+  if (kind === "merchant") await go.shot("menu");
+  if (kind !== "customer") { await go.press(".demo-dashboard"); await go.at(end); expect(!(await go.page.locator("#demo-undrawn").count()), `${kind}: the line shows twice`); await go.home(); await go.press("#profile-button"); await go.at("W002"); }
+  /* Out, and in again with the same address: the account knows its kind. */
+  await go.press("#account-panel .choice:not(.demo-dashboard)", { hasText: /Sign out|تسجيل الخروج/ });
+  await go.at("W004");
+  await go.press("#confirm-yes");
+  await go.at("W011");
+  await go.home();
+  await go.signIn(`${kind}@example.com`);
+  await go.at(end);
+});
+checks["a sign-in with another address asks whose account it is and opens that page"] = everywhere(async (go) => {
+  for (const [at, end] of Object.values(KINDS).entries()) {
+    await go.home();
+    await go.signIn("someone@example.com", at ? "" : "which");
+    await go.press(`dialog.demo-panel button:nth-of-type(${at + 1})`);
+    await go.at(end);
+    await go.signOut();
+  }
+  /* The mark leads out of the sign-in page, and the page's own link to a new account. */
+  await go.home();
+  await go.press(".demo-sign-in");
+  await go.at("W011");
+  await go.press(".app-mark .art");
+  await go.at("W001");
+  await go.press(".stores-buttons .solid");
+  await go.at("W016");
+});
 // --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
 const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const [part, parts] = flag("part", "1/1").split("/").map(Number);

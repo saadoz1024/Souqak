@@ -127,11 +127,13 @@
   /* ---------- V001-V009 new store ---------- */
 
   const steps = ["V001", "V002", "V003", "V004", "V005", "V006", "V007", "V008", "V009"];
-  /* The account type chosen on V002 decides where the person goes. */
-  const kinds = { merchant: "V003", customer: "W016", investor: "I001", supplier: "S001", factory: "F001", verify: "V050" };
+  /* The account type chosen on V002 decides where the person goes. A supplier, factory or investor has no steps in the design. */
+  const kinds = { merchant: "V003", customer: "W018", investor: "I001", supplier: "S001", factory: "F001", verify: "V050" };
+  const account = () => document.querySelector("input[name=account]:checked")?.value;
   for (let i = 0; i < 8; i++) {
-    add(steps[i], "form button[type=submit]", i === 1 ? () => kinds[document.querySelector("input[name=account]:checked")?.value] || "V003" : steps[i + 1],
-      i === 7 ? { run: (el, demo) => demo.save({ store: true }) } : {});
+    add(steps[i], "form button[type=submit]", i === 1 ? () => kinds[account()] || "V003" : steps[i + 1],
+      i === 7 ? { run: (el, demo) => demo.save({ store: true }) }
+        : i === 1 ? { run: () => { if (SouqakEntry.UNDRAWN[account()]) SouqakEntry.join(account()); } } : {});
     /* Only the later steps have a Back link. */
     if (i >= 5) add(steps[i], `a[href*='frame=v00${i}&']`, steps[i - 1]);
   }
@@ -139,7 +141,7 @@
   /* For walk.mjs: the round mark moves to the chosen card. */
   add("V002", ".kind:nth-child(3)", undefined, { native: true, see: ".kind:nth-child(3) .dot:checked" });
   /* "Back to home" of a new store is the store's own home: the management centre. */
-  add("V009", "a.button.primary", "V017", { run: (el, demo) => demo.save({ store: true, signedIn: true }) });
+  add("V009", "a.button.primary", "V017", { run: (el, demo) => { SouqakEntry.join("merchant"); demo.save({ store: true }); } });
   enter.V009 = (demo) => demo.save({ store: true });
   /* The design types 9, 4, 0 from the right. English reads the other way, so there the same digits start in the first box. */
   enter.V004 = (demo) => {

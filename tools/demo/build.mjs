@@ -210,7 +210,25 @@ const screens = (lang) =>
   }).join("\n");
 for (const lang of ["ar", "en"]) {
   const source = readFileSync(join(here, `start-${lang}.html`), "utf8").replace("<!-- screens -->", () => screens(lang));
-  writeFileSync(join(out, lang === "ar" ? "index.html" : "en.html"), withEarly(policy(source.replace("</head>", () => `${tags}</head>`))));
+  writeFileSync(join(out, `start-${lang}.html`), withEarly(policy(source.replace("</head>", () => `${tags}</head>`))));
+}
+/* The demo's own addresses open the website's home page. The list of starts is for whoever presents, behind the guide button. */
+for (const [name, lang, dir, words] of [["index", "ar", "rtl", "افتح سوقك"], ["en", "en", "ltr", "Open Souqak"]]) {
+  const home = escape(`${frames.W001[lang]}${frames.W001[lang].includes("?") ? "&" : "?"}demo=W001`);
+  writeFileSync(join(out, `${name}.html`), `<!doctype html>
+<html lang="${lang}" dir="${dir}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="refresh" content="0; url=${home}">
+<title>${words}</title>
+<link rel="icon" type="image/svg+xml" href="${base}_flow/icon.svg">
+</head>
+<body><a href="${home}">${words}</a></body>
+</html>
+`);
 }
 if (!existsSync(join(out, "fonts-readex"))) throw Error("The Readex font folder is missing");
 console.log(`Demo: ${Object.keys(frames).length} frames, ${pages} pages, ${routes.length} route files, ${artFiles.length}/${wanted.length} pictures -> ${out}`);

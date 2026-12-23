@@ -24,4 +24,20 @@ header.preview:has(> #language) { justify-content: flex-end; border: 0; backgrou
 .souqak-demo [hidden] { display: none !important; }
 /* S013: with a fixed line height the field holds 4 px more than its height, and a swipe that starts there moves the field, not the page. */
 .souqak-demo .w-field #amount { line-height: normal !important; }
+/* The way in, for a visitor, in the place of the picture (routes/a-entry.js). On a phone it has a line of its own. */
+.demo-entry, [data-demo-visitor] .store-header .account { display: none; }
+[data-demo-visitor] .store-header .demo-entry { display: flex; flex: none; gap: 12px; }
+.demo-entry button { min-height: 48px; padding-inline: 18px; border: 1px solid #7444a4; border-radius: 12px; background: #fff; color: #7444a4; font: inherit; font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.demo-entry .demo-join { background: #7444a4; color: #fff; }
+/* The arrows of the panels point at their buttons, which stand further to the end without the picture. */
+[data-demo-visitor] #cart-panel .pointer { inset-inline-end: 77px; }
+[data-demo-visitor] #notice-panel .pointer { inset-inline-end: 15px; }
+[data-demo-visitor] #browse-panel .pointer { inset-inline-start: 121px; }
+@media (max-width: 1100px) {
+  [data-demo-visitor] .store-header .main-bar { flex-wrap: wrap; height: auto; padding-block: 12px; row-gap: 12px; }
+  [data-demo-visitor] .store-header .demo-entry { flex: 1 0 100%; }
+  .demo-entry button { flex: 1; }
+  [data-demo-visitor] #browse-panel .pointer { display: none; }
+}
+@media (max-width: 480px) { [data-demo-visitor] #cart-panel .pointer { inset-inline-end: 73px; } [data-demo-visitor] #notice-panel .pointer { inset-inline-end: 17px; } }
 @media print { #souqak-demo-guide { display: none; } }

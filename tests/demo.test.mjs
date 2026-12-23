@@ -92,7 +92,7 @@ const SAFETY = [
 test("the safety line stands in the guide and on both start pages", () => {
   for (const [at, line] of SAFETY.entries()) {
     assert.ok(read("_flow/flow.js").includes(line), `guide: ${line}`);
-    assert.ok(read(["index.html", "en.html"][at]).includes(`<p>${line}</p>`), `start page: ${line}`);
+    assert.ok(read(["start-ar.html", "start-en.html"][at]).includes(`<p>${line}</p>`), `start page: ${line}`);
   }
 });
 
@@ -148,7 +148,7 @@ test("no sentence of the gallery that is only for reviewers stays in the demo", 
 });
 
 test("both start pages list every screen by its name in a closed list, and the way home", () => {
-  for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
+  for (const [name, lang] of [["start-ar.html", "ar"], ["start-en.html", "en"]]) {
     const html = read(name).replaceAll("&#38;", "&").replaceAll("&amp;", "&");
     const screens = html.slice(html.indexOf("<details>"), html.indexOf("</details>"));
     for (const [frame, item] of Object.entries(frames)) assert.ok(screens.includes(`demo=${frame}">${lang === "ar" ? item.titleAr : item.title}</a>`), `${name} ${frame}`);
@@ -166,8 +166,9 @@ test("no policy blocks the demo's own tab icon", () => {
 });
 
 test("every page loads the flow script once, and hears an early tap first", () => {
-  assert.ok(pages.includes("index.html") && pages.includes("en.html"));
-  for (const name of pages) {
+  assert.ok(pages.includes("start-ar.html") && pages.includes("start-en.html"));
+  /* The two addresses of the demo only lead on to the home page. */
+  for (const name of pages.filter((item) => !["index.html", "en.html"].includes(item))) {
     assert.equal(read(name).split('<script src="/demo-app/_flow/flow.js" defer></script>').length, 2, name);
     /* It hears a tap that comes before anything of the page is loaded, so nothing may stand before it. */
     const early = read(name).split("<script>(() => {\n  \"use strict\";\n  const read = (key)");
@@ -189,7 +190,7 @@ test("every policy still forbids outside sources and still allows its inline cod
   let checked = 0;
   for (const name of pages) {
     const value = read(name).match(/http-equiv="Content-Security-Policy"[^>]*?content="([^"]*)"/i)?.[1];
-    const source = sourcePages.has(name) && !["index.html", "en.html"].includes(name)
+    const source = sourcePages.has(name) && !["index.html", "en.html", "start-ar.html", "start-en.html"].includes(name)
       ? readFileSync(join(gallery, name), "utf8") : "";
     // A page may not lose the policy it had in the gallery.
     if (/http-equiv="Content-Security-Policy"/i.test(source)) assert.ok(value, name);
@@ -220,7 +221,15 @@ test("a build leaves the review gallery as it was", () => {
   assert.deepEqual(digests(gallery), before);
 });
 
-test("the short address opens the start page", async () => {
+test("the demo's address opens the home page in its language, not the list of starts", () => {
+  for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
+    const html = read(name).replaceAll("&#38;", "&");
+    assert.ok(html.includes(`http-equiv="refresh" content="0; url=/demo-app/w001/index.html?lang=${lang}&demo=W001"`), name);
+    assert.doesNotMatch(html, /start-/, name);
+  }
+});
+
+test("the short address opens the demo", async () => {
   const { default: config } = await import("../next.config.ts");
   assert.deepEqual(await config.redirects(), [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }]);
   assert.ok(files.includes("index.html"));
