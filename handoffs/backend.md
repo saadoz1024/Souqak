@@ -76,12 +76,12 @@ From now on no folder paths of this PC and no thread numbers in new text here (o
 - Commits of the parts: the table in the older text below.
 
 **Point 1, full checks of 18 to 23**
-<!-- checks -->
+- 18, 19, 20, 21, 22 and 23: green in all nine check parts. So all parts 2 to 23 are green.
+- Part 23 together with the new main (branch `backend/try-23-on-main`, trial only): **result pending**, see the log folder `logs-main-23-on-main`.
 
 **Point 2, exact commits on GitHub**
-- Parts 2 to 17 are saved as `save/exact-<n>-<name>`, each the same commit as here, no workflow started. The six swapped copies are untouched. Tool: `order/save-exact.sh <n> ...`; it refuses a name that exists.
+- Parts 2 to 23 are saved as `save/exact-<n>-<name>`, each the same commit as here, no workflow started. The six swapped copies are untouched. Tool: `order/save-exact.sh <n> ...`; it refuses a name that exists.
 - Before it: Gitleaks on exactly the 21 commits, no leaks; every added line of every commit looked through: no private path, no customer data, only made-up numbers and addresses. The owner's first name is in three SQL comments (parts 8 and 10). The same lines are already public in the base.
-<!-- saved -->
 
 **Point 3, lines for Saad:** written for 9 to 23 in `plans/parts-for-saad.md` of the tools folder, checked against the code. Worth knowing: when Souqak approves a store, its owner gets every right of that kind at once. The home page and help texts have no switch: what staff publish there, guests see.
 
@@ -89,7 +89,13 @@ From now on no folder paths of this PC and no thread numbers in new text here (o
 - A real PostgreSQL 17 for Windows is on this PC after all (from the test of 180), so the limit "no native PostgreSQL" below is out of date.
 - `round/round.mjs` in the tools folder: real Chrome, the built app of part 23 with main, Frontend's sign-in screen, four made-up people. Worktree `backend-round`, nothing in it is to be committed.
 - No part has a web address for the basket: Frontend writes it (known). The round uses a temporary one.
-<!-- round -->
+- **43 of 43 passed, 21 seconds:** wrong and right password, address, basket with two stores, checkout, two presses make one order, simulated payment, stock, another person and another store see nothing, no phone number for the store, cancel one store's part, ship, receive, return of 2 pieces, refund, notices, ledger adds up to zero, sign-out, old cookie dead, clean log.
+- Not covered: there are no screens yet for address, basket, checkout, orders and returns, so those steps called the addresses from the open page. No phone size, no English, no other browser.
+- Before a new round: build in `backend-round` again (its build folder is deleted).
+
+**Small items:** the plan table (section 8) and a reading order for the reviewers of part 3 are done.
+
+**Next:** wait for Saad's own yes, then the pull request of part 2. A fault in the base from Quality or Frontend goes first.
 
 **Before this session, older:**
 
