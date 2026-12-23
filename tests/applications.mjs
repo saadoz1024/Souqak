@@ -677,6 +677,70 @@ test("store applications and their review", async t => {
     assert.deepEqual(await owners(), before, "nobody else changes");
   });
 
+  await t.test("a manager gives no more than they hold now, and only in their own store", async () => {
+    const [manager, worker] = [randomUUID(), randomUUID()];
+    for (const id of [manager, worker]) await app.addPerson(id);
+    const pool = { connect: async () => ({
+      query: async (sql, values) => {
+        const { rows, affectedRows } = await db.query(sql, values);
+        return { rows, rowCount: affectedRows ?? null };
+      },
+      release: () => {},
+    }) };
+    const sessions = { resolve: who => ({ accountId: who, expiresAt: 1e13 }) };
+    const team = createTeamRepository(pool, sessions, "test-shop", () => 1, () => true);
+    const held = async who => (await app.one(
+      "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id='test-shop'", [who]))?.permissions;
+    const change = async (by, who, permissions) =>
+      team.change((await team.read()).revision, by, who, { manage: who === manager, owner: false, permissions });
+    const join = async (by, who, permissions) => team.acceptInvitation(who, await team.issueInvitation(by, who,
+      { manage: who === manager, owner: false, permissions }));
+
+    const both = ["vendor.catalog.read", "vendor.order.read"];
+    assert.equal(await join("sara", manager, [...both, "vendor.team.invite"]), true);
+    assert.equal(await join(manager, worker, ["vendor.catalog.read"]), true);
+    // Never held: the team code itself says no.
+    assert.equal(await change(manager, worker, ["vendor.catalog.read", "vendor.stock.write"]), false);
+    // More for themselves, or a change of the owner above them.
+    assert.equal(await change(manager, manager, [...both, "vendor.stock.write"]), false);
+    assert.equal(await change(manager, "sara", ["vendor.catalog.read"]), false);
+
+    // Taken from the manager's membership, still named in the team record: the database says no, and
+    // neither the record nor a membership changes.
+    await db.query("UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1", [manager, ["vendor.catalog.read"]]);
+    const before = await team.read();
+    await assert.rejects(change(manager, worker, both), /Team unavailable/);
+    assert.deepEqual(await team.read(), before);
+    assert.deepEqual(await held(worker), ["vendor.catalog.read"]);
+    // The same for an invitation: what counts is what its writer holds when it is accepted.
+    const late = randomUUID();
+    await app.addPerson(late);
+    const code = await team.issueInvitation(manager, late, { manage: false, owner: false, permissions: both });
+    await assert.rejects(team.acceptInvitation(late, code), /Team unavailable/);
+    assert.equal(await held(late), undefined);
+    // What they still hold they may give, and the owner may give both.
+    assert.equal(await change("sara", worker, both), true);
+    assert.equal(await change(manager, worker, ["vendor.catalog.read"]), true, "taking away is allowed");
+    assert.deepEqual(await held(worker), ["vendor.catalog.read"]);
+    // A manager who was switched off gives nothing.
+    await db.query("UPDATE souqak.memberships SET active=false WHERE user_id=$1", [manager]);
+    await assert.rejects(change(manager, worker, both), /Team unavailable/);
+
+    // Another store: this manager is not in its team, and the rights in their own store count for nothing there.
+    const { rows: [far] } = await db.query(`SELECT s.merchant_id AS id, payload->'members'->0->>0 AS owner
+      FROM team_private.state s WHERE merchant_id <> 'test-shop' LIMIT 1`);
+    assert.ok(far, "a second store with a team");
+    const elsewhere = createTeamRepository(pool, sessions, far.id, () => 1, () => true);
+    const all = () => db.query("SELECT * FROM souqak.memberships WHERE merchant_id=$1 ORDER BY user_id", [far.id]);
+    const untouched = (await all()).rows;
+    await db.query("UPDATE souqak.memberships SET active=true WHERE user_id=$1", [manager]);
+    assert.equal(await elsewhere.issueInvitation(manager, worker,
+      { manage: false, owner: false, permissions: ["vendor.catalog.read"] }), null);
+    assert.equal(await elsewhere.change((await elsewhere.read()).revision, manager, far.owner,
+      { manage: true, owner: true, permissions: ["vendor.catalog.read"] }), false);
+    assert.deepEqual((await all()).rows, untouched);
+  });
+
   await t.test("no app role reaches the tables, and only the app calls the functions", async () => {
     const { rows: tables } = await db.query(`SELECT c.oid::regclass::text AS name, c.relrowsecurity AS rules FROM pg_class c
       WHERE c.relnamespace='service_private'::regnamespace AND c.relkind='r'`);

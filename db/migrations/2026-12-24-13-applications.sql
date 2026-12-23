@@ -567,12 +567,19 @@ $$;
 -- souqak.memberships, so each member it adds, changes or removes is copied there in the same
 -- transaction. Members it leaves as they are keep what they hold. A new record is not copied:
 -- whoever writes it (approval, or the database owner) writes the memberships.
+--
+-- Nobody gives more than they hold in this store NOW. The team code compares with the giver's place in
+-- the team record. That place can still name a right that was taken from the membership, so what a
+-- member gains is compared with the giver's membership here. Too much stops the whole change.
 CREATE FUNCTION service_private.copy_team() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text;
     grant_before jsonb;
     grant_now jsonb;
+    step jsonb := NEW.payload->'events'->-1;
+    giver text;
+    gained text[];
 BEGIN
     FOR person, grant_before, grant_now IN
         SELECT coalesce(n.member->>0, o.member->>0), o.member->1, n.member->1
@@ -584,6 +591,20 @@ BEGIN
             UPDATE souqak.memberships m SET active = false, permissions = '{}'
             WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id;
         ELSE
+            gained := ARRAY(SELECT p.name FROM souqak.permissions p
+                WHERE p.kind = 'business' AND grant_now->'permissions' ? p.name
+                EXCEPT SELECT unnest(m.permissions) FROM souqak.memberships m
+                WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id AND m.active);
+            -- Who accepts an invitation gets the rights from the person who wrote it.
+            giver := CASE WHEN step->>'action' = 'accept' THEN (
+                    SELECT i.item->1->>'inviter' FROM jsonb_array_elements(OLD.payload->'pending') AS i(item)
+                    WHERE i.item->>0 = person)
+                ELSE step->>'actor' END;
+            IF NOT gained <@ coalesce((SELECT m.permissions FROM souqak.memberships m
+                WHERE m.user_id = giver AND m.merchant_id = NEW.merchant_id AND m.active FOR SHARE), '{}') THEN
+                RAISE EXCEPTION 'Nobody gives a right that they do not hold in this store'
+                    USING ERRCODE = 'insufficient_privilege';
+            END IF;
             INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
             -- The right to invite is no name of the list: it stays in the team record alone.
             SELECT i.user_id, s.id, true, ARRAY(SELECT p.name FROM souqak.permissions p

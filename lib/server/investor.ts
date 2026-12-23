@@ -14,20 +14,25 @@ type Resolve = (headers: Headers) => Actor | null | Promise<Actor | null>;
 export type Group = "sales" | "growth" | "orders" | "products";
 /** `closed` by the store, `locked` by the plan of the investor. */
 export type Access = Record<Group, "open" | "closed" | "locked">;
-/** Zero is zero. `null` always comes with why. */
-export type Measure = { value: number | null; reason?: "closed" | "locked" | "no_data" | "no_period_before"
-  | "not_counted" | "too_few_stores" | "fixed_periods_only" };
+/** Zero is zero. `null` always comes with why. A sum adds up only the weeks that are shown themselves:
+ *  `weeksLeftOut` is how many had too few orders, and is absent when there was none. */
+export type Measure = { value: number | null; weeksLeftOut?: number; reason?: "closed" | "locked" | "no_data"
+  | "no_period_before" | "not_counted" | "too_few_stores" | "too_few_orders" };
 export type Consent = Record<Group, boolean> & { revision: string; agreedAt: string | null };
 export type Card = { store: string; name: { ar: string; en: string }; city: string | null; categories: string[] };
 export type Summary = Card & { access: Access; salesMinor: Measure; salesGrowthPercent: Measure; orders: Measure;
   ordersGrowthPercent: Measure; averageOrderMinor: Measure; newCustomers: Measure; repurchasePercent: Measure;
   returnPercent: Measure };
 export type Details = {
-  days: { day: string; salesMinor: Measure; orders: Measure; salesGrowthPercent: Measure }[];
-  months: { month: string; salesMinor: Measure }[];
+  /** Whole weeks that are over, Sunday to Saturday. Never a single day. */
+  weeks: { from: string; to: string; salesMinor: Measure; orders: Measure; salesGrowthPercent: Measure }[];
+  /** The weeks that end in the month. It hides what they hide: `weeksLeftOut`. */
+  months: { month: string; from: string; to: string; salesMinor: Measure }[];
+  /** Only products with enough orders in at least one week. */
   products: { value: { productId: string; nameAr: string; nameEn: string; image: string | null; sold: Measure;
     totalMinor: Measure; salesGrowthPercent: Measure }[] | null; reason?: "closed" | "locked" };
 };
+/** `from` and `to` are the last 1, 4 or 13 whole weeks for 7, 30 or 90 days. There are no free dates. */
 export type StoreView = Summary & Details & { from: string; to: string; currency: "SAR"; chat: string;
   watched: boolean };
 export type Comparison = { from: string; to: string; currency: "SAR";
@@ -35,7 +40,8 @@ export type Comparison = { from: string; to: string; currency: "SAR";
   market: Record<"salesMinor" | "salesGrowthPercent" | "orders" | "ordersGrowthPercent" | "averageOrderMinor"
     | "newCustomers" | "repurchasePercent" | "returnPercent", Measure> };
 export type StoreList = { page: number; size: number; currency: "SAR"; total: number;
-  totalSalesMinor: number | null; averageGrowthPercent: number | null; categories: string[]; cities: string[];
+  /** `weeksLeftOut`: of all stores in `totalSalesMinor` together. */
+  totalSalesMinor: number | null; weeksLeftOut: number; averageGrowthPercent: number | null; categories: string[]; cities: string[];
   stores: (Card & { watched: boolean; access: Access; salesMinor: Measure; salesGrowthPercent: Measure;
     orders: Measure })[] };
 
@@ -45,6 +51,12 @@ const groups: Group[] = ["sales", "growth", "orders", "products"];
 const storeId = (value: unknown): value is string => typeof value === "string" && value.length <= 128
   && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 const isUuid = isKey;
+
+/** Only 7, 30 or 90 days. With free dates two periods could be subtracted. */
+function readFixedPeriod({ days, ...rest }: Record<string, unknown>): ReturnType<typeof readPeriod> {
+  const errors = unexpected(rest, []);
+  return errors.length ? { errors: Object.fromEntries(errors) } : readPeriod({ days });
+}
 
 // ---------------------------------------------------------------- The store: consent
 
@@ -119,7 +131,7 @@ export async function investorStore(actor: Actor, id: unknown,
   if (off) return off;
   if (!may(actor, "investor.store.read")) return refuse("denied");
   if (!storeId(id)) return refuse("missing");
-  const checked = readPeriod(input);
+  const checked = readFixedPeriod(input);
   if ("errors" in checked) return invalid(checked.errors);
   return call(actor.query, "SELECT souqak.investor_store($1,$2::jsonb) AS answer",
     [id, JSON.stringify(checked.period)], found => found.store as StoreView);
@@ -129,7 +141,7 @@ export async function investorStore(actor: Actor, id: unknown,
 function readComparison(input: Record<string, unknown>):
   { wanted: Record<string, unknown> } | { errors: Errors } {
   const { stores, ...rest } = input;
-  const checked = readPeriod(rest);
+  const checked = readFixedPeriod(rest);
   const chosen = typeof stores === "string" ? stores.split(",") : stores;
   const good = Array.isArray(chosen) && chosen.length >= 2 && chosen.length <= 4 && chosen.every(storeId)
     && new Set(chosen).size === chosen.length;
@@ -168,7 +180,7 @@ const reasons: Record<string, { ar: string; en: string }> = {
   no_period_before: { ar: "لا توجد فترة سابقة", en: "No period before" },
   not_counted: { ar: "لا يُحسب بعد", en: "Not counted yet" },
   too_few_stores: { ar: "عدد المتاجر غير كافٍ", en: "Too few stores" },
-  fixed_periods_only: { ar: "لفترات 7 و30 و90 يومًا فقط", en: "Only for 7, 30 and 90 days" },
+  too_few_orders: { ar: "عدد الطلبات غير كافٍ", en: "Too few orders" },
   not_available: { ar: "غير متاح", en: "Not available" },
 };
 
@@ -176,22 +188,35 @@ const cell = (measure: Measure, money: boolean | undefined, language: Language) 
   measure.value === null ? reasons[measure.reason!]![language]
     : money ? (measure.value / 100).toFixed(2) : measure.value;
 
+// What the sums and the growth do not hold. Empty when the store or the plan keeps the figure closed.
+const leftOut: [keyof Comparison["market"], { ar: string; en: string }][] = [
+  ["salesMinor", { ar: "أسابيع غير محسوبة في المبيعات (طلبات قليلة)", en: "Weeks left out of sales (too few orders)" }],
+  ["orders", { ar: "أسابيع غير محسوبة في الطلبات (طلبات قليلة)", en: "Weeks left out of orders (too few orders)" }],
+  ["salesGrowthPercent", { ar: "أسابيع غير محسوبة في النمو", en: "Weeks left out of growth" }],
+];
+
 /** One line per measure, one column per store and one for the market. */
 export function reportCsv(found: Comparison, language: Language): string {
   const title = { ar: "المقياس", en: "Measure" };
+  type Row = { name: string; cell: (measures: Comparison["market"]) => string | number; market: boolean };
+  const rows: Row[] = [
+    ...measures.map(([key, name, money]) =>
+      ({ name: name[language], cell: (of: Comparison["market"]) => cell(of[key], money, language), market: true })),
+    ...leftOut.map(([key, name]) => ({ name: name[language], market: false,
+      cell: (of: Comparison["market"]) => of[key].value === null ? "" : of[key].weeksLeftOut ?? 0 })),
+  ];
   const columns = [
-    { title, value: (row: typeof measures[number]) => row[1][language] },
+    { title, value: (row: Row) => row.name },
     ...found.stores.map(store => ({
       title: store.available ? store.name : reasons.not_available!,
-      value: (row: typeof measures[number]) => store.available
-        ? cell(store[row[0]], row[2], language) : reasons.not_available![language],
+      value: (row: Row) => store.available ? row.cell(store) : reasons.not_available![language],
     })),
     { title: { ar: "متوسط السوق (تقريبي)", en: "Market average (rounded)" },
-      value: (row: typeof measures[number]) => cell(found.market[row[0]], row[2], language) },
+      value: (row: Row) => row.market ? row.cell(found.market) : "" },
     { title: { ar: "من", en: "From" }, value: () => found.from },
     { title: { ar: "إلى", en: "To" }, value: () => found.to },
   ];
-  return toCsv(columns, measures, language);
+  return toCsv(columns, rows, language);
 }
 
 export type Report = { filename: string; csv: string };
@@ -291,9 +316,9 @@ export const createConsent = (resolve: Resolve, origin: string) => createRoute(r
 export const createInvestorStores = (resolve: Resolve, origin: string) => createRead(resolve, origin,
   ["search", "category", "city", "watched", "sort", "page", "size"], investorStores);
 export const createInvestorStore = (resolve: Resolve, origin: string) =>
-  createRead(resolve, origin, ["days", "from", "to"], (actor, values, id) => investorStore(actor, id, values));
+  createRead(resolve, origin, ["days"], (actor, values, id) => investorStore(actor, id, values));
 export const createComparison = (resolve: Resolve, origin: string) =>
-  createRead(resolve, origin, ["stores", "days", "from", "to"], compareStores);
+  createRead(resolve, origin, ["stores", "days"], compareStores);
 // A POST, so that it comes from our own pages only and no link can start it.
 export const createReportExport = (resolve: Resolve, origin: string): Route =>
   createRoute(resolve, origin, { write: exportReport });

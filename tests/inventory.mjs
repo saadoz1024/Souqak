@@ -190,6 +190,8 @@ test("inventory migration, actor binding and stored product boundaries", async t
     // Stale resolver data must lose to an actual durable version change.
     const repo = repositories.get(merchantId);
     const { revision } = await repo.read();
+    // Who gives a right holds it in this store. The rights here were emptied above.
+    await db.query("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [b.userId, merchantId, [readGrant]]);
     assert.equal(await repo.change(revision, b.session, a.userId,
       { permissions: [readGrant], manage: true, owner: true }), true);
     await assert.rejects(inventory.read(a.session, fresh, "replacement"), /^Error: Denied$/);

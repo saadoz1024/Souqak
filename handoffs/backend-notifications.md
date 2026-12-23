@@ -53,6 +53,7 @@ A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notif
 | Step | Kinds |
 |---|---|
 | Order paid, payment failed | `shop.order.placed`, `vendor.order.new`, `shop.payment.failed` |
+| A payment came after its order had ended (simulated) | `shop.payment.late` to the buyer |
 | A store's part accepted, shipped, completed, cancelled | `shop.order.*` to the buyer, `vendor.order.*` to members with `vendor.order.read` |
 | Application sent, more asked, approved, refused | `account.application.*` |
 | Support answered or closed | `account.support.replied` to the customer, or to whoever opened a store's case while still a member |

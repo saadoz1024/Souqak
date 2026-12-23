@@ -134,7 +134,7 @@
   ],
   [
     "2026-12-24-13-applications.sql",
-    "a948788d1d29448a22f8b984569be4ea922d7030d58822836b052f3db3a661f8"
+    "62883bd5801ac99f7789db0ab008451aa1947670bf40277d6ef2c907f7648c2e"
   ],
   [
     "2026-12-24-14-people-lists.sql",
@@ -146,7 +146,7 @@
   ],
   [
     "2026-12-24-16-orders.sql",
-    "4dd5362f205696a8ac2ee56fc5d99453f083f40ed409b936757523e52ca516b2"
+    "f2454d71d55062f0fc3f9dcc8d5ae452470206c5e7263db56438ff3c6d33012d"
   ],
   [
     "2026-12-24-17-product-options.sql",
@@ -174,7 +174,7 @@
   ],
   [
     "2026-12-24-23-notices.sql",
-    "6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040"
+    "6b3aa1fd5072716c172c75eb03afb7bcb2e1fdc1ced777851e7b470db86ece76"
   ],
   [
     "2026-12-25-fulfilment.sql",
@@ -182,7 +182,7 @@
   ],
   [
     "2026-12-25-money.sql",
-    "7e04c3c5d9dc8f9728f02a5080a2079d12c39ad7984f66a4d782fc9faf4a190f"
+    "f87a6f5b61fb68baa89ffb14ebf5cc0a24a3f693723e18debdc1094d4f9e61fa"
   ],
   [
     "2026-12-25-reports.sql",
@@ -190,10 +190,10 @@
   ],
   [
     "2026-12-26-investors.sql",
-    "9975cb588b7d1f4bb741f6013b91678420888e11d6418863770e208a3e80761a"
+    "44ffe6d98e9935a706ee754cda462c38e9a2e8947c378590b62b2a0c6d8d36f9"
   ],
   [
     "2026-12-26-returns.sql",
-    "f163bb21b25539ad007ceb3d7e06f456ac41bf378b3004eab7faf1fad30c81ce"
+    "b78db47fc126ee40ee1ca0dd79c86de112cba6aa9f9fffd1855c0826492f4870"
   ]
 ]

@@ -786,6 +786,54 @@ BEGIN
 END
 $$;
 
+CREATE FUNCTION money.late_payment_view(l souqak.late_payments) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_build_object('orderId', l.order_id, 'orderStatus', l.order_status, 'method', l.method,
+        'amountMinor', l.amount_minor, 'currency', l.currency, 'receivedAt', l.received_at, 'state', l.state,
+        'returnedAt', l.returned_at, 'revision', l.revision::text)
+$$;
+
+-- Payments that came after their order was over. They are in no store's money and in no entry.
+CREATE FUNCTION souqak.money_late_payments(wanted text, page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF NOT souqak.staff_allowed('staff.money.read') THEN
+        RETURN '{"outcome": "denied"}';
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'latePayments', jsonb_build_object(
+        'simulated', true, 'page', page, 'size', size,
+        'total', (SELECT count(*) FROM souqak.late_payments l WHERE wanted IS NULL OR l.state = wanted),
+        'payments', (SELECT coalesce(jsonb_agg(money.late_payment_view(l) ORDER BY l.received_at, l.order_id), '[]')
+            FROM (SELECT * FROM souqak.late_payments x WHERE wanted IS NULL OR x.state = wanted
+                  ORDER BY x.received_at, x.order_id LIMIT size OFFSET (page - 1) * size) l)));
+END
+$$;
+
+-- SIMULATED: staff say that the money went back. No bank is asked.
+CREATE FUNCTION souqak.money_return_late(target text, expected bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    late souqak.late_payments%ROWTYPE;
+BEGIN
+    IF NOT souqak.staff_allowed('staff.money.manage') THEN
+        RETURN '{"outcome": "denied"}';
+    END IF;
+    SELECT * INTO late FROM souqak.late_payments l WHERE l.order_id = target FOR UPDATE;
+    IF NOT FOUND THEN
+        RETURN '{"outcome": "missing"}';
+    END IF;
+    IF late.state = 'to_return' THEN
+        IF late.revision IS DISTINCT FROM expected THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', late.revision::text);
+        END IF;
+        UPDATE souqak.late_payments l SET state = 'returned', returned_by = souqak.request_user(),
+            returned_at = clock_timestamp(), revision = l.revision + 1
+        WHERE l.order_id = target RETURNING * INTO late;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'payment', money.late_payment_view(late) || '{"simulated": true}');
+END
+$$;
+
 -- Ledger against orders: every difference by name. An empty list means they agree.
 CREATE FUNCTION money.differences() RETURNS TABLE (problem text, order_id text, merchant_id text)
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -1144,12 +1192,14 @@ REVOKE ALL ON FUNCTION souqak.refund_part(text,text,bigint,text,text), souqak.ho
     souqak.money_wallet(), souqak.money_destination(bigint,text,text,text), souqak.money_preview(bigint),
     souqak.money_withdraw(uuid,bigint), souqak.money_requests(text,integer,integer),
     souqak.money_close(uuid,bigint,text), souqak.money_differences(), souqak.money_plan(),
+    souqak.money_late_payments(text,integer,integer), souqak.money_return_late(text,bigint),
     souqak.money_change_plan(text,bigint,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.money_overview(date,date),
     souqak.money_history(text,text,date,integer,integer), souqak.money_line(bigint), souqak.money_statement(date,date),
     souqak.money_wallet(), souqak.money_destination(bigint,text,text,text), souqak.money_preview(bigint),
     souqak.money_withdraw(uuid,bigint), souqak.money_requests(text,integer,integer),
     souqak.money_close(uuid,bigint,text), souqak.money_differences(), souqak.money_plan(),
+    souqak.money_late_payments(text,integer,integer), souqak.money_return_late(text,bigint),
     souqak.money_change_plan(text,bigint,uuid,text,text) TO sq_app;
 
 COMMIT;

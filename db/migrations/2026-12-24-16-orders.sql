@@ -164,6 +164,24 @@ CREATE TABLE souqak.shopper_order_payments (
     CHECK ((status = 'processing') = (ended_at IS NULL))
 );
 
+-- SIMULATED: a payment that succeeded after its order was over. It is no sale and takes no stock: the
+-- pieces may be promised to others. The money has to go back, and staff see that it does.
+CREATE TABLE souqak.late_payments (
+    -- An order is paid once, so the same news twice is one line.
+    order_id text PRIMARY KEY REFERENCES souqak.shopper_orders,
+    -- How the order had ended.
+    order_status text NOT NULL CHECK (order_status IN ('payment_failed', 'abandoned', 'expired')),
+    method text NOT NULL,
+    amount_minor bigint NOT NULL CHECK (amount_minor >= 0),
+    currency text NOT NULL,
+    received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    state text NOT NULL DEFAULT 'to_return' CHECK (state IN ('to_return', 'returned')),
+    returned_by text,
+    returned_at timestamptz,
+    revision bigint NOT NULL DEFAULT 1,
+    CHECK ((state = 'returned') = (returned_by IS NOT NULL AND returned_at IS NOT NULL))
+);
+
 CREATE TABLE souqak.shopper_order_history (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     order_id text NOT NULL REFERENCES souqak.shopper_orders,
@@ -184,10 +202,12 @@ ALTER TABLE souqak.shopper_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_order_stores ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_order_lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_order_payments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.late_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_order_history ENABLE ROW LEVEL SECURITY;
 -- No policy and no grant: the functions below are the only way in.
 REVOKE ALL ON souqak.order_settings, souqak.delivery_services, souqak.shopper_orders,
     souqak.shopper_order_stores, souqak.shopper_order_lines, souqak.shopper_order_payments,
+    souqak.late_payments,
     souqak.shopper_order_history
     FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 
@@ -1005,6 +1025,12 @@ BEGIN
         -- After the time ran out the pieces may be promised to others, so a late yes is no sale.
         paying.status := CASE WHEN paying.held_until > clock_timestamp() THEN wanted ELSE 'expired' END;
         PERFORM souqak.finish_order(target, paying.status);
+    END IF;
+    IF wanted = 'paid' AND paying.status <> 'paid' THEN
+        INSERT INTO souqak.late_payments (order_id, order_status, method, amount_minor, currency)
+        SELECT p.order_id, paying.status, p.method, p.amount_minor, p.currency
+        FROM souqak.shopper_order_payments p WHERE p.order_id = target
+        ON CONFLICT (order_id) DO NOTHING;
     END IF;
     -- The same answer twice is the same answer. Another one later meets what really happened.
     RETURN jsonb_build_object('outcome', CASE WHEN paying.status = wanted THEN 'ok' ELSE 'conflict' END,
