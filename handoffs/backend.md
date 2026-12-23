@@ -66,7 +66,9 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 ## Now
 
 **This paragraph wins over the steps below. Updated about 06:05.**
-- **`backend/base` = `5430ad5c`, pushed**, all nine check parts passed (1,349 passed, 1 skipped), scan clean. New: 18 (`31e36848`, its guest route behind the stores switch) and 19a (`0d18583c`). 176 runs it as `12bc1c39`, result open. Told: Frontend, Quality, 15.
+- **`backend/base` = `33732a4e`, pushed**: `5430ad5c` plus one native test and 19a's handoff. 176 on `12bc1c39` failed in `database-native (1)`, only `people-lists-native.mjs`: since 18 an investor may watch only a store that agreed, and the test had no agreement. Only its setup is corrected. It cannot run on this PC; 176 runs it as `512ae6b3`, **look at the result**. After a rule changes, search the native suites too.
+- 19a is complete, last report `e65a0fbe`. For Saad also: an accepted code stays usable for a day during a block.
+- Before it `5430ad5c`, pushed, all nine check parts passed (1,349 passed, 1 skipped), scan clean. New: 18 (`31e36848`, its guest route behind the stores switch) and 19a (`0d18583c`). 176 ran it as `12bc1c39`, see above. Told: Frontend, Quality, 15.
 - Before it `c230ebd3` (1,323 passed, 1 skipped): the three switches, `choose` (one function `souqak.line_word` for basket and order), piece 11 (`dba3d70a`). All six checks green on 176 as `18a2ecf5`.
 - 180 unchanged, no review yet at 06:00.
 - **Only 15 is at work**: thread `mcp:launch:f663faef2e366993c207faab0d0f1d67a9c2746ebe68d16e5c95c375d93170d1`, branch `backend/returns`, migration `2026-12-26-returns.sql`. **Next:** its first report (tables, points 1, 2, 4, 5), then read, join, pin, full check, push. Joins are made in worktree `backend-order-try`, branch `backend/next-join`.
