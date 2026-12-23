@@ -65,8 +65,9 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest. `backend/base` = `0007b8ee`, pushed, with piece 15.** 176 ran it as `a38e7f20`: all six checks green, with the race "cancel and accept, and two returns, at the same moment" on a real PostgreSQL.
-**Store names are built** as `9131dee1` in `backend-order-try` (branch `backend/next-join`), full check in `D:/Souqak-Setup/backend/logs-store-names`. Then: scan, push to `backend/base`, 176, one message to Frontend and Quality, the one report to the Head.
+**Newest. `backend/base` = `9131dee1`, pushed** (06:30): piece 15 and the store names. All nine check parts passed (1,361 passed, 1 skipped, logs in `D:/Souqak-Setup/backend/logs-store-names`), scan clean. 176 was all green on `0007b8ee` with the race of two returns; it runs `9131dee1` as `9e6dc2f2`, **result open**. Told: Frontend, Quality. **The one report to the Head is sent**; it asks for the review of 180.
+**Next, in order:** (1) result of 176; write to the Head only if it fails. (2) Quality's basket finding: A's page is open, B signs in in another tab, A's page writes into B's records. Frontend corrects `app/api/shopper/basket` on `origin/app/basket` with a header `X-Souqak-Account` and 409 `other_account` (I agreed). After that is in the base, use the same check for forms that create something new: `createRoute` in `lib/server/own-records.ts` (addresses, profile, saved, searches), reviews, returns, support, messages, applications. Placing an order looks protected by A's address id; only read, not tried. (3) When Frontend's pages send the store id: take the old word out. (4) Findings on 180, answers of the Head.
+**Store names:**
 - `storeId`, `storeAr`, `storeEn` on every product of the search, `/api/catalog/products`, the cards of home and store pages (these now also have `soldOut`) and the saved products. The basket already had `merchantId`, which is the same id.
 - `?store=` takes the id first, then the old word. The search answers `store: { id, ar, en }` or null.
 - GET /api/catalog is unchanged: it reads only the old local preview database (`scripts/local-catalog.mjs`), whose tests run on the first migration alone. So `publicCatalogSql` and `Product` have no names.
