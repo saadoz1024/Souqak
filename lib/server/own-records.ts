@@ -6,11 +6,12 @@ import type { Person } from "./request.ts";
 /** The person from lib/server/request.ts, or the same person with the query of an open transaction. */
 export type Shopper = Pick<Person, "accountId" | "query">;
 
-export type FieldError = "required" | "invalid" | "too_long" | "not_supported" | "choose_another";
+export type FieldError = "required" | "invalid" | "too_long" | "not_supported" | "choose_another"
+  | "confirm_first" | "unchanged" | "expired";
 export type Errors = Record<string, FieldError>;
 
 const statuses = {
-  denied: 403, missing: 404, stale: 409, used: 409, full: 409,
+  denied: 403, missing: 404, stale: 409, used: 409, full: 409, too_many: 429,
   // Maybe saved, maybe not: the person must look again before trying again.
   unconfirmed: 503,
   unavailable: 503,
@@ -20,7 +21,7 @@ export type Failure = keyof typeof statuses;
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Errors }
-  | { ok: false; code: Failure; revision?: string; field?: string };
+  | { ok: false; code: Failure; revision?: string; field?: string; retryAfterMs?: number };
 
 export const invalid = (errors: Errors) => ({ ok: false, code: "invalid", errors }) as const;
 export const refuse = (code: Failure) => ({ ok: false, code }) as const;
@@ -46,6 +47,7 @@ export async function call<T>(query: Query, sql: string, values: unknown[],
     ok: false, code: answer.outcome as Failure,
     ...(typeof answer.revision === "string" && { revision: answer.revision }),
     ...(typeof answer.field === "string" && { field: answer.field }),
+    ...(typeof answer.retryAfterMs === "number" && { retryAfterMs: answer.retryAfterMs }),
   };
 }
 
@@ -73,8 +75,11 @@ export function unexpected(input: Record<string, unknown>, expected: readonly st
 /** Trimmed text of one line, or of several. A line break pasted into a one-line field becomes a space. */
 export function text(raw: unknown, limit: number, lines = false): { value: string } | { error: FieldError } {
   if (typeof raw !== "string") return { error: wrong(raw) };
-  const value = (lines ? raw.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ") : raw.replace(/\s+/g, " ")).trim();
-  if (!value) return { error: "required" };
+  // Direction overrides can reverse the words on a delivery label.
+  const plain = raw.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+  const value = (lines ? plain.replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ") : plain.replace(/\s+/g, " ")).trim();
+  // Marks that nobody sees are not words. The joiners inside a word stay.
+  if (!value.replace(/[\p{Cf}\s]/gu, "")) return { error: "required" };
   if (/[\p{Cc}\p{Cs}\uFFFD]/u.test(lines ? value.replaceAll("\n", " ") : value)) return { error: "invalid" };
   return value.length > limit ? { error: "too_long" } : { value };
 }
@@ -92,10 +97,13 @@ export function saudiMobile(value: unknown): string | null {
   return match ? "+966" + match[1] : null;
 }
 
-export function saudiPostalCode(value: unknown): string | null {
-  const code = typeof value === "string" && value.length <= 40 ? digits(value) : "";
-  return /^\d{5}$/.test(code) ? code : null;
+/** Exactly this many digits, such as the code from a message. */
+export function exactDigits(value: unknown, count: number): string | null {
+  const read = typeof value === "string" && value.length <= 40 ? digits(value) : "";
+  return /^\d+$/.test(read) && read.length === count ? read : null;
 }
+
+export const saudiPostalCode = (value: unknown) => exactDigits(value, 5);
 
 const headers = { "Cache-Control": "no-store" };
 const bodyLimit = 65536;
@@ -104,9 +112,11 @@ function reply(result: Result<object>) {
   if (result.ok) return Response.json({ result: result.value }, { headers });
   if (result.code === "invalid")
     return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  const { code, revision, field } = result;
-  return Response.json({ error: code, ...(revision && { revision }), ...(field && { field }) },
-    { status: statuses[code], headers });
+  const { ok: _, code, retryAfterMs, ...more } = result;
+  return Response.json({ error: code, ...more, ...(retryAfterMs !== undefined && { retryAfterMs }) }, {
+    status: statuses[code],
+    headers: { ...headers, ...(retryAfterMs !== undefined && { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) }) },
+  });
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {

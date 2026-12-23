@@ -122,7 +122,11 @@
   ],
   [
     "2026-12-24-people-lists.sql",
-    "8750b71ddd5a0fe77d7df8632ae88e2afb03c234e0acb69818e1b1a7fe3dd258"
+    "df5d3e673ba75379044b60cff660e882a80931013a479db82605b39e5f307e9e"
+  ],
+  [
+    "2026-12-24-product-options.sql",
+    "1c7d37455becdc0c49d5983a7c020bf81f53992080453a4c3e0358e9c6b9f69c"
   ],
   [
     "2026-12-24-shared-connection.sql",
