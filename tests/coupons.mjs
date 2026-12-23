@@ -505,12 +505,13 @@ test("coupons", async t => {
 
     const answer = await check({ code: " now " });
     assert.deepEqual(answer, { outcome: "ok", discountMinor: 2040, currency: "SAR",
-      lines: [{ line: "p-1", discountMinor: 840 }, { line: "p-2", discountMinor: 200 }, { line: "q-1", discountMinor: 1000 }],
+      lines: [["p-1", 840], ["p-2", 200], ["q-1", 1000]].map(([slug, discountMinor]) => ({ slug, optionId: null, discountMinor })),
       coupons: [{ code: "NOW", kind: "percent", value: 20, discountMinor: 1040 }, { code: "NOW", kind: "percent", value: 20, discountMinor: 1000 }] },
       "no internal id of a coupon or a store");
     const same = await use("sara", order(), "NOW", lines(["p-1", 4200], ["p-2", 999], ["q-1", 5000]), null);
     assert.deepEqual(same.lines.map(l => l.discountMinor), answer.lines.map(l => l.discountMinor), "the order gets what the check said");
-    assert.deepEqual((await check({ code: "NOW", items: ["p-2", "not-in-the-basket"] })).lines, [{ line: "p-2", discountMinor: 200 }]);
+    assert.deepEqual((await check({ code: "NOW", lines: [{ slug: "p-2" }, { slug: "not-in-the-basket" }] })).lines,
+      [{ slug: "p-2", optionId: null, discountMinor: 200 }]);
     assert.equal((await check({ code: "NOW" }, "omar")).discountMinor, 200, "each person's own basket");
 
     // A chosen option has its own price, and two options of one product are two lines.
@@ -523,14 +524,18 @@ test("coupons", async t => {
       (account_id, slug, option_id, quantity, saved, product_id, merchant_id, legacy_selection)
       VALUES ('omar','p-4',$1,1,false,'p-4','shop-a',false), ('omar','p-4',$2,2,false,'p-4','shop-a',false)`,
       [small, large]);
-    const chosen = await check({ code: "NOW", items: ["p-4"] }, "omar");
+    const chosen = await check({ code: "NOW", lines: [{ slug: "p-4", optionId: small }, { slug: "p-4", optionId: large }] },
+      "omar");
     assert.deepEqual([chosen.discountMinor, chosen.lines], [380,
-      [{ line: "p-4:" + small, discountMinor: 100 }, { line: "p-4:" + large, discountMinor: 280 }]]);
+      [{ slug: "p-4", optionId: small, discountMinor: 100 }, { slug: "p-4", optionId: large, discountMinor: 280 }]]);
+    assert.equal((await check({ code: "NOW", lines: [{ slug: "p-4", optionId: large }] }, "omar")).discountMinor, 280,
+      "one option of two");
 
     // The price of today, and nothing for a product that has left the shop.
     await admin("UPDATE souqak.products SET price_halalas=1000 WHERE id='p-1'");
     await admin("UPDATE souqak.products SET published=false WHERE id='p-2'");
-    assert.deepEqual((await check({ code: "NOW", items: ["p-1", "p-2"] })).lines, [{ line: "p-1", discountMinor: 400 }]);
+    assert.deepEqual((await check({ code: "NOW", lines: [{ slug: "p-1" }, { slug: "p-2" }] })).lines,
+      [{ slug: "p-1", optionId: null, discountMinor: 400 }]);
     await admin("UPDATE souqak.products SET price_halalas=2100 WHERE id='p-1'");
     await admin("UPDATE souqak.products SET published=true WHERE id='p-2'");
     for (const [code, expected] of [["OVER", "ended"], ["HALT", "stopped"], ["LATER1", "not_started"], ["FULL", "used_up"], ["DRAFT", "unknown"]])

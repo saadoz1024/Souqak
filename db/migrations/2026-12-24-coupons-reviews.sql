@@ -552,11 +552,11 @@ BEGIN
 END
 $$;
 
--- The person's own basket at today's selling price, all of it or only the ticked slugs, priced as the
--- order prices it: souqak.sale_line knows the price of a chosen option. A line is named by its slug,
--- and by "slug:option" when an option was chosen, because one product can be in the basket twice.
+-- The person's own basket at today's selling price, all of it or only the ticked lines, chosen and priced
+-- as the order does it: souqak.is_ticked and souqak.sale_line. choice is {"lines":[{slug, optionId}]},
+-- or {} for everything. A line is named "slug" or "slug:option", which no slug can contain.
 -- plpgsql, because the options come in a migration that runs after this one.
-CREATE FUNCTION souqak.coupon_basket(picked text[]) RETURNS jsonb
+CREATE FUNCTION souqak.coupon_basket(choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
     RETURN (
@@ -568,15 +568,15 @@ BEGIN
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
         CROSS JOIN LATERAL souqak.sale_line(p.id, i.option_id) goods
         WHERE i.account_id = souqak.request_user() AND i.quantity IS NOT NULL
-          AND (picked IS NULL OR i.slug = ANY (picked)) AND goods.state NOT IN ('gone', 'choose'));
+          AND souqak.is_ticked(choice, i.slug, i.option_id) AND goods.state NOT IN ('gone', 'choose'));
 END
 $$;
 
-CREATE FUNCTION souqak.check_coupon(typed text, picked text[]) RETURNS jsonb
+CREATE FUNCTION souqak.check_coupon(typed text, choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text := souqak.request_user();
-    basket jsonb := souqak.coupon_basket(picked);
+    basket jsonb := souqak.coupon_basket(choice);
     ids text[] := ARRAY(
         SELECT c.id FROM souqak.coupons c WHERE c.code = souqak.coupon_code(typed) AND c.state <> 'draft'
           AND c.merchant_id IN (SELECT p.merchant_id FROM jsonb_to_recordset(basket) AS l("productId" text)
@@ -594,7 +594,11 @@ BEGIN
     IF taken IS NULL THEN
         RETURN souqak.coupon_refusal(ids, person, basket, clock_timestamp());
     END IF;
-    RETURN souqak.coupon_answer(basket, taken);
+    taken := souqak.coupon_answer(basket, taken);
+    -- The names of the lines go back as the two fields they came from.
+    RETURN jsonb_set(taken, '{lines}', (SELECT jsonb_agg(jsonb_build_object('slug', split_part(l->>'line', ':', 1),
+        'optionId', nullif(split_part(l->>'line', ':', 2), ''), 'discountMinor', l->'discountMinor') ORDER BY n)
+        FROM jsonb_array_elements(taken->'lines') WITH ORDINALITY AS a(l, n)));
 END
 $$;
 
@@ -606,11 +610,11 @@ REVOKE ALL ON FUNCTION souqak.may_act_for_store(text), souqak.riyadh_day(timesta
     souqak.coupon_errors(text,jsonb), souqak.create_coupon(uuid,jsonb),
     souqak.change_coupon(text,bigint,text,jsonb), souqak.list_coupons(text,text,integer,integer),
     souqak.read_coupon(text), souqak.list_coupon_uses(text,text,integer,integer),
-    souqak.coupon_basket(text[]), souqak.check_coupon(text,text[]) FROM PUBLIC;
+    souqak.coupon_basket(jsonb), souqak.check_coupon(text,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.create_coupon(uuid,jsonb), souqak.change_coupon(text,bigint,text,jsonb),
     souqak.list_coupons(text,text,integer,integer), souqak.read_coupon(text),
     souqak.list_coupon_uses(text,text,integer,integer) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.check_coupon(text,text[]) TO sq_shopper;
+GRANT EXECUTE ON FUNCTION souqak.check_coupon(text,jsonb) TO sq_shopper;
 
 ---------------------------------------------------------------------------------------------------
 -- Reviews: one for each person and product, by somebody who received it.

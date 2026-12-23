@@ -56,6 +56,19 @@ const actions = {
   stop: "vendor.coupon.publish",
 } as const;
 
+type Line = { slug: string; optionId: string | null };
+
+// The field "lines" of the checkout, in the same form, so that the screens send one list to both.
+const ticked: Rule<Line[]> = value => {
+  const lines = Array.isArray(value) && value.length >= 1 && value.length <= 200 ? value.map(given => {
+    const { slug, optionId = null, ...rest } = (given ?? {}) as Record<string, unknown>;
+    return isId(slug) && !Object.keys(rest).length
+      && (optionId === null || (typeof optionId === "string" && /^v-[a-z0-9-]{1,80}$/.test(optionId)))
+      ? { slug, optionId } : null;
+  }) : [null];
+  return lines.includes(null) ? { error: "invalid" } : { value: lines as Line[] };
+};
+
 // JavaScript turns 30 February into 2 March, so the day must come back unchanged.
 const day: Rule<string> = value => {
   const read = matching(/^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/)(value);
@@ -154,19 +167,19 @@ export async function listCouponUses(member: Member, input: unknown):
     [coupon ?? null, search ?? null, page, size]);
 }
 
-/** What the code takes off this person's own basket right now. It saves and holds nothing. `items` are the
- * slugs that are ticked in the basket, or nothing for the whole basket. Prices never come from the browser. */
+/** What the code takes off this person's own basket right now. It saves and holds nothing. `lines` are the
+ * ticked lines of the basket, or nothing for the whole basket. Prices never come from the browser. */
 export async function checkCoupon(person: Person, input: unknown): Promise<Result<{
   discountMinor: number;
   currency: "SAR";
-  lines: { line: string; discountMinor: number }[];
+  lines: (Line & { discountMinor: number })[];
   coupons: { code: string; kind: Coupon["kind"]; value: number; discountMinor: number }[];
 }>> {
-  const read = readFields(input, { code: text(100), items: optional(idList(200)) });
+  const read = readFields(input, { code: text(100), lines: optional(ticked) });
   if (read.fields) return invalid(read.fields);
   if (!shopperPermits(person.accountId, "shopper.coupon.use")) return no("denied");
-  return ask(person.query, "SELECT souqak.check_coupon($1,$2::text[]) AS answer",
-    [read.values.code, read.values.items ?? null]);
+  return ask(person.query, "SELECT souqak.check_coupon($1,$2::jsonb) AS answer",
+    [read.values.code, JSON.stringify({ lines: read.values.lines })]);
 }
 
 /** Without `id`: the list and a new coupon. With it: one coupon, its history and its changes. */

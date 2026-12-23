@@ -88,7 +88,8 @@ test("wrong input and a missing permission never reach the database", async () =
     await refused(listCoupons(value, wrong), "invalid");
   await refused(listCouponUses(value, { coupon: "x" }), "invalid");
   await refused(checkCoupon(value, { code: " " }), "invalid");
-  await refused(checkCoupon(value, { code: "SAVE20", items: "cup" }), "invalid");
+  for (const lines of ["cup", [], [{}], [{ slug: "cup", optionId: "x" }], [{ slug: "cup", price: 1 }]])
+    await refused(checkCoupon(value, { code: "SAVE20", lines }), "invalid");
   await refused(checkCoupon({ ...value, accountId: "" }, { code: "SAVE20" }), "denied");
 
   const without = (name: string) => ({ ...value, memberships: member(null, all.filter(p => p !== name)).value.memberships });
@@ -162,9 +163,10 @@ test("a shopper's code is checked with POST, so it stays out of addresses and lo
   const { value, calls } = member({ outcome: "below_minimum", minimumMinor: 5000, basketMinor: 4200 });
   const handle = createShopperCoupon(async () => value, origin);
   const path = "/api/shopper/coupon";
-  const refused = await handle(request({ code: " save20 ", items: ["mug", "cup"] }, {}, { path }));
+  const refused = await handle(request({ code: " save20 ", lines: [{ slug: "mug" }, { slug: "cup", optionId: null }] }, {}, { path }));
   assert.deepEqual([refused.status, await refused.json()], [409, { error: "below_minimum", minimumMinor: 5000, basketMinor: 4200 }]);
-  assert.deepEqual(calls, [["save20", ["cup", "mug"]]]);
+  assert.deepEqual(calls, [["save20",
+    JSON.stringify({ lines: [{ slug: "mug", optionId: null }, { slug: "cup", optionId: null }] })]]);
   assert.equal((await handle(request(undefined, {}, { method: "GET", path: path + "?code=SAVE20" }))).status, 405);
   const priced = await handle(request({ code: "SAVE20", priceMinor: 1 }, {}, { path }));
   assert.deepEqual(await priced.json(), { error: "invalid", fields: { priceMinor: "not_supported" } });

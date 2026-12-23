@@ -1,4 +1,13 @@
 // SIMULATED payment. No company is called, no card is asked for and no money moves.
+//
+// The shopper says how it ended, so it must never run where real people order. It is off unless
+// SOUQAK_SIMULATED_PAYMENT is 1, and off whatever is set on a server that others can reach.
+
+/** `origin` is the checked address of the app. Plain http is accepted for this computer only. */
+export function simulatedPaymentOpen(origin: string, env: Record<string, string | undefined>): boolean {
+  return env.SOUQAK_SIMULATED_PAYMENT === "1" && env.SOUQAK_PREVIEW_MODE === undefined
+    && /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin);
+}
 
 export type PaymentResult = "succeeded" | "failed" | "abandoned";
 

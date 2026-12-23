@@ -542,7 +542,8 @@ BEGIN
     RETURN (
         SELECT jsonb_agg(jsonb_build_object(
             'line', l.line, 'productId', l.product_id, 'slug', l.slug,
-            'nameAr', l.name_ar, 'nameEn', l.name_en, 'optionAr', l.option_ar, 'optionEn', l.option_en,
+            'nameAr', l.name_ar, 'nameEn', l.name_en,
+            'optionId', l.option_id, 'optionAr', l.option_ar, 'optionEn', l.option_en,
             'quantity', l.quantity, 'unitPriceMinor', l.unit_price_minor,
             'originalPriceMinor', l.original_price_minor,
             'amountMinor', l.unit_price_minor * l.quantity, 'discountMinor', l.discount_minor) ORDER BY l.line)

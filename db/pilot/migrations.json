@@ -106,7 +106,7 @@
   ],
   [
     "2026-12-23-shared-notifications.sql",
-    "23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d"
+    "7f1c3ec41fb8b12b49767dee23e821cc800cfe453806b1b2ef31db82516de910"
   ],
   [
     "2026-12-24-account-security.sql",
@@ -121,8 +121,16 @@
     "630ead8f581294cd6450e625d2a12f2ae90d7a02845e5f9abb1a2380b8c47bbc"
   ],
   [
+    "2026-12-24-manufacturing.sql",
+    "3fdb88bf04a1dbcb01913e80bc67ae1fce0c1f6d660c6418a7b8d729e7b7a357"
+  ],
+  [
+    "2026-12-24-messages.sql",
+    "28dfba360a8a7f565db0593e35168d63b80d68b5a63d1e41963404a923214ca7"
+  ],
+  [
     "2026-12-24-orders.sql",
-    "81f1808273beb7f56d0725397e45e7cff6794e60ecaa511c19036cd0ea8187b3"
+    "c41cb77307a8d49d53cbf742063fcdc16f6461acc65b14469e02a9dd92bdab7d"
   ],
   [
     "2026-12-24-people-lists.sql",
@@ -130,7 +138,7 @@
   ],
   [
     "2026-12-24-product-options.sql",
-    "b423030ef575d2472d2073f8083dda0cf24f56844a2f8c99dd1b8c125d85eba9"
+    "73600f0c2af79298da98b4e67d060da0e2bf9a039c896a1b48b33492c968e70c"
   ],
   [
     "2026-12-24-quotes.sql",
