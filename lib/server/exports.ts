@@ -1,5 +1,6 @@
 // Lists to take out, as CSV: the same rows and columns as on the screen, nothing more. Server only.
 // The database writes who took how many rows, never what was in them.
+import { closed } from "./access-switches.ts";
 import { readFilter } from "./customers.ts";
 import { call, createRoute, invalid, refuse, unexpected, type FieldError, type Result,
   type Route } from "./own-records.ts";
@@ -114,6 +115,8 @@ function readOrderFilter(input: Record<string, unknown>, states: (value: string)
 }
 
 type Kind<Row> = {
+  /** The rows name customers, so the list stays closed until SOUQAK_CUSTOMER_LISTS is on. */
+  people: boolean;
   right: string;
   name: string;
   statement: string;
@@ -124,6 +127,8 @@ type Kind<Row> = {
 };
 
 async function take<Row>(kind: Kind<Row>, actor: Actor, input: Record<string, unknown>): Promise<Result<Export>> {
+  const off = kind.people ? closed("customers") : null;
+  if (off) return off;
   if (!may(actor, kind.right)) return refuse("denied");
   const errors: [string, FieldError][] = unexpected(input, ["language", ...kind.fields]);
   const language: Language = input.language === "en" ? "en" : "ar";
@@ -142,18 +147,18 @@ async function take<Row>(kind: Kind<Row>, actor: Actor, input: Record<string, un
 }
 
 const customers: Kind<CustomerRow> = {
-  right: "vendor.customer.export", name: "customers", columns: customerColumns,
+  people: true, right: "vendor.customer.export", name: "customers", columns: customerColumns,
   statement: "SELECT souqak.export_customers($1::jsonb) AS answer",
   fields: ["search", "city", "state"], filter: readFilter,
 };
 const storeOrders: Kind<OrderRow> = {
-  right: "vendor.order.export", name: "orders", columns: orderColumns,
+  people: true, right: "vendor.order.export", name: "orders", columns: orderColumns,
   statement: "SELECT souqak.export_store_orders($1::jsonb) AS answer",
   fields: ["status", "from", "to", "search"],
   filter: input => readOrderFilter(input, value => orderStates.includes(value)),
 };
 const supplierOrders: Kind<SupplierRow> = {
-  right: "supplier.order.export", name: "supplier-orders", columns: supplierColumns,
+  people: false, right: "supplier.order.export", name: "supplier-orders", columns: supplierColumns,
   statement: "SELECT souqak.export_supplier_orders($1::jsonb) AS answer",
   fields: ["status", "from", "to", "search"],
   filter: input => readOrderFilter(input, value => /^[a-z-]{1,30}$/.test(value)),

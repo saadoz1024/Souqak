@@ -154,7 +154,7 @@
   ],
   [
     "2026-12-24-18-options-in-orders.sql",
-    "fb6829f462f967bef92007ff43005e179d7cc820a09d9216c2af5e1e798f3a14"
+    "49f982cf8a95504d7d70f2e8a28218517f9b65a26c3219acfd93bc2583aad6c3"
   ],
   [
     "2026-12-24-19-quotes.sql",
@@ -175,6 +175,10 @@
   [
     "2026-12-24-23-notices.sql",
     "6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040"
+  ],
+  [
+    "2026-12-25-fulfilment.sql",
+    "f318025bf372838c3cf5349f5ec7f83658d9539f0cc834d8662aee8ea890bcd0"
   ],
   [
     "2026-12-25-money.sql",

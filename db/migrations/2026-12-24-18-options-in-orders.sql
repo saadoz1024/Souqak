@@ -36,6 +36,19 @@ $$;
 CREATE TRIGGER require_option_in_basket BEFORE INSERT OR UPDATE ON souqak.shopper_items
     FOR EACH ROW EXECUTE FUNCTION souqak.require_option_in_basket();
 
+-- The one word for a line of the basket and of the order, from the answer of sale_line. Words only: the
+-- number in stock is the store's business. choose: the product got options after it was put in the basket.
+CREATE FUNCTION souqak.line_word(state text, available bigint, quantity integer) RETURNS text
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT CASE WHEN $1 IS NULL OR $1 = 'gone' THEN 'unavailable'
+                WHEN $1 = 'choose' THEN 'choose'
+                WHEN $2 IS NULL THEN 'unknown'
+                WHEN $2 < 1 THEN 'out-of-stock'
+                WHEN $2 < $3 THEN 'insufficient'
+                ELSE 'sufficient' END
+$$;
+REVOKE ALL ON FUNCTION souqak.line_word(text,bigint,integer) FROM PUBLIC;
+
 -- The signed-in shopper's lines that name a combination, with its own price and words. availability is
 -- NULL for a line without a quantity. The prices are NULL when the combination is no longer on sale.
 CREATE FUNCTION souqak.shopper_basket_option_lines()
@@ -43,12 +56,7 @@ RETURNS TABLE(slug text, option_id text, availability text, price_halalas bigint
     label_ar text, label_en text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT i.slug, i.option_id,
-        CASE WHEN i.quantity IS NULL THEN NULL
-             WHEN goods.state = 'gone' THEN 'unavailable'
-             WHEN goods.available IS NULL THEN 'unknown'
-             WHEN goods.available < 1 THEN 'out-of-stock'
-             WHEN goods.available < i.quantity THEN 'insufficient'
-             ELSE 'sufficient' END,
+        CASE WHEN i.quantity IS NOT NULL THEN souqak.line_word(goods.state, goods.available, i.quantity) END,
         CASE WHEN goods.state <> 'gone' THEN goods.price_halalas END,
         CASE WHEN goods.state <> 'gone' THEN greatest(goods.original_halalas, goods.price_halalas) END,
         goods.label_ar, goods.label_en
@@ -65,16 +73,11 @@ $$;
 CREATE OR REPLACE FUNCTION souqak.shopper_basket_availability()
 RETURNS TABLE(slug text, availability text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT i.slug, CASE
-        WHEN st.on_hand IS NULL THEN 'unknown'
-        WHEN st.on_hand - st.held = 0 THEN 'out-of-stock'
-        WHEN st.on_hand - st.held < i.quantity THEN 'insufficient'
-        ELSE 'sufficient'
-    END
+    SELECT i.slug, souqak.line_word(goods.state, goods.available, i.quantity)
     FROM souqak.shopper_items i
     JOIN souqak.shopper_catalog c USING (slug, product_id, merchant_id)
     JOIN pg_catalog.pg_roles r ON r.rolname = session_user
-    LEFT JOIN inventory.stock st USING (product_id, merchant_id)
+    CROSS JOIN LATERAL souqak.sale_line(i.product_id, NULL) goods
     WHERE i.account_id = souqak.shopper_id() AND i.quantity IS NOT NULL AND i.option_id IS NULL
       AND pg_has_role(session_user, 'sq_shopper', 'USAGE')
       AND NOT r.rolsuper AND NOT r.rolbypassrls
@@ -282,12 +285,7 @@ BEGIN
             i.merchant_id, i.product_id, i.slug, i.quantity, p.name_ar, p.name_en,
             i.option_id, goods.label_ar, goods.label_en, goods.price_halalas AS price,
             greatest(goods.original_halalas, goods.price_halalas) AS original,
-            -- Words only: the number in stock is the store's business.
-            CASE WHEN p.id IS NULL OR goods.state IN ('gone', 'choose') THEN 'unavailable'
-                 WHEN goods.available IS NULL THEN 'unknown'
-                 WHEN goods.available < 1 THEN 'out-of-stock'
-                 WHEN goods.available < i.quantity THEN 'insufficient'
-                 ELSE 'sufficient' END AS availability
+            souqak.line_word(goods.state, goods.available, i.quantity) AS availability
         FROM souqak.shopper_items i
         LEFT JOIN (souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id)
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
