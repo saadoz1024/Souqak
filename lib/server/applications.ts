@@ -124,7 +124,7 @@ const picked = (answer: Record<string, unknown>) => answer.application as Applic
 /** The newest application, or null before the first one. */
 export async function readApplication(person: Person): Promise<Result<Application | null>> {
   if (!shopperPermits(person.accountId, own)) return refuse("denied");
-  return ask(person.query, "own_application()", [], picked);
+  return ask(person.query, "service_private.own_application()", [], picked);
 }
 
 /** One open application per person. Starting again answers with that one, unchanged. */
@@ -132,7 +132,7 @@ export async function startApplication(person: Person, kind: unknown): Promise<R
   if (!shopperPermits(person.accountId, own)) return refuse("denied");
   const checked = checkStep("kind", kind);
   if ("errors" in checked) return invalid(checked.errors);
-  return ask(person.query, "start_application($1)", [checked.value], picked);
+  return ask(person.query, "service_private.start_application($1)", [checked.value], picked);
 }
 
 /** Saves one whole step. `revision` is the version the person was looking at. */
@@ -144,7 +144,7 @@ export async function saveApplication(person: Person, id: unknown, revision: unk
   const entry = checkStep(step, entered);
   const checked = "errors" in entry ? entry : await checkFiles(person, step as string, entry.value, files);
   if ("errors" in checked) return invalid(checked.errors);
-  return ask(person.query, "save_application($1,$2::bigint,$3,$4::jsonb)",
+  return ask(person.query, "service_private.save_application($1,$2::bigint,$3,$4::jsonb)",
     [id, revision, step, JSON.stringify(checked.value)], picked);
 }
 
@@ -153,7 +153,7 @@ export async function sendApplication(person: Person, id: unknown, revision: unk
   if (!shopperPermits(person.accountId, own)) return refuse("denied");
   if (!isId(id)) return refuse("missing");
   if (!isRevision(revision)) return invalid({ revision: revision === undefined ? "required" : "invalid" });
-  return ask(person.query, "send_application($1,$2::bigint)", [id, revision], picked);
+  return ask(person.query, "service_private.send_application($1,$2::bigint)", [id, revision], picked);
 }
 
 /** Without `id`: read one's own application or start one. With it: save a step or send. */
@@ -183,7 +183,7 @@ export async function readSetup(member: Member, shipping?: ShippingCheck):
   Promise<Result<{ steps: SetupStep[]; done: number }>> {
   if (!permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships,
     "vendor.setup.read", member.merchantId)) return refuse("denied");
-  const found = await ask(member.query, "setup_progress($1)", [member.merchantId],
+  const found = await ask(member.query, "service_private.setup_progress($1)", [member.merchantId],
     answer => answer.steps as Record<string, boolean | null>);
   if (!found.ok) return found;
   const known: Record<string, boolean | null> = { ...found.value, shipping: await shipping?.(member) ?? null };

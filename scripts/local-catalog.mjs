@@ -1,7 +1,7 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import { join } from "node:path";
+import pg from "pg";
 import { createCatalogReader } from "../lib/server/catalog-connection.ts";
 
 function checkSocket(host) {
@@ -20,11 +20,7 @@ export function installLocalCatalog(host, port) {
       Object.keys(process.env).some(key => /^(PG|RENDER|VERCEL|SOUQAK_)/.test(key)))
     throw new Error("Invalid local configuration");
   checkSocket(host);
-  const require = createRequire(import.meta.url);
-  const path = "../../node_modules/pg";
-  if (require(path + "/package.json").version !== "8.16.3") throw new Error("Invalid pg version");
-  const { Pool } = require(path);
-  const reader = createCatalogReader(host, config => new Pool(config));
+  const reader = createCatalogReader(host, config => new pg.Pool(config));
   process.env.SOUQAK_DASHBOARD_ORIGIN = "http://127.0.0.1:" + port;
   process.env.SOUQAK_LOCAL_CATALOG = "local";
   Object.defineProperty(globalThis, "souqakCatalogRead", {

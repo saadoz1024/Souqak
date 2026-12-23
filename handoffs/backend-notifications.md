@@ -1,18 +1,19 @@
 # Backend piece 13: notifications
 
-- Status: active, at rest until the builder is called back. Part 1 (telling people) is built and pushed. Part 2 (reading and settings) is designed, nothing of it is written
+- Status: complete. Part 1 (telling people) is joined into `backend/base`. Part 2 (reading and settings) is built, pushed and waiting to be joined
 - Owner session: backend builder for piece 13. Reports go to the Backend Vice Head
-- Branch: `backend/notifications`, part 1 at `dbfcf274`, with `backend/base` merged in up to `7557ae04`
+- Branch: `backend/notifications`, part 2 at `e838cc6d`, with `backend/base` merged in up to `63a598e9`
 - Running version: none, not released
 - Updated: 23 December 2026
 
 ## Goal
-Something happens to an order, a quote or an account, and the right people are told once, in Arabic and English. Each person sees their own list behind the bell in all five areas, marks notices as read, opens the subject while they may still see it, and chooses what they receive. Email, SMS and push are simulated.
+The right people are told once, in Arabic and English. Each person sees their own list behind the bell, marks notices as read, opens the subject while they may still see it, and chooses what they receive. Email, SMS and push are simulated.
 
-## Part 1, built
-Files: `db/migrations/2026-12-24-notifications.sql`, `tests/notifications.mjs`, two names in `shopperActions` in `lib/membership.ts`.
+## Built
+Files: `db/migrations/2026-12-23-shared-notifications.sql`, `lib/server/notifications.ts`, `app/api/notifications/**`, `tests/notifications.mjs`, `tests/notifications.test.ts`.
 
-How another piece tells somebody, from its own database function, after that function has checked the permission:
+### Telling (for other pieces)
+From your own database function (`SECURITY DEFINER`, same owner), after it has checked the permission:
 
 ```sql
 PERFORM souqak.notify('shop.order.shipped', order_id, person => shopper_id,
@@ -21,84 +22,72 @@ PERFORM souqak.notify('vendor.order.new', order_id, business => store_id,
     permission => 'vendor.order.read', vals => jsonb_build_object('number', order_number));
 ```
 
-- No app role may execute it. The calling function needs `SECURITY DEFINER` and the same owner. A trigger function works in the same way.
-- The 84 kinds are the rows of `souqak.notification_kinds`: `<area>.<thing>.<event>`. Kinds of `account` and `shop` take a person. The others take a business and a permission, and reach the active members who hold it. With `person` as well, only that member.
-- `step` is needed only when the same kind can happen again to the same subject: a message id or a revision.
-- A wrong call raises, so the step of the caller rolls back.
-- It returns how many people were newly told. A second run of the same step returns 0.
+The kinds are the 84 rows of `souqak.notification_kinds`. `step` is needed only when the same kind can happen again to the same subject.
 
-Tables: `notification_kinds`, `notifications` (one row per person), `notification_settings`, `notification_choices`, `simulated_outbox`. Row security is on and nothing is granted.
+### Routes
+| Route | What |
+|---|---|
+| `GET /api/notifications` | list: `topic`, `state` (`unread`, `read`), `since`, `before`, `size` (20, at most 50) |
+| `GET /api/notifications/unread` | the number on the bell |
+| `POST /api/notifications/read` | `{ ids }`, or `{ through, topic? }` |
+| `GET`, `POST /api/notifications/settings` | POST: `revision`, `quiet`, `quietFrom`, `quietTo`, `choices: { "<kind>": { on, email, sms, push } }` |
+| `GET /api/notifications/[id]` | `{ type, id }` of the subject. It does not mark as read |
 
-## Part 2, the design
-Put the new functions into the same migration file. No database has run it, so it may change. Each is `SECURITY DEFINER`, is granted to `sq_shopper`, checks `souqak.shopper_allowed('shopper.notification.read')` or `'.write'` first, and answers jsonb with an `outcome`, like the functions in the products migration.
+`?business=<id>` chooses the bell of a business. It shows the notices whose permission the person still holds there, and their own `account.` notices. Without it: the bell of the shop.
 
-**Which notices a person sees.** One small function without a grant, used by list, count, mark and open:
-- no business: the bell of the shop, so every row of the person without a business
-- a business: its rows whose `permission` the person still holds there, and the person's `account.` rows
-- The rights are computed once: the names in the person's membership for which `souqak.allowed(business, name)` is true. None at all answers `denied`.
-- `souqak.allowed` is true only for the active business. Use `who.member(headers, business)`, which sets it, and `who.person(headers)` without a business. Never `set_config`.
+### Opening a subject
+| Type | Checked by |
+|---|---|
+| account | own account |
+| application | `readApplication`, the newest application only |
+| order | `readOrder`, or `readStoreOrder` for a vendor |
+| product | `readProduct`, only in a business bell |
+| support-request | `service_private.read_case` |
+| return, purchase, payout, conversation, quote, manufacturing, review, offer, invitation, team, store, report | answer `missing`: not built |
 
-| Function | Takes | Answers |
-|---|---|---|
-| list | business, topic, state `unread` or `read`, since, `before` (id of the last one shown), size 20, at most 50 | items, next, unread. An item has id, kind, topic, important, title and text in ar and en, at, read. Never the subject id |
-| count | business | unread, for the number on the bell |
-| mark | business, `ids` (1 to 100) or `through` (the newest id on the screen) with an optional topic | marked, unread. `through` leaves a notice unread that arrived after the screen was loaded. No visible id is `missing` |
-| open | id, business | `{ type, id }` of the subject. It changes nothing: the board says that opening does not change the read state (VEN-031, SUP-013, INV-002, FAC-004) |
-| settings | nothing | revision, quiet hours, and every kind with area, topic, title, important, fixed, on, email, sms, push |
-| change settings | the revision the person saw, quiet hours, choices per kind | the new settings. `stale` with the revision, or errors per field: `locked`, `unknown`, `invalid`. One history line: who, when, what |
-
-**Server**, `lib/server/notifications.ts`: `createNotifications(who, origin, canSee)`.
-- `canSee` is a record of subject type to `(person, id) => Promise<boolean>`, one from each piece. Open asks the database first and then this check. An unknown type, somebody else's notice, a withdrawn right and a subject that is gone all answer the same `missing`.
-- `shopperPermits(accountId, name)` before each call.
-- Use `stop`, `readJson`, `send`, `failed` and `Result` from `lib/server/route.ts` of piece 2. It is on `backend/sign-in` and comes with `backend/base`. Write no copy.
-
-**Routes**: `GET /api/notifications`, `GET /api/notifications/unread`, `POST /api/notifications/read`, `GET` and `POST /api/notifications/settings`, `GET /api/notifications/[id]`. `?business=` chooses the bell. `app()` null answers 404.
-
-**Tests to write**: the good path; another person; another store; a member without the permission; a right that is withdrawn; marking twice; `through` with a later notice; paging with equal times; the settings conflict; a fixed kind refused by the database; the closed routes; the handler in `tests/notifications.test.ts`; one break on purpose.
-
-## Subject types that need a check
-`account` (2 and 20), `invitation` and `team` (team), `application` and `support-request` (14), `order`, `purchase`, `return` and `payout` (orders and what follows it), `product` and `offer` (4, 10, 19), `review` (19), `conversation` (8), `quote` (9), `manufacturing` (12), `store` and `report` (investors).
-
-## Decisions of the builder, not of Saad
-- Money kinds are always in the bell; the person may switch off their email, SMS and push. Safety kinds are always in the bell and always go by email. Only safety ignores the quiet hours.
-- Quiet hours follow the clock of Riyadh. The copy waits until they end. The bell shows the notice at once.
-- A notice holds no name of a store, product or person, and no words that somebody typed. The values are an order number, an amount, a count or a percentage.
-- The starting email, SMS and push choices follow the grid on V035.
-- `notify` in TypeScript was removed: with the right to call it, any route could have told any person anything from the list.
+A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notifications.ts`. No notice has a file as its subject, so piece 7 has no check.
 
 ## Must be joined
-- `db/pilot/migrations.json` needs `2026-12-24-notifications.sql`. At `dbfcf274` the checksum is `06060543cc6c9b67cdc0b65492e119c029b09e70e5b8f20c259e325320edf9de`. Part 2 changes it.
-- Six pieces sort before `2026-12-24-notifications.sql`: account-security, applications, coupons-reviews, listing-review, manufacturing, messages. Their plpgsql functions may call `souqak.notify`, because the name is looked up when they run. A `LANGUAGE sql` function there would fail, and so would a new row in `notification_kinds`. I proposed the name `2026-12-23-shared-notifications.sql` to the Backend Vice Head, as for the files of piece 7. Not answered yet. The content stays the same.
-- Piece 20 planned to call it from TypeScript. A trigger on its `auth_private.history` can do it, with the id of the line as `step`.
-- `vendor.team.invite` is not in `souqak.permissions` yet, so it cannot choose the receivers.
+- `db/pilot/migrations.json`: the checksum of `2026-12-23-shared-notifications.sql` changed. At `e838cc6d` it is `0df1cfe991558d41ebdc4d5a0c4184176808e785b6ebbce8d4a02c3d0f787304`.
+- Nothing in the base calls `souqak.notify` yet. Orders, applications, listing review and support each have to add their calls, or no notice appears.
+- Low stock (S001, S009), for piece 4, which owns the limit of each product:
+  `PERFORM souqak.notify('vendor.stock.low', product_id, business => store_id, permission => 'vendor.catalog.read', vals => jsonb_build_object('count', left), step => <what makes this crossing new>);`
+  A supplier: `supplier.stock.low` with `supplier.catalog.read`.
+- Supplier orders have no check yet, so a `supplier.order.new` notice opens as `missing`.
+- `vendor.team.invite` can choose receivers now that it is in `souqak.permissions`. The team piece has to call `notify`.
+- Piece 20 planned to call it from TypeScript. That is not possible: a trigger on its `auth_private.history` can do it.
 - A real sender needs the address from the profile piece. Accounts keep only a digest of it.
+- There are no notices for Souqak staff. No kind and no bell for them.
 
 ## For Saad
-- V035 draws switches for payments. They are fixed on, by the rule for this piece. Is that right?
+- W009, who may send offers to shoppers: nothing sends offers. Who may?
+- V035 draws switches for payments. They are fixed on. Is that right?
 - Quiet hours start switched off, from 22:00 to 07:00 when switched on.
 - Offers start in the bell only, without email or SMS.
+- V035, V043: real email and SMS stay simulated.
 - I001 shows a payment to an investor. There is no such kind, because investment is introductions only.
 
-## Checked at `dbfcf274`
+## Decisions of the builder, not of Saad
+- Money kinds are always in the bell; email, SMS and push can be switched off. Safety kinds are always in the bell and by email. Only safety ignores quiet hours, which follow Riyadh time.
+- A notice holds no name and no typed words, only an order number, amount, count or percentage.
+- No route and no TypeScript can tell anybody anything: only a database function can.
+
+## Checked at `e838cc6d`
 | Check | Result |
 |---|---|
-| `tests/notifications.mjs`, embedded database, one shared app login | 10 of 10, counting the parent |
-| The same with the grant put back on purpose | the new case fails, the others pass |
-| The eight other embedded suites that apply every migration | 92 of 92 |
-| `tests/permissions.mjs`, all migrations in order as the pilot owner, type check | passed at `277b7be7` (8 of 8, 25 files, clean). WAITING in the queue for `dbfcf274` |
-| Pilot list in `tools/test-db.mjs migrations` | fails until the Vice Head adds the file |
+| `tests/notifications.mjs`, embedded database | 15 of 15, counting the parent |
+| The same with the permission filter of the bell removed on purpose | the business case fails |
+| `tests/*.test.ts` | 526 of 527 pass, none fails |
+| permissions, account-store, product-management, files, files-routes, orders, applications | 158 of 158 |
+| addresses, listing-review, shared-connection, sign-in, account-routes, supplier-products, inventory, stock-reservation | 85 of 85 |
+| app-database, shopper-basket, basket-price-inventory, checkout-review, web-049, team-grant-change | 37 pass, 1 skipped by the suite itself |
+| Type check | clean |
+| `tools/test-db.mjs migrations` | fails on the old pin, until the Vice Head pins the file |
 
-Not checked: a real PostgreSQL server, two transactions at the same moment, and how the texts read to an Arabic speaker.
+Not checked: a real PostgreSQL server, two transactions at the same moment, speed with many notices, a build of the app, and how the texts read to an Arabic speaker.
 
 ## Approvals given
 None. Nobody has approved a grant, a database change on test, or a release.
 
 ## Next step
-1. `git fetch origin && git merge origin/backend/base`. It was at `88a5486c` and had the kind `staff` in the permission table.
-2. Write the functions of part 2 with their cases in `tests/notifications.mjs`. Push.
-3. When `lib/server/route.ts` is in the base: the server file, the routes and `tests/notifications.test.ts`. Push.
-4. Break one check on purpose, run the checks below, and send the last report, under 200 words.
-
-Checks, through the queue and in the background, because the wait is longer than the tests: `node --test tests/notifications.mjs`, `node --test tests/permissions.mjs`, `node --test tests/*.test.ts`, `node tools/test-db.mjs migrations`, `npx tsc --noEmit`, and the embedded suites that apply every migration (account-store, product-management, inventory, stock-reservation, shopper-basket, basket-price-inventory, checkout-review, web-049-signed-in-selection).
-
-Slow here: `git log --all`, and any search through the whole folder. Use `git grep`.
+None for the builder, unless the Vice Head or a review sends something back.

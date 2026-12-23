@@ -94,7 +94,7 @@ const empty = { illustrative: true, items: [] };
 const visible = ({ listed, ...item }) => ({ illustrative: true, items: [item] });
 
 for (const upgrade of [true, false]) test(upgrade ? "legacy listings" : "fresh directory", async () => {
-  const bin = resolve("node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("db-"));
   try {
     assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
