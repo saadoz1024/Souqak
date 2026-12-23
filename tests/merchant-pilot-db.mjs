@@ -154,7 +154,8 @@ async function testNativePilot(t, prefix) {
   const state = () => sql(`SELECT id, active FROM souqak.stores ORDER BY id;
     SELECT merchant_id, revision, payload FROM team_private.state ORDER BY merchant_id;
     SELECT product_id, revision, on_hand, held, hold_count FROM inventory.stock ORDER BY product_id;
-    SELECT * FROM inventory.basket_stock_holds ORDER BY merchant_id, account_id, product_id;
+    -- Every column but the one a later migration adds. The upgrade checks that one by itself.
+    SELECT to_jsonb(h) - 'option_id' FROM inventory.basket_stock_holds h ORDER BY merchant_id, account_id, product_id;
     SELECT * FROM appearance_private.drafts ORDER BY merchant_id`);
   if (prefix === 0) {
     await bootstrap(runner, "--initialize");
@@ -600,6 +601,8 @@ async function testNativePilot(t, prefix) {
   assert.equal(history(), expectedHistory(expanded.length));
   assert.equal(state(), before);
   assert.equal(publicationState(), savedPublication);
+  // What later migrations add stays empty in rows from before: nobody knows the option.
+  assert.equal(sql(`SELECT count(*), count(option_id) FROM inventory.basket_stock_holds`), "1|0");
   if (prefix === 17) {
     assert.equal(sql(publish), "ok|3");
     assert.equal(publicationState(), savedPublication);

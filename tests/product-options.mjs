@@ -147,6 +147,13 @@ test("product options, combinations and stock", async t => {
     await assert.rejects(reserve(id), { code: "23514" });
     const goods = await row("SELECT held::int, revision::int FROM inventory.stock WHERE product_id=$1", [id]);
     assert.deepEqual(goods, { held: 0, revision: 1 });
+    // A hold that names its combination is taken.
+    await db.exec("BEGIN");
+    const hold = option => db.query(`INSERT INTO inventory.basket_stock_holds (account_id, request_key, product_id, merchant_id,
+      slug, basket_revision, quantity, option_id) VALUES ('shopper',gen_random_uuid(),$1,'shop-a',$1,1,1,$2)`, [id, option]);
+    await hold(made.combinations[0].id);
+    await assert.rejects(hold(null), { code: "23514" });
+    await db.exec("ROLLBACK");
   });
 
   await t.test("a conflict saves nothing: another editor, or a sale in between", async () => {
@@ -476,7 +483,7 @@ test("product options, combinations and stock", async t => {
       unnest(ARRAY['public','app_login','sq_guest','sq_shopper','sq_accounts','sq_publish','sq_member']) AS role
       WHERE has_function_privilege(role, name, 'EXECUTE') ORDER BY name, role`, [shop.made]);
     assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(),
-      [...open, ...shown].map(name => "app_login souqak." + name).sort());
+      [...open, ...shown, "shopper_basket_option_lines()"].map(name => "app_login souqak." + name).sort());
     const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_specifications", "product_warnings", "product_options",
       "product_combinations", "combination_values", "catalog_history", "option_settings"];
     const reach = await db.query(`SELECT t, role FROM unnest($1::text[]) AS t,
