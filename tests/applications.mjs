@@ -59,7 +59,8 @@ test("store applications and their review", async t => {
     await app.addPerson(name);
     const person = app.person(name);
     let application = good(await startApplication(person, kind));
-    for (const [step, value] of Object.entries({ ...answers, store: { ...answers.store, link } }))
+    const documents = [await upload(person)];
+    for (const [step, value] of Object.entries({ ...answers, store: { ...answers.store, link }, documents }))
       application = good(await saveApplication(person, application.id, application.revision, step, value));
     return { person, application, link };
   }
@@ -78,13 +79,20 @@ test("store applications and their review", async t => {
     mine = good(await saveApplication(sara, mine.id, "1", "kind", "vendor"));
     mine = good(await saveApplication(sara, mine.id, mine.revision, "person", answers.person));
     assert.deepEqual(why(await sendApplication(sara, mine.id, mine.revision)),
-      { activities: "required", store: "required", address: "required" });
+      "uploads_closed", "nobody can add a document, so nothing on the page would help");
+    assert.deepEqual(why(await sendApplication(sara, mine.id, mine.revision, true)),
+      { activities: "required", store: "required", address: "required", documents: "required" });
 
     mine = good(await readApplication(app.person("sara")));
     assert.deepEqual([mine.kind, mine.steps.person.phone], ["vendor", "+966500000000"]);
     for (const step of ["activities", "store", "address"])
       mine = good(await saveApplication(sara, mine.id, mine.revision, step, answers[step]));
     assert.equal(mine.steps.address.postalCode, "12345");
+    assert.deepEqual([mine.documentsAsked, mine.uploadsOpen], [{ atLeast: 1, types: [] }, false]);
+    assert.equal(why(await sendApplication(sara, mine.id, mine.revision)), "uploads_closed");
+    mine = good(await saveApplication(sara, mine.id, mine.revision, "documents", []));
+    assert.deepEqual(why(await sendApplication(sara, mine.id, mine.revision, true)), { documents: "required" });
+    mine = good(await saveApplication(sara, mine.id, mine.revision, "documents", [await upload(sara)]));
     mine = good(await sendApplication(sara, mine.id, mine.revision));
     assert.deepEqual([mine.status, mine.storeId], ["submitted", null]);
 
@@ -189,6 +197,7 @@ test("store applications and their review", async t => {
     for (const step of ["activities", "store", "address"])
       now = good(await saveApplication(person, first.id, String(Number(now.revision) + (step === "activities")), step,
         step === "store" ? { ...answers.store, link: "omar-shop" } : answers[step]));
+    now = good(await saveApplication(person, first.id, now.revision, "documents", [await upload(person)]));
     const both = [good(await sendApplication(person, first.id, now.revision)), good(await sendApplication(person, first.id, now.revision))];
     assert.deepEqual(both[0], both[1]);
     assert.equal(await lines(first.id, "send"), 1);
@@ -279,7 +288,8 @@ test("store applications and their review", async t => {
   await t.test("nobody decides on their own application", async () => {
     const person = app.person("reviewer");
     let mine = good(await startApplication(person, "vendor"));
-    for (const [step, value] of Object.entries({ ...answers, store: { ...answers.store, link: "own-shop" } }))
+    for (const [step, value] of Object.entries({ ...answers, store: { ...answers.store, link: "own-shop" },
+      documents: [await upload(person)] }))
       mine = good(await saveApplication(person, mine.id, mine.revision, step, value));
     mine = good(await sendApplication(person, mine.id, mine.revision));
     for (const [action, reason] of [["approve"], ["ask", "?"], ["refuse", "no"]])
@@ -384,7 +394,8 @@ test("store applications and their review", async t => {
       assert.deepEqual(why(await save("documents", wrong)), { documents: "invalid" });
     assert.deepEqual(why(await save("store", { ...answers.store, link: application.steps.store.link, logoId: one })),
       { logoId: "invalid" });
-    assert.equal(await count("souqak.files", `parent_id='${id}'`), 0);
+    const [{ id: held }] = application.steps.documents;
+    assert.deepEqual((await db.query("SELECT id FROM souqak.files WHERE parent_id=$1", [id])).rows, [{ id: held }], "only the one from before");
 
     let mine = good(await save("documents", [one, two]));
     assert.deepEqual(mine.steps.documents, [{ id: one, name: "licence.pdf", bytes: 1000 }, { id: two, name: "id.pdf", bytes: 1000 }]);
@@ -493,9 +504,9 @@ test("store applications and their review", async t => {
     const owner = await app.member("sara", "test-shop");
     const states = value => Object.fromEntries(value.steps.map(step => [step.name, step.state]));
     let now = good(await readSetup(owner));
-    assert.deepEqual([states(now), now.done], [{ product: "done", details: "done", documents: "open", shipping: "unknown" }, 2]);
+    assert.deepEqual([states(now), now.done], [{ product: "done", details: "done", documents: "done", shipping: "unknown" }, 3]);
     now = good(await readSetup(owner, async member => member.merchantId === "test-shop"));
-    assert.deepEqual([now.steps.at(-1), now.done], [{ name: "shipping", state: "done" }, 3]);
+    assert.deepEqual([now.steps.at(-1), now.done], [{ name: "shipping", state: "done" }, 4]);
     await db.query("UPDATE service_private.applications SET steps = steps || $1 WHERE store_id='test-shop'",
       [{ documents: [{ id: "f-1", name: "a.pdf", bytes: 1 }] }]);
     await db.exec("UPDATE souqak.products SET published=false WHERE merchant_id='test-shop'");
@@ -593,11 +604,56 @@ test("store applications and their review", async t => {
     assert.deepEqual(why(await changeStaff(boss, "x", "give", rights[0], undefined)), { version: "required" });
   });
 
+  await t.test("nothing is sent or approved while a document that Souqak asks for is missing", async () => {
+    const { person, application } = await filled();
+    const { id } = application;
+    const [paper] = application.steps.documents;
+    // Saad's list, once there is one: a document says what it is.
+    await db.exec(`INSERT INTO service_private.document_types VALUES
+      ('vendor','trade-licence',1,'السجل','Licence',true), ('vendor','other',2,'أخرى','Other',false),
+      ('supplier','mill-paper',1,'ورقة','Paper',true)`);
+    const send = revision => sendApplication(person, id, revision, true);
+    const save = (revision, value) => saveApplication(person, id, revision, "documents", value);
+    assert.deepEqual(why(await send(application.revision)), { "documents.trade-licence": "required" });
+    assert.equal(why(await sendApplication(person, id, application.revision)), "uploads_closed");
+    for (const wrong of [[{ id: paper.id, type: "mill-paper" }], [{ id: paper.id, type: "nothing" }], [{ id: paper.id }],
+      [paper.id, { id: paper.id, type: "other" }], [{ id: paper.id, type: "other", more: 1 }]])
+      assert.deepEqual(why(await save(application.revision, wrong)), { documents: "invalid" }, JSON.stringify(wrong));
+    let mine = good(await save(application.revision, [{ id: paper.id, type: "other" }]));
+    assert.deepEqual(why(await send(mine.revision)), { "documents.trade-licence": "required" });
+    const typed = [{ id: paper.id, type: "trade-licence" }];
+    mine = good(await save(mine.revision, typed));
+    assert.deepEqual([mine.steps.documents, mine.documentsAsked.types.map(one => one.code)],
+      [[{ ...paper, type: "trade-licence" }], ["trade-licence", "other"]]);
+    assert.equal(good(await save(mine.revision, typed)).revision, mine.revision, "the same again changes nothing");
+    mine = good(await send(mine.revision));
+
+    // The list grew while the application waited: it is not approved, staff ask for the paper.
+    await db.exec("UPDATE service_private.document_types SET required=true WHERE code='other'");
+    const before = await businessRows();
+    assert.deepEqual(why(await decideApplication(reviewer, id, mine.revision, "approve")), { "documents.other": "required" });
+    assert.deepEqual(await businessRows(), before);
+    mine = good(await decideApplication(reviewer, id, mine.revision, "ask", "One more paper"));
+    mine = good(await save(mine.revision, [...typed, { id: await upload(person), type: "other" }]));
+    mine = good(await send(mine.revision));
+    assert.equal(good(await decideApplication(reviewer, id, mine.revision, "approve")).status, "approved");
+    await db.exec("DELETE FROM service_private.document_types");
+
+    // One from before this rule, without any document.
+    const old = await sent();
+    await db.query("UPDATE service_private.applications SET steps=steps-'documents', sent_steps=sent_steps-'documents' WHERE id=$1", [old.application.id]);
+    assert.deepEqual(why(await decideApplication(reviewer, old.application.id, old.application.revision, "approve")), { documents: "required" });
+  });
+
   await t.test("documents added to the store after approval finish the setup step", async () => {
-    const { person, application, link } = await sent();
+    const { person, application, link } = await filled();
+    await db.exec("UPDATE service_private.document_rules SET at_least=0");
+    const bare = good(await saveApplication(person, application.id, application.revision, "documents", []));
+    application.revision = good(await sendApplication(person, bare.id, bare.revision)).revision;
     good(await decideApplication(reviewer, application.id, application.revision, "approve"));
     const owner = await app.member(person.accountId, link);
     const step = async () => good(await readSetup(owner)).steps.find(one => one.name === "documents").state;
+    await db.exec("UPDATE service_private.document_rules SET at_least=1");
     assert.equal(await step(), "open");
     assert.ok(owner.memberships[0].permissions.includes("business.document.write"));
     await db.query(`INSERT INTO souqak.files (id, merchant_id, purpose, parent_id, position, name, media_type, bytes, sha256,

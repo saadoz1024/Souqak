@@ -1,6 +1,7 @@
 // A person applies to sell, supply, produce or invest. Each step is saved as a whole, so they
 // can stop and come back. Also the setup list of a new store. Server only.
 import { permits, shopperPermits } from "../membership.ts";
+import { fileServices } from "./file-store.ts";
 import type { App, Member, Person } from "./request.ts";
 import {
   ask, digits, fields, invalid, isId, isRevision, oneOf, optional, refuse, serve, words,
@@ -29,6 +30,10 @@ export type Application = {
   status: "draft" | "submitted" | "more" | "approved" | "refused";
   revision: string;
   steps: Record<string, unknown>;
+  /** What Souqak asks for. No list is decided yet: `types` is empty until then. */
+  documentsAsked: { atLeast: number; types: { code: string; nameAr: string; nameEn: string; required: boolean }[] };
+  /** False: nobody can upload a document at the moment, so an application that needs one cannot be sent. */
+  uploadsOpen: boolean;
   sentAt: string | null;
   storeId: string | null;
   /** Why staff asked for more or refused. */
@@ -55,6 +60,17 @@ const list = (check: Check, most: number): Check => value => {
   return value.some(item => "error" in check(item)) ? { error: "invalid" } : { value };
 };
 
+/** Each document is the id of an uploaded file, or `{ id, type }` with a code of `documentsAsked`. */
+const documents: Check = value => {
+  const known = (item: unknown): item is string | { id: string; type: string } => isId(item) || (item !== null
+    && typeof item === "object" && Object.keys(item).length === 2 && "id" in item && "type" in item
+    && isId(item.id) && isId(item.type));
+  if (!Array.isArray(value)) return { error: value === undefined ? "required" : "invalid" };
+  if (value.length > maxDocuments || !value.every(known)) return { error: "invalid" };
+  const ids = new Set(value.map(item => typeof item === "string" ? item : item.id));
+  return ids.size === value.length ? { value } : { error: "invalid" };
+};
+
 const forms: Record<string, (entered: unknown) => ReturnType<typeof fields>> = {
   person: entered => fields(entered, {
     fullName: words(200), phone: digits(/^\+[1-9]\d{7,14}$/), language: oneOf(["ar", "en"]),
@@ -75,7 +91,7 @@ const single: Record<string, Check> = {
   kind: oneOf(kinds),
   activities: value => Array.isArray(value) && !value.length
     ? { error: "required" } : list(oneOf(activities), activities.length)(value),
-  documents: list(file, maxDocuments),
+  documents,
 };
 
 /** The error of a step without fields of its own carries the name of the step. */
@@ -89,7 +105,11 @@ export function checkStep(step: unknown, entered: unknown): { value: unknown } |
 }
 
 const own = "shopper.application.own";
-const picked = (answer: Record<string, unknown>) => answer.application as Application;
+const uploadsOpen = () => fileServices() !== null;
+const picked = (answer: Record<string, unknown>) => {
+  const found = answer.application as Application | null;
+  return (found && { ...found, uploadsOpen: uploadsOpen() }) as Application;
+};
 
 /** The newest application, or null before the first one. */
 export async function readApplication(person: Person): Promise<Result<Application | null>> {
@@ -119,12 +139,17 @@ export async function saveApplication(person: Person, id: unknown, revision: unk
     [id, revision, step, JSON.stringify(checked.value)], picked);
 }
 
-/** Sends it to Souqak's staff. Afterwards the person can change it only when staff ask for more. */
-export async function sendApplication(person: Person, id: unknown, revision: unknown): Promise<Result<Application>> {
+/** Sends it to Souqak's staff. Afterwards the person can change it only when staff ask for more. While uploads
+ * are closed nobody can add a document, so a missing one answers `uploads_closed` and not "fill this in". */
+export async function sendApplication(person: Person, id: unknown, revision: unknown, open = uploadsOpen()):
+  Promise<Result<Application>> {
   if (!shopperPermits(person.accountId, own)) return refuse("denied");
   if (!isId(id)) return refuse("missing");
   if (!isRevision(revision)) return invalid({ revision: revision === undefined ? "required" : "invalid" });
-  return ask(person.query, "service_private.send_application($1,$2::bigint)", [id, revision], picked);
+  const sent = await ask(person.query, "service_private.send_application($1,$2::bigint)", [id, revision], picked);
+  const absent = !sent.ok && sent.code === "invalid"
+    && Object.entries(sent.errors).some(([name, error]) => name.startsWith("documents") && error === "required");
+  return absent && !open ? refuse("uploads_closed") : sent;
 }
 
 /** Without `id`: read one's own application or start one. With it: save a step or send. */

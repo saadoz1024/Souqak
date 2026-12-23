@@ -7,6 +7,7 @@ import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.t
 // Every outcome a function may name. route.ts gives each its status.
 const outcomes = new Set([
   "denied", "own", "beyond", "missing", "stale", "closed", "taken", "last", "reused", "unavailable", "unconfirmed",
+  "uploads_closed",
 ] as const);
 export type Failure = typeof outcomes extends Set<infer Code> ? Code : never;
 
