@@ -91,7 +91,15 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 - Answers: 409 taken, stale, last_owner, expired; 403 beyond, own.
 - Waybill: filters `product` and `stage=ready_to_ship` on the store's order list. Affiliate: `rate` 5 to 30, figures, no payout. Services and booking behind a switch that is off. Coupon without an end: noted, not promised.
 
-**FIRST for the next session: enquiries closed while messages are off** (GitHub & Deployment, order of the Head; they do not merge part 23 without it). Not started, only read.
+**Public profile: Code Review answered ISSUES on 05ef8836.** Rights, locks, reach, trigger and `directory.project` pass. Not repaired yet. Do it in `backend-opening` as a new commit, before the join; the migration is applied nowhere, so it may still change (then `pin-migrations.mjs`):
+1. `list_business_profile` copies an old rating that the owner never saw. Always write null.
+2. The backfill leaves old listings up on the curator's yes. Add `UPDATE directory.profiles SET listed = false WHERE listed;` to the migration, as 2026-12-14 did. The last test in `tests/business-profile.mjs` expects the opposite and must change.
+3. `label()` lets invisible and turned-around text through (U+200B, U+202E). Ask for one visible character like `visible` in `lib/server/messages.ts`, refuse `\p{Bidi_Control}` like `lib/server/appearance.ts`. Test both.
+Then: its tests, the native test, the full check, the new commit to Code Review (reads only the difference), a copy of the result to Quality.
+- To know: a business approved before the migration gets a draft but not the new rights (no step adds them; the same with every new right). `vendor-home.tsx` lines 339, 404 and 468 expect the rating as a number. A vendor whose store Souqak stopped still reads the supplier list.
+- Ask the Head: after the approval a supplier may change its public name and list it without Souqak looking again. No decision is recorded that I know of.
+
+**Then, also urgent: enquiries closed while messages are off** (GitHub & Deployment, order of the Head; they do not merge part 23 without it). Not started, only read.
 - `sendEnquiry` in `lib/server/investor.ts` does not ask `SOUQAK_MESSAGES`. Let it ask `messagesOpen(process.env)` from `lib/server/messages.ts` before anything else and answer 503 `messages_closed` (add that code to `statuses` in `lib/server/route.ts`). My reading: only sending is closed; reading, declining and withdrawing old ones stay. Look whether the import makes a circle.
 - Test: refused for every value but "1", the function and the route, and the database never asked. `tests/investors.mjs` then needs the switch on.
 - Twice: a new cut `save/exact3-23-investors`, one commit on `origin/save/exact2-22-returns`, nothing overwritten; and the same change in `backend/base`. Send GitHub & Deployment (mcp:launch:c298d865136f354bc7eec9d4cab561d82822a2220a73825624ba3e60cc14c511) the exact commit; Code Review reads it first.
