@@ -1,61 +1,20 @@
 // S010 and S011 in a real browser, signed in, on real test orders. After `next build`:
 //   SOUQAK_PICTURES=ready node tools/app-local.mjs 3161 tools/checks/supplier-orders.mjs
-// SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only the cases with such a name, so that parts can run
-// side by side on ports of their own. SOUQAK_TIMES=<n> runs each of them n times.
+// The settings stand in supplier-browser.mjs.
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
-import { get } from "node:http";
-import AxeBuilder from "@axe-core/playwright";
 import { addSuppliers, notes, plan } from "../../tests/fixtures/supplier-people.mjs";
-import { launch, settle } from "../frames/gallery.mjs";
+import { openBrowser, out, widths } from "./supplier-browser.mjs";
 
-const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
 const list = "/supplier/orders?store=sup-one";
 
 export default async function check({ origin, as }) {
-  if (out) mkdirSync(out, { recursive: true });
   const database = await globalThis.souqakDatabase;
   const world = await addSuppliers({ as, database });
-  const browser = await launch(), sessions = new Map(), failures = [];
-  let count = 0;
-
-  async function open(name, lang = "ar", width = 1440) {
-    const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", acceptDownloads: true, ...(width < 500 && { isMobile: true, hasTouch: true }) });
-    if (name && !sessions.has(name)) {
-      const page = await context.newPage();
-      await page.goto(origin + "/sign-in", { waitUntil: "load" });
-      await settle(page);
-      await page.fill("#email", world.people[name].email);
-      await page.fill("#password", world.people[name].password);
-      await page.press("#password", "Enter");
-      await page.waitForURL(url => url.pathname !== "/sign-in");
-      sessions.set(name, (await context.cookies()).filter(one => one.name !== "souqak-lang"));
-      await page.close();
-    }
-    await context.addCookies([...(name ? sessions.get(name) : []), { name: "souqak-lang", value: lang, url: origin }]);
-    const page = await context.newPage(), errors = [];
-    page.setDefaultTimeout(12_000);
-    page.on("pageerror", error => errors.push(error.message));
-    page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
-    const go = async path => { await page.goto(origin + path, { waitUntil: "load" }); // The loading page and the real one stand beside each other for a moment.
-      await page.waitForFunction(() => document.querySelectorAll("main h1").length === 1 && !document.querySelector('main [aria-busy="true"]')); await settle(page); };
-    return { context, page, errors, go, drawer: page.locator("dialog[open]").first(), row: id => page.locator("#open-" + id) };
-  }
-  const rest = page => page.waitForTimeout(900); // longer than the pause of question.ts
-  async function sound(page, width, where) {
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
-    const cut = await page.evaluate(where => [...document.querySelectorAll(where + " *")].filter(e => e.checkVisibility() && !e.children.length && e.textContent.trim() && !e.closest(".spoken, thead")
-      && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map(e => e.textContent), where);
-    assert.deepEqual(cut, [], "nothing is cut");
-    if (width < 1100) assert.deepEqual(await page.evaluate(where => [...document.querySelectorAll(`${where} a, ${where} button, ${where} select, ${where} input`)]
-      .filter(e => e.checkVisibility() && (e.closest("label") ?? e).getBoundingClientRect().height < 44).map(e => e.outerHTML.slice(0, 90)), where), [], "at least 44 px");
-    const { violations } = await new AxeBuilder({ page }).include(where).analyze();
-    assert.deepEqual(violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
-  }
+  const { open, rest, sound, firstBytes, run, sessions } = await openBrowser({ origin, world });
   const cases = {};
   const newest = stage => world.orders.findLast(one => one.stage === stage).id;
 
-  for (const lang of ["ar", "en"]) for (const width of [1440, 1366, 1280, 1024, 768, 390, 360]) cases[`look-${lang}-${width}`] = async () => {
+  for (const lang of ["ar", "en"]) for (const width of widths) cases[`look-${lang}-${width}`] = async () => {
     const at = await open("supplier", lang, width), { page } = at;
     await at.go(list);
     assert.equal(await page.locator("html").getAttribute("dir"), lang === "ar" ? "rtl" : "ltr");
@@ -186,11 +145,13 @@ export default async function check({ origin, as }) {
   cases["act-forward"] = async () => {
     const at = await open("supplier"), { page, drawer } = at;
     await at.go(list);
-    await at.row(newest("new")).click(); await drawer.waitFor(); await rest(page);
-    for (let n = 0; n < 12; n++) {
+    for (let n = 0; n < 8; n++) {
+      await at.row(newest("new")).click(); await drawer.waitFor(); await rest(page);
       await page.keyboard.press("Escape");
       await page.waitForURL(url => !url.search.includes("order="));
       await page.goForward(); await drawer.waitFor({ timeout: 4000 }); await rest(page);
+      // This time the address is replaced, so the next round opens the order anew.
+      await page.keyboard.press("Escape"); await page.waitForURL(url => !url.search.includes("order=")); await rest(page);
     }
     return at;
   };
@@ -295,46 +256,22 @@ export default async function check({ origin, as }) {
   };
   cases["state-loading"] = async () => {
     const at = await open("supplier");
-    const cookie = (await at.context.cookies()).map(({ name, value }) => `${name}=${value}`).join("; ");
-    // Not fetch: Next replaces it in this process, and its copy of the body never ends.
-    const first = await new Promise((done, failed) => {
-      const asked = get(origin + list, { headers: { cookie } }, answer => answer.once("data", part => { done(String(part)); asked.destroy(); }));
-      asked.once("error", failed);
-    });
+    const first = await firstBytes(at.context, list);
     assert.ok(first.includes("جارٍ التحميل"), "the first bytes already say that it loads");
     return at;
   };
 
-  const chosen = Object.entries(cases).filter(([name]) => wanted.test(name)).flatMap(one => Array(Number(process.env.SOUQAK_TIMES ?? 1)).fill(one));
-  try {
-    // Two at a time: each case has a browser window and an order of its own.
-    const queue = [...chosen];
-    await Promise.all([1, 2].map(async () => {
-      for (let one; (one = queue.shift());) {
-        const [name, run] = one, began = Date.now();
-        try {
-          const late = new Promise((_, stop) => setTimeout(stop, 60_000, Error("longer than a minute")).unref());
-          const at = await Promise.race([run(), late]);
-          if (at) { assert.deepEqual(at.errors, []); await at.context.close(); }
-          count++;
-          console.log(`ok   ${name} ${((Date.now() - began) / 1000).toFixed(1)}s`);
-        } catch (error) { failures.push(name); const line = error.stack?.match(/supplier-orders\.mjs:(\d+)/)?.[1]; console.log(`FAIL ${name}, line ${line}\n     ${error.message.split("\n").slice(0, 12).join("\n     ")}`); }
-      }
-    }));
-    // Last and alone, because the whole app loses its database.
-    if (wanted.test("state-failed")) {
-      const at = await open("supplier");
-      globalThis.souqakDatabase = Promise.reject(Error("Test: no database"));
-      globalThis.souqakDatabase.catch(() => {});
-      try {
-        await at.go(list);
-        await at.page.getByText("تعذّر تحميل هذه الصفحة الآن").waitFor();
-        if (out) await at.page.screenshot({ path: `${out}/failed-ar-1440.png` });
-        count++; console.log("ok   state-failed");
-      } catch (error) { failures.push("state-failed"); console.log("FAIL state-failed\n     " + error.message); }
-      globalThis.souqakDatabase = Promise.resolve(database);
-    }
-  } finally { await browser.close(); }
-  console.log(`${count} passed, ${failures.length} failed`);
-  assert.deepEqual(failures, []);
+  await run(cases, { "state-failed": async () => {
+    // Alone, because the whole app loses its database.
+    const at = await open("supplier"), whole = globalThis.souqakDatabase;
+    globalThis.souqakDatabase = Promise.reject(Error("Test: no database"));
+    globalThis.souqakDatabase.catch(() => {});
+    try {
+      await at.go(list);
+      await at.page.getByText("تعذّر تحميل هذه الصفحة الآن").waitFor();
+      if (out) await at.page.screenshot({ path: `${out}/failed-ar-1440.png` });
+    } finally { globalThis.souqakDatabase = whole; }
+    at.errors.length = 0;
+    return at;
+  } });
 }
