@@ -83,8 +83,19 @@ export async function readJson(request: Request, limit = 65_536): Promise<Record
   return refuse(400, "not_json");
 }
 
+/** What request.ts throws when a page was opened for another account than the one signed in now. */
+export class WrongAccount extends Error {
+  readonly unnamed: boolean;
+  constructor(unnamed: boolean) {
+    super(unnamed ? "The request does not say for which account" : "Another account is signed in");
+    this.unnamed = unnamed;
+  }
+}
+
 /** For the last catch of a route. `unconfirmed` means saved or not: look before trying again. */
 export function failed(error: unknown): Response {
+  if (error instanceof WrongAccount)
+    return error.unnamed ? refuse(400, "invalid", { fields: { account: "required" } }) : refuse(409, "other_account");
   if (isCommitUnknown(error)) return refuse(503, "unconfirmed");
   // The text of a database error can quote what a person typed, so only its code is logged.
   const { code, name } = (error ?? {}) as { code?: unknown; name?: unknown };
