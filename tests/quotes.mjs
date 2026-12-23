@@ -6,7 +6,8 @@ import { test } from "node:test";
 import { PGlite, protocol } from "@electric-sql/pglite";
 import { readDashboard } from "../lib/server/dashboard-repository.ts";
 import { createDatabase } from "../lib/server/db.ts";
-import { changeQuote, listProducts, listQuotes, listTraders, readQuote } from "../lib/server/quotes.ts";
+import { changeQuote, listProducts, listQuotes, listTraders, readMinimum, readQuote, setMinimum }
+  from "../lib/server/quotes.ts";
 import { prepare } from "./fixtures/app-database.mjs";
 
 const vendor = ["vendor.quote.read", "vendor.quote.request", "vendor.quote.accept", "vendor.quote.decline"];
@@ -15,7 +16,9 @@ const people = {
   buyer: ["shop-a", vendor],
   clerk: ["shop-a", ["vendor.quote.read"]],
   stranger: ["shop-b", vendor],
-  maker: ["store-m", [...supplier, "supplier.order.read"]],
+  maker: ["store-m", [...supplier, "supplier.order.read", "supplier.catalog.read", "supplier.catalog.write",
+    "supplier.catalog.publish"]],
+  keeper: ["store-m", ["supplier.catalog.read", "supplier.catalog.write"]],
   drafter: ["store-m", ["supplier.quote.read", "supplier.quote.write"]],
   rival: ["store-r", supplier],
 };
@@ -27,7 +30,8 @@ test("quotes", async t => {
   await prepare({ exec: sql => pglite.exec(sql), query: (sql, values) => pglite.query(sql, values) }, "ann", "ben");
   const admin = async (sql, values) => (await pglite.query(sql, values)).rows;
 
-  await admin("INSERT INTO souqak.stores VALUES ('store-m',true),('store-r',true),('store-q',true)");
+  await admin(`INSERT INTO souqak.stores (id, active, kind) VALUES ('store-m',true,'supplier'),('store-r',true,'supplier'),
+    ('store-q',true,'supplier')`);
   for (const [name, [store, permissions]] of Object.entries(people)) {
     await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
@@ -494,6 +498,124 @@ test("quotes", async t => {
     assert.equal((await list(maker, "supplier", null, "category=garden")).total, 0);
     for (const id of ["store-m", "quiet-mill"])
       assert.equal(await code(listProducts(buyer, "vendor", id, new URLSearchParams())), "missing");
+  });
+
+  // Piece 7's functions, as the one app login calls them.
+  async function files(name, call, values) {
+    const { rows } = await member(name).query(`SELECT souqak.${call} AS answer`, values);
+    return rows[0].answer;
+  }
+  async function upload(name, purpose, record, { store = people[name][0], type = "application/pdf" } = {}) {
+    const [key, click] = [randomUUID(), randomUUID()];
+    const begun = await files(name, "begin_upload($1,$2,$3,$4,$5,$6)", [key, click, store, purpose, record, 1000]);
+    if (begun.outcome !== "ok") return begun;
+    return files(name, "finish_upload($1,$2,$3,$4,$5,$6,$7)", [key, click, store, purpose, record, `f-${randomUUID()}`,
+      { name: "file", mediaType: type, bytes: 1000, width: type === "application/pdf" ? null : 600,
+        height: type === "application/pdf" ? null : 600, sha256: "a".repeat(64) }]);
+  }
+  /** The scanner has no role yet, so the owner of the database stands in for it. */
+  const scanned = id => admin(`SELECT souqak.set_scan_result(storage_key, 'clean') FROM souqak.files WHERE id = $1`, [id]);
+  const opens = async (name, id) => (await files(name, "open_file($1)", [id])).outcome;
+
+  await t.test("files travel with their version and never change once it is sent", async () => {
+    const terms = (await upload("maker", "quote-attachment", null)).file;
+    const quote = await asked();
+    const before = await everything();
+    const missing = await step(maker, "supplier", await seen(maker, "supplier", quote.id), "send",
+      { offer: offer({ attachmentIds: ["f-" + randomUUID()] }) });
+    assert.deepEqual(missing.errors, { attachmentIds: "not_found" });
+    assert.deepEqual(await everything(), before, "nothing of the offer stays");
+
+    const drafted = await saved(step(maker, "supplier", await seen(maker, "supplier", quote.id), "draft",
+      { offer: offer({ attachmentIds: [terms.id] }) }));
+    assert.deepEqual(drafted.draft.files.map(file => file.id), [terms.id]);
+    await scanned(terms.id);
+    assert.equal(await opens("buyer", terms.id), "missing", "not before the offer is sent");
+    assert.deepEqual((await seen(buyer, "vendor", quote.id)).offers, []);
+    // Naming a file that is there already does no harm.
+    const sent = await saved(step(maker, "supplier", drafted, "send", { offer: offer({ attachmentIds: [terms.id] }) }));
+    assert.deepEqual(sent.offers[0].files.map(file => file.id), [terms.id]);
+    assert.deepEqual((await seen(buyer, "vendor", quote.id)).offers[0].files, sent.offers[0].files);
+    assert.deepEqual((await seen(buyer, "vendor", quote.id)).request.files, []);
+    assert.equal(await opens("buyer", terms.id), "ok");
+    assert.equal(await opens("maker", terms.id), "ok");
+    for (const name of ["stranger", "rival", "keeper"]) assert.equal(await opens(name, terms.id), "missing", name);
+
+    const record = `${quote.id}-v1`;
+    const revision = sent.offers[0].files[0].revision;
+    assert.equal((await upload("maker", "quote-attachment", record)).outcome, "denied");
+    assert.equal((await files("maker", "delete_file($1,$2)", [terms.id, revision])).outcome, "denied");
+    assert.equal((await files("maker", "arrange_files('store-m','quote-attachment',$1,$2,$3)", [record, [], []])).outcome, "denied");
+    // The next version takes its own files, and only from a person who may write offers.
+    assert.equal((await upload("maker", "quote-attachment", `${quote.id}-v2`)).outcome, "ok");
+    assert.equal((await upload("keeper", "quote-attachment", `${quote.id}-v2`)).outcome, "denied");
+    assert.equal((await upload("rival", "quote-attachment", `${quote.id}-v2`)).outcome, "denied");
+    assert.equal((await upload("buyer", "quote-attachment", null)).outcome, "denied");
+
+    // A thrown away draft takes its files along.
+    const mine = await saved(step(maker, "supplier", null, "draft",
+      { traderId: "shop-a", offer: offer({ attachmentIds: [(await upload("maker", "quote-attachment", null)).file.id] }) }));
+    assert.equal(mine.draft.files.length, 1);
+    await saved(step(maker, "supplier", mine, "delete"));
+    assert.equal(await count(`souqak.files WHERE parent_id = '${mine.id}-v1'`), 0);
+  });
+
+  await t.test("a vendor sees the picture of a product it may see, and a word for its stock", async () => {
+    const pictured = async (product) => {
+      const { file } = await upload("maker", "product-picture", product, { type: "image/png" });
+      await scanned(file.id);
+      return file.id;
+    };
+    const [sheet, robe] = [await pictured("sheet"), await pictured("robe")];
+    const shown = (await listProducts(buyer, "vendor", "north-mill", new URLSearchParams())).value.products;
+    assert.deepEqual(shown.map(product => [product.id, product.stock, product.pictureId]),
+      [["sheet", "available", sheet], ["towel", "unknown", null]]);
+    const only = (await listProducts(buyer, "vendor", "north-mill", new URLSearchParams("available=yes"))).value;
+    assert.deepEqual([only.total, only.products[0].id], [1, "sheet"]);
+    assert.equal(await opens("buyer", sheet), "ok");
+    assert.equal(await opens("stranger", sheet), "ok", "every vendor who may ask for quotes");
+    assert.equal(await opens("buyer", robe), "missing", "never a draft");
+    assert.equal(await opens("clerk", sheet), "missing");
+    assert.equal(await opens("rival", sheet), "missing", "another supplier");
+    // Never for the public: a supplier sells to traders only.
+    const guest = await db.query(null, "SELECT souqak.open_file($1) AS answer", [sheet]);
+    assert.equal(guest.rows[0].answer.outcome, "missing");
+    await admin("UPDATE directory.profiles SET listed = false WHERE merchant_id = 'store-m'");
+    assert.equal(await opens("buyer", sheet), "missing");
+    await admin("UPDATE directory.profiles SET listed = true, approved_revision = revision WHERE merchant_id = 'store-m'");
+  });
+
+  await t.test("the minimum order is saved with a permission, a revision and a history", async () => {
+    const save = (who, product, quantity, revision) => setMinimum(who, product, { quantity, revision });
+    assert.deepEqual((await readMinimum(maker, "sheet")).value, { quantity: 1, revision: "0" });
+    assert.deepEqual((await save(maker, "sheet", 5, "0")).value, { quantity: 5, revision: "1" });
+    assert.deepEqual((await save(maker, "sheet", 5, "0")).value, { quantity: 5, revision: "1" }, "a double click");
+    const late = await save(maker, "sheet", 7, "0");
+    assert.deepEqual([late.code, late.revision], ["stale", "1"]);
+    assert.deepEqual((await save(maker, "sheet", 1, "1")).value, { quantity: 1, revision: "2" });
+    assert.deepEqual(await admin("SELECT actor, quantity FROM sourcing.minimum_history ORDER BY id"),
+      [{ actor: "maker", quantity: 5 }, { actor: "maker", quantity: 1 }]);
+
+    assert.deepEqual((await save(maker, "sheet", 0, "x")).errors, { quantity: "invalid", revision: "invalid" });
+    assert.equal((await save(maker, "rug", 2, "0")).code, "missing", "another store's product");
+    assert.equal((await save(member("drafter"), "sheet", 2, "2")).code, "denied");
+    assert.equal((await save(member("drafter", { permissions: ["supplier.catalog.write"] }), "sheet", 2, "2")).code,
+      "denied", "the database refuses by itself");
+    // A published product also needs the right to publish. A draft does not.
+    assert.equal((await save(member("keeper"), "sheet", 2, "2")).code, "denied");
+    assert.equal((await save(member("keeper"), "robe", 2, "0")).ok, true);
+    const vendorStore = member("buyer", { permissions: ["supplier.catalog.write", "supplier.catalog.read"] });
+    assert.equal((await save(vendorStore, "sheet", 2, "2")).code, "denied");
+    assert.equal((await readMinimum(vendorStore, "sheet")).code, "denied");
+  });
+
+  await t.test("a right of one kind opens nothing in a store of the other", async () => {
+    await admin("UPDATE souqak.memberships SET permissions = permissions || $1 WHERE user_id = 'buyer'", [supplier]);
+    const before = await everything();
+    const posing = member("buyer", { permissions: supplier });
+    assert.equal(await code(step(posing, "supplier", null, "draft", { traderId: "shop-a", offer: offer() })), "denied");
+    assert.deepEqual(await everything(), before);
+    await admin("UPDATE souqak.memberships SET permissions = $1 WHERE user_id = 'buyer'", [vendor]);
   });
 
   await t.test("neither side learns the other's people, store ID or private notes", async () => {

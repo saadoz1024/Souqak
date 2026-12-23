@@ -90,7 +90,7 @@ test("sending an offer needs every price and term, a draft may wait with them", 
     ...offer, currency: "USD", discountMinor: 301, shippingMinor: -1, deliveryDaysMin: 8, attachmentIds: ["a"],
   } });
   assert.deepEqual(wrong.errors, {
-    attachmentIds: "not_supported", currency: "invalid", shippingMinor: "invalid",
+    attachmentIds: "invalid", currency: "invalid", shippingMinor: "invalid",
     deliveryDaysMax: "below_minimum", discountMinor: "above_subtotal",
   });
 });

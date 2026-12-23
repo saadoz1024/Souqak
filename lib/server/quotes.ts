@@ -47,6 +47,8 @@ type Line = {
 };
 type Version = {
   version: number; sentAt: string | null; notes: string; currency: "SAR"; lines: Line[]; totalMinor: number | null;
+  /** The supplier's files of this version, as piece 7 shows a file. Empty in a request. */
+  files: unknown[];
 };
 type VendorRequest = Version & { wantedBy: string | null; deliveryAddress: string };
 /** The last day of an offer is a day in Riyadh. Every time is UTC. */
@@ -70,6 +72,8 @@ type Quote = {
 const statuses: readonly string[] = ["draft", "requested", "offered", "expired", "accepted", "declined"];
 const lineLimit = 100;
 const quantityLimit = 1_000_000;
+// The same as the purpose 'quote-attachment' of piece 7.
+const fileLimit = 10;
 
 const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -79,6 +83,14 @@ const isKey = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const isRevision = (value: unknown): value is string =>
   typeof value === "string" && /^[1-9][0-9]{0,17}$/.test(value);
+const isFileIds = (value: unknown): value is string[] => Array.isArray(value)
+  && value.every(id => typeof id === "string" && /^f-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id))
+  && new Set(value).size === value.length && value.length <= fileLimit;
+const isYes = (value: unknown): value is "yes" => value === "yes";
+const isQuantity = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= quantityLimit;
+const isSavedRevision = (value: unknown): value is string =>
+  typeof value === "string" && /^(?:0|[1-9][0-9]{0,17})$/.test(value);
 const isMinor = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 const isDays = (value: unknown): value is number => isMinor(value) && value <= 365;
@@ -175,7 +187,7 @@ function readRequest(input: object, errors: Errors) {
 
 function readOffer(input: object, send: boolean, errors: Errors) {
   const { given, read, text } = form(input, ["lines", "currency", "discountMinor", "shippingMinor", "validUntil",
-    "deliveryDaysMin", "deliveryDaysMax", "notes"], errors);
+    "deliveryDaysMin", "deliveryDaysMax", "notes", "attachmentIds"], errors);
   const lines = readLines(given.get("lines"), send ? "needed" : "optional", errors);
   read("currency", true, isRiyal);
   const discountMinor = read("discountMinor", false, isMinor) ?? 0;
@@ -188,6 +200,8 @@ function readOffer(input: object, send: boolean, errors: Errors) {
   const offer = {
     validUntil: read("validUntil", send, isDate), deliveryDaysMin, deliveryDaysMax, notes: text("notes", 2000),
     discountMinor, shippingMinor,
+    // Drafts that this person uploaded. Files that are at the version already stay without being named.
+    attachmentIds: read("attachmentIds", false, isFileIds) ?? [],
   };
   if (!lines) return offer;
 
@@ -298,10 +312,11 @@ function readFilter(params: URLSearchParams, known: readonly string[], errors: E
   const status = read("status", false, isStatusList);
   const month = read("month", false, isMonth);
   const category = read("category", false, isId);
+  const available = read("available", false, isYes);
   const search = text("search", 100);
   return {
     page: Number(read("page", false, isPage) ?? 1), size: Number(read("size", false, isSize) ?? 10),
-    ...(status && { status: status.split(",") }), ...(month && { month }), ...(category && { category }),
+    ...(status && { status: status.split(",") }), ...(month && { month }), ...(category && { category }), ...(available && { available }),
     ...(search && { search }),
   };
 }
@@ -324,8 +339,31 @@ export const listQuotes = (member: Member, side: Side, params: URLSearchParams):
 
 /** What a quote can hold. A vendor names the supplier by its ID in the public directory. */
 export const listProducts = (member: Member, side: Side, supplierId: string | null, params: URLSearchParams): Shown =>
-  list(member, side === "vendor" ? "vendor.quote.request" : "supplier.quote.write", params, ["category", "search"],
+  list(member, side === "vendor" ? "vendor.quote.request" : "supplier.quote.write", params, ["category", "search", "available"],
     "sourcing.list_products($1,$2,$3::jsonb)", [side, supplierId]);
+
+type Minimum = Promise<Result<{ quantity: number; revision: string }>>;
+const minimumOf = ({ quantity, revision }: Record<string, unknown>) =>
+  ({ quantity: quantity as number, revision: revision as string });
+
+/** The minimum order on the supplier's product form. The database also asks for the right to publish
+ * when the product is published or waiting. `revision` is "0" when none was ever saved. */
+export async function setMinimum(member: Member, productId: string, input: object): Minimum {
+  const errors: Errors = new Map();
+  const { read } = form(input, ["quantity", "revision"], errors);
+  const quantity = read("quantity", true, isQuantity);
+  const revision = read("revision", true, isSavedRevision);
+  if (errors.size) return invalid(errors);
+  if (!may(member, ["supplier.catalog.write"])) return refuse("denied");
+  if (!isId(productId)) return refuse("missing");
+  return ask(member, "sourcing.set_minimum($1,$2,$3::bigint)", [productId, quantity, revision], minimumOf);
+}
+
+export async function readMinimum(member: Member, productId: string): Minimum {
+  if (!may(member, ["supplier.catalog.read"])) return refuse("denied");
+  if (!isId(productId)) return refuse("missing");
+  return ask(member, "sourcing.read_minimum($1)", [productId], minimumOf);
+}
 
 /** The stores a supplier may start a quote for. */
 export const listTraders = (member: Member, params: URLSearchParams): Shown =>
@@ -366,6 +404,9 @@ export function createQuotes(resolve: (headers: Headers) => Promise<Member | nul
       (member, input) => changeQuote(member, side, id, input)),
     products: (request: Request, side: Side, store: string, supplierId: string | null) => serve(request, store,
       (member, params) => listProducts(member, side, supplierId, params)),
+    minimum: (request: Request, store: string, productId: string) => serve(request, store,
+      member => readMinimum(member, productId),
+      (member, input) => setMinimum(member, productId, input)),
     traders: (request: Request, store: string) => serve(request, store,
       (member, params) => listTraders(member, params)),
   };

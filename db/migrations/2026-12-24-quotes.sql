@@ -102,10 +102,20 @@ CREATE TABLE sourcing.lines (
     CHECK (total_halalas = quantity::numeric * unit_price_halalas)
 );
 
--- The least a vendor may ask for. No row means 1.
+-- The least a vendor may ask for. No row means 1. A row is never removed, only set to 1, so that its
+-- revision can tell the second of two editors that theirs is old.
 CREATE TABLE sourcing.minimums (
     product_id text PRIMARY KEY REFERENCES souqak.products ON DELETE CASCADE,
-    quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 1000000)
+    quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 1000000),
+    revision bigint NOT NULL DEFAULT 1
+);
+CREATE TABLE sourcing.minimum_history (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    -- No foreign key: the history outlives a deleted product.
+    product_id text NOT NULL,
+    actor text NOT NULL,
+    quantity integer NOT NULL,
+    at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 
 CREATE TABLE sourcing.history (
@@ -130,6 +140,7 @@ ALTER TABLE sourcing.versions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sourcing.lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sourcing.minimums ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sourcing.history ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sourcing.minimum_history ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA sourcing FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 
 -- Not even the schema owner can change or delete what was sent.
@@ -175,8 +186,23 @@ CREATE TRIGGER keep_sent BEFORE INSERT OR UPDATE OR DELETE ON sourcing.lines
 CREATE POLICY supplier_order_from_quote ON dashboard.activity FOR INSERT TO CURRENT_USER
     WITH CHECK (area = 'supplier' AND tab = 'orders');
 
--- Everything below runs as the migration owner. Only the last five functions can be called by
--- the app. They take the person and the store from the request, never from an argument.
+-- The one place that says which supplier product a vendor may see: published, not archived, in an
+-- open supplier store that the directory shows. Never a reader for the public: a supplier sells to
+-- traders only, and every reader for guests and shoppers joins souqak.open_shops.
+CREATE VIEW sourcing.shown_products AS
+    SELECT p.*, d.item->>'id' AS supplier
+    FROM souqak.products p
+    JOIN souqak.stores s ON s.id = p.merchant_id AND s.active AND s.kind = 'supplier'
+    JOIN directory.profiles d ON d.merchant_id = s.id AND d.kind = 'supplier' AND d.active AND d.listed
+    WHERE p.published AND p.archived_at IS NULL;
+REVOKE ALL ON sourcing.shown_products FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+
+-- The vendor's favourite products (piece 9) read this view. Its columns stay.
+CREATE OR REPLACE VIEW souqak.trader_products AS
+    SELECT p.id, p.name_ar, p.name_en, p.price_halalas, p.supplier FROM sourcing.shown_products p;
+
+-- Everything below runs as the migration owner. Only the functions granted at the end can be
+-- called by the app. They take the person and the store from the request, never from an argument.
 
 -- What a list calls for every row is plpgsql: PostgreSQL plans an SQL function on every call.
 CREATE FUNCTION sourcing.today() RETURNS date
@@ -217,6 +243,7 @@ CREATE FUNCTION sourcing.listed_supplier(public_id text) RETURNS text
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT p.merchant_id FROM directory.profiles p JOIN souqak.stores s ON s.id = p.merchant_id
     WHERE p.kind = 'supplier' AND p.item->>'id' = public_id AND p.active AND p.listed AND s.active
+      AND s.kind = 'supplier'
 $$;
 
 -- A supplier may offer only to stores that asked for a quote before.
@@ -236,8 +263,9 @@ BEGIN
     RETURN (
         SELECT jsonb_build_object('id', store, 'name', jsonb_build_object('ar', n.name, 'en', n.name),
             'city', NULL)
-        FROM (SELECT coalesce((SELECT p.store_label FROM souqak.products p WHERE p.merchant_id = store
-            ORDER BY p.id LIMIT 1), store)) AS n(name)
+        FROM (SELECT coalesce((SELECT s.label FROM souqak.stores s WHERE s.id = store),
+            (SELECT p.store_label FROM souqak.products p WHERE p.merchant_id = store ORDER BY p.id LIMIT 1),
+            store)) AS n(name)
     );
 END
 $$;
@@ -286,7 +314,11 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
                 'nameAr', l.name_ar, 'nameEn', l.name_en, 'quantity', l.quantity,
                 'unitPriceMinor', l.unit_price_halalas, 'totalMinor', l.total_halalas)
                 ORDER BY l.position), '[]')
-            FROM sourcing.lines l WHERE l.quote_id = v.quote_id AND l.version = v.version)
+            FROM sourcing.lines l WHERE l.quote_id = v.quote_id AND l.version = v.version),
+        -- The supplier's files of this version. The request has none.
+        'files', CASE WHEN v.version = 0 THEN '[]' ELSE souqak.files_of(
+            (SELECT q.supplier_id FROM sourcing.quotes q WHERE q.id = v.quote_id),
+            'quote-attachment', format('%s-v%s', v.quote_id, v.version)) END
     ) || CASE v.version
         WHEN 0 THEN jsonb_build_object('wantedBy', v.wanted_by, 'deliveryAddress', v.delivery_address)
         ELSE jsonb_build_object('validUntil', v.valid_until,
@@ -342,10 +374,100 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     ) AS f(field, code)
 $$;
 
+-- Who may see and change the files of one version, for piece 7. The record is 'q-2026-00015-v2'.
+-- The files of a version that was sent never change. The vendor sees those of sent versions only.
+CREATE FUNCTION sourcing.quote_files(owner_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    quote sourcing.quotes%ROWTYPE;
+    wanted integer;
+BEGIN
+    IF step = 'public' OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = owner_id AND s.kind = 'supplier'
+        AND (s.active OR step = 'read')) THEN
+        RETURN false;
+    ELSIF parent IS NULL THEN
+        RETURN step = 'add' AND souqak.allowed(owner_id, 'supplier.quote.write');
+    ELSIF parent !~ '^q-[0-9]{4}-[0-9]{5,}-v[1-9][0-9]{0,5}$' THEN
+        RETURN false;
+    END IF;
+    wanted := split_part(parent, '-v', 2)::integer;
+    IF step = 'read' THEN
+        SELECT * INTO quote FROM sourcing.quotes q WHERE q.id = split_part(parent, '-v', 1);
+    ELSE
+        -- Sending locks the quote FOR UPDATE, so a file cannot slip into a version that is going out.
+        SELECT * INTO quote FROM sourcing.quotes q WHERE q.id = split_part(parent, '-v', 1) FOR SHARE;
+    END IF;
+    IF NOT FOUND OR quote.supplier_id <> owner_id THEN
+        RETURN false;
+    END IF;
+    IF step = 'read' THEN
+        -- Each right is asked for its own store, and allowed() knows which one this request acts for.
+        RETURN wanted <= quote.version + 1 AND (quote.state <> 'draft' OR quote.started_by = 'supplier')
+                AND souqak.allowed(owner_id, 'supplier.quote.read')
+            OR wanted <= quote.version AND souqak.allowed(quote.vendor_id, 'vendor.quote.read')
+                AND EXISTS (SELECT FROM sourcing.versions v
+                    WHERE v.quote_id = quote.id AND v.version = wanted AND v.sent_at IS NOT NULL);
+    END IF;
+    RETURN step IN ('add', 'change') AND wanted = quote.version + 1 AND quote.closed_at IS NULL
+        AND (quote.state <> 'draft' OR quote.started_by = 'supplier')
+        AND souqak.allowed(owner_id, 'supplier.quote.write');
+END
+$$;
+
+UPDATE souqak.file_purposes SET gate = 'sourcing.quote_files',
+    read_permissions = '{supplier.quote.read,vendor.quote.read}', write_permissions = '{supplier.quote.write}'
+    WHERE name = 'quote-attachment';
+
+-- A vendor may see the pictures of a supplier product that it may see. Piece 7 opens them.
+CREATE FUNCTION sourcing.trader_sees(owner_id text, product text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+BEGIN
+    RETURN EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.kind = 'vendor' AND s.active)
+        AND souqak.allowed(store, 'vendor.quote.request')
+        AND EXISTS (SELECT FROM sourcing.shown_products p WHERE p.id = product AND p.merchant_id = owner_id);
+END
+$$;
+
+-- Piece 7's gate with one change: the last line of 'read'. Public stays for open shops only.
+CREATE OR REPLACE FUNCTION souqak.product_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    product souqak.products%ROWTYPE;
+BEGIN
+    IF step = 'public' THEN
+        RETURN EXISTS (SELECT FROM souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id
+            WHERE p.id = parent AND p.merchant_id = store_id AND p.published);
+    ELSIF step = 'read' THEN
+        RETURN souqak.catalog_allowed(store_id, 'read') OR sourcing.trader_sees(store_id, parent);
+    ELSIF NOT souqak.catalog_allowed(store_id, 'write')
+        -- As for the products themselves: a closed store changes nothing.
+        OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store_id AND s.active) THEN
+        RETURN false;
+    ELSIF parent IS NULL THEN
+        RETURN true;
+    END IF;
+    -- The lock keeps the product from being published or archived in the middle. pictures_changed()
+    -- may write to it afterwards: with FOR SHARE two uploads at once would wait for each other.
+    SELECT * INTO product FROM souqak.products p
+    WHERE p.id = parent AND p.merchant_id = store_id FOR NO KEY UPDATE;
+    -- Changing what shoppers already see, or what waits for Souqak's approval, is publishing too.
+    RETURN FOUND AND product.archived_at IS NULL
+        AND (NOT (product.published OR product.waiting) OR souqak.catalog_allowed(store_id, 'publish'));
+END
+$$;
+-- The server asks for one of these names before it opens a picture.
+UPDATE souqak.file_purposes SET read_permissions = read_permissions || '{vendor.quote.request}'::text[]
+    WHERE name = 'product-picture';
+
 -- Replaces the side's draft. The trigger refuses this for a version that was sent.
 CREATE FUNCTION sourcing.save_draft(target text, new_version integer, supplier text, content jsonb)
 RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    record_id text := format('%s-v%s', target, new_version);
+    refusal text;
 BEGIN
     DELETE FROM sourcing.versions v WHERE v.quote_id = target AND v.version = new_version;
     INSERT INTO sourcing.versions (quote_id, version, notes, wanted_by, delivery_address, valid_until,
@@ -364,6 +486,15 @@ BEGIN
         (l.line->>'totalMinor')::bigint
     FROM jsonb_array_elements(content->'lines') WITH ORDINALITY AS l(line, n)
     LEFT JOIN souqak.products p ON p.id = l.line->>'productId' AND p.merchant_id = supplier;
+    -- The person's own drafts move to this version. One that is there already stays where it is.
+    refusal := souqak.attach_files(supplier, 'quote-attachment', record_id, ARRAY(
+        SELECT i.id FROM jsonb_array_elements_text(coalesce(content->'attachmentIds', '[]')) WITH ORDINALITY AS i(id, n)
+        WHERE i.id NOT IN (SELECT f.id FROM souqak.files_at(supplier, 'quote-attachment', record_id) f)
+        ORDER BY i.n));
+    IF refusal IS NOT NULL THEN
+        -- change_quote takes everything back and answers with this.
+        RAISE EXCEPTION '%', refusal USING ERRCODE = 'SQ001';
+    END IF;
 END
 $$;
 
@@ -415,7 +546,8 @@ BEGIN
         WHEN 'supplier send' THEN ARRAY['supplier.quote.write', 'supplier.quote.send']
         WHEN 'supplier delete' THEN ARRAY['supplier.quote.write']
         WHEN 'supplier decline' THEN ARRAY['supplier.quote.decline'] END);
-    IF store IS NULL THEN
+    -- A vendor's right opens no supplier's side, and the other way round.
+    IF store IS NULL OR NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.kind = viewer) THEN
         RETURN jsonb_build_object('outcome', 'denied');
     END IF;
 
@@ -491,6 +623,8 @@ BEGIN
         END IF;
     END IF;
 
+    -- One block, so that a file that cannot be attached takes back everything written here.
+    BEGIN
     IF target IS NULL THEN
         n := nextval('sourcing.quote_numbers');
         INSERT INTO sourcing.quotes (id, vendor_id, supplier_id, started_by)
@@ -505,6 +639,10 @@ BEGIN
     VALUES (quote.id, viewer, store, souqak.request_user(), step, changed_version, click, mark);
 
     IF step = 'delete' THEN
+        -- A draft of a supplier can only be before its first offer.
+        IF viewer = 'supplier' THEN
+            PERFORM souqak.delete_files_of(quote.supplier_id, 'quote-attachment', quote.id || '-v1');
+        END IF;
         DELETE FROM sourcing.quotes q WHERE q.id = quote.id;
         RETURN jsonb_build_object('outcome', 'ok', 'quote', NULL);
     END IF;
@@ -528,6 +666,11 @@ BEGIN
         order_id = quote.order_id
     WHERE q.id = quote.id RETURNING * INTO quote;
     RETURN jsonb_build_object('outcome', 'ok', 'quote', sourcing.quote_view(quote, viewer));
+    EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'fields', jsonb_build_object('attachmentIds',
+            CASE SQLERRM WHEN 'missing' THEN 'not_found' WHEN 'too_many' THEN 'too_many'
+                WHEN 'full' THEN 'too_large' ELSE 'invalid' END));
+    END;
 END
 $$;
 
@@ -614,11 +757,18 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
     WITH offered AS MATERIALIZED (
-        SELECT p.* FROM souqak.products p
-        WHERE p.merchant_id = supplier AND p.archived_at IS NULL AND (viewer = 'supplier' OR p.published)
+        SELECT p.id, p.slug, p.name_ar, p.name_en, p.category, p.price_halalas, p.currency, p.merchant_id,
+            k.on_hand,
+            -- A word, never a number: how much a supplier has is its own matter.
+            CASE WHEN k.on_hand IS NULL THEN 'unknown' WHEN k.on_hand > 0 THEN 'available'
+                ELSE 'out_of_stock' END AS stock
+        FROM souqak.products p LEFT JOIN souqak.product_stock k ON k.product_id = p.id
+        WHERE p.merchant_id = supplier AND p.archived_at IS NULL
+            AND (viewer = 'supplier' OR p.id IN (SELECT t.id FROM sourcing.shown_products t))
     ), found AS MATERIALIZED (
         SELECT p.* FROM offered p
         WHERE (wanted->>'category' IS NULL OR p.category = wanted->>'category')
+          AND (wanted->>'available' IS NULL OR p.stock = 'available')
           AND (wanted->>'search' IS NULL
               OR strpos(lower(p.name_ar || ' ' || p.name_en), lower(wanted->>'search')) > 0)
     ), page AS (
@@ -629,12 +779,13 @@ BEGIN
         'products', (SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'id', p.id, 'slug', p.slug, 'nameAr', p.name_ar, 'nameEn', p.name_en,
                 'category', p.category, 'unitPriceMinor', p.price_halalas, 'currency', p.currency,
-                'minimum', coalesce(m.quantity, 1))
-                -- Null when no stock was ever entered.
-                || CASE viewer WHEN 'supplier' THEN jsonb_build_object('available', s.on_hand - s.held)
-                    ELSE '{}' END ORDER BY p.name_en, p.id), '[]')
-            FROM page p LEFT JOIN sourcing.minimums m ON m.product_id = p.id
-            LEFT JOIN inventory.stock s ON s.product_id = p.id AND s.merchant_id = p.merchant_id),
+                'minimum', coalesce(m.quantity, 1), 'stock', p.stock,
+                -- The first picture that passed the scan. /api/files/{id}?as={store} shows it.
+                'pictureId', (SELECT f.id FROM souqak.files_at(p.merchant_id, 'product-picture', p.id) f
+                    WHERE f.scan = 'clean' ORDER BY f.position, f.id LIMIT 1))
+                || CASE viewer WHEN 'supplier' THEN jsonb_build_object('available', p.on_hand) ELSE '{}' END
+                ORDER BY p.name_en, p.id), '[]')
+            FROM page p LEFT JOIN sourcing.minimums m ON m.product_id = p.id),
         'total', (SELECT count(*) FROM found),
         'categories', (SELECT coalesce(jsonb_agg(DISTINCT o.category), '[]') FROM offered o))
         || CASE viewer WHEN 'vendor' THEN jsonb_build_object('supplier', sourcing.supplier_view(supplier))
@@ -672,11 +823,69 @@ BEGIN
 END
 $$;
 
+-- The minimum order, saved from the supplier's product form. It is a number like the price, so
+-- changing it on a product that is published or waiting needs the right to publish as well.
+CREATE FUNCTION sourcing.set_minimum(product text, wanted integer, expected bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    item souqak.products%ROWTYPE;
+    saved sourcing.minimums%ROWTYPE;
+BEGIN
+    IF NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.kind = 'supplier')
+        OR NOT souqak.may_change_products(store, 'write') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    -- The lock puts two first saves in a row.
+    SELECT * INTO item FROM souqak.products p
+    WHERE p.id = product AND p.merchant_id = store AND p.archived_at IS NULL FOR NO KEY UPDATE;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    IF (item.published OR item.waiting) AND NOT souqak.may_change_products(store, 'publish') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT * INTO saved FROM sourcing.minimums m WHERE m.product_id = product;
+    IF coalesce(saved.quantity, 1) <> wanted THEN
+        IF coalesce(saved.revision, 0) <> expected THEN
+            RETURN jsonb_build_object('outcome', 'stale', 'revision', coalesce(saved.revision, 0)::text);
+        END IF;
+        INSERT INTO sourcing.minimums AS m (product_id, quantity) VALUES (product, wanted)
+        ON CONFLICT (product_id) DO UPDATE SET quantity = wanted, revision = m.revision + 1
+        RETURNING * INTO saved;
+        INSERT INTO sourcing.minimum_history (product_id, actor, quantity)
+        VALUES (product, souqak.request_user(), wanted);
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok', 'quantity', coalesce(saved.quantity, 1),
+        'revision', coalesce(saved.revision, 0)::text);
+END
+$$;
+
+CREATE FUNCTION sourcing.read_minimum(product text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    store text := current_setting('souqak.merchant_id', true);
+    saved sourcing.minimums%ROWTYPE;
+BEGIN
+    IF NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.kind = 'supplier')
+        OR NOT souqak.catalog_allowed(store, 'read') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    IF NOT EXISTS (SELECT FROM souqak.products p WHERE p.id = product AND p.merchant_id = store) THEN
+        RETURN jsonb_build_object('outcome', 'missing');
+    END IF;
+    SELECT * INTO saved FROM sourcing.minimums m WHERE m.product_id = product;
+    RETURN jsonb_build_object('outcome', 'ok', 'quantity', coalesce(saved.quantity, 1),
+        'revision', coalesce(saved.revision, 0)::text);
+END
+$$;
+
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sourcing FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
     sourcing.change_quote(text,text,text,bigint,uuid,text,jsonb),
     sourcing.read_quote(text,text), sourcing.list_quotes(text,jsonb),
-    sourcing.list_products(text,text,jsonb), sourcing.list_traders(jsonb)
+    sourcing.list_products(text,text,jsonb), sourcing.list_traders(jsonb),
+    sourcing.set_minimum(text,integer,bigint), sourcing.read_minimum(text)
 TO sq_member;
 
 COMMIT;
