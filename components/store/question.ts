@@ -113,7 +113,18 @@ export function guard(question: HTMLElement): () => void {
 /** `data-safe`: the button that loses nothing. It gets the keyboard's place, because React's `autoFocus` is not in a page that the
  * browser draws by itself, and the first button would get it. */
 export function openQuestion(dialog: HTMLDialogElement) {
-  const end = guard(dialog);
+  open(dialog, guard(dialog));
+}
+
+/** A form to fill in. Only its first moment is guarded, by the rule for every change: later a quick press on "Save" or a switch counts,
+ * because a button that does nothing and says nothing looks as if it had saved. The form itself must not send twice, and a button in it that
+ * loses something opens a question of its own. */
+export function openForm(dialog: HTMLDialogElement) {
+  changed(true);
+  open(dialog, () => changed(true));
+}
+
+function open(dialog: HTMLDialogElement, end: () => void) {
   dialog.addEventListener("cancel", () => changed(true), { once: true });
   dialog.addEventListener("close", end, { once: true });
   dialog.showModal();

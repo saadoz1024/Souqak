@@ -12,7 +12,7 @@ import type { Review, TickedLine } from "../../lib/server/checkout-submission";
 import { countItems } from "../../lib/shop-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
-import { changed, openQuestion } from "./question";
+import { changed, openForm } from "./question";
 import css from "./checkout.module.css";
 
 type Words = (ar: string, en: string) => string;
@@ -248,7 +248,7 @@ function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refre
 
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    openQuestion(dialog.current!);
+    openForm(dialog.current!);
     open.current = true;
     return () => {
       open.current = false;

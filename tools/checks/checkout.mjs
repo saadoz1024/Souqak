@@ -248,8 +248,6 @@ export default async function check({ origin, people, as }) {
       // Save, and once more where the other shipping type comes to lie.
       await h.type(`Pressed twice ${width} ${gap}`);
       const save = await middle(h.save);
-      // The form is filled within 0.1 s here, and an answer needs 0.8 s after the press before it, on "Close" above.
-      await page.waitForTimeout(900);
       await press(save);
       await press(save);
       await h.form.waitFor({ state: "hidden" });
@@ -270,6 +268,36 @@ export default async function check({ origin, people, as }) {
     await page.waitForTimeout(1200);
     assert.equal((await book(who)).filter(({ fullAddress }) => fullAddress === `Held ${width}`).length, 1);
     assert.equal((await book(who)).length, made + 1);
+    await context.close();
+  });
+
+  // Only the first moment of the form is guarded. A button that does nothing and says nothing looks as if it had saved.
+  for (const [who, lang, width] of [runs[1], runs[2]]) await step(`form ${width}: Save and the switch count soon after another press`, async () => {
+    await fill(who, { chair: 1 });
+    const touch = width < 500, context = await device(who, lang, width), { page } = await open(context), h = hands(page, lang);
+    const middle = async button => { const { x, y, width: w, height } = await button.boundingBox(); return [x + w / 2, y + height / 2]; };
+    const press = at => touch ? page.touchscreen.tap(...at) : page.mouse.click(...at);
+    const standard = h.form.getByRole("switch"), before = (await book(who)).length;
+    await h.add.click();
+    await h.type(`Soon ${width}`);
+    await calm(h.save);
+    await page.waitForTimeout(900);
+    assert.equal(await standard.isChecked(), false);
+    // Read first: the form closes as soon as the first press on Save is answered.
+    const [flip, save] = [await middle(standard), await middle(h.save)];
+    await press(flip);
+    await page.waitForTimeout(150);
+    await press(flip);
+    assert.equal(await standard.isChecked(), false, "both presses on the switch count");
+    await page.waitForTimeout(150);
+    await press(flip);
+    await page.waitForTimeout(300);
+    await press(save);
+    await press(save);
+    await h.form.waitFor({ state: "hidden" });
+    await page.waitForTimeout(500);
+    const now = await book(who);
+    assert.deepEqual([now.length, now.filter(({ fullAddress, isDefault }) => fullAddress === `Soon ${width}` && isDefault).length], [before + 1, 1], "saved once, as chosen");
     await context.close();
   });
 
