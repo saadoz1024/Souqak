@@ -3,6 +3,19 @@
     "logo": {"frame": "W001", "rect": [1224, 76, 180, 68]},
     "flag": {"frame": "W001", "rect": [37, 19, 22, 22]}
   },
+  "products": [
+    {"words": ["keyboard", "لوحة مفاتيح"], "art": "p133@all", "fit": "78% auto", "alt": {"ar": "لوحة مفاتيح", "en": "Keyboard"}},
+    {"words": ["monitor", "gaming screen", "شاشة"], "art": "p123@all", "fit": "74% auto", "alt": {"ar": "شاشة", "en": "Monitor"}},
+    {"words": ["headset", "headphones", "سماعة رأس"], "art": "p112@all", "fit": "auto 72%", "alt": {"ar": "سماعة رأس بميكروفون", "en": "Headset with microphone"}},
+    {"words": ["mouse", "فأرة"], "art": "p061@W036", "fit": "auto 68%", "alt": {"ar": "فأرة", "en": "Mouse"}},
+    {"words": ["controller", "gamepad", "وحدة تحكم", "ذراع تحكم"], "art": "p063@W036", "fit": "72% auto", "alt": {"ar": "وحدة تحكم", "en": "Game controller"}},
+    {"words": ["shoe", "حذاء"], "art": "p037", "fit": "auto 72%", "alt": {"ar": "حذاء رياضي", "en": "Sports shoe"}},
+    {"words": ["cat food", "طعام قطط"], "art": "p054", "fit": "auto 80%", "alt": {"ar": "طعام قطط", "en": "Cat food"}},
+    {"words": ["handbag", "حقيبة يد"], "art": "p044", "fit": "auto 72%", "alt": {"ar": "حقيبة يد", "en": "Handbag"}},
+    {"words": ["perfume", "عطر"], "art": "p010", "fit": "auto 72%", "alt": {"ar": "عطر", "en": "Perfume"}},
+    {"words": ["s/m/l"], "art": "p007", "fit": "auto 68%", "alt": {"ar": "سويت شيرت", "en": "Sweatshirt"}},
+    {"words": ["watch", "ساعة"], "art": "p035", "fit": "auto 76%", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}}
+  ],
   "frames": {
     "*": [
       {"on": ".main-bar > .logo,.vf-bar > .vf-logo,.bar > .logo,.mainBar > .logo,.mainBar > .brand,.masthead > .brand,.store > .brand,.storefront > .wordmark,.brand > .wordmark,.header-top > .wordmark,.navigation > .wordmark,.navigation > strong,.store-row > .wordmark,[class*=\"fixture_bar\"] > [class*=\"fixture_logo\"]", "art": "logo", "at": "start center", "alt": {"ar": "سوقك", "en": "Souqak"}},
