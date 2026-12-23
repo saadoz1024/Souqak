@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import type { Locale, Product } from "../../lib/catalog";
+import { price } from "../../lib/price";
 import { countProducts } from "../../lib/count";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
 import type { Basket } from "../../lib/server/shopper-basket";
@@ -19,7 +20,6 @@ type Label = { slug: string; ar: string; en: string };
 type Words = (ar: string, en: string) => string;
 
 const number = new Intl.NumberFormat("en-US");
-const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
 
 export function Search({ lang, query, results, products, pictures, categories, visitor, first }: {
   lang: Locale;

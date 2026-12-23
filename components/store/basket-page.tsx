@@ -3,6 +3,8 @@ import { ImageOff, ShoppingBasket, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
+import { price } from "../../lib/price";
+import { changedPrices, forgetSeen, keepSeen, readSeen, type Prices } from "../../lib/seen-prices";
 import { countItems, readListings, refusedWords, sums, type Line } from "../../lib/shop-basket";
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
@@ -11,7 +13,6 @@ import { useShopBasket, type ShopBasket } from "./shop-basket";
 import css from "./basket-page.module.css";
 
 type Words = (ar: string, en: string) => string;
-const price = (halalas: number) => (halalas / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }) + " SAR";
 
 /** W036, W037 when it is empty, and the question of W038 before a product leaves. */
 export function Basket({ lang, products, pictures, categories, visitor, first, address }: {
@@ -43,7 +44,24 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
     for (const { slug } of lines) next[on ? "delete" : "add"](slug);
     return next;
   });
+  const now: Prices = Object.fromEntries(sold.map(line => [line.slug, line.priceMinor!]));
+  const priced = basket.loaded ? JSON.stringify(now) : "";
+  const seen = useRef<Prices | null>(null);
+  const [was, setWas] = useState<Prices>({});
+  const ended = basket.refused === "signed_out";
   const name = (line: Line) => line.name?.[lang] ?? t("منتج لم يعد معروضًا", "A product no longer for sale");
+
+  useEffect(() => {
+    if (ended) return forgetSeen();
+    if (!priced) return;
+    const last = seen.current ?? readSeen();
+    seen.current = now;
+    keepSeen(now);
+    setWas(told => changedPrices(now, last, told));
+    const changed = sold.filter(({ slug }) => slug in changedPrices(now, last));
+    if (changed.length) setSaid(changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`).join(" "));
+  }, [priced, ended]);
+  const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
   async function remove() {
     const what = asking;
@@ -69,6 +87,9 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
         <div className={css.details}>
           <h3 id={id}>{line.name ? <a href={"/?product=" + line.slug}>{name(line)}</a> : name(line)}</h3>
           {line.short && <p className={css.short}>{line.short === "all" ? t("نفد من المخزون الآن.", "Out of stock now.") : t("الكمية المتوفرة أقل من المطلوبة.", "There are fewer in stock than you chose.")}</p>}
+          {line.priceMinor !== null && was[line.slug] !== undefined && (
+            <p className={css.was}>{t("تغيّر السعر. كان ", "The price changed. It was ")}<bdi dir="ltr">{price(was[line.slug]!)}</bdi>.</p>
+          )}
           <div className={css.meta}>
             {line.priceMinor === null ? (
               <button type="button" className={css.out} aria-describedby={id} onClick={() => setAsking(line)}>{t("إزالة", "Remove")}</button>

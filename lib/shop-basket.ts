@@ -8,7 +8,7 @@ export type Change =
   | { type: "clear" }
   | { type: "merge"; id: string; items: { slug: string; quantity: number | null; saved: boolean; selection: { productId: string; merchantId: string } }[] };
 
-const codes = ["stale", "not_for_sale", "conflict", "used", "denied", "signed_out", "unconfirmed", "unavailable"] as const;
+const codes = ["stale", "not_for_sale", "choose_option", "conflict", "used", "denied", "signed_out", "unconfirmed", "unavailable"] as const;
 /** `device` is this browser's own storage, for a guest. */
 export type Refused = typeof codes[number] | "device";
 
@@ -42,6 +42,7 @@ export function refusedWords(refused: Refused, lang: Locale): string {
   switch (refused) {
     case "stale": return t("تغيّرت سلتك في مكان آخر. هذه هي السلة الآن، حاول مرة أخرى.", "Your basket changed elsewhere. This is how it is now. Try again.");
     case "not_for_sale": return t("لم يعد هذا المنتج معروضًا للبيع.", "This product is no longer for sale.");
+    case "choose_option": return t("لهذا المنتج خيارات مثل اللون أو المقاس، واختيارها غير متاح هنا بعد.", "This product comes in options, such as colour or size. Choosing them is not available here yet.");
     case "conflict": return t("في سلتك نسخة أقدم من هذا المنتج. أزلها أولًا ثم أضفه.", "Your basket holds an older version of this product. Remove it first, then add it.");
     case "used": return t("أُضيفت هذه المنتجات من قبل.", "These products were added before.");
     case "denied": return t("لا يمكن لهذا الحساب استخدام السلة.", "This account cannot use the basket.");
