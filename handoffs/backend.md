@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, 05:12
+- Updated: 2026-12-23, 05:10, before a fresh start
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -65,21 +65,26 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-State at 05:12, 23 December: `backend/base` = `4f53a10d`, pushed, all nine check parts passed (1,251 passed, 1 skipped), scan clean. New in it: messages switch, 6 (`ee73f4d9`), 17 (`5aedc430`), 19a (`fec3c342`), and the block of a customer in `place_order` (`souqak.may_order_from`, answer `cannot_order`). 176 runs it as `e21fba2a`.
+State at 05:10, 23 December: `backend/base` = `4f53a10d`, pushed, all nine check parts passed (1,251 passed, 1 skipped), scan clean. New in it: messages switch, 6 (`ee73f4d9`), 17 (`5aedc430`), 19a (`fec3c342`), and the block of a customer in `place_order` (`souqak.may_order_from`, answer `cannot_order`). 176 runs it as `e21fba2a`.
 
 At work: 11, 16, and 18 (started 05:10 in the thread and worktree of 17, branch `backend/investors`). 15 waits for 11 and 16.
 
-**The order for main, being checked:** branch `backend/main-order`, worktree `backend-main-order`, not pushed: `626d37c3` only renames (all SQL files identical), then the moves. Made by scripts in `D:/Souqak-Setup/backend/order/`: `rename.mjs names`, `moves.mjs`, `rename.mjs words`, then `pin-migrations.mjs`. The moves: `order_store_name` and `stores.label` to permissions, `shopper.basket.own` to accounts, options in orders as file 18, the subject "quote" from quotes to messages, the basket test as `tests/shared-basket.mjs`. Numbers: 01 app-connection, 02 permissions, 03 shared-connection, 04 shared-notifications, 05 accounts, 06 to 08 sign-in, 09 account-security, 10 product-management, 11 listing-review, 12 shared-files, 13 applications, 14 people-lists, 15 coupons-reviews, 16 orders, 17 product-options, 18 options-in-orders, 19 quotes, 20 manufacturing, 21 messages, 22 store-settings, 23 notices. `2026-12-25-reports` keeps its name.
+**The order for main, being checked:** branch `backend/main-order`, worktree `backend-main-order`, not pushed: `626d37c3` only renames (all SQL files identical), then `cd75d3dd` with the moves. Made by scripts in `D:/Souqak-Setup/backend/order/`: `rename.mjs names`, `moves.mjs`, `rename.mjs words`, then `pin-migrations.mjs`. The moves: `order_store_name` and `stores.label` to permissions, `shopper.basket.own` to accounts, options in orders as file 18, the subject "quote" from quotes to messages, the basket test as `tests/shared-basket.mjs`. Numbers: 01 app-connection, 02 permissions, 03 shared-connection, 04 shared-notifications, 05 accounts, 06 to 08 sign-in, 09 account-security, 10 product-management, 11 listing-review, 12 shared-files, 13 applications, 14 people-lists, 15 coupons-reviews, 16 orders, 17 product-options, 18 options-in-orders, 19 quotes, 20 manufacturing, 21 messages, 22 store-settings, 23 notices. `2026-12-25-reports` keeps its name.
 
-**Part 1:** branch `backend/main-1-connection` from main `491e136b`, worktree `backend-main-1`, not committed yet: 31 files, made by `cut-part-1.sh <commit>` and `cut-part-1.mjs` in the same folder.
+**Part 1:** branch `backend/main-1-connection` from main `491e136b`, worktree `backend-main-1`, commit `6abff852`, not pushed: 31 files, made by `cut-part-1.sh <commit>` and `cut-part-1.mjs` in the same folder.
 
+
+**The two running checks:** results are in `D:/Souqak-Setup/backend/logs-main-order/` (commit `cd75d3dd`) and `logs-main-1/` (commit `6abff852`), one `.exit` file for each part: types migrations db1 db2 db3 db4 unit1 unit2 runner. The restart may have stopped them. Run only parts without an `.exit` file again: `sh check.sh <worktree> <log folder> <part> ...`, in the background. Before these checks the type check of part 1 was clean; the first try of the new order (`logs-order-try`) failed only in two tests that had to follow the moves. Not tried yet: migrations 19 and 21 after the last move, and `tests/shared-connection.mjs` after its helper was put back.
+Scratch, may be removed (junction `node_modules` first, with `rmdir`): worktree `backend-order-try`.
+Part 1 differs from the base on purpose: `shopperActions` and `staffActions` are empty, the pilot runner's look at `auth_private` and two tests of the accounts come with part 3.
+Told already: Frontend (messages switch, `cannot_order`, its two needs accepted), 11 (keep `is_ticked` and `may_order_from`; stock held by accepted quotes needs sell or release).
 Next:
 1. Both checks green: fast-forward `backend/base` to `backend/main-order`, push, 176. Tell Frontend, 11, 16, 18.
 2. Pull request of part 1, green, exact commit to the Head and Quality. NOT merged by me.
 3. For Frontend, a push of its own: `storeAr` and `storeEn` from `order_store_name` in basket, listings, public list and `searchCatalog`; one public "sold out" yes or no for each product, never a number.
 4. Reports of 11, 16, 18, then 15.
 
-For the next report to the Head: guests can read the public store page and content (part 15), the number of followers (part 8), reviews with buyer photos (19a), "number sold" and can add to visit counters (17). The owner's approval for guests covers published products only. New rights that let a store see and export its customers' names and cities. Complete now 17 of 21 joined and complete, database 16 of 19. A supplier cannot create options: piece 6 proposes `supplier.taxonomy.write`, not built.
+For the next report to the Head: guests can read the public store page and content (part 15), the number of followers (part 8), reviews with buyer photos (19a), "number sold" and can add to visit counters (17). The owner's approval for guests covers published products only. New rights that let a store see and export its customers' names and cities. Pieces joined 17 of 21, complete 16 (2 waits for Saad), database parts 16 of 19 (check this count once against the list under "Pull requests"). A supplier cannot create options: piece 6 proposes `supplier.taxonomy.write`, not built.
 For Saad, new starting values: a review may be changed for 30 days, stars without words are allowed, the store answers once; may a member of a store review its own products (today yes); a customer is active for 90 days after an order; one export holds 10,000 rows; one visit per caller and page in 30 minutes; quote lines with an option hold stock at acceptance, others do not.
 
 Left over after the joins, nobody owns it yet:
