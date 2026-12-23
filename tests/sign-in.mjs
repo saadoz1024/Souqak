@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { guarded, signIn, signOut, whoAmI } from "../lib/server/account.ts";
 import { limits } from "../lib/server/auth.ts";
 import { createDatabase } from "../lib/server/db.ts";
+import { createVendorProducts } from "../lib/server/products.ts";
 import { createAccounts } from "../lib/server/request.ts";
 import { createAccountSecurity } from "../lib/server/security.ts";
 import { prepare } from "./fixtures/app-database.mjs";
@@ -146,12 +147,12 @@ test("everybody sees their own stores and rights, and nobody else's", async () =
   const other = await signedIn();
   const nobody = browser();
   await as(null, "INSERT INTO souqak.stores (id, active, label) VALUES ('shop-closed',false,'متجر') ON CONFLICT DO NOTHING");
-  await join(owner.id, "shop-a", ["vendor.catalog.read", "vendor.catalog.publish"]);
+  await join(owner.id, "shop-a", ["vendor.catalog.read", "vendor.catalog.write"]);
   await join(owner.id, "shop-closed", ["vendor.catalog.read"]);
   await join(owner.id, "shop-b", ["vendor.catalog.read"], false);
 
   const stores = [
-    { id: "shop-a", name: { ar: "store", en: "store" }, active: true, permissions: ["vendor.catalog.read", "vendor.catalog.publish"] },
+    { id: "shop-a", name: { ar: "store", en: "store" }, active: true, permissions: ["vendor.catalog.read", "vendor.catalog.write"] },
     { id: "shop-closed", name: { ar: "متجر", en: "متجر" }, active: false, permissions: ["vendor.catalog.read"] },
   ];
   assert.deepEqual(await who.businesses(owner.browser.headers), stores);
@@ -162,7 +163,7 @@ test("everybody sees their own stores and rights, and nobody else's", async () =
 
   const member = await who.member(owner.browser.headers, "shop-a");
   assert.deepEqual(member.memberships, [{ userId: owner.id, merchantId: "shop-a", active: true, permissions: stores[0].permissions }]);
-  const allowed = "SELECT souqak.allowed('shop-a','vendor.catalog.publish') AS yes";
+  const allowed = "SELECT souqak.allowed('shop-a','vendor.catalog.write') AS yes";
   assert.equal((await member.query(allowed)).rows[0].yes, true, "bound to the store");
   assert.equal((await (await who.person(owner.browser.headers)).query(allowed)).rows[0].yes, false, "no store chosen");
   for (const store of ["shop-b", "no-such-shop", "' OR true --"])
@@ -197,6 +198,33 @@ test("staff rights are the person's own and end with the job", async () => {
   assert.equal(await who.staff(browser().headers), null);
   await as(null, "UPDATE souqak.staff SET active = false WHERE user_id = $1", [clerk.id]);
   assert.deepEqual((await who.staff(clerk.browser.headers)).granted, []);
+});
+
+test("from sign-in to a saved product, and a withdrawn right stops the next request", async () => {
+  const owner = await signedIn();
+  await join(owner.id, "shop-a", ["vendor.catalog.read", "vendor.catalog.write"]);
+  const products = createVendorProducts(headers => who.member(headers, "shop-a"), origin);
+  const create = ({ id, browser: { cookie } }) => products(new Request(origin + "/api/vendor/products/shop-a", {
+    method: "POST", headers: { host: "shop.example", origin, "content-type": "application/json",
+      ...(cookie && { cookie }), ...(id && { "x-souqak-account": id }) },
+    body: JSON.stringify({ key: crypto.randomUUID(), product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة", descriptionEn: "Coffee cup",
+      priceMinor: 4500, currency: "SAR" } }),
+  }), "shop-a");
+  const count = async () => Number((await as(null, "SELECT count(*) AS n FROM souqak.product_history WHERE actor = $1", [owner.id]))[0].n);
+
+  const made = await create(owner);
+  assert.equal(made.status, 201);
+  assert.equal((await made.json()).result.nameEn, "Cup");
+  assert.equal(await count(), 1);
+  assert.equal((await create({ browser: browser() })).status, 401);
+  assert.equal((await create(await signedIn())).status, 403);
+
+  await join(owner.id, "shop-a", ["vendor.catalog.read"]);
+  assert.equal((await create(owner)).status, 403, "the right is withdrawn");
+  await join(owner.id, "shop-a", ["vendor.catalog.read", "vendor.catalog.write"], false);
+  assert.equal((await create(owner)).status, 403, "the membership has ended");
+  assert.deepEqual(await who.businesses(owner.browser.headers), []);
+  assert.equal(await count(), 1);
 });
 
 test("a wrong password, an unknown address and an unconfirmed one get the same answer", async () => {
