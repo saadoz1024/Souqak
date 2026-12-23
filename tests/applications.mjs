@@ -825,7 +825,8 @@ test("store applications and their review", async t => {
     assert.deepEqual(open, Object.fromEntries(["own_application", "start_application", "save_application",
       "send_application", "list_applications", "open_application", "decide_application", "list_staff", "change_staff",
       "setup_progress", "read_opening", "open_store", "list_cases", "open_assigned_case", "answer_case", "change_case",
-      "open_case", "own_cases", "read_case", "write_case"].map(name => [name, "app_login"])));
+      "open_case", "own_cases", "read_case", "write_case", "read_business_profile", "save_business_profile",
+      "list_business_profile", "list_partners", "read_partner"].map(name => [name, "app_login"])));
     for (const sql of ["SELECT * FROM service_private.applications", "SELECT * FROM service_private.history",
       "SELECT service_private.create_business(NULL)", "SELECT service_private.add_line('staff','x','give',1,'y')"])
       await assert.rejects(app.person("reviewer").query(sql), { code: "42501" }, sql);

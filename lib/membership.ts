@@ -101,6 +101,14 @@ export const privateActions: ReadonlySet<string> = new Set([
   "supplier.money.read",
   "supplier.money.withdraw",
   "business.plan.manage",
+  "supplier.profile.read",
+  "supplier.profile.write",
+  "supplier.profile.list",
+  "factory.profile.read",
+  "factory.profile.write",
+  "factory.profile.list",
+  "vendor.supplier.read",
+  "supplier.factory.read",
 ]);
 
 // Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
