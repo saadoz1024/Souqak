@@ -58,6 +58,8 @@ export function refusedWords(refused: Refused, lang: Locale): string {
 
 /** One product in the basket. Names, store and prices are null when it is no longer for sale. */
 export type Line = {
+  /** The chosen option, for a product that is sold in options. */
+  optionId: string | null;
   slug: string; name: { ar: string; en: string } | null; store: string | null; image: string | null;
   quantity: number; priceMinor: number | null; originalMinor: number | null;
   /** Why it cannot be ordered like this: fewer in stock, none, it has options now, or anything else, such as no stock entered. */
@@ -74,7 +76,7 @@ export function storedLines(basket: Basket, lang: Locale): Line[] {
   return basket.items.flatMap(item => {
     const store = lang === "ar" ? item.storeAr : item.storeEn;
     return item.quantity === null ? [] : [{
-    slug: item.slug, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
+    slug: item.slug, optionId: item.optionId ?? null, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
     store: store && storeName(store, lang), image: item.image, quantity: item.quantity,
     priceMinor: item.priceMinor, originalMinor: item.originalPriceMinor,
     short: item.priceMinor === null ? null : shortages[item.availability ?? ""] === undefined ? "unknown" : shortages[item.availability!]!,
@@ -88,7 +90,7 @@ export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "sto
 /** A guest's basket knows only the public list: whether a product is sold out, but not whether there are enough of it. */
 export function deviceLines(items: Record<string, number>, products: ShopProduct[], pictures: Record<string, string | null>, lang: Locale): Line[] {
   return products.flatMap(product => items[product.slug] ? [{
-    slug: product.slug, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
+    slug: product.slug, optionId: null, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
     quantity: items[product.slug]!, priceMinor: product.priceHalalas,
     originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: product.soldOut ? "all" : null,
   }] : []);
