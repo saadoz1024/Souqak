@@ -1,12 +1,16 @@
--- Address book, delivery copy for an order, and profile. Apply after the accounts, permissions and
--- products migrations, under the same migration owner.
+-- Address book, delivery copy for an order, profile, saved products, favourite suppliers and the
+-- watchlist. Apply after the accounts, permissions, basket, directory and products migrations, under
+-- the same migration owner.
 -- The app reaches these tables only through the functions below. The person is always
 -- souqak.request_user(), so somebody else's record answers exactly like a missing one.
 BEGIN;
 
 INSERT INTO souqak.permissions (name, kind) VALUES
     ('shopper.address.own', 'shopper'),
-    ('shopper.profile.own', 'shopper');
+    ('shopper.profile.own', 'shopper'),
+    ('shopper.saved.own', 'shopper'),
+    ('vendor.favorite.own', 'business'),
+    ('investor.watchlist.own', 'business');
 
 -- Who, when and which fields. Never the values: they are personal, and what a person deletes must
 -- be gone. That is also why there is no foreign key: these lines may outlive the account.
@@ -249,6 +253,11 @@ BEGIN
 END
 $$;
 
+CREATE FUNCTION souqak.utc_text(moment timestamptz) RETURNS text
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT to_char(moment AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+$$;
+
 -- One profile per person, from the moment the account is confirmed. Everything a person has not
 -- filled in is null. The photo comes with piece 7, as a file attached to this record.
 CREATE TABLE souqak.shopper_profiles (
@@ -296,7 +305,7 @@ CREATE FUNCTION souqak.profile_answer(person text) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT jsonb_build_object('outcome', 'ok', 'profile', souqak.profile_fields(p) || jsonb_build_object(
         'revision', p.revision::text,
-        'since', to_char(p.since AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'since', souqak.utc_text(p.since),
         'email', CASE WHEN souqak.owns_email(person, p.email) THEN p.email END))
     FROM souqak.shopper_profiles p WHERE p.account_id = person
 $$;
@@ -480,16 +489,282 @@ BEGIN
 END
 $$;
 
+---------------------------------------------------------------------------------------------------
+-- Saved products, favourite suppliers and an investor's watchlist. Each thing once per person. A list
+-- leaves out what is not on sale or not to be seen now, and says how many that is.
+
+-- A saved product is the same row as the basket line, so saving never makes a second one. The time is
+-- kept while it stays saved, whoever changes the row.
+ALTER TABLE souqak.shopper_items ADD COLUMN saved_at timestamptz;
+UPDATE souqak.shopper_items SET saved_at = clock_timestamp() WHERE saved;
+CREATE FUNCTION souqak.time_saved_item() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    NEW.saved_at := CASE WHEN NOT NEW.saved THEN NULL
+        WHEN TG_OP = 'UPDATE' THEN coalesce(OLD.saved_at, clock_timestamp())
+        ELSE clock_timestamp() END;
+    RETURN NEW;
+END
+$$;
+CREATE TRIGGER time_saved_item BEFORE INSERT OR UPDATE ON souqak.shopper_items
+    FOR EACH ROW EXECUTE FUNCTION souqak.time_saved_item();
+
+-- Save or remove. Does not raise the version of the basket: checkout compares it, and no quantity
+-- changes here. At most 500 saved products.
+CREATE FUNCTION souqak.set_saved(listing text, wanted boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    found_product record;
+    target text;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.saved.own') OR wanted IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    -- The basket writes the same rows, and waits for the same lock.
+    INSERT INTO souqak.shopper_baskets (account_id) VALUES (person) ON CONFLICT DO NOTHING;
+    PERFORM 1 FROM souqak.shopper_baskets b WHERE b.account_id = person FOR UPDATE;
+
+    SELECT c.product_id, c.merchant_id, c.legacy_selection INTO found_product
+    FROM souqak.shopper_catalog c WHERE c.slug = listing;
+    IF wanted THEN
+        IF found_product.product_id IS NULL THEN
+            RETURN jsonb_build_object('outcome', 'missing', 'field', 'slug');
+        END IF;
+        target := found_product.product_id;
+    ELSE
+        -- Also a product that is no longer on sale can be removed.
+        target := coalesce((SELECT i.product_id FROM souqak.shopper_items i
+            WHERE i.account_id = person AND i.slug = listing), found_product.product_id);
+        DELETE FROM souqak.shopper_items i
+        WHERE i.account_id = person AND i.product_id = target AND i.quantity IS NULL;
+        UPDATE souqak.shopper_items i SET saved = false
+        WHERE i.account_id = person AND i.product_id = target AND i.saved;
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+
+    -- By product, so that a changed address of the listing cannot save it twice.
+    IF EXISTS (SELECT FROM souqak.shopper_items i
+               WHERE i.account_id = person AND i.product_id = target AND i.saved) THEN
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    IF (SELECT count(*) FROM souqak.shopper_items i WHERE i.account_id = person AND i.saved) >= 500 THEN
+        RETURN jsonb_build_object('outcome', 'full');
+    END IF;
+    UPDATE souqak.shopper_items i SET saved = true
+    WHERE i.account_id = person AND i.slug = (SELECT o.slug FROM souqak.shopper_items o
+        WHERE o.account_id = person AND o.product_id = target ORDER BY o.slug = listing DESC, o.slug LIMIT 1);
+    IF NOT FOUND THEN
+        INSERT INTO souqak.shopper_items
+            (account_id, slug, quantity, saved, product_id, merchant_id, legacy_selection)
+        VALUES (person, listing, NULL, true, target, found_product.merchant_id, found_product.legacy_selection)
+        ON CONFLICT (account_id, slug) DO NOTHING;
+        -- The basket still holds another product under this address.
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object('outcome', 'used');
+        END IF;
+    END IF;
+    RETURN jsonb_build_object('outcome', 'ok');
+END
+$$;
+
+CREATE FUNCTION souqak.list_saved(page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text := souqak.request_user();
+    result jsonb;
+BEGIN
+    IF NOT souqak.shopper_allowed('shopper.saved.own') THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH mine AS (
+        SELECT i.product_id, max(i.saved_at) AS saved_at FROM souqak.shopper_items i
+        WHERE i.account_id = person AND i.saved GROUP BY i.product_id
+    ), shown AS (
+        SELECT c.slug, c.product_id, m.saved_at, p.name_ar, p.name_en, p.price_halalas,
+            p.original_halalas, p.rating, p.store_label, p.image
+        FROM mine m
+        JOIN souqak.shopper_catalog c ON c.product_id = m.product_id
+        JOIN souqak.public_catalog p ON p.slug = c.slug
+    ), part AS (
+        SELECT * FROM shown ORDER BY saved_at DESC, slug LIMIT size OFFSET (page - 1) * size
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'page', page, 'size', size,
+        'total', (SELECT count(*) FROM shown),
+        'hidden', (SELECT count(*) FROM mine) - (SELECT count(*) FROM shown),
+        'items', coalesce((SELECT jsonb_agg(jsonb_build_object(
+            'slug', s.slug, 'productId', s.product_id, 'savedAt', souqak.utc_text(s.saved_at),
+            'nameAr', s.name_ar, 'nameEn', s.name_en, 'priceMinor', s.price_halalas,
+            'originalMinor', s.original_halalas, 'currency', 'SAR', 'rating', s.rating,
+            'store', s.store_label, 'image', s.image) ORDER BY s.saved_at DESC, s.slug)
+            FROM part s), '[]')) INTO result;
+    RETURN result;
+END
+$$;
+
+-- What a business keeps a heart on. Of the person, for the business they act for.
+CREATE TABLE souqak.business_hearts (
+    account_id text NOT NULL REFERENCES souqak.identities ON DELETE CASCADE,
+    merchant_id text NOT NULL REFERENCES souqak.stores ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('supplier', 'investment')),
+    -- The store itself. Its public id in the directory can change, and is never stored.
+    target_id text NOT NULL REFERENCES souqak.stores ON DELETE CASCADE,
+    added_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (account_id, merchant_id, kind, target_id)
+);
+
+-- The business of this request, when the person may act for it with this right. Or null.
+CREATE FUNCTION souqak.heart_business(permission text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    business text := nullif(current_setting('souqak.merchant_id', true), '');
+BEGIN
+    IF business IS NULL OR NOT souqak.allowed(business, permission) THEN RETURN NULL; END IF;
+    RETURN business;
+END
+$$;
+
+-- May an investor be shown this store? No table says yet that a store agreed to it (piece 18 decides
+-- here). Until then: the store is open.
+CREATE FUNCTION souqak.investor_may_see(store text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN EXISTS (SELECT FROM souqak.stores s WHERE s.id = store AND s.active);
+END
+$$;
+
+-- At most 500 hearts of one kind per person and business.
+CREATE FUNCTION souqak.put_heart(business text, heart text, target text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    IF EXISTS (SELECT FROM souqak.business_hearts h WHERE h.account_id = souqak.request_user()
+               AND h.merchant_id = business AND h.kind = heart AND h.target_id = target) THEN
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    IF (SELECT count(*) FROM souqak.business_hearts h WHERE h.account_id = souqak.request_user()
+        AND h.merchant_id = business AND h.kind = heart) >= 500 THEN
+        RETURN jsonb_build_object('outcome', 'full');
+    END IF;
+    INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
+    VALUES (souqak.request_user(), business, heart, target) ON CONFLICT DO NOTHING;
+    RETURN jsonb_build_object('outcome', 'ok');
+END
+$$;
+
+CREATE FUNCTION souqak.set_favorite_supplier(supplier text, wanted boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    business text := souqak.heart_business('vendor.favorite.own');
+    target text;
+BEGIN
+    IF business IS NULL OR wanted IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    SELECT p.merchant_id INTO target FROM directory.profiles p
+    WHERE p.kind = 'supplier' AND p.item->>'id' = supplier;
+    IF NOT wanted THEN
+        -- The same answer for every id, so that removing tells nothing about who exists.
+        DELETE FROM souqak.business_hearts h WHERE h.account_id = souqak.request_user()
+            AND h.merchant_id = business AND h.kind = 'supplier' AND h.target_id = target;
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    IF NOT EXISTS (SELECT FROM directory.profiles p JOIN souqak.stores s ON s.id = p.merchant_id
+                   WHERE p.merchant_id = target AND p.kind = 'supplier' AND p.active AND p.listed AND s.active) THEN
+        RETURN jsonb_build_object('outcome', 'missing', 'field', 'supplier');
+    END IF;
+    RETURN souqak.put_heart(business, 'supplier', target);
+END
+$$;
+
+CREATE FUNCTION souqak.list_favorite_suppliers(page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    business text := souqak.heart_business('vendor.favorite.own');
+    result jsonb;
+BEGIN
+    IF business IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH mine AS (
+        SELECT h.target_id, h.added_at FROM souqak.business_hearts h
+        WHERE h.account_id = souqak.request_user() AND h.merchant_id = business AND h.kind = 'supplier'
+    ), shown AS (
+        SELECT m.added_at, p.item FROM mine m
+        JOIN directory.profiles p ON p.merchant_id = m.target_id AND p.kind = 'supplier'
+        JOIN souqak.stores s ON s.id = p.merchant_id
+        WHERE p.active AND p.listed AND s.active
+    ), part AS (
+        SELECT * FROM shown ORDER BY added_at DESC, item->>'id' LIMIT size OFFSET (page - 1) * size
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'page', page, 'size', size,
+        'total', (SELECT count(*) FROM shown),
+        'hidden', (SELECT count(*) FROM mine) - (SELECT count(*) FROM shown),
+        'items', coalesce((SELECT jsonb_agg(jsonb_build_object('supplier', s.item,
+            'addedAt', souqak.utc_text(s.added_at)) ORDER BY s.added_at DESC, s.item->>'id')
+            FROM part s), '[]')) INTO result;
+    RETURN result;
+END
+$$;
+
+CREATE FUNCTION souqak.set_watched(store text, wanted boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    business text := souqak.heart_business('investor.watchlist.own');
+BEGIN
+    IF business IS NULL OR wanted IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    IF NOT wanted THEN
+        DELETE FROM souqak.business_hearts h WHERE h.account_id = souqak.request_user()
+            AND h.merchant_id = business AND h.kind = 'investment' AND h.target_id = store;
+        RETURN jsonb_build_object('outcome', 'ok');
+    END IF;
+    IF NOT souqak.investor_may_see(store) THEN
+        RETURN jsonb_build_object('outcome', 'missing', 'field', 'store');
+    END IF;
+    RETURN souqak.put_heart(business, 'investment', store);
+END
+$$;
+
+CREATE FUNCTION souqak.list_watched(page integer, size integer) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    business text := souqak.heart_business('investor.watchlist.own');
+    result jsonb;
+BEGIN
+    IF business IS NULL THEN
+        RETURN jsonb_build_object('outcome', 'denied');
+    END IF;
+    WITH mine AS (
+        SELECT h.target_id, h.added_at FROM souqak.business_hearts h
+        WHERE h.account_id = souqak.request_user() AND h.merchant_id = business AND h.kind = 'investment'
+    ), shown AS (
+        SELECT * FROM mine m WHERE souqak.investor_may_see(m.target_id)
+    ), part AS (
+        SELECT * FROM shown ORDER BY added_at DESC, target_id LIMIT size OFFSET (page - 1) * size
+    )
+    SELECT jsonb_build_object('outcome', 'ok', 'page', page, 'size', size,
+        'total', (SELECT count(*) FROM shown),
+        'hidden', (SELECT count(*) FROM mine) - (SELECT count(*) FROM shown),
+        'items', coalesce((SELECT jsonb_agg(jsonb_build_object('store', s.target_id,
+            'addedAt', souqak.utc_text(s.added_at)) ORDER BY s.added_at DESC, s.target_id)
+            FROM part s), '[]')) INTO result;
+    RETURN result;
+END
+$$;
+
 ALTER TABLE souqak.shopper_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_addresses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.shopper_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE souqak.phone_codes ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON souqak.shopper_history, souqak.shopper_addresses, souqak.shopper_profiles, souqak.phone_codes
-    FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
+ALTER TABLE souqak.business_hearts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.shopper_history, souqak.shopper_addresses, souqak.shopper_profiles, souqak.phone_codes,
+    souqak.business_hearts FROM PUBLIC, sq_guest, sq_member, sq_publish, sq_shopper;
 REVOKE ALL ON FUNCTION souqak.record_shopper_history(), souqak.hold_shopper(text),
     souqak.address_fields(souqak.shopper_addresses), souqak.address_book(text), souqak.start_profile(),
     souqak.profile_fields(souqak.shopper_profiles), souqak.owns_email(text, text),
-    souqak.profile_answer(text) FROM PUBLIC;
+    souqak.profile_answer(text), souqak.utc_text(timestamptz), souqak.time_saved_item(),
+    souqak.heart_business(text), souqak.investor_may_see(text), souqak.put_heart(text, text, text) FROM PUBLIC;
 DO $$
 DECLARE
     signature text;
@@ -504,6 +779,17 @@ BEGIN
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
         EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
+    END LOOP;
+    FOREACH signature IN ARRAY ARRAY['set_saved(text, boolean)', 'list_saved(integer, integer)'] LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_shopper', signature);
+    END LOOP;
+    FOREACH signature IN ARRAY ARRAY['set_favorite_supplier(text, boolean)',
+        'list_favorite_suppliers(integer, integer)', 'set_watched(text, boolean)',
+        'list_watched(integer, integer)'
+    ] LOOP
+        EXECUTE format('REVOKE ALL ON FUNCTION souqak.%s FROM PUBLIC', signature);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION souqak.%s TO sq_member', signature);
     END LOOP;
 END
 $$;

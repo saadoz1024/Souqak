@@ -41,9 +41,9 @@ CREATE TABLE service_private.applications (
     -- What the person entered, by step. lib/server/applications.ts checks the fields.
     steps jsonb NOT NULL DEFAULT '{}'
         CHECK (steps - ARRAY['person', 'activities', 'store', 'address', 'documents'] = '{}'),
-    -- Also the id of the store that approval creates.
     -- The steps as they were when last sent: staff see these, never what is not sent yet.
     sent_steps jsonb,
+    -- Also the id of the store that approval creates.
     link text GENERATED ALWAYS AS (steps->'store'->>'link') STORED
         CHECK (link COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     sent_at timestamptz,
@@ -120,6 +120,74 @@ BEGIN
 END
 $$;
 
+-- ---------------------------------------------------------------- Files of an application
+-- Piece 7 keeps the files. They are the applicant's own, at the record of the application.
+
+-- Who may see, add and change them. Staff need the review right, an application that was sent and
+-- is not being edited, and a line that says they looked at this version.
+CREATE FUNCTION souqak.application_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    saved service_private.applications%ROWTYPE;
+BEGIN
+    IF store_id IS NOT NULL THEN
+        RETURN false;
+    ELSIF parent IS NULL THEN
+        RETURN step = 'add' AND souqak.shopper_allowed('shopper.file.own');
+    ELSIF step IN ('add', 'change') THEN
+        SELECT * INTO saved FROM service_private.applications a WHERE a.id = parent FOR SHARE;
+        RETURN FOUND AND saved.person = souqak.request_user() AND saved.status IN ('draft', 'more');
+    ELSIF step <> 'read' THEN
+        RETURN false;
+    END IF;
+    RETURN EXISTS (SELECT FROM service_private.applications a
+        WHERE a.id = parent AND (a.person = souqak.request_user()
+            OR a.status IN ('submitted', 'refused') AND souqak.staff_allowed('staff.application.review')
+               AND EXISTS (SELECT FROM service_private.history h
+                   WHERE h.about = 'application' AND h.about_id = a.id AND h.action = 'look'
+                     AND h.actor = souqak.request_user() AND h.revision = a.revision)));
+END
+$$;
+UPDATE souqak.file_purposes SET gate = 'souqak.application_files'
+    WHERE name IN ('application-document', 'application-picture');
+
+-- Makes the files at the record exactly these: drafts join, the others are deleted. Null: done.
+-- Otherwise the caller undoes the whole step.
+CREATE FUNCTION service_private.keep_files(record_id text, purpose_name text, ids text[]) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    gone record;
+    refusal text;
+BEGIN
+    IF EXISTS (SELECT FROM unnest(ids) AS wanted(id) WHERE NOT EXISTS (
+        SELECT FROM souqak.files f WHERE f.id = wanted.id AND f.person_id = souqak.request_user()
+          AND f.purpose = purpose_name AND (f.parent_id IS NULL OR f.parent_id = record_id))) THEN
+        RETURN 'invalid';
+    END IF;
+    FOR gone IN SELECT f.id, f.revision FROM souqak.files f WHERE f.person_id = souqak.request_user()
+        AND f.purpose = purpose_name AND f.parent_id = record_id AND f.id <> ALL (ids)
+    LOOP
+        PERFORM souqak.delete_file(gone.id, gone.revision);
+    END LOOP;
+    refusal := souqak.attach_files(NULL, purpose_name, record_id, ARRAY(
+        SELECT f.id FROM unnest(ids) WITH ORDINALITY AS wanted(id, n)
+        JOIN souqak.files f ON f.id = wanted.id AND f.parent_id IS NULL ORDER BY wanted.n));
+    RETURN CASE refusal WHEN 'full' THEN 'too_large' ELSE CASE WHEN refusal IS NOT NULL THEN 'invalid' END END;
+END
+$$;
+
+-- The fields whose file is no longer there, or was refused by the virus scan. Null when all are.
+CREATE FUNCTION service_private.lost_files(a service_private.applications) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT jsonb_object_agg(named.field, 'invalid') FROM (
+        SELECT 'documents' AS field, d->>'id' AS id, 'application-document' AS purpose
+        FROM jsonb_array_elements(a.steps->'documents') AS d
+        UNION ALL SELECT field, a.steps->'store'->>field, 'application-picture'
+        FROM unnest(ARRAY['logoId', 'coverId']) AS field WHERE a.steps->'store' ? field) named
+    WHERE NOT EXISTS (SELECT FROM souqak.files f WHERE f.id = named.id AND f.purpose = named.purpose
+        AND f.parent_id = a.id AND f.person_id = a.person AND f.scan <> 'refused')
+$$;
+
 -- ---------------------------------------------------------------- The person who applies
 
 -- A store id is never free again, even when the store is gone. A piece that gives stores
@@ -189,6 +257,9 @@ CREATE FUNCTION service_private.save_application(target_id text, expected bigint
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     saved service_private.applications%ROWTYPE;
+    present jsonb;
+    ids text[];
+    refusal text;
 BEGIN
     IF NOT souqak.shopper_allowed('shopper.application.own') THEN
         RETURN '{"outcome":"denied"}';
@@ -199,9 +270,15 @@ BEGIN
     IF NOT FOUND THEN
         RETURN '{"outcome":"missing"}';
     END IF;
+    -- What is stored, in the shape the page sends: documents are sent as their ids.
+    present := CASE WHEN step = 'kind' THEN to_jsonb(saved.kind)
+        WHEN step = 'documents' AND saved.steps ? step THEN (
+            SELECT coalesce(jsonb_agg(d->'id' ORDER BY n), '[]')
+            FROM jsonb_array_elements(saved.steps->step) WITH ORDINALITY AS t(d, n))
+        ELSE saved.steps->step END;
     IF saved.revision = expected + 1
         AND service_private.repeated('application', saved.id, 'save', expected, step)
-        AND entered = (CASE step WHEN 'kind' THEN to_jsonb(saved.kind) ELSE saved.steps->step END) THEN
+        AND entered = present THEN
         RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
     END IF;
     IF saved.revision IS DISTINCT FROM expected THEN
@@ -214,10 +291,25 @@ BEGIN
         RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
     END IF;
     -- Saving what is already there changes nothing and leaves no line.
-    IF entered = (CASE step WHEN 'kind' THEN to_jsonb(saved.kind) ELSE saved.steps->step END) THEN
+    IF entered = present THEN
         RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
     END IF;
+    -- Files and step are saved together, or neither.
     BEGIN
+        IF step = 'documents' THEN
+            ids := ARRAY(SELECT jsonb_array_elements_text(entered));
+            refusal := service_private.keep_files(saved.id, 'application-document', ids);
+            entered := (SELECT coalesce(jsonb_agg(
+                    jsonb_build_object('id', f.id, 'name', f.name, 'bytes', f.bytes) ORDER BY t.n), '[]')
+                FROM unnest(ids) WITH ORDINALITY AS t(id, n) JOIN souqak.files f ON f.id = t.id);
+        ELSIF step = 'store' THEN
+            ids := ARRAY(SELECT DISTINCT entered->>field FROM unnest(ARRAY['logoId', 'coverId']) AS field
+                WHERE entered ? field);
+            refusal := service_private.keep_files(saved.id, 'application-picture', ids);
+        END IF;
+        IF refusal IS NOT NULL THEN
+            RAISE EXCEPTION 'A file cannot be kept' USING ERRCODE = 'SQ001';
+        END IF;
         UPDATE service_private.applications a SET revision = a.revision + 1,
             kind = CASE step WHEN 'kind' THEN entered #>> '{}' ELSE a.kind END,
             steps = CASE step WHEN 'kind' THEN a.steps ELSE a.steps || jsonb_build_object(step, entered) END
@@ -225,6 +317,11 @@ BEGIN
     EXCEPTION WHEN unique_violation THEN
         -- Another application reserved the link a moment ago.
         RETURN '{"outcome":"invalid","fields":{"link":"taken"}}';
+    WHEN SQLSTATE 'SQ001' THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'fields', CASE WHEN step = 'documents'
+            THEN jsonb_build_object('documents', refusal)
+            ELSE (SELECT jsonb_object_agg(field, refusal) FROM unnest(ARRAY['logoId', 'coverId']) AS field
+                  WHERE entered ? field) END);
     END;
     PERFORM service_private.add_line('application', saved.id, 'save', saved.revision, step);
     RETURN jsonb_build_object('outcome', 'ok', 'application', service_private.application_view(saved));
@@ -254,6 +351,11 @@ BEGIN
     END IF;
     IF saved.status NOT IN ('draft', 'more') THEN
         RETURN '{"outcome":"closed"}';
+    END IF;
+    -- A file can have been deleted since its step was saved.
+    absent := service_private.lost_files(saved);
+    IF absent IS NOT NULL THEN
+        RETURN jsonb_build_object('outcome', 'invalid', 'fields', absent);
     END IF;
     -- Documents may follow later: staff can ask for them, and the setup list shows them.
     SELECT jsonb_object_agg(s, 'required') INTO absent
@@ -357,6 +459,15 @@ BEGIN
     INSERT INTO souqak.stores (id, active, kind, label) VALUES (a.link, true, a.kind, a.steps->'store'->>'name');
     INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
     VALUES (a.person, a.link, true, rights);
+    -- The files become the store's, after the membership: only a member's files can move.
+    IF coalesce(souqak.hand_over_files(ARRAY(SELECT d->>'id' FROM jsonb_array_elements(a.steps->'documents') AS d),
+            a.link, 'store-document', 'documents'),
+        souqak.hand_over_files(array_remove(ARRAY[a.steps->'store'->>'logoId'], NULL), a.link, 'store-picture', 'logo'),
+        -- One file cannot be at two places: the same one for both stays the logo.
+        souqak.hand_over_files(array_remove(ARRAY[nullif(a.steps->'store'->>'coverId', a.steps->'store'->>'logoId')], NULL),
+            a.link, 'store-picture', 'cover')) IS NOT NULL THEN
+        RAISE EXCEPTION 'The files of the application cannot be handed over';
+    END IF;
     -- The shape lib/server/team.ts reads. The right to invite exists only there.
     INSERT INTO team_private.state (merchant_id, payload) VALUES (a.link, jsonb_build_object(
         'members', jsonb_build_array(jsonb_build_array(a.person, jsonb_build_object(
@@ -419,6 +530,9 @@ BEGIN
             IF service_private.link_used(saved.link, saved.id) THEN
                 RETURN '{"outcome":"taken"}';
             END IF;
+            IF service_private.lost_files(saved) IS NOT NULL THEN
+                RETURN jsonb_build_object('outcome', 'invalid', 'fields', service_private.lost_files(saved));
+            END IF;
             PERFORM service_private.create_business(saved);
         END IF;
         UPDATE service_private.applications a SET revision = a.revision + 1,
@@ -431,6 +545,43 @@ BEGIN
         'status', saved.status, 'revision', saved.revision::text, 'storeId', saved.store_id));
 END
 $$;
+
+-- ---------------------------------------------------------------- The team of a store
+
+-- The team code (lib/server/team.ts) changes only its own record. Rights are read from
+-- souqak.memberships, so each member it adds, changes or removes is copied there in the same
+-- transaction. Members it leaves as they are keep what they hold. A new record is not copied:
+-- whoever writes it (approval, or the database owner) writes the memberships.
+CREATE FUNCTION service_private.copy_team() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text;
+    grant_now jsonb;
+BEGIN
+    FOR person, grant_now IN
+        SELECT coalesce(n.member->>0, o.member->>0), n.member->1
+        FROM jsonb_array_elements(OLD.payload->'members') AS o(member)
+        FULL JOIN jsonb_array_elements(NEW.payload->'members') AS n(member) ON n.member->>0 = o.member->>0
+        WHERE o.member->1 IS DISTINCT FROM n.member->1
+    LOOP
+        IF grant_now IS NULL THEN
+            UPDATE souqak.memberships m SET active = false, permissions = '{}'
+            WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id;
+        ELSE
+            INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
+            -- The right to invite is no name of the list: it stays in the team record alone.
+            SELECT i.user_id, s.id, true, ARRAY(SELECT p.name FROM souqak.permissions p
+                WHERE p.kind = 'business' AND grant_now->'permissions' ? p.name ORDER BY p.name)
+            FROM souqak.identities i, souqak.stores s
+            WHERE i.user_id = person AND s.id = NEW.merchant_id
+            ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
+        END IF;
+    END LOOP;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER copy_team AFTER UPDATE OF payload ON team_private.state
+    FOR EACH ROW EXECUTE FUNCTION service_private.copy_team();
 
 -- ---------------------------------------------------------------- Staff rights
 
@@ -547,11 +698,15 @@ $$;
 -- Support is between one side and Souqak. A dispute is about one order, and holds the words of
 -- the customer and of the store, and the decision of Souqak's staff. No money moves here.
 
--- The customer of this store's part of an order, or null. The orders piece replaces it, as it does
--- souqak.product_is_ordered. Until then no dispute can be opened.
+-- The customer of this store's part of an order, or null. A part that was never paid is no order
+-- yet. The orders tables come in a later migration, so this is plpgsql: it looks them up when run.
 CREATE FUNCTION service_private.order_customer(order_id text, store text) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT NULL::text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT o.account_id FROM souqak.shopper_orders o
+        JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+        WHERE o.id = order_customer.order_id AND s.merchant_id = order_customer.store AND s.status <> 'unpaid');
+END
 $$;
 
 CREATE TABLE service_private.cases (
@@ -634,11 +789,62 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
             'history', service_private.lines_of('case', c.id)) ELSE '{}' END
 $$;
 
+-- Who may open the files of a case. They join it only with a message and never change after.
+CREATE FUNCTION souqak.case_files(store_id text, parent text, step text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    c service_private.cases%ROWTYPE;
+    person text := souqak.request_user();
+BEGIN
+    IF store_id IS NOT NULL THEN
+        RETURN false;
+    ELSIF parent IS NULL THEN
+        RETURN step = 'add' AND souqak.shopper_allowed('shopper.file.own');
+    END IF;
+    SELECT * INTO c FROM service_private.cases x WHERE x.id = parent;
+    IF NOT FOUND OR step <> 'read' THEN
+        RETURN false;
+    END IF;
+    RETURN c.customer IS NOT DISTINCT FROM person
+        OR souqak.allowed(c.store_id, 'business.' || c.kind || '.read')
+        -- Staff: the assignee, after the line of a look.
+        OR c.assignee IS NOT DISTINCT FROM person
+           AND souqak.staff_allowed(CASE c.kind WHEN 'support' THEN 'staff.support.answer' ELSE 'staff.dispute.decide' END)
+           AND NOT service_private.takes_part(c, person)
+           AND EXISTS (SELECT FROM service_private.history h WHERE h.about = 'case' AND h.about_id = c.id
+               AND h.action = 'look' AND h.actor = person);
+END
+$$;
+INSERT INTO souqak.file_purposes (name, owner_kind, media_types, max_bytes, max_files, max_total_bytes,
+    max_owner_bytes, min_side, read_permissions, write_permissions, gate, public) VALUES
+    ('case-attachment', 'person', '{application/pdf,image/jpeg,image/png}', 10485760, 100, 524288000,
+        1073741824, NULL, '{shopper.file.own}', '{shopper.file.own}', 'souqak.case_files', false);
+
+-- One message with the sender's drafts named by `ids`. False: a file cannot join, and the caller
+-- undoes the whole step.
+CREATE FUNCTION service_private.put_message(record_id text, from_side text, message_key uuid, entered text,
+    ids jsonb) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    wanted text[] := ARRAY(SELECT jsonb_array_elements_text(ids));
+BEGIN
+    IF souqak.attach_files(NULL, 'case-attachment', record_id, wanted) IS NOT NULL THEN
+        RAISE EXCEPTION 'A file cannot join the message' USING ERRCODE = 'SQ001';
+    END IF;
+    INSERT INTO service_private.case_messages (case_id, side, author, key, words, files)
+    VALUES (record_id, from_side, souqak.request_user(), message_key, entered, (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'bytes', f.bytes) ORDER BY t.n), '[]')
+        FROM unnest(wanted) WITH ORDINALITY AS t(id, n) JOIN souqak.files f ON f.id = t.id));
+END
+$$;
+
 -- Null when this key is new. Otherwise the case of the message, if it was the same message.
 CREATE FUNCTION service_private.sent_before(message_key uuid, entered text, attached jsonb)
 RETURNS TABLE (case_id text, same boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-    SELECT m.case_id, m.words = entered AND m.files = attached FROM service_private.case_messages m
+    SELECT m.case_id, m.words = entered AND attached = (
+        SELECT coalesce(jsonb_agg(f->'id' ORDER BY n), '[]') FROM jsonb_array_elements(m.files) WITH ORDINALITY AS t(f, n))
+    FROM service_private.case_messages m
     WHERE m.author = souqak.request_user() AND m.key = message_key
 $$;
 
@@ -682,14 +888,17 @@ BEGIN
     ELSIF side = 'customer' THEN
         buyer := person;
     END IF;
-    INSERT INTO service_private.cases (kind, topic, customer, store_id, order_id, opened_by)
-    VALUES (wanted, about_topic, buyer, seller, about_order, person)
-    ON CONFLICT (order_id, store_id) WHERE kind = 'dispute' DO NOTHING RETURNING * INTO saved;
-    IF NOT FOUND THEN
-        RETURN '{"outcome":"taken"}';
-    END IF;
-    INSERT INTO service_private.case_messages (case_id, side, author, key, words, files)
-    VALUES (saved.id, side, person, message_key, entered, attached);
+    BEGIN
+        INSERT INTO service_private.cases (kind, topic, customer, store_id, order_id, opened_by)
+        VALUES (wanted, about_topic, buyer, seller, about_order, person)
+        ON CONFLICT (order_id, store_id) WHERE kind = 'dispute' DO NOTHING RETURNING * INTO saved;
+        IF NOT FOUND THEN
+            RETURN '{"outcome":"taken"}';
+        END IF;
+        PERFORM service_private.put_message(saved.id, side, message_key, entered, attached);
+    EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+        RETURN '{"outcome":"invalid","fields":{"files":"invalid"}}';
+    END;
     PERFORM service_private.add_line('case', saved.id, 'open', 1, side);
     RETURN jsonb_build_object('outcome', 'ok', 'case', service_private.case_view(saved, false));
 END
@@ -752,8 +961,11 @@ BEGIN
     ELSIF c.outcome IS NOT NULL THEN
         RETURN '{"outcome":"closed"}';
     ELSE
-        INSERT INTO service_private.case_messages (case_id, side, author, key, words, files)
-        VALUES (c.id, from_side, souqak.request_user(), message_key, entered, attached);
+        BEGIN
+            PERFORM service_private.put_message(c.id, from_side, message_key, entered, attached);
+        EXCEPTION WHEN SQLSTATE 'SQ001' THEN
+            RETURN '{"outcome":"invalid","fields":{"files":"invalid"}}';
+        END;
         -- A new version, so nobody decides without having read this message.
         UPDATE service_private.cases x SET revision = x.revision + 1,
             waiting_since = CASE WHEN from_side <> 'staff' THEN coalesce(x.waiting_since, clock_timestamp()) END
@@ -874,6 +1086,10 @@ BEGIN
         THEN 'staff.' || wanted || '.assign' ELSE service_private.case_right(wanted) END) THEN
         RETURN '{"outcome":"denied"}';
     END IF;
+    -- Only a dispute is opened again.
+    IF step = 'reopen' AND wanted <> 'dispute' THEN
+        RETURN '{"outcome":"invalid","fields":{"action":"invalid"}}';
+    END IF;
     IF step <> 'take' AND coalesce(btrim(entered), '') = '' THEN
         RETURN '{"outcome":"invalid","fields":{"words":"required"}}';
     END IF;
@@ -924,6 +1140,7 @@ END
 $$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA service_private FROM PUBLIC;
+REVOKE ALL ON FUNCTION souqak.application_files(text,text,text), souqak.case_files(text,text,text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA service_private TO sq_shopper, sq_member;
 GRANT EXECUTE ON FUNCTION service_private.own_application(), service_private.start_application(text),
     service_private.save_application(text,bigint,text,jsonb),

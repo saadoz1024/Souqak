@@ -108,11 +108,12 @@ test("the handler refuses the wrong origin, person and body", async () => {
   assert.equal(await status(handle(request({}, { host: "evil.invalid" }))), 403);
   assert.equal(await status(handle(request(undefined, { origin: "http://evil.invalid" }, "GET"))), 403);
   assert.equal(await status(handle(request(undefined, {}, "DELETE"))), 405);
-  assert.equal(await status(createAddressBook(() => null, origin)(request({}))), 401);
+  const nobody = await createAddressBook(() => null, origin)(request({}));
+  assert.deepEqual([nobody.status, await nobody.json()], [401, { error: "signed_out" }]);
   assert.equal(await status(handle(request({}, { "content-type": "text/plain" }))), 415);
-  assert.equal(await status(handle(request("{"))), 400);
+  assert.deepEqual(await (await handle(request("{"))).json(), { error: "not_json" });
   assert.equal(await status(handle(request("[]"))), 400);
-  assert.equal(await status(handle(request(JSON.stringify({ address: "x".repeat(70000) })))), 400);
+  assert.equal(await status(handle(request(JSON.stringify({ address: "x".repeat(70000) })))), 413);
   const extra = await handle(request({ key, address: input, accountId: "person-b" }));
   assert.deepEqual([extra.status, await extra.json()], [400, { error: "invalid", fields: { accountId: "not_supported" } }]);
 

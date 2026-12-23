@@ -106,11 +106,11 @@
   ],
   [
     "2026-12-23-shared-notifications.sql",
-    "06060543cc6c9b67cdc0b65492e119c029b09e70e5b8f20c259e325320edf9de"
+    "0df1cfe991558d41ebdc4d5a0c4184176808e785b6ebbce8d4a02c3d0f787304"
   ],
   [
     "2026-12-24-applications.sql",
-    "68785233ced3767e00e67229e162bb2019c674431dd7a2de4a89311685bacbb8"
+    "eacbc287261bb43bfad347f13a142e0e07f4b349790c8e9c9292faff768cbe88"
   ],
   [
     "2026-12-24-listing-review.sql",
@@ -122,11 +122,11 @@
   ],
   [
     "2026-12-24-people-lists.sql",
-    "df5d3e673ba75379044b60cff660e882a80931013a479db82605b39e5f307e9e"
+    "6b1fdccef7f13f215bccc3842b61bb742d5fa8acc8b9eb7ae0802801259e10ee"
   ],
   [
     "2026-12-24-product-options.sql",
-    "1c7d37455becdc0c49d5983a7c020bf81f53992080453a4c3e0358e9c6b9f69c"
+    "802f5c95bb7b88d870495652c0749036d1ddd6c65083855f0415397e5d2d82ed"
   ],
   [
     "2026-12-24-shared-connection.sql",

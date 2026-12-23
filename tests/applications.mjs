@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { readApplication, readSetup, saveApplication, sendApplication, startApplication } from "../lib/server/applications.ts";
+import { decideListing, listWaiting, setListingReview } from "../lib/server/listings.ts";
 import { changeProduct, createProduct } from "../lib/server/products.ts";
 import {
   changeStaff, decideApplication, listApplications, listStaff, openApplication, openDocument,
 } from "../lib/server/staff.ts";
+import { createTeamRepository } from "../lib/server/team-repository.ts";
 import { teamEngine } from "../lib/server/team.ts";
 import { openDatabase } from "./fixtures/service-database.mjs";
 
@@ -35,6 +37,20 @@ test("store applications and their review", async t => {
     "SELECT coalesce(max(id),0)::text AS v FROM service_private.history WHERE about='staff' AND about_id=$1", [who])).v;
   /** A change from a page that was just loaded. */
   const change = async (staff, who, action, right) => changeStaff(staff, who, action, right, await version(who));
+
+  /** One draft in piece 7's files, as its server saves it after the content is stored. */
+  async function upload(person, purpose = "application-document", name = "licence.pdf", parent = null) {
+    const keys = [randomUUID(), randomUUID()], id = `f-${randomUUID()}`;
+    const content = { mediaType: purpose === "application-picture" ? "image/png" : "application/pdf",
+      width: 800, height: 800, name, bytes: 1000, sha256: "a".repeat(64) };
+    const ask = async (sql, values) => (await person.query(sql, values)).rows[0].answer;
+    const begun = await ask("SELECT souqak.begin_upload($1,$2,NULL,$3,$4,1000) AS answer", [...keys, purpose, parent]);
+    if (begun.outcome !== "ok") return begun.outcome;
+    const done = await ask("SELECT souqak.finish_upload($1,$2,NULL,$3,$4,$5,$6::jsonb) AS answer",
+      [...keys, purpose, parent, id, JSON.stringify(content)]);
+    return done.outcome === "ok" ? id : done.outcome;
+  }
+  const opened = async (person, id) => (await person.query("SELECT souqak.open_file($1) AS answer", [id])).rows[0].answer.outcome;
 
   /** A complete application of a fresh person, not sent yet. */
   async function filled(kind = "vendor", link = `shop-${randomUUID()}`) {
@@ -309,37 +325,70 @@ test("store applications and their review", async t => {
     good(await decideApplication(reviewer, application.id, application.revision, "ask", "Please choose another link"));
   });
 
-  await t.test("files are kept by id once the check knows them, and a document needs the review right", async () => {
+  await t.test("an application names its own uploaded files, and the files are exactly those", async () => {
     const { person, application } = await filled();
-    const { id, revision } = application;
-    const save = (step, value, check) => saveApplication(person, id, revision, step, value, check);
-    const withLogo = { ...answers.store, link: `shop-${randomUUID()}`, logoId: "f-1", coverId: "f-2" };
-    assert.deepEqual(why(await save("documents", ["f-1"])), { documents: "not_supported" });
-    assert.deepEqual(why(await save("store", withLogo)), { logoId: "not_supported", coverId: "not_supported" });
-    const asked = [];
-    const check = async (who, purpose, ids) => {
-      asked.push([who.accountId, purpose, [...ids]]);
-      return ids.filter(file => file !== "f-9").map(file => ({ id: file, name: `${file}.pdf`, bytes: 1000, secret: "x" }));
+    const { id } = application;
+    let { revision } = application;
+    const save = async (step, value) => {
+      const result = await saveApplication(person, id, revision, step, value);
+      if (result.ok) ({ revision } = result.value);
+      return result;
     };
-    assert.deepEqual(why(await save("documents", ["f-1", "f-9"], check)), { documents: "invalid" });
-    assert.deepEqual(why(await save("store", { ...withLogo, coverId: "f-9" }, check)), { coverId: "invalid" });
-    const huge = async (_who, _purpose, ids) => ids.map(file => ({ id: file, name: file, bytes: 3 * 1024 ** 3 }));
-    assert.deepEqual(why(await save("documents", ["f-1", "f-2"], huge)), { documents: "too_large" });
-    assert.deepEqual(asked[0], [person.accountId, "application-document", ["f-1", "f-9"]]);
-    assert.deepEqual(asked[1], [person.accountId, "application-picture", ["f-1", "f-9"]]);
+    const [one, two] = [await upload(person, "application-document", "licence.pdf"),
+      await upload(person, "application-document", "id.pdf")];
+    const picture = await upload(person, "application-picture", "logo.png");
+    const stranger = app.person("outsider");
+    const theirs = await upload(stranger);
+    for (const wrong of [[one, theirs], [one, "f-1"], [picture]])
+      assert.deepEqual(why(await save("documents", wrong)), { documents: "invalid" });
+    assert.deepEqual(why(await save("store", { ...answers.store, link: application.steps.store.link, logoId: one })),
+      { logoId: "invalid" });
+    assert.equal(await count("souqak.files", `parent_id='${id}'`), 0);
 
-    let mine = good(await save("documents", ["f-1", "f-2"], check));
-    assert.deepEqual(mine.steps.documents, ["f-1", "f-2"].map(file => ({ id: file, name: `${file}.pdf`, bytes: 1000 })));
-    mine = good(await saveApplication(person, id, mine.revision, "store", withLogo, check));
-    assert.deepEqual([mine.steps.store.logoId, mine.steps.store.coverId], ["f-1", "f-2"]);
+    let mine = good(await save("documents", [one, two]));
+    assert.deepEqual(mine.steps.documents, [{ id: one, name: "licence.pdf", bytes: 1000 }, { id: two, name: "id.pdf", bytes: 1000 }]);
+    mine = good(await save("store", { ...answers.store, link: mine.steps.store.link, logoId: picture, coverId: picture }));
+    const last = mine.revision;
+    assert.equal(good(await saveApplication(person, id, last, "documents", [one, two])).revision, last, "nothing changed");
+    assert.equal(await opened(person, one), "waiting", "the applicant sees it");
+    assert.equal(await opened(stranger, one), "missing");
+    const staffPerson = app.person("reviewer");
+    assert.equal(await opened(staffPerson, one), "missing", "not sent yet");
+
+    mine = good(await sendApplication(person, id, revision));
+    assert.equal(await opened(staffPerson, one), "missing", "no line yet, no file");
+    good(await openApplication(reader, id));
+    assert.equal(await opened(app.person("reader"), one), "missing", "reading is not reviewing");
+    good(await openDocument(reviewer, id, two));
+    assert.equal(await opened(staffPerson, one), "waiting");
+    assert.equal(await upload(person, "application-document", "late.pdf", id), "denied", "sent is sent");
+
+    // While staff wait for an answer the person changes the files, and staff wait with them.
+    const asked = good(await decideApplication(reviewer, id, mine.revision, "ask", "One paper only"));
+    revision = asked.revision;
+    assert.equal(await opened(staffPerson, one), "missing");
+    good(await openApplication(reviewer, id));
+    assert.equal(await opened(staffPerson, one), "missing", "not even with a line while it is being edited");
+    mine = good(await save("documents", [two]));
+    assert.equal(await count("souqak.files", `id='${one}'`), 0, "what is no longer named is deleted");
     mine = good(await sendApplication(person, id, mine.revision));
 
-    assert.equal(why(await openDocument(reader, id, "f-1")), "denied");
-    assert.equal(why(await openDocument(await app.staff("reader", rights), id, "f-1")), "denied");
-    assert.equal(why(await openDocument(reviewer, id, "f-9")), "missing");
-    assert.equal(await lines(id, "look"), 0);
-    assert.deepEqual(good(await openDocument(reviewer, id, "f-2")), { id: "f-2", name: "f-2.pdf", bytes: 1000 });
-    assert.equal((await app.one("SELECT note FROM service_private.history WHERE about_id=$1 AND action='look'", [id])).note, "f-2");
+    // Deleted through the files route after it was saved: nothing is approved without it.
+    await db.query("UPDATE souqak.files SET scan='refused' WHERE id=$1", [two]);
+    const before = await businessRows();
+    assert.deepEqual(why(await decideApplication(reviewer, id, mine.revision, "approve")), { documents: "invalid" });
+    assert.deepEqual(await businessRows(), before);
+    await db.query("UPDATE souqak.files SET scan='waiting' WHERE id=$1", [two]);
+
+    good(await decideApplication(reviewer, id, mine.revision, "approve"));
+    const link = mine.steps.store.link;
+    const moved = (await db.query("SELECT id, merchant_id, person_id, purpose, parent_id FROM souqak.files WHERE merchant_id=$1 ORDER BY purpose", [link])).rows;
+    assert.deepEqual(moved.map(f => [f.id, f.person_id, f.purpose, f.parent_id]),
+      [[two, null, "store-document", "documents"], [picture, null, "store-picture", "logo"]]);
+    const owner = await app.member(person.accountId, link);
+    assert.equal(await opened(owner, two), "waiting", "now the store's");
+    assert.equal(await opened(staffPerson, two), "missing");
+    assert.equal(good(await readSetup(owner)).steps.find(step => step.name === "documents").state, "done");
   });
 
   await t.test("staff rights are given one by one, never to oneself and never beyond one's own", async () => {
@@ -431,16 +480,17 @@ test("store applications and their review", async t => {
 
   await t.test("who only reads sees how many documents, never which", async () => {
     const { person, application } = await filled();
-    const check = async (_who, _purpose, ids) => ids.map(id => ({ id, name: `secret-${id}.pdf`, bytes: 10 }));
-    let mine = good(await saveApplication(person, application.id, application.revision, "documents", ["f-7", "f-8"], check));
+    const [seven, eight] = [await upload(person, "application-document", "secret-one.pdf"),
+      await upload(person, "application-document", "secret-two.pdf")];
+    let mine = good(await saveApplication(person, application.id, application.revision, "documents", [seven, eight]));
     mine = good(await sendApplication(person, mine.id, mine.revision));
-    good(await openDocument(reviewer, mine.id, "f-7"));
+    good(await openDocument(reviewer, mine.id, seven));
     const seen = good(await openApplication(reader, mine.id));
     assert.equal(seen.application.steps.documents, 2);
-    assert.ok(!/secret|"f-[78]"/.test(JSON.stringify(seen)), JSON.stringify(seen));
+    assert.ok(![/secret/, seven, eight].some(part => JSON.stringify(seen).search(part) >= 0), JSON.stringify(seen));
     const whole = good(await openApplication(reviewer, mine.id));
     assert.equal(whole.application.steps.documents.length, 2);
-    assert.ok(whole.history.some(line => line.action === "look" && line.note === "f-7"));
+    assert.ok(whole.history.some(line => line.action === "look" && line.note === seven));
   });
 
   await t.test("staff see what was sent, not what is being typed", async () => {
@@ -509,6 +559,59 @@ test("store applications and their review", async t => {
       storage_key, uploaded_by, upload_key) VALUES ('f-'||gen_random_uuid(),$1,'store-document','documents',1,'licence.pdf',
       'application/pdf',10,repeat('a',64),gen_random_uuid(),$2,gen_random_uuid())`, [link, person.accountId]);
     assert.equal(await step(), "done");
+  });
+
+  await t.test("staff approve or refuse a product through the server, while the approval is on", async () => {
+    await app.addPerson("judge");
+    await db.query("INSERT INTO souqak.staff VALUES ('judge',true,$1)", [["staff.listing.review", "staff.listing.manage"]]);
+    const [judge, owner] = [await app.staff("judge"), await app.member("sara", "test-shop")];
+    assert.deepEqual(good(await listWaiting(judge)), { isOn: false, products: [] });
+    assert.deepEqual(good(await setListingReview(judge, true)), { isOn: true });
+    const made = good(await createProduct(owner, {
+      nameAr: "طبق", nameEn: "Plate", descriptionAr: "وصف", descriptionEn: "Fictional plate",
+      priceMinor: 900, currency: "SAR",
+    }, randomUUID()));
+    const sentIn = good(await changeProduct(owner, made.id, "publish", made.revision));
+    const { products: [row] } = good(await listWaiting(judge));
+    assert.deepEqual([row.id, row.storeId, row.own], [made.id, "test-shop", false]);
+    assert.equal(why(await listWaiting(await app.staff("reader", ["staff.listing.review"]))), "denied", "in the database too");
+    for (let click = 0; click < 2; click++) {
+      const refused = good(await decideListing(judge, made.id, sentIn.revision, "refuse", "Blurred picture"));
+      assert.deepEqual([refused.status, refused.refusal], ["draft", "Blurred picture"]);
+    }
+    assert.equal(why(await decideListing(judge, made.id, sentIn.revision, "approve")), "stale");
+    assert.deepEqual(good(await setListingReview(judge, false)), { isOn: false });
+  });
+
+  await t.test("who accepts an invitation can work in the store, until they are removed", async () => {
+    const newcomer = randomUUID();
+    await app.addPerson(newcomer);
+    const pool = { connect: async () => ({
+      query: async (sql, values) => {
+        const { rows, affectedRows } = await db.query(sql, values);
+        return { rows, rowCount: affectedRows ?? null };
+      },
+      release: () => {},
+    }) };
+    const sessions = { resolve: who => ({ accountId: who, expiresAt: 1e13 }) };
+    const team = createTeamRepository(pool, sessions, "test-shop", () => 1, () => true);
+    const held = () => app.one("SELECT active, permissions FROM souqak.memberships WHERE user_id=$1", [newcomer]);
+    const owners = () => app.one("SELECT active, permissions FROM souqak.memberships WHERE user_id='sara' AND merchant_id='test-shop'");
+    const before = await owners();
+
+    const grant = { manage: false, owner: false, permissions: ["vendor.catalog.read", "vendor.team.invite"] };
+    const code = await team.issueInvitation("sara", newcomer, grant);
+    assert.equal(await held(), undefined, "an invitation alone gives nothing");
+    assert.equal(await team.acceptInvitation(newcomer, code), true);
+    assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.read"] });
+    assert.equal((await app.member(newcomer, "test-shop")).memberships.length, 1);
+
+    assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
+      { ...grant, permissions: ["vendor.order.read"] }), true);
+    assert.deepEqual(await held(), { active: true, permissions: ["vendor.order.read"] });
+    assert.equal(await team.remove((await team.read()).revision, "sara", newcomer), true);
+    assert.deepEqual(await held(), { active: false, permissions: [] });
+    assert.deepEqual(await owners(), before, "nobody else changes");
   });
 
   await t.test("no app role reaches the tables, and each function has its role", async () => {

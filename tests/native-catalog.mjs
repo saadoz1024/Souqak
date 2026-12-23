@@ -92,7 +92,7 @@ test("native guest login, restart, saturation and revocation", async () => {
     "27cf1b4edb85de825acb71a035b15791f800ad5c5773c4d5bc365232b1352da8");
   const migration = await checked("../db/migrations/2026-12-12-merchant-boundaries.sql",
     "58a38fd288deddf222e0de2f596a0124ee7b6531efe117827a6f347a95fdef42");
-  const bin = resolve("../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+  const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
   const host = await mkdtemp(resolve("../db-"));
   assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
   execFileSync(join(bin, "initdb"), ["-D", join(host, "data"), "-U", "fixture",
