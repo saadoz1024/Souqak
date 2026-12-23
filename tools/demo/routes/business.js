@@ -57,7 +57,6 @@
 
   /* ---------- header and side menus ---------- */
   const header = [
-    { from: BUSINESS, not: [...COVERED, "F001"], on: ".vf-actions .vf-action:last-child", to: "V017" },
     { from: BUSINESS, not: COVERED, on: ".vf-logo, .masthead .brand", to: "W001" },
     { from: BUSINESS, not: [...COVERED, "F001"], on: ".vf-logout", to: "W011", run: (element, demo) => { demo.save({ signedIn: false }); }, setup: PHONE_MENU },
     { from: "F001", on: "#side-menu button", text: ["تسجيل الخروج", "Sign out"], to: "W011", run: (element, demo) => { demo.save({ signedIn: false }); }, setup: PHONE_MENU },
@@ -986,11 +985,28 @@
     choose(demo, demo.t("الإشعارات", "Notifications"), demo.t("إشعارات تجريبية.", "Sample notifications."),
       list.map(([[ar, en], to]) => [demo.t(ar, en), () => shut(() => demo.go(to))]));
   };
+  /* The own picture. The design has no account page for these three, so the list names the pages they do have. */
+  const BORROWED = ["S014", "S015", "S016", "S017", "S018"];
+  const OWN_PICTURE = "#souqak-account, .vf-actions .vf-action:last-child";
+  const account = (element, demo) => {
+    const home = ["الرئيسية", "Home"], messages = ["الرسائل", "Messages"];
+    const [ar, en, pages] = {
+      Supplier: ["صفحة حساب المورد لم تُصمَّم بعد.", "The account page of a supplier is not designed yet.", [[home, "S001"], [messages, "S008"], [["المحفظة", "Wallet"], "S012"]]],
+      Factory: ["صفحة حساب المصنع لم تُصمَّم بعد.", "The account page of a factory is not designed yet.", [[home, "F001"], [["طلبات التصنيع", "Manufacturing requests"], "F002"]]],
+      Investor: ["صفحة حساب المستثمر لم تُصمَّم بعد.", "The account page of an investor is not designed yet.", [[home, "I001"], [messages, "I006"]]],
+    }[demo.frames[demo.frame].area];
+    choose(demo, demo.t("حسابي", "My account"), demo.t(ar, en), [
+      ...pages.filter(([, to]) => to !== demo.frame).map(([name, to]) => [demo.t(...name), () => shut(() => demo.go(to))]),
+      [demo.t("تسجيل الخروج", "Sign out"), () => shut(() => { demo.save({ signedIn: false }); demo.go("W011"); })],
+    ]);
+  };
   const top = [
     { from: BUSINESS, not: [...COVERED, "F001"], on: ".vf-category", to: "W003" },
     { from: BUSINESS, not: [...COVERED, "F001"], on: ".vf-actions .vf-action:first-child", to: "W036" },
     opens(BUSINESS, ".vf-actions .vf-action:nth-child(2)", notices, { not: [...COVERED, "F001"] }),
-    { from: "F001", on: "#souqak-account", to: "V017" },
+    /* The vendor's menu borrows the factory screens. There the picture is still the vendor's. */
+    { from: BORROWED, on: OWN_PICTURE, when: (demo) => demo.read().kind === "merchant", to: "V017" },
+    opens(BUSINESS, OWN_PICTURE, account, { not: COVERED }),
   ];
   /* Filters the list of the page. A page without a list says so. */
   const searchPage = (demo, words) => {

@@ -26,7 +26,7 @@ Only change your own route file. Never change `public/review-gallery`. If `flow.
 5. **Workspace chooser V017:** its cards open the store dashboard V010, and, where the card text allows it, supplier S001, factory F001 and investor I001.
 6. **Vendor:** V010 and its side menu to every section, V053 from the overview's "View all", list to drawer to dialog and back.
 7. **Supplier, factory, investor:** the same, from S001, F001 and I001. S018 "send" is allowed to end in a clear demo message.
-8. **Moving between areas:** Account in the business headers opens V017. The logo opens W001. Log out opens W004's page or W011.
+8. **Moving between areas:** The own picture opens V017 for a vendor; a supplier, factory or investor gets a short list, because their account page is not designed yet. The logo opens W001. Log out opens W004's page or W011.
 
 ## Shared state, `demo.save({...})`
 

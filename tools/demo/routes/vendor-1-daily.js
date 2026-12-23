@@ -138,6 +138,18 @@
     if (i >= 5) add(steps[i], `a[href*='frame=v00${i}&']`, steps[i - 1]);
   }
   add("V001", "a[href*='frame=v002']", "V002");
+  /* V002 draws "step 1 of 7", the merchant's count. The shopper's own drawing of this step, W017, says "1 of 4" and W018 goes on
+     with "2 of 4", so the count follows the chosen card. No count is drawn for the other kinds: they keep the drawn one. */
+  const countSteps = () => {
+    const pill = document.querySelector(".step-pill"), line = document.querySelector(".progress span");
+    if (!pill || !line) return;
+    const all = account() === "customer" ? 4 : 7;
+    if (SouqakDemo.lang === "ar") pill.querySelector("bdi:last-of-type").textContent = all;
+    else pill.textContent = `Step 1 of ${all}`;
+    line.style.width = `${100 / all}%`;
+  };
+  enter.V002 = countSteps;
+  document.addEventListener("change", (event) => { if (SouqakDemo.frame === "V002" && event.target.name === "account") countSteps(); });
   /* For walk.mjs: the round mark moves to the chosen card. */
   add("V002", ".kind:nth-child(3)", undefined, { native: true, see: ".kind:nth-child(3) .dot:checked" });
   /* "Back to home" of a new store is the store's own home: the management centre. */

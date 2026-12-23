@@ -712,6 +712,67 @@ checks["a sign-in with another address asks whose account it is and opens that p
   await go.press(".stores-buttons .solid");
   await go.at("W016");
 });
+/* The own picture in the header of a supplier, factory and investor: their own pages, never the vendor's V017. */
+const PICTURE = "#souqak-account, .vf-actions .vf-action:last-child";
+const OWN_PAGES = { S001: ["S008", "S012", "W011"], S014: ["S001", "S008", "S012", "W011"], F001: ["F002", "W011"], F002: ["F001", "W011"], I001: ["I006", "W011"], I005: ["I001", "I006", "W011"] };
+checks["the own picture of a supplier, factory and investor opens their own list, and a vendor's still opens V017"] = everywhere(async (go, lang, width) => {
+  const jump = async (frame) => { await go.page.evaluate((to) => window.SouqakDemo.go(to), frame); await go.at(frame); };
+  await go.home();
+  for (const [frame, ends] of Object.entries(OWN_PAGES)) {
+    for (const [index, end] of ends.entries()) {
+      await go.page.evaluate(() => sessionStorage.clear());
+      await jump(frame);
+      await go.press(PICTURE);
+      const panel = go.page.locator("#souqak-panel[open]");
+      await panel.waitFor();
+      if (!index) await go.shot(`own-picture-${frame}`);
+      expect(/not designed yet|لم تُصمَّم بعد/.test(await panel.innerText()), `${lang} ${width} ${frame}: the list does not say that the page is missing`);
+      /* The first button is Close. */
+      expect(await panel.locator("button").count() === ends.length + 1, `${lang} ${width} ${frame}: ${await panel.locator("button").count() - 1} entries`);
+      await panel.locator("button").nth(index + 1).click();
+      await go.at(end);
+      if (end === "W011") expect(await go.page.evaluate(() => window.SouqakDemo.read().signedIn === false), `${lang} ${width} ${frame}: still signed in`);
+    }
+  }
+  /* The vendor's menu borrows S014. */
+  await jump("V010");
+  await jump("S014");
+  await go.press(PICTURE);
+  await go.at("V017");
+});
+checks["the steps of a new account count to one number, for a shopper to 4 and for a merchant to 7"] = everywhere(async (go, lang, width) => {
+  const jump = async (frame) => { await go.page.evaluate((to) => window.SouqakDemo.go(to), frame); await go.at(frame); };
+  const count = async (step, all) => {
+    const [text, line] = await go.page.evaluate(() => {
+      const bar = document.querySelector(".progress"), done = bar.querySelector("span");
+      return [document.querySelector(".step-pill").textContent.replace(/\s+/g, " ").trim(), done.getBoundingClientRect().width / bar.getBoundingClientRect().width];
+    });
+    expect(text === (lang === "ar" ? `الخطوة ${step} من ${all}` : `Step ${step} of ${all}`), `${lang} ${width}: "${text}" instead of ${step} of ${all}`);
+    expect(Math.abs(line - step / all) < 0.01, `${lang} ${width}: the line shows ${line} at ${step} of ${all}`);
+  };
+  const choose = (kind) => go.press(`.kind:has(input[value=${kind}])`);
+  await go.home();
+  await jump("V002");
+  await count(1, 7);
+  await choose("customer");
+  await count(1, 4);
+  await go.shot("steps-customer");
+  await choose("merchant");
+  await count(1, 7);
+  await go.press("form button[type=submit]");
+  await go.at("V003");
+  await count(2, 7);
+  await go.page.goBack();
+  await go.at("V002");
+  await choose("customer");
+  await go.press("form button[type=submit]");
+  await go.at("W018");
+  await count(2, 4);
+  await go.page.goBack();
+  await go.at("V002");
+  /* The browser may open the page anew, with the drawn card chosen; the count always belongs to the chosen card. */
+  await count(1, await go.page.evaluate(() => document.querySelector("input[name=account]:checked").value) === "customer" ? 4 : 7);
+});
 // --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
 const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const [part, parts] = flag("part", "1/1").split("/").map(Number);
