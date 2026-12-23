@@ -54,7 +54,7 @@ export function Dashboard({ lang, current, header, children }: {
   return (
     <>
       {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} />
-        : <StoreHeader lang={lang} categories={header.categories} basket={header.first?.count ?? 0} visitor={header.visitor} here={header.here} />}
+        : <StoreHeader lang={lang} categories={header.categories} basket={header.first?.count ?? null} visitor={header.visitor} here={header.here} />}
       <div className={css.body}>
         <nav className={css.side} aria-labelledby="side-title">
           <div className={css.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
@@ -89,6 +89,6 @@ export function Dashboard({ lang, current, header, children }: {
 }
 
 function HeaderWithBasket({ products, first, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[] }) {
-  const { count } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, first });
-  return <StoreHeader {...rest} basket={count} />;
+  const { count, loaded } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, first });
+  return <StoreHeader {...rest} basket={loaded ? count : null} />;
 }

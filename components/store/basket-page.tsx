@@ -38,6 +38,8 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   const gone = basket.lines.filter(line => line.priceMinor === null);
   const groups = Map.groupBy(sold, line => line.store ?? "");
   const { count, total, saving } = sums(sold.filter(line => !left.has(line.slug)));
+  // A basket that nobody could read has no sum. Zero would be a lie.
+  const sum = (minor: number) => basket.loaded ? <bdi dir="ltr">{price(minor)}</bdi> : <><span aria-hidden="true">–</span><span className="spoken">{t("غير معروف الآن", "Not known just now")}</span></>;
   const nothing = basket.loaded && !basket.lines.length;
   const choose = (lines: Line[], on: boolean) => setLeft(before => {
     const next = new Set(before);
@@ -129,7 +131,7 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   const problem = basket.refused && refusedWords(basket.refused, lang);
   return (
     <>
-      <StoreHeader lang={lang} categories={categories} basket={basket.count} visitor={visitor} here="/basket" />
+      <StoreHeader lang={lang} categories={categories} basket={basket.loaded ? basket.count : null} visitor={visitor} here="/basket" />
       <main className={css.checkout}>
         <div className={nothing ? css.columns + " " + css.none : css.columns}>
           <div className={css.cart}>
@@ -192,10 +194,10 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
               <section className={css.summary} aria-labelledby="summary-title">
                 <h2 id="summary-title">{t("ملخص الطلب", "Order summary")}</h2>
                 <dl aria-live="polite">
-                  <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")} ({countItems(count, lang)})</dt><dd><bdi dir="ltr">{price(total + saving)}</bdi></dd></div>
+                  <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")}{basket.loaded && ` (${countItems(count, lang)})`}</dt><dd>{sum(total + saving)}</dd></div>
                   {saving > 0 && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(saving)}</bdi></dd></div>}
                   <div className={css.row + " " + css.ruled}><dt>{t("الشحن", "Shipping")}</dt><dd>{t("يُعرض عند الدفع", "Shown at payment")}</dd></div>
-                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")} <small>{t("دون الشحن", "Without shipping")}</small></dt><dd><bdi dir="ltr">{price(total)}</bdi></dd></div>
+                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")} <small>{t("دون الشحن", "Without shipping")}</small></dt><dd>{sum(total)}</dd></div>
                 </dl>
                 <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
                 <p className={css.note} id="why-next">{t("الدفع غير متاح بعد.", "Payment is not available yet.")}</p>

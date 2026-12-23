@@ -6,13 +6,13 @@ import { AccountButton } from "./account";
 
 type Label = { slug: string; ar: string; en: string };
 
-/** The approved shop header. `basket` is the number of items in it, `here` this page's address. */
+/** The approved shop header. `basket` is the number of items in it, null while nobody knows it, `here` this page's address. */
 export function StoreHeader({ lang, categories, category = "", query = "", basket, visitor, here }: {
   lang: Locale;
   categories: Label[];
   category?: string;
   query?: string;
-  basket: number;
+  basket: number | null;
   visitor: Visitor;
   here: string;
 }) {
@@ -63,9 +63,9 @@ export function StoreHeader({ lang, categories, category = "", query = "", baske
           </div>
         </form>
         <div className="actions">
-          <a className="action" href="/basket" aria-label={t("السلة، ", "Cart, ") + basket}>
+          <a className="action" href="/basket" aria-label={basket === null ? t("السلة", "Cart") : t("السلة، ", "Cart, ") + basket}>
             <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M2.2 1.9h.9q1.8 0 2 2.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /><path d="M4.9 3.3h14.5q1.7 0 1.6 1.7l-.1 1.7h-16z" /><rect x="4" y="8.5" width="17" height="8.2" rx="2.3" /><circle cx="8.2" cy="20.5" r="1.75" /><circle cx="16.2" cy="20.5" r="1.75" /></svg>
-            <span className="badge" aria-hidden="true">{basket}</span>
+            {basket !== null && <span className="badge" aria-hidden="true">{basket}</span>}
           </a>
           {/* Notifications wait for piece 13. */}
           <button type="button" className="action" disabled aria-label={t("الإشعارات غير متاحة بعد", "Notifications are not available yet")}>

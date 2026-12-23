@@ -448,6 +448,7 @@ export default async function check({ origin, people, as }) {
 
   for (const run of runs) await step(`a guest and a sold-out product ${run.lang} ${run.width}`, async () => {
     const { lang, width, none } = run, own = await device({ lang, width });
+    await as(null, "UPDATE souqak.products SET price_halalas = 8000, original_halalas = 90000 WHERE id = 'chair'");
     for (const address of [find(run, none), "/search?q=" + (lang === "ar" ? encodeURIComponent("كرسي استرخاء") : "lounge")]) {
       const { page: shop } = await open(own, address);
       await hands(shop, lang).add.first().click();
@@ -522,6 +523,7 @@ export default async function check({ origin, people, as }) {
     try {
       await page.reload({ waitUntil: "networkidle" });
       await page.getByRole("alert").getByRole("button", { name: h.w("حاول مرة أخرى", "Try again") }).waitFor();
+      assert.equal(await page.getByText("0.00 SAR").count() + await page.locator('a[href="/basket"] .badge').count(), 0, "no sum and no number is claimed");
       await shot(page, `failed-${file}`);
     } finally { await as(null, "ALTER FUNCTION souqak.away() RENAME TO shopper_basket_availability"); }
     await context.close();

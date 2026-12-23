@@ -46,7 +46,9 @@ test("Arabic has its own words, and an empty basket leads to the products", () =
 test("a basket that could not be read never looks empty", () => {
   const html = draw("en", null);
   assert.ok(html.includes("cannot be reached") && html.includes("Try again") && !html.includes("No products yet"));
-  assert.ok(draw("en", null, { visitor: "out", address: null }).includes("Loading the basket"), "a guest waits for this device");
+  const waiting = draw("en", null, { visitor: "out", address: null });
+  assert.ok(waiting.includes("Loading the basket"), "a guest waits for this device");
+  for (const page of [html, waiting]) assert.ok(!/0\.00 SAR|0 items|class="badge"/.test(page), "no sum and no number is claimed");
 });
 
 test("only what the order would accept is chosen and counted", () => {

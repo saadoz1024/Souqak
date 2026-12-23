@@ -87,7 +87,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
   });
 
   const header = <StoreHeader lang={lang} categories={categories} category={params.get("category") ?? ""}
-    query={words} basket={basket.count} visitor={visitor} here={"/search" + (query && "?" + query)} />;
+    query={words} basket={basket.loaded ? basket.count : null} visitor={visitor} here={"/search" + (query && "?" + query)} />;
 
   if (results.nothing) {
     return (
