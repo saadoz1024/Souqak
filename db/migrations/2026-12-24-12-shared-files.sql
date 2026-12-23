@@ -791,6 +791,8 @@ BEGIN
         RETURN jsonb_build_object('outcome', 'missing');
     END IF;
     answer := jsonb_build_object('outcome', saved.scan, 'public', open_to_all, 'file', souqak.file_view(saved),
+        -- For the server only: whose file it is.
+        'store', saved.merchant_id,
         'permissions', (SELECT CASE WHEN saved.parent_id IS NULL THEN p.write_permissions ELSE p.read_permissions END
                         FROM souqak.file_purposes p WHERE p.name = saved.purpose));
     IF saved.scan <> 'clean' THEN RETURN answer; END IF;
