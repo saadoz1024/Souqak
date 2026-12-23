@@ -682,7 +682,7 @@
   rule("V037", "button.help", { see: "dialog.d-box[open]", run: (button) => {
     const { body, add } = dialog(t("كيف أربط شركة شحن؟", "How do I connect a shipping company?"), button);
     const steps = make("ol", null, body, { margin: "0", paddingInlineStart: "20px" });
-    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["أدخل بيانات تجريبية. لا تستخدم مفاتيح حقيقية.", "Enter made-up details. Do not use real keys."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
+    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["افتح صفحة الربط واملأ خاناتها.", "Open the connection page and fill in its fields."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
     add(t("إغلاق", "Close"), null, true);
   } });
   rule("V037", "#rows [role=switch]", { see: "#rows [role=switch]", run: (button) => {
@@ -890,6 +890,8 @@
       element.setAttribute("aria-describedby", element.getAttribute("aria-describedby").split(" ")[0]);
     }
     foldMenu($("nav"));
+    /* "Shipping zones" in the side menu leads to the zones on this page. */
+    if (read().toZones) { save({ toZones: undefined }); $("section.zones").scrollIntoView(); }
     style(`
       button, input[type=radio] { cursor: pointer; }
       input[type=text] { cursor: text; }
@@ -1267,6 +1269,8 @@
   rule("V049", "main button", { text: [/^عرض جميع التحويلات/, /^View all transfers/], to: "V018" });
   onEnter("V049", () => {
     note("#review-note", "بيانات تجريبية. لا تُجرى أي دفعة.", "Sample data. No payment is made.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style("main .auto .switch[aria-checked=false] { justify-content: flex-start; } [dir=rtl] main .auto .switch[aria-checked=false] { justify-content: flex-end; } .switch[aria-checked=false]::before { background: #c4c8d2; }");
     for (const why of $$("main .why")) why.hidden = true;
     editable();
     remember();
@@ -1374,6 +1378,8 @@
   onEnter("V052", () => {
     note("#r-info", "جرّب الحقول. القيم أمثلة.", "Try the fields. The values are examples.");
     note("#r-share", "نسبة تجريبية، لا تُنشر.", "Sample share. Nothing is offered.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style(".switch[aria-checked=true] span { background: #7444a4; } .switch[aria-checked=false] span { background: #c4c8d2; justify-content: flex-end; } [dir=ltr] .switch[aria-checked=false] span { justify-content: flex-start; }");
     const share = $('main input[value*="%"]');
     if (share) { share.id = "d-share"; share.inputMode = "numeric"; }
     editable();
