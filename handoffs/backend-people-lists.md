@@ -28,7 +28,7 @@ Functions WEB-021, WEB-040, WEB-052, WEB-059, WEB-062, WEB-079, WEB-085, VEN-029
 Screens W002, W010, W029, W036, W039 to W042, W045, W050, V030, V031, I001 to I006.
 
 Files: `lib/server/addresses.ts`, `lib/server/profile.ts`, `lib/server/lists.ts`, their routes,
-`db/migrations/2026-12-24-people-lists.sql`, tests. It must do:
+`db/migrations/2026-12-24-14-people-lists.sql`, tests. It must do:
 1. Several addresses per person, one default, Saudi address fields as the screens show them.
 2. A delivery choice for an order. The order keeps a copy of the address. Piece 5 owns orders: give it a function to call.
 3. Read and edit the own profile with checks per field. A new email or phone number is confirmed first with the existing contact-change code.
@@ -36,7 +36,7 @@ Files: `lib/server/addresses.ts`, `lib/server/profile.ts`, `lib/server/lists.ts`
    that leaves out products no longer on sale.
 
 ## Built: address book and delivery choice
-Files: `db/migrations/2026-12-24-people-lists.sql`, `lib/server/addresses.ts`, `lib/server/own-records.ts` (answers, HTTP and
+Files: `db/migrations/2026-12-24-14-people-lists.sql`, `lib/server/addresses.ts`, `lib/server/own-records.ts` (answers, HTTP and
 input checks shared by the three parts), `app/api/account/addresses/`, `tests/addresses.test.ts`, `tests/addresses.mjs`,
 `tests/fixtures/people-lists.mjs`, and `shopper.address.own` in `lib/membership.ts`. The migration grows with the next two steps
 until it is merged.
@@ -107,7 +107,7 @@ Files: `lib/server/profile.ts`, `app/api/account/profile/`, `tests/profile.test.
   passes no sender, so asking for a code answers 503 `unavailable` everywhere. To join: `createPhoneCodes(resolve, origin, (phone, code) => ...)`
   with the mailbox that piece 2 plans, which writes a file on a developer's own computer.
 - Countries are the 249 of ISO 3166-1, exported as `countries` for the form. `Intl.DisplayNames` alone also accepts ZZ, EU and SU.
-- Photo: piece 7 attaches files to a record (`souqak.attach_files`, header of its migration `2026-12-23-shared-files.sql`). When it is in base:
+- Photo: piece 7 attaches files to a record (`souqak.attach_files`, header of its migration `2026-12-24-12-shared-files.sql`). When it is in base:
   add a purpose `profile-picture` for a person, a gate `souqak.profile_files` and the call.
 - The person contract has no session, so a code is tied to the `key` that only the asking browser knows, and to the account.
 - Two accounts may confirm the same number, because nobody signs in with it.

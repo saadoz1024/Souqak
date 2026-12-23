@@ -923,26 +923,6 @@ BEGIN
 END
 $$;
 
--- Messages about a quote (2026-12-24-messages.sql). The vendor is always the asking side, so both
--- find the same conversation. A draft is one side's own, so there is nothing to talk about yet.
-CREATE FUNCTION messaging.quote_subject(ref text, person text, business text) RETURNS messaging.subject
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
-DECLARE
-    answer messaging.subject;
-BEGIN
-    SELECT NULL::text, q.vendor_id, q.supplier_id,
-        CASE WHEN v.active AND s.active THEN 'open' ELSE 'closed' END,
-        'عرض السعر ' || upper(q.id), 'Quote ' || upper(q.id)
-    INTO answer
-    FROM sourcing.quotes q
-    JOIN souqak.stores v ON v.id = q.vendor_id
-    JOIN souqak.stores s ON s.id = q.supplier_id
-    WHERE q.id = ref AND q.state <> 'draft' AND business IN (q.vendor_id, q.supplier_id);
-    RETURN answer;
-END
-$$;
-REVOKE ALL ON FUNCTION messaging.quote_subject(text, text, text) FROM PUBLIC;
-
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA sourcing FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
     sourcing.change_quote(text,text,text,bigint,uuid,text,jsonb),

@@ -1,5 +1,5 @@
 -- Souqak's approval before a product is published: what staff may do. The switch, the waiting state
--- and the rules for the vendor are in 2026-12-23-product-management.sql. Apply after that file.
+-- and the rules for the vendor are in 2026-12-24-10-product-management.sql. Apply after that file.
 -- The staff screens and routes belong to the piece with the applications.
 BEGIN;
 

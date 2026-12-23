@@ -2,7 +2,7 @@
 //
 // Counting a use belongs to the order: the function that creates it calls souqak.use_coupon() in its own
 // transaction, and souqak.release_coupon() where it gives the stock back. The rules, the rounding and the
-// spelling of a code live in db/migrations/2026-12-24-coupons-reviews.sql, once.
+// spelling of a code live in db/migrations/2026-12-24-15-coupons-reviews.sql, once.
 import { permits, shopperPermits } from "../membership.ts";
 import {
   ask, idList, invalid, isId, matching, no, oneOf, optional, pages, readFields, revision, serve, text, uuid, whole,

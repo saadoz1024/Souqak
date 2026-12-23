@@ -1,5 +1,5 @@
 -- Tidying up in small steps, and one order for two changes to the same address.
--- Apply after 2026-12-24-sign-in-codes.sql, under the same owner. Replaced functions keep their rights.
+-- Apply after 2026-12-24-07-sign-in-codes.sql, under the same owner. Replaced functions keep their rights.
 BEGIN;
 
 -- At most this many rows of each kind in one call, and never a wait for a row that is in use.
