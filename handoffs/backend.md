@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, about 04:40
+- Updated: 2026-12-23, about 05:00, before a fresh start
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -64,6 +64,11 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | `review/` | Copies of five pieces for the readers. May be deleted when the findings are settled |
 
 ## Now
+
+State at 05:00: `backend/base` = `88da0d74`, pushed, 176 all green (`eb160edd`). Reported: 19a its coupons (`9e421ac5`, newer `754f4cd1`), reviews open. No report yet from 6, 11, 16, 17.
+How the four changes were tried: a scratch copy, all 41 migrations in this order: app-connection, permissions, shared-connection, shared-notifications, accounts, sign-in, sign-in-codes, sign-in-tidy, account-security, product-management, listing-review, shared-files, applications, people-lists, orders, product-options, quotes, manufacturing, messages, store-settings, notices. It works only when `order_store_name` (from orders) AND the column `souqak.stores.label` (from product-management) are created in permissions. 19a's file goes between people-lists and orders. New names: `2026-12-24-NN-<subject>.sql`.
+For the next report to the Head: guests can read the public store page, home and help content (part 15) and the number of followers (part 8); the owner's approval for guests covers published products only.
+
 
 1. **[Plan for main](backend-plan-to-main.md): agreed by the Head, part 1 ordered.** Read its section 6 first. Order: join 6 and 19a; saved databases: **Frontend answered in writing "none"** (its own only; Docker not looked into; two old ones on D: of 21 December are not theirs and older than our migrations), **Quality answered "none"** too. Nobody may delete the old ones; the four changes in one commit; then the pull request of part 1, never merged by me. Report to the Head once, when part 1 is ready or blocked.
    **Local, NOT pushed: `3a5ecfb5`**, branch `backend/messages-switch` in `backend-checkout`: `SOUQAK_MESSAGES`, 503 `messages_closed`. Own tests pass, broken on purpose and noticed, scan clean, full check NOT run. Take it into the base with the next join, then tell Frontend.
