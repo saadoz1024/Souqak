@@ -49,7 +49,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- Four functions learn it. The rest of each stays exactly as it was reviewed.
-CREATE FUNCTION pg_temp.teach(target regprocedure, place text, new_text text) RETURNS void
+-- Only for this file, and gone at its end. The migration owner may not make temporary functions.
+CREATE FUNCTION service_private.teach(target regprocedure, place text, new_text text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
     before text := pg_get_functiondef(target);
@@ -61,18 +62,18 @@ BEGIN
 END
 $$;
 
-SELECT pg_temp.teach('service_private.application_view(service_private.applications)', '''steps'', a.steps,',
+SELECT service_private.teach('service_private.application_view(service_private.applications)', '''steps'', a.steps,',
     '''steps'', a.steps, ''documentsAsked'', service_private.documents_asked(a.kind),');
 
-SELECT pg_temp.teach('service_private.send_application(text,bigint)',
+SELECT service_private.teach('service_private.send_application(text,bigint)',
     'FROM unnest(ARRAY[''person'', ''activities'', ''store'', ''address'']) AS s WHERE NOT saved.steps ? s;',
     'FROM unnest(ARRAY[''person'', ''activities'', ''store'', ''address'']) AS s WHERE NOT saved.steps ? s;
     absent := nullif(coalesce(absent, ''{}'') || service_private.missing_documents(saved.kind, saved.steps), ''{}'');');
-SELECT pg_temp.teach('service_private.send_application(text,bigint)',
+SELECT service_private.teach('service_private.send_application(text,bigint)',
     '-- Documents may follow later: staff can ask for them, and the setup list shows them.',
     '-- The documents that Souqak asks for are among them.');
 
-SELECT pg_temp.teach('service_private.decide_application(text,bigint,text,text)',
+SELECT service_private.teach('service_private.decide_application(text,bigint,text,text)',
     'PERFORM service_private.create_business(saved);',
     'IF service_private.missing_documents(saved.kind, saved.steps) <> ''{}'' THEN
                 RETURN jsonb_build_object(''outcome'', ''invalid'',
@@ -81,24 +82,24 @@ SELECT pg_temp.teach('service_private.decide_application(text,bigint,text,text)'
             PERFORM service_private.create_business(saved);');
 
 -- A document is its id, or {id, type} once there are types.
-SELECT pg_temp.teach('service_private.save_application(text,bigint,text,jsonb)', 'jsonb_agg(d->''id'' ORDER BY n)',
+SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)', 'jsonb_agg(d->''id'' ORDER BY n)',
     'jsonb_agg(CASE WHEN d ? ''type'' THEN jsonb_build_object(''id'', d->''id'', ''type'', d->''type'') ELSE d->''id'' END ORDER BY n)');
-SELECT pg_temp.teach('service_private.save_application(text,bigint,text,jsonb)',
+SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)',
     'ids := ARRAY(SELECT jsonb_array_elements_text(entered));',
     'ids := ARRAY(SELECT coalesce(e->>''id'', e #>> ''{}'') FROM jsonb_array_elements(entered) WITH ORDINALITY AS g(e, i) ORDER BY i);');
-SELECT pg_temp.teach('service_private.save_application(text,bigint,text,jsonb)',
+SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)',
     'refusal := service_private.keep_files(saved.id, ''application-document'', ids);',
     'refusal := CASE WHEN EXISTS (SELECT FROM jsonb_array_elements(entered) e WHERE e->>''type'' IS NOT NULL
                     AND NOT EXISTS (SELECT FROM service_private.document_types t
                         WHERE t.store_kind = saved.kind AND t.code = e->>''type'')) THEN ''invalid''
                 ELSE service_private.keep_files(saved.id, ''application-document'', ids) END;');
-SELECT pg_temp.teach('service_private.save_application(text,bigint,text,jsonb)',
+SELECT service_private.teach('service_private.save_application(text,bigint,text,jsonb)',
     'jsonb_build_object(''id'', f.id, ''name'', f.name, ''bytes'', f.bytes) ORDER BY t.n), ''[]'')',
     'jsonb_build_object(''id'', f.id, ''name'', f.name, ''bytes'', f.bytes)
                         || coalesce((SELECT jsonb_build_object(''type'', e->''type'') FROM jsonb_array_elements(entered) e
                                      WHERE e->>''id'' = f.id AND e->>''type'' IS NOT NULL), ''{}'') ORDER BY t.n), ''[]'')');
 
-DROP FUNCTION pg_temp.teach(regprocedure, text, text);
+DROP FUNCTION service_private.teach(regprocedure, text, text);
 
 ALTER TABLE service_private.document_rules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_private.document_types ENABLE ROW LEVEL SECURITY;
