@@ -646,6 +646,10 @@ $$;
 -- For the number in the side menu, which every page asks for.
 CREATE FUNCTION messaging.count_unread() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    -- In variables, so that they are asked once and not for every conversation.
+    me text := souqak.request_user();
+    acting_for text := messaging.business();
 BEGIN
     IF messaging.may('read') IS NOT TRUE THEN
         RETURN jsonb_build_object('outcome', 'denied');
@@ -653,7 +657,7 @@ BEGIN
     PERFORM messaging.note_presence();
     RETURN (SELECT jsonb_build_object('outcome', 'ok', 'conversations', count(*) FILTER (WHERE e.unread > 0),
             'messages', coalesce(sum(e.unread), 0))
-        FROM messaging.inbox(souqak.request_user(), messaging.business()) e);
+        FROM messaging.inbox(me, acting_for) e);
 END
 $$;
 
