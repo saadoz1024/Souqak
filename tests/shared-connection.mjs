@@ -117,8 +117,10 @@ test("an older personal login stays refused where only the app's connection may 
       await admin("INSERT INTO dashboard.entitlements VALUES ($1,'shop-a','vendor',$2) ON CONFLICT DO NOTHING", [id, tab]);
     await admin("INSERT INTO directory.entitlements VALUES ($1,'shop-a','vendor.suppliers.read')", [id]);
   }
+  // The team record names the same rights: a change of it is copied to souqak.memberships.
   await admin(`UPDATE team_private.state SET payload = jsonb_set(payload, '{members}', (payload->'members') ||
-    '[["legacy",{"permissions":[],"membershipVersion":"shop-a-v1"}]]'::jsonb) WHERE merchant_id='shop-a'`);
+    jsonb_build_array(jsonb_build_array('legacy', jsonb_build_object('permissions', $1::jsonb,
+      'membershipVersion', 'shop-a-v1')))) WHERE merchant_id='shop-a'`, [JSON.stringify(names)]);
   await admin("INSERT INTO souqak.orders (id, merchant_id, status) VALUES ('o1','shop-a','new')");
   await admin("INSERT INTO souqak.documents (id, merchant_id, order_id) VALUES ('d1','shop-a','o1')");
   await admin(`INSERT INTO document_private.metadata (document_id, merchant_id, order_id, media_type, bytes,
