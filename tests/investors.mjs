@@ -93,7 +93,7 @@ test("investors", async t => {
   await sale("shop-a", noon(1), 1000);
   await sale("shop-a", noon(2), 3000);
   await sale("shop-a", noon(3), 999, "cancelled");
-  await sale("shop-a", noon(40), 2000);
+  await sale("shop-a", noon(30), 2000);
   await sale("shop-b", noon(1), 5000);
   for (const [i, store] of stores.entries()) await sale(store, noon(2), 1111 * (i + 1));
 
@@ -138,24 +138,25 @@ test("investors", async t => {
 
   await t.test("figures are those of the order record", async () => {
     const seen = ok(await investorStore(fund, "shop-a", { days: "30" }));
-    assert.deepEqual([seen.salesMinor, seen.orders, seen.averageOrderMinor],
-      [{ value: 4000 }, { value: 2 }, { value: 2000 }]);
-    assert.deepEqual(seen.salesGrowthPercent, { value: 100 });
-    assert.deepEqual(seen.returnPercent, { value: 0 }, "nothing came back");
-    assert.deepEqual(seen.newCustomers, { value: 0 }, "zero is zero");
+    assert.deepEqual(seen.salesGrowthPercent, { value: 100, weeksLeftOut: 3 });
+    assert.deepEqual(seen.returnPercent, { value: 0, weeksLeftOut: 3 }, "nothing came back");
+    assert.deepEqual(seen.newCustomers, { value: 0, weeksLeftOut: 3 }, "zero is zero");
     assert.deepEqual([seen.from, seen.to], [day(27), day(0)], "whole weeks that are over");
     assert.deepEqual(seen.weeks.map(w => [w.from, w.to, w.salesMinor.value]),
       [[day(27), day(21), null], [day(20), day(14), null], [day(13), day(7), null], [day(6), day(0), 4000]]);
     assert.equal("days" in seen, false);
     assert.equal(seen.months.length, 6);
     assert.deepEqual(seen.products.value.map(p => [p.productId, p.sold, p.totalMinor]),
-      [["shop-a-cup", { value: 2 }, { value: 4000 }]]);
+      [["shop-a-cup", { value: 2, weeksLeftOut: 3 }, { value: 4000, weeksLeftOut: 3 }]]);
+    // Three weeks without an order look like weeks with too few, and every sum says so.
+    assert.deepEqual([seen.salesMinor, seen.orders, seen.averageOrderMinor],
+      [{ value: 4000, weeksLeftOut: 3 }, { value: 2, weeksLeftOut: 3 }, { value: 2000, weeksLeftOut: 3 }]);
     const week = ok(await investorStore(fund, "shop-a", { days: "7" }));
     assert.deepEqual(week.salesGrowthPercent, { value: null, reason: "no_period_before" });
 
     // A store that had not opened yet has no figure, which is not zero.
     await admin("UPDATE souqak.stores SET opened_at = now() WHERE id='shop-a'");
-    const before = ok(await investorStore(fund, "shop-a", { from: "2026-01-01", to: "2026-01-31" }));
+    const before = ok(await investorStore(fund, "shop-a", { days: "90" }));
     assert.deepEqual([before.salesMinor, before.orders], [{ value: null, reason: "no_data" },
       { value: null, reason: "no_data" }]);
     await admin("UPDATE souqak.stores SET opened_at = NULL WHERE id='shop-a'");
@@ -195,7 +196,7 @@ test("investors", async t => {
       assert.deepEqual(await investorStores(actor, {}), { ok: false, code: "denied" });
   });
 
-  await t.test("the market needs five stores, is rounded and only for fixed periods", async () => {
+  await t.test("the market needs five stores, is rounded and there are only fixed periods", async () => {
     const two = ok(await compareStores(fund, { stores: "shop-a,shop-b" }));
     assert.deepEqual(two.market.salesMinor, { value: null, reason: "too_few_stores" });
     for (const [i, store] of stores.entries()) await admin(`INSERT INTO souqak.investor_consent
@@ -204,8 +205,17 @@ test("investors", async t => {
     // 4000 of shop-a and 1111 to 5555 of five more: 3444.17, said as 3400. shop-b keeps sales closed.
     assert.deepEqual(found.market.salesMinor, { value: 3400 });
     assert.deepEqual(found.market.orders, { value: 1.1 }, "shop-b counts for orders");
-    const free = ok(await compareStores(fund, { stores: "shop-a,shop-c", from: "2026-01-01", to: "2026-01-09" }));
-    assert.deepEqual(free.market.salesMinor, { value: null, reason: "fixed_periods_only" });
+    const free = { from: "2026-01-01", to: "2026-01-09" };
+    for (const answer of [await investorStore(fund, "shop-a", free),
+      await compareStores(fund, { stores: "shop-a,shop-c", ...free }),
+      await exportReport(fund, { stores: ["shop-a", "shop-c"], days: "7", ...free })])
+      assert.deepEqual(answer, { ok: false, code: "invalid",
+        errors: { from: "not_supported", to: "not_supported" } });
+    // The database alone, without the server's check.
+    for (const wanted of [free, { ...free, days: 7 }, { days: 14 }, {}])
+      assert.equal((await db.query({ personId: people.c, businessId: "fund-one" },
+        "SELECT souqak.investor_store('shop-a', $1::jsonb) AS answer", [JSON.stringify(wanted)]))
+        .rows[0].answer.outcome, "invalid", JSON.stringify(wanted));
     for (const bad of ["shop-a", "shop-a,shop-a", "shop-a,shop-b,shop-c,shop-d,shop-e"])
       assert.equal((await compareStores(fund, { stores: bad })).errors.stores, "invalid", bad);
   });
@@ -357,6 +367,8 @@ test("investors", async t => {
     const few = { value: null, reason: "too_few_orders" };
     const weeks = seen => seen.weeks.map(w => w.orders.value);
 
+    const left = n => ({ weeksLeftOut: n });
+
     // The oldest of the four weeks has 12 orders, then 10, 4 and 11.
     await sell(12, 22, 100);
     await sell(10, 15, 100);
@@ -366,48 +378,121 @@ test("investors", async t => {
     await sell(2, 1, 100);
     assert.deepEqual((await see({ days: "7" })).orders, { value: 11 });
 
+    // The sum holds the three weeks that are shown, so nothing taken from it gives the fourth.
     const month = await see({ days: "30" });
-    assert.deepEqual([month.from, month.to, month.orders], [day(27), day(0), { value: 37 }]);
-    // The total less the others would give away the week with four orders, so the smallest goes with it.
-    assert.deepEqual(weeks(month), [12, null, null, 11]);
-    for (const week of month.weeks.slice(1, 3))
-      assert.deepEqual([week.salesMinor, week.orders, week.salesGrowthPercent], [few, few, few]);
-    // Fourteen in two small weeks say nothing about either, so the ten may be shown again.
-    await sell(4, 36, 100);
-    assert.deepEqual(weeks(await see({ from: day(41), to: day(0) })), [null, null, 12, null, null, 11]);
-    await sell(3, 29, 100);
-    await sell(3, 30, 100);
-    assert.deepEqual(weeks(await see({ from: day(41), to: day(0) })), [null, null, 12, 10, null, 11]);
+    assert.deepEqual([month.from, month.to, month.orders, month.salesMinor],
+      [day(27), day(0), { value: 33, ...left(1) }, { value: 3300, ...left(1) }]);
+    assert.deepEqual(weeks(month), [12, 10, null, 11]);
+    assert.deepEqual([month.weeks[2].salesMinor, month.weeks[2].orders, month.weeks[2].salesGrowthPercent],
+      [few, few, few]);
+    assert.ok(!JSON.stringify([month, await see({ days: "90" })]).includes("7777"));
+    const list = ok(await investorStores(fund, { search: "Weeks" }));
+    assert.deepEqual([list.totalSalesMinor, list.weeksLeftOut, list.stores[0].salesMinor],
+      [3300, 1, { value: 3300, ...left(1) }]);
 
-    // Free dates grow to whole weeks, so two of them never differ by a day.
-    const wide = await see({ from: day(8), to: day(3) });
-    assert.deepEqual([wide.from, wide.to, wide.orders], [day(13), day(0), { value: 15 }]);
-    for (const from of [day(6), day(3), day(0)])
-      assert.deepEqual((await see({ from, to: day(0) })).orders, { value: 11 }, from);
+    // Growth compares only weeks that are shown on both sides: day 1 is compared with day 29.
+    await sell(20, 29, 100);
+    await sell(3, 36, 100);
+    const grown = await see({ days: "30" });
+    assert.deepEqual(grown.salesGrowthPercent, { value: -45, ...left(3) });
+    assert.deepEqual(grown.weeks.map(w => w.salesGrowthPercent.reason),
+      ["no_period_before", "no_period_before", "too_few_orders", undefined]);
 
     // An order of the running week changes nothing, wherever one looks.
     const everywhere = async () => JSON.stringify([await see({ days: "7" }), await see({ days: "30" }),
-      await see({ days: "90" }), await see({ from: day(3), to: riyadhToday() }), ok(await investorStores(fund, {})),
+      await see({ days: "90" }), ok(await investorStores(fund, {})),
       ok(await compareStores(fund, { stores: "shop-a,shop-w" }))]);
-    const before = await everywhere();
+    let before = await everywhere();
     await sell(12, -1, 55555);
     assert.equal(await everywhere(), before);
-    if (day(-1) <= riyadhToday())
-      assert.deepEqual(await investorStore(fund, "shop-w", { from: day(-1), to: day(-1) }),
-        { ok: false, code: "invalid", errors: { period: "invalid" } }, "no week of it is over");
+    // Nor does one more order of a hidden week, not even in a percent.
+    await sell(1, 8, 4321);
+    assert.equal(await everywhere(), before);
+    const [{ id: bought }] = await admin(`SELECT order_id AS id FROM souqak.shopper_order_stores
+      WHERE merchant_id = 'shop-w' AND total_minor = 4321`);
+    await admin("INSERT INTO souqak.identities (user_id) VALUES ('buyer-new')");
+    await admin("UPDATE souqak.shopper_orders SET account_id = 'buyer-new' WHERE id = $1", [bought]);
+    await admin("INSERT INTO souqak.store_customers (merchant_id, account_id) VALUES ('shop-w','buyer-new') ON CONFLICT DO NOTHING");
+    assert.deepEqual((await see({ days: "30" })).newCustomers, grown.newCustomers, "a new customer of the hidden week");
 
-    // A product is counted by its orders, and a file says why a figure is missing.
+    // A product is counted by its orders in each week, and one without enough is not named.
     await admin(`INSERT INTO souqak.products VALUES ('shop-w-pot', 'shop-w', 'shop-w-pot', true,
       'قدر', 'Pot', 'c', 'd', 'cat', 'brand', 100, 100, 4, 'store', 1)`);
     await admin(`UPDATE souqak.shopper_order_lines SET product_id = 'shop-w-pot', slug = 'shop-w-pot', quantity = 50
       WHERE merchant_id = 'shop-w' AND unit_price_minor = 7777`);
-    const products = (await see({ days: "30" })).products.value;
-    assert.deepEqual(products.map(p => [p.productId, p.sold, p.salesGrowthPercent.reason]),
-      [["shop-w-pot", few, "too_few_orders"], ["shop-w-cup", { value: 33 }, undefined]]);
-    const report = ok(await exportReport(fund, { stores: ["shop-a", "shop-w"], days: "7", language: "en" }));
-    assert.ok(report.csv.includes("Too few orders"), report.csv);
-    // No order and too few look the same.
-    assert.deepEqual((await see({ from: day(90), to: day(85) })).orders, few);
+    // One of the ten orders of a shown week moves too: the cup has nine left there.
+    await admin(`UPDATE souqak.shopper_order_lines SET product_id = 'shop-w-pot', slug = 'shop-w-pot'
+      WHERE (order_id, merchant_id) IN (SELECT order_id, merchant_id FROM souqak.shopper_order_stores
+        WHERE merchant_id = 'shop-w' AND placed_at = $1 LIMIT 1)`, [noon(15)]);
+    const found = await see({ days: "30" });
+    assert.deepEqual(found.products.value.map(p => [p.productId, p.sold, p.totalMinor]),
+      [["shop-w-cup", { value: 23, ...left(2) }, { value: 2300, ...left(2) }]]);
+    assert.ok(!JSON.stringify(found).includes("shop-w-pot"));
+
+    const report = ok(await exportReport(fund, { stores: ["shop-a", "shop-w"], days: "30", language: "en" }));
+    assert.match(report.csv, /Weeks left out of sales \(too few orders\)"?,(?:"")?,"?1"?,/, report.csv);
+    assert.ok(ok(await exportReport(fund, { stores: ["shop-a", "shop-w"], days: "7", language: "en" })).csv
+      .includes("Too few orders"), "shop-a has two orders");
+  });
+
+  await t.test("no hidden week comes out of a month or any other sum less the shown weeks", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('shop-m', true, 'vendor', 'Months')");
+    await admin(`INSERT INTO souqak.products VALUES ('shop-m-cup', 'shop-m', 'shop-m-cup', true,
+      'كوب', 'Cup', 'c', 'd', 'cat', 'brand', 100, 100, 4, 'store', 1)`);
+    await admin("INSERT INTO souqak.investor_consent VALUES ('shop-m',true,true,true,true,1,now())");
+    const see = async days => ok(await investorStore(fund, "shop-m", { days }));
+    const { months: empty } = await see("7");
+    const lastOf = month => Math.round((saturday - Date.parse(month.to)) / 86_400_000);
+    const sizeOf = month => (Date.parse(month.to) - Date.parse(month.from) + 86_400_000) / (7 * 86_400_000);
+    // Each week has its own price, so a sum tells which weeks are in it.
+    const truth = [];
+    const fillMonth = async (index, counts) => {
+      const month = empty[index];
+      for (let i = 0; i < sizeOf(month); i++) {
+        const orders = counts[i % counts.length];
+        const price = 10 ** 4 + truth.length * 137 + 1;
+        const back = lastOf(month) + 7 * i;
+        for (let n = 0; n < orders; n++) await sale("shop-m", noon(back + 2), price);
+        truth.push({ month: month.month, from: day(back + 6), orders, sales: orders * price, shown: orders >= 10 });
+      }
+    };
+    await fillMonth(5, [11, 4, 10, 12]); // one small week, or two in a month of five
+    await fillMonth(4, [3, 4]); // only small ones, enough together
+    await fillMonth(3, [1, 0]); // too few even together
+    await fillMonth(2, [10]); // all shown
+    await fillMonth(1, [9, 9, 15]); // several small ones, enough together, beside shown ones
+
+    const { months } = await see("7");
+    const sum = list => list.reduce((total, week) => total + week.sales, 0);
+    for (const index of [5, 4, 3, 2, 1]) {
+      const { month, salesMinor } = months[index];
+      const weeks = truth.filter(week => week.month === month);
+      const shown = weeks.filter(week => week.shown);
+      const hidden = weeks.length - shown.length;
+      const enough = weeks.reduce((n, week) => n + week.orders, 0) >= 10;
+      assert.deepEqual(salesMinor, shown.length
+        ? { value: sum(shown), ...(hidden && { weeksLeftOut: hidden }) }
+        : enough ? { value: sum(weeks) } : { value: null, reason: "too_few_orders" }, `month ${index}`);
+      // What the Head asked: the month less its shown weeks is nothing, or no week of it is shown.
+      if (shown.length) assert.equal(salesMinor.value - sum(shown), 0);
+    }
+    assert.equal(months[4].salesMinor.weeksLeftOut, undefined);
+
+    // The same for the last 1, 4 and 13 weeks: the total is the sum of the weeks in the same answer.
+    for (const days of ["7", "30", "90"]) {
+      const seen = await see(days);
+      for (const week of seen.weeks) {
+        const real = truth.find(one => one.from === week.from);
+        assert.equal(week.salesMinor.value, real?.shown ? real.sales : null, week.from);
+      }
+      const shown = seen.weeks.filter(week => week.salesMinor.value !== null);
+      const total = shown.reduce((n, week) => n + week.salesMinor.value, 0);
+      const missing = seen.weeks.length - shown.length;
+      assert.deepEqual(seen.salesMinor, shown.length
+        ? { value: total, ...(missing && { weeksLeftOut: missing }) }
+        : { value: null, reason: "too_few_orders" }, days);
+      for (const product of seen.products.value) assert.equal(product.totalMinor.value, total, days);
+    }
     await admin("UPDATE souqak.investor_settings SET least_orders = 1");
   });
 
