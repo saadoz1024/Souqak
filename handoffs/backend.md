@@ -65,11 +65,14 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**After the fresh start, about 06:00. This paragraph wins over the steps below.** 176 on `dcfde592` is all green, `all-checks` too. 180 has no review yet.
-Steps 1 and 2 are done locally: branch `backend/access-switches` at `c230ebd3` holds the switches, `choose` and 11 (`dba3d70a`, read in full). One function `souqak.line_word` gives the word for the basket, option lines and both versions of `checkout_quote`, from `sale_line`. The order also answers `choose` now (it said `unavailable`). A `choose` line is in no count and no sum. The new test failed when the rule was taken out. The public `soldOut` follows the same rule already, tested in `tests/catalog-search.mjs`. Scan clean. Full check is running, logs in `D:/Souqak-Setup/backend/logs-choose`.
-When it is green: fast-forward `backend/base`, push, merge into `backend/two-at-once`, push, tell Frontend and Quality (`choose` in basket and order, routes of 11, switches), 18 and 19a. Then start 15, then join 19a (`ef54b6ef`, read in full and sound: 429 `too_many` with `retryAfterMs`, `own` for reviews; its report is still to come). 18 is complete at `31e36848`, reported and read, sound. Join it together with 19a in the push after this one: `takesInvestors` in `lib/server/investor.ts` answers `closed("stores")` with a test for off, then pin. 15's migration is `2026-12-26-returns.sql`, because it replaces a function of 18; its order is corrected.
-For the Head from 18: new access for guests (does a store take investors, behind the stores switch) and for investors (figures of a store that agreed). For Saad: a market average needs 5 stores; every plan opens all figures; a single day of a small store can show the value of one order.
-Known, left: the old local demo check `lib/server/basket-price-check.ts` knows no options and refuses the whole basket when one appears.
+**This paragraph wins over the steps below. Updated about 06:05.**
+- **`backend/base` = `c230ebd3`, pushed**, all nine check parts passed (1,323 passed, 1 skipped), scan clean. New: the three switches, `choose` (one function `souqak.line_word` for basket and order), piece 11 (`dba3d70a`). 176 runs it as `18a2ecf5`, result open. Told: Frontend, Quality.
+- 180 unchanged, no review yet.
+- **15 started**: thread `mcp:launch:f663faef2e366993c207faab0d0f1d67a9c2746ebe68d16e5c95c375d93170d1`, branch `backend/returns`, migration `2026-12-26-returns.sql` (after 18, whose `investor_return_percent` it replaces). Tell it when 18 is in the base.
+- **Next push:** worktree `backend-order-try`, branch `backend/next-join`: base plus 18 (`31e36848`), `takesInvestors` closed with the stores switch (test fails without it), pinned. Missing: 19a. Its reviewed commit is `ef54b6ef` (429 `too_many`, `own` for reviews); it merges the new base itself and reports then. Then: merge it, read the three lists, pin, full check, scan, fast-forward the base, push, 176, tell Frontend, Quality, 15.
+- After that only 15 and Saad's own piece 2 are open. Then the report to the Head.
+- For the Head from 18: new access for guests (does a store take investors, behind the stores switch) and for investors (figures of a store that agreed). For Saad: a market average needs 5 stores; every plan opens all figures; a single day of a small store can show the value of one order. From 19a: ten unknown coupon codes in 15 minutes; people of a store cannot review or vote there.
+- Known, left: the old local demo check `lib/server/basket-price-check.ts` knows no options and refuses the whole basket when one appears.
 
 State at 05:57, 23 December, before the last fresh start.
 
