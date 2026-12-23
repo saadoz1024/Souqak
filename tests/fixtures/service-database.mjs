@@ -12,7 +12,8 @@ async function migrate(db, file) {
   });
 }
 
-export async function openDatabase() {
+/** `until` stops before that migration. `finish` applies the rest, over the rows that a test put in. */
+export async function openDatabase({ until } = {}) {
   const db = new PGlite();
   // The roles as in the app connection migration: one shared login that may not switch roles.
   await db.exec(`
@@ -22,8 +23,10 @@ export async function openDatabase() {
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO migrator', current_database()); END $$;
     SET ROLE migrator`);
-  for (const file of (await readdir(folder)).filter(name => name.endsWith(".sql")).sort())
-    await migrate(db, file);
+  const files = (await readdir(folder)).filter(name => name.endsWith(".sql")).sort();
+  const early = until ? files.indexOf(until) : files.length;
+  if (early < 0) throw Error(`No migration ${until}`);
+  for (const file of files.slice(0, early)) await migrate(db, file);
   await db.exec("RESET ROLE");
 
   // What lib/server/db.ts does: name the person and the store for one transaction.
@@ -52,6 +55,11 @@ export async function openDatabase() {
   return {
     db, one,
     count: async (table, where = "true") => Number((await one(`SELECT count(*) FROM ${table} WHERE ${where}`)).count),
+    async finish() {
+      await db.exec("SET ROLE migrator");
+      for (const file of files.slice(early)) await migrate(db, file);
+      await db.exec("RESET ROLE");
+    },
     close: () => db.close(),
     addPerson: name => db.query("INSERT INTO souqak.identities (user_id) VALUES ($1) ON CONFLICT DO NOTHING", [name]),
     person: name => reach(name),

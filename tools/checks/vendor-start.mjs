@@ -27,7 +27,8 @@ export default async function check({ origin, people }) {
     for (const name of new Set(cases.map(one => one.name))) {
       const context = await browser.newContext(), page = await context.newPage();
       await page.goto(origin + "/vendor/start", { waitUntil: "load" });
-      assert.match(page.url(), /\/sign-in\?next=%2Fvendor%2Fstart$/, "a guest is asked to sign in");
+      // A guest is asked to sign in. The loading page comes first, so the address changes a moment later.
+      await page.waitForURL(/\/sign-in\?next=%2Fvendor%2Fstart$/, { timeout: 60_000 });
       await settle(page);
       await page.fill("#email", people[name].email);
       await page.fill("#password", people[name].password);

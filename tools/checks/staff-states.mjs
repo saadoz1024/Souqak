@@ -1,6 +1,6 @@
 // The staff page when there is no list to show, in a real browser: loading, failed, not available, several stores.
 //   node tools/app-local.mjs 3171 --dev tools/checks/staff-states.mjs
-// The app runs in this process, so the sample can be taken away, slowed down or broken. SOUQAK_SHOTS keeps pictures.
+// The app runs in this process, so its database can be taken away, slowed down or broken. SOUQAK_SHOTS keeps pictures.
 import assert from "node:assert/strict";
 import AxeBuilder from "@axe-core/playwright";
 import { launch, settle } from "../frames/gallery.mjs";
@@ -13,11 +13,13 @@ const words = {
 
 export default async function check({ origin, people }) {
   await Promise.all([path, "/sign-in", "/api/account/sign-in", "/api/vendor/team/test-one"].map(one => fetch(origin + one, { redirect: "manual" }).then(answer => answer.text())));
-  const browser = await launch(), sample = globalThis.souqakVendorTeam, failures = [], sessions = {};
+  const browser = await launch(), real = await globalThis.souqakDatabase, address = process.env.SOUQAK_DATABASE_URL, failures = [], sessions = {};
+  const list = work => { globalThis.souqakDatabase = Promise.resolve({ ...real, query: (who, sql, ...rest) => sql.includes("list_team") ? work(() => real.query(who, sql, ...rest)) : real.query(who, sql, ...rest) }); };
+  const back = () => { globalThis.souqakDatabase = Promise.resolve(real); process.env.SOUQAK_DATABASE_URL = address; };
   const step = async (name, work) => {
     try { await work(); console.log("ok   " + name); }
     catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 8).join("\n     ")); }
-    finally { globalThis.souqakVendorTeam = sample; }
+    finally { back(); }
   };
   /** One page in both languages, on a computer and a phone. */
   const each = (who, address, name, look) => Promise.all(["ar", "en"].flatMap((lang, n) => [1440, 390].map(async width => {
@@ -50,22 +52,22 @@ export default async function check({ origin, people }) {
       await context.close();
     }));
     const says = kind => async (page, n) => { await page.locator("main").getByText(words[kind][n]).waitFor(); assert.equal(await page.locator("main table").count(), 0); };
-    await step("not available yet: without the sample, as in the real app", async () => {
-      delete globalThis.souqakVendorTeam;
+    await step("not available: an app without a database", async () => {
+      delete globalThis.souqakDatabase; delete process.env.SOUQAK_DATABASE_URL;
       await each("vendor", home, "closed", says("closed"));
       const answer = await fetch(origin + "/api/vendor/team/test-one", { headers: { cookie: sessions.vendor.map(one => `${one.name}=${one.value}`).join("; ") } });
       assert.equal(answer.status, 404);
       assert.doesNotMatch(await answer.text(), /person\d|example\.test/);
     });
     await step("could not be loaded, then again", async () => {
-      globalThis.souqakVendorTeam = { ...sample, list: async () => { throw Error("Test"); } };
+      list(async () => { throw Error("Test"); });
       await each("vendor", home, "failed", says("failed"));
       const context = await browser.newContext();
       await context.addCookies([...sessions.vendor.filter(one => one.name !== "souqak-lang"), { name: "souqak-lang", value: "en", url: origin }]);
       const page = await context.newPage();
       await page.goto(origin + home);
       await page.locator("main").getByText(words.failed[1]).waitFor();
-      globalThis.souqakVendorTeam = sample;
+      back();
       await page.getByRole("link", { name: "Try again" }).click();
       await page.locator("main tbody tr").first().waitFor();
       await context.close();
@@ -73,7 +75,7 @@ export default async function check({ origin, people }) {
     await step("loading, and then the list", async () => {
       let go;
       const held = new Promise(done => { go = done; });
-      globalThis.souqakVendorTeam = { ...sample, list: async (...given) => { await held; return sample.list(...given); } };
+      list(async ask => { await held; return ask(); });
       let seen = 0;
       const looks = each("vendor", home, "loading", async (page, n) => {
         await page.locator('main [role="status"]', { hasText: ["جارٍ التحميل", "Loading"][n] }).waitFor({ state: "attached" });
@@ -94,7 +96,7 @@ export default async function check({ origin, people }) {
         assert.deepEqual(await links.evaluateAll(all => all.map(one => one.getAttribute("href").split("=")[1]).sort()), ["test-three", "test-two"]);
       });
     });
-  } finally { globalThis.souqakVendorTeam = sample; await browser.close(); }
+  } finally { back(); await browser.close(); }
   console.log(failures.length ? "FAILED: " + failures.join(", ") : "all passed");
   assert.deepEqual(failures, []);
 }

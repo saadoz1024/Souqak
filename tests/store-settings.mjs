@@ -57,11 +57,11 @@ test("store page", async t => {
   await t.test("a save changes the parts it was given and leaves the others", async () => {
     const before = good(await readPage(owner));
     good(await savePage(owner, before.revision, {
-      profile: { contact: { phone: "+966 50 000 0000", email: "" }, hours: { sun: [{ from: "09:00", to: "17:00" }] } },
+      profile: { contact: { phone: "+966 50 000 0000", whatsapp: "+966 (50) 000-0009", email: "" }, hours: { sun: [{ from: "09:00", to: "17:00" }] } },
     }));
     const { page, history } = good(await readPage(reader));
     assert.equal(page.profile.handle, "cedar");
-    assert.deepEqual(page.profile.contact, { phone: "+966500000000", email: null });
+    assert.deepEqual(page.profile.contact, { phone: "+966500000000", whatsapp: "+966500000009", email: null });
     assert.deepEqual([history[0].actor, history[0].action, history[0].changes.parts],
       ["owner", "edit", ["profile.contact", "profile.hours"]]);
     assert.match(history[0].at, /^\d{4}-\d\d-\d\dT.*Z$/);
@@ -293,6 +293,40 @@ test("store page", async t => {
       assert.equal((await ask("owner", "shop-a", change, [first, 2])).outcome, "denied", "shoppers see it");
     await publishLogo(second);
     assert.deepEqual([await opens(first), await opens(second)], ["missing", "ok"]);
+  });
+
+  await t.test("a deleted logo or cover is never published, and shoppers never get its id", async () => {
+    const remove = async id => {
+      const { rows: [{ revision }] } = await db.query("SELECT revision::text FROM souqak.files WHERE id=$1", [id]);
+      assert.equal((await ask("owner", "shop-a", "delete_file($1,$2)", [id, revision])).outcome, "ok");
+    };
+    const live = async () => good(await readPage(owner)).live;
+    const shown = async () => { const { logoFileId, coverFileId } = good(await publicStore(guest, "cedar")); return [logoFileId, coverFileId]; };
+    const [logo, cover, later] = [await draftPicture("owner", "shop-a"), await draftPicture("owner", "shop-a"), await draftPicture("owner", "shop-a")];
+    good(await savePage(owner, await revisionOf(owner), { profile: { logoFileId: logo, coverFileId: cover } }));
+    good(await publishPage(owner, await revisionOf(owner)));
+    const both = (await live()).revision;
+    assert.deepEqual(await shown(), [logo, cover]);
+
+    for (const name of ["logoFileId", "coverFileId"]) {
+      const gone = await draftPicture("owner", "shop-a");
+      good(await savePage(owner, await revisionOf(owner), { profile: { [name]: gone } }));
+      await remove(gone);
+      assert.deepEqual(await publishPage(owner, await revisionOf(owner)), { ok: false, code: "invalid", errors: { [`profile.${name}`]: "invalid" } });
+      assert.equal((await live()).revision, both, "the live page stays");
+      good(await savePage(owner, await revisionOf(owner), { profile: { [name]: null } }));
+    }
+    await publishLogo(later);
+    assert.deepEqual(await shown(), [later, null]);
+    await remove(logo);
+    good(await restorePage(owner, (await live()).revision, both));
+    assert.deepEqual(await shown(), [null, cover], "an older version shows an empty place");
+    assert.deepEqual(good(await publicStores(guest, null)).stores.filter(one => one.handle === "cedar")
+      .map(one => [one.logoFileId, one.coverFileId]), [[null, cover]], "in the list of stores too");
+    // Gone while the page is live, whatever the way.
+    await db.query("DELETE FROM souqak.files WHERE id=$1", [cover]);
+    assert.deepEqual(await shown(), [null, null]);
+    await publishLogo(later);
   });
 
   await t.test("a picture of another store is refused and nothing is attached", async () => {

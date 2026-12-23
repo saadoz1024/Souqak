@@ -1,6 +1,6 @@
-// The staff page in a real browser, signed in, on the SAMPLE team of tests/fixtures/sample-team.mjs.
+// The staff page in a real browser, signed in, on real rows: the invented staff of tests/fixtures/staff.mjs.
 //   node tools/app-local.mjs 3170 --dev tools/checks/staff.mjs
-// SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_PART=looks or steps runs one half, so that both can run side by side.
+// SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_PART=looks, steps or conflicts runs one part, so that they can run side by side.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
@@ -8,7 +8,7 @@ import { launch, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS, home = "/vendor/staff?store=test-one", part = process.env.SOUQAK_PART;
 
-export default async function check({ origin, people }) {
+export default async function check({ origin, people, as }) {
   if (out) mkdirSync(out, { recursive: true });
   // With --dev the first visit of a page compiles it.
   await Promise.all(["/vendor/staff", "/sign-in", "/api/account/sign-in", "/api/vendor/team/test-one"].map(path => fetch(origin + path, { redirect: "manual" }).then(answer => answer.text())));
@@ -56,7 +56,7 @@ export default async function check({ origin, people }) {
     }));
     // Looking only, side by side.
     const looks = ["ar", "en"].flatMap(lang => [1440, 1280, 1024, 768, 390, 360].flatMap(width => ["", "&view=permissions"].map(view => ({ lang, width, view }))));
-    if (part !== "steps") await Promise.all([1, 2, 3].map(async () => {
+    if (!part || part === "looks") await Promise.all([1, 2, 3].map(async () => {
       for (let one; (one = looks.shift());) {
         const { lang, width, view } = one, name = `${lang}-${width}${view && "-permissions"}`;
         await step(name, async () => {
@@ -69,7 +69,8 @@ export default async function check({ origin, people }) {
         });
       }
     }));
-    if (part !== "looks") await steps();
+    if (!part || part === "steps") await steps();
+    if (!part || part === "conflicts") await conflicts();
   } finally { await browser.close(); }
   console.log(failures.length ? "FAILED: " + failures.join(", ") : "all passed");
   assert.deepEqual(failures, []);
@@ -139,7 +140,7 @@ export default async function check({ origin, people }) {
       await form.getByRole("button", { name: "Add a person" }).dblclick();
       await status.getByText("No message was sent").waitFor();
       await main.getByText("of 25").waitFor();
-      assert.match(await rows.first().innerText(), /Test Person[\s\S]*0512345678[\s\S]*Invited/);
+      assert.match(await rows.nth(1).innerText(), /Test Person[\s\S]*0512345678[\s\S]*Invited/);
       await form.getByLabel("Full name").fill("Again"); await form.getByLabel("Email").fill("NEW@example.test");
       await form.getByRole("combobox", { name: "Job role" }).click(); await page.getByRole("option", { name: "Accountant" }).click();
       await form.getByRole("combobox", { name: "Status" }).click(); await page.getByRole("option", { name: "Active", exact: true }).click();
@@ -174,11 +175,13 @@ export default async function check({ origin, people }) {
       await rows.nth(2).getByText("Not active").waitFor();
       await more(2, "Change permissions");
       const dialog = page.getByRole("dialog");
-      await dialog.locator("fieldset", { hasText: "Wallet" }).getByLabel("Can see").check();
+      const wallet = dialog.locator("fieldset", { hasText: "Wallet" });
+      assert.equal(await wallet.getByRole("radio").count(), 2, "nobody is offered to take money out");
+      await wallet.getByLabel("Can see").check();
       if (out) await page.screenshot({ path: `${out}/en-1440-permissions-dialog.png` });
       await dialog.getByRole("button", { name: "Save permissions" }).click();
       await rows.nth(2).getByText("Own permissions").waitFor();
-      await more(1);
+      await more(0);
       await main.getByText("This is your account").waitFor();
       if (out) await page.screenshot({ path: `${out}/en-1440-menu.png` });
       await page.keyboard.press("Escape");
@@ -186,14 +189,14 @@ export default async function check({ origin, people }) {
     });
     await step("remove asks first, the safe answer keeps", async () => {
       await visit(page);
-      await more(0, "Cancel the invitation");
+      await more(1, "Cancel the invitation");
       const dialog = page.getByRole("dialog");
       assert.equal(await page.evaluate(() => document.activeElement.textContent), "No, keep them");
       await page.waitForTimeout(900);
       await dialog.getByRole("button", { name: "No, keep them" }).click();
       await main.getByText("of 25").waitFor();
       await page.waitForTimeout(900);
-      await more(0, "Cancel the invitation");
+      await more(1, "Cancel the invitation");
       await page.waitForTimeout(900);
       await dialog.getByRole("button", { name: "Cancel the invitation" }).click();
       await main.getByText("of 24").waitFor();
@@ -207,27 +210,156 @@ export default async function check({ origin, people }) {
       await page.waitForFunction(n => document.querySelectorAll("main tbody tr").length === n, count - 1);
       await visit(page);
     });
-    await step("lost connection and a change by somebody else", async () => {
+    await step("a member from before this page: no name, no email", async () => {
+      const id = await rows.nth(4).locator("[data-menu]").getAttribute("data-menu");
+      await as(null, "UPDATE team_private.people SET name='', email=NULL, email_key=NULL WHERE id=$1", [id]);
       await visit(page);
-      await rows.nth(3).getByRole("button", { name: /^Edit/ }).click();
-      await page.route("**/api/vendor/team/**", route => route.abort());
+      assert.match(await rows.nth(4).innerText(), /No name[\s\S]*Not recorded/);
+      await rows.nth(4).getByRole("button", { name: "Edit: No name" }).click();
       await form.getByRole("button", { name: "Save changes" }).click();
+      await form.getByText("Enter the full name.").waitFor();
+      await form.getByLabel("Full name").fill("Known Now");
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText("Saved: Known Now").waitFor();
+      await rows.nth(4).getByText("Known Now").waitFor();
+    });
+    await step("who may only invite renews an invitation and changes nothing else", async () => {
+      const [{ permissions }] = await as(null, "SELECT permissions FROM souqak.memberships WHERE user_id=$1 AND merchant_id='test-one'", [people.vendor.accountId]);
+      const hold = names => as(null, "UPDATE souqak.memberships SET permissions=$2 WHERE user_id=$1 AND merchant_id='test-one'", [people.vendor.accountId, names]);
+      await as(null, "UPDATE team_private.people SET expires_at=now() - interval '1 day' WHERE merchant_id='test-one' AND state='invited'");
+      await hold(permissions.filter(name => name !== "vendor.team.manage"));
+      try {
+        await visit(page, home + "&status=invited");
+        assert.ok(await rows.first().getByRole("button", { name: /^Edit/ }).isDisabled());
+        await rows.first().getByRole("button", { name: /^More/ }).click();
+        assert.deepEqual(await rows.first().locator('[id^="menu-"] button').allInnerTexts(), ["Renew the invitation"]);
+        await main.getByRole("button", { name: "Renew the invitation" }).click();
+        await status.getByText("is renewed").waitFor();
+      } finally { await hold(permissions); }
+    });
+    assert.deepEqual(errors, []);
+    await close();
+  }
+
+  /** A broken connection, and somebody else at the same time. Every step presses a second time. */
+  async function conflicts() {
+    const { page, errors, close } = await open("vendor", "en", 1440);
+    page.setDefaultTimeout(12_000);
+    const main = page.locator("main"), form = main.locator("form").last(), rows = main.locator("tbody tr"), status = main.locator('[role="status"]').last();
+    const calls = "**/api/vendor/team/**", team = "/api/vendor/team/test-one";
+    const choose = async (label, option) => { await form.getByRole("combobox", { name: label }).click(); await page.getByRole("option", { name: option, exact: true }).click(); };
+    /** The change is saved, and its answer never arrives. */
+    const lose = () => page.route(calls, async route => { if (route.request().method() === "POST") await route.fetch(); await route.abort(); });
+    /** Somebody else reads the person as they are now, and changes them. */
+    const other = (id, change) => page.evaluate(async ([team, id, change, account]) => {
+      const headers = { "Content-Type": "application/json", "X-Souqak-Account": account };
+      const { result: { people } } = await fetch(team + "?size=50", { headers }).then(answer => answer.json());
+      const { revision } = people.find(one => one.id === id);
+      return fetch(team + "/" + id, { method: "POST", headers, body: JSON.stringify({ revision, ...change }) }).then(answer => answer.status);
+    }, [team, id, change, people.vendor.accountId]);
+    const idOf = n => rows.nth(n).locator("[data-menu]").getAttribute("data-menu");
+    const stored = id => as(null, "SELECT name, phone, role, state, permissions FROM team_private.people WHERE id=$1", [id]).then(([one]) => one);
+    const named = name => as(null, "SELECT id FROM team_private.people WHERE merchant_id='test-one' AND name=$1", [name]).then(found => found.length);
+
+    await step("the connection breaks after Sara is saved, then Omar is typed", async () => {
+      await form.getByLabel("Full name").fill("Sara Lost"); await form.getByLabel("Email").fill("sara.lost@example.test");
+      await choose("Job role", "Customer service"); await choose("Status", "Active");
+      await lose();
+      await form.getByRole("button", { name: "Add a person" }).click();
       await status.getByText("The connection broke").waitFor();
-      assert.notEqual(await form.getByLabel("Full name").inputValue(), "", "nothing typed is lost");
-      await page.unroute("**/api/vendor/team/**");
-      const id = await rows.nth(3).locator("[data-menu]").getAttribute("data-menu");
-      // Somebody else reads the person as they are now, and changes them.
-      const other = await page.evaluate(async ([id, account]) => {
-        const headers = { "Content-Type": "application/json", "X-Souqak-Account": account };
-        const { result: { people } } = await fetch("/api/vendor/team/test-one", { headers }).then(answer => answer.json());
-        const { revision } = people.find(one => one.id === id);
-        return fetch("/api/vendor/team/test-one/" + id, { method: "POST", headers, body: JSON.stringify({ action: "stop", revision }) }).then(answer => answer.status);
-      }, [id, people.vendor.accountId]);
-      assert.equal(other, 200);
+      await page.unroute(calls);
+      await form.getByLabel("Full name").fill("Omar Next"); await form.getByLabel("Email").fill("omar.next@example.test");
+      await form.getByRole("button", { name: "Add a person" }).click();
+      await status.getByText("Omar Next is added as invited").waitFor();
+      await main.getByText("of 26").waitFor();
+      assert.deepEqual([await named("Sara Lost"), await named("Omar Next")], [1, 1]);
+    });
+    await step("only the name changed after a broken connection: never shown as added when it is not", async () => {
+      await visit(page);
+      await form.getByLabel("Full name").fill("First Name"); await form.getByLabel("Email").fill("same@example.test");
+      await choose("Job role", "Accountant"); await choose("Status", "Active");
+      await lose();
+      await form.getByRole("button", { name: "Add a person" }).click();
+      await status.getByText("The connection broke").waitFor();
+      await page.unroute(calls);
+      await form.getByLabel("Full name").fill("Second Name");
+      await form.getByRole("button", { name: "Add a person" }).click();
+      await form.getByText("already in the store").waitFor();
+      assert.deepEqual([await named("First Name"), await named("Second Name")], [1, 0]);
+    });
+    await step("the same words again after a broken connection add nobody twice", async () => {
+      await visit(page);
+      await form.getByLabel("Full name").fill("Only Once"); await form.getByLabel("Email").fill("once@example.test");
+      await choose("Job role", "Accountant"); await choose("Status", "Active");
+      await lose();
+      await form.getByRole("button", { name: "Add a person" }).click();
+      await status.getByText("The connection broke").waitFor();
+      await page.unroute(calls);
+      await form.getByRole("button", { name: "Add a person" }).click();
+      await status.getByText("Only Once is added as invited").waitFor();
+      assert.equal(await named("Only Once"), 1);
+    });
+    await step("the form: somebody else was first, the second press saves", async () => {
+      await visit(page);
+      const id = await idOf(5);
+      await rows.nth(5).getByRole("button", { name: /^Edit/ }).click();
+      await form.getByLabel("Full name").fill("Typed Here");
+      assert.equal(await other(id, { action: "stop" }), 200);
+      const { name, role } = await stored(id);
+      assert.equal(await other(id, { action: "edit", name, role, phone: "0599999999" }), 200);
       await form.getByRole("button", { name: "Save changes" }).click();
       await status.getByText("Somebody else changed this first").waitFor();
-      assert.deepEqual(errors.filter(text => !/409|ERR_FAILED/.test(text)), []);
+      assert.match(await status.innerText(), /Phone: 0599999999[\s\S]*Status: Not active/);
+      if (out) await page.screenshot({ path: `${out}/en-1440-stale.png` });
+      assert.deepEqual([await form.getByLabel("Full name").inputValue(), await form.getByLabel("Phone (optional)").inputValue()], ["Typed Here", "0599999999"]);
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText("Saved: Typed Here").waitFor();
+      const { permissions: _, ...now } = await stored(id);
+      assert.deepEqual(now, { name: "Typed Here", phone: "+966599999999", role, state: "inactive" });
     });
+    await step("the form: the connection breaks after saving, the second press is not refused", async () => {
+      await visit(page);
+      const id = await idOf(5);
+      await rows.nth(5).getByRole("button", { name: /^Edit/ }).click();
+      await form.getByLabel("Full name").fill("Saved Unseen");
+      await lose();
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText("The connection broke").waitFor();
+      assert.equal(await form.getByLabel("Full name").inputValue(), "Saved Unseen", "nothing typed is lost");
+      await page.unroute(calls);
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText("Saved: Saved Unseen").waitFor();
+      assert.equal((await stored(id)).name, "Saved Unseen");
+    });
+    await step("the permissions window: somebody else was first, the second press saves", async () => {
+      await visit(page);
+      const row = main.locator("tbody tr", { hasText: "Orders manager" }).first(), id = await row.locator("[data-menu]").getAttribute("data-menu");
+      await row.getByRole("button", { name: /^More/ }).click();
+      await main.getByRole("button", { name: "Change permissions" }).click();
+      const dialog = page.getByRole("dialog"), group = name => dialog.locator("fieldset", { hasText: name });
+      await group("Reports").getByLabel("Can see").check();
+      const { permissions } = await stored(id);
+      assert.equal(await other(id, { action: "rights", permissions: permissions.filter(name => name !== "vendor.customer.read") }), 200);
+      await dialog.getByRole("button", { name: "Save permissions" }).click();
+      await dialog.getByText("Somebody else changed this first").waitFor();
+      assert.match(await dialog.getByRole("alert").innerText(), /Customers: Hidden/);
+      assert.ok(await group("Customers").getByLabel("Hidden").isChecked() && await group("Reports").getByLabel("Can see").isChecked());
+      if (out) await page.screenshot({ path: `${out}/en-1440-permissions-stale.png` });
+      await dialog.getByRole("button", { name: "Save permissions" }).click();
+      await status.getByText("Permissions saved").waitFor();
+      const now = (await stored(id)).permissions;
+      assert.deepEqual([now.includes("vendor.report.read"), now.includes("vendor.customer.read")], [true, false]);
+    });
+    await step("a person who is gone closes the form", async () => {
+      await visit(page);
+      const id = await idOf(5);
+      await rows.nth(5).getByRole("button", { name: /^Edit/ }).click();
+      assert.equal(await other(id, { action: "remove" }), 200);
+      await form.getByRole("button", { name: "Save changes" }).click();
+      await status.getByText("no longer in the store").waitFor();
+      await form.getByRole("button", { name: "Add a person" }).waitFor();
+    });
+    assert.deepEqual(errors.filter(text => !/404|409|ERR_FAILED/.test(text)), []);
     await close();
   }
 }

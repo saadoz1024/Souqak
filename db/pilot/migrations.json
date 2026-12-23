@@ -199,5 +199,37 @@
   [
     "2026-12-27-site-pages.sql",
     "6dbca5e15eced793728fb124028146a0a9a52a050316a5a43bd98f49feda30fe"
+  ],
+  [
+    "2026-12-28-store-pictures.sql",
+    "83c2302f3dc71f2ebbf6b3ae4bbef69a71929e3babdcda6b71ddee6a236453f8"
+  ],
+  [
+    "2026-12-29-keep-draft.sql",
+    "14fd3002965a45759101fd5196e27ee7600369b8398616ee3f7b115a79031fbc"
+  ],
+  [
+    "2026-12-30-product-stock.sql",
+    "ea8d1d8ea8c2e1d2218fc17c2e8447a8b131cdde5106caec9e29206536f3e10a"
+  ],
+  [
+    "2026-12-31-required-documents.sql",
+    "51f8c60d4b39a975a1514f1ceac8f16187e96ea4755652e6127ab3ed281423a7"
+  ],
+  [
+    "2026-12-31-store-opening.sql",
+    "59162ba91c53e750de3bfb906f100ea9cd0c88310307f5abdee022338f68eb97"
+  ],
+  [
+    "2026-12-31-store-plan.sql",
+    "2dcabc7272d6e6fb82d3cc7601aa29e414e32228c145c6d2acc05b8736389f10"
+  ],
+  [
+    "2027-01-01-business-profile.sql",
+    "b291458d46ecb84510871c93fb0c3d62bd5ec1731ff71159fbe3b8a5a365be66"
+  ],
+  [
+    "2027-01-02-team-people.sql",
+    "e7d903187d7baa9cdacd77be8cbdb669bcf6deea15c449964dcf93f50b59d870"
   ]
 ]

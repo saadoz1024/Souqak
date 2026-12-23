@@ -26,7 +26,7 @@ export function refuse(status: number, error: string, more?: Record<string, unkn
 export type Result<T, Code extends string = string> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Record<string, string> }
-  | { ok: false; code: Code; revision?: string; field?: string };
+  | { ok: false; code: Code; revision?: string; field?: string; missing?: string[] };
 
 // Every other code is a conflict with what is stored, such as stale, used or archived.
 const statuses = new Map([
@@ -34,14 +34,15 @@ const statuses = new Map([
   ["unavailable", 503], ["unconfirmed", 503],
   // lib/server/access-switches.ts
   ["stores_closed", 503], ["sales_closed", 503], ["customers_closed", 503], ["investors_closed", 503],
+  ["messages_closed", 503],
 ]);
 
-/** `{ result }`, or `{ error }` with `fields`, `revision` or `field` beside it. */
+/** `{ result }`, or `{ error }` with `fields`, `revision`, `field` or `missing` beside it. */
 export function send(result: Result<unknown>, status = 200): Response {
   if (result.ok) return answer(result.value, status);
   if ("errors" in result) return refuse(400, result.code, { fields: result.errors });
-  const { code, revision, field } = result;
-  return refuse(statuses.get(code) ?? 409, code, { revision, field });
+  const { code, revision, field, missing } = result;
+  return refuse(statuses.get(code) ?? 409, code, { revision, field, missing });
 }
 
 /** Null when the request may go on. A write must come from our own pages. */

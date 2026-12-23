@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Dashboard } from "../../../../components/store/dashboard";
 import { Staff, StaffLoading, StaffNotice } from "../../../../components/store/staff";
-import { teamSource } from "../../../../lib/server/vendor-team";
+import { listTeam } from "../../../../lib/server/vendor-team";
 import { readTeamAddress, teamAddress } from "../../../../lib/vendor-team";
 import { locale, openVendorPage } from "../open-page";
 
@@ -30,13 +30,14 @@ export default async function StaffPage({ searchParams }: { searchParams: Search
 async function Content({ searchParams }: { searchParams: Search }) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
-  const asked = params.get("store") ?? "", address = readTeamAddress(params), source = teamSource();
-  const open = await openVendorPage({ current: "staff", title, path: "/vendor/staff", asked, ready: !!source,
+  const asked = params.get("store") ?? "", address = readTeamAddress(params);
+  const open = await openVendorPage({ current: "staff", title, path: "/vendor/staff", asked,
     here: asked ? teamAddress(asked, address, { page: address.page }) : "/vendor/staff" });
   if ("page" in open) return open.page;
 
   const { lang, member, business, frame } = open;
-  const listed = await source!.list(member, address).catch(() => null);
+  const { search, role, status, page, size } = address;
+  const listed = await listTeam(member, { search, role, status, page, size }).catch(() => null);
   if (!listed?.ok) return frame(<StaffNotice lang={lang} title={title} kind={listed?.code === "denied" ? "denied" : "failed"} />);
   // Nothing is left of the last page: show the one before.
   const last = Math.max(1, Math.ceil(listed.value.total / listed.value.size));

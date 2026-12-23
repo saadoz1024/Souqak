@@ -82,6 +82,8 @@ test("notices of real steps", async t => {
       store: { name: "Test", link: "test-shop", description: "Fictional" },
       address: { country: "sa", postalCode: "12345", city: "Riyadh", buildingType: "house", fullAddress: "Example 1" },
     })) mine = good(await saveApplication(sara, mine.id, mine.revision, step, value));
+    // The documents have their own tests. This one is about who is told.
+    await db.exec("UPDATE service_private.document_rules SET at_least=0");
     assert.deepEqual(await told("sara"), [], "saving a step tells nobody");
     const sentAt = mine.revision;
     mine = good(await sendApplication(sara, mine.id, sentAt));

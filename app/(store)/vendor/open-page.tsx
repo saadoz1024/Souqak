@@ -13,9 +13,9 @@ import { shopVisitor } from "../../../lib/visitor";
 export type Words = { ar: string; en: string };
 export const locale = async (): Promise<Locale> => (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";
 
-/** `ready`: whether the server part of this page exists here. `path`: the page without a store. `here`: with everything chosen. */
-export async function openVendorPage({ current, title, path, here, asked, ready }: {
-  current: string; title: Words; path: string; here: string; asked: string; ready: boolean;
+/** `path`: the page without a store. `here`: with everything chosen. */
+export async function openVendorPage({ current, title, path, here, asked }: {
+  current: string; title: Words; path: string; here: string; asked: string;
 }): Promise<{ page: React.ReactNode } | { page?: undefined; lang: Locale; member: Member; business: Business; frame: (content: React.ReactNode) => Promise<React.ReactNode> }> {
   const [lang, sent] = [await locale(), await headers()];
   // The search box and the basket in the header need the shop's public list. Without it the page still works.
@@ -41,7 +41,6 @@ export async function openVendorPage({ current, title, path, here, asked, ready 
     const ended = (await cookies()).getAll().some(({ name }) => name.includes("souqak-session"));
     redirect("/sign-in?next=" + encodeURIComponent(here) + (ended ? "&ended=1" : ""));
   }
-  if (!ready) return notice("in", "closed");
   // A person of a supplier or a factory has no vendor pages.
   const mine = businesses.filter(({ permissions }) => permissions.some(name => name.startsWith("vendor.")));
   if (!asked && mine.length === 1) redirect(path + "?store=" + mine[0]!.id);

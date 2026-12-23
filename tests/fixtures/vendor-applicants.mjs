@@ -1,5 +1,6 @@
 // One invented person for each state of a vendor's application, made by the same server functions that the
 // app uses. They join the people of test-people.mjs. For tests and local screen checks.
+import { randomUUID } from "node:crypto";
 import { readApplication, saveApplication, sendApplication, startApplication } from "../../lib/server/applications.ts";
 import { decideApplication } from "../../lib/server/staff.ts";
 
@@ -24,6 +25,19 @@ const good = result => {
   return result.value;
 };
 
+/** One document as the file server saves it after its content is stored. Nothing is stored here. */
+async function upload(person) {
+  const keys = [randomUUID(), randomUUID()], id = "f-" + randomUUID();
+  const ask = async (sql, values) => {
+    const { answer } = (await person.query(sql, values)).rows[0];
+    if (answer.outcome !== "ok") throw Error("Test document: " + JSON.stringify(answer));
+  };
+  await ask("SELECT souqak.begin_upload($1,$2,NULL,'application-document',NULL,1000) AS answer", keys);
+  await ask("SELECT souqak.finish_upload($1,$2,NULL,'application-document',NULL,$3,$4::jsonb) AS answer",
+    [...keys, id, JSON.stringify({ mediaType: "application/pdf", name: "licence.pdf", bytes: 1000, sha256: "a".repeat(64) })]);
+  return id;
+}
+
 /** `addPerson`, `as` and `database` come from openTestPeople. Answers what a test needs to change a state later. */
 export async function addApplicants({ as, addPerson, database }) {
   const reach = accountId => ({ accountId, query: (sql, values) => database.query({ personId: accountId }, sql, values),
@@ -38,7 +52,7 @@ export async function addApplicants({ as, addPerson, database }) {
     let mine = good(await startApplication(person, "vendor"));
     if (state === "started") continue;
     const link = "wood-" + state;
-    for (const [step, value] of Object.entries({ ...steps, store: { ...steps.store, link } }))
+    for (const [step, value] of Object.entries({ ...steps, store: { ...steps.store, link }, documents: [await upload(person)] }))
       mine = good(await saveApplication(person, mine.id, mine.revision, step, value));
     if (state === "draft") continue;
     mine = good(await sendApplication(person, mine.id, mine.revision));

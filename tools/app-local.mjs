@@ -12,8 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
-import { sampleTeam } from "../tests/fixtures/sample-team.mjs";
 import { addReadyOrders } from "../tests/fixtures/ready-orders.mjs";
+import { addStaff } from "../tests/fixtures/staff.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
 import { addApplicants } from "../tests/fixtures/vendor-applicants.mjs";
 
@@ -33,8 +33,7 @@ await addShopProducts(as, "test-two");
 await addApplicants({ as, addPerson, database });
 // Only for the check of the product panel: they change the stock that the other checks count.
 if (process.env.SOUQAK_ORDERS === "ready") await addReadyOrders({ people, database, as });
-// The staff page has no database functions yet: a sample in memory, only here.
-globalThis.souqakVendorTeam = sampleTeam({ store: "test-one", me: people.vendor.accountId });
+await addStaff({ people, database, as });
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
 // SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
 const pictures = process.env.SOUQAK_PICTURES === "ready" ? [] : await drawPictures(fileURLToPath(new URL("../public/design/", import.meta.url)));

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { teamRoute, teamSource } from "../lib/server/vendor-team.ts";
-import { areas, levelOf, readPhone, readTeamAddress, saveTeam, showPhone, teamAddress, withLevel } from "../lib/vendor-team.ts";
+import { teamRoute } from "../lib/server/vendor-team.ts";
+import { areas, differences, givable, keyFor, levelOf, levelsFor, mergeRights, readPerson, readPhone, readTeamAddress, saveTeam, showPhone, teamAddress, withLevel, type TeamPerson } from "../lib/vendor-team.ts";
 
 test("a mobile number is read as people write it", () => {
   for (const typed of ["0512345678", "+966 51 234 5678", "00966512345678", "٠٥١٢٣٤٥٦٧٨"]) assert.equal(readPhone(typed), "+966512345678");
@@ -30,11 +30,48 @@ test("only our own answer counts as saved", async () => {
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(200, { result: { person: null } })), { person: null });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(200, "hotel")), { refusal: "unconfirmed" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(409, { error: "stale" })), { refusal: "stale" });
+  assert.deepEqual(await saveTeam("a", "s", change, "p", send(409, { error: "reused" })), { refusal: "reused" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", send(502, null)), { refusal: "unconfirmed" });
   assert.deepEqual(await saveTeam("a", "s", change, "p", async () => { throw Error(); }), { refusal: "unconfirmed" });
 });
 
-test("the invented team is only in the local runner", async () => {
+const person: TeamPerson = { id: "p", name: "Sara", email: null, phone: "+966512345678", role: "orders", permissions: ["vendor.order.read", "vendor.report.read"],
+  custom: true, status: "active", lastSignInAt: null, owner: false, me: false, revision: "1" };
+
+test("the same words keep the key of a new person, any other word makes a new one", () => {
+  const sara = { name: "Sara", email: "sara@example.test", role: "orders", status: "active" } as const, first = keyFor(null, sara);
+  assert.equal(keyFor(first, { ...sara }).key, first.key);
+  for (const change of [{ name: "Omar" }, { email: "omar@example.test" }, { role: "support" }, { status: "inactive" }, { phone: "+966512345678" }] as const)
+    assert.notEqual(keyFor(first, { ...sara, ...change }).key, first.key, JSON.stringify(change));
+});
+
+test("a person is found on any page of the list, and unknown is not the same as gone", async () => {
+  const asked: string[] = [];
+  const send = async (address: string) => { asked.push(address); return Response.json({ result: { total: 51, size: 50, people: address.endsWith("page=2") ? [person] : [] } }); };
+  assert.deepEqual(await readPerson("a", "s", "p", send), person);
+  assert.deepEqual(asked, ["/api/vendor/team/s?size=50&page=1", "/api/vendor/team/s?size=50&page=2"]);
+  assert.equal(await readPerson("a", "s", "other", send), null);
+  assert.equal(await readPerson("a", "s", "p", async () => { throw Error(); }), "unknown");
+  assert.equal(await readPerson("a", "s", "p", async () => Response.json({ error: "denied" }, { status: 403 })), "unknown");
+});
+
+test("after somebody else's change: what is different, and what was chosen here stays", () => {
+  const now: TeamPerson = { ...person, phone: null, status: "inactive", permissions: ["vendor.order.read", "vendor.customer.read"] };
+  assert.deepEqual(differences(person, now, "en"), ["Phone: None", "Status: Not active", "Customers: Can see", "Reports: Hidden"]);
+  assert.deepEqual(differences(person, person, "ar"), []);
+  // Chosen here: the wallet. Meanwhile somebody opened the customers and took the reports away.
+  assert.deepEqual(mergeRights(person.permissions, [...person.permissions, "vendor.money.read"], now.permissions).sort(),
+    ["vendor.customer.read", "vendor.money.read", "vendor.order.read"]);
+});
+
+test("taking money out is offered to nobody, and saving does not keep it", () => {
+  const money = areas.find(({ key }) => key === "money")!, orders = areas.find(({ key }) => key === "orders")!;
+  assert.deepEqual(levelsFor(money), ["none", "see"]);
+  assert.deepEqual(givable(["vendor.money.read", "vendor.money.withdraw"]), ["vendor.money.read"]);
+  assert.deepEqual(levelsFor(orders), ["none", "see", "change"]);
+});
+
+test("nothing invented is in the app", async () => {
   const root = new URL("../", import.meta.url);
   const inside = async (folder: string) => (await readdir(new URL(folder, root), { recursive: true })).map(name => folder + name.replaceAll("\\", "/"));
   // Everything that the app is built from: its folders and the settings files beside them.
@@ -42,19 +79,15 @@ test("the invented team is only in the local runner", async () => {
   assert.ok(own.includes("lib/server/vendor-team.ts") && own.includes("next.config.ts"));
   const wrong: string[] = [];
   await Promise.all(own.map(async name => {
-    const code = await readFile(new URL(name, root), "utf8");
-    // No path from the app into the tests or the tools, so no sample of any kind is in its bundle.
-    if (/(?:from|import|require)\s*\(?\s*["'][^"'\n]*\/(?:tests|tools)\//.test(code) || /sample-team|sampleTeam/.test(code)) wrong.push(name);
-    // Only the door may name the place, and it only reads it.
-    if (code.includes("souqakVendorTeam") && (name !== "lib/server/vendor-team.ts" || /souqakVendorTeam\s*(?:=[^=>]|\?\?=|\|\|=)/.test(code))) wrong.push(name);
+    // No path from the app into the tests or the tools, so no invented person of any kind is in its bundle.
+    if (/(?:from|import|require)\s*\(?\s*["'][^"'\n]*\/(?:tests|tools)\//.test(await readFile(new URL(name, root), "utf8"))) wrong.push(name);
   }));
   assert.deepEqual(wrong, []);
   const { scripts } = JSON.parse(await readFile(new URL("package.json", root), "utf8")) as { scripts: Record<string, string> };
   for (const name of ["dev", "prebuild", "build", "start"]) assert.doesNotMatch(scripts[name]!, /app-local/);
 });
 
-test("without the runner there is no team, and the routes answer 404", async () => {
-  assert.equal(teamSource(), null);
+test("without a database the routes answer 404", async () => {
   for (const [method, person] of [["GET", undefined], ["POST", undefined], ["POST", "someone"]] as const)
     assert.equal((await teamRoute(new Request("http://127.0.0.1/api/vendor/team/test-one", { method }), "test-one", person)).status, 404);
 });
