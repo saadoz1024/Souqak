@@ -1,4 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import {
   applyEdit,
@@ -7,7 +7,6 @@ import {
   type Edit,
 } from "../lib/device-journal";
 import { hiddenItems, restore, total, visibleDevice, type Device } from "../lib/basket";
-import { guard } from "./store/question";
 import type { Locale, Product } from "../lib/catalog";
 import { visibleLabels } from "../lib/labels";
 import { readProtectedEstimate, type EstimateLine } from "../lib/protected-basket-estimate";
@@ -385,10 +384,7 @@ function ClearBasket({ basket, lang }: { basket: Basket; lang: Locale }) {
   const start = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null);
-  const question = useRef<HTMLDivElement>(null);
 
-  // "Confirm" comes in the place of "Clear basket".
-  useLayoutEffect(() => confirm && guard(question.current!), [confirm]);
   useEffect(() => {
     if (confirm) cancel.current?.focus();
     else if (result) feedback.current?.focus();
@@ -401,7 +397,6 @@ function ClearBasket({ basket, lang }: { basket: Basket; lang: Locale }) {
 
   return (
     <div
-      ref={question}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !confirm || working) return;
         event.preventDefault();
@@ -721,14 +716,12 @@ export function DevicePrivacy({
   const note = useRef<HTMLParagraphElement>(null);
   const confirming = status === "confirm" || status === "working";
   const hasData = !!basket.count || !!basket.saved.length || basket.error;
-  const question = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => confirming ? guard(question.current!) : undefined, [confirming]);
   useEffect(() => {
     if (status === "confirm") cancel.current?.focus();
     if (status === "cleared" || status === "failed") note.current?.focus();
   }, [status]);
   return (
-    <div className="devicePrivacy" ref={question}>
+    <div className="devicePrivacy">
       <p data-testid="notice">
         {ar
           ? "يمكن لكل من يستخدم هذا المتصفح رؤية السلة والمفضلة."

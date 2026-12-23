@@ -162,5 +162,3 @@ a:focus-visible .explore {
     outline: 3px solid Highlight;
   }
 }
-/* A question has just opened or closed: see components/store/question.ts. */
-html[data-hold], html[data-hold] * { pointer-events: none !important; }
