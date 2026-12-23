@@ -5,7 +5,18 @@
   "use strict";
   const art = window.SOUQAK_ART;
   const demo = window.SouqakDemo;
-  if (!art?.files.length || !demo) return;
+  if (!art || !demo) return;
+  /* "product" picks the picture by the product's name, wherever its row stands: the first item of the list in shared.json
+     that has one of its words. The name is read from the box's parent, or from "words" inside "near". */
+  art.choose = (element, entry, index) => {
+    if (entry.art !== "product") return { entry, key: [].concat(entry.art)[index % [].concat(entry.art).length] };
+    const place = entry.near ? element.closest(entry.near) : element.parentElement;
+    const name = (entry.words ? [...(place?.querySelectorAll(entry.words) ?? [])] : [place]).map((part) => part?.textContent ?? "").join(" ").toLowerCase();
+    const product = art.products.find((item) => item.words.some((word) => name.includes(word)));
+    return { entry: { ...product, ...entry }, key: product?.art ?? null };
+  };
+
+  if (!art.files.length) return;
   const have = new Set(art.files);
   const loaded = new Map();
   const load = (key) => {
@@ -29,6 +40,13 @@
   const position = (at) => {
     const rtl = getComputedStyle(document.documentElement).direction === "rtl";
     return at.replace("start", rtl ? "right" : "left").replace("end", rtl ? "left" : "right");
+  };
+
+  /* A box whose name changed to a product without a picture is a grey box again. */
+  const empty = (element) => {
+    for (const name of ["background-image", "background-size", "background-position", "background-repeat", "background-color"]) element.style.removeProperty(name);
+    if (element.getAttribute("role") === "img") element.removeAttribute("aria-label");
+    for (const name of ["art", "artKey", "artWanted"]) delete element.dataset[name];
   };
 
   const fill = async (element, entry, key) => {
@@ -61,10 +79,10 @@
         /* The first entry that matches a box wins, so a frame can override a shared one. */
         if (taken.has(element)) return;
         taken.add(element);
-        const keys = [].concat(entry.art);
-        const key = keys[index % keys.length];
+        const { entry: found, key } = art.choose(element, entry, index);
         /* A page may copy a box while its picture still loads: the copy is marked as wanted but has no picture yet. */
-        if (key && have.has(key) && (element.dataset.artWanted !== key || !element.dataset.art)) fill(element, entry, key);
+        if (key && have.has(key) && (element.dataset.artWanted !== key || !element.dataset.art)) fill(element, found, key);
+        if (!key && element.dataset.artWanted) empty(element);
       });
     }
   };
