@@ -8,11 +8,13 @@ import { GET as readRoute } from "../app/api/shopper/orders/[id]/route.ts";
 import { POST as payRoute } from "../app/api/shopper/orders/[id]/payment/route.ts";
 import { createShopperOrders, placeOrder, reviewCheckout } from "../lib/server/checkout-submission.ts";
 import { listOrders, listStoreOrders, readStoreOrder } from "../lib/server/orders.ts";
+import { simulatedPaymentOpen } from "../lib/server/simulated-payment.ts";
 import type { Member, Person } from "../lib/server/request.ts";
 
 const origin = "http://127.0.0.1:3000";
 const key = "11111111-1111-4111-8111-111111111111";
 const seen = "a".repeat(64);
+const small = "v-00000000-0000-4000-8000-000000000001";
 const address = { id: key, revision: "1" };
 const input = { delivery: "express", method: "card", address, key, review: seen };
 const id = "ord-261223-7k3m9qxt";
@@ -30,7 +32,8 @@ function shopper(answer: unknown, accountId = "person-a") {
     },
     transaction: () => { throw Error("Not used"); },
   };
-  return { person, calls, routes: createShopperOrders(async () => person, origin) };
+  return { person, calls, routes: createShopperOrders(async () => person, origin, true),
+    closed: createShopperOrders(async () => person, origin) };
 }
 
 function request(body?: unknown, extra: Record<string, string> = {}, method = "POST", path = "") {
@@ -49,15 +52,17 @@ test("each wrong field has its own answer and nothing reaches the database", asy
   assert.deepEqual(await errors(placeOrder(person, {})),
     { delivery: "required", address: "required", method: "required", key: "required", review: "required" });
   assert.deepEqual(await errors(placeOrder(person, {
-    slugs: [], delivery: "Express!", coupon: "x".repeat(41), address: { id: "1", revision: "1" },
+    lines: [], delivery: "Express!", coupon: "x".repeat(41), address: { id: "1", revision: "1" },
     billing: { ...address, city: "Riyadh" }, method: "cash", key: "1", review: "x", shipTo: {}, totalMinor: 1,
   })), {
-    slugs: "invalid", delivery: "invalid", coupon: "too_long", address: "invalid", billing: "invalid",
+    lines: "invalid", delivery: "invalid", coupon: "too_long", address: "invalid", billing: "invalid",
     method: "invalid", key: "invalid", review: "invalid", shipTo: "not_supported", totalMinor: "not_supported",
   });
   assert.deepEqual(await errors(reviewCheckout(person, { key, review: seen })), { key: "not_supported", review: "not_supported" });
-  for (const slugs of ["cup", ["Cup"], [1], Array(201).fill("cup")])
-    assert.deepEqual(await errors(reviewCheckout(person, { slugs })), { slugs: "invalid" });
+  for (const lines of ["cup", ["cup"], [{ slug: "Cup" }], [{ slug: "cup", optionId: "S" }], [{ optionId: small }],
+    [{ slug: "cup", quantity: 9 }], Array(201).fill({ slug: "cup" })])
+    assert.deepEqual(await errors(reviewCheckout(person, { lines })), { lines: "invalid" });
+  assert.deepEqual(await errors(reviewCheckout(person, { slugs: ["cup"] })), { slugs: "not_supported" }, "a product does not say which size");
   assert.deepEqual(await errors(listOrders(person, { status: "unpaid", page: "0", size: "51", store: "x" })),
     { status: "invalid", page: "invalid", size: "invalid", store: "not_supported" });
   assert.deepEqual(calls, []);
@@ -65,9 +70,9 @@ test("each wrong field has its own answer and nothing reaches the database", asy
 
 test("the database receives only known fields, and the order of the ticks says nothing", async () => {
   const { person, calls } = shopper({ outcome: "ok" });
-  await placeOrder(person, { ...input, slugs: ["b", "a", "b"], coupon: " TEN " });
+  await placeOrder(person, { ...input, lines: [{ slug: "b" }, { slug: "a", optionId: small }, { slug: "b", optionId: null }], coupon: " TEN " });
   assert.deepEqual(calls.map(({ values }) => [values[0], values[1], JSON.parse(values[2] as string)]),
-    [[key, seen, { slugs: ["a", "b"], delivery: "express", coupon: "TEN", address, method: "card" }]]);
+    [[key, seen, { lines: [{ slug: "a", optionId: small }, { slug: "b", optionId: null }], delivery: "express", coupon: "TEN", address, method: "card" }]]);
   await reviewCheckout(person, { coupon: "" });
   assert.deepEqual(calls[1]!.values, ["{}"]);
 });
@@ -83,7 +88,7 @@ test("every outcome has its HTTP answer", async () => {
     [{ outcome: "empty" }, 409, { error: "empty" }],
     [{ outcome: "conflict", order }, 409, { error: "conflict", order }],
     [{ outcome: "open", order }, 409, { error: "open", order }],
-    [{ outcome: "changed", review }, 409, { error: "changed", review }],
+    [{ outcome: "changed", review }, 409, { error: "changed", review: { ...review, payment: "simulated" } }],
     [{ outcome: "unavailable" }, 503, { error: "unavailable" }],
     [{ outcome: "constructor" }, 503, { error: "unavailable" }],
     [undefined, 503, { error: "unavailable" }],
@@ -92,6 +97,23 @@ test("every outcome has its HTTP answer", async () => {
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.deepEqual(await said(response), [status, body]);
   }
+});
+
+test("nobody orders or pays where the payment is closed, and the review says so before", async () => {
+  const { closed, calls, routes } = shopper({ outcome: "ok", review: { totalMinor: 5 } });
+  assert.deepEqual(await said(await closed.place(request(input))), [503, { error: "payment_closed" }]);
+  assert.deepEqual(await said(await closed.pay(request({ result: "succeeded" }), id)), [503, { error: "payment_closed" }]);
+  assert.deepEqual(calls, [], "nothing was saved and no stock held");
+  assert.deepEqual(await said(await closed.review(request({}))), [200, { result: { totalMinor: 5, payment: null } }]);
+  assert.deepEqual(await said(await routes.review(request({}))), [200, { result: { totalMinor: 5, payment: "simulated" } }]);
+
+  const on = { SOUQAK_SIMULATED_PAYMENT: "1" };
+  for (const here of ["http://127.0.0.1:3000", "http://localhost", "http://[::1]:3000"])
+    assert.equal(simulatedPaymentOpen(here, on), true, here);
+  for (const [address, env] of [[origin, {}], [origin, { SOUQAK_SIMULATED_PAYMENT: "true" }],
+    [origin, { ...on, SOUQAK_PREVIEW_MODE: "hostinger" }], ["https://www.example.com", on], ["https://localhost", on],
+    ["http://localhost.example.com", on], ["http://10.0.0.5:3000", on]] as const)
+    assert.equal(simulatedPaymentOpen(address, env), false, address);
 });
 
 test("a lost answer is unconfirmed, never a success and never sent again", async t => {
