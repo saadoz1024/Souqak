@@ -79,13 +79,13 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | 3 with 4 accounts | `0e79ee68` | green, `logs-main-3b` | ok |
 | 5 products | `542ce122` | green, `logs-main-5` | ok |
 | 6 files | `00ed3672` | green, `logs-main-6` | ok |
-| 7 applications | `2bf46a0f` | **not complete:** see the `.exit` files in `logs-main-7`; run the missing ones (`db4` and `runner` at 23 December, this restart) again | ok |
+| 7 applications | `2bf46a0f` | green, `logs-main-7` | ok |
 | 8 people lists | `942bb12c` | **not run.** Its own suites and types passed | ok |
 
 The logs name older commits: I had folded part 3 into part 2's commit by mistake and rebuilt the chain with the same trees. The contents that were tested are the contents of these commits.
 
 **Next, in this order**
-1. Missing parts of 7: `sh D:/Souqak-Setup/backend/check.sh <worktree 7> D:/Souqak-Setup/backend/logs-main-7 db4 runner`. All of 8 into `logs-main-8`. In the background.
+1. The full check of 8, in the background: `sh D:/Souqak-Setup/backend/check.sh <worktree 8> D:/Souqak-Setup/backend/logs-main-8`.
 2. The parts after 8 as in **section 8 of `D:/Souqak-Setup/backend/plans/to-main.md`** (new cut, with reasons): tables of coupons, reviews and orders together (migrations 15 and 16, no route); tables of options (17); options server; options in orders with basket, checkout and orders server (18); coupons and reviews server; then the rest, investors last. The Head has not seen this cut yet: say it in the report.
    - Tables 15 and 16: `tests/coupons.mjs` up to "the app login reaches neither" needs only the database, the blocks after it need `lib/server/coupons.ts`. `tests/supplier-products.mjs` of the base drives orders by SQL and comes back whole here. `tests/support.mjs` loses its stand-in tables here.
    - Take `applicationsTest(base, { options: true })` once the options are in, and the base's own file with the store settings.
