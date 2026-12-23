@@ -43,7 +43,22 @@ On the VPS, send requests to `http://127.0.0.1:3180` with the approved hostname 
 
 After the loopback checks and separate site approval, replace `staging.example.invalid` in [the Caddy template](../deploy/hostinger/Caddyfile.example) with the approved hostname. Add that single site through the existing host's configuration mechanism. Keep the existing host and upstream routes as configured. Validate the complete Caddy configuration with its existing file and adapter before using the host's normal reload procedure.
 
-Repeat the page, API, asset and origin checks at the approved HTTPS URL with TLS verification enabled. Let Caddy supply the forwarded headers. Check unauthenticated HTTP redirects to HTTPS without returning app content. Verify the running container revision and use the approved review profile to open the authenticated preview. Record the checks and observed revision before sharing access.
+Repeat the page, API, asset and origin checks at the approved HTTPS URL with TLS verification enabled. Let Caddy supply the forwarded headers and `X-Souqak-Address`, the caller's address. `compose.yaml` tells the app that name. `tests/web-edge.mjs` shows with a real Caddy that a caller cannot send it. Check unauthenticated HTTP redirects to HTTPS without returning app content. Verify the running container revision and use the approved review profile to open the authenticated preview. Record the checks and observed revision before sharing access.
+
+### Before the first release that signs people in
+
+The limits on sign-in tries count by `X-Souqak-Address`. `compose.yaml` travels with each release, the live Caddy file does not. With an old Caddy file a caller's own `X-Souqak-Address` reaches the app, and a new made-up address each time gets around those limits. So keep this order:
+
+1. Add the `X-Souqak-Address` line of the template to the live Caddy file, validate and reload.
+2. Read what Caddy really runs, on the server. The app never shows which address it saw, so a request from outside with a forged header cannot tell.
+
+   ```sh
+   curl -s http://127.0.0.1:2019/config/ | grep -oE '"(add|set)":\{("X-[A-Za-z-]+":\["[^"]*"\],?)+'
+   ```
+
+   Souqak's line must hold `"X-Souqak-Address":["{http.request.remote.host}"]` and start with `"set"`. With `"add"`, or without that name, stop. If Caddy's admin address is switched off or another one, find out how that host shows its running configuration before going on.
+3. Make sure that no other proxy or CDN stands in front of Caddy. Everybody would have its address.
+4. Only then release the version with sign-in.
 
 ## Roll back
 
