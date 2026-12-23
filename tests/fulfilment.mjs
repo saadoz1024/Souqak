@@ -287,6 +287,9 @@ test("fulfilment", async t => {
     assert.equal(done.status, "completed");
     assert.equal((await good(receivePurchase(shopA, id, { revision: mine.revision }))).status, "completed");
     assert.equal((await read(mina, id, "supplier")).stage, "completed");
+    assert.deepEqual(await one(`SELECT o.status, (SELECT count(*)::int FROM money.wholesale_received r
+      WHERE r.order_id = o.id) AS received FROM souqak.orders o WHERE o.id=$1`, [id]),
+    { status: "completed", received: 1 }, "money and reports see the receipt");
 
     // A size or colour that the accepted quote holds: sold when it has left, free again when declined.
     await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id = 'mina'",

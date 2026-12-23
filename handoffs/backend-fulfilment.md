@@ -55,8 +55,9 @@ declined or shipped: none exists, because nothing is released yet.
 - Piece 10 (search): `souqak.delivery_days(store_id)` for "delivery speed" (0 today, 1 tomorrow, up to 3 a few days).
 - Notifications: a wholesale order tells the supplier (`supplier.order.new`). No kind exists to tell the vendor that a
   wholesale order was accepted, declined or shipped. `subjectChecks` opens a supplier order as `missing`.
-- `souqak.orders` of a wholesale order stays `pending` until it is declined, then `cancelled` (so reports do not count
-  it as a sale). Shipped and completed also read `pending` there; the dashboards should read the lists here (17, 21).
+- `souqak.orders` of a wholesale order stays `pending` until it is declined (`cancelled`, no sale in reports) or
+  received (`completed`, which releases the money of piece 16). Accepted and shipped read `pending` there; the
+  dashboards should read the lists here (17, 21).
 - Members who already exist do not get the new permission names; only new owners do.
 
 ## Checked, embedded PostgreSQL, with base cd75d3dd
