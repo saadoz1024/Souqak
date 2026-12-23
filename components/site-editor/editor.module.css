@@ -45,7 +45,12 @@
 .label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 24px; font-weight: 500; }
 .lang { color: #686e7d; font-size: 12px; font-weight: 400; }
 .clear { min-block-size: 24px; padding-inline: 4px; color: var(--purple); font-size: 12px; }
-.field :is(input:not([type="range"], [type="color"], [type="checkbox"]), textarea, select) { inline-size: 100%; min-inline-size: 0; min-block-size: 48px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; color: var(--ink); background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+.field :is(input:not([type="range"], [type="color"], [type="checkbox"]), textarea) { inline-size: 100%; min-inline-size: 0; min-block-size: 48px; margin: 0; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 12px; color: var(--ink); background: #fff; font: 16px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
+/* The shared drop-down (components/choice.tsx) in the size of the other fields. Its open list stands outside the editor, so the colours are set on the page. */
+body:has(.editor) { --soft: #f1f3f7; --selection: #f7f4fa; --muted: #686e7d; --red: #c93527; }
+.editor .field [role="combobox"] { min-block-size: 48px; border-color: var(--edge); border-radius: 12px; font: 400 14px/20px "Souqak Readex", Tahoma, Arial, sans-serif; }
+.editor .zoom [role="combobox"] { inline-size: auto; min-block-size: 32px; padding: 4px 8px; border-color: transparent; border-radius: 8px; background: transparent; font: 400 12px/18px "Souqak Readex", Tahoma, Arial, sans-serif; white-space: nowrap; }
+.editor :global([data-puck-viewport-controls] select[class*="zoomSelect"]) { display: none; }
 .field textarea { display: block; resize: vertical; }
 .field [aria-invalid="true"] { border-color: #c93527 !important; }
 .hint, .wrong { font-size: 12px; line-height: 18px; }
@@ -66,6 +71,7 @@
 .switch input:checked::before { background: #fff; transform: translateX(18px); }
 .products { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .products legend { padding: 0; font-weight: 500; }
+.products > input[type="search"] { inline-size: 100%; min-block-size: 44px; margin-block-start: 6px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: #fff; font: 14px/24px "Souqak Readex Field", Tahoma, Arial, sans-serif; }
 .products ul { max-block-size: 260px; margin-block-start: 6px; overflow: auto; border: 1px solid #e9ebf0; border-radius: 12px; }
 .products li label { display: flex; align-items: center; gap: 8px; min-block-size: 44px; padding-inline: 12px; }
 .products input:not([type="search"]) { inline-size: 18px; block-size: 18px; accent-color: var(--purple); }
@@ -99,8 +105,7 @@
 .arrows [aria-disabled="true"], .acts [aria-disabled="true"] { opacity: .4; cursor: default; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
 .acts button { display: flex; align-items: center; gap: 6px; min-block-size: 44px; padding-inline: 10px; border: 1px solid #d1d5de; border-radius: 10px; background: #fff; }
-.acts label { display: grid; flex: 1 1 100%; gap: 4px; font-weight: 500; }
-.acts select { inline-size: 100%; min-block-size: 44px; padding-inline: 10px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); background: #fff; font: inherit; }
+.acts > .field, .acts > .products { flex: 1 1 100%; }
 .inside { display: grid; gap: 6px; margin-block-start: 6px; margin-inline-start: 14px; padding-inline-start: 10px; border-inline-start: 2px solid #e9ebf0; }
 .inside > p { color: #686e7d; font-size: 12px; line-height: 18px; }
 .here { display: flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px; border: 1px dashed var(--edge); border-radius: 12px; color: var(--purple); font-weight: 500; }
@@ -109,6 +114,16 @@
 .where button { min-block-size: 32px; padding-inline: 8px; color: var(--purple); font-weight: 500; }
 .adding :global([data-puck-drawer-item]) { cursor: pointer; }
 .adding :global([data-puck-drawer-item]:focus-visible) { outline: 3px solid var(--purple); outline-offset: 2px; border-radius: 8px; }
+.adding :global([class*="_Drawer_"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tile { display: grid; gap: 6px; block-size: 100%; align-content: start; padding: 8px; border: 1px solid #e9ebf0; border-radius: 12px; background: #fff; font-size: 12px; line-height: 18px; text-align: center; }
+.tile:hover { border-color: var(--purple); background: #fbf9fc; }
+.tile svg { inline-size: 100%; border-radius: 6px; background: #f9fafc; }
+.editor:dir(rtl) .tile svg { transform: scaleX(-1); }
+.tile path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tile [data-tone="strong"] { fill: #7444a4; } .tile [data-tone="middle"] { fill: #b79fd2; } .tile [data-tone="soft"] { fill: #e0d5ec; }
+.tile [data-tone="grey"] { fill: #c5cad6; } .tile [data-tone="dark"] { fill: #392265; } .tile [data-tone="white"] { fill: #fff; }
+.tile [data-tone="place"] { fill: #fff; stroke: #a283c4; stroke-dasharray: 3 2; }
+.tile path[data-tone="strong"] { fill: none; stroke: #7444a4; }
 .fields:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
 .boardField { display: grid; gap: 10px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .boardField legend { padding: 0; margin-block-end: 6px; font-weight: 500; }

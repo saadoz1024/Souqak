@@ -5,7 +5,8 @@ import { blocks, type Field } from "../../lib/site-blocks";
 import { say } from "../../lib/site-editor";
 import { fieldWords, nameOf } from "../../lib/site-words";
 import { ShopContext } from "../site/views";
-import { Box, useWords } from "./fields";
+import { Box } from "./fields";
+import { useWords } from "./words";
 import css from "./editor.module.css";
 
 type Piece = Record<string, unknown>;

@@ -11,7 +11,9 @@ import { say } from "../../lib/site-editor";
 import { allZones, newSpot, pageZone, placesFor, spotOf, zonesOf, type Spot, type Zone } from "../../lib/site-order";
 import { blockWords, fieldWords, nameOf } from "../../lib/site-words";
 import { ShopContext } from "../site/views";
-import { useWords } from "./fields";
+import { blockShapes } from "../../lib/site-shapes";
+import { Pick } from "./pick";
+import { useWords } from "./words";
 import css from "./editor.module.css";
 
 const usePuck = createUsePuck();
@@ -158,8 +160,10 @@ function Row({ block, zone, index, count, chosen, back, onDrag, onDrop }: {
           <button type="button" data-do="edit" onClick={work.edit}><Pencil size={16} aria-hidden="true" />{t("تعديل", "Edit")}</button>
           <button type="button" data-do="copy" onClick={() => work.copy(id)}><Copy size={16} aria-hidden="true" />{t("نسخ", "Copy")}</button>
           <button type="button" data-do="remove" onClick={() => { const next = work.remove(id); back.current = next ? { id: next, button: "choose" } : null; }}><Trash2 size={16} aria-hidden="true" />{t("حذف", "Remove")}</button>
-          {places.length > 1 && <label>{t("المكان", "Place")}<select value={zone} onChange={event => { const to = event.target.value; go("choose", () => work.place(id, { zone: to, index: places.find(one => one.zone === to)!.list.length })); }}>
-            {places.map(one => <option key={one.zone} value={one.zone}>{one.owner ? `${titleOf(one.owner, lang, view).filter(Boolean).join(": ")}، ${nameOf(fieldWords, one.field, lang, one.owner.type)}`.replace("،", lang === "ar" ? "،" : ",") : t("الصفحة", "The page")}</option>)}</select></label>}
+          {/* "None" is the page itself, so that every choice of the list is a real place. */}
+          {places.length > 1 && <Pick label={t("المكان", "Place")} none={t("الصفحة", "The page")} value={zone === pageZone ? null : zone}
+            options={places.flatMap(({ zone, owner, field }): [string, string][] => owner ? [[zone, titleOf(owner, lang, view).filter(Boolean).join(": ") + t("، ", ", ") + nameOf(fieldWords, field, lang, owner.type)]] : [])}
+            onChange={next => { const to = next ?? pageZone; go("choose", () => work.place(id, { zone: to, index: places.find(one => one.zone === to)!.list.length })); }} />}
         </div>}
       </div>
       {zonesOf(block).map(one => (
@@ -232,15 +236,23 @@ export function AddList({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function AddItem({ name, children }: { name: string; children: React.ReactNode }) {
-  const { t } = useWords(), place = useRef<HTMLDivElement>(null);
+/** One block to add: a small drawn picture of its shape, and its name. */
+export function AddItem({ name }: { name: string; children: React.ReactNode }) {
+  const { lang, t } = useWords(), place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // The part that takes the keyboard belongs to Puck, and speaks English about dragging with the space bar, which does not work there.
     const item = place.current!.closest("[data-puck-drawer-item]");
     item?.setAttribute("aria-roledescription", t("قسم يُضاف", "section to add"));
     item?.setAttribute("aria-describedby", "");
   }, [t]);
-  return <div ref={place} data-block={name}>{children}</div>;
+  const type = name as BlockName;
+  return (
+    <div ref={place} data-block={name} className={css.tile}>
+      <svg viewBox="0 0 72 44" aria-hidden="true">{blockShapes[type].map((piece, at) => piece.length === 2 ? <path key={at} d={piece[1]} data-tone={piece[0]} />
+        : <rect key={at} data-tone={piece[0]} x={piece[1]} y={piece[2]} width={piece[3]} height={piece[4]} rx={piece[5]} />)}</svg>
+      <span>{blockWords[type][lang]}</span>
+    </div>
+  );
 }
 
 /** The page itself with the keyboard: Tab goes from section to section, Enter chooses, Alt with an arrow moves. */

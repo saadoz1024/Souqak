@@ -60,7 +60,24 @@ export default async function check({ origin, people, as }) {
     await page.goto(`${origin}/vendor/site/edit?store=${store}`, { timeout: 90_000 });
     const shop = page.frameLocator("#preview-frame");
     await shop.locator(".shop").waitFor({ timeout: 60_000 });
+    await page.evaluate(() => { window.sameVisit = true; });
     return shop;
+  };
+  /** A development server reloads open pages while it builds another one. Unsaved work is gone then, and what follows
+   * looks like a fault of the editor: on 23 December a section "vanished" from a column that way. */
+  const sameVisit = async page => assert.ok(await page.evaluate(() => window.sameVisit), "the page was loaded again in the middle of the check");
+  /** A block to add takes the keyboard only once it has its tab stop. Before that a person cannot reach it either. */
+  const addWithKeys = async (page, type) => {
+    const item = page.locator(`[data-puck-drawer-item][tabindex]:has([data-block="${type}"])`).filter({ visible: true }).first();
+    await item.focus();
+    assert.ok(await item.evaluate(one => one === document.activeElement), "a block to add takes the keyboard");
+    await page.keyboard.press("Enter");
+    await page.locator("[data-told]").filter({ hasText: "أُضيف" }).waitFor();
+  };
+  /** A store that only one part uses. */
+  const ownStore = async (store, like = "test-one") => {
+    await as(null, "INSERT INTO souqak.stores VALUES ($1,true)", [store]);
+    await as(null, "INSERT INTO souqak.memberships SELECT user_id, $1, true, permissions FROM souqak.memberships WHERE merchant_id=$2", [store, like]);
   };
 
   async function all() {
@@ -84,7 +101,8 @@ export default async function check({ origin, people, as }) {
         const plain = await context.newPage();
         await plain.setViewportSize({ width: phone ? 390 : 1280, height: 900 });
         await plain.goto(origin + "/sign-in");
-        await plain.setContent(html.replace("<head>", `<head><base href="${origin}/">`), { waitUntil: "load" });
+        // Without the doctype Chrome uses its oldest rules, and every "height: 100%" becomes a whole window.
+        await plain.setContent("<!doctype html>" + html.replace("<head>", `<head><base href="${origin}/">`), { waitUntil: "load" });
         await shot(plain, "all-blocks-" + label, { fullPage: true });
         await plain.close();
       }
@@ -112,7 +130,8 @@ export default async function check({ origin, people, as }) {
   }
 
   async function keys() {
-    const { page, put } = await enter(people.twoStores), store = "test-two";
+    const { page, put } = await enter(people.twoStores), store = "test-keys";
+    await ownStore(store, "test-two");
     const line = id => ({ type: "Heading", props: { id, value: both("عنوان " + id, "Heading " + id), level: "h2" } });
     await page.goto(`${origin}/vendor/site/edit?store=${store}`, { timeout: 90_000 });
     await page.getByRole("button", { name: /سوقك/ }).waitFor();
@@ -120,7 +139,7 @@ export default async function check({ origin, people, as }) {
     await shot(page, "ready-pages-1440");
     await put(store, [line("one"), line("two"), { type: "Columns", props: { id: "cols", first: [], second: [] } }, line("three")]);
     const shop = await open(page, store), press = key => page.keyboard.press(key);
-    const save = async () => { const before = (await stored(store)).revision; await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); assert.notEqual((await stored(store)).revision, before); };
+    const save = async () => { await sameVisit(page); const before = (await stored(store)).revision; await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); assert.notEqual((await stored(store)).revision, before); };
     const focused = () => page.evaluate(() => `${document.activeElement.closest("[data-row]")?.dataset.row}:${document.activeElement.dataset.do}`);
     const tab = page.getByRole("button", { name: "الأقسام", exact: true });
     await tab.focus();
@@ -150,15 +169,11 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual(await order(store), ["two", "cols", "one"]);
     step("choosing, moving and removing with the keyboard, in the list");
 
-    await row("one").locator("select").selectOption("cols:first");
+    await intoColumn(page);
     await page.waitForTimeout(300);
     await row("cols").locator('[data-add="cols:second"]').focus();
     await press("Enter");
-    const item = page.locator('[data-puck-drawer-item]:has([data-block="Words"])').first();
-    await item.waitFor();
-    await item.focus();
-    assert.ok(await item.evaluate(one => one === document.activeElement), "a block to add takes the keyboard");
-    await press("Enter");
+    await addWithKeys(page, "Words");
     await page.waitForTimeout(400);
     await save();
     if (process.env.SOUQAK_TALK) console.log(JSON.stringify((await stored(store)).data.content));
@@ -184,12 +199,10 @@ export default async function check({ origin, people, as }) {
   async function dragging() {
     // With movement, because that is what this part looks at.
     const { page, put } = await enter(people.vendor, "ar", { reducedMotion: "no-preference" }), store = "test-moving";
-    // One more store, so that this part shares no draft with the others.
-    await as(null, "INSERT INTO souqak.stores VALUES ($1,true)", [store]);
-    await as(null, "INSERT INTO souqak.memberships SELECT user_id, $1, true, permissions FROM souqak.memberships WHERE merchant_id='test-one'", [store]);
+    await ownStore(store);
     await put(store, [b("SqHeader", { links, search: true, basket: true }), b("SqBanner", banner("dark")), b("Trust", { rows: rows(3) }), b("Offer", { title: both("عرض خاص", "Offer") }), b("Free", { pieces: [{ kind: "text", text: both("قطعة", "Piece"), x: 10, y: 10, w: 40, size: 40 }] })]);
     const shop = await open(page, store);
-    const save = async () => { await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
+    const save = async () => { await sameVisit(page); await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
     await page.getByRole("button", { name: "الأقسام", exact: true }).click();
     const grip = await page.locator('[data-row="x-SqBanner"] span[class*="grip"]').boundingBox(), target = await page.locator('[data-row="x-Offer"]').boundingBox();
     await page.mouse.move(grip.x + 10, grip.y + 20);
@@ -222,7 +235,8 @@ export default async function check({ origin, people, as }) {
     step("moving with the mouse, in the list and on the page: it lifts, tilts and shows a dashed place");
 
     await page.locator('[data-row="x-Free"] [data-do="choose"]').first().click();
-    const piece = page.locator('[class*="board"] button[aria-pressed]').first();
+    // Puck draws the fields twice, for the side and for the phone's panel. A person uses the one that is seen.
+    const piece = page.locator('[class*="board"] button[aria-pressed]').filter({ visible: true }).first();
     await piece.focus();
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Shift+ArrowDown");
@@ -251,13 +265,133 @@ export default async function check({ origin, people, as }) {
     step("the page before approval");
   }
 
+  /** A store with 130 products, for everything that is chosen from a list. */
+  async function choosing() {
+    const { page, put } = await enter(people.vendor), store = "test-many", seen = what => what.filter({ visible: true }).first();
+    await ownStore(store);
+    await as(null, `INSERT INTO souqak.products SELECT 'many-'||n,'test-many','many-'||n,true,'مقعد رقم '||lpad(n::text,3,'0'),'Seat number '||lpad(n::text,3,'0'),'وصف','About it','chairs','x',1000,1000,0,'x',1 FROM generate_series(1,130) n`);
+    await as(null, "UPDATE souqak.products SET published=false WHERE id='many-7'");
+    await put(store, [{ type: "Products", props: { id: "shelf", title: both("كراسي", "Chairs"), pick: "chosen", count: 8, products: ["many-1", "many-130", "many-7"].map(product => ({ product })) } },
+      { type: "Button", props: { id: "go", value: both("اذهب", "Go"), to: { kind: "home" } } }, { type: "Words", props: { id: "text", value: both("نص", "Text") } }]);
+    const shop = await open(page, store), block = async id => (await stored(store)).data.content.find(({ props }) => props.id === id).props;
+    const save = async () => { await sameVisit(page); await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
+    await page.getByRole("button", { name: "الأقسام", exact: true }).click();
+    await page.locator('[data-row="shelf"] [data-do="choose"]').click();
+    await shop.locator(".shop-card").nth(1).waitFor();
+    assert.equal(await shop.locator(".shop-card").count(), 2, "the hidden product is not drawn, the two others are, wherever they stand in the list");
+    assert.ok(await seen(page.getByRole("switch", { name: "إظهار السعر" })).isChecked(), "prices are shown, and the switch says so");
+    await seen(page.getByRole("checkbox", { name: "مقعد رقم 001" })).waitFor();
+    await seen(page.getByRole("checkbox", { name: "مقعد رقم 007 (غير منشور)" })).waitFor();
+    const box = seen(page.getByRole("searchbox", { name: "ابحث باسم المنتج" }));
+    for (const number of ["002", "129"]) {
+      await box.fill("مقعد رقم " + number);
+      await seen(page.getByText("النتائج: 1")).waitFor();
+      await seen(page.getByRole("checkbox", { name: "مقعد رقم " + number })).check();
+    }
+    await shot(page, "choosing-products-1440");
+    await save();
+    assert.deepEqual((await block("shelf")).products.map(({ product }) => product), ["many-1", "many-130", "many-7", "many-2", "many-129"]);
+    step("products beyond the first hundred: named, found and chosen; the price switch tells the truth");
+
+    await page.locator('[data-row="go"] [data-do="choose"]').click();
+    const leads = seen(page.getByRole("combobox", { name: "يؤدي إلى" }));
+    await leads.press("Enter");
+    await page.getByRole("listbox").waitFor();
+    await shot(page, "drop-down-1440");
+    await page.keyboard.press("Home");
+    while (!/^منتج/.test(await page.locator('[role="option"][data-active="true"]').innerText())) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await seen(page.getByText("حتى ذلك الحين يؤدي إلى: الصفحة الرئيسية")).waitFor();
+    assert.equal(await page.getByRole("button", { name: "حفظ", exact: true }).getAttribute("aria-disabled"), "true", "half a link changes nothing on the page");
+    await seen(page.getByRole("radio", { name: "مقعد رقم 130" })).check();
+    await save();
+    assert.deepEqual((await block("go")).to, { kind: "product", product: "many-130" });
+    assert.equal(await page.locator("select").filter({ visible: true }).count(), 0, "no list of the browser's own is left");
+    const zoom = page.locator("[data-zoom]").getByRole("combobox"), scale = () => page.locator("#puck-canvas-root").evaluate(one => getComputedStyle(one).transform);
+    const auto = await scale();
+    await zoom.press("Enter");
+    await page.getByRole("option", { name: "50%", exact: true }).click();
+    await page.waitForTimeout(400);
+    assert.notEqual(await scale(), auto);
+    assert.match(await scale(), /^matrix\(0\.5,/);
+    assert.equal(await zoom.innerText(), "50%");
+    assert.match(await zoom.evaluate(one => getComputedStyle(one).fontFamily), /^"Souqak Readex"/);
+    step("the shared drop-down with the keyboard, a link keeps its old target until the new one is chosen, and the zoom box");
+
+    await page.getByRole("button", { name: "إضافة", exact: true }).click();
+    assert.equal(await page.locator("[data-block] svg").filter({ visible: true }).count(), 33, "every block has its small picture");
+    await shot(page, "blocks-to-add-1440");
+    const tile = page.locator('[data-block="Line"]').filter({ visible: true }).first();
+    await tile.scrollIntoViewIfNeeded();
+    const from = await tile.boundingBox(), to = await shop.locator('[data-puck-component="go"]').boundingBox();
+    await page.mouse.move(from.x + 20, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 20, from.y + 10, { steps: 5 });
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 25 });
+    await page.waitForTimeout(500);
+    await shot(page, "dragging-a-new-block-1440");
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    await save();
+    const types = (await stored(store)).data.content.map(({ type }) => type);
+    assert.deepEqual([types.length, types.filter(type => type === "Line").length], [4, 1], "dragged from the list onto the page");
+    assert.notEqual(types.at(-1), "Line", "it landed where it was dropped, not at the end");
+    await page.locator('[data-block="Space"]').filter({ visible: true }).first().click();
+    await page.waitForTimeout(400);
+    await save();
+    assert.equal((await stored(store)).data.content.filter(({ type }) => type === "Space").length, 1, "a press adds once");
+    step("33 small pictures; dragging and pressing them adds the block");
+  }
+
+  // Moving into a column, many times and with a processor that is up to twelve times slower.
+  // It failed once while other work held the processor at 100 %, so one fast pass proves nothing.
+  async function slow() {
+    const { context, put } = await enter(people.vendor), stores = ["test-slow-1", "test-slow-2", "test-slow-3"];
+    for (const store of stores) await ownStore(store);
+    const line = id => ({ type: "Heading", props: { id, value: both("عنوان " + id, "Heading " + id), level: "h2" } });
+    const failures = [], counts = await Promise.all(stores.map(async (store, n) => {
+      const page = await context.newPage(), rate = [1, 6, 12][n];
+      pages.push(page);
+      page.on("pageerror", error => problems.push(String(error).slice(0, 400)));
+      const slower = await context.newCDPSession(page);
+      for (let round = 0; round < [6, 4, 3][n]; round++) {
+        await slower.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+        await put(store, [line("two"), { type: "Columns", props: { id: "cols", first: [], second: [] } }, line("one")], round ? (await stored(store)).revision : "0");
+        await open(page, store);
+        await slower.send("Emulation.setCPUThrottlingRate", { rate });
+        await page.getByRole("button", { name: "الأقسام", exact: true }).click();
+        await page.locator('[data-row="one"] [data-do="choose"]').click();
+        await intoColumn(page);
+        await page.locator('[data-row="cols"] [data-add="cols:second"]').press("Enter");
+        await addWithKeys(page, "Words");
+        await sameVisit(page);
+        await page.getByRole("button", { name: "حفظ", exact: true }).click();
+        await page.getByText(/^حُفظ/).waitFor();
+        const { content } = (await stored(store)).data, cols = content.find(({ props }) => props.id === "cols").props;
+        if (cols.first[0]?.props.id !== "one" || cols.second[0]?.type !== "Words" || content.length !== 2) failures.push([rate, round, JSON.stringify(content)]);
+      }
+      return [6, 4, 3][n];
+    }));
+    assert.deepEqual(failures, []);
+    step(`moving into a column and adding there, ${counts.reduce((a, b) => a + b)} times, with a slow processor too`);
+  }
+  /** Chooses "Place: first column" for the section "one". */
+  const intoColumn = async page => {
+    const place = page.locator('[data-row="one"]').getByRole("combobox", { name: "المكان" });
+    await place.press("Enter");
+    await page.getByRole("option", { name: "عمودان، العمود الأول" }).waitFor();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.locator('[data-row="cols"] [data-row="one"]').waitFor();
+  };
+
   try {
     const names = Object.values(blockWords);
     assert.equal(names.length, 33);
-    // The first page is built once, so that the four do not all wait for the same work.
+    // The first page is built once, so that the parts do not all wait for the same work.
     const warm = await enter(people.closedStore);
     await warm.page.goto(origin + "/vendor/site", { timeout: 90_000 });
-    const parts = { all, keys, dragging, early }, only = process.env.SOUQAK_PART?.split(",");
+    const parts = { all, keys, dragging, early, choosing, slow }, only = process.env.SOUQAK_PART?.split(",");
     const done = await Promise.allSettled(Object.entries(parts).filter(([name]) => !only || only.includes(name)).map(async ([name, part]) => { try { await part(); } catch (error) { console.log("FAILED", name, String(error?.stack ?? error).slice(0, 1500)); throw error; } }));
     if (shots) for (const [n, page] of pages.entries()) if (done.some(({ status }) => status === "rejected")) await shot(page, "failed-" + n).catch(() => {});
     console.log("problems:", [...new Set(problems)].slice(0, 10));

@@ -11,8 +11,10 @@ import { findProducts, pageOf, productsOn, samePage, saveDraft, savedWords, type
 import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
 import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
 import { openQuestion } from "../store/question";
-import { EditorLang, GoodsContext, SectionsContext, lookField, puckFields, useWords } from "./fields";
+import { GoodsContext, SectionsContext, lookField, puckFields } from "./fields";
+import { ZoomBox } from "./pick";
 import { AddItem, AddList, FieldsPlace, PageKeys, SectionList, WorkBench, titleOf } from "./sections";
+import { EditorLang, useWords } from "./words";
 import "./drag.css";
 import css from "./editor.module.css";
 
@@ -236,7 +238,7 @@ function Sections({ children }: { children: React.ReactNode }) {
 
 const overrides = {
   header: Header, outline: SectionList, drawer: AddList, drawerItem: AddItem, iframe: PageKeys, fields: FieldsPlace,
-  puck: function Whole({ children }: { children: React.ReactNode }) { return <Sections><WorkBench mayEdit={useContext(Editing)!.mayEdit}>{children}</WorkBench></Sections>; },
+  puck: function Whole({ children }: { children: React.ReactNode }) { return <Sections><WorkBench mayEdit={useContext(Editing)!.mayEdit}>{children}<ZoomBox /></WorkBench></Sections>; },
 };
 const looking = { drag: false, duplicate: false, delete: false, edit: false, insert: false };
 

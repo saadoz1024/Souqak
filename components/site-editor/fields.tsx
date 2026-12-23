@@ -1,7 +1,7 @@
 "use client";
 // The boxes of the editor, all drawn from lib/site-blocks.ts. There is no second list of what a block has.
 import type { Field as PuckField, Fields as PuckFields } from "@puckeditor/core";
-import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { contacts, look, policies, targets, type Field, type Fields } from "../../lib/site-blocks";
 import { findProducts, say, write, written } from "../../lib/site-editor";
@@ -10,14 +10,9 @@ import { categoryName } from "../../lib/vendor-products";
 import type { SiteProducts } from "../../lib/server/site-screen";
 import { ShopContext, type ShopProduct } from "../site/views";
 import { Board } from "./board";
+import { Pick } from "./pick";
+import { EditorLang, useWords } from "./words";
 import css from "./editor.module.css";
-
-/** The language of the editor's own words. The language of the store being written is `view` in ShopContext. */
-export const EditorLang = createContext<Locale>("ar");
-export const useWords = () => {
-  const lang = useContext(EditorLang);
-  return { lang, t: useCallback((ar: string, en: string) => lang === "ar" ? ar : en, [lang]) };
-};
 
 type BoxProps<T> = { label: string; value: T | null | undefined; onChange: (value: T | null) => void; readOnly?: boolean };
 
@@ -65,18 +60,6 @@ function NumberBox({ label, value, onChange, readOnly, min, max, whole }: BoxPro
           onBlur={() => { if (!wrong) setTyped(null); }} />
       </div>
       {wrong && <p id={id + "-more"} className={css.wrong}>{t(`اكتب رقمًا من ${min} إلى ${max}`, `Type a number from ${min} to ${max}`)}</p>}
-    </Row>
-  );
-}
-
-function Pick({ label, value, onChange, readOnly, options, none }: BoxProps<string> & { options: [string, string][]; none?: string }) {
-  const id = useId(), { t } = useWords();
-  return (
-    <Row label={label} id={id}>
-      <select id={id} value={value ?? ""} disabled={readOnly} onChange={event => onChange(event.target.value || null)}>
-        <option value="">{none ?? t("تلقائي", "Automatic")}</option>
-        {options.map(([name, words]) => <option key={name} value={name}>{words}</option>)}
-      </select>
     </Row>
   );
 }

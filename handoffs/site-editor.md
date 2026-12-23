@@ -1,26 +1,34 @@
 # My website: the vendor's website builder
 
-- Status: step 1 of 4 came back from Code Review with ISSUES (d7b39f32, base 7561878b), none fixed yet. Step 2 is written and NOT finished: one check fails. No pull request, no release, no connected database
+- Status: Code Review's seven findings of step 1 are repaired in 6d228c40 (only that difference goes back to Code Review). Step 2 is in its last checks. No pull request, no release, no connected database
 - Owner: Vendor Dashboard officer. Branch `app/site-editor`, from `app/base`, with `backend/base` 19bd908a merged. Save branch `save/site-editor`
 - Updated: 23 December 2026
 
-## Next: first the findings of Code Review (below), then finish step 2 in this order
-1. **Failing:** in `tests/site-blocks-browser.mjs`, part `keys`, after choosing "Place: first column" for a section and adding a text to the second column, the saved page has both columns empty. The cause is not found.
-   Look at `place` and `add` in `components/site-editor/sections.tsx`. It may be the editor or the check. `SOUQAK_TALK=1` prints the saved page at that point.
-2. The part `dragging` has never run past its first lines: the check found the drag handle twice. That is corrected, and not run again. So tilt, dashed place, mouse on the page and the free board are **written, not proven**.
-3. Look at the pictures. Only the ready pages (before their repair), the page before approval and the top of the Arabic editor were looked at by a person. The long pictures of all blocks and the English ones exist and were not looked at.
-4. Run `tests/site-editor-browser.mjs` again (step 1's check), and write a small test for `lib/site-order.ts` and for `onAccent` and `readable` in `lib/site-css.ts`.
-5. **New from Head, 23 December, part of step 2:** every block in the list to add from gets a small drawn picture of its shape. Place: `AddItem` in `components/site-editor/sections.tsx`,
-   which now shows Puck's own row. Pressing, Enter and dragging must keep working, and all 33 need one (let a test compare with `blocks`).
-6. **New from Head, 23 December, part of step 2:** no browser lists. Use Souqak's shared drop-down, section "Drop-down" of
-   `C:/Users/saado/.t3/worktrees/Souqak/docs-head-coordination-a198912fe3e54b47/docs/DESIGN-SYSTEM.md` (not on this branch). Head named "Leads to" and the zoom box.
-   "Leads to" is `Pick` in `fields.tsx`, which also draws every other choice; the "Place" list in `sections.tsx` is a browser list too. The zoom box is Puck's own, and its text shows a different font.
-7. Report to Head with three pictures: a full page with many blocks, a section being moved, English.
+## Next
+1. **The column fault: cause found, proof still to run.** The page was loaded again in the middle of the check. Unsaved work is gone then, "Add" is open again, and the new text lands at the end: both columns empty.
+   Seen on 23 December, 12:46: two failure pictures show an editor that started over, and the log shows a second navigation. The moving code is right: Puck's own reducer does the same steps correctly in Node.
+   Most likely the development server reloads open pages while it compiles another one. **Not proven yet.** The check now stops with "the page was loaded again" (`sameVisit`).
+   Proof: `reload.mjs` (one reload on purpose) must print the old symptom, and a finished build must pass without any reload. If a finished build reloads too, it is our fault: look again.
+2. Run on a finished build, WITHOUT `--dev`. A build was started at 12:50, result in `build.log`; build again if a file of the app changed since. Each line in the background with its own log, on its own port, side by side (a finished build allows several):
+   `sh D:/Souqak-Setup/demo/fix/slot.sh node tools/app-local.mjs 3162 D:/Souqak-Setup/plan/logs-editor/both.mjs` (step 1, then step 2, then `slow` alone) and `... 3163 D:/Souqak-Setup/plan/logs-editor/reload.mjs`.
+   `both.mjs`, `reload.mjs`, `quick.sh` (types, unit, route, side by side) and all logs are in `D:/Souqak-Setup/plan/logs-editor`, pictures in `D:/Souqak-Setup/plan/shots-editor`. The queue for a place can take 15 minutes.
+3. What the last run (development, 12:45) proved and did not prove:
 
-Run one part alone: `SOUQAK_PART=keys` or `all`, `dragging`, `early`. A whole round takes about a minute. The last one (12:05) stopped at its time limit with the processor at 100 % from other sessions, and says nothing about the code.
+   | Part | State |
+   |---|---|
+   | Step 1 with a second clash; all 33 blocks in both languages; English at 1440 and 390; page before approval | Passed |
+   | Moving with the mouse, list and page: lifts, tilts, dashed place | Passed at 12:21, stopped by the reload at 12:46 |
+   | Moving with the keyboard, list and page, into a column, undo | Passed at 12:21 |
+   | Free board | **Not proven.** The check used a hidden copy (Puck draws the fields twice); corrected, not run to its end since |
+   | Choosing among 130 products, half a link, zoom box, 33 pictures counted, dragging and pressing them (`choosing`) | **Not proven**, stopped by the reload |
+   | `slow`: into a column 13 times, processor up to 12 times slower | **Not proven.** Two rounds passed. Then a block was pressed before it had its tab stop, so the key went nowhere; the check now waits for the tab stop |
+4. Look at the pictures again. Seen and good: add list with the small pictures (Arabic, English), drop-downs, zoom box, 390 in English, versions kept aside. In `all-blocks-*` a banner and a gap were far too high: the check copied the page without a doctype. Corrected, look again.
+   Then report to Head once, with a full page, a section being moved and English, and what was not tested. Send Code Review 6d228c40 alone for step 1, and say that its screen checks stand in the step 2 commit.
+5. Then step 3: publish and versions. **Merge `backend/base` 635a1cd9 first** (Backend, 23 December: reviewed, tested, pushed). It brings `keep: true` on `save` (use it in `keepMine`), `open` in `GET .../home` and in the answer to `publish` (after `show`, read again), and `GET|POST /api/vendor/opening/{store}`. A local database with an earlier `2026-12-31-store-opening.sql` must be rebuilt.
+
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.
 
-## Code Review of step 1, 23 December: ISSUES, nothing fixed yet
+## Code Review of step 1, 23 December: ISSUES, all seven repaired in 6d228c40
 Line numbers are those of d7b39f32; step 2 moved some. Each fix gets a test that fails without it. Commit these fixes apart from step 2, and send Code Review only that difference.
 
 To fix:
@@ -45,6 +53,7 @@ Found good: access, the vendor's text, the package, editing. A finished build wo
 | All 33 blocks | `components/site/views.tsx`, `moving.tsx`, `site.css` | Chrome check passed: all drawn, no sideways scroll, Arabic and English |
 | Own list of sections: choose, up, down, copy, remove, place | `components/site-editor/sections.tsx`, `lib/site-order.ts` | Choosing, moving and removing with the keyboard passed; place fails, see 1 |
 | Adding with a press or Enter, Puck's tabs as real buttons, keys on the page itself (Enter, Alt and arrow) | `sections.tsx` | Tabs passed. The rest not proven |
+| Small pictures in the add list, own drop-downs, zoom box | `lib/site-shapes.ts`, `components/site-editor/pick.tsx` (`components/choice.tsx` up to 10 entries, a list with a search box above that) | Seen in pictures; see "Next" 3 |
 | Moving feels like Drag Item of ai2 on 21st.dev | `sections.tsx` (list, with `motion`), `drag.css` (page) | Not proven |
 | Free board | `components/site-editor/board.tsx` | Not proven |
 | Pictures of the ready pages are the real page, small | `open.tsx`, `SiteView` | Seen once, then repaired (cut off, pale button); not seen again |
@@ -63,7 +72,8 @@ Links in the store are still plain words. They become real links with step 3, wh
   - `POST` there with `{ action: "open" }` (new right `vendor.store.open`): 200 with the same shape; a second click changes nothing; 409 `{ error: "not_ready", missing }`; 403 without the right. The vendor cannot close it again.
   - A new store starts "not open"; stores from before count as open. Saving, previewing and publishing work in both.
   - After publishing in a store that is not open: say that it is published and shoppers do not see it yet. "Published" beside "For shoppers" in `components/store/my-website.tsx` must say the same.
-  - Asked of Backend, no answer yet: `open` also in `GET .../home` and in the answer to `publish`, because a person may publish without `vendor.setup.read` and must still be told.
+  - Backend, 23 December: built, on a local branch, **not in `backend/base` yet; Backend sends the commit**. `open` (true or false) is in `GET .../home` (right `vendor.store.read`) and in the answer to `publish`: `{ live, open, store? }`.
+    False: shoppers see nothing of the store, because it was not opened yet or Souqak stopped it. The answer to `show` does not carry it: use the value of the last read.
 - In `components/store/dashboard.tsx` the line of `app/vendor-home` wins at the join.
 - The computer is shared: heavy checks side by side in independent groups, three browser places for everybody, skip no test. Under 5 GB free on C or D start no new round.
 

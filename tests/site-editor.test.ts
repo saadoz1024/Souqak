@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { blocks, contacts, look, policies, root, targets, type Field, type Fields } from "../lib/site-blocks.ts";
 import { lookCss, onAccent, readable } from "../lib/site-css.ts";
+import { blockShapes } from "../lib/site-shapes.ts";
 import { pageOf, productsOn, samePage, savedWords, say, write, written } from "../lib/site-editor.ts";
 import { blockGroups, blockWords, choiceWords, contactWords, fieldWords, lookGroups, lookWords, mistakeWords, nameOf, policyWords, targetWords } from "../lib/site-words.ts";
 
@@ -76,6 +77,12 @@ test("the products of a page are found in lists, in links and inside boxes", () 
   const link = (product: string) => ({ to: { kind: "product", product } });
   assert.deepEqual(productsOn([{ type: "Products", props: { id: "a", products: [{ product: "p1" }, { product: "p2" }] } },
     { type: "Box", props: { id: "b", items: [{ type: "Button", props: { id: "c", ...link("p3") } }, { type: "SqTiles", props: { id: "d", rows: [link("p1"), { to: null }] } }] } }]), ["p1", "p2", "p3"]);
+});
+
+test("every block has a small picture of its own", () => {
+  assert.deepEqual(Object.keys(blockShapes).sort(), Object.keys(blocks).sort());
+  assert.equal(new Set(Object.values(blockShapes).map(shape => JSON.stringify(shape))).size, Object.keys(blocks).length, "no two look the same");
+  for (const [name, shape] of Object.entries(blockShapes)) for (const piece of shape) if (piece.length !== 2) assert.ok(piece[2] >= 0 && piece[2] + piece[4] <= 44, name + " stays inside its picture");
 });
 
 test("a missing value of a yes-or-no field means one thing everywhere", () => {
