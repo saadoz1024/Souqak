@@ -1,6 +1,6 @@
 # Plan: how backend/base goes to main
 
-23 December 2026, for the Head. Plan only: no pull request is open. Measured on `88da0d74` against main `491e136b`.
+23 December 2026. **Agreed by the Head on 23 December, with the points at the end.** No pull request is open. Measured on `88da0d74` against main `491e136b`.
 **Size:** about 22,400 lines without tests and handoffs, of which 13,500 are migrations. The 16,600 lines of tests go with their parts.
 
 ## 1. The parts, in this order
@@ -20,7 +20,7 @@
 | 11 | Options in basket and order | 620 | nothing new | as 9 | as 9 |
 | 12 | Quotes | 1,420 | 8 routes | `vendor.quote.*`, `supplier.quote.*` | needs a membership |
 | 13 | Manufacturing | 1,550 | 4 routes | `supplier.manufacturing.*`, `factory.*` | needs a membership |
-| 14 | Messages | 950 | 2 routes | `shopper.message.*`, `business.message.*` | needs an account. **No switch of its own** |
+| 14 | Messages | 950 | 2 routes | `shopper.message.*`, `business.message.*` | needs an account, and `SOUQAK_MESSAGES=1`: built in `3a5ecfb5`, off unless set |
 | 15 | Store settings, public store page | 2,180 | store settings, **public store page and content** | `vendor.store/locations/shipping/tax.*`, `staff.content.write` | only what a store published |
 | 16 | Reading notices | 480 | 5 routes | `shopper.notification.*` | needs an account |
 
@@ -65,3 +65,15 @@ Two actions work only when a later part is in: approving a vendor (7 needs 15), 
 2. When 6 and 19a are joined, I make the four changes in one commit in the base, with the full check and 176.
 3. Part 1 is the first pull request. It is small, needs no answer, and is the only part that touches code main already uses, so Quality should look hardest there.
 4. Then one part at a time, each only after the one before is merged. New access is named in every request.
+
+## 6. What the Head added
+
+- Renaming only after Frontend's written answer that no database is worth keeping, and after 6 and 19a are joined. One commit, full check, 176 green. 11, 16 and 17 know the names; their files keep `2026-12-25-`.
+- **Part 1 is ordered.** The `shopper.basket.own` line moves to part 3. The pull request shows: the suites on this part alone, old migrations plus this part on real PostgreSQL, dashboards, stock and documents as before without a database. Code Review and Quality check it, hardest on code that main already uses. **I do not merge it:** I report the exact commit, the Head chooses the moment, because a demo release is prepared on today's main.
+- Parts 2 to 16 wait for Saad's own yes. Cuts may be prepared locally, no pull request.
+- Parts 10 and 15 are cut in two, tables first, then server. Their pull requests name the public routes and test the guest rules of `docs/CODE-APPROVAL.md`: published products of active stores only, chosen before search and counts, no private fields.
+- **Before registration opens:** a limit on guessing coupon codes, in the check and in the checkout's review.
+- **Before the first database is connected:** a backup and a restore that was tried, and Saad's own yes.
+
+Found afterwards, to tell the Head with the next report: the owner's approval of 12 December for guests covers **published products** only. The public store page and content of part 15, and the number of followers in part 8 if guests can read it, are new guest access. They need Saad's own yes or stay closed to guests.
+Coupons and reviews (19a) are not in the table yet: their place is between 8 and 9.

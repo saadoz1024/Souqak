@@ -65,7 +65,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-1. **[Plan for main](backend-plan-to-main.md)** sent to the Head (its order: plan only, no pull request). Wait for its order for part 1. Before that, once 6 and 19a are joined: the four changes in the base named there. No new kind of work beyond the 21 pieces.
+1. **[Plan for main](backend-plan-to-main.md): agreed by the Head, part 1 ordered.** Read its section 6 first. Order: join 6 and 19a; Frontend's written answer on saved databases (asked 05:00); the four changes in one commit; then the pull request of part 1, never merged by me. Report to the Head once, when part 1 is ready or blocked.
+   **Local, NOT pushed: `3a5ecfb5`**, branch `backend/messages-switch` in `backend-checkout`: `SOUQAK_MESSAGES`, 503 `messages_closed`. Own tests pass, broken on purpose and noticed, scan clean, full check NOT run. Take it into the base with the next join, then tell Frontend.
 2. Wait for the reports of 11, 16, 17, 19a and 6. The orders for 15 and 18 are written and NOT started: 15 takes the first place that opens once 11 and 16 are in the base, 18 after 17. Join for 17: one line in `place_order` (piece 11 changes it) for blocked customers.
 3. The report to the Head went out at 04:30 (13 complete, 14 joined, database 13 of 19, eight questions for Saad). After the push of 12: complete 14, joined 15, database 14 of 19.
 
