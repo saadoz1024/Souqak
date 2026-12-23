@@ -1,7 +1,7 @@
 # Backend piece 16: simulated money, ledger, withdrawals, plans and invoices
 
 - Status: built and pushed, not joined, not released. No real money anywhere
-- Branch: `backend/money`, from `backend/base` `7ad9c6a2`. Reports go to the Backend Vice Head
+- Branch: `backend/money`, from `backend/base` `7ad9c6a2`, with `cd75d3dd` merged in (06fe048a). Reports go to the Backend Vice Head
 - Migration: `db/migrations/2026-12-25-money.sql`. It runs after the fulfilment migration and before the reports migration
 - Updated: 23 December 2026
 
@@ -67,11 +67,12 @@ Errors beside the shared ones: 403 `wrong` with `field`, 429 `too_many`, 409 `no
 - Piece 13: no notice "Earnings sent to your account" yet.
 - A timer may call `money.renew_all(batch)`; reading the plan renews by itself.
 
-## Checked on 23 December (embedded PostgreSQL)
+## Checked on 23 December (embedded PostgreSQL), on the merged base `cd75d3dd`
 | Check | Result |
 |---|---|
-| `money.mjs` (16), `money-routes.mjs` (7), with `permissions`, `orders`, `quotes`, `app-database` | 83 of 83 |
-| All `tests/*.test.ts` (with `money.test.ts`, 4) and the type check | 582 of 583, 0 failed; type check passed |
+| `money.mjs` (16), `money-routes.mjs` (7), `permissions` | 32 of 32 |
+| `orders`, `quotes`, `app-database` | 57 of 57 |
+| All `tests/*.test.ts` (with `money.test.ts`, 4) and the type check | 612 passed, 1 skipped, 0 failed; type check passed |
 | Refund limit removed on purpose | noticed, then restored |
 
-Not run: `tests/money-native.mjs` on a real PostgreSQL (its statements ran one after another on the embedded one), build, browser, the pilot migration tests, the backfill of sales made before this migration.
+Not run: `tests/money-native.mjs` on a real PostgreSQL (its statements ran one after another on the embedded one), build, browser, the pilot migration tests, the other database suites, the backfill of sales made before this migration.
