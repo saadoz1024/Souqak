@@ -560,10 +560,11 @@ CREATE FUNCTION service_private.copy_team() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text;
+    grant_before jsonb;
     grant_now jsonb;
 BEGIN
-    FOR person, grant_now IN
-        SELECT coalesce(n.member->>0, o.member->>0), n.member->1
+    FOR person, grant_before, grant_now IN
+        SELECT coalesce(n.member->>0, o.member->>0), o.member->1, n.member->1
         FROM jsonb_array_elements(OLD.payload->'members') AS o(member)
         FULL JOIN jsonb_array_elements(NEW.payload->'members') AS n(member) ON n.member->>0 = o.member->>0
         WHERE o.member->1 IS DISTINCT FROM n.member->1
@@ -581,8 +582,12 @@ BEGIN
             ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
         END IF;
         -- The stock screen keeps its own rows, tied to the membership version. The right to
-        -- change stock gives them. No team right names the dashboard or appearance rows.
-        DELETE FROM inventory.entitlements e WHERE e.user_id = person AND e.merchant_id = NEW.merchant_id;
+        -- change stock gives them, and they go with it or with the member. Rows from before that right
+        -- had a name stay. No team right names the dashboard or appearance rows.
+        IF grant_now IS NULL OR grant_before->'permissions' ? 'vendor.stock.write'
+            OR grant_now->'permissions' ? 'vendor.stock.write' THEN
+            DELETE FROM inventory.entitlements e WHERE e.user_id = person AND e.merchant_id = NEW.merchant_id;
+        END IF;
         IF grant_now->'permissions' ? 'vendor.stock.write' THEN
             INSERT INTO inventory.entitlements (user_id, merchant_id, membership_version, capability)
             SELECT m.user_id, m.merchant_id, grant_now->>'membershipVersion', c.capability
