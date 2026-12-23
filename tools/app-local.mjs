@@ -42,7 +42,9 @@ const app = next({ dev, hostname, port, webpack: true });
 await app.prepare();
 const handle = app.getRequestHandler();
 const server = createServer((request, response) => void handle(request, response));
-await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done));
+await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done))
+  // Next would end this process with 0, and a check that never ran would look passed.
+  .catch(error => { console.error("Not started: " + error.message); process.exit(1); });
 console.log("Ready: " + origin);
 
 async function stop() {

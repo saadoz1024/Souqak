@@ -1,12 +1,12 @@
 // The staff page in a real browser, signed in, on the SAMPLE team of tests/fixtures/sample-team.mjs.
 //   node tools/app-local.mjs 3170 --dev tools/checks/staff.mjs
-// SOUQAK_SHOTS=<folder> keeps pictures.
+// SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_PART=looks or steps runs one half, so that both can run side by side.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { launch, settle } from "../frames/gallery.mjs";
 
-const out = process.env.SOUQAK_SHOTS, home = "/vendor/staff?store=test-one";
+const out = process.env.SOUQAK_SHOTS, home = "/vendor/staff?store=test-one", part = process.env.SOUQAK_PART;
 
 export default async function check({ origin, people }) {
   if (out) mkdirSync(out, { recursive: true });
@@ -23,10 +23,16 @@ export default async function check({ origin, people }) {
     const page = await context.newPage(), errors = [];
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
-    await page.goto(origin + path, { waitUntil: "load" });
-    if (sessions[who]) await page.locator('main [role="status"]', { hasText: /^(Loading|جارٍ التحميل)$/ }).waitFor({ state: "detached" });
-    await settle(page);
+    if (sessions[who]) await visit(page, path);
+    // A guest is on the way to the sign-in: the caller waits for that page.
+    else await page.goto(origin + path, { waitUntil: "commit" });
     return { page, errors, close: () => context.close() };
+  }
+  /** Opens an address and waits for its list. The PC is shared: scripts that came in 1 second took 9 a minute later. */
+  async function visit(page, path = home) {
+    await page.goto(origin + path, { waitUntil: "load", timeout: 60_000 });
+    await page.locator('main [role="status"]', { hasText: /^(Loading|جارٍ التحميل)$/ }).waitFor({ state: "detached" });
+    await settle(page);
   }
   async function sound(page, errors, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
@@ -50,7 +56,7 @@ export default async function check({ origin, people }) {
     }));
     // Looking only, side by side.
     const looks = ["ar", "en"].flatMap(lang => [1440, 1280, 1024, 768, 390, 360].flatMap(width => ["", "&view=permissions"].map(view => ({ lang, width, view }))));
-    await Promise.all([1, 2, 3].map(async () => {
+    if (part !== "steps") await Promise.all([1, 2, 3].map(async () => {
       for (let one; (one = looks.shift());) {
         const { lang, width, view } = one, name = `${lang}-${width}${view && "-permissions"}`;
         await step(name, async () => {
@@ -63,6 +69,12 @@ export default async function check({ origin, people }) {
         });
       }
     }));
+    if (part !== "looks") await steps();
+  } finally { await browser.close(); }
+  console.log(failures.length ? "FAILED: " + failures.join(", ") : "all passed");
+  assert.deepEqual(failures, []);
+
+  async function steps() {
     await step("no right: a store of somebody else, and only looking at products", async () => {
       for (const store of ["test-one", "test-three"]) {
         const { page, close } = await open("twoStores", "en", 1440, "/vendor/staff?store=" + store);
@@ -93,9 +105,25 @@ export default async function check({ origin, people }) {
       await main.getByRole("button", { name: "Not active", exact: true }).click();
       await page.waitForURL(/status=inactive/);
       await page.goBack(); await page.waitForURL(url => !url.search.includes("status"));
-      await page.goto(origin + home); await settle(page);
+      await visit(page);
     });
     const form = main.locator("form").last();
+    await step("a press before the scripts are here is not lost", async () => {
+      let go;
+      const held = new Promise(done => { go = done; });
+      await page.route("**/_next/static/**/*.js*", async route => { await held; await route.continue(); });
+      try {
+        await page.goto(origin + home, { waitUntil: "commit" });
+        const edit = rows.nth(2).getByRole("button", { name: /^Edit/, includeHidden: true });
+        await edit.waitFor({ state: "attached" });
+        const usable = () => main.locator("button, input, select").evaluateAll(all => all.filter(e => !e.matches(":disabled") && !e.closest("dialog")).map(e => e.outerHTML.slice(0, 90)));
+        assert.deepEqual(await usable(), [], "nothing looks usable yet");
+        go();
+        await edit.click();
+        await form.getByRole("button", { name: "Save changes" }).waitFor();
+      } finally { go(); await page.unroute("**/_next/static/**/*.js*"); }
+      await visit(page);
+    });
     await step("add: errors, kept words, saved once, taken", async () => {
       await form.getByRole("button", { name: "Add a person" }).click();
       assert.equal(await form.locator("[aria-invalid]:visible").count(), 4);
@@ -118,16 +146,16 @@ export default async function check({ origin, people }) {
       await form.getByRole("button", { name: "Add a person" }).click();
       await form.getByText("already in the store").waitFor();
       errors.splice(0, errors.length, ...errors.filter(text => !/409/.test(text)));
-      await page.goto(origin + home); await settle(page);
+      await visit(page);
     });
     await step("an expired invitation can be renewed", async () => {
-      await page.goto(origin + home + "&status=invited"); await settle(page);
+      await visit(page, home + "&status=invited");
       await rows.last().getByText("Invitation expired").waitFor();
       await rows.last().getByRole("button", { name: /^More/ }).click();
       await main.getByRole("button", { name: "Renew the invitation" }).click();
       await status.getByText("is renewed").waitFor();
       await rows.last().getByText("Invited", { exact: true }).waitFor();
-      await page.goto(origin + home); await settle(page);
+      await visit(page);
     });
     await step("the edge of a label is paler than its words", async () => {
       const [edge, words] = await rows.first().locator("td").nth(4).locator("span").evaluate(e => [getComputedStyle(e).borderTopColor, getComputedStyle(e).color]);
@@ -135,6 +163,7 @@ export default async function check({ origin, people }) {
     });
     const more = async (n, name) => { await rows.nth(n).getByRole("button", { name: /^More/ }).click(); if (name) await main.getByRole("button", { name }).click(); };
     await step("edit, stop, permissions, own row", async () => {
+      await visit(page);
       await rows.nth(2).getByRole("button", { name: /^Edit/ }).click();
       await form.getByLabel("Full name").fill("Changed Name");
       if (out) await page.screenshot({ path: `${out}/en-1440-edit.png` });
@@ -156,6 +185,7 @@ export default async function check({ origin, people }) {
       assert.match(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), /^More/);
     });
     await step("remove asks first, the safe answer keeps", async () => {
+      await visit(page);
       await more(0, "Cancel the invitation");
       const dialog = page.getByRole("dialog");
       assert.equal(await page.evaluate(() => document.activeElement.textContent), "No, keep them");
@@ -169,15 +199,16 @@ export default async function check({ origin, people }) {
       await main.getByText("of 24").waitFor();
     });
     await step("a stopped account is activated again", async () => {
-      await page.goto(origin + home + "&status=inactive"); await settle(page);
+      await visit(page, home + "&status=inactive");
       await rows.first().waitFor();
       const count = await rows.count(), name = await rows.first().locator("bdi").first().innerText();
       await more(0, "Activate the account");
       await status.getByText(name + "'s account is active").waitFor();
       await page.waitForFunction(n => document.querySelectorAll("main tbody tr").length === n, count - 1);
-      await page.goto(origin + home); await settle(page);
+      await visit(page);
     });
     await step("lost connection and a change by somebody else", async () => {
+      await visit(page);
       await rows.nth(3).getByRole("button", { name: /^Edit/ }).click();
       await page.route("**/api/vendor/team/**", route => route.abort());
       await form.getByRole("button", { name: "Save changes" }).click();
@@ -185,14 +216,18 @@ export default async function check({ origin, people }) {
       assert.notEqual(await form.getByLabel("Full name").inputValue(), "", "nothing typed is lost");
       await page.unroute("**/api/vendor/team/**");
       const id = await rows.nth(3).locator("[data-menu]").getAttribute("data-menu");
-      const other = await page.evaluate(([id, account]) => fetch("/api/vendor/team/test-one/" + id, { method: "POST", headers: { "Content-Type": "application/json", "X-Souqak-Account": account }, body: JSON.stringify({ action: "stop", revision: "1" }) }).then(answer => answer.status), [id, people.vendor.accountId]);
+      // Somebody else reads the person as they are now, and changes them.
+      const other = await page.evaluate(async ([id, account]) => {
+        const headers = { "Content-Type": "application/json", "X-Souqak-Account": account };
+        const { result: { people } } = await fetch("/api/vendor/team/test-one", { headers }).then(answer => answer.json());
+        const { revision } = people.find(one => one.id === id);
+        return fetch("/api/vendor/team/test-one/" + id, { method: "POST", headers, body: JSON.stringify({ action: "stop", revision }) }).then(answer => answer.status);
+      }, [id, people.vendor.accountId]);
       assert.equal(other, 200);
       await form.getByRole("button", { name: "Save changes" }).click();
       await status.getByText("Somebody else changed this first").waitFor();
       assert.deepEqual(errors.filter(text => !/409|ERR_FAILED/.test(text)), []);
     });
     await close();
-  } finally { await browser.close(); }
-  console.log(failures.length ? "FAILED: " + failures.join(", ") : "all passed");
-  assert.deepEqual(failures, []);
+  }
 }

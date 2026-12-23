@@ -2,7 +2,7 @@
 import { ChevronLeft, ChevronRight, CircleCheck, EllipsisVertical, KeyRound, ListFilter, Power, PowerOff, RotateCcw, Search, ShieldCheck, SquarePen, Trash2, UserPlus, UserX, Users, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { pageNumbers } from "../../lib/search-results";
 import { areas, levelOf, readPhone, roles, roleWords, saveTeam, showPhone, states, stateWords, teamAddress, teamRefusalWords, teamSizes, withLevel,
@@ -17,6 +17,7 @@ const tones = { active: shared.on, inactive: shared.off, invited: shared.wait };
 const empty = { name: "", email: "", phone: "", role: "", status: "" };
 type Form = typeof empty;
 type Errors = Partial<Record<keyof Form, string>>;
+const never = () => () => {};
 
 /** The people of a store and their permissions. */
 export function Staff({ lang, owner, store, storeName, address, list, now }: {
@@ -31,6 +32,8 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   now: number;
 }) {
   const router = useRouter();
+  /** False until the scripts are here. Before that a press or a typed word would be lost, so nothing can be used yet. */
+  const live = useSyncExternalStore(never, () => true, () => false);
   const [waiting, start] = useTransition();
   const [words, setWords] = useState(address.search);
   const sent = useRef(address.search), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -192,7 +195,7 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
   };
   const levels: Record<Level, string> = { none: t("لا يرى", "Hidden"), see: t("يرى فقط", "Can see"), change: t("يرى ويعدّل", "Can change") };
   const filtered = !!(address.search || address.role || address.status);
-  const field = (name: keyof Form) => ({ id: "person-" + name, value: form[name], "aria-invalid": !!errors[name] || undefined, "aria-describedby": errors[name] ? "error-" + name : undefined });
+  const field = (name: keyof Form) => ({ id: "person-" + name, disabled: !live, value: form[name], "aria-invalid": !!errors[name] || undefined, "aria-describedby": errors[name] ? "error-" + name : undefined });
   const error = (name: keyof Form) => errors[name] && <p className={css.error} id={"error-" + name}>{errors[name]}</p>;
 
   return (
@@ -227,21 +230,21 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
               <span><span>{label}</span><b><bdi>{value.toLocaleString("en-US")}</bdi></b>{note && <small>{note}</small>}</span></li>
           ))}
         </ul>
-        {may.invite && !shown && <button type="button" className={css.main + " " + css.open} onClick={() => { setShown(true); requestAnimationFrame(() => document.getElementById("person-name")?.focus()); }}>
+        {may.invite && !shown && <button type="button" className={css.main + " " + css.open} disabled={!live} onClick={() => { setShown(true); requestAnimationFrame(() => document.getElementById("person-name")?.focus()); }}>
           <UserPlus size={20} strokeWidth={1.5} aria-hidden="true" />{t("إضافة موظف", "Add a person")}</button>}
 
         <div className={css.columns}>
           <section className={waiting ? css.panel + " " + css.waiting : css.panel} aria-label={t("قائمة الموظفين", "Staff list")} aria-busy={waiting}>
             <form role="search" className={css.bar} onSubmit={event => { event.preventDefault(); go({}, true); }}>
-              <button type="button" className={css.filter} aria-expanded={filter} aria-controls="status-filter" onClick={() => setFilter(!filter)}><ListFilter size={16} aria-hidden="true" />{t("تصفية", "Filter")}</button>
-              <Choice className={css.choice} aria-label={t("الدور الوظيفي", "Job role")} value={address.role} onChange={event => go({ role: event.target.value })}>
+              <button type="button" className={css.filter} disabled={!live} aria-expanded={filter} aria-controls="status-filter" onClick={() => setFilter(!filter)}><ListFilter size={16} aria-hidden="true" />{t("تصفية", "Filter")}</button>
+              <Choice className={css.choice} disabled={!live} aria-label={t("الدور الوظيفي", "Job role")} value={address.role} onChange={event => go({ role: event.target.value })}>
                 <option value="">{t("جميع الأدوار", "All roles")}</option>
                 {roles.map(role => <option key={role} value={role}>{t(...roleWords[role])}</option>)}
               </Choice>
               <label className={shared.find}><Search size={20} strokeWidth={1.5} aria-hidden="true" />
-                <input type="search" value={words} maxLength={100} enterKeyHint="search" onChange={event => type(event.target.value)} aria-label={t("ابحث بالاسم أو البريد أو الهاتف", "Search by name, email or phone")} placeholder={t("ابحث عن موظف...", "Search staff...")} /></label>
+                <input type="search" disabled={!live} value={words} maxLength={100} enterKeyHint="search" onChange={event => type(event.target.value)} aria-label={t("ابحث بالاسم أو البريد أو الهاتف", "Search by name, email or phone")} placeholder={t("ابحث عن موظف...", "Search staff...")} /></label>
               <div className={css.statuses} id="status-filter" hidden={!filter} role="group" aria-label={t("الحالة", "Status")}>
-                {(["", ...states] as const).map(state => <button key={state} type="button" aria-pressed={address.status === state} onClick={() => go({ status: state })}>{state ? t(...stateWords[state]) : t("كل الحالات", "Every status")}</button>)}
+                {(["", ...states] as const).map(state => <button key={state} type="button" disabled={!live} aria-pressed={address.status === state} onClick={() => go({ status: state })}>{state ? t(...stateWords[state]) : t("كل الحالات", "Every status")}</button>)}
               </div>
             </form>
 
@@ -264,9 +267,9 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
                       <td role="cell" data-l={t("الحالة", "Status")}><span className={css.pill + " " + tones[person.expired ? "inactive" : person.status]}>{person.expired ? t("انتهت الدعوة", "Invitation expired") : t(...stateWords[person.status])}</span></td>
                       <td role="cell" data-l={t("آخر تسجيل دخول", "Last sign-in")}><span>{ago(person.lastSignInAt)}</span></td>
                       <td role="cell"><span className={css.acts}>
-                        <button type="button" className={shared.act} disabled={!may.manage || saving || person.owner || person.me} aria-label={t("تعديل: ", "Edit: ") + person.name} onClick={() => edit(person)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+                        <button type="button" className={shared.act} disabled={!live || !may.manage || saving || person.owner || person.me} aria-label={t("تعديل: ", "Edit: ") + person.name} onClick={() => edit(person)}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                         <span className={css.more} data-menu={person.id}>
-                          <button type="button" className={shared.act} disabled={!may.manage || saving} aria-expanded={menu === person.id} aria-controls={menu === person.id ? "menu-" + person.id : undefined} aria-label={t("المزيد: ", "More: ") + person.name} onClick={() => setMenu(menu === person.id ? null : person.id)}><EllipsisVertical size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+                          <button type="button" className={shared.act} disabled={!live || !may.manage || saving} aria-expanded={menu === person.id} aria-controls={menu === person.id ? "menu-" + person.id : undefined} aria-label={t("المزيد: ", "More: ") + person.name} onClick={() => setMenu(menu === person.id ? null : person.id)}><EllipsisVertical size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                           {menu === person.id && <span className={css.menu} id={"menu-" + person.id}>
                             {fixed ? <span className={css.why}>{fixed}</span> : <>
                               <button type="button" onClick={() => ask(person, permission)}><KeyRound size={18} strokeWidth={1.5} aria-hidden="true" />{t("تغيير الصلاحيات", "Change permissions")}</button>
@@ -282,10 +285,10 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
                 })}
               </tbody>
             </table> : <div className={css.empty}><p>{filtered ? t("لا يوجد موظف يطابق البحث أو التصفية.", "Nobody matches the search or the filter.") : t("لا يوجد موظفون في متجرك بعد.", "Your store has no staff yet.")}</p>
-              {filtered && <button type="button" onClick={() => { setWords(""); go({ search: "", role: "", status: "" }); }}>{t("إزالة التصفية", "Clear the filter")}</button>}</div>}
+              {filtered && <button type="button" disabled={!live} onClick={() => { setWords(""); go({ search: "", role: "", status: "" }); }}>{t("إزالة التصفية", "Clear the filter")}</button>}</div>}
 
             <div className={css.pager}>
-              <label className={css.size}>{t("عرض", "Show")}<Choice className={css.choice} aria-label={t("عدد الموظفين في الصفحة", "People on a page")} value={address.size} onChange={event => go({ size: event.target.value })}>{teamSizes.map(n => <option key={n}>{n}</option>)}</Choice></label>
+              <label className={css.size}>{t("عرض", "Show")}<Choice className={css.choice} disabled={!live} aria-label={t("عدد الموظفين في الصفحة", "People on a page")} value={address.size} onChange={event => go({ size: event.target.value })}>{teamSizes.map(n => <option key={n}>{n}</option>)}</Choice></label>
               {pages > 1 && <nav aria-label={t("الصفحات", "Pages")}>
                 <Step to={page - 1} pages={pages} link={link}>{lang === "ar" ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}<span className="spoken">{t("السابق", "Previous")}</span></Step>
                 {pageNumbers(page, pages).map((n, i) => !n ? <span key={"dots" + i} aria-hidden="true">...</span> : <Link key={n} className={shared.num} {...link(n)} aria-current={n === page ? "page" : undefined} aria-label={t("صفحة ", "Page ") + n}>{n}</Link>)}
@@ -311,7 +314,7 @@ export function Staff({ lang, owner, store, storeName, address, list, now }: {
             {!editing && <div className={css.field}><label htmlFor="person-status">{t("الحالة", "Status")}</label>
               <Choice {...field("status")} className={css.choice} onChange={event => set("status", event.target.value)}><option value="" disabled>{t("اختر الحالة", "Choose the status")}</option>
                 {(["active", "inactive"] as const).map(state => <option key={state} value={state}>{t(...stateWords[state])}</option>)}</Choice>{error("status")}</div>}
-            <button type="submit" className={css.main} aria-disabled={saving || undefined}>{saving ? t("جارٍ الحفظ...", "Saving...") : editing ? t("حفظ التعديلات", "Save changes") : t("إضافة موظف", "Add a person")}</button>
+            <button type="submit" className={css.main} disabled={!live} aria-disabled={saving || undefined}>{saving ? t("جارٍ الحفظ...", "Saving...") : editing ? t("حفظ التعديلات", "Save changes") : t("إضافة موظف", "Add a person")}</button>
             {(editing || shown) && <button type="button" className={css.second} data-cancel={!editing || undefined} onClick={reset}>{t("إلغاء", "Cancel")}</button>}
             {!editing && <p className={css.hint}>{t("سوقك لا يرسل رسالة دعوة بعد، فأخبر الشخص بنفسك. تنتهي الدعوة بعد 14 يومًا.", "Souqak does not send an invitation message yet, so tell the person yourself. The invitation ends after 14 days.")}</p>}
           </form>}

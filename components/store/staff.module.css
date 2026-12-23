@@ -79,7 +79,7 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
 .main, .second { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding-inline: 24px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 500; }
 .main { color: #fff; background: var(--purple); }
 .main:hover { background: #623890; }
-.main[aria-disabled] { opacity: .5; }
+.main:disabled, .main[aria-disabled], .filter:disabled, .statuses button:disabled { opacity: .5; }
 .second { background: #f1f3f7; }
 .second:hover { background: #e9ebf0; }
 .open, .second[data-cancel] { display: none; }
