@@ -45,7 +45,6 @@ const right = {
 const bodies = {
   "vendor/products/[store]": { key: uuid, product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة",
     descriptionEn: "Coffee cup", priceMinor: 4500, currency: "SAR" } },
-  "catalog/visits": { kind: "product", name: "test-one-product-1" },
 };
 
 /** The names in an address. A store is one of the person who is signed in. */
@@ -115,4 +114,48 @@ test("a page opened for one account never writes for another", async t => {
   const unsafe = Object.keys(found).filter(name => !isDeepStrictEqual(found[name], safe));
   assert.deepEqual(unsafe.map(name => [name, ...found[name].map(one => JSON.stringify(one))]), []);
   console.log(`${Object.keys(found).length} writing methods asked, ${Object.keys(others).length} routes left out with a reason`);
+});
+
+test("guests, signing in and out, and a page that was open before the release", async t => {
+  const { people, as, close } = await openTestPeople({ origin });
+  t.after(close);
+  const [signIn, signOut, me, saved] = (await Promise.all(["account/sign-in", "account/sign-out", "account",
+    "account/saved"].map(route => import(new URL(route + "/route.ts", root)))));
+  const ask = async (route, { method = "POST", body = {}, cookie, account } = {}) => {
+    const response = await route[method](new Request(origin + "/api/x", { method, ...(method === "POST" && { body: JSON.stringify(body) }),
+      headers: { host: "127.0.0.1:3000", ...(method === "POST" && { origin, "content-type": "application/json" }),
+        ...(cookie && { cookie }), ...(account && { "x-souqak-account": account }) } }));
+    return { status: response.status, body: await response.json(), cookie: response.headers.get("set-cookie")?.split(";")[0] };
+  };
+  const enter = async ({ email, password }, cookie) => {
+    const entered = await ask(signIn, { body: { email, password }, cookie });
+    assert.equal(entered.status, 200, "signing in needs no account, also while somebody is signed in");
+    return entered.cookie;
+  };
+  const kept = async () => Number((await as(null, "SELECT count(*) AS n FROM souqak.shopper_items WHERE saved"))[0].n);
+  const { shopper, vendor } = people;
+  const save = { body: { slug: "test-one-product-1", saved: true } };
+  const unnamed = { error: "invalid", fields: { account: "required" } };
+
+  // A guest has no account to name. What needs a person stays closed.
+  assert.deepEqual([(await ask(saved, save)).status, await kept()], [401, 0]);
+  // Opened as a guest, and then somebody signs in in another tab.
+  let cookie = await enter(shopper);
+  assert.deepEqual((await ask(saved, { ...save, cookie })).body, unnamed);
+  // The session ended while the page stayed open: the answer is "sign in", not "somebody else".
+  assert.deepEqual((await ask(saved, { ...save, account: shopper.accountId })).body, { error: "signed_out" });
+
+  // Open before the release: it reads as before and saves nothing. Loaded again, it knows the account and saves.
+  assert.equal((await ask(saved, { method: "GET", cookie })).status, 200);
+  const unsaved = await ask(saved, { ...save, cookie });
+  assert.deepEqual([unsaved.status, unsaved.body, await kept()], [400, unnamed, 0]);
+  const { accountId } = (await ask(me, { method: "GET", cookie })).body.result;
+  assert.deepEqual([(await ask(saved, { ...save, cookie, account: accountId })).status, await kept()], [200, 1]);
+
+  // Signing in as somebody else and signing out never ask for whom the page was opened.
+  cookie = await enter(vendor, cookie);
+  assert.deepEqual((await ask(saved, { ...save, cookie, account: accountId })).body, { error: "other_account" });
+  assert.equal((await ask(signOut, { cookie, account: accountId })).status, 200);
+  assert.equal((await ask(me, { method: "GET", cookie })).status, 401);
+  assert.equal((await ask(signOut)).status, 200);
 });
