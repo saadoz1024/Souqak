@@ -120,7 +120,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
     // The last press may still be on its way, and the order counts what the server has.
     // Refused meanwhile: the person reads why first.
     if (!await basket.settled()) return setGoing(false);
-    keepChoice({ lines: picked.map(({ slug, optionId }) => ({ slug, optionId })) });
+    if (owner !== null) keepChoice(owner, { lines: picked.map(({ slug, optionId }) => ({ slug, optionId })) });
     location.assign("/checkout");
   }
   useEffect(() => {

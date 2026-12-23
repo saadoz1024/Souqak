@@ -14,13 +14,15 @@ export type Service = typeof services[number];
 export type Choice = { lines: TickedLine[]; delivery: Service; address: string | null };
 
 const place = "souqak.checkout";
-export function keepChoice(choice: Pick<Choice, "lines"> & Partial<Choice>) {
-  try { sessionStorage.setItem(place, JSON.stringify(choice)); } catch { /* Then the checkout starts with everything in the basket. */ }
+/** It names its account: what one person chose is never asked about for the next one in this tab. */
+export function keepChoice(owner: string, choice: Pick<Choice, "lines"> & Partial<Choice>) {
+  try { sessionStorage.setItem(place, JSON.stringify({ ...choice, owner })); } catch { /* Then the checkout starts with everything in the basket. */ }
 }
 /** `all`: everything in the basket that can be ordered, for a person who did not come from there. */
-export function readChoice(all: TickedLine[]): Choice {
-  let kept: Partial<Choice> | null = null;
+export function readChoice(owner: string | null, all: TickedLine[]): Choice {
+  let kept: Partial<Choice> & { owner?: string } | null = null;
   try { kept = JSON.parse(sessionStorage.getItem(place) ?? "null"); } catch { /* Not ours, or storage is closed. */ }
+  if (kept?.owner !== owner) kept = null;
   const lines = Array.isArray(kept?.lines) ? kept.lines.flatMap(line =>
     typeof line?.slug === "string" ? [{ slug: line.slug, optionId: typeof line.optionId === "string" ? line.optionId : null }] : []) : [];
   return {

@@ -1,7 +1,7 @@
 // The checkout without a browser: what it keeps, what it sends and its words.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addAddress, askReview, bookWords, draftOf, editAddress, fieldWords, problemWords, readAddresses, readChoice, shownPhone, whenWords, whyNot, type BookProblem, type Problem } from "../lib/checkout.ts";
+import { addAddress, askReview, bookWords, draftOf, editAddress, fieldWords, keepChoice, problemWords, readAddresses, readChoice, shownPhone, whenWords, whyNot, type BookProblem, type Problem } from "../lib/checkout.ts";
 import type { Address } from "../lib/server/addresses.ts";
 import type { Review } from "../lib/server/checkout-submission.ts";
 
@@ -41,7 +41,21 @@ test("editing keeps what the form does not show", async () => {
 });
 
 test("without a kept choice everything in the basket goes on", () => {
-  assert.deepEqual(readChoice(choice.lines), { lines: choice.lines, delivery: "standard", address: null });
+  assert.deepEqual(readChoice("me", choice.lines), { lines: choice.lines, delivery: "standard", address: null });
+});
+
+test("what one person chose is not the next one's", () => {
+  const store = new Map<string, string>(), before = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) } });
+  try {
+    const mine = { lines: [{ slug: "chair", optionId: null }], delivery: "express" as const, address: "one" };
+    const theirs = [{ slug: "sweater", optionId: null }];
+    keepChoice("me", mine);
+    assert.deepEqual(readChoice("me", theirs), mine);
+    for (const owner of ["you", null]) assert.deepEqual(readChoice(owner, theirs), { lines: theirs, delivery: "standard", address: null });
+  } finally {
+    if (before) Object.defineProperty(globalThis, "sessionStorage", before); else delete (globalThis as { sessionStorage?: unknown }).sessionStorage;
+  }
 });
 
 test("a price that is missing is never free, and the first reason is said", () => {

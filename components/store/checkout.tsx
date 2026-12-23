@@ -49,8 +49,9 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
   const version = address && address.id + "/" + address.revision;
 
   useEffect(() => { if (book) setAddresses(book); }, [book]);
-  useEffect(() => { setChoice(readChoice(all)); }, []);
-  useEffect(() => { if (choice) keepChoice(choice); }, [choice]);
+  useEffect(() => { setChoice(readChoice(owner, all)); }, []);
+  // Without a known account nothing is written, so that what was chosen is still there after "Try again".
+  useEffect(() => { if (choice && owner !== null) keepChoice(owner, choice); }, [choice]);
   useEffect(() => {
     // Coming back with the browser's button can show a page from an hour ago.
     const back = (event: PageTransitionEvent) => { if (event.persisted) router.refresh(), setTries(n => n + 1); };

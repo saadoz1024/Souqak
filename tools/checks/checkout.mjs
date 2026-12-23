@@ -248,6 +248,8 @@ export default async function check({ origin, people, as }) {
       // Save, and once more where the other shipping type comes to lie.
       await h.type(`Pressed twice ${width} ${gap}`);
       const save = await middle(h.save);
+      // The form is filled within 0.1 s here, and an answer needs 0.8 s after the press before it, on "Close" above.
+      await page.waitForTimeout(900);
       await press(save);
       await press(save);
       await h.form.waitFor({ state: "hidden" });
@@ -273,6 +275,8 @@ export default async function check({ origin, people, as }) {
 
   await step("person: somebody else signs in in another tab", async () => {
     await fill("shopper", { chair: 1 });
+    // Another basket, so that nothing chosen by the first person can pass for the second person's.
+    await fill("vendor", { sweater: 2 });
     const context = await device("shopper"), { page } = await open(context), { page: typing } = await open(context), h = hands(typing, "en");
     await page.getByText("The first street").waitFor();
     await h.add.click();
@@ -290,8 +294,12 @@ export default async function check({ origin, people, as }) {
     await settle(page);
     await shot(page, "other-account-en-1440");
     await healthy(page, 1440);
+    const asked = [];
+    page.on("request", request => { if (request.method() === "POST" && request.url().endsWith(reviewApi)) asked.push(...request.postDataJSON().lines.map(({ slug }) => slug)); });
     await page.getByRole("button", { name: "Load the page again" }).click();
+    await until("the second person's own sum", hands(page, "en").total, sar(2 * 249));
     await page.getByText("The first street").waitFor();
+    assert.deepEqual([...new Set(asked)], ["sweater"], "only what the second person has is asked about");
     await context.close();
   });
 
