@@ -24,6 +24,15 @@ Functions WEB-031, 038, 043, 045, 078, VEN-021, 022, 071. Screens V022 to V029, 
 
 Files: `db/migrations/2026-12-24-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
 
+## Now (23 December, after the Vice Head's second message)
+- **A product with options cannot be ordered yet.** The basket and the order holds have no `option_id` (step 3, with pieces 1 and 5).
+- Review again: only new words or pictures. Price, stock, SKU, weight and size do not call `review_again`. Renaming or publishing a brand, category, tag or attribute calls it for the published products that show it.
+- Term pictures must be image files of the same store, combination pictures the product's own `product-picture` files. No file purpose for term pictures exists yet.
+- Suppliers cannot create attributes or enter option stock. Left so (Vice Head).
+- Vendor list at 5,000 products with 3 combinations each, embedded: one page 33 ms.
+- Built in the database: product details (category, brand, tags, SKU, weight, size, specifications, warnings) and the guest reads `public_product`, `public_filter_facts`, `public_categories`. No route calls them yet.
+- Next: `lib/option-choice.ts`, server files, routes, unit tests.
+
 ## Checks
 | Check | Last result, 23 December, on base `63a598e9` |
 |---|---|

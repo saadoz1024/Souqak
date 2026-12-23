@@ -20,8 +20,22 @@
 Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 
 ## Next step
-1. The rows of `gaps.md` that the Vice Head confirms.
-2. Files: the gate for `application-document` and `application-picture`, `hand_over_files` on approval (documents to `store-document`, record `documents`), the routes' `FileCheck`, and files on case messages (no purpose exists yet).
+The Vice Head's order of 23 December, one push after each, then a report to them (under 200 words):
+1. **Done:** files of applications and of case messages.
+2. A new team member gets no dashboard, stock or appearance rows (`dashboard.entitlements`, `inventory.entitlements`, `appearance_private.*`). Find which pages then refuse a person who holds the right. If it is only a missing row, let `service_private.copy_team` write it, with nothing beyond the granted right. If the old tables would need more access than that, stop and tell the Vice Head.
+3. S009 supplier rights: prove them (approval already gives `supplier.catalog.*`) and report the row as closed. Then the day a store opened (screens V010, V053, S004, S005, I005).
+4. Directory profile at approval: only with 19b, which is stopped. Write here what is needed.
+
+Not now: the "Verified" mark. City lists stay with 19b. Product approval stays off.
+
+First: `git fetch origin && git merge origin/backend/base`. It has steps 2 to 4 joined (`926972b5` or newer). The Vice Head changed one thing in the join: `ask` in `service.ts` no longer adds `service_private.` and piece 13 calls it, so every call names the schema.
+
+## Files of piece 7, as built
+- Gate `souqak.application_files` for `application-document` and `application-picture`: the applicant; staff only with the review right, status `submitted` or `refused`, and a `look` line at this version (`open_application` or `openDocument` writes it).
+- `save_application` takes file ids. It attaches the drafts and deletes the files of the record that are no longer named (`keep_files`). There is no `FileCheck` in the server any more.
+- Send and approve refuse (`invalid`, the field) when a named file is gone or refused by the scan. Approval hands documents to `store-document`/`documents`, logo and cover to `store-picture`/`logo` and `cover` (one file for both stays the logo). `store-picture` has no permissions until 19b sets its gate.
+- After approval staff cannot open the documents: they are the store's. Giving staff that would be a new access.
+- Case messages take `files`: up to 5 draft ids of the new purpose `case-attachment`. Gate `souqak.case_files`: the customer, the store's readers, the assignee after a look.
 
 ## Built in steps 2 to 4
 - Routes use `lib/server/route.ts`; `serve` and `ask` in `service.ts` sit on it. Nobody signed in is 401 `signed_out`.
@@ -84,7 +98,9 @@ Rules:
 - The customer and store of an order come from piece 5 as a check function. Without it no dispute can be opened.
 
 ## Checked
-23 December, at `c1bc1bf7`:
+23 December, files step: `applications.mjs` and `support.mjs` 34 passed; `files.mjs`, `files-routes.mjs`, `files.test.ts`, `permissions.mjs`, unit tests 90 passed; type check clean; the gates broken on purpose fail the tests (the own-person test in `keep_files` is also held by `attach_files`, so breaking it alone changes nothing).
+
+Earlier, at `c1bc1bf7`:
 
 | What | Result |
 |---|---|

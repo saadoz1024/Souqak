@@ -1,6 +1,7 @@
 // Support cases and disputes. Support is between one side and Souqak. A dispute is about one
 // store's part of an order: the customer, the store and the decision of Souqak's staff. No money
-// moves here. Files are not accepted yet. Server only.
+// moves here. Files are uploaded first (piece 7, purpose `case-attachment`) and named by id with the
+// message. Server only.
 import { permits, shopperPermits, staffPermits } from "../membership.ts";
 import type { App, Member, Person, Staff } from "./request.ts";
 import { ask, invalid, isId, isRevision, oneOf, refuse, serve, words, type Result } from "./service.ts";
@@ -35,17 +36,21 @@ function may(who: Side, wanted: Kind, writes: boolean) {
     : shopperPermits(who.accountId, `shopper.${wanted}.own`);
 }
 
-/** The words and key of one message. A double click sends the same key, and one message. */
-function message(text: unknown, key: unknown) {
+/** The words, files and key of one message. A double click sends the same key, and one message. */
+function message(text: unknown, key: unknown, files: unknown = []) {
   const checked = words(5000, true)(text);
   if ("error" in checked) return invalid({ words: checked.error });
-  return isKey(key) ? { ok: true as const, words: checked.value, key: key.toLowerCase() }
+  if (!Array.isArray(files) || files.length > 5 || new Set(files).size !== files.length || !files.every(isId))
+    return invalid({ files: "invalid" });
+  return isKey(key) ? { ok: true as const, words: checked.value, key: key.toLowerCase(), files: JSON.stringify(files) }
     : invalid({ key: key === undefined ? "required" : "invalid" });
 }
 
 const picked = (answer: Record<string, unknown>) => answer.case as Case;
 
-export type Opening = { topic?: unknown; words?: unknown; key?: unknown; orderId?: unknown; storeId?: unknown };
+export type Opening = {
+  topic?: unknown; words?: unknown; files?: unknown; key?: unknown; orderId?: unknown; storeId?: unknown;
+};
 
 /** A dispute names the order. A customer also names the store whose part it is about. */
 export async function openCase(who: Side, wanted: unknown, input: Opening): Promise<Result<Case>> {
@@ -53,7 +58,7 @@ export async function openCase(who: Side, wanted: unknown, input: Opening): Prom
   if (!may(who, wanted, true)) return refuse("denied");
   const topic = oneOf(topics)(input.topic);
   if ("error" in topic) return invalid({ topic: topic.error });
-  const sent = message(input.words, input.key);
+  const sent = message(input.words, input.key, input.files);
   if (!sent.ok) return sent;
   let order: string | null = null, orderStore: string | null = null;
   const dispute = wanted === "dispute", customer = store(who) === null;
@@ -66,8 +71,8 @@ export async function openCase(who: Side, wanted: unknown, input: Opening): Prom
     if (!isId(input.storeId)) return invalid({ storeId: input.storeId === undefined ? "required" : "invalid" });
     orderStore = input.storeId;
   } else if (input.storeId !== undefined) return invalid({ storeId: "not_supported" });
-  return ask(who.query, "service_private.open_case($1,$2,$3,$4,$5,$6::uuid,$7,'[]'::jsonb)",
-    [wanted, store(who), topic.value, order, orderStore, sent.key, sent.words], picked);
+  return ask(who.query, "service_private.open_case($1,$2,$3,$4,$5,$6::uuid,$7,$8::jsonb)",
+    [wanted, store(who), topic.value, order, orderStore, sent.key, sent.words, sent.files], picked);
 }
 
 /** Newest first, 50 at a time. `after` is the last one of the page before. */
@@ -86,14 +91,14 @@ export async function readCase(who: Side, wanted: unknown, id: unknown): Promise
 }
 
 /** One more message on an open case. */
-export async function writeCase(who: Side, wanted: unknown, id: unknown, text: unknown, key: unknown):
+export async function writeCase(who: Side, wanted: unknown, id: unknown, text: unknown, key: unknown, files?: unknown):
   Promise<Result<Case>> {
   if (!kind(wanted) || !isId(id)) return refuse("missing");
   if (!may(who, wanted, true)) return refuse("denied");
-  const sent = message(text, key);
+  const sent = message(text, key, files);
   if (!sent.ok) return sent;
-  return ask(who.query, "service_private.write_case($1,$2,$3,$4::uuid,$5,'[]'::jsonb)",
-    [wanted, store(who), id, sent.key, sent.words], picked);
+  return ask(who.query, "service_private.write_case($1,$2,$3,$4::uuid,$5,$6::jsonb)",
+    [wanted, store(who), id, sent.key, sent.words, sent.files], picked);
 }
 
 // ---------------------------------------------------------------- Souqak's staff
@@ -122,14 +127,14 @@ export async function openStaffCase(staff: Staff, wanted: unknown, id: unknown):
   return ask(staff.query, "service_private.open_assigned_case($1,$2)", [wanted, id], picked);
 }
 
-export async function answerCase(staff: Staff, wanted: unknown, id: unknown, text: unknown, key: unknown):
+export async function answerCase(staff: Staff, wanted: unknown, id: unknown, text: unknown, key: unknown, files?: unknown):
   Promise<Result<Case>> {
   if (!kind(wanted) || !isId(id)) return refuse("missing");
   if (!staffPermits(staff.granted, answerRight[wanted])) return refuse("denied");
-  const sent = message(text, key);
+  const sent = message(text, key, files);
   if (!sent.ok) return sent;
-  return ask(staff.query, "service_private.answer_case($1,$2,$3::uuid,$4,'[]'::jsonb)",
-    [wanted, id, sent.key, sent.words], picked);
+  return ask(staff.query, "service_private.answer_case($1,$2,$3::uuid,$4,$5::jsonb)",
+    [wanted, id, sent.key, sent.words, sent.files], picked);
 }
 
 export type Change = { action?: unknown; revision?: unknown; personId?: unknown; words?: unknown };
@@ -167,12 +172,15 @@ function sideRoute<A extends Side>(app: App | null, request: Request, who: (app:
   return serve(app, request, who, id === undefined ? {
     GET: { takes: ["after"], run: (actor, input) => listCases(actor, wanted, input.after) },
     POST: {
-      takes: ["topic", "words", "key", "orderId", "storeId"],
+      takes: ["topic", "words", "files", "key", "orderId", "storeId"],
       run: (actor, input) => openCase(actor, wanted, input),
     },
   } : {
     GET: { run: actor => readCase(actor, wanted, id) },
-    POST: { takes: ["words", "key"], run: (actor, input) => writeCase(actor, wanted, id, input.words, input.key) },
+    POST: {
+      takes: ["words", "files", "key"],
+      run: (actor, input) => writeCase(actor, wanted, id, input.words, input.key, input.files),
+    },
   });
 }
 
@@ -191,11 +199,13 @@ export function staffCases(app: App | null, request: Request, wanted: string, id
   } : {
     GET: { run: staff => openStaffCase(staff, wanted, id) },
     POST: {
-      takes: ["action", "revision", "personId", "words", "key"],
+      takes: ["action", "revision", "personId", "words", "files", "key"],
       run: async (staff, input): Promise<Result<unknown>> => {
         if (input.action === undefined && input.revision === undefined)
-          return answerCase(staff, wanted, id, input.words, input.key);
-        return input.key === undefined ? changeCase(staff, wanted, id, input) : invalid({ key: "not_supported" });
+          return answerCase(staff, wanted, id, input.words, input.key, input.files);
+        const extra = ["files", "key"].filter(name => name in input);
+        return extra.length ? invalid(Object.fromEntries(extra.map(name => [name, "not_supported" as const])))
+          : changeCase(staff, wanted, id, input);
       },
     },
   });
