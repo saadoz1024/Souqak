@@ -1,6 +1,6 @@
 -- Messages: conversations between two sides about one subject.
--- Apply after the accounts, permissions, products, shared files and notifications, under the same
--- migration owner.
+-- Apply after the accounts, permissions, products, shared files, notifications and manufacturing,
+-- under the same migration owner.
 --
 -- One side asks: a person, or a business. The other side answers: always a business. Nobody else
 -- finds the conversation. Every call checks again who may read, so a person who loses access
@@ -201,6 +201,20 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
         NULL::text, NULL::text
     FROM directory.profiles d JOIN souqak.stores s ON s.id = d.merchant_id
     WHERE d.item->>'id' = ref AND business IS NOT NULL
+$$;
+
+-- A supplier and one factory about its copy of a manufacturing request. ref is the id of that copy,
+-- so a factory never learns that others were asked. The factory starts only when the supplier showed
+-- its public profile with the request: otherwise its name would become known here.
+CREATE FUNCTION messaging.manufacturing_subject(ref text, person text, business text) RETURNS messaging.subject
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT NULL::text, r.merchant_id, o.factory_id,
+        CASE WHEN o.status IN ('rejected', 'closed') OR NOT (s.active AND f.active) THEN 'closed'
+             WHEN business = r.merchant_id OR r.requester IS NOT NULL THEN 'open' ELSE 'reply' END,
+        'طلب تصنيع ' || r.number, 'Manufacturing request ' || r.number
+    FROM manufacturing.offers o JOIN manufacturing.requests r ON r.id = o.request_id
+    JOIN souqak.stores s ON s.id = r.merchant_id JOIN souqak.stores f ON f.id = o.factory_id
+    WHERE o.id::text = ref AND business IN (r.merchant_id, o.factory_id)
 $$;
 
 CREATE FUNCTION messaging.subject_of(kind text, ref text, person text, business text) RETURNS messaging.subject
