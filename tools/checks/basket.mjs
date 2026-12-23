@@ -69,7 +69,9 @@ export default async function check({ origin, people, as }) {
   /** Changes it behind the page's back, as another device would. */
   const elsewhere = (page, ...changes) => page.evaluate(async ([address, list]) => {
     for (const change of list) {
-      const { result: { revision } } = await (await fetch(address)).json();
+      const now = await fetch(address);
+      if (!now.ok) throw Error(`the basket cannot be read: ${now.status} ${await now.text()}`);
+      const { result: { revision } } = await now.json();
       const answer = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }) });
       if (!answer.ok) throw Error(await answer.text());
     }
