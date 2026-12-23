@@ -172,6 +172,10 @@ test("store applications and their review", async t => {
       [person.accountId, link, version, made.id]);
     assert.equal(counted.outcome, "ok");
     assert.deepEqual(good(await listProducts(owner, { stock: "in" })).items.map(p => [p.id, p.stock]), [[made.id, 7]]);
+
+    // Stock per size or colour asks for the supplier's own stock right.
+    const { rows: [options] } = await owner.query("SELECT souqak.set_option_stock($1,'[]') AS answer", [made.id]);
+    assert.equal(options.answer.outcome, "ok");
   });
 
   await t.test("a double click does everything once", async () => {
@@ -642,13 +646,24 @@ test("store applications and their review", async t => {
     // Stock rows follow the right to change stock, at the version the team record holds now.
     const rows = () => app.count("inventory.entitlements", `user_id='${newcomer}'`);
     assert.equal(await rows(), 0, "no stock right, no stock row");
+    assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
+      { ...grant, permissions: ["vendor.catalog.read", "vendor.stock.write"] }), true);
+    assert.equal(await rows(), 2);
+    const { version } = await app.one("SELECT membership_version AS version FROM inventory.entitlements WHERE user_id=$1 LIMIT 1",
+      [newcomer]);
+    const worker = await app.member(newcomer, "test-shop");
+    const { id: cup } = await app.one("SELECT id FROM souqak.products WHERE merchant_id='test-shop' LIMIT 1");
+    await db.query("UPDATE souqak.products SET published=true WHERE id=$1", [cup]);
+    const { rows: [seen] } = await worker.query("SELECT on_hand FROM inventory.read_stock($1,'test-shop',$2,$3)",
+      [newcomer, version, cup]);
+    assert.equal(seen.on_hand, "5");
     for (const table of ["dashboard.entitlements", "appearance_private.entitlements", "appearance_private.publish_entitlements"])
       assert.equal(await app.count(table, `user_id='${newcomer}'`), 0, table);
 
     assert.equal(await team.change((await team.read()).revision, "sara", newcomer,
-      { ...grant, permissions: ["vendor.catalog.write"] }), true);
-    assert.deepEqual(await held(), { active: true, permissions: ["vendor.catalog.write"] });
-    assert.equal(await rows(), 0);
+      { ...grant, permissions: ["vendor.order.read"] }), true);
+    assert.deepEqual(await held(), { active: true, permissions: ["vendor.order.read"] });
+    assert.equal(await rows(), 0, "the right is gone, and so are the rows");
     assert.equal(await team.remove((await team.read()).revision, "sara", newcomer), true);
     assert.deepEqual(await held(), { active: false, permissions: [] });
     assert.deepEqual(await owners(), before, "nobody else changes");
@@ -673,13 +688,13 @@ test("store applications and their review", async t => {
     const join = async (by, who, permissions) => team.acceptInvitation(who, await team.issueInvitation(by, who,
       { manage: who === manager, owner: false, permissions }));
 
-    const both = ["vendor.catalog.read", "vendor.catalog.write"];
+    const both = ["vendor.catalog.read", "vendor.order.read"];
     assert.equal(await join("sara", manager, [...both, "vendor.team.invite"]), true);
     assert.equal(await join(manager, worker, ["vendor.catalog.read"]), true);
     // Never held: the team code itself says no.
-    assert.equal(await change(manager, worker, ["vendor.catalog.read", "vendor.catalog.archive"]), false);
+    assert.equal(await change(manager, worker, ["vendor.catalog.read", "vendor.stock.write"]), false);
     // More for themselves, or a change of the owner above them.
-    assert.equal(await change(manager, manager, [...both, "vendor.catalog.archive"]), false);
+    assert.equal(await change(manager, manager, [...both, "vendor.stock.write"]), false);
     assert.equal(await change(manager, "sara", ["vendor.catalog.read"]), false);
 
     // Taken from the manager's membership, still named in the team record: the database says no, and
