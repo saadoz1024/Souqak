@@ -69,19 +69,39 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 **Orders of the Head today:** opening a store, then the plan step (both approved), then full check of everything together after Code Review, merge, and one report. Then database 1 to 3, registering, V057, gaps. Closing a store by the vendor stays out. At least one document per kind is fine as a start. No pull requests from us. At most four test databases for us and helpers.
 
-**One line of local commits, not pushed, not merged.** Branch `backend/store-opening`, worktree `backend-site-pages`: ca6503a3 (keep) > b28da140 (stock) > a70c8a13 (documents) > 40012ca6 > 253837b1. Scan clean from 23f2f4ef.
-- 40012ca6 repairs a70c8a13: its migration used temporary functions, and the real migration owner may not make them. The embedded suites did not show it, `test-db.mjs migrations` did. **Run that check for every new migration.** A text to replace inside a function must stay on one line, because files here have CRLF.
-- 253837b1: opening (`2026-12-31-store-opening.sql`, `lib/server/opening.ts`, `api/vendor/opening/{store}`, right `vendor.store.open`), shipping ready in the setup list, and the plan step (`2026-12-31-store-plan.sql`). `tests/store-opening.mjs` 10 of 10, seven rules broken on purpose and all caught, `tests/store-opening-native.mjs` 3 of 3 on PostgreSQL 17 (two openings at once, 20 times). Add that suite to the list in `native.sh`.
-- **15cc30f4, branch `backend/opening`, worktree `backend-opening`, is the newest of the line:** a staff decision stays valid when only the plan changed (found by the Website UI officer). `store-opening` 11, `applications` 30, `notices` 4, migrations green; two rules broken and caught. The full check of 253837b1 does not hold it: the full check of the join will.
-- Shape sent to Website UI and Vendor Dashboard before building. Tell them, Supplier and Frontend when it is in `backend/base`.
-- Full check of a70c8a13: 1385 passed, 9 failed in `runner` and the migrations part red, all from the fault that 40012ca6 repairs.
-- Full check of 253837b1: running, `logs-opening` in the tools folder.
-- Code Review has all five commits, but reads parts 3, 7, 12, 18, 20 and 23 for main first.
-- To tell the Head: the period of a chosen plan starts on the day of the approval, not of the opening.
+**One line of local commits, not pushed, not merged.** Newest: **a7265dda, branch `backend/store-opening`, worktree `backend-site-pages`.** Scan clean from 23f2f4ef.
+
+| Commit | What |
+|---|---|
+| ca6503a3, b28da140, a70c8a13 | `keep`, stock without options, required documents |
+| 40012ca6 | Repairs the migration of a70c8a13: the real owner may not make temporary functions |
+| 253837b1 | Opening a store, shipping ready, plan step before the approval |
+| 15cc30f4 | A staff decision stays valid when only the plan changed (Website UI officer) |
+| 7f08f455 | Test only: `tests/product-stock-native.mjs`, two people count the same stock |
+| a7265dda | `open` true or false in the website's read and publish answers (Vendor Dashboard officer) |
+
+`backend/opening` (worktree `backend-opening`) stands at 7f08f455: do not touch that worktree while the native suites run there, then fast-forward it.
+
+Tests:
+- Full check of 253837b1: all nine parts green, 1422 passed, 0 failed, 1 skipped. Later commits have no full check: the check of the join covers them.
+- a7265dda: `store-opening` 11, `site-pages` 21, types and migrations green.
+- On PostgreSQL 17: `store-opening-native` 3 and `product-stock-native` 5 passed, each run alone.
+- 19 native suites on 15cc30f4: running when this was written, detached, logs and `.exit` files in `logs-native-opening` of the tools folder. If they stopped, start the missing ones again on a7265dda with a new log folder: `native.sh <worktree> <new folder> <suite ...>`; both new suites are in its list now. `site-pages-native` must run again on a7265dda.
+
+**Next, in order**
+1. Native results. Send them to Code Review (mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb), together with a7265dda, which it does not know yet. It reads the parts for main first; no verdict on this line yet.
+2. Tell the Vendor officer (mcp:launch:fd8789b0ee2c161007ac507bc09f611f1d3de34a5ec6017ab3213ab7992f2c90): `open` is in GET site/{store}/home and in the answer of publish, as asked. Not in the answer of `show`: read again after it. **Not told yet.**
+3. After Code Review: merge the line into `backend/base` (`--no-ff`), full check there, push. Then tell Vendor, Website UI (mcp:launch:cb9ca29966bdf15fb1c0a853fa5914d3765b2784272d838d77a15a20603a2524, wants the commit), Supplier and Frontend. Then the one report to the Head.
+4. main is at 8f0050b6 (pull request 184, part 5): join it into `backend/base` as described below.
+5. Then database point 3 and the rest of the Head's order.
+
+**For the Head, in the report:** a plan chosen before the approval starts on the day of the approval, not of the opening. No money moves today; Saad decides before real payments.
+
+**For new migrations:** always run `node tools/test-db.mjs migrations`, the embedded suites do not know the limits of the real owner. A text that is replaced inside a function must stay on one line, because files here have CRLF.
 
 **`backend/base` = be3765d3, pushed:** main 18cf05f5 (parts 2 and 3 are in) is joined. Outside `tools/demo` it is the same as c2ab15b3, which passed the full check; types, migrations and the 50 demo tests are green. Main to base is now 309 files. A conflict in such a join: when main equals the part (`git diff <save/exact-n> origin/main -- . ':!tools/demo'` is empty) and part 23 equals the base, our side is right.
 
-**Helper at work** (database 1 and 2): worktree `backend-database`, same order as before; report in `handoffs/backend-database-drills.md` there.
+**Helper** (database 1 and 2), worktree `backend-database`: at the last look three files not committed (`tests/migrations-native.mjs`, `tests/fixtures/drill-fill.mjs`, `drill-rows.mjs`). It ends with this session: read `handoffs/backend-database-drills.md` there, or continue from the files with a new "sonnet" helper. Do not start over.
 
 **Older, eighth session:**
 
