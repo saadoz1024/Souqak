@@ -181,7 +181,8 @@ async function testNativePilot(t, prefix) {
       const path = "db/" + (kind === "fixture" ? "pilot/" : "migrations/") + file;
       await cp(new URL("../" + path, import.meta.url), join(target, path));
     }
-    await cp(new URL("../db/pilot/roles.sql", import.meta.url), join(target, "db", "pilot", "roles.sql"));
+    for (const name of ["roles.sql", "app-roles.sql"])
+      await cp(new URL("../db/pilot/" + name, import.meta.url), join(target, "db", "pilot", name));
     const script = join(target, "tools", "merchant-pilot-db.mjs");
     await cp(runner, script);
     await writeFile(manifest(target), JSON.stringify(pins));

@@ -90,7 +90,7 @@
   ],
   [
     "2026-12-23-accounts.sql",
-    "9fff14c8b306261f363ecf0450273315ffe147f2b7d1b7b00112a31f202389aa"
+    "2410525e84347f56bdce65e93d304f40c9ec856d770c572b0f1b5894b070659f"
   ],
   [
     "2026-12-23-permissions.sql",
@@ -126,7 +126,7 @@
   ],
   [
     "2026-12-24-product-options.sql",
-    "802f5c95bb7b88d870495652c0749036d1ddd6c65083855f0415397e5d2d82ed"
+    "ea421a6e50bb88957f7a6fc7e6ae4bc7530cd94cd3c1dff002715c2a6bb540e5"
   ],
   [
     "2026-12-24-shared-connection.sql",
@@ -134,7 +134,7 @@
   ],
   [
     "2026-12-24-sign-in-codes.sql",
-    "cf4bfd9079348abcf02192b2acc9174f869350d3787104b9fa305b96e466a586"
+    "57d0027e163eef6f445bb28242af915151041bec5b189ffcbbce6773af34c69e"
   ],
   [
     "2026-12-24-sign-in-tidy.sql",
