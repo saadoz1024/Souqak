@@ -65,6 +65,18 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, fourth session. This part wins over everything below.**
+
+- `backend/base` = `b7548419`, green on GitHub as `40e95b20` in 176, Frontend told. New: four tests remove their temporary folder.
+- Saved copies of parts 2 to 8 are on GitHub as `save/main-<n>-<name>`, made by `order/save-parts.mjs`. A file with lines that are not in the public base is replaced there by the base's file; the difference is in `D:/Souqak-Setup/backend/own-lines`.
+- Parts 2 to 12 are cut and green in all nine check parts. Later parts: see `git log backend/main-<n>-<name>` and `D:/Souqak-Setup/backend/logs-main-<n>/*.exit` (all start with 0 when green).
+- Order after 8: 9 tables of coupons, reviews, orders; 10 option tables; 11 options; 12 orders; 13 bell; 14 coupons and reviews; 15 quotes; 16 manufacturing; 17 messages; 18 store pages; 19 fulfilment with notices; 20 money; 21 reports; 22 returns; 23 investors with the last tests.
+- New tool: `order/part.sh <n> <name> <branch before> <base> <tests>` cuts a part again from scratch and says RED when it may not be committed. Cutters: `order/cut-part-<n>.mjs`.
+- **Investors last** needs a new name for their migration (`2026-12-27-investors.sql`), because files are applied in the order of their names and `2026-12-26-returns.sql` would already be on main. Report it as a named difference.
+- Next: the parts that are missing above, one comparison of all parts with the base, three lines for each part in `plans/parts-for-saad.md`, then the browser round.
+
+**Before this session, older:**
+
 **Newest, 23 December, third restart. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **State**
