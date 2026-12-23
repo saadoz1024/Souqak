@@ -304,6 +304,71 @@ export default async function check({ origin, people, as }) {
     await context.close();
   }));
 
+  // One after the other: the guests share a product, and at the end each person signs out.
+  for (const run of runs) await step(`changed price ${run.lang} ${run.width}`, async () => {
+    const { who, lang, width, two } = run, file = `${lang}-${width}`;
+    const cost = (slug, halalas) => as(null, "UPDATE souqak.products SET price_halalas = $2, original_halalas = 90000 WHERE id = $1", [slug, halalas]);
+    const kept = page => page.evaluate(() => JSON.parse(localStorage.getItem("souqak.prices") ?? "{}"));
+    const told = page => page.getByTestId("basket-line").getByText(lang === "ar" ? "تغيّر السعر." : "The price changed.");
+    const said = async (page, before) => {
+      await told(page).waitFor();
+      assert.equal((await told(page).innerText()).replace(/[\u2066-\u2069]/g, ""), lang === "ar" ? `تغيّر السعر. كان ${before} SAR.` : `The price changed. It was ${before} SAR.`);
+    };
+    const again = async page => { await page.reload({ waitUntil: "networkidle" }); await page.getByTestId("basket-line").first().waitFor(); };
+
+    for (const slug of [slugOf(two), "chair"]) {
+      const guest = slug === "chair", context = await device(guest ? { lang, width } : run), kind = guest ? "guest" : "account";
+      await cost(slug, 10000);
+      if (guest) {
+        const { page: shop } = await open(context, "/search?q=" + (lang === "ar" ? encodeURIComponent("كرسي استرخاء") : "lounge"));
+        await hands(shop, lang).add.first().click();
+        await shop.waitForTimeout(700);
+        await shop.close();
+      }
+      const { page, errors } = await open(context);
+      if (!guest) { await elsewhere(page, { type: "clear" }, put(slug, 1)); await again(page); }
+      await page.getByTestId("basket-line").getByText("100.00 SAR").waitFor();
+      assert.equal(await told(page).count(), 0, "nothing changed yet");
+      assert.deepEqual(await kept(page), { [slug]: 10000 }, "only the product and its price are kept");
+
+      await cost(slug, 12000);
+      await again(page);
+      await said(page, "100.00");
+      await shot(page, `price-up-${kind}-${file}`);
+      await healthy(page, errors, width);
+      await again(page);
+      assert.equal(await told(page).count(), 0, "gone at the next visit");
+
+      await cost(slug, 8000);
+      await again(page);
+      await said(page, "120.00");
+      await shot(page, `price-down-${kind}-${file}`);
+      await healthy(page, errors, width);
+      await again(page);
+      assert.equal(await told(page).count(), 0, "gone at the next visit");
+
+      if (!guest) {
+        // While the page is open: it shows when the person comes back, and stays there.
+        await cost(slug, 9000);
+        await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await said(page, "80.00");
+        await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await page.waitForTimeout(500);
+        await said(page, "80.00");
+        // The account menu closes the session, and this browser forgets.
+        await page.getByRole("button", { name: lang === "ar" ? "قائمة الحساب" : "Account menu" }).click();
+        await page.locator("#account-panel").getByRole("button").click();
+        await page.locator('a[href^="/sign-in"]').first().waitFor();
+        await page.getByTestId("basket-line").waitFor({ state: "hidden" });
+        assert.deepEqual(await kept(page), {}, "nothing is kept after signing out");
+        await page.reload({ waitUntil: "networkidle" });
+        assert.deepEqual(await kept(page), {});
+        assert.deepEqual(errors, []);
+      }
+      await context.close();
+    }
+  });
+
   await step("a guest removes and empties", async () => {
     const own = await device({ lang: "en", width: 1440 });
     const { page: shop } = await open(own, "/search?q=lounge");

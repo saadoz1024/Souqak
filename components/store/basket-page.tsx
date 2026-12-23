@@ -47,6 +47,7 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   const now: Prices = Object.fromEntries(sold.map(line => [line.slug, line.priceMinor!]));
   const priced = basket.loaded ? JSON.stringify(now) : "";
   const seen = useRef<Prices | null>(null);
+  const seer = useRef(visitor);
   const [was, setWas] = useState<Prices>({});
   const ended = basket.refused === "signed_out";
   const name = (line: Line) => line.name?.[lang] ?? t("منتج لم يعد معروضًا", "A product no longer for sale");
@@ -54,13 +55,16 @@ export function Basket({ lang, products, pictures, categories, visitor, first, a
   useEffect(() => {
     if (ended) return forgetSeen();
     if (!priced) return;
-    const last = seen.current ?? readSeen();
+    // Signing out keeps this page open: what the account was shown is not the guest's.
+    const other = seer.current !== visitor;
+    seer.current = visitor;
+    const last = other ? readSeen() : seen.current ?? readSeen();
     seen.current = now;
     keepSeen(now);
-    setWas(told => changedPrices(now, last, told));
+    setWas(told => changedPrices(now, last, other ? {} : told));
     const changed = sold.filter(({ slug }) => slug in changedPrices(now, last));
     if (changed.length) setSaid(changed.map(line => `${name(line)}: ${priceWords(last[line.slug]!)}`).join(" "));
-  }, [priced, ended]);
+  }, [priced, ended, visitor]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
   async function remove() {
