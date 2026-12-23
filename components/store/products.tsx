@@ -42,6 +42,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dialog = useRef<HTMLDialogElement>(null);
   const top = useRef<HTMLHeadingElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
   // Saves that are still on their way: their results are shown together.
   const running = useRef(0);
   // After a save the product may leave the list, and the keyboard's place with it.
@@ -76,7 +77,9 @@ export function Products({ lang, store, storeName, open, address, list, pictures
     taken.current.clear();
     if (!returning.current) return;
     returning.current = false;
-    if (!document.activeElement || document.activeElement === document.body) top.current?.focus({ preventScroll: true });
+    // The button that reads the list again is still here, and goes with the next drawing.
+    const at = document.activeElement;
+    if (!at || at === document.body || at === again.current) top.current?.focus({ preventScroll: true });
   }, [list]);
   useEffect(() => {
     if (old !== "unconfirmed") return;
@@ -356,7 +359,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
         {(message.length > 0 || old) && (
           <div className={css.message}>
             <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
-            {old === "unconfirmed" && <button type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
+            {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
             {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page }))}>{t("تسجيل الدخول", "Sign in")}</a>}
             {/* As long as the list is old, the way to read it again stays. */}
             {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}

@@ -209,10 +209,11 @@ export default async function check({ origin, people, as }) {
     await product(10).getByRole("switch").click();
     await message.getByText(ar ? /قد يكون التغيير حُفظ/ : /may have been saved/).waitFor();
     await button("حدّث القائمة", "Load the list again").click();
+    await button("حدّث القائمة", "Load the list again").waitFor({ state: "hidden" });
     await settled();
 
     // Two saves at once: both results stay, and a product on its way is not left out in silence.
-    await page.route("**/api/vendor/products/**", async route => { await new Promise(done => setTimeout(done, 500)); await route.continue(); });
+    await page.route("**/api/vendor/products/**", async route => { await new Promise(done => setTimeout(done, 1500)); await route.continue(); });
     const pair = [9, 10];
     await product(pair[0]).getByRole("switch").click();
     for (const n of pair) await product(n).getByRole("checkbox").first().check();
@@ -365,7 +366,7 @@ export default async function check({ origin, people, as }) {
     await until(() => button("Load the list again").count(), 0);
     await until(() => rows.nth(0).getByRole("switch").isEnabled(), true);
     assert.equal(await rows.nth(0).getByRole("switch").isChecked(), !on, "the saved change shows");
-    await until(() => page.evaluate(() => document.activeElement !== document.body), true);
+    await until(() => page.evaluate(() => document.activeElement?.tagName), "H1");
 
     // Two saves at once: one answer is lost and everything after the other one too.
     let sent = 0, down = false;
