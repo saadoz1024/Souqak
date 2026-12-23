@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { closed, isOpen, type Switch } from "../lib/server/access-switches.ts";
+import { createPublicContent, publicHome } from "../lib/server/content.ts";
 import { createFiles } from "../lib/server/files.ts";
 import { sendFollowers, storeFollowers } from "../lib/server/lists.ts";
 import type { App, Person } from "../lib/server/request.ts";
 import { changeReview, createProductReviews, createShopperReview, listReviews, writeReview } from "../lib/server/reviews.ts";
+import { createPublicStores, publicArrivals, publicBranches, publicStore, publicStores } from "../lib/server/store-settings.ts";
 
 const names = { stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS",
   investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES" } as const;
@@ -51,15 +53,18 @@ test("only the exact value 1 opens a switch, and one never opens another", t => 
   }
 });
 
-test("followers and reviews are closed, for a page that calls the function too", async t => {
+test("store pages, followers and reviews are closed, for a page that calls the function too", async t => {
   const { query, asked } = database();
   for (const value of offValues) {
     set(t, "stores", value);
-    for (const answer of [storeFollowers(query, "shop-a"), listReviews(query, "cup", {}),
+    for (const answer of [publicStores(query, null), publicStore(query, "cedar"), publicBranches(query, "cedar"),
+      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), listReviews(query, "cup", {}),
       writeReview(person(query), "cup", { stars: 5 }), changeReview(person(query), "r-1", { action: "vote", helpful: true })])
       assert.deepEqual(await answer, { ok: false, code: "stores_closed" }, String(value));
+    const stores = createPublicStores(query, origin);
     const reviews = createProductReviews(async () => person(query), query, origin);
-    for (const answer of [sendFollowers(query, "shop-a"),
+    for (const answer of [stores(request()), stores(request(), ["cedar"]), stores(request(), ["cedar", "branches"]),
+      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"),
       reviews(request(), "cup"),
       reviews(request("POST", { stars: 5 }), "cup"),
       createShopperReview(async () => person(query), origin)(request("POST", { action: "vote" }), "r-1")])
@@ -68,17 +73,38 @@ test("followers and reviews are closed, for a page that calls the function too",
   assert.deepEqual(asked, [], "the database was never asked");
 });
 
-test("pictures of reviews are not public, pictures of products are", async t => {
+test("the home page keeps Souqak's own items and leaves out what shows a store", async t => {
+  const item = { slot: "stores", eyebrow: null, title: null, text: null, button: null, endsAt: null, products: [] };
+  const { query } = database({ items: [{ ...item, id: "n-1", store: null },
+    { ...item, id: "n-2", target: { kind: "store", id: "cedar" }, store: { handle: "cedar", name: null, description: null } }] });
+  const shown = async () => {
+    const home = await publicHome(query);
+    assert.ok(home.ok);
+    return (home.value.slots as Record<string, { id: string }[]>).stores.map(one => one.id);
+  };
+  set(t, "stores", undefined);
+  assert.deepEqual(await shown(), ["n-1"]);
+  const sent = await createPublicContent(query, origin)(request(), ["home"]);
+  assert.equal(sent.status, 200);
+  assert.doesNotMatch(await sent.text(), /cedar/);
+  set(t, "stores", "1");
+  assert.deepEqual(await shown(), ["n-1", "n-2"]);
+});
+
+test("pictures of stores and reviews are not public, pictures of products are", async t => {
   const id = "f-00000000-0000-4000-8000-000000000002";
-  const file = (purpose: string, permissions: string[], signedIn: "nobody" | "shopper") => {
+  const file = (purpose: string, permissions: string[], signedIn: "nobody" | "shopper" | "member") => {
     const { query } = database({ public: true, file: { id, purpose, name: "a.png", mediaType: "image/png" }, permissions,
       storageKey: "k", sha256: "s" });
+    const own = { ...person(query), merchantId: "shop-a", memberships: [{ userId: "user-a", merchantId: "shop-a",
+      active: true, permissions: ["vendor.store.read"] }] };
     const services = { store: { get: async () => ({ bytes: 1, stream: new Blob(["x"]).stream() }) } };
     const parts = { guest: query, origin, who: { person: async () => signedIn === "nobody" ? null : person(query),
-      member: async () => null, staff: async () => null } };
+      member: async () => own, staff: async () => null } };
     return createFiles(parts as unknown as App, services as unknown as Parameters<typeof createFiles>[1])
-      .file(request(), id);
+      .file(request("GET", undefined, signedIn === "member" ? "?as=shop-a" : ""), id);
   };
+  const store = ["store-picture", ["vendor.store.read"]] as const;
   const review = ["review-picture", ["shopper.review.write"]] as const;
   const status = async (of: readonly [string, readonly string[]], who: Parameters<typeof file>[2]) =>
     (await file(of[0], [...of[1]], who)).status;
@@ -86,10 +112,12 @@ test("pictures of reviews are not public, pictures of products are", async t => 
   set(t, "stores", undefined);
   assert.equal(await status(["product-picture", ["vendor.catalog.read"]], "nobody"), 200);
   assert.equal(await status(["content-picture", []], "nobody"), 200, "Souqak's own");
-  assert.equal(await status(review, "nobody"), 401);
-  assert.equal(await status(review, "shopper"), 404);
+  assert.deepEqual([await status(store, "nobody"), await status(review, "nobody")], [401, 401]);
+  assert.deepEqual([await status(store, "shopper"), await status(review, "shopper")], [404, 404]);
+  const own = await file(store[0], [...store[1]], "member");
+  assert.deepEqual([own.status, own.headers.get("cache-control")], [200, "private, no-store"], "the store sees its own");
   set(t, "stores", "1");
-  assert.equal(await status(review, "nobody"), 200);
+  assert.deepEqual([await status(store, "nobody"), await status(review, "nobody")], [200, 200]);
 });
 
 test("pictures of another supplier open for a store only with their switch", async t => {
