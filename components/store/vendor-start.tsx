@@ -35,7 +35,7 @@ function rowsOf(start: Start, documents: string | null, t: Say): Row[] {
     draft: { text: t("أرسل المستندات المطلوبة لنشاطك.", "Send the documents your business needs."),
       ...(start.registered ? { mark: "now", label: next, href: documents } : { mark: "number" }) },
     checking: { text: t("أرسلتها. ننتظر نتيجة المراجعة.", "Sent. The result of the check is not out yet."), mark: "wait", label: <Label kind="care">{t("قيد المراجعة", "In review")}</Label> },
-    correction: { text: t("مستند واحد يحتاج إلى تصحيح.", "One document needs a correction."), mark: "now", label: <Label kind="care">{t("تحتاج إلى تصحيح", "Needs a correction")}</Label>, href: documents },
+    correction: { text: t("مستنداتك تحتاج إلى تصحيح.", "Your documents need a correction."), mark: "now", label: <Label kind="care">{t("تحتاج إلى تصحيح", "Needs a correction")}</Label>, href: documents },
     refused: { text: t("لم توافق سوقك على طلبك.", "Souqak did not approve your application."), mark: "bad", label: <Label kind="bad">{t("لم تتم الموافقة", "Not approved")}</Label> },
     approved: { text: t("وافقت سوقك على مستنداتك.", "Souqak approved your documents."), mark: "done", label: <Label kind="good">{t("تمت الموافقة", "Approved")}</Label> },
   } satisfies Record<Start["phase"], Omit<Row, "title">>) as Record<Start["phase"], Omit<Row, "title">>)[phase] };
@@ -141,8 +141,8 @@ function Lead({ lang, start, documents, art }: { lang: Locale; start: Start; doc
     case "checking": return card(t("سوقك تراجع مستنداتك", "Souqak is checking your documents"),
       <p>{t("وصلتنا مستنداتك. لا تحتاج إلى فعل شيء الآن، وستظهر النتيجة هنا.", "We have your documents. You do not need to do anything now. The result appears here.")}</p>,
       <Label kind="care">{t("قيد المراجعة", "In review")}</Label>, drawing(art.setup));
-    case "correction": return card(t("مستند يحتاج إلى تصحيح", "One document needs a correction"),
-      reason(css.care, t("راجع مستنداتك وأرسلها من جديد.", "Check your documents and send them again.")), send(t("صحّح المستند", "Correct the document")), drawing(art.store));
+    case "correction": return card(t("مستنداتك تحتاج إلى تصحيح", "Your documents need a correction"),
+      reason(css.care, t("راجع مستنداتك وأرسلها من جديد.", "Check your documents and send them again.")), send(t("صحّح مستنداتك", "Correct your documents")), drawing(art.store));
     case "refused": return card(t("لم توافق سوقك على طلبك", "Souqak did not approve your application"),
       reason(css.bad, t("لم يُكتب سبب.", "No reason was given.")), send(t("قدّم طلبًا جديدًا", "Apply again")), drawing(art.store));
   }
