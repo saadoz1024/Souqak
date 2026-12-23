@@ -120,11 +120,10 @@ export function createMemoryAccountStore(): AccountStore {
       return undefined;
     },
     prune(time) {
-      // Fixed lifetimes and monotonic insertion keep these maps in deadline order.
       for (const [key, budget] of budgets) {
-        if (budget.end > time) break;
-        budgets.delete(key);
+        if (budget.end <= time) budgets.delete(key);
       }
+      // A fixed lifetime and monotonic insertion keep this map in deadline order.
       for (const [key, entry] of sessions) {
         if (entry.expiresAt > time) break;
         sessions.delete(key);
