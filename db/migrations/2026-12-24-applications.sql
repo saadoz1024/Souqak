@@ -41,9 +41,9 @@ CREATE TABLE service_private.applications (
     -- What the person entered, by step. lib/server/applications.ts checks the fields.
     steps jsonb NOT NULL DEFAULT '{}'
         CHECK (steps - ARRAY['person', 'activities', 'store', 'address', 'documents'] = '{}'),
-    -- Also the id of the store that approval creates.
     -- The steps as they were when last sent: staff see these, never what is not sent yet.
     sent_steps jsonb,
+    -- Also the id of the store that approval creates.
     link text GENERATED ALWAYS AS (steps->'store'->>'link') STORED
         CHECK (link COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     sent_at timestamptz,
@@ -432,6 +432,43 @@ BEGIN
 END
 $$;
 
+-- ---------------------------------------------------------------- The team of a store
+
+-- The team code (lib/server/team.ts) changes only its own record. Rights are read from
+-- souqak.memberships, so each member it adds, changes or removes is copied there in the same
+-- transaction. Members it leaves as they are keep what they hold. A new record is not copied:
+-- whoever writes it (approval, or the database owner) writes the memberships.
+CREATE FUNCTION service_private.copy_team() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    person text;
+    grant_now jsonb;
+BEGIN
+    FOR person, grant_now IN
+        SELECT coalesce(n.member->>0, o.member->>0), n.member->1
+        FROM jsonb_array_elements(OLD.payload->'members') AS o(member)
+        FULL JOIN jsonb_array_elements(NEW.payload->'members') AS n(member) ON n.member->>0 = o.member->>0
+        WHERE o.member->1 IS DISTINCT FROM n.member->1
+    LOOP
+        IF grant_now IS NULL THEN
+            UPDATE souqak.memberships m SET active = false, permissions = '{}'
+            WHERE m.user_id = person AND m.merchant_id = NEW.merchant_id;
+        ELSE
+            INSERT INTO souqak.memberships (user_id, merchant_id, active, permissions)
+            -- The right to invite is no name of the list: it stays in the team record alone.
+            SELECT i.user_id, s.id, true, ARRAY(SELECT p.name FROM souqak.permissions p
+                WHERE p.kind = 'business' AND grant_now->'permissions' ? p.name ORDER BY p.name)
+            FROM souqak.identities i, souqak.stores s
+            WHERE i.user_id = person AND s.id = NEW.merchant_id
+            ON CONFLICT (user_id, merchant_id) DO UPDATE SET active = true, permissions = excluded.permissions;
+        END IF;
+    END LOOP;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER copy_team AFTER UPDATE OF payload ON team_private.state
+    FOR EACH ROW EXECUTE FUNCTION service_private.copy_team();
+
 -- ---------------------------------------------------------------- Staff rights
 
 -- The version of a person's rights: the last line about them, 0 before the first.
@@ -547,11 +584,15 @@ $$;
 -- Support is between one side and Souqak. A dispute is about one order, and holds the words of
 -- the customer and of the store, and the decision of Souqak's staff. No money moves here.
 
--- The customer of this store's part of an order, or null. The orders piece replaces it, as it does
--- souqak.product_is_ordered. Until then no dispute can be opened.
+-- The customer of this store's part of an order, or null. A part that was never paid is no order
+-- yet. The orders tables come in a later migration, so this is plpgsql: it looks them up when run.
 CREATE FUNCTION service_private.order_customer(order_id text, store text) RETURNS text
-LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-    SELECT NULL::text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    RETURN (SELECT o.account_id FROM souqak.shopper_orders o
+        JOIN souqak.shopper_order_stores s ON s.order_id = o.id
+        WHERE o.id = order_customer.order_id AND s.merchant_id = order_customer.store AND s.status <> 'unpaid');
+END
 $$;
 
 CREATE TABLE service_private.cases (
@@ -873,6 +914,10 @@ BEGIN
     IF NOT service_private.staff_may(CASE WHEN step IN ('assign', 'reopen')
         THEN 'staff.' || wanted || '.assign' ELSE service_private.case_right(wanted) END) THEN
         RETURN '{"outcome":"denied"}';
+    END IF;
+    -- Only a dispute is opened again.
+    IF step = 'reopen' AND wanted <> 'dispute' THEN
+        RETURN '{"outcome":"invalid","fields":{"action":"invalid"}}';
     END IF;
     IF step <> 'take' AND coalesce(btrim(entered), '') = '' THEN
         RETURN '{"outcome":"invalid","fields":{"words":"required"}}';
