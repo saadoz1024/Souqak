@@ -121,6 +121,10 @@ test("orders", async t => {
     assert.equal((await pay(a, first.order.id, "abandoned")).outcome, "ok");
   });
 
+  // What waits to go back for one order.
+  const late = id => admin(`SELECT l.order_status, l.state, l.revision::int, l.amount_minor = o.total_minor AS whole
+    FROM souqak.late_payments l JOIN souqak.shopper_orders o ON o.id = l.order_id WHERE l.order_id=$1`, [id]);
+
   await t.test("a payment that fails or is given up returns the stock once and keeps the basket", async () => {
     await fill();
     const free = await stock();
@@ -133,9 +137,14 @@ test("orders", async t => {
       assert.deepEqual(await stock(), free);
       const again = await counts();
       assert.deepEqual(await pay(a, id, result), ended, "the same answer twice");
-      const late = await pay(a, id, "succeeded");
-      assert.deepEqual([late.outcome, late.order.status], ["conflict", status]);
+      assert.deepEqual(await late(id), [], "nothing was paid");
+      for (let time = 0; time < 2; time++) {
+        const answer = await pay(a, id, "succeeded");
+        assert.deepEqual([answer.outcome, answer.order.status], ["conflict", status]);
+      }
       assert.deepEqual([await stock(), await counts()], [free, again]);
+      assert.deepEqual(await late(id), [{ order_status: status, state: "to_return", revision: 1, whole: true }],
+        "the late money is written down once");
       assert.deepEqual(await inBasket(a), { "shop-a-cup": 2, "shop-b-cup": 1 });
     }
   });
@@ -144,8 +153,12 @@ test("orders", async t => {
     const free = await stock();
     const { id } = await order();
     await admin("UPDATE souqak.shopper_orders SET held_until=now()-interval '1 second' WHERE id=$1", [id]);
-    const late = await pay(a, id, "succeeded");
-    assert.deepEqual([late.outcome, late.order.status, late.order.payment.status], ["conflict", "expired", "expired"]);
+    assert.equal((await pay(b, id, "succeeded")).outcome, "missing", "another person's order");
+    assert.deepEqual(await late(id), []);
+    const answer = await pay(a, id, "succeeded");
+    assert.deepEqual([answer.outcome, answer.order.status, answer.order.payment.status], ["conflict", "expired", "expired"]);
+    assert.deepEqual(await late(id), [{ order_status: "expired", state: "to_return", revision: 1, whole: true }]);
+    assert.deepEqual(await admin("SELECT key FROM money.events WHERE order_id=$1", [id]), [], "no sale in the ledger");
     assert.deepEqual(await stock(), free);
     assert.equal((await one(`SELECT actor FROM souqak.shopper_order_history WHERE order_id=$1 AND action='expired'`, [id])).actor, "system");
 
