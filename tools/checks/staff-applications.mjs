@@ -158,6 +158,8 @@ export default async function check({ origin, people, as, addPerson, database, u
   });
   if (!uploads) add(cases, "closed-document", async () => {
     const window = await open("teamOne"), { page, go } = window;
+    // Before the scan the answer is "still being checked", with a storage or without one.
+    await as(null, "UPDATE souqak.files SET scan='clean' WHERE id=$1", [shown.steps.documents[1].id]);
     await go(`${at}/${shown.id}`);
     await opens(page, "هوية المالك.pdf").click();
     await page.getByText("فتح الملفات غير متاح هنا بعد.").waitFor();
