@@ -79,7 +79,8 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Piece | State |
 |---|---|
 | Public profile of supplier and factory | 05ef8836, branch `backend/public-profile`, worktree `backend-opening`, local. Migration `2027-01-01-business-profile.sql`. Its tests 12 of 12, native 3 of 3, seven rules broken on purpose all caught. Full check stopped on purpose after 4 of 9 parts (types, migrations, db1, db2 green), because the commit must change: run it whole on the new one. Code Review: ISSUES, see below. After both are good: join into `backend/base`, push, tell the Supplier officer (mcp:launch:4f8522d0063be69fd2c1b59a00e1d6ded3022f13e5c1f7032062541a3011c266, has the shape already) and Frontend |
-| Database points 1 and 2 | A sonnet helper continues in `backend-database`; reads `handoffs/backend-database-drills.md` there. It ends with this session |
+| Database point 1, migrations | Done by the helper, not read by me and not reviewed: abe6d0a2 on `backend/database-drills` (worktree `backend-database`, local). `tests/migrations-native.mjs` 2 passed, 0 failed, 39 s: 55 migrations on an empty and on a filled database. 105 of 166 tables have no rows in it. The helper removed a `GRANT SELECT ON souqak.stores TO sq_guest` from the drill rows, a break that was left in: look at it |
+| Database point 2, backup and restore | Not started: suite and document do not exist. Starting points in `handoffs/backend-database-drills.md` there. A new sonnet helper can do it |
 | Staff and users | Shape agreed with Design Review (mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913), see below. Not started in code when this was written |
 
 **Staff, what I promised Design Review**
