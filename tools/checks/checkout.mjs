@@ -219,6 +219,56 @@ export default async function check({ origin, people, as }) {
     await context.close();
   });
 
+  // Every button of the address form pressed twice: one address is saved, and nothing on the page below changes.
+  for (const [who, lang, width] of [runs[0], runs[3]]) await step(`press ${width}: a second press saves nothing twice and changes nothing below`, async () => {
+    await fill(who, { chair: 1 });
+    const touch = width < 500, context = await device(who, lang, width), { page } = await open(context), h = hands(page, lang);
+    const press = at => touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
+    const middle = async (button, rested = true) => { if (rested) await button.click({ trial: true }); const { x, y, width: w, height } = await button.boundingBox(); return { x: x + w / 2, y: y + height / 2 }; };
+    const chosen = () => page.evaluate(() => [...document.querySelectorAll('input[type="radio"]:checked')].map(({ value }) => value));
+    const held = async () => { for (let n = 0; n < 12; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); };
+    const close = h.form.getByRole("button", { name: h.w("إغلاق", "Close") });
+    await until("the sum", h.total, sar(689));
+    let made = (await book(who)).length;
+    for (const gap of [0, 100, 300, 500]) {
+      // The button that opens the form, then the close button of the form in the place where it appears.
+      const opener = await middle(h.add);
+      await h.add.click();
+      const shut = await middle(close);
+      await page.keyboard.press("Escape");
+      await h.form.waitFor({ state: "hidden" });
+      await page.waitForTimeout(900);
+      await press(opener);
+      await h.form.waitFor();
+      await page.waitForTimeout(gap);
+      await press(shut);
+      await page.waitForTimeout(300);
+      assert.equal(await h.form.count(), 1, `the form stays open, ${gap} ms`);
+      // Save, and once more where the other shipping type comes to lie.
+      await h.type(`Pressed twice ${width} ${gap}`);
+      const save = await middle(h.save);
+      await press(save);
+      await press(save);
+      await h.form.waitFor({ state: "hidden" });
+      made++;
+      const before = await chosen();
+      await page.waitForTimeout(gap);
+      const other = await middle(h.service("شحن سريع", "Express shipping"), false);
+      await press(other);
+      await page.waitForTimeout(900);
+      assert.deepEqual([(await book(who)).length, await chosen()], [made, before], `saved once, nothing chosen below, ${gap} ms`);
+    }
+    // Enter held in the form saves it once.
+    await h.add.click();
+    await h.type(`Held ${width}`);
+    await h.form.locator('[name="phone"]').focus();
+    await held();
+    await page.waitForTimeout(1200);
+    assert.equal((await book(who)).filter(({ fullAddress }) => fullAddress === `Held ${width}`).length, 1);
+    assert.equal((await book(who)).length, made + 1);
+    await context.close();
+  });
+
   await step("person: somebody else signs in in another tab", async () => {
     await fill("shopper", { chair: 1 });
     const context = await device("shopper"), { page } = await open(context), { page: typing } = await open(context), h = hands(typing, "en");

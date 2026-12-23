@@ -12,8 +12,8 @@ const choice = { lines: [{ slug: "chair", optionId: null }], delivery: "express"
 
 test("the review names the account, the ticked lines and the version of the address on the screen", async () => {
   let asked: [string, RequestInit] | undefined;
-  const answer = await askReview("me", choice, address, async (path, init) => { asked = [path, init!]; return Response.json({ result: { totalMinor: 5 } }); });
-  assert.deepEqual(answer, { review: { totalMinor: 5 } });
+  const answer = await askReview("me", choice, address, async (path, init) => { asked = [path, init!]; return Response.json({ result: { totalMinor: 5, lines: [], deliveries: [] } }); });
+  assert.deepEqual(answer, { review: { totalMinor: 5, lines: [], deliveries: [] } });
   assert.equal(asked![0], "/api/shopper/checkout");
   assert.equal(new Headers(asked![1].headers).get("x-souqak-account"), "me");
   assert.deepEqual(JSON.parse(asked![1].body as string), { lines: choice.lines, delivery: "express", address: { id: "a1", revision: "4" } });
@@ -21,6 +21,7 @@ test("the review names the account, the ticked lines and the version of the addr
 
 test("only the server's own answer counts", async () => {
   const review = async (send: () => Promise<Response>) => await askReview("me", choice, null, send) as { problem: Problem };
+  for (const body of [{}, { result: {} }, { result: null }]) assert.equal((await review(async () => Response.json(body))).problem.code, "unavailable", "a 200 from somebody else is no review");
   assert.equal((await review(async () => { throw TypeError("offline"); })).problem.code, "unavailable");
   assert.equal((await review(async () => new Response("<html>"))).problem.code, "unavailable");
   assert.equal((await review(async () => Response.json({}))).problem.code, "unavailable");

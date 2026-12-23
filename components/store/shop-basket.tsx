@@ -156,8 +156,8 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
     working.current = false;
     for (const go of waiting.current.splice(0)) go(why.current === null);
   }
-  /** Once every press has its answer from the server: whether nothing was refused. */
-  const settled = () => new Promise<boolean>(go => { if (working.current) waiting.current.push(go); else go(why.current === null); });
+  /** Once every press has its answer from the server: whether nothing was refused. What was refused before is on the page already, and does not count again. */
+  const settled = () => new Promise<boolean>(go => { if (working.current) waiting.current.push(go); else go(true); });
   /** Null once it is saved, else the reason. */
   function save(change: Wanted, quiet = false): Promise<Refusal | null> {
     setRefused(null);

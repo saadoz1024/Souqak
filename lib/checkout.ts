@@ -55,7 +55,9 @@ export async function askReview(account: string, { lines, delivery }: Choice, ad
   const answer = await call(send, account, "/api/shopper/checkout", {
     lines, delivery, ...(address && { address: { id: address.id, revision: address.revision } }),
   });
-  if (answer?.status === 200 && answer.body.result) return { review: answer.body.result as Review };
+  const result = answer?.body.result as Partial<Review> | null | undefined;
+  // A 200 that is not a review is not our server's answer.
+  if (answer?.status === 200 && Array.isArray(result?.lines) && Array.isArray(result.deliveries)) return { review: result as Review };
   return { problem: { code: problems.find(code => code === answer?.body.error) ?? "unavailable", order: answer?.body.order as Order | undefined } };
 }
 

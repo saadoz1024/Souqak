@@ -12,6 +12,7 @@ import type { Review, TickedLine } from "../../lib/server/checkout-submission";
 import { countItems } from "../../lib/shop-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
+import { hold, openQuestion } from "./question";
 import css from "./checkout.module.css";
 
 type Words = (ar: string, en: string) => string;
@@ -117,6 +118,7 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
           <li aria-current="step"><Icon name="truck" /><span className={css.bar + " " + css.full} /><span>{t("الشحن", "Shipping")}</span></li>
           <li><Icon name="card" /><span className={css.bar} /><span>{t("الدفع", "Payment")}</span></li>
         </ol>
+        {stopped && <h1 className="spoken">{t("إتمام الطلب", "Checkout")}</h1>}
         <p className="spoken" role="status">{said}</p>
         <div role="alert">{(visitor === "closed" || told) && (
           <div className={css.problem}>
@@ -245,10 +247,12 @@ function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refre
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.showModal();
+    openQuestion(dialog.current!);
     open.current = true;
     return () => {
       open.current = false;
+      // The second press on "Save" must not choose what lies below.
+      hold();
       // The form leaves the page while it is open, so the browser does not give the place back by itself.
       setTimeout(() => { if (opener?.isConnected && document.activeElement === document.body) opener.focus(); });
     };
