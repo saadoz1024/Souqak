@@ -104,7 +104,7 @@ The texts are written for the page only; the person is looked up once per statem
 ## Checked
 | Check | Result |
 |---|---|
-| At `125fda2d`: every database suite (21) and `tests/*.test.ts` | none fails, 1 skipped by its own suite |
+| At `125fda2d`: 25 database suites and `tests/*.test.ts` | none fails, 1 skipped by its own suite |
 | After the speed change: notifications, notices, permissions, orders, applications, support | 79 of 79 |
 | The support test with the schema name removed on purpose | fails |
 
