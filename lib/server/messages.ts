@@ -61,14 +61,6 @@ type Input = Record<string, unknown>;
 
 export type Result<T> = Answer<T, Failure>;
 
-type Errors = [field: string, error: FieldError][];
-type Input = Record<string, unknown>;
-
-export type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: "invalid"; errors: Record<string, FieldError> }
-  | { ok: false; code: Failure };
-
 const failures: ReadonlySet<string> = new Set<Failure>(
   ["denied", "missing", "closed", "conflict", "unconfirmed", "unavailable"]);
 
