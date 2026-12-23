@@ -9,7 +9,7 @@ import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
-import { openQuestion } from "./question";
+import { hold, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -52,8 +52,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const running = useRef(0);
   // After a save the product may leave the list, and the keyboard's place with it.
   const returning = useRef(false);
-  // Where the keyboard was at the newest save. With two saves the first list may come while this is still there.
-  const place = useRef<Element | null>(null);
+  // When the newest save was pressed, and the rows it was pressed on.
+  const pressed = useRef({ at: 0, rows: "" });
   // The list may be old, because an answer was lost. `ended` means that the session is over.
   const [old, setOld] = useState<"unconfirmed" | "ended" | null>(null);
   const ended = useRef(false);
@@ -93,26 +93,21 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     if (waiting) return;
     // Through the router: with history.replaceState Next still knew the old address, so Back showed the wrong list
     // and the next save jumped to the top.
-    if ((new URLSearchParams(location.search).get("page") ?? "1") === address.page) return;
-    let here = true;
-    const mine = turn.current;
-    // Without a connection the old address stays: the browser's error page would take the message away.
-    void reachable().then(way => {
-      if (way && here && mine === turn.current) router.replace(listAddress(store, address, { page: address.page }), { scroll: false });
-    });
-    return () => { here = false; };
+    if ((new URLSearchParams(location.search).get("page") ?? "1") !== address.page)
+      router.replace(listAddress(store, address, { page: address.page }), { scroll: false });
   }, [list, waiting]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
     setOld(null);
     ended.current = false;
     setSaved({});
-    if (!returning.current && place.current?.isConnected !== false) return;
+    if (!returning.current) return;
     returning.current = false;
+    // Another row may lie under the pointer now: the second press of a double click must not change that one.
+    if (pressed.current.rows !== items.map(({ id }) => id).join()) hold(pause - (performance.now() - pressed.current.at));
     // The button that reads the list again is still here, and goes with the next drawing.
     const at = document.activeElement;
     if (!at || at === document.body || at === again.current) top.current?.focus({ preventScroll: true });
-    if (place.current?.isConnected === false) place.current = null;
   }, [list]);
   useEffect(() => {
     if (old !== "unconfirmed") return;
@@ -177,7 +172,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
       else if (old && products.some(({ id }) => !moving.current.has(id))) say(t("هذا التغيير محفوظ. حدّث القائمة قبل تغييره مرة أخرى.", "This change is saved. Load the list again before you change it once more."));
       return;
     }
-    place.current = document.activeElement;
+    pressed.current = { at: performance.now(), rows: items.map(({ id }) => id).join() };
     for (const { id } of list) moving.current.add(id);
     if (!running.current++) setMessage([]);
     setSaving(now => ({ ...now, ...Object.fromEntries(list.map(({ id }) => [id, change === "publish"])) }));

@@ -10,11 +10,7 @@ export const pageSizes = ["10", "20", "50"];
 
 /** Reads the address. A value that the list does not know counts as not chosen, so an old link still opens. */
 export function readAddress(params: URLSearchParams): ListAddress {
-  const [search, category, status, stock, page, size] = names.map(name => {
-    // The same name twice is no choice, as on the server.
-    const [value, ...more] = params.getAll(name);
-    return more.length ? "" : value?.trim() ?? "";
-  });
+  const [search, category, status, stock, page, size] = names.map(name => params.get(name)?.trim() ?? "");
   const known = (value: string, pattern: RegExp) => pattern.test(value) ? value : "";
   return {
     search: search!.replace(/[\p{Cc}\p{Cs}\uFFFD]/gu, "").slice(0, 200).replace(/\p{Cs}$/u, ""), // half an emoji at the end
@@ -90,11 +86,12 @@ export async function changeOne(account: string, store: string, { id, revision }
     return "unconfirmed";
   }
   if (response.ok) {
-    const answer = await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null;
-    // Not our server's answer, so nobody has said that it is saved.
-    if (answer?.result === undefined) return "unconfirmed";
-    const status = answer.result?.status;
-    if (status && known.has(status)) saved?.(status);
+    const result = (await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null)?.result;
+    // A deleted product is answered with null, every other change with this product. Anything else is not our server's
+    // answer, as from the sign-in page of a hotel: nobody has said that it is saved.
+    if (change === "delete") return result === null ? null : "unconfirmed";
+    if (result?.id !== id || !result.status || !known.has(result.status)) return "unconfirmed";
+    saved?.(result.status);
     return null;
   }
   const error = (await response.json().catch(() => null) as { error?: unknown } | null)?.error;

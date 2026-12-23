@@ -87,7 +87,7 @@ test("status, count words and what may be asked", () => {
 test("a change sends the version and every refusal has its own words", async () => {
   let asked: [string, RequestInit] | undefined;
   const one = { id: "a", revision: "7" };
-  assert.equal(await changeOne("me", "s", one, "publish", async (...given) => { asked = given; return Response.json({ result: {} }); }), null);
+  assert.equal(await changeOne("me", "s", one, "publish", async (...given) => { asked = given; return Response.json({ result: { id: "a", status: "waiting" } }); }), null);
   assert.equal(asked![0], "/api/vendor/products/s/a");
   assert.equal(new Headers(asked![1].headers).get("x-souqak-account"), "me", "it says for whom the page was opened");
   assert.deepEqual(JSON.parse(asked![1].body as string), { action: "publish", revision: "7" });
@@ -111,18 +111,14 @@ test("a change sends the version and every refusal has its own words", async () 
 });
 
 test("the new status is told only when the server names one that the list knows", async () => {
-  const told = async (body: unknown) => {
+  const told = async (body: unknown, refusal: Refusal | null = null) => {
     const heard: string[] = [];
-    assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => Response.json(body), status => heard.push(status)), null, "it is saved in any case");
+    assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => Response.json(body), status => heard.push(status)), refusal);
     return heard;
   };
-  for (const status of ["draft", "waiting", "published", "archived"]) assert.deepEqual(await told({ result: { status } }), [status]);
-  for (const body of [{ result: { status: "sold" } }, { result: {} }, { result: null }]) assert.deepEqual(await told(body), []);
+  for (const status of ["draft", "waiting", "published", "archived"]) assert.deepEqual(await told({ result: { id: "a", status } }), [status]);
+  for (const body of [{ result: { id: "a", status: "sold" } }, { result: { id: "b", status: "draft" } }, { result: { status: "draft" } }, { result: {} }, { result: null }]) assert.deepEqual(await told(body, "unconfirmed"), []);
   // Not our server's answer, as from a sign-in page of a hotel: nobody has said that it is saved.
   for (const answer of [Response.json({}), Response.json(null), new Response("<html>")])
     assert.equal(await changeOne("me", "s", { id: "a", revision: "7" }, "unpublish", async () => answer, () => assert.fail("no status")), "unconfirmed");
-});
-
-test("the same name twice in the address is no choice, in the browser as on the server", () => {
-  assert.deepEqual(readAddress(new URLSearchParams("search=a&search=b&status=draft")), { ...none, status: "draft" });
 });

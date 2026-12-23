@@ -1,6 +1,6 @@
 "use client";
 import { ImageOff, ShoppingBasket, Store } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { changedPrices, forgetSeen, keepSeen, readSeen, type Prices } from "../../lib/seen-prices";
@@ -8,7 +8,7 @@ import { countItems, payable, readListings, refusedWords, shortWords, sums, type
 import type { Basket as StoredBasket, Listing } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
-import { openQuestion } from "./question";
+import { hold, openQuestion } from "./question";
 import { useShopBasket, type ShopBasket } from "./shop-basket";
 import css from "./basket-page.module.css";
 
@@ -294,6 +294,18 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
   // All in one step: each step of its own would ask the shop for the next hundred again.
   const remove = (which: string[]) => device.drop(which, true);
   const later = () => { setHidden(true); top(); };
+  // The first button changes what it does ("Add" becomes "Remove"), and the box goes away. The second press of a double
+  // click, or a key held down, must not reach what comes in its place: `key` makes it another button.
+  const step = hidden || !slugs.length || !listings && !failed ? null : !listings ? "again" : !listings.length ? "gone"
+    : listings.some(({ slug }) => !kept[slug]) ? "join" : "refused";
+  const shown = useRef<typeof step>(null);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = step;
+    if (!before || before === step) return;
+    hold();
+    if (step && document.activeElement === document.body) top();
+  }, [step]);
   if (hidden || !slugs.length || !listings && !failed) return null;
   if (!listings?.length) return (
     <section className={css.device} aria-labelledby="device-title">
@@ -301,8 +313,8 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
         : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
       <div>
-        {listings ? <button type="button" className={css.join} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
-          : <button type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
+        {listings ? <button key="gone" type="button" className={css.join} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
+          : <button key="again" type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
         <button type="button" className={css.later} onClick={later}>{t("ليس الآن", "Not now")}</button>
       </div>
     </section>
@@ -359,8 +371,8 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       </>}
       {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
       <div>
-        {offered.length > 0 ? <button type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
-          : <button type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
+        {offered.length > 0 ? <button key="join" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
+          : <button key="refused" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
         <button type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) later(); }}>{t("ليس الآن", "Not now")}</button>
       </div>
     </section>
