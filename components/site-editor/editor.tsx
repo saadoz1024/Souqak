@@ -8,6 +8,7 @@ import type { Locale, Text } from "../../lib/catalog";
 import { blocks, limits, root, type Block, type BlockName, type SitePage } from "../../lib/site-blocks";
 import type { SiteProducts } from "../../lib/server/site-screen";
 import { findProducts, pageOf, productsOn, samePage, saveDraft, savedWords, type Draft, type Refusal } from "../../lib/site-editor";
+import { dropUnsaved, holdTab, keepUnsaved, openTabs, unsavedKey, unsavedOf, whenForgotten, type Unsaved } from "../../lib/site-unsaved";
 import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
 import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
 import { openQuestion } from "../store/question";
@@ -107,7 +108,7 @@ const refusals: Record<Refusal, Text> = {
 type Shared = Omit<EditorProps, "products" | "draft"> & { start: Draft & { data: SitePage }; view: Locale; setView: (view: Locale) => void };
 const Editing = createContext<Shared | null>(null);
 /** A version that is not on the screen. `mine`: this person's own work. */
-type Kept = { page: SitePage; mine: boolean; at: string | null };
+type Kept = { page: SitePage; mine: boolean; at: string | null; /** Its copy in this browser. */ key?: string };
 
 function Header() {
   const { owner, store, name, mayEdit, start, view, setView } = useContext(Editing)!;
@@ -135,19 +136,68 @@ function Header() {
   }, [changed, aside]);
   useEffect(() => { if (theirs) openQuestion(question.current!); }, [theirs]);
 
+  // A copy of what is not saved yet stays in this browser. lib/site-unsaved.ts.
+  const [copy] = useState(() => ({ tab: crypto.randomUUID(), key: unsavedKey(owner, store) }));
+  const [noCopy, setNoCopy] = useState(false), [found, setFound] = useState<Unsaved | null>(null), foundBox = useRef<HTMLDialogElement>(null);
+  const signedOut = useRef(false), mayKeep = useRef(mayEdit);
+  const write = useCallback((key: string, page: SitePage, base: string) => {
+    const kept = mayKeep.current && !signedOut.current && keepUnsaved(key, { tab: copy.tab, at: Date.now(), base, page });
+    setNoCopy(!kept);
+    return kept;
+  }, [copy]);
+  useEffect(() => whenForgotten(() => { signedOut.current = true; setNoCopy(true); }), []);
+  useEffect(() => {
+    if (!changed) { dropUnsaved(copy.key); return; }
+    const now = () => { clearTimeout(wait); write(copy.key, pageOf(data), revision.current); }, hidden = () => { if (document.visibilityState === "hidden") now(); };
+    const wait = setTimeout(now, 400);
+    addEventListener("pagehide", now);
+    document.addEventListener("visibilitychange", hidden);
+    return () => { clearTimeout(wait); removeEventListener("pagehide", now); document.removeEventListener("visibilitychange", hidden); };
+  }, [data, changed, savedAt, copy, write]);
+  // A version that leaves the list takes its copy along.
+  const asideKeys = useRef<string[]>([]);
+  useEffect(() => {
+    const now = aside.flatMap(({ key }) => key ?? []);
+    for (const key of asideKeys.current) if (!now.includes(key)) dropUnsaved(key);
+    asideKeys.current = now;
+  }, [aside]);
+  useEffect(() => {
+    if (!mayEdit) return;
+    let over = false, wait: ReturnType<typeof setTimeout> | undefined;
+    const release = holdTab(copy.tab);
+    const look = async (again: boolean) => {
+      const isOpen = await openTabs();
+      if (over) return;
+      const all = unsavedOf(owner, store, blocks, () => false), left = all.filter(({ tab }) => tab !== copy.tab && !isOpen(tab));
+      // Saved after all: only the answer was lost.
+      const [same, work] = [left.filter(one => samePage(one.page, start.data)), left.filter(one => !samePage(one.page, start.data))];
+      same.forEach(({ key }) => dropUnsaved(key));
+      if (work.length) {
+        setFound(work[0]!);
+        // Older ones wait in the list of versions.
+        setAside(list => [...list, ...work.slice(1).filter(one => !list.some(old => old.key === one.key)).map(({ key, page, at }): Kept => ({ key, page, mine: true, at: new Date(at).toISOString() }))]);
+      } else if (again && all.some(({ tab }) => tab !== copy.tab)) wait = setTimeout(() => void look(false), 1500); // The page before a reload may not have ended yet.
+    };
+    void look(true);
+    return () => { over = true; clearTimeout(wait); release(); };
+  }, [mayEdit, owner, store, copy, start]);
+  useEffect(() => { if (found) openQuestion(foundBox.current!); }, [found]);
+
   async function save(from = revision.current): Promise<boolean> {
     if (running.current) return false;
     running.current = true;
     setBusy(true);
     setTrouble([]);
     const page = pageOf(now().appState.data);
-    const answer = await saveDraft(owner, store, from, page, undefined, unclear.current);
+    const answer = await saveDraft(owner, store, from, page, undefined, unclear.current, from !== revision.current);
     running.current = false;
     setBusy(false);
     if (answer.kind === "saved") {
       revision.current = answer.revision;
       setStored(page);
       setSavedAt(new Date().toISOString());
+      signedOut.current = false;
+      setNoCopy(false);
       return true;
     }
     if (answer.kind === "stale" && answer.theirs.data) setTheirs(answer.theirs as Draft & { data: SitePage });
@@ -157,7 +207,13 @@ function Header() {
   }
   const show = (page: SitePage) => dispatch({ type: "setData", data: structuredClone(page) as Data, recordHistory: true });
 
-  const keep = (one: Kept, instead?: Kept) => setAside(list => [...list.filter(old => old !== instead && !samePage(old.page, one.page)), one]);
+  const keep = (one: Kept, instead?: Kept) => {
+    if (one.mine && !one.key) {
+      const key = unsavedKey(owner, store);
+      if (write(key, one.page, revision.current)) one.key = key;
+    }
+    setAside(list => [...list.filter(old => old !== instead && !samePage(old.page, one.page)), one]);
+  };
 
   async function keepMine() {
     const other = theirs!;
@@ -170,11 +226,11 @@ function Header() {
   function takeTheirs() {
     const other = theirs!, mine = pageOf(now().appState.data);
     question.current!.close();
+    keep({ page: mine, mine: true, at: new Date().toISOString() });
     revision.current = other.revision;
     show(other.data);
     setStored(other.data);
     setSavedAt(other.savedAt);
-    keep({ page: mine, mine: true, at: new Date().toISOString() });
     mineNow.current = false;
   }
   function bringBack(one: Kept) {
@@ -182,6 +238,26 @@ function Header() {
     show(one.page);
     keep({ page: current, mine: mineNow.current, at: changed ? new Date().toISOString() : savedAt }, one);
     mineNow.current = one.mine;
+  }
+
+  function continueWork() {
+    const one = found!;
+    foundBox.current!.close();
+    if (changed) keep({ page: pageOf(now().appState.data), mine: true, at: new Date().toISOString() });
+    if (one.base !== revision.current) {
+      // Somebody saved since. Their page stays at hand, and saving asks first, because this work started before it.
+      keep({ page: stored, mine: false, at: savedAt });
+      revision.current = one.base;
+    }
+    show(one.page);
+    mineNow.current = true;
+    // Its new copy first. Without one the old copy stays.
+    if (write(copy.key, one.page, revision.current)) dropUnsaved(one.key);
+  }
+  function workLater() {
+    const { key, page, at } = found!;
+    foundBox.current!.close();
+    setAside(list => list.some(old => old.key === key) ? list : [...list, { key, page, mine: true, at: new Date(at).toISOString() }]);
   }
 
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;
@@ -203,10 +279,19 @@ function Header() {
         </> : <p className={css.state}>{t("للمشاهدة فقط. اطلب صلاحية التعديل من مالك المتجر.", "Only for looking. Ask the store's owner for the right to change it.")}</p>}
       </div>
       {trouble.length > 0 && <div className={css.trouble} role="alert">{trouble.length > 1 || !Object.values(refusals).some(words => words[lang] === trouble[0]) ? <p>{t("لم يُحفظ. أصلح هذا أولًا:", "Not saved. Repair this first:")}</p> : null}<ul>{trouble.map(line => <li key={line}>{line}</li>)}</ul></div>}
-      {aside.length > 0 && <div className={css.aside} role="status"><p>{t("نسخ محفوظة جانبًا ما دامت هذه الصفحة مفتوحة:", "Versions kept aside while this page stays open:")}</p>
+      {aside.length > 0 && <div className={css.aside} role="status"><p>{t("نسخ محفوظة جانبًا:", "Versions kept aside:")}</p>
         <ul>{aside.map((one, at) => <li key={at}><span>{one.mine ? t("نسختك", "Yours") : t("نسخة الشخص الآخر", "The other person's")}{one.at && <>, <bdi>{savedWords(one.at, lang)}</bdi></>}</span>
           <button type="button" onClick={() => bringBack(one)}>{one.mine ? t("أظهر نسختي", "Show mine") : t("أظهر النسخة الأخرى", "Show the other one")}</button>
           <button type="button" onClick={() => setAside(list => list.filter(old => old !== one))}>{t("لا أحتاجها", "I do not need it")}</button></li>)}</ul></div>}
+      {noCopy && changed && <p className={css.aside} role="status">{t("لا يحتفظ هذا المتصفح بنسخة من عملك. احفظ قبل أن تغلق الصفحة.", "This browser keeps no copy of your work. Save before you close the page.")}</p>}
+      <dialog ref={foundBox} className={css.question} aria-labelledby="unsaved-work" onClose={() => setFound(null)}>
+        <h2 id="unsaved-work">{t("هل تكمل عملك الذي لم يُحفظ؟", "Continue your unsaved work?")}</h2>
+        {found && <p>{t("بقي في هذا المتصفح من:", "It was kept in this browser at:")} <bdi>{savedWords(new Date(found.at).toISOString(), lang)}</bdi>. {found.base !== start.revision
+          && t("حُفظت نسخة أحدث بعد ذلك. ستبقى النسختان أمامك، ولن تحل إحداهما محل الأخرى قبل أن تختار.", "A newer version was saved since. Both stay at hand, and neither replaces the other before you choose.")}</p>}
+        <button type="button" className={css.save} onClick={continueWork}>{t("أكمل عملي", "Continue my work")}</button>
+        <button type="button" data-safe onClick={workLater}>{t("ليس الآن، أبقه جانبًا", "Not now, keep it aside")}</button>
+        <button type="button" onClick={() => { dropUnsaved(found!.key); foundBox.current!.close(); }}>{t("تخلّص منه", "Throw it away")}</button>
+      </dialog>
       <dialog ref={question} className={css.question} aria-labelledby="two-versions" onClose={() => setTheirs(null)}>
         <h2 id="two-versions">{t("حفظ شخص آخر هذه الصفحة قبلك", "Somebody else saved this page before you")}</h2>
         <p>{t("لم يضع شيء من عملك، ولم يُحفظ بعد.", "Nothing of your work is lost, and it is not saved yet.")} {theirs?.savedAt && <>{t("حُفظت النسخة الأخرى:", "The other version was saved:")} <bdi>{savedWords(theirs.savedAt, lang)}</bdi>.</>} {t("أيهما تريد؟", "Which one do you want?")}</p>

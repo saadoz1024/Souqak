@@ -127,7 +127,7 @@ export default async function check({ origin, people, as }) {
     await shop.getByRole("heading", { name: "عنواني بعد الانقطاع", exact: true }).waitFor();
     step("their version stays at hand when the answer to one's own save is lost");
     await context.storageState().then(async state => {
-      const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", storageState: state })).newPage();
+      const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce", storageState: { ...state, origins: [] } })).newPage();
       phone.on("pageerror", error => problems.push("phone: " + error));
       await phone.goto(`${origin}/vendor/site/edit?store=${store}`);
       await phone.frameLocator("#preview-frame").getByRole("heading", { name: "عنواني بعد الانقطاع" }).waitFor({ timeout: 60_000 });
