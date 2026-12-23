@@ -24,14 +24,27 @@ Functions WEB-031, 038, 043, 045, 078, VEN-021, 022, 071. Screens V022 to V029, 
 
 Files: `db/migrations/2026-12-24-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
 
+## Next job after the present list: public search in the database (order of the Head, 23 December)
+W031 reads the whole product list and sends it to the browser. Filter, sort, counts and pages move into one database query with a limit on the page size. Counts follow the chosen filters, so `public_filter_facts` becomes part of it and is not built twice.
+1. Read `lib/catalog.ts` (`searchProducts`), `lib/filters.ts`, `lib/catalog-handler.ts`, `lib/database-contract.ts`, `lib/persistent-catalog.ts`, and what W031 needs on `origin/app/base`.
+2. Write the contract first (question, answer, sort orders, limits, what a count means) and agree it with Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`. No code and no change to W031 before Frontend agrees.
+3. Only published products of `souqak.open_shops`. The same results as `searchProducts` for the same question, shown by a test that compares both, Arabic and English.
+4. Prove the speed with 5,000 invented products in the embedded database and write the times down.
+
+## Basket change (step 3): agreed with piece 9
+A saved product is saved once, whatever option is in the basket. When `option_id` joins the key of `souqak.shopper_items`, replace `set_saved` in this piece's migration: its `ON CONFLICT (account_id, slug)` names the new key, and a saved row without a quantity has no option. Do not edit piece 9's file. Details: `handoffs/backend-people-lists.md` on `origin/backend/people-lists` (`0313ef85`).
+
+## Speed
+`public_filter_facts` at 5,000 products with 3 combinations each, embedded: 7.4 s with `sale_line` per combination, about 0.2 s in one pass. The answer is about 800 KB.
+
 ## Now (23 December, after the Vice Head's second message)
 - **A product with options cannot be ordered yet.** The basket and the order holds have no `option_id` (step 3, with pieces 1 and 5).
 - Review again: only new words or pictures. Price, stock, SKU, weight and size do not call `review_again`. Renaming or publishing a brand, category, tag or attribute calls it for the published products that show it.
 - Term pictures must be image files of the same store, combination pictures the product's own `product-picture` files. No file purpose for term pictures exists yet.
 - Suppliers cannot create attributes or enter option stock. Left so (Vice Head).
 - Vendor list at 5,000 products with 3 combinations each, embedded: one page 33 ms.
-- Built in the database: product details (category, brand, tags, SKU, weight, size, specifications, warnings) and the guest reads `public_product`, `public_filter_facts`, `public_categories`. No route calls them yet.
-- Next: `lib/option-choice.ts`, server files, routes, unit tests.
+- Built in the database: product details (category, brand, tags, SKU, weight, size, specifications, warnings) and the guest reads `public_product`, `public_filter_facts`, `public_categories`. Their routes exist.
+- Server files, routes, `lib/option-choice.ts` and unit tests are built. Open: a file purpose for term pictures, step 3 (basket and order holds).
 
 ## Checks
 | Check | Last result, 23 December, on base `63a598e9` |
