@@ -67,7 +67,7 @@ test("the server checks the right before the database is asked", async () => {
 test("a staff request carries a message or a change, never both", async () => {
   const { app, calls } = open(["staff.support.answer"]);
   assert.equal((await staffCases(app, send({ words: "Hello", key: key.toUpperCase() }), "support", "c-1")).status, 200);
-  assert.deepEqual(calls[0].values, ["support", "c-1", key, "Hello"]);
+  assert.deepEqual(calls[0].values, ["support", "c-1", key, "Hello", "[]"]);
   assert.equal((await staffCases(app, send({ action: "take", revision: "1" }), "support", "c-1")).status, 200);
   assert.deepEqual(calls[1].values, ["support", "c-1", "1", "take", null, null]);
   const both = await staffCases(app, send({ action: "take", revision: "1", key }), "support", "c-1");
