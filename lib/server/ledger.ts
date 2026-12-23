@@ -2,6 +2,7 @@
 // No bank and no payment company. The rules are in db/migrations/2026-12-25-money.sql. Server only.
 import { permits, staffPermits } from "../membership.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
+import { isOrderId } from "./orders.ts";
 import type { Accounts, Member, Staff } from "./request.ts";
 import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
 import { deviceOf } from "./security.ts";
@@ -272,18 +273,46 @@ export async function requestWithdrawal(actor: Actor, confirm: Confirm, input: R
 
 type Worker = Pick<Staff, "granted" | "query">;
 
-export async function listRequests(staff: Worker, input: Record<string, unknown> = {}) {
+function readList(input: Record<string, unknown>, states: string[]) {
   const extra = unknownKeys(input, ["state", "page", "size"]);
   if (extra) return extra;
   const { state, page = "1", size = "20" } = input;
   const errors: Record<string, FieldError> = {};
-  if (state !== undefined && !["in_transfer", "paid", "cancelled"].includes(state as string)) errors.state = "invalid";
+  if (state !== undefined && !states.includes(state as string)) errors.state = "invalid";
   if (typeof page !== "string" || !/^[1-9][0-9]{0,5}$/.test(page)) errors.page = "invalid";
   if (typeof size !== "string" || !/^([1-9]|[1-4][0-9]|50)$/.test(size)) errors.size = "invalid";
-  if (Object.keys(errors).length) return invalid(errors);
+  return Object.keys(errors).length ? invalid(errors) : [state ?? null, page, size];
+}
+
+export async function listRequests(staff: Worker, input: Record<string, unknown> = {}) {
+  const wanted = readList(input, ["in_transfer", "paid", "cancelled"]);
+  if (!Array.isArray(wanted)) return wanted;
   if (!staffPermits(staff.granted, "staff.money.read")) return refuse("denied");
   return call(staff.query, "SELECT souqak.money_requests($1,$2::integer,$3::integer) AS answer",
-    [state ?? null, page, size], answer => answer.requests);
+    wanted, answer => answer.requests);
+}
+
+/** SIMULATED payments that succeeded after their order was over. No sale and no stock: they go back. */
+export async function listLatePayments(staff: Worker, input: Record<string, unknown> = {}) {
+  const wanted = readList(input, ["to_return", "returned"]);
+  if (!Array.isArray(wanted)) return wanted;
+  if (!staffPermits(staff.granted, "staff.money.read")) return refuse("denied");
+  return call(staff.query, "SELECT souqak.money_late_payments($1,$2::integer,$3::integer) AS answer",
+    wanted, answer => answer.latePayments);
+}
+
+/** Staff say that the money of this order went back. SIMULATED: no bank is asked. */
+export async function returnLatePayment(staff: Worker, input: Record<string, unknown>) {
+  const extra = unknownKeys(input, ["orderId", "revision"]);
+  if (extra) return extra;
+  const { orderId, revision } = input;
+  const errors: Record<string, FieldError> = {};
+  if (!isOrderId(orderId)) errors.orderId = orderId === undefined ? "required" : "invalid";
+  if (typeof revision !== "string" || !revisionText.test(revision)) errors.revision = "invalid";
+  if (Object.keys(errors).length) return invalid(errors);
+  if (!staffPermits(staff.granted, "staff.money.manage")) return refuse("denied");
+  return call(staff.query, "SELECT souqak.money_return_late($1,$2::bigint) AS answer", [orderId, revision],
+    answer => answer.payment);
 }
 
 /** `state` is paid or cancelled. SIMULATED: no bank is asked whether the money arrived. */
@@ -388,10 +417,11 @@ export function createMoney(parts: MoneyParts) {
 
 type StaffParts = Pick<Accounts, "who" | "origin">;
 
-/** Under /api/staff/money: the withdrawal requests, and at /differences the check of the ledger. */
+/** Under /api/staff/money: the withdrawal requests, at /late the payments that came too late,
+ *  and at /differences the check of the ledger. */
 export function createStaffMoney(parts: StaffParts) {
-  return async function staffMoney(request: Request, part: "requests" | "differences"): Promise<Response> {
-    const stopped = stop(request, parts.origin, part === "requests" ? ["GET", "POST"] : ["GET"]);
+  return async function staffMoney(request: Request, part: "requests" | "late" | "differences"): Promise<Response> {
+    const stopped = stop(request, parts.origin, part === "differences" ? ["GET"] : ["GET", "POST"]);
     if (stopped) return stopped;
     try {
       const input = request.method === "POST" ? await readJson(request, 4096) : null;
@@ -399,6 +429,8 @@ export function createStaffMoney(parts: StaffParts) {
       if (!staff) return refuseRequest(401, "signed_out");
       if (input instanceof Response) return input;
       if (part === "differences") return send(await checkLedger(staff));
+      if (part === "late")
+        return send(input ? await returnLatePayment(staff, input) : await listLatePayments(staff, searchPart(request)));
       return send(input ? await closeRequest(staff, input) : await listRequests(staff, searchPart(request)));
     } catch (error) {
       return failed(error);

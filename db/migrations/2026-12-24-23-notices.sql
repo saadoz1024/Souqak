@@ -20,6 +20,27 @@ $$;
 CREATE TRIGGER tell_order AFTER UPDATE ON souqak.shopper_orders
     FOR EACH ROW WHEN (NEW.status <> OLD.status) EXECUTE FUNCTION souqak.tell_order();
 
+-- SIMULATED: a payment that came after its order had ended. No day and no promise how fast: the owner
+-- has not decided that.
+INSERT INTO souqak.notification_kinds
+    (kind, topic, subject, important, email, sms, push, title_ar, title_en, text_ar, text_en)
+VALUES ('shop.payment.late', 'payments', 'order', true, true, false, true,
+    'وصلت الدفعة بعد انتهاء الطلب', 'Payment came after the order had ended',
+    'وصلت دفعتك بعد انتهاء الطلب رقم {number}. لم يُطلب أي منتج، وسيُعاد إليك المبلغ.',
+    'Your payment came after order {number} had ended. Nothing was ordered, and the money goes back to you.');
+
+CREATE FUNCTION souqak.tell_late_payment() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    PERFORM souqak.notify('shop.payment.late', NEW.order_id, person => o.account_id,
+        vals => jsonb_build_object('number', NEW.order_id))
+    FROM souqak.shopper_orders o WHERE o.id = NEW.order_id;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER tell_late_payment AFTER INSERT ON souqak.late_payments
+    FOR EACH ROW EXECUTE FUNCTION souqak.tell_late_payment();
+
 CREATE FUNCTION souqak.tell_order_part() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -159,7 +180,7 @@ $$;
 CREATE TRIGGER tell_team AFTER UPDATE OF payload ON team_private.state
     FOR EACH ROW EXECUTE FUNCTION souqak.tell_team();
 
-REVOKE ALL ON FUNCTION souqak.tell_order(), souqak.tell_order_part(), souqak.tell_application(),
+REVOKE ALL ON FUNCTION souqak.tell_order(), souqak.tell_late_payment(), souqak.tell_order_part(), souqak.tell_application(),
     souqak.tell_support(text, text), souqak.tell_answer(), souqak.tell_decision(), souqak.tell_team() FROM PUBLIC;
 
 COMMIT;
