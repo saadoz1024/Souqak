@@ -4,7 +4,7 @@ import {
   isEmpty, list, matching, ok, oneOf, required, shape, slug, text, wrong, yesNo,
   type Checked, type Errors, type FieldError, type Rule,
 } from "./field-rules.ts";
-import { blocks, limits, look, policies, root, targets, type Field, type Fields, type SitePage } from "./site-blocks.ts";
+import { blocks, contacts, limits, look, policies, root, targets, type Field, type Fields, type SitePage } from "./site-blocks.ts";
 
 type Seen = { blocks: number; ids: Set<string>; products: Set<string>; files: Set<string> };
 
@@ -44,7 +44,7 @@ function ruleOf(field: Field, seen: Seen, depth: number): Rule {
       const known = typeof kind === "string" && Object.hasOwn(targets, kind);
       const which = known ? targets[kind as keyof typeof targets] : null;
       const rule = which === "product" ? noted(seen.products) : which === "category" ? slug
-        : which === "policy" ? oneOf(...policies) : blockId;
+        : which === "policy" ? oneOf(...policies) : which === "contact" ? oneOf(...contacts) : blockId;
       return shape({ kind: required(oneOf(...Object.keys(targets))), ...(which && { [which]: required(rule) }) })(raw);
     };
     case "list": return list(formOf(field.of, seen, depth), field.max, true);

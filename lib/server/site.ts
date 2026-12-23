@@ -113,7 +113,7 @@ export async function showSiteVersion(member: Member, page: SitePageName, revisi
 }
 
 /** What a shopper sees: the live page, and today's name, price and state of its products. A product that is
- * hidden now is in no list, and a link to it is null. */
+ * hidden now is in no list, and a link to it is null. So is a link to a contact that the store has not given. */
 export async function publicSitePage(guest: Query, handle: string, page: SitePageName): Promise<Result<Fields>> {
   const off = closed("stores");
   if (off) return off;
@@ -123,10 +123,12 @@ export async function publicSitePage(guest: Query, handle: string, page: SitePag
   const cards = new Map((await productCards(guest, named.map(one => one.slug))).map(card => [card.slug, card]));
   const products = named.flatMap(({ id, slug }) => cards.has(slug) ? [{ id, ...cards.get(slug)! }] : []);
   const seen = new Set(products.map(one => one.id));
+  const contact = found.value.contact as Record<string, string | null> | null;
   return { ok: true, value: {
     revision: found.value.revision,
-    data: without(found.value.data, ({ product }) => typeof product === "string" && !seen.has(product)) as SitePage,
-    products, newest: await productCards(guest, found.value.newest as string[]),
+    data: without(found.value.data, named => (typeof named.product === "string" && !seen.has(named.product))
+      || (typeof named.contact === "string" && !contact?.[named.contact])) as SitePage,
+    contact, products, newest: await productCards(guest, found.value.newest as string[]),
   } };
 }
 

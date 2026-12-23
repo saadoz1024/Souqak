@@ -51,7 +51,7 @@ test("the two names the database looks for mean nothing else", () => {
   const names = (fields: Fields): string[] => Object.entries(fields)
     .flatMap(([name, field]) => [name, ...(field.kind === "list" ? names(field.of) : [])]);
   for (const fields of [root, look, ...Object.values(blocks) as Fields[]])
-    for (const name of ["product", "file", "id"]) assert.ok(!names(fields).includes(name), name);
+    for (const name of ["product", "file", "contact", "id"]) assert.ok(!names(fields).includes(name), name);
 });
 
 test("unknown blocks and fields are refused by name", () => {
@@ -97,13 +97,24 @@ test("text in one or two languages", () => {
 
 test("a link leads to a known place and never to an address", () => {
   for (const to of [{ kind: "home" }, { kind: "product", product: "cup" }, { kind: "category", category: "kitchen" },
-    { kind: "policy", policy: "returns" }, { kind: "section", section: "b1" }, null])
+    { kind: "policy", policy: "returns" }, { kind: "section", section: "b1" }, { kind: "basket" }, { kind: "branches" },
+    { kind: "contact", contact: "phone" }, { kind: "contact", contact: "email" }, null])
     assert.equal(errors(page(block("Button", { to }))), null, JSON.stringify(to));
   assert.deepEqual(inBlock("Button", { to: "https://example.invalid" }), { to: "invalid" });
   assert.deepEqual(inBlock("Button", { to: { kind: "url", url: "javascript:x" } }), { "to.url": "not_supported", "to.kind": "invalid" });
   assert.deepEqual(inBlock("Button", { to: { kind: "product" } }), { "to.product": "required" });
   assert.deepEqual(inBlock("Button", { to: { kind: "product", product: "../x" } }), { "to.product": "invalid" });
+  assert.deepEqual(inBlock("Button", { to: { kind: "product", product: "javascript:x" } }), { "to.product": "invalid" });
+  assert.deepEqual(inBlock("Button", { to: { kind: "home", product: "cup" } }), { "to.product": "not_supported" });
   assert.deepEqual(inBlock("Button", { to: { kind: "toString" } }), { "to.kind": "invalid" });
+  // The number or address itself is never typed into a block, and only what the store page saves can be chosen.
+  assert.deepEqual(inBlock("Button", { to: { kind: "contact" } }), { "to.contact": "required" });
+  for (const contact of ["whatsapp", "+966500000000", "tel:+966500000000"])
+    assert.deepEqual(inBlock("Button", { to: { kind: "contact", contact } }), { "to.contact": "invalid" });
+  const entry = { title: "x", to: { kind: "home" } };
+  assert.equal(errors(page(block("Header", { links: Array(12).fill(entry) }))), null);
+  assert.deepEqual(inBlock("Header", { links: Array(13).fill(entry) }), { links: "too_many" });
+  assert.deepEqual(inBlock("Header", { links: [{ ...entry, to: "https://example.invalid" }] }), { "links.0.to": "invalid" });
 });
 
 test("products and pictures are ids, never a copy", () => {

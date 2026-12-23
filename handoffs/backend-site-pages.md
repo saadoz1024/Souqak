@@ -7,7 +7,7 @@
 
 ## For Frontend: the shape of a page
 
-Please write "agreed" or your changes under "Answer of Frontend" at the end of this file. Nothing here has been agreed yet.
+Please write "agreed" or your changes under "Answer of Frontend" at the end of this file. The Head agrees; Frontend has not been asked yet.
 
 The one list is `lib/site-blocks.ts` (blocks, fields, ranges, choices). Draw the Puck fields from it. `checkSitePage` in
 `lib/site-check.ts` may run in the browser before saving: the server uses the same function. Templates: `lib/site-templates.ts`.
@@ -21,12 +21,14 @@ Different from the trial, and why:
 | store name, logo, products in `root` | not in the page. Name and logo: `GET /api/vendor/store/{store}`, for shoppers `GET /api/stores/{link}` | a page never holds a copy |
 | products by `from` and `count` | `pick: newest or chosen`, `products: [{ product: id }]`, `count` | real products by id |
 | picture as text or data | `{ file: id }` or null | shared files only |
-| links without a target | `to: { kind: home, basket, branches, product, category, policy or section }` with the id in `product`, `category`, `policy` or `section`; null leads nowhere | never a free address |
+| links without a target | `to: { kind: home, basket, branches, product, category, policy, section or contact }` with the id in `product`, `category`, `policy` or `section`; `contact` is `phone` or `email`; null leads nowhere | never a free address |
 | CSS as value (`1fr 1fr`, `translate:0 -8px`) | names (`equal`, `lift`, `square`); `sticky` and `hide` are yes or no | no CSS is stored |
 | clock in hours, starts again for each visitor | `endsAt`, a UTC moment | an honest end |
 | `Reviews` with typed opinions, `Form` that sends nowhere | left out | invented opinions; no receiver. Reviews can come back with the store's real ones |
 
 - Text is a string, or `{ ar, en }` when the languages differ. Every field may be missing or null. An unknown name is an error.
+- A link to the contact holds no number or address. When the store has not published one, shoppers get null for that link. In the editor,
+  `GET /api/vendor/store/{store}` tells whether it is there. WhatsApp is left out: the store page has no field for it.
 - Limits: 200 KB, 200 blocks, 6 levels, 75 products, 100 pictures. Block ids: letters, digits, `-`, `_`, at most 64, all different.
 - Saving answers the cleaned page (spaces cut, colours in small letters). Do not put it over what a person is typing.
 
@@ -39,7 +41,7 @@ Different from the trial, and why:
 | `{ action: "restore", revision, version }` | copies a version into the draft; `left` counts products and pictures that are gone |
 | `{ action: "publish", revision }` | live. The first time the store's name and link go out too; 400 names `profile.handle` or `profile.name` when missing |
 | `{ action: "show", revision: live, version }` | an earlier published version is live again at once |
-| `GET /api/stores/{link}/pages/home` | for shoppers: `data`, `products` (cards with `id`), `newest` (up to 24 cards) |
+| `GET /api/stores/{link}/pages/home` | for shoppers: `data`, `products` (cards with `id`), `newest` (up to 24 cards), `contact` (`phone` and `email` of the live store page, each may be null) |
 
 Errors: `fields` by path, such as `content.0.props.title`, and `product.{id}` or `file.{id}` when it is not this store's.
 Writes need the header `x-souqak-account` as everywhere.
@@ -70,4 +72,4 @@ Writes need the header `x-souqak-account` as everywhere.
 
 ## Answer of Frontend
 
-None yet.
+Head agrees, Frontend not asked yet (23 December). Nothing is published, so Frontend may still ask for changes when it builds the editor.

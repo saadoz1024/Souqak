@@ -328,7 +328,7 @@ test("a vendor's website", async t => {
     const stores = createPublicStores(guest, origin);
     const ask = async (...path) => said(await send(stores, "GET")(path));
     const [status, { result }] = await ask("cedar", "pages", "home");
-    assert.deepEqual([status, Object.keys(result).sort()], [200, ["data", "newest", "products", "revision"]]);
+    assert.deepEqual([status, Object.keys(result).sort()], [200, ["contact", "data", "newest", "products", "revision"]]);
     for (const path of [["nobody", "pages", "home"], ["dune", "pages", "home"], ["cedar", "pages"], ["cedar", "pages", "basket"], ["cedar", "pages", "home", "1"]])
       assert.equal((await ask(...path))[0], 404, path.join("/"));
     delete process.env.SOUQAK_PUBLIC_STORES;
@@ -353,6 +353,22 @@ test("a vendor's website", async t => {
     good(await savePage(other, "1", { profile: { name: { ar: "", en: "Dune 2" } } }));
     good(await publishPage(other, "2"));
     assert.equal(heading((await seen("dune")).data), "B");
+  });
+
+  await t.test("a link to the contact follows the live store page, and leads nowhere when the store has none", async () => {
+    const button = contact => ({ type: "Button", props: { id: contact, to: { kind: "contact", contact } } });
+    const links = async () => { const { data, contact } = await seen("dune"); return [...data.content.map(one => one.props.to), contact]; };
+    const change = async contact => good(await savePage(other, good(await readPage(other)).revision, { profile: { contact } })).revision;
+    const [phone, email] = ["phone", "email"].map(contact => ({ kind: "contact", contact }));
+    good(await publishSitePage(other, "home", await save(other, page(button("phone"), button("email")))));
+    assert.deepEqual(await links(), [null, null, null]);
+    const revision = await change({ phone: "+966 50 000 0000" });
+    assert.deepEqual(await links(), [null, null, null], "saved in the store page, not published yet");
+    good(await publishPage(other, revision));
+    assert.deepEqual(await links(), [phone, null, { phone: "+966500000000", email: null }]);
+    good(await publishPage(other, await change({ email: "shop@example.invalid" })));
+    assert.deepEqual(await links(), [null, email, { phone: null, email: "shop@example.invalid" }], "the page itself was not published again");
+    assert.deepEqual((await draft(other)).data.content.map(one => one.props.to), [phone, email], "the vendor's draft keeps both");
   });
 
   await t.test("kept drafts stay at twenty, published versions all stay", async () => {

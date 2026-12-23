@@ -276,11 +276,13 @@ $$;
 
 -- For everybody, once the server's switch for store pages is on. The link leads to the store here and
 -- nowhere else, so a store's own domain would later be one more way to the same id.
--- Of the products it answers only those of this store that are published at this moment.
+-- Of the products it answers only those of this store that are published at this moment. The contact is the
+-- one of the live store page, which shoppers see there too.
 CREATE FUNCTION souqak.public_site_page(wanted text, page_name text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT coalesce((
         SELECT jsonb_build_object('outcome', 'ok', 'revision', v.revision::text, 'data', v.data,
+            'contact', souqak.live_page(l.merchant_id) #> '{profile,contact}',
             'named', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'slug', p.slug)), '[]')
                 FROM souqak.products p WHERE p.merchant_id = l.merchant_id AND p.published
                   AND p.id = ANY (appearance_private.site_ids(v.data, 'product'))),

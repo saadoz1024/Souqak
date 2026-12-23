@@ -62,7 +62,10 @@ export const targets = {
   product: "product", category: "category", policy: "policy",
   /** The id of a block on the same page. */
   section: "section",
+  /** The store's own phone number or e-mail address, read from its store page when the page is shown. */
+  contact: "contact",
 } as const;
+export const contacts = ["phone", "email"] as const;
 export const policies = ["returns", "shipping", "privacy"] as const;
 
 /** The same design options for every block, once for all devices (`all`) and once more for phones
@@ -85,7 +88,7 @@ export const look: Fields = {
 export const root: Fields = {
   accent: colour,
   fontAr: choice("alexandria", "readex-pro"),
-  fontEn: choice("inter", "inter-tight"),
+  fontEn: choice("inter", "inter-tight", "readex-pro"),
 };
 
 const links = list(12, { title: text(60), to: link });
