@@ -7,6 +7,8 @@ import { createCustomer, createCustomerList, listCustomers, readCustomer, setBlo
 import { createCustomerExport, createOrderExport, exportCustomers, exportStoreOrders,
   exportSupplierOrders } from "../lib/server/exports.ts";
 import { createFiles } from "../lib/server/files.ts";
+import { compareStores, createComparison, createInvestorStore, createInvestorStores, createReportExport, exportReport,
+  investorStore, investorStores, sendTakesInvestors, takesInvestors } from "../lib/server/investor.ts";
 import { sendFollowers, storeFollowers } from "../lib/server/lists.ts";
 import type { Actor } from "../lib/server/reports.ts";
 import type { App, Member, Person } from "../lib/server/request.ts";
@@ -68,13 +70,13 @@ test("store pages, followers and reviews are closed, for a page that calls the f
   for (const value of offValues) {
     set(t, "stores", value);
     for (const answer of [publicStores(query, null), publicStore(query, "cedar"), publicBranches(query, "cedar"),
-      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), listReviews(query, "cup", {}),
+      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), takesInvestors(query, "shop-a"), listReviews(query, "cup", {}),
       writeReview(person(query), "cup", { stars: 5 }), changeReview(person(query), "r-1", { action: "vote", helpful: true })])
       assert.deepEqual(await answer, { ok: false, code: "stores_closed" }, String(value));
     const stores = createPublicStores(query, origin);
     const reviews = createProductReviews(async () => person(query), query, origin);
     for (const answer of [stores(request()), stores(request(), ["cedar"]), stores(request(), ["cedar", "branches"]),
-      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"),
+      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"), sendTakesInvestors(query, "shop-a"),
       reviews(request(), "cup"),
       reviews(request("POST", { stars: 5 }), "cup"),
       createShopperReview(async () => person(query), origin)(request("POST", { action: "vote" }), "r-1")])
@@ -167,6 +169,27 @@ test("a store neither sees nor exports its customers, and a supplier still expor
   assert.equal((await exportSupplierOrders(store, {})).ok, true, "traders are businesses");
   set(t, "customers", "1");
   assert.equal((await exportCustomers(store, {})).ok, true);
+});
+
+test("an investor sees no figure of any store, also not in the file", async t => {
+  const { query, asked } = database({ list: { stores: [] } });
+  const investor = { ...member(query), memberships: [{ userId: "user-a", merchantId: "shop-a", active: true,
+    permissions: ["investor.store.read", "investor.compare", "investor.report.export"] }] } as unknown as Actor;
+  const two = { stores: "cedar,maple", days: "30" };
+  for (const value of offValues) {
+    set(t, "investors", value);
+    for (const answer of [investorStores(investor, {}), investorStore(investor, "cedar", {}), compareStores(investor, two),
+      exportReport(investor, two)])
+      assert.deepEqual(await answer, { ok: false, code: "investors_closed" }, String(value));
+    for (const answer of [createInvestorStores(() => investor, origin)(request()),
+      createInvestorStore(() => investor, origin)(request(), "cedar"),
+      createComparison(() => investor, origin)(request("GET", undefined, "?stores=cedar,maple&days=30")),
+      createReportExport(() => investor, origin)(request("POST", two))])
+      assert.deepEqual(await said(answer), [503, "investors_closed"], String(value));
+  }
+  assert.deepEqual(asked, []);
+  set(t, "investors", "1");
+  assert.equal((await investorStores(investor, {})).ok, true);
 });
 
 test("a store learns how many photos a return has, and gets none of them", async t => {

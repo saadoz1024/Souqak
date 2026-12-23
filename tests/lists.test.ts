@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GET as watchGet } from "../app/api/investor/watchlist/[store]/route.ts";
 import { POST as savedPost } from "../app/api/account/saved/route.ts";
 import { GET as supplierGet } from "../app/api/vendor/favorite-suppliers/[store]/route.ts";
 import { createSavedProducts, readPage, setSaved, setWatched } from "../lib/server/lists.ts";
@@ -40,4 +41,5 @@ test("the routes stay closed without a database", async () => {
   const store = { params: Promise.resolve({ store: "shop-a" }) };
   assert.equal((await savedPost(request("/api/account/saved", { slug: "cup", saved: true }))).status, 404);
   assert.equal((await supplierGet(request("/api/vendor/favorite-suppliers/shop-a"), store)).status, 404);
+  assert.equal((await watchGet(request("/api/investor/watchlist/shop-a"), store)).status, 404);
 });
