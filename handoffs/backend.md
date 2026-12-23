@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, 06:37
+- Updated: 2026-12-23, sixth session
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -64,6 +64,26 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | `review/` | Copies of five pieces for the readers. May be deleted when the findings are settled |
 
 ## Now
+
+**Newest, 23 December, sixth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+**Job from the Head:** the backend for the vendor's own website builder. Full order: the seven points are answered in `handoffs/backend-site-pages.md` on branch `backend/site-pages` (worktree `backend-site-pages`, `node_modules` is a junction to `backend-base`: remove it with `rmdir` before the worktree goes).
+
+**State:** built, one local commit `a1b5e870` on `backend/base` b7548419. Scan clean (own scan; Gitleaks not run yet). Not pushed.
+- Green: `site-check.test.ts` and `site-pages.mjs` 27, `site-pages-native.mjs` 7 on PostgreSQL 17.12, `store-settings` both files 31, types.
+- Changed but **not run yet**: `app-database.mjs`, `applications.mjs`, `merchant-pilot-db.mjs`, `wrong-account.mjs`. `access-switches.test.ts` passed.
+
+**Left, in order**
+1. Full check: `check.sh <worktree> <tools folder>/logs-site-pages` from the tools folder. Nine parts, they queue by themselves: run it in the background.
+2. The native suites with `SOUQAK_PG_BIN`. The PostgreSQL 17.12 folder is inside the packages of the folder `ft-pr180`, next to the tools folder: `node_modules/@embedded-postgres/windows-x64/native/bin`. At least `app-database-native`, `pilot-upgrade-native`, `merchant-pilot-db`, `store`- and file-related ones, in separate runs. Some may never have run on Windows: compare a failure with `backend/base` before calling it ours.
+3. A last look at the diff (one Sonnet reader is allowed). Points to look at: the pilot editor is removed, and `souqak.settings_files`, `public_store` and `save_store_page` are replaced in the new migration.
+4. If a file changes: commit again, `pin-migrations.mjs` when the migration changed, checks again.
+5. Gitleaks, then push as `save/site-pages`. No pull request, nothing into `backend/base` without the Head, no release.
+6. Report once to the Head: commit, what is extended and replaced and why, numbers for passed, failed and not tested, and that the shape waits for Frontend's answer in the file. Questions for Saad only if needed: typed customer opinions were left out, the countdown has a real end.
+
+**Still waiting:** Saad's own yes for parts 2 to 23. No pull request for them before it.
+
+**Before this session, fifth session, older:**
 
 **Newest, 23 December, fifth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
