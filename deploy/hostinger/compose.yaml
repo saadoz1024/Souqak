@@ -9,5 +9,7 @@ services:
       - ${SOUQAK_RUNTIME_ENV:?Set the path to the private runtime env file}
     environment:
       SOUQAK_PREVIEW_MODE: hostinger
+      # The header that Caddyfile.example writes with the caller's address.
+      SOUQAK_ADDRESS_HEADER: X-Souqak-Address
     ports:
       - "127.0.0.1:3180:3180"
