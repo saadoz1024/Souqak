@@ -3,14 +3,19 @@
 import { Puck, createUsePuck, useGetPuck, type Config, type Data } from "@puckeditor/core";
 import "@puckeditor/core/no-external.css";
 import { ArrowLeft, ArrowRight, Redo2, Undo2 } from "lucide-react";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Locale, Text } from "../../lib/catalog";
-import { blocks, root, type BlockName, type SitePage } from "../../lib/site-blocks";
-import { pageOf, samePage, saveDraft, say, type Draft, type Refusal } from "../../lib/site-editor";
+import { blocks, limits, root, type Block, type BlockName, type SitePage } from "../../lib/site-blocks";
+import type { SiteProducts } from "../../lib/server/site-screen";
+import { findProducts, pageOf, productsOn, samePage, saveDraft, savedWords, type Draft, type Refusal } from "../../lib/site-editor";
 import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
 import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
 import { openQuestion } from "../store/question";
-import { EditorLang, SectionsContext, lookField, puckFields, useWords } from "./fields";
+import { GoodsContext, SectionsContext, lookField, puckFields } from "./fields";
+import { ZoomBox } from "./pick";
+import { AddItem, AddList, FieldsPlace, PageKeys, SectionList, WorkBench, titleOf } from "./sections";
+import { EditorLang, useWords } from "./words";
+import "./drag.css";
 import css from "./editor.module.css";
 
 export type EditorProps = {
@@ -19,7 +24,7 @@ export type EditorProps = {
   owner: string;
   store: string;
   name: Text;
-  products: ShopProduct[];
+  products: SiteProducts;
   /** A draft that exists. */
   draft: Draft & { data: SitePage };
   /** Without it the page can be looked at, and nothing can be changed. */
@@ -29,16 +34,40 @@ export type EditorProps = {
 const usePuck = createUsePuck();
 const both = (ar: string, en: string): Text => ({ ar, en });
 
-/** What a new block starts with. Everything else starts empty. */
+const write = both("اكتب عنوانك", "Write your title"), here = both("اكتب هنا", "Write here"), newest = { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4 };
+const home = { title: both("الرئيسية", "Home"), to: { kind: "home" } }, header = { search: true, basket: true, links: [home] };
+const named = (many: number, ar: string, en: string, more = {}) => Array.from({ length: many }, (_, at) => ({ title: both(`${ar} ${at + 1}`, `${en} ${at + 1}`), ...more }));
+
+/** What a new block starts with. Everything else starts empty. It promises nothing, because a store could publish it as it is. */
 const first: Partial<Record<BlockName, Record<string, unknown>>> = {
-  SqHeader: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
-  Header: { search: true, basket: true, links: [{ title: both("الرئيسية", "Home"), to: { kind: "home" } }] },
-  SqBanner: { title: both("اكتب عنوانك", "Write your title"), tone: "dark" },
-  SqTwo: { rows: [{ title: both("اكتب عنوانك", "Write your title"), tone: "purple" }, { title: both("اكتب عنوانك", "Write your title"), tone: "soft" }] },
-  SqDeals: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4 },
-  Products: { title: both("أحدث المنتجات", "Newest products"), pick: "newest", count: 4, row: 4, price: true },
+  SqHeader: header, Header: header,
+  SqBanner: { title: write, tone: "dark" },
+  SqTwo: { rows: [{ title: write, tone: "purple" }, { title: write, tone: "soft" }] },
+  SqTiles: { rows: [{ title: write, tone: "dark" }, { title: write, tone: "soft" }, { title: write, tone: "sand" }, { title: write, tone: "purple" }] },
+  SqCats: { title: both("تصفح الأقسام", "Browse the categories"), rows: named(4, "قسم", "Category") },
+  Categories: { title: both("التصنيفات", "Categories"), rows: named(4, "تصنيف", "Category") },
+  SqDeals: newest,
+  Products: { ...newest, row: 4, price: true },
+  MgMarquee: { pick: "newest", count: 8, speed: 30 },
+  SqFooter: { cols: [{ title: both("المتجر", "Store"), links: [home] }] },
+  Footer: { text: here, links: [home] },
+  Bar: { text: both("اكتب إعلانك هنا", "Write your notice here") },
+  Marquee: { text: both("اكتب نصًا يتحرك", "Write a text that moves") },
+  MgHero: { title: write, text: here },
+  Hero: { title: write, words: here },
+  MgBento: { rows: [{ title: write, wide: true }, { title: write }, { title: write }, { title: write, wide: true }] },
+  Slides: { rows: named(3, "شريحة", "Slide") },
+  Offer: { title: write, text: here },
+  MgNumbers: { rows: named(3, "معنى الرقم", "Meaning of number", { value: 0 }) },
+  Numbers: { rows: [1, 2, 3].map(() => ({ title: both("رقم", "Number"), text: both("معناه", "Its meaning") })) },
+  Trust: { rows: named(3, "ميزة", "Advantage") },
+  Questions: { rows: [{ title: both("اكتب سؤالًا", "Write a question"), text: both("اكتب الجواب", "Write the answer") }] },
+  List: { rows: named(3, "سطر", "Line") },
+  Free: { pieces: [{ kind: "text", text: write, x: 8, y: 14, w: 50, size: 44 }, { kind: "text", text: here, x: 48, y: 60, w: 40, size: 22 }] },
+  Columns: { ratio: "equal" },
+  Picture: { fit: "cover", ratio: "wide" },
   Heading: { value: both("اكتب عنوانًا", "Write a heading"), level: "h2" },
-  Words: { value: both("اكتب هنا", "Write here") },
+  Words: { value: here },
   Button: { value: both("اكتب كلمة الزر", "Write the button's words"), kind: "full" },
   Space: { size: 40 },
 };
@@ -77,7 +106,8 @@ const refusals: Record<Refusal, Text> = {
 
 type Shared = Omit<EditorProps, "products" | "draft"> & { start: Draft & { data: SitePage }; view: Locale; setView: (view: Locale) => void };
 const Editing = createContext<Shared | null>(null);
-const clock = (at: string | null, lang: Locale) => at ? new Date(at).toLocaleTimeString(lang === "ar" ? "ar-SA-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" }) : "";
+/** A version that is not on the screen. `mine`: this person's own work. */
+type Kept = { page: SitePage; mine: boolean; at: string | null };
 
 function Header() {
   const { owner, store, name, mayEdit, start, view, setView } = useContext(Editing)!;
@@ -85,6 +115,7 @@ function Header() {
   const data = usePuck(state => state.appState.data), history = usePuck(state => state.history), dispatch = usePuck(state => state.dispatch);
   const now = useGetPuck();
   const revision = useRef(start.revision), question = useRef<HTMLDialogElement>(null), running = useRef(false);
+  const unclear = useRef<SitePage[]>([]);
   // What the server holds, as far as this page knows.
   const [stored, setStored] = useState<SitePage>(() => pageOf(data));
   const [busy, setBusy] = useState(false);
@@ -92,11 +123,12 @@ function Header() {
   const [trouble, setTrouble] = useState<string[]>([]);
   const [theirs, setTheirs] = useState<(Draft & { data: SitePage }) | null>(null);
   // After choosing between two versions the other one stays at hand, because the server keeps only one draft.
-  const [aside, setAside] = useState<{ page: SitePage; mine: boolean } | null>(null);
+  // There can be a second such choice, so this is a list: no version leaves it by itself.
+  const [aside, setAside] = useState<Kept[]>([]), mineNow = useRef(true);
   const changed = useMemo(() => !samePage(pageOf(data), stored), [data, stored]);
 
   useEffect(() => {
-    if (!changed && !aside) return;
+    if (!changed && !aside.length) return;
     const stay = (event: BeforeUnloadEvent) => event.preventDefault();
     addEventListener("beforeunload", stay);
     return () => removeEventListener("beforeunload", stay);
@@ -109,7 +141,7 @@ function Header() {
     setBusy(true);
     setTrouble([]);
     const page = pageOf(now().appState.data);
-    const answer = await saveDraft(owner, store, from, page);
+    const answer = await saveDraft(owner, store, from, page, undefined, unclear.current);
     running.current = false;
     setBusy(false);
     if (answer.kind === "saved") {
@@ -125,10 +157,15 @@ function Header() {
   }
   const show = (page: SitePage) => dispatch({ type: "setData", data: structuredClone(page) as Data, recordHistory: true });
 
+  const keep = (one: Kept, instead?: Kept) => setAside(list => [...list.filter(old => old !== instead && !samePage(old.page, one.page)), one]);
+
   async function keepMine() {
     const other = theirs!;
     question.current!.close();
-    if (await save(other.revision)) setAside({ page: other.data, mine: false });
+    // Aside first: when the answer gets lost, the save may still have replaced their version on the server.
+    const theirOne: Kept = { page: other.data, mine: false, at: other.savedAt }, known = aside.some(old => samePage(old.page, other.data));
+    keep(theirOne);
+    if (!await save(other.revision) && !unclear.current.length && !known) setAside(list => list.filter(old => old !== theirOne));
   }
   function takeTheirs() {
     const other = theirs!, mine = pageOf(now().appState.data);
@@ -137,12 +174,14 @@ function Header() {
     show(other.data);
     setStored(other.data);
     setSavedAt(other.savedAt);
-    setAside({ page: mine, mine: true });
+    keep({ page: mine, mine: true, at: new Date().toISOString() });
+    mineNow.current = false;
   }
-  function bringBack() {
+  function bringBack(one: Kept) {
     const current = pageOf(now().appState.data);
-    show(aside!.page);
-    setAside({ page: current, mine: !aside!.mine });
+    show(one.page);
+    keep({ page: current, mine: mineNow.current, at: changed ? new Date().toISOString() : savedAt }, one);
+    mineNow.current = one.mine;
   }
 
   const Back = lang === "ar" ? ArrowRight : ArrowLeft;
@@ -159,18 +198,18 @@ function Header() {
             <button type="button" aria-label={t("تراجع", "Undo")} disabled={!history.hasPast} onClick={() => history.back()}>{lang === "ar" ? <Redo2 size={20} aria-hidden="true" /> : <Undo2 size={20} aria-hidden="true" />}</button>
             <button type="button" aria-label={t("إعادة", "Redo")} disabled={!history.hasFuture} onClick={() => history.forward()}>{lang === "ar" ? <Undo2 size={20} aria-hidden="true" /> : <Redo2 size={20} aria-hidden="true" />}</button>
           </div>
-          <p className={css.state} role="status">{busy ? t("جارٍ الحفظ", "Saving") : changed ? t("تغييرات لم تُحفظ", "Changes not saved") : savedAt ? <>{t("حُفظ", "Saved")} <bdi>{clock(savedAt, lang)}</bdi></> : t("محفوظ", "Saved")}</p>
+          <p className={css.state} role="status">{busy ? t("جارٍ الحفظ", "Saving") : changed ? t("تغييرات لم تُحفظ", "Changes not saved") : savedAt ? <>{t("حُفظ", "Saved")} <bdi>{savedWords(savedAt, lang)}</bdi></> : t("محفوظ", "Saved")}</p>
           <button type="button" className={css.save} aria-disabled={busy || !changed || undefined} onClick={() => { if (!busy && changed) void save(); }}>{busy ? t("جارٍ الحفظ", "Saving") : t("حفظ", "Save")}</button>
         </> : <p className={css.state}>{t("للمشاهدة فقط. اطلب صلاحية التعديل من مالك المتجر.", "Only for looking. Ask the store's owner for the right to change it.")}</p>}
       </div>
       {trouble.length > 0 && <div className={css.trouble} role="alert">{trouble.length > 1 || !Object.values(refusals).some(words => words[lang] === trouble[0]) ? <p>{t("لم يُحفظ. أصلح هذا أولًا:", "Not saved. Repair this first:")}</p> : null}<ul>{trouble.map(line => <li key={line}>{line}</li>)}</ul></div>}
-      {aside && <div className={css.aside} role="status"><p>{aside.mine ? t("ترى نسخة الشخص الآخر. نسختك محفوظة جانبًا ما دامت هذه الصفحة مفتوحة.", "You see the other person's version. Yours is kept aside while this page stays open.")
-        : t("ترى نسختك. نسخة الشخص الآخر محفوظة جانبًا ما دامت هذه الصفحة مفتوحة.", "You see your version. The other person's is kept aside while this page stays open.")}</p>
-        <button type="button" onClick={bringBack}>{aside.mine ? t("أظهر نسختي", "Show mine") : t("أظهر النسخة الأخرى", "Show the other one")}</button>
-        <button type="button" onClick={() => setAside(null)}>{t("لا أحتاجها", "I do not need it")}</button></div>}
+      {aside.length > 0 && <div className={css.aside} role="status"><p>{t("نسخ محفوظة جانبًا ما دامت هذه الصفحة مفتوحة:", "Versions kept aside while this page stays open:")}</p>
+        <ul>{aside.map((one, at) => <li key={at}><span>{one.mine ? t("نسختك", "Yours") : t("نسخة الشخص الآخر", "The other person's")}{one.at && <>, <bdi>{savedWords(one.at, lang)}</bdi></>}</span>
+          <button type="button" onClick={() => bringBack(one)}>{one.mine ? t("أظهر نسختي", "Show mine") : t("أظهر النسخة الأخرى", "Show the other one")}</button>
+          <button type="button" onClick={() => setAside(list => list.filter(old => old !== one))}>{t("لا أحتاجها", "I do not need it")}</button></li>)}</ul></div>}
       <dialog ref={question} className={css.question} aria-labelledby="two-versions" onClose={() => setTheirs(null)}>
         <h2 id="two-versions">{t("حفظ شخص آخر هذه الصفحة قبلك", "Somebody else saved this page before you")}</h2>
-        <p>{t("لم يضع شيء من عملك، ولم يُحفظ بعد.", "Nothing of your work is lost, and it is not saved yet.")} {theirs?.savedAt && <>{t("حُفظت النسخة الأخرى الساعة", "The other version was saved at")} <bdi>{clock(theirs.savedAt, lang)}</bdi>.</>} {t("أيهما تريد؟", "Which one do you want?")}</p>
+        <p>{t("لم يضع شيء من عملك، ولم يُحفظ بعد.", "Nothing of your work is lost, and it is not saved yet.")} {theirs?.savedAt && <>{t("حُفظت النسخة الأخرى:", "The other version was saved:")} <bdi>{savedWords(theirs.savedAt, lang)}</bdi>.</>} {t("أيهما تريد؟", "Which one do you want?")}</p>
         <button type="button" className={css.save} onClick={() => void keepMine()}>{t("احفظ نسختي مكانها", "Save mine in its place")}</button>
         <button type="button" onClick={takeTheirs}>{t("أظهر النسخة الأخرى", "Show the other version")}</button>
         <button type="button" data-safe onClick={() => question.current!.close()}>{t("ارجع إلى عملي دون حفظ", "Back to my work without saving")}</button>
@@ -179,25 +218,46 @@ function Header() {
   );
 }
 
-/** Gives the link boxes the sections of the page as it is now. */
+/** Gives the link boxes the sections of the page as it is now, and looks up products on it that the editor does not know. */
 function Sections({ children }: { children: React.ReactNode }) {
-  const lang = useContext(EditorLang), { view } = useContext(ShopContext);
+  const lang = useContext(EditorLang), { view, products } = useContext(ShopContext), { state, account, store, gone, learn, miss } = useContext(GoodsContext);
   const content = usePuck(state => state.appState.data.content);
   const list = useMemo(() => content.map(({ type, props }): [string, string] => {
-    const own = say(props.title ?? props.value, view), name = blockWords[type as BlockName]?.[lang] ?? type;
-    return [String(props.id), own ? `${name}: ${own.slice(0, 40)}` : name];
+    return [String(props.id), titleOf({ type, props } as Block, lang, view).filter(Boolean).join(": ")];
   }), [content, lang, view]);
+  const unknown = useMemo(() => state === "ok" ? productsOn(content as Block[]).filter(id => !gone.includes(id) && !products.some(one => one.id === id)).slice(0, limits.products).join(" ") : "", [content, products, gone, state]);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!unknown) return;
+    let over = false, wait: ReturnType<typeof setTimeout> | undefined;
+    void findProducts(account, store, { ids: unknown.split(" ") }).then(answer => {
+      if (over || answer === "denied") return;
+      if (typeof answer === "string") { wait = setTimeout(() => setTries(tries + 1), 10_000); return; }
+      learn(answer.list);
+      miss(unknown.split(" ").filter(id => !answer.list.some(one => one.id === id)));
+    });
+    return () => { over = true; clearTimeout(wait); };
+  }, [unknown, account, store, learn, miss, tries]);
   return <SectionsContext.Provider value={list}>{children}</SectionsContext.Provider>;
 }
 
-const overrides = { header: Header, puck: ({ children }: { children: React.ReactNode }) => <Sections>{children}</Sections> };
+const overrides = {
+  header: Header, outline: SectionList, drawer: AddList, drawerItem: AddItem, iframe: PageKeys, fields: FieldsPlace,
+  puck: function Whole({ children }: { children: React.ReactNode }) { return <Sections><WorkBench mayEdit={useContext(Editing)!.mayEdit}>{children}<ZoomBox /></WorkBench></Sections>; },
+};
 const looking = { drag: false, duplicate: false, delete: false, edit: false, insert: false };
 
 export default function SiteEditor({ products, draft, ...props }: EditorProps) {
   const { lang, name, mayEdit } = props;
   const [view, setView] = useState<Locale>("ar");
   const config = useMemo(() => configFor(lang), [lang]);
-  const shop = useMemo(() => ({ name, products, view }), [name, products, view]);
+  const [known, setKnown] = useState<ShopProduct[]>(products.list), [gone, setGone] = useState<string[]>([]);
+  // Kept in the order they came in: the newest hundred first, then what was looked up.
+  const learn = useCallback((list: ShopProduct[]) => setKnown(old => { const fresh = list.filter(one => !old.some(({ id }) => id === one.id)); return fresh.length ? [...old, ...fresh] : old; }), []);
+  const miss = useCallback((ids: string[]) => { if (ids.length) setGone(old => [...old, ...ids]); }, []);
+  const shop = useMemo(() => ({ name, products: known, view, editing: true }), [name, known, view]);
+  const { owner, store } = props, { state, total, categories } = products;
+  const goods = useMemo(() => ({ state, total, categories, account: owner, store, gone, learn, miss }), [state, total, categories, owner, store, gone, learn, miss]);
   const viewports = useMemo(() => [
     { width: 1280, height: "auto" as const, icon: "Monitor" as const, label: lang === "ar" ? "الكمبيوتر" : "Computer" },
     { width: 390, height: "auto" as const, icon: "Smartphone" as const, label: lang === "ar" ? "الجوال" : "Phone" },
@@ -207,11 +267,11 @@ export default function SiteEditor({ products, draft, ...props }: EditorProps) {
     return { viewports: { current: { width, height }, controlsVisible: true, options: viewports } };
   }, [viewports]);
   return (
-    <EditorLang.Provider value={lang}><ShopContext.Provider value={shop}><Editing.Provider value={{ ...props, start: draft, view, setView }}>
+    <EditorLang.Provider value={lang}><ShopContext.Provider value={shop}><GoodsContext.Provider value={goods}><Editing.Provider value={{ ...props, start: draft, view, setView }}>
       <div className={css.editor}>
         <Puck config={config} data={draft.data as Data} ui={ui} viewports={viewports} overrides={overrides} dictionary={lang === "ar" ? arabic : english}
           permissions={mayEdit ? undefined : looking} height="100dvh" />
       </div>
-    </Editing.Provider></ShopContext.Provider></EditorLang.Provider>
+    </Editing.Provider></GoodsContext.Provider></ShopContext.Provider></EditorLang.Provider>
   );
 }

@@ -1,20 +1,18 @@
 "use client";
 // The boxes of the editor, all drawn from lib/site-blocks.ts. There is no second list of what a block has.
 import type { Field as PuckField, Fields as PuckFields } from "@puckeditor/core";
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { contacts, look, policies, targets, type Field, type Fields } from "../../lib/site-blocks";
-import { say, write, written } from "../../lib/site-editor";
+import { findProducts, say, write, written } from "../../lib/site-editor";
 import { choiceWords, contactWords, fieldWords, lookGroups, lookWords, nameOf, policyWords, targetWords } from "../../lib/site-words";
-import { ShopContext } from "../site/views";
+import { categoryName } from "../../lib/vendor-products";
+import type { SiteProducts } from "../../lib/server/site-screen";
+import { ShopContext, type ShopProduct } from "../site/views";
+import { Board } from "./board";
+import { Pick } from "./pick";
+import { EditorLang, useWords } from "./words";
 import css from "./editor.module.css";
-
-/** The language of the editor's own words. The language of the store being written is `view` in ShopContext. */
-export const EditorLang = createContext<Locale>("ar");
-export const useWords = () => {
-  const lang = useContext(EditorLang);
-  return { lang, t: (ar: string, en: string) => lang === "ar" ? ar : en };
-};
 
 type BoxProps<T> = { label: string; value: T | null | undefined; onChange: (value: T | null) => void; readOnly?: boolean };
 
@@ -66,21 +64,9 @@ function NumberBox({ label, value, onChange, readOnly, min, max, whole }: BoxPro
   );
 }
 
-function Pick({ label, value, onChange, readOnly, options, none }: BoxProps<string> & { options: [string, string][]; none?: string }) {
-  const id = useId(), { t } = useWords();
-  return (
-    <Row label={label} id={id}>
-      <select id={id} value={value ?? ""} disabled={readOnly} onChange={event => onChange(event.target.value || null)}>
-        <option value="">{none ?? t("تلقائي", "Automatic")}</option>
-        {options.map(([name, words]) => <option key={name} value={name}>{words}</option>)}
-      </select>
-    </Row>
-  );
-}
-
-function Switch({ label, value, onChange, readOnly }: BoxProps<boolean>) {
+function Switch({ label, value, onChange, readOnly, on = false }: BoxProps<boolean> & { on?: boolean }) {
   const id = useId();
-  return <div className={css.switch}><label htmlFor={id}>{label}</label><input id={id} type="checkbox" role="switch" checked={value ?? false} disabled={readOnly} onChange={event => onChange(event.target.checked)} /></div>;
+  return <div className={css.switch}><label htmlFor={id}>{label}</label><input id={id} type="checkbox" role="switch" checked={value ?? on} disabled={readOnly} onChange={event => onChange(event.target.checked)} /></div>;
 }
 
 function Colour({ label, value, onChange, readOnly }: BoxProps<string>) {
@@ -121,46 +107,109 @@ function PictureBox({ label, value, onChange, readOnly }: BoxProps<{ file: strin
   );
 }
 
+/** What the editor knows of the store's products, and how it learns of more. */
+export type Goods = Omit<SiteProducts, "list"> & {
+  account: string; store: string;
+  /** Ids that were asked for and do not exist. */
+  gone: string[];
+  learn: (list: ShopProduct[]) => void;
+  miss: (ids: string[]) => void;
+};
+export const GoodsContext = createContext<Goods>({ state: "ok", total: 0, categories: [], account: "", store: "", gone: [], learn: () => {}, miss: () => {} });
+
+/** Why there is nothing to choose from, or null when there is. */
+function useNoGoods() {
+  const { state, total } = useContext(GoodsContext), { t } = useWords();
+  return state === "denied" ? t("لا تملك صلاحية رؤية منتجات المتجر. اطلبها من مالك المتجر.", "You do not have the right to see the store's products. Ask the store's owner for it.")
+    : state === "failed" ? t("تعذّر عرض المنتجات الآن. حمّل الصفحة من جديد.", "The products did not load. Load the page again.")
+      : total ? null : t("لا توجد منتجات منشورة في متجرك بعد", "Your store has no published products yet");
+}
+
+/** The name of a product on the page, and what is wrong with it. */
+function useProductName() {
+  const { lang, t } = useWords(), { products } = useContext(ShopContext), { gone, state } = useContext(GoodsContext);
+  return (id: string) => {
+    const one = products.find(product => product.id === id);
+    if (one) return one.published ? say(one.name, lang) : `${say(one.name, lang)} (${t("غير منشور", "not published")})`;
+    return gone.includes(id) ? t("منتج لم يعد موجودًا", "A product that no longer exists") : state === "ok" ? t("جارٍ البحث عن المنتج", "Looking for the product") : t("منتج مختار", "A chosen product");
+  };
+}
+
+/** Choosing products by name. A store with more products than the editor holds is searched on the server. */
+function Goods({ chosen, only, full, onPick, readOnly }: { chosen: string[]; only?: boolean; full?: boolean; onPick: (id: string, on: boolean) => void; readOnly?: boolean }) {
+  const { lang, t } = useWords(), { products } = useContext(ShopContext), goods = useContext(GoodsContext);
+  const { account, store, total, learn } = goods, none = useNoGoods(), nameOne = useProductName(), group = useId();
+  const [search, setSearch] = useState(""), [found, setFound] = useState<{ search: string; total: number; ids: string[] } | "failed" | null>(null);
+  const published = products.filter(one => one.published), more = total > published.length, wanted = search.trim();
+  useEffect(() => {
+    if (!more || !wanted) return;
+    let over = false;
+    const wait = setTimeout(async () => {
+      const answer = await findProducts(account, store, { search: wanted });
+      if (over) return;
+      if (typeof answer === "string") return setFound("failed");
+      learn(answer.list);
+      setFound({ search: wanted, total: answer.total, ids: answer.list.map(({ id }) => id) });
+    }, 300);
+    return () => { over = true; clearTimeout(wait); };
+  }, [more, wanted, account, store, learn]);
+  // The chosen ones stand first, as they were when the list opened or a search began. Ticking moves nothing: another product
+  // would come under the pointer, and the second press of a double click would take it.
+  const [top, setTop] = useState(chosen);
+  const has = ({ name }: ShopProduct) => [name.ar, name.en].some(one => one.toLocaleLowerCase().includes(wanted.toLocaleLowerCase()));
+  const answer = found && found !== "failed" && found.search === wanted ? found : null;
+  const hits = !wanted ? published : answer ? answer.ids.flatMap(id => published.filter(one => one.id === id)) : published.filter(has);
+  const rest = wanted ? answer ? answer.total - answer.ids.length : 0 : total - hits.length;
+  const line = (id: string) => (
+    <li key={id}><label><input type={only ? "radio" : "checkbox"} name={group} checked={chosen.includes(id)} disabled={readOnly || full && !chosen.includes(id)} onChange={event => onPick(id, event.target.checked)} /><bdi>{nameOne(id)}</bdi></label></li>
+  );
+  return <>
+    {none ? <p className={css.hint}>{none}</p> : total > 10 && !readOnly && <input type="search" value={search} aria-label={t("ابحث باسم المنتج", "Search by product name")} placeholder={t("ابحث باسم المنتج", "Search by product name")} onChange={event => { setSearch(event.target.value); setTop(chosen); }} />}
+    <ul>{[...new Set([...top, ...chosen.filter(id => !hits.some(one => one.id === id)), ...hits.map(({ id }) => id)])].map(line)}</ul>
+    {wanted && <p className={css.hint} role="status">{found === "failed" && more ? t("تعذّر البحث الآن. حاول مرة أخرى.", "Searching did not work just now. Try again.")
+      : more && !answer ? t("جارٍ البحث", "Searching") : t(`النتائج: ${answer?.total ?? hits.length}`, `Found: ${answer?.total ?? hits.length}`)}</p>}
+    {rest > 0 && <p className={css.hint}>{t(`و${rest.toLocaleString("en-US")} غيرها. ابحث بالاسم لتجدها.`, `And ${rest.toLocaleString("en-US")} more. Search by name to find them.`)}</p>}
+  </>;
+}
+
 type Link = { kind: string } & Record<string, string>;
 function LinkBox({ label, value, onChange, readOnly, sections }: BoxProps<Link> & { sections: [string, string][] }) {
-  const { lang, t } = useWords(), { products } = useContext(ShopContext);
+  const { lang, t } = useWords(), { categories } = useContext(GoodsContext), nameOne = useProductName();
   const options: Record<string, [string, string][]> = {
-    product: products.map(({ id, name }) => [id, say(name, lang)]), section: sections,
+    section: sections, category: categories.map(slug => [slug, categoryName(slug, lang)]),
     policy: policies.map(name => [name, policyWords[name]![lang]]), contact: contacts.map(name => [name, contactWords[name]![lang]]),
   };
   const [half, setHalf] = useState("");
   const kind = half || value?.kind || "", needs = targets[kind as keyof typeof targets];
+  const which = value?.kind && targets[value.kind as keyof typeof targets], old = which && value[which];
+  const leads = !value ? "" : [targetWords[value.kind]?.[lang], old && (which === "product" ? nameOne(old) : options[which!]?.find(([name]) => name === old)?.[1])].filter(Boolean).join(": ");
   return (
     <div className={css.group}>
       <Pick label={label} value={kind} readOnly={readOnly} none={t("لا يؤدي إلى مكان", "Leads nowhere")}
-        // A category is chosen from the store's own list. The page does not have that list yet.
-        options={Object.keys(targets).filter(name => name !== "category" || kind === "category").map(name => [name, targetWords[name]![lang]])}
+        options={Object.keys(targets).map(name => [name, targetWords[name]![lang]])}
         onChange={next => {
           const more = next && targets[next as keyof typeof targets];
-          // Half a link would be refused by the server, so it waits here for its second part.
-          setHalf(more ? next : "");
-          onChange(next && !more ? { kind: next } as Link : null);
+          // Half a link would be refused by the server. It waits here for its second part, and the page keeps the old one until then.
+          setHalf(more && next !== value?.kind ? next : "");
+          if (!more) onChange(next ? { kind: next } as Link : null);
         }} />
-      {needs && options[needs] && <Pick label={targetWords[kind]![lang]} value={value?.[needs]} readOnly={readOnly} none={t("اختر", "Choose")}
+      {half && <p className={css.hint} role="status">{t("اختر أدناه ليتغير الرابط.", "Choose below to change the link.")} {leads ? <>{t("حتى ذلك الحين يؤدي إلى: ", "Until then it leads to: ")}<bdi>{leads}</bdi></> : t("حتى ذلك الحين لا يؤدي إلى مكان.", "Until then it leads nowhere.")}</p>}
+      {needs === "product" && <fieldset className={css.products}><legend>{targetWords[kind]![lang]}</legend>
+        <Goods only chosen={value?.product && !half ? [value.product] : []} readOnly={readOnly} onPick={id => { setHalf(""); onChange({ kind, product: id } as Link); }} /></fieldset>}
+      {needs && options[needs] && <Pick label={targetWords[kind]![lang]} value={half ? null : value?.[needs]} readOnly={readOnly} none={t("اختر", "Choose")}
         options={value?.[needs] && !options[needs].some(([name]) => name === value[needs]) ? [...options[needs], [value[needs], t("غير موجود", "No longer there")]] : options[needs]}
-        onChange={which => { if (which) setHalf(""); onChange(which ? { kind, [needs]: which } as Link : null); if (!which) setHalf(kind); }} />}
+        onChange={which => { if (which) { setHalf(""); onChange({ kind, [needs]: which } as Link); } }} />}
     </div>
   );
 }
 
 function ProductsBox({ label, value, onChange, readOnly, max }: BoxProps<{ product: string }[]> & { max: number }) {
-  const { lang, t } = useWords(), { products } = useContext(ShopContext);
-  const chosen = (value ?? []).map(({ product }) => product), full = chosen.length >= max;
-  const gone = chosen.filter(id => !products.some(one => one.id === id));
+  const chosen = (value ?? []).map(({ product }) => product);
   const flip = (id: string, on: boolean) => onChange((on ? [...chosen, id] : chosen.filter(one => one !== id)).map(product => ({ product })));
-  const line = (id: string, name: string) => (
-    <li key={id}><label><input type="checkbox" checked={chosen.includes(id)} disabled={readOnly || full && !chosen.includes(id)} onChange={event => flip(id, event.target.checked)} /><bdi>{name}</bdi></label></li>
-  );
   return (
     <fieldset className={css.products}>
       <legend>{label} <bdi>({chosen.length}/{max})</bdi></legend>
-      {!products.length && !gone.length ? <p className={css.hint}>{t("لا توجد منتجات منشورة في متجرك بعد", "Your store has no published products yet")}</p>
-        : <ul>{gone.map(id => line(id, t("منتج غير منشور", "A product that is not published")))}{products.map(({ id, name }) => line(id, say(name, lang)))}</ul>}
+      <Goods chosen={chosen} full={chosen.length >= max} onPick={flip} readOnly={readOnly} />
     </fieldset>
   );
 }
@@ -195,7 +244,7 @@ function LookBox({ value, onChange, readOnly }: Omit<BoxProps<Look>, "label">) {
 export const SectionsContext = createContext<[string, string][]>([]);
 
 /** One box for every kind of field that is not a list or a place for blocks. */
-function Box({ field, name, value, onChange, readOnly }: { field: Field; name: string; value: unknown; onChange: (value: unknown) => void; readOnly?: boolean }) {
+export function Box({ field, name, value, onChange, readOnly }: { field: Field; name: string; value: unknown; onChange: (value: unknown) => void; readOnly?: boolean }) {
   const lang = useContext(EditorLang), sections = useContext(SectionsContext);
   // The value was checked against this very field, so each box may trust its type.
   const same = { label: name, value: value as never, onChange, readOnly };
@@ -203,7 +252,7 @@ function Box({ field, name, value, onChange, readOnly }: { field: Field; name: s
     case "text": return <TextBox {...same} max={field.max} lines={field.lines} />;
     case "number": return <NumberBox {...same} min={field.min} max={field.max} whole={field.whole} />;
     case "choice": return <Pick {...same} options={field.of.map(one => [one, nameOf(choiceWords, one, lang)])} />;
-    case "yes": return <Switch {...same} />;
+    case "yes": return <Switch {...same} on={field.on} />;
     case "colour": return <Colour {...same} />;
     case "moment": return <Moment {...same} />;
     case "picture": return <PictureBox {...same} />;
@@ -223,6 +272,7 @@ export function puckFields(fields: Fields, owner: string, lang: Locale): PuckFie
   const one = (name: string, field: Field): PuckField => {
     const label = nameOf(fieldWords, name, lang, owner);
     if (field.kind === "slot") return { type: "slot" };
+    if (owner === "Free" && name === "pieces") return { type: "custom", label, render: ({ value, onChange, readOnly }) => <Board label={label} value={value} onChange={onChange} readOnly={readOnly} /> };
     if (field.kind === "list") return {
       type: "array", label, max: field.max, defaultItemProps: {},
       arrayFields: Object.fromEntries(Object.entries(field.of).map(([key, inner]) => [key, one(key, inner)])),
