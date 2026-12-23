@@ -71,3 +71,6 @@ Thumbs.db
 
 # Test pictures, copied there by tools/app-local.mjs while it runs
 /public/design/test-one-product-*.webp
+
+# The private drawings of the vendor's first page (the repository is public)
+/public/design/vendor-start/

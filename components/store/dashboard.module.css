@@ -8,6 +8,8 @@
 .place, .leave { display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding-inline: 12px; border-radius: 12px; }
 .later { color: #6f7483; } /* paler, and still 4.5 to 1 on white */
 .later svg { opacity: .5; }
+.lock { margin-inline-start: auto; }
+.toggle { display: none; }
 a.place:hover { background: #f6f8fa; }
 .now, a.now:hover { color: var(--purple); background: rgb(116 68 164 / 5%); font-weight: 500; }
 .end { margin-block-start: auto; padding-block-start: 24px; }
@@ -19,6 +21,13 @@ a.place:hover { background: #f6f8fa; }
   .side { display: none; }
   .content { padding: 16px; }
   .body { min-height: 0; }
+  .body:has(> .phone) { flex-direction: column; }
+  .phone { display: block; inline-size: auto; padding: 16px 16px 0; background: none; }
+  .phone .toggle { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 48px; padding-inline: 16px; border: 1px solid var(--line-strong); border-radius: 12px; color: var(--ink); background: #fff; font-weight: 500; }
+  .phone .toggle svg:last-child { margin-inline-start: auto; }
+  .phone[data-open] .toggle svg:last-child { transform: rotate(180deg); }
+  .phone .title, .phone .menu { display: none; }
+  .phone[data-open] .menu { display: flex; margin-block-start: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 }
 @media (forced-colors: active) {
   .now { color: HighlightText; background: Highlight; forced-color-adjust: none; }
