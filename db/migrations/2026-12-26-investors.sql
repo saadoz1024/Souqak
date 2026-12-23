@@ -287,7 +287,7 @@ $$;
 
 -- The numbers of one store in one period, before anything is hidden. NEVER answer this to anybody:
 -- only the functions below, which hide what is closed.
-CREATE FUNCTION souqak.investor_numbers(store text, first_day date, last_day date,
+CREATE FUNCTION souqak.investor_numbers(store text, first_day date, last_day date, customers boolean,
     OUT sales bigint, OUT orders bigint, OUT average bigint, OUT sales_percent numeric,
     OUT orders_percent numeric, OUT new_customers bigint, OUT repurchase_percent numeric,
     OUT return_percent numeric, OUT counted boolean)
@@ -309,25 +309,29 @@ BEGIN
     average := CASE WHEN orders > 0 THEN round(sales::numeric / orders) END;
     sales_percent := souqak.change_of(sales, old_sales);
     orders_percent := souqak.change_of(orders, old_orders);
+    -- Reading every customer costs much more than the rest, and a list of stores does not show them.
+    IF customers THEN
     SELECT count(*) FILTER (WHERE c.orders > 0 AND c.since >= souqak.riyadh_start(first_day)
                 AND c.since < souqak.riyadh_start(last_day + 1)),
         -- Of all customers until today, those with a second order.
         round(100.0 * count(*) FILTER (WHERE c.orders > 1) / nullif(count(*) FILTER (WHERE c.orders > 0), 0), 1)
     INTO new_customers, repurchase_percent
     FROM souqak.customer_rows(store) c;
+    END IF;
     return_percent := souqak.investor_return_percent(store, first_day, last_day);
 END
 $$;
 
 -- One store as one investor sees it in one period.
-CREATE FUNCTION souqak.investor_summary(store text, investor text, first_day date, last_day date)
+CREATE FUNCTION souqak.investor_summary(store text, investor text, first_day date, last_day date,
+    customers boolean DEFAULT true)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     access jsonb := souqak.investor_access(store, investor);
     n record;
 BEGIN
-    SELECT * INTO n FROM souqak.investor_numbers(store, first_day, last_day);
+    SELECT * INTO n FROM souqak.investor_numbers(store, first_day, last_day, customers);
     RETURN jsonb_build_object('access', access,
         'salesMinor', souqak.investor_measure(access, '{sales}', n.sales),
         'salesGrowthPercent', souqak.investor_measure(access, '{growth}', n.sales_percent,
@@ -577,7 +581,7 @@ BEGIN
           AND (wanted->>'city' IS NULL OR souqak.search_text(l.card->>'city') = souqak.search_text(wanted->>'city'))
           AND (wanted->>'watched' IS NULL OR l.watched)
     ), counted AS MATERIALIZED (
-        SELECT f.*, souqak.investor_summary(f.id, investor, last_day - 29, last_day) AS summary FROM found f
+        SELECT f.*, souqak.investor_summary(f.id, investor, last_day - 29, last_day, false) AS summary FROM found f
     ), ordered AS (
         SELECT c.*, row_number() OVER (ORDER BY
             CASE ordering WHEN 'sales' THEN (c.summary #>> '{salesMinor,value}')::numeric
@@ -863,7 +867,8 @@ REVOKE ALL ON FUNCTION souqak.investor_plan_of(text), souqak.investor_return_per
     souqak.investor_listed(text), souqak.investor_business(text), souqak.investor_access(text, text),
     souqak.investor_measure(jsonb, text[], numeric, text), souqak.investor_card(text),
     souqak.best_sellers_between(text, date, date, integer, integer),
-    souqak.investor_numbers(text, date, date), souqak.investor_summary(text, text, date, date),
+    souqak.investor_numbers(text, date, date, boolean),
+    souqak.investor_summary(text, text, date, date, boolean),
     souqak.investor_details(text, text, date, date), souqak.investor_rounded(numeric),
     souqak.investor_market(text, date, date, boolean), souqak.investor_comparison(text, jsonb),
     souqak.consent_view(text), souqak.read_investor_consent(), souqak.set_investor_consent(jsonb),
