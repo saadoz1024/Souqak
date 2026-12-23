@@ -34,6 +34,12 @@ export function restore(raw: string, products: Listing[]): Device {
   }
   return { items, saved };
 }
+/** What lies in the device's basket although the list does not have it, by slug. */
+export function hiddenItems(raw: string | null, products: Listing[]): Bag {
+  const listed = new Set(products.map(({ slug }) => slug));
+  return Object.fromEntries(Object.entries(raw ? JSON.parse(raw).items as Bag : {})
+    .filter(([slug, n]) => !listed.has(slug) && Number.isInteger(n) && n > 0 && n <= 99));
+}
 export function change(items: Bag, slug: string, qty: number): Bag {
   const next = { ...items };
   if (qty > 0 && Number.isInteger(qty)) next[slug] = Math.min(qty, 99);

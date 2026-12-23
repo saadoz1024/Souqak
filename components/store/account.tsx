@@ -50,6 +50,7 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
   }
 
   async function leave() {
+    if (busy) return;
     setBusy(true);
     setFailed(false);
     const left = await signOut();
@@ -69,7 +70,7 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
       <div className={css.panel} id="account-panel" hidden={!open}>
         <svg className={css.pointer} viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z" /></svg>
         <div className={css.card}>
-          <button type="button" className={css.leave} disabled={busy} onClick={leave}>
+          <button type="button" className={css.leave} aria-disabled={busy || undefined} onClick={leave}>
             <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 6.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 17 5v10a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 15v-1.5M2 10h10M9 7l3 3-3 3" /></svg>
             <span>{t("تسجيل الخروج", "Sign out")}</span>
           </button>

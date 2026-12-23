@@ -491,3 +491,15 @@ test("basket-only clear rejects a stale confirmation even if quantities match ag
     assert.equal(db.committed, current);
   }
 });
+
+test("products leave in one step, also those that the list does not have", async (t) => {
+  const db = device(t);
+  const before = { items: { iphone: 1, watch: 2, "left-the-shop": 3 }, saved: ["watch", "left-the-shop"], revision: "first" };
+  await accessDevice(products, () => JSON.stringify(before));
+  const read = () => JSON.parse(db.committed!);
+  await accessDevice(products, { drop: ["left-the-shop"], saved: false });
+  assert.deepEqual({ ...read(), revision: "first" }, { ...before, items: { iphone: 1, watch: 2 } }, "a favourite stays");
+  assert.notEqual(read().revision, "first");
+  await accessDevice(products, { drop: ["watch", "left-the-shop"], saved: true });
+  assert.deepEqual([read().items, read().saved], [{ iphone: 1 }, []]);
+});

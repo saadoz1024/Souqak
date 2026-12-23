@@ -87,7 +87,9 @@ export async function changeOne(account: string, store: string, { id, revision }
   }
   if (response.ok) {
     const answer = await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null;
-    const status = answer?.result?.status;
+    // Not our server's answer, so nobody has said that it is saved.
+    if (answer?.result === undefined) return "unconfirmed";
+    const status = answer.result?.status;
     if (status && known.has(status)) saved?.(status);
     return null;
   }

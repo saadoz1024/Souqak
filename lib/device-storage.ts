@@ -35,11 +35,23 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
+/** Takes products out in one step, also those that the list does not have. `saved`: out of the favourites too. */
+export type Drop = { drop: string[]; saved: boolean };
+function without(raw: string, { drop, saved }: Drop) {
+  const device = JSON.parse(raw), out = new Set(drop);
+  return JSON.stringify({
+    ...device,
+    items: Object.fromEntries(Object.entries(device.items).filter(([slug]) => !out.has(slug))),
+    saved: saved ? device.saved.filter((slug: string) => !out.has(slug)) : device.saved,
+    revision: crypto.randomUUID(),
+  });
+}
+
 // Unlike separate localStorage calls in different renderers, one IndexedDB
 // read/write transaction observes every previous committed increment.
 export async function accessDevice(
   products: Product[],
-  change?: "clear" | ((raw: string | null) => string | null),
+  change?: "clear" | Drop | ((raw: string | null) => string | null),
   tickets: string[] = [],
 ): Promise<string | null> {
   return (await transactDevice(products, change, tickets)).raw;
@@ -50,6 +62,7 @@ async function transactDevice(
   change?:
     | "clear"
     | { basketRevision: string }
+    | Drop
     | ((raw: string | null) => string | null),
   tickets: string[] = [],
 ): Promise<{ raw: string | null; cleared: boolean }> {
@@ -85,7 +98,7 @@ async function transactDevice(
           const clearAll = change === "clear";
           if (
             clearAll ||
-            (typeof change === "object" && previous === change.basketRevision)
+            (typeof change === "object" && "basketRevision" in change && previous === change.basketRevision)
           ) {
             // Exercise removal permission without touching an existing value.
             if (clearAll && localStorage.getItem(key) === null)
@@ -106,6 +119,8 @@ async function transactDevice(
               canceled,
             );
             cleared = true;
+          } else if (typeof change === "object" && "drop" in change) {
+            result = previous && without(previous, change);
           } else {
             result = reconcile(
               previous,

@@ -50,6 +50,7 @@ export function Dashboard({ lang, current, header, children }: {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
 
   async function leave() {
+    if (busy) return;
     setBusy(true);
     setFailed(false);
     if (await signOut()) return window.location.assign("/sign-in");
@@ -81,7 +82,7 @@ export function Dashboard({ lang, current, header, children }: {
             {header.visitor === "in" && (
               <div className={css.end}>
                 <p role="alert">{failed && t("تعذّر تسجيل الخروج. حاول مرة أخرى.", "Logging out did not work. Try again.")}</p>
-                <button type="button" className={css.leave} disabled={busy} onClick={leave}>
+                <button type="button" className={css.leave} aria-disabled={busy || undefined} onClick={leave}>
                   <MenuIcon name="leave" width={1.3} /><span>{t("تسجيل الخروج", "Log out")}</span>
                 </button>
               </div>

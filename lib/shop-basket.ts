@@ -104,12 +104,15 @@ export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "sto
   & { unsure?: true };
 
 /** A guest's basket knows only the public list: whether a product is sold out, but not whether there are enough of it. */
-export function deviceLines(items: Record<string, number>, products: ShopProduct[], pictures: Record<string, string | null>, lang: Locale): Line[] {
-  return products.flatMap(product => items[product.slug] ? [{
+export function deviceLines(items: Record<string, number>, products: ShopProduct[], pictures: Record<string, string | null>, lang: Locale, hidden: Record<string, number> = {}): Line[] {
+  // What left the shop is shown as in the basket of an account: without a name or a price, and it can only leave.
+  const gone = Object.entries(hidden).map(([slug, quantity]): Line => ({
+    key: slug, optionId: null, option: null, slug, name: null, store: null, image: null, quantity, priceMinor: null, originalMinor: null, short: null }));
+  return products.flatMap((product): Line[] => items[product.slug] ? [{
     key: product.slug, optionId: null, option: null, slug: product.slug, name: product.name, store: storeName((lang === "ar" ? product.storeAr : product.storeEn) ?? product.store, lang), image: pictures[product.slug] ?? null,
     quantity: items[product.slug]!, priceMinor: product.priceHalalas,
     originalMinor: Math.max(product.originalHalalas, product.priceHalalas), short: product.unsure ? "unknown" : product.soldOut ? "all" : null,
-  }] : []);
+  }] : []).concat(gone);
 }
 
 /** Only this can be chosen and counts in the sums. The order has the same rule: review_checkout wants "sufficient" for every line. */

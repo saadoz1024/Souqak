@@ -42,13 +42,13 @@
 .prices s { color: #c93527; font-size: 18px; font-weight: 500; line-height: 24px; }
 .stepper { display: flex; align-items: center; gap: 4px; }
 .step { position: relative; display: grid; place-items: center; inline-size: 32px; block-size: 32px; border: 1px solid transparent; border-radius: 50%; background: #f1f3f7; color: #0c0a20; }
-.step:disabled, .step[aria-disabled] { color: #868c9b; cursor: not-allowed; }
+.step[aria-disabled] { color: #868c9b; cursor: not-allowed; }
 .qty { display: grid; place-items: center; min-inline-size: 32px; block-size: 32px; font-weight: 500; }
 .quantity { color: #555463; }
 .out { min-block-size: 44px; padding-inline: 16px; border: 1px solid var(--line-strong); border-radius: 12px; font-weight: 500; }
 
 .problem { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 16px 48px 0; padding: 10px 16px; border: 1px solid #e9b8b3; border-radius: 12px; color: #b3261e; font-size: 14px; line-height: 21px; }
-.problem button:disabled { color: #868c9b; }
+.problem button[aria-disabled] { color: #868c9b; }
 .problem a, .problem button { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .wait { padding: 48px; color: var(--grey); }
 .device { margin: 24px 48px 0; padding: 20px 24px; border: 1px solid #e9ebf0; border-radius: 16px; background: #f9fafc; }

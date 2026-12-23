@@ -180,11 +180,11 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   const items: Record<string, number> = {};
   const saved = new Set<string>();
   if (!account) {
-    const lines = deviceLines(device.items, products, pictures, lang);
+    const lines = deviceLines(device.items, products, pictures, lang, device.hidden);
     return {
-      account, device, lines, items: device.items, saved: device.saved, count: device.count, loaded: device.loaded,
+      account, device, lines, items: device.items, saved: device.saved, count: pieces(lines), loaded: device.loaded,
       refused: device.error ? device.loaded ? "device" as const : "device_unread" as const : null, busy: false, owner, retry, forget,
-      add: (slug: string) => once(slug, async () => { device.add(slug, 1); return true; }),
+      add: (slug: string) => once(slug, () => device.add(slug, 1)),
       set: ({ slug }: Place, quantity: number | null) => device.quantity(slug, quantity ?? 0),
       toggle: (slug: string) => device.toggle(slug),
       clear: async () => await device.prepareBasketClear()() === "cleared",
@@ -207,11 +207,12 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   const busy = reading || refreshing;
   return {
     account, device, lines, items, saved: [...saved], loaded: stored !== null, busy, owner, retry, forget,
-    // Without a basket and without anybody reading it, that is said, however often it was tried.
-    refused: refused ?? (!stored && !busy ? "unavailable" as const : null),
+    // Without a basket that is said, however often it was tried. `busy` says that it is being tried now.
+    refused: refused ?? (!stored ? "unavailable" as const : null),
     count: pieces(lines) + added.reduce((sum, key) => sum + items[key]!, 0),
     add: (slug: string) => once(slug, async () => await save({ type: "add", slug }) === null),
-    set: ({ slug, optionId }: Place, quantity: number | null) => void save({ type: "quantity", slug, ...(optionId && { optionId }), quantity }),
+    /** True once it is saved. */
+    set: async ({ slug, optionId }: Place, quantity: number | null) => await save({ type: "quantity", slug, ...(optionId && { optionId }), quantity }) === null,
     toggle: (slug: string) => void save({ type: "save", slug, saved: !saved.has(slug) }),
     clear: async () => await save({ type: "clear" }) === null,
     /** What the server answered last. */
