@@ -65,6 +65,25 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, ninth session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
+
+**Orders of the Head today:** opening a store, then the plan step (both approved), then full check of everything together after Code Review, merge, and one report. Then database 1 to 3, registering, V057, gaps. Closing a store by the vendor stays out. At least one document per kind is fine as a start. No pull requests from us. At most four test databases for us and helpers.
+
+**One line of local commits, not pushed, not merged.** Branch `backend/store-opening`, worktree `backend-site-pages`: ca6503a3 (keep) > b28da140 (stock) > a70c8a13 (documents) > 40012ca6 > 253837b1. Scan clean from 23f2f4ef.
+- 40012ca6 repairs a70c8a13: its migration used temporary functions, and the real migration owner may not make them. The embedded suites did not show it, `test-db.mjs migrations` did. **Run that check for every new migration.** A text to replace inside a function must stay on one line, because files here have CRLF.
+- 253837b1: opening (`2026-12-31-store-opening.sql`, `lib/server/opening.ts`, `api/vendor/opening/{store}`, right `vendor.store.open`), shipping ready in the setup list, and the plan step (`2026-12-31-store-plan.sql`). `tests/store-opening.mjs` 10 of 10, seven rules broken on purpose and all caught, `tests/store-opening-native.mjs` 3 of 3 on PostgreSQL 17 (two openings at once, 20 times). Add that suite to the list in `native.sh`.
+- Shape sent to Website UI and Vendor Dashboard before building. Tell them, Supplier and Frontend when it is in `backend/base`.
+- Full check of a70c8a13: 1385 passed, 9 failed in `runner` and the migrations part red, all from the fault that 40012ca6 repairs.
+- Full check of 253837b1: running, `logs-opening` in the tools folder.
+- Code Review has all five commits, but reads parts 3, 7, 12, 18, 20 and 23 for main first.
+- To tell the Head: the period of a chosen plan starts on the day of the approval, not of the opening.
+
+**`backend/base` = 13fabcda, local, not pushed:** join of main 25ac1951 (part 2 is in). Outside `tools/demo` nothing changed; types, migrations and the 50 demo tests green. Push it together with the next join after a full check. Conflicts of such a join: main equals the part, so our side is right; check it with `git diff <part> origin/main -- <file>`.
+
+**Helper at work** (database 1 and 2): worktree `backend-database`, same order as before; report in `handoffs/backend-database-drills.md` there.
+
+**Older, eighth session:**
+
 **Newest, 23 December, eighth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **Decided since the last session**
