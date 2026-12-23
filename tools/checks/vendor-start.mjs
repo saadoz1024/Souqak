@@ -156,9 +156,13 @@ export default async function check({ origin, people, as }) {
     });
     // These stop the database for everybody, so nothing else runs beside them.
     add(alone, `loading-${lang}-${width}`, async () => {
-      const cookies = await session("applicantChecking"), slow = as(null, "SELECT pg_sleep(4)");
+      const cookies = await session("applicantChecking"), began = Date.now();
+      let free = false;
+      const slow = as(null, "SELECT pg_sleep(10)").then(() => { free = true; });
       const { context, page, errors, main, n } = await open("applicantChecking", lang, width, { cookies, wait: "commit" });
-      await main.getByRole("status").getByText(["جارٍ التحميل", "Loading"][n]).waitFor({ state: "attached", timeout: 3500 });
+      await main.getByRole("status").getByText(["جارٍ التحميل", "Loading"][n]).waitFor({ state: "attached", timeout: 9500 });
+      assert.equal(free, false, "it shows while the database still works");
+      console.log("     loading shown after " + (Date.now() - began) + " ms, with opening the browser window");
       await shot(page, `loading-${lang}-${width}`);
       await slow;
       await shows(main, titles.applicantChecking[n]);
