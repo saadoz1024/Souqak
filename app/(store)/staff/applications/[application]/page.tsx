@@ -6,8 +6,9 @@ import { ApplicationReview } from "../../../../../components/store/staff-applica
 import { ApplicationLoading, ListFrame, StaffNotice } from "../../../../../components/store/staff-applications";
 import { StaffFrame } from "../../../../../components/store/staff-frame";
 import type { Locale } from "../../../../../lib/catalog";
-import { mayDecide, mayRead, pageVisitor, readOne } from "../../../../../lib/server/staff-page";
+import { mayDecide, mayRead, readOne } from "../../../../../lib/server/staff-page";
 import type { Staff } from "../../../../../lib/server/request";
+import { pageVisitor } from "../visitor";
 
 export const dynamic = "force-dynamic";
 const locale = async (): Promise<Locale> => (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";

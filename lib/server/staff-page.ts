@@ -1,6 +1,4 @@
 // What every page of Souqak's team asks first: who is here, and with which staff rights. Server only.
-import { cache } from "react";
-import { headers } from "next/headers";
 import { staffPermits } from "../membership.ts";
 import { pageSize, type HistoryLine, type Row, type StaffApplication, type Status } from "../staff-applications.ts";
 import { app, type App, type Staff } from "./request.ts";
@@ -12,9 +10,6 @@ export async function staffVisitor(sent: Headers, open: () => Promise<App | null
   const staff = await (await open())?.who.staff(sent);
   return staff?.granted.length ? staff : null;
 }
-
-/** Once for each request, for the title and the page together. */
-export const pageVisitor = cache(async () => staffVisitor(await headers()));
 
 export const mayRead = (staff: Staff) => staffPermits(staff.granted, "staff.application.read");
 export const mayDecide = (staff: Staff) => staffPermits(staff.granted, "staff.application.review");

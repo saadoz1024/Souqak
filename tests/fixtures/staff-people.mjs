@@ -5,8 +5,9 @@ import { readApplication, saveApplication, sendApplication, startApplication } f
 import { decideApplication, openApplication } from "../../lib/server/staff.ts";
 
 export const rights = { read: ["staff.application.read"], decide: ["staff.application.read", "staff.application.review"], other: ["staff.support.read"] };
-/** teamOne and teamTwo decide, teamReads only reads, teamOther works on something else. */
-const cast = { teamOne: rights.decide, teamTwo: rights.decide, teamReads: rights.read, teamOther: rights.other };
+/** teamOne and teamTwo decide, teamReads only reads, teamOther works on something else.
+ * teamLeaves decides until a check takes the right away. */
+const cast = { teamOne: rights.decide, teamTwo: rights.decide, teamReads: rights.read, teamOther: rights.other, teamLeaves: rights.decide };
 
 export const good = result => {
   if (!result.ok) throw Error("Test application: " + JSON.stringify(result));
@@ -25,7 +26,7 @@ export async function addTeam({ as, addPerson, database, people }, upload = name
   let count = 0;
 
   /** A person with an application that was just sent. `daysAgo` moves the sending back. The person is `people[name]`. */
-  async function apply(name, { store = "متجر ركن الورق", kind = "vendor", link = "team-shop-" + ++count, documents = ["السجل التجاري.pdf"], daysAgo = 0, by } = {}) {
+  async function apply(name, { store = "متجر ركن الورق", kind = "vendor", link = "team-shop-" + ++count, documents = ["السجل التجاري.pdf"], daysAgo = 0, by, upload: put = upload } = {}) {
     const person = reach((by ? people[by] : await addPerson(name)).accountId);
     let mine = good(await startApplication(person, kind));
     const steps = {
@@ -35,7 +36,7 @@ export async function addTeam({ as, addPerson, database, people }, upload = name
     };
     for (const [step, value] of Object.entries(steps)) mine = good(await saveApplication(person, mine.id, mine.revision, step, value));
     const ids = [];
-    for (const file of documents) ids.push(await upload(person, file));
+    for (const file of documents) ids.push(await put(person, file));
     mine = good(await saveApplication(person, mine.id, mine.revision, "documents", ids));
     mine = good(await sendApplication(person, mine.id, mine.revision, true));
     if (daysAgo) {
@@ -50,8 +51,16 @@ export async function addTeam({ as, addPerson, database, people }, upload = name
     mine = good(await saveApplication(person, id, mine.revision, "activities", ["home"]));
     return good(await sendApplication(person, id, mine.revision, true));
   }
+  /** Many applications at once, for a second page. Copies of the oldest one with a store of their own. Only the list reads them. */
+  async function fill(count, status) {
+    await as(null, "INSERT INTO souqak.identities (user_id) SELECT 'copy-' || n FROM generate_series(1, $1::int) n", [count]);
+    await as(null, `INSERT INTO service_private.applications (person, kind, status, steps, sent_steps, sent_at)
+      SELECT 'copy-' || n, one.kind, $2, one.steps || own.step, one.sent_steps || own.step, now() - make_interval(days => 60 + n)
+      FROM (SELECT * FROM service_private.applications WHERE sent_steps IS NOT NULL ORDER BY sent_at LIMIT 1) one, generate_series(1, $1::int) n,
+        LATERAL (SELECT jsonb_build_object('store', one.steps->'store' || jsonb_build_object('name', 'متجر مثال ' || n, 'link', 'copy-' || n)) AS step) own`, [count, status]);
+  }
   return {
-    apply, resend, staff, reach, people,
+    apply, resend, fill, staff, reach, people,
     decide: async (name, one, action, reason) => decideApplication(staff(name), one.id, one.revision, action, reason),
     open: async (name, id) => good(await openApplication(staff(name), id)),
     own: async one => good(await readApplication(one.person)),

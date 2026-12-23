@@ -5,9 +5,10 @@ import { Suspense } from "react";
 import { ApplicationRows, ListFrame, ListLoading, StaffNotice } from "../../../../components/store/staff-applications";
 import { StaffFrame } from "../../../../components/store/staff-frame";
 import type { Locale } from "../../../../lib/catalog";
-import { mayRead, pageVisitor, readList } from "../../../../lib/server/staff-page";
+import { mayRead, readList } from "../../../../lib/server/staff-page";
 import type { Staff } from "../../../../lib/server/request";
 import { listAddress, readStatus, type Status } from "../../../../lib/staff-applications";
+import { pageVisitor } from "./visitor";
 
 export const dynamic = "force-dynamic";
 const locale = async (): Promise<Locale> => (await cookies()).get("souqak-lang")?.value === "en" ? "en" : "ar";

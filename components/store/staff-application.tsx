@@ -34,6 +34,9 @@ export function ApplicationReview({ lang, application, history, account, mayDeci
   const field = useRef<HTMLTextAreaElement>(null), choices = useRef<HTMLDivElement>(null);
   const { person, store, address, activities, documents } = now.steps;
   const stale = trouble === "changed";
+  // Notices are saved, but no page shows them yet. Only a vendor has a page that shows the decision.
+  const told = now.kind === "vendor" ? t("يظهر القرار لصاحب الطلب في الصفحة الرئيسية للوحته.", "The applicant sees the decision on the Home page of their dashboard.")
+    : t("لا توجد بعد صفحة تعرض القرار لصاحب الطلب.", "There is no page yet that shows the applicant the decision.");
 
   // A newer version of the application is here. What was typed stays.
   useEffect(() => setTrouble(null), [application]);
@@ -86,7 +89,7 @@ export function ApplicationReview({ lang, application, history, account, mayDeci
 
       <div ref={note} tabIndex={-1} className={css.notes} role="status">
         {stale ? <Note icon={<Clock {...icon} />} title={t("تغيّر هذا الطلب قبل أن ترسل قرارك", "This application changed before you sent your decision")}>{t("لم يُحفظ قرارك. حدّث الطلب لترى آخر حالة.", "Your decision was not saved. Refresh the application to see how it stands.")}</Note>
-          : now.status === "approved" ? <Note kind="good" icon={<Check {...icon} />} title={t("قُبل الطلب وأُنشئ المتجر", "The application was accepted and the store was created")}>{t("أُرسل إشعار إلى صاحب الطلب.", "The applicant got a notification.")}</Note>
+          : now.status === "approved" ? <Note kind="good" icon={<Check {...icon} />} title={t("قُبل الطلب وأُنشئ المتجر", "The application was accepted and the store was created")}>{told}</Note>
           : now.status === "more" ? <Note icon={<SquarePen {...icon} />} title={t("التصحيح المطلوب", "The correction that was asked for")}><bdi>{now.reason}</bdi></Note>
           : now.status === "refused" && <Note kind="bad" icon={<X {...icon} />} title={t("رُفض الطلب", "The application was refused")}>{t("السبب: ", "Reason: ")}<bdi>{now.reason}</bdi></Note>}
       </div>
@@ -131,7 +134,7 @@ export function ApplicationReview({ lang, application, history, account, mayDeci
                     : trouble ? <Problem lang={lang} trouble={trouble} id={now.id} />
                     : !mayDecide ? <p>{t("يمكنك قراءة الطلب فقط. القرار يحتاج صلاحية المراجعة.", "You can only read this application. Deciding needs the right to review.")}</p>
                     : now.status === "more" ? <p>{t("ننتظر رد صاحب الطلب. يمكنك رفض الطلب إن لم يرد. القبول متاح بعد أن يرسله من جديد.", "We are waiting for the applicant. You can refuse if no answer comes. Accepting is possible after it is sent again.")}</p>
-                    : <p>{t("القبول ينشئ المتجر فورًا، ويصل إشعار بالقرار إلى صاحب الطلب.", "Accepting creates the store at once. The applicant is told about the decision.")}</p>}
+                    : <p>{t("القبول ينشئ المتجر فورًا. ", "Accepting creates the store at once. ")}{told}</p>}
                 </> : <>
                   <div className={css.field}>
                     <label htmlFor="reason">{step === "ask" ? t("ما الذي يجب تصحيحه؟", "What has to be corrected?") : t("سبب الرفض", "Reason for the refusal")}</label>
@@ -139,7 +142,7 @@ export function ApplicationReview({ lang, application, history, account, mayDeci
                       placeholder={step === "ask" ? t("اكتب بوضوح ما الذي يحتاجه الطلب", "Say clearly what the application needs") : t("اكتب سبب الرفض بوضوح", "Say clearly why it is refused")}
                       onChange={event => { setWords(event.target.value); setEmpty(false); if (trouble === "reason") setTrouble(null); }} />
                     {empty && <p id="reason-error" className={css.error} role="alert">{step === "ask" ? t("اكتب ما يجب تصحيحه قبل الإرسال.", "Say what has to be corrected before you send it.") : t("اكتب السبب قبل رفض الطلب.", "Write the reason before you refuse.")}</p>}
-                    <p id="reason-help">{stale ? t("بقي النص المكتوب كما هو.", "What you wrote is still here.") : <>{t("يقرأ صاحب الطلب هذا النص كما هو. حتى ", "The applicant reads exactly this text. Up to ")}<bdi>{mostWords}</bdi>{t(" حرف.", " characters.")}</>}</p>
+                    <p id="reason-help">{stale ? t("بقي النص المكتوب كما هو.", "What you wrote is still here.") : <>{now.kind === "vendor" ? t("يقرأ صاحب الطلب هذا النص كما هو. حتى ", "The applicant reads exactly this text. Up to ") : told + t(" حتى ", " Up to ")}<bdi>{mostWords}</bdi>{t(" حرف.", " characters.")}</>}</p>
                   </div>
                   <button type="button" className={css.main + (step === "refuse" ? " " + css.delete : "")} disabled={stale || trouble === "own"} aria-disabled={!!busy || undefined} onClick={() => send(step)}>
                     {busy ? t("جارٍ الإرسال…", "Sending…") : step === "ask" ? t("إرسال طلب التصحيح", "Send the request") : t("رفض الطلب", "Refuse the application")}</button>
