@@ -25,7 +25,7 @@ export async function readTexts<Name extends string>(request: Request, names: re
 }
 
 /** A refusal of auth.ts. It never says whether the address has an account. */
-function refused({ retryAfterMs }: { retryAfterMs?: number }) {
+export function refused({ retryAfterMs }: { retryAfterMs?: number }) {
   return retryAfterMs === undefined ? refuse(401, "refused")
     : refuse(429, "too_many", { retryAfterMs }, { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) });
 }

@@ -1,4 +1,4 @@
-// Six kinds of new access are off on every server until its owner says yes: lib/server/access-switches.ts.
+// Seven kinds of new access are off on every server until its owner says yes: lib/server/access-switches.ts.
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { closed, isOpen, type Switch } from "../lib/server/access-switches.ts";
@@ -19,7 +19,8 @@ import { createPublicStores, publicArrivals, publicBranches, publicStore, public
 import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 
 const names = { stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS",
-  investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES" } as const;
+  investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES",
+  registration: "SOUQAK_REGISTRATION" } as const;
 const origin = "http://127.0.0.1:3000";
 const offValues = [undefined, "", "0", "true", "yes", " 1"];
 

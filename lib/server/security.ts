@@ -10,7 +10,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { shopperPermits } from "../membership.ts";
 import { createPostgresAccountStore, type AccountStore } from "./account-store.ts";
 import {
-  createStoredAuth, hashPassword, limits, passwordMatches, validPassword, type StoredAuth,
+  createStoredAuth, hashPassword, leastPassword, limits, passwordMatches, possiblePassword, validPassword,
+  type CodeRules, type StoredAuth,
 } from "./auth.ts";
 import type { Database, Query } from "./db.ts";
 import type { Person } from "./request.ts";
@@ -57,6 +58,7 @@ type Options = Readonly<{
   contactInbox: NonNullable<Parameters<typeof createStoredAuth>[3]>;
   clock?: () => number;
   background?: (work: Promise<void>) => void;
+  codes?: CodeRules;
 }>;
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });
@@ -98,9 +100,11 @@ function resultOf<T>(word: string, value: T): Result<T> {
   throw Error("The database gave an unknown answer");
 }
 
-function passwordError(password: string): FieldError | undefined {
-  if (validPassword(password)) return undefined;
-  return password.length < 12 ? "too_short" : password.length > 256 ? "too_long" : "invalid";
+/** What is wrong with a new password, or undefined. */
+export function passwordError(password: string): "too_short" | "too_long" | "invalid" | undefined {
+  const least = leastPassword();
+  if (validPassword(password, least)) return undefined;
+  return password.length < least ? "too_short" : password.length > 256 ? "too_long" : "invalid";
 }
 
 // auth.ts counts a try under these names for one minute. The same try also counts for longer.
@@ -112,7 +116,7 @@ function longerKey(key: string) {
 }
 
 export function createAccountSecurity({
-  database, key, deliver, contactInbox, clock = Date.now, background = () => {},
+  database, key, deliver, contactInbox, clock = Date.now, background = () => {}, codes,
 }: Options) {
   const keys = key && createTwoStepKeys(key);
   const requests = new AsyncLocalStorage<{ device: string; counted: string[] }>();
@@ -185,7 +189,7 @@ export function createAccountSecurity({
     createSession: (...step) => recorded(store => store.createSession(...step)),
     reset: (...step) => recorded(store => store.reset(...step)),
     applyChange: (...step) => recorded(store => store.applyChange(...step)),
-  }, contactInbox, background);
+  }, contactInbox, background, codes);
 
   /** The rules of signing in, for the request with these headers. */
   function authFor(headers: Headers): StoredAuth {
@@ -247,7 +251,7 @@ export function createAccountSecurity({
     return guess<undefined>("password", person.accountId, from, async () => {
       const account = await plain.owner(digest(session), now());
       if (account?.id !== person.accountId) return { ok: false, code: "signed_out" };
-      return validPassword(password) && await passwordMatches(password, account.credentials)
+      return possiblePassword(password) && await passwordMatches(password, account.credentials)
         ? ok(undefined) : { ok: false, code: "wrong", field: "password" };
     });
   }
