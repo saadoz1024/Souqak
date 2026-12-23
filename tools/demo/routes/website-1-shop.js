@@ -220,16 +220,8 @@
     demo.save({ basket });
     paint();
   };
-  /* The second press of a double click, or a press while the next screen is on its way, buys nothing more. */
-  let bought = false;
-  addEventListener("pageshow", () => { bought = false; });
-  const buy = () => {
-    if (bought) return false;
-    bought = true;
-    add(current().id, quantity());
-  };
-  const addCard = (button, event) => {
-    if (event?.detail > 1) return;
+  const buy = () => add(current().id, quantity());
+  const addCard = (button) => {
     add(identify(button.closest(".card")));
     say(t("أُضيف إلى السلة", "Added to the basket"));
   };
@@ -444,6 +436,8 @@
     const list = arrow.closest("section").querySelector("ul");
     const first = arrow === arrow.parentElement.firstElementChild;
     const faded = list.querySelector(":scope > .fade");
+    /* Else a phone scrolls along with the card that moved, and the arrow slips away from the finger. */
+    list.style.overflowAnchor = "none";
     faded?.classList.remove("fade");
     if (first) list.prepend(list.lastElementChild);
     else list.append(list.firstElementChild);
@@ -1222,7 +1216,7 @@
       { from: "W001", on: ".tile.charger .cta", to: () => topic("Chargers") },
       { from: "W001", on: ".perfume-banner .cta", to: () => topic("Perfumes") },
       { from: "W001", on: ".stores .round:not(.fav), .deals .round:not(.fav), .month .round:not(.fav), .more .round:not(.fav)", run: (arrow) => { turn(arrow); return false; } },
-      { from: "W001", on: ".card .add", run: (control, demo, event) => { addCard(control, event); return false; } },
+      { from: "W001", on: ".card .add", run: (control) => { addCard(control); return false; } },
       { from: "W001", on: ".card .fav", run: (control) => { favourite(control); return false; } },
       { from: CARDS, setup: [uncover], on: ".card a.demo-product", run: (element) => openProduct(element.closest(".card")), to: "W022" },
 
@@ -1261,7 +1255,7 @@
       { from: "W030", on: ".share-nets button", run: (control) => { say(t(`مشاركة تجريبية: لم يُرسل شيء إلى ${demo.label(control)}.`, `Sample share: nothing was sent to ${demo.label(control)}.`)); return false; } },
       { from: ["W024", "W029"], on: ".sorting .pick", run: (control) => { sortReviews(control); return false; } },
       { from: ["W024", "W029"], on: ".show-all", run: (control) => { control.hidden = true; say(t("هذه كل المراجعات التجريبية.", "These are all the sample reviews.")); return false; } },
-      { from: except(PRODUCT, "W027", "W030"), on: ".similar .add", run: (button, demo, event) => { addCard(button, event); return false; } },
+      { from: except(PRODUCT, "W027", "W030"), on: ".similar .add", run: (button) => { addCard(button); return false; } },
       { from: except(PRODUCT, "W027", "W030"), on: ".similar .fav", run: (button) => { favourite(button); return false; } },
 
       /* The pictures under the product photo, on every product page. The page's own script runs first where it has one. */
@@ -1284,7 +1278,7 @@
       { from: "W028", on: "#stay, #dismiss", back: true, to: "W022" },
 
       /* Results */
-      { from: ["W031", "W033", "W034"], on: ".card .add", run: (control, demo, event) => { addCard(control, event); return false; } },
+      { from: ["W031", "W033", "W034"], on: ".card .add", run: (control) => { addCard(control); return false; } },
       { from: ["W031", "W033", "W034"], on: ".card .like", run: (control) => { favourite(control); return false; } },
       { from: "W032", on: ".home-button", to: "W001" },
       { from: "W032", on: "main .all", to: "W003" },
