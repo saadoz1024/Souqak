@@ -222,11 +222,11 @@ export default async function check({ origin, people, as }) {
     SELECT 'v-00000000-0000-4000-8000-' || lpad($2::text, 12, '0'), id, merchant_id, 'x', 300, 300, 'SAR', 5, 1 FROM souqak.products WHERE id = $1`, [slug, String(n)]);
   await step("3 options and an older version do not block the join", async () => {
     for (const [who, lang, width] of [["twoStores", "en", 1440], ["closedStore", "ar", 390]]) {
-      await fill(who, { sweater: 1 });
-      // The basket holds another product under the name of the sweater, as after a name was given to a new product.
-      await as(null, "UPDATE souqak.shopper_items SET product_id = 'perfume' WHERE slug = 'sweater' AND account_id = $1", [people[who].accountId]);
+      await fill(who, { perfume: 1 });
+      // The basket holds another product under the name of the perfume, as after a name was given to a new product.
+      await as(null, "UPDATE souqak.shopper_items SET product_id = 'sweater' WHERE slug = 'perfume' AND account_id = $1", [people[who].accountId]);
       const context = await device(null, "en");
-      await choose(context, lounge, other, "/search?q=sweater");
+      await choose(context, lounge, other, "/search?q=musk");
       // Its options come after the guest has chosen it.
       await combination("test-one-product-2", 902);
       await swap(context, who);

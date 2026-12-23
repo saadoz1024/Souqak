@@ -58,7 +58,7 @@ export function refusedWords(refused: Refused, lang: Locale): string {
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. راجع السلة قبل المحاولة مرة أخرى.",
       "The connection broke, so the change may have been saved. Look at the basket before you try again.");
     case "unavailable": return t("تعذّر الوصول إلى السلة الآن. حاول مرة أخرى.", "The basket cannot be reached just now. Try again.");
-    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. لم يتغير شيء. حمّل الصفحة من جديد لترى ذلك الحساب.", "Another account is signed in on this browser now. Nothing was changed. Load the page again to see that account.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. لم يتغير شيء.", "Another account is signed in on this browser now. Nothing was changed.");
     case "device_unread": return t("تعذّرت قراءة السلة المحفوظة على هذا الجهاز الآن.", "The basket on this device cannot be read just now.");
     case "device": return t("تعذّر الحفظ على هذا الجهاز.", "This could not be saved on this device.");
   }

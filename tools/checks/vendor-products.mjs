@@ -574,7 +574,7 @@ export default async function check({ origin, people, as }) {
     await as(null, "INSERT INTO souqak.memberships SELECT $1, merchant_id, true, permissions FROM souqak.memberships WHERE user_id = $2", [people.shopper.accountId, people.vendor.accountId]);
     try {
       const seen = async () => (await as(null, "SELECT id, published, revision FROM souqak.products WHERE merchant_id = 'test-one' ORDER BY id"));
-      const words = "Another account is signed in on this browser now. Load the page again to see that account.";
+      const words = "Another account is signed in on this browser now.";
       for (const way of ["press", "return"]) {
         const { context, page } = await open("vendor", "en", 1440, list), before = await seen();
         await context.addCookies(contexts.get("shopper").cookies);

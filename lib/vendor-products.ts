@@ -109,7 +109,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. راجع القائمة قبل المحاولة مرة أخرى.",
       "The connection broke, so the change may have been saved. Look at the list before you try again.");
     case "signed_out": return t("انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى.", "Your session has ended. Sign in, then try again.");
-    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. حمّل الصفحة من جديد لترى ذلك الحساب.", "Another account is signed in on this browser now. Load the page again to see that account.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح.", "Another account is signed in on this browser now.");
     case "failed": return t("تعذّر الحفظ الآن، ولم يتغير شيء. حاول مرة أخرى.", "This could not be saved just now. Nothing changed. Try again.");
   }
 }
