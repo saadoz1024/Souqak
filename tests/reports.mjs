@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import { listCustomers, readCustomer, setBlock } from "../lib/server/customers.ts";
-import { exportCustomers, exportStoreOrders, exportSupplierOrders } from "../lib/server/exports.ts";
+import { createCustomer, createCustomerList, listCustomers, readCustomer, setBlock } from "../lib/server/customers.ts";
+import { createCustomerExport, exportCustomers, exportStoreOrders, exportSupplierOrders } from "../lib/server/exports.ts";
 import { bestSellers, factoryFigures, productFigures, shopperTotals, storeFigures,
   supplierFigures } from "../lib/server/reports.ts";
-import { countVisit, createVisitLimit, unitsSold } from "../lib/server/visits.ts";
+import { countVisit, createSoldRoute, createVisitLimit, createVisitRoute, unitsSold } from "../lib/server/visits.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
 const vendorRights = ["vendor.catalog.read", "vendor.report.read", "vendor.customer.read",
@@ -433,5 +433,50 @@ test("reports and customers", async t => {
     assert.deepEqual(seen.mostRequested.map(m => [m.productType.en, m.requests, m.units]),
       [["Shirt", 2, 300], ["Bag", 1, 500]]);
     assert.deepEqual(await factoryFigures(shopA, {}), { ok: false, code: "denied" });
+  });
+  await t.test("a block that cannot write its history changes nothing", async () => {
+    await admin(`CREATE FUNCTION public.fail() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'no'; END $$;`);
+    await admin(`CREATE TRIGGER fail BEFORE INSERT ON souqak.store_customer_history
+      FOR EACH ROW EXECUTE FUNCTION public.fail()`);
+    const before = ok(await readCustomer(shopA, customerIds.b, {}));
+    const result = await setBlock(shopA, customerIds.b, { action: "block", reason: "r", revision: before.revision });
+    assert.deepEqual(result, { ok: false, code: "unavailable" });
+    assert.deepEqual(ok(await readCustomer(shopA, customerIds.b, {})), before);
+    await admin("DROP TRIGGER fail ON souqak.store_customer_history");
+  });
+
+  await t.test("the routes: signed out, another origin, the answer form", async () => {
+    const origin = "http://localhost:3000";
+    const request = (path, init = {}) => new Request(origin + path,
+      { ...init, headers: { host: "localhost:3000", origin, "content-type": "application/json", ...init.headers } });
+    const list = createCustomerList(() => shopA, origin);
+    const read = await list(request("/x?size=2&state=active"));
+    assert.equal(read.status, 200);
+    assert.equal((await read.json()).result.items.length, 2);
+    assert.equal((await list(request("/x?nonsense=1"))).status, 400);
+    assert.equal((await createCustomerList(() => null, origin)(request("/x"))).status, 401);
+    assert.equal((await createCustomerList(() => member(b, "shop-a", []), origin)(request("/x"))).status, 403);
+    const post = { method: "POST", body: JSON.stringify({ action: "block", reason: "r", revision: "1" }) };
+    const one = createCustomer(() => shopA, origin);
+    assert.equal((await one(request("/x", { ...post, headers: { origin: "https://other.example" } }), customerIds.b)).status, 403);
+    assert.equal((await one(request("/x", post), "nonsense")).status, 404);
+    const out = createCustomerExport(() => shopA, origin);
+    assert.equal((await out(request("/x"))).status, 405);
+    const taken = await out(request("/x", { method: "POST", body: "{}" }));
+    assert.match((await taken.json()).result.filename, /^customers-\d{4}-\d{2}-\d{2}\.csv$/);
+
+    const guest = (sql, values) => db.query(null, sql, values);
+    const sold = await createSoldRoute(guest, origin)(request("/x?slugs=shop-a-cup,shop-a-pot"));
+    assert.deepEqual(Object.keys((await sold.json()).result).sort(), ["shop-a-cup", "shop-a-pot"]);
+    const visit = createVisitRoute(async () => ({ query: guest, address: "203.0.113.9" }), origin, createVisitLimit());
+    const before = (await admin("SELECT coalesce(sum(visits),0)::int AS n FROM souqak.product_visits"))[0].n;
+    for (let i = 0; i < 3; i++) {
+      const answered = await visit(request("/x", { method: "POST",
+        body: JSON.stringify({ kind: "product", name: "shop-a-cup" }) }));
+      assert.equal(answered.status, 200);
+    }
+    const after = (await admin("SELECT sum(visits)::int AS n FROM souqak.product_visits"))[0].n;
+    assert.equal(after - before, 1, "the same caller counts once");
   });
 });

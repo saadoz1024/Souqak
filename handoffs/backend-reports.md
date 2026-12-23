@@ -2,6 +2,7 @@
 
 - Status: built, NOT YET TESTED (npm ci waits in the shared queue). Updated 23 December 2026.
 - Branch: `backend/reports`, `backend/base` 82eca2c4 (manufacturing) merged. Reports go to the Backend Vice Head.
+- The reports migration runs after fulfilment (11) and money (16); changes to older functions go into it with CREATE OR REPLACE.
 - Order: `D:/Souqak-Setup/backend/orders/piece-17.md`. No pull request, merge or release.
 
 ## Files
@@ -20,7 +21,7 @@
 ## To join
 | Piece | What |
 |---|---|
-| 11 / whoever owns `place_order` (body now in `2026-12-24-product-options.sql`) | After the `'changed'` check, inside the same block, add the lines below, and `cannot_order` to the server's outcomes. The screen says "this store cannot take your order now", never that the person is blocked |
+| 11 / whoever owns `place_order` (body now in the product options migration) | After the `'changed'` check, inside the same block, add the lines below, and `cannot_order` to the server's outcomes. The screen says "this store cannot take your order now", never that the person is blocked |
 | 15 returns | Replace the body of `souqak.returned_units(product, store, from_day, to_day)`; the dates may be `-infinity`/`infinity` |
 | 4, 10 readers of the shop | "Number sold": `souqak.units_sold(slugs text[])`, or `GET /api/catalog/sold?slugs=a,b` (at most 100) |
 | Screens | `POST /api/catalog/visits` `{kind:"product"\|"store", name}` when a page is opened |
