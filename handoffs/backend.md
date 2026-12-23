@@ -77,10 +77,10 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 - Done: `storeRevision: null` means not given; a deleted logo or cover stops both publications and is null for shoppers; WhatsApp number in the store page and as a contact link (Head decided). Nine rules broken on purpose, all caught.
 
 - Code Review: PASS on 23f2f4ef. Full check there: 1409 passed, 0 failed, 1 skipped. Vendor Dashboard officer: the shape is agreed.
-- Native suites: 8 of 18 green. 10 ran out of time only because the computer was full. They count as not passed until the rerun in `logs-store-contact-native-2` is green (`when-calm.sh` starts it when the load drops).
+- Native suites on 23f2f4ef: all 18 green, 94 passed, 0 failed. Ten of them needed a second run, because the computer was full the first time.
 
 **Left, in order**
-0. Rerun green: normal merge of 23f2f4ef into `backend/base`, full check there (`SLOT_FIRST=0`), push. Then tell the Vendor Dashboard officer, and report to the Head, with these two open points: a picture that the scanner refuses must count as deleted once there is a scanner; the officer asks for an optional `keep` on `save`, which leaves the replaced draft among the versions.
+0. **Start here. Every condition is met, the merge is not done yet:** normal merge (`--no-ff`) of 23f2f4ef in the worktree `backend-base` into `backend/base`, full check there (`SLOT_FIRST=0`), push. Then tell the Vendor Dashboard officer, and report to the Head, with these two open points: a picture that the scanner refuses must count as deleted once there is a scanner; the officer asks for an optional `keep` on `save`, which leaves the replaced draft among the versions.
 
 **Order of the Head, 23 December ("a big jump in the backend and the database, in parallel").** Saad wants the work. This is not the yes to parts 2 to 23 in main, and not to a server or release. All local, invented data only, no pull request.
 1. Database: an empty PostgreSQL 17 through every migration in order, then the same on a copy that already holds data. Report what only works on an empty database.
