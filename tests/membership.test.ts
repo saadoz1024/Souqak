@@ -103,9 +103,13 @@ test("membership fields require a boolean and a list of known strings", () => {
   }
 });
 
-test("no shopper or staff name exists yet, so both checks refuse everything", () => {
-  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "souqak.unknown.read", "toString", ""]) {
+test("a shopper name needs only a valid account, and no staff name exists yet", () => {
+  const own = "shopper.notification.read";
+  assert.equal(shopperPermits("user-a", own), true);
+  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "shopper.*", "toString", ""]) {
     assert.equal(shopperPermits("user-a", action), false, action);
     assert.equal(staffPermits([action], action), false, action);
   }
+  for (const account of ["", "A", "a b"]) assert.equal(shopperPermits(account, own), false, account);
+  assert.equal(permits(session, [{ ...member, permissions: [own] }], own, "merchant-a"), false);
 });
