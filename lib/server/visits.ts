@@ -1,6 +1,8 @@
 // "Number sold" and the counting of openings, for everybody. Server only.
 // A visit counter holds no person, address or device. To limit one caller, the server keeps the
 // addresses of the last hour in its own memory only, and never writes them anywhere.
+// Both stay closed until SOUQAK_PUBLIC_SALES is on. Then nothing is kept in memory either.
+import { closed } from "./access-switches.ts";
 import type { Query } from "./db.ts";
 import { call, invalid, refuse, unexpected, type Result } from "./own-records.ts";
 import { readSearch } from "./reports.ts";
@@ -38,6 +40,8 @@ export function createVisitLimit(now: () => number = Date.now, limit = visitLimi
 
 /** Numbers sold of these products. A product that is not in an open shop is not in the answer. */
 export async function unitsSold(query: Query, slugs: unknown): Promise<Result<Sold>> {
+  const off = closed("sales");
+  if (off) return off;
   if (!Array.isArray(slugs) || !slugs.every(isSlug)) return invalid({ slugs: "invalid" });
   if (slugs.length > 100) return invalid({ slugs: "too_long" });
   if (!slugs.length) return { ok: true, value: {} };
@@ -45,6 +49,8 @@ export async function unitsSold(query: Query, slugs: unknown): Promise<Result<So
 }
 
 export async function countVisit(query: Query, kind: unknown, name: unknown): Promise<Result<null>> {
+  const off = closed("sales");
+  if (off) return off;
   if (kind !== "product" && kind !== "store") return invalid({ kind: "invalid" });
   if (!isSlug(name)) return refuse("missing");
   return call(query, "SELECT souqak.count_visit($1,$2) AS answer", [kind, name], () => null);
@@ -80,6 +86,8 @@ export function createVisitRoute(resolve: (headers: Headers) => Promise<Visitor>
   return async function visit(request: Request) {
     const stopped = stop(request, origin, ["POST"]);
     if (stopped) return stopped;
+    const off = closed("sales");
+    if (off) return send(off);
     try {
       const input = await readJson(request, 1024);
       if (input instanceof Response) return input;

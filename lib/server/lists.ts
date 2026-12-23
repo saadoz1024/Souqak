@@ -5,6 +5,7 @@ import {
   call, createRoute, invalid, refuse, text, unexpected, wrong, type Resolve, type Result, type Shopper,
 } from "./own-records.ts";
 import { send } from "./route.ts";
+import { closed } from "./access-switches.ts";
 import type { Query } from "./db.ts";
 import type { Member } from "./request.ts";
 
@@ -135,6 +136,8 @@ export async function setFollowed({ accountId, query }: Shopper, store: unknown,
 
 /** The number of followers of a store, for anybody. `guest` is the public connection. */
 export async function storeFollowers(guest: Query, store: unknown): Promise<Result<{ followers: number }>> {
+  const off = closed("stores");
+  if (off) return off;
   if (!isPublicId(store)) return refuse("missing");
   return call(guest, "SELECT souqak.store_followers($1) AS answer", [store],
     answer => ({ followers: answer.followers as number }));

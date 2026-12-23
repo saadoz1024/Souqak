@@ -1,5 +1,7 @@
 # Backend piece 17: customers, sales, statistics and exports
 
+**Closed since 23 December 2026:** Number sold, visits, the customer list and page, and the exports of customers and orders answer 503 `sales_closed or customers_closed` until the server has `SOUQAK_PUBLIC_SALES=1 (number sold, visits) and SOUQAK_CUSTOMER_LISTS=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
+
 - Status: complete on its branch, waiting for review and joining. Updated 23 December 2026.
 - Branch: `backend/reports`, `backend/base` 88da0d74 merged. Reports go to the Backend Vice Head.
 - The reports migration runs after fulfilment (11) and money (16); changes to older functions go into it with CREATE OR REPLACE.

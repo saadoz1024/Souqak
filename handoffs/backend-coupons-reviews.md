@@ -1,5 +1,7 @@
 # Backend piece 19a: coupons and product reviews
 
+**Closed since 23 December 2026:** Reading and writing reviews, votes and buyer photos answer 503 `stores_closed` until the server has `SOUQAK_PUBLIC_STORES=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
+
 - Status: active. Coupons proven on base 7ad9c6a2. Reviews: the SQL is in the migration; server part, routes and tests not written yet.
 - Branch: `backend/coupons-reviews`, `backend/base` 7ad9c6a2 merged.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.

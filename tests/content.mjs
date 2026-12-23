@@ -8,6 +8,9 @@ import {
 } from "../lib/server/content.ts";
 import { openDatabase } from "./fixtures/settings-database.mjs";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const both = (word = "Title") => ({ ar: `${word} ع`, en: word });
 const item = (extra = {}) => ({ slot: "hero", title: both(), ...extra });
 

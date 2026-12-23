@@ -1,5 +1,7 @@
 # Backend piece 19b: store settings and stored content
 
+**Closed since 23 December 2026:** The public store pages, the store items of the home content and the public store pictures answer 503 `stores_closed` until the server has `SOUQAK_PUBLIC_STORES=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
+
 - Status: built. Settings, store pages, pictures, home content, help topics and the two checkout functions of piece 5.
 - Branch: `backend/store-settings`, with `backend/base` a4f82862 merged. Reports go to the Backend Vice Head.
 - Running version: none, not released.

@@ -32,6 +32,8 @@ export type Result<T, Code extends string = string> =
 const statuses = new Map([
   ["invalid", 400], ["denied", 403], ["own", 403], ["beyond", 403], ["missing", 404],
   ["unavailable", 503], ["unconfirmed", 503],
+  // lib/server/access-switches.ts
+  ["stores_closed", 503], ["sales_closed", 503], ["customers_closed", 503],
 ]);
 
 /** `{ result }`, or `{ error }` with `fields`, `revision` or `field` beside it. */

@@ -2,6 +2,7 @@
 // Tables and database checks: db/migrations/2026-12-24-22-store-settings.sql.
 import { sections } from "../appearance.ts";
 import { permits } from "../membership.ts";
+import { closed } from "./access-switches.ts";
 import type { Query } from "./db.ts";
 import type { Member, Who } from "./request.ts";
 import { refuse as refuseRequest, send } from "./route.ts";
@@ -285,16 +286,20 @@ export async function workspaceLook(member: Member, input?: unknown): Promise<Re
     answer => answer.look as Fields | null);
 }
 
-// ---------------------------------------------------------------- What everybody may see
+// ---------------------------------------------------------------- What everybody may see, once SOUQAK_PUBLIC_STORES is on
 
 const card = (store: Fields) => ({ ...store, name: shown(store.name), description: shown(store.description) });
 
-export function publicStores(guest: Query, after: string | null): Promise<Result<Fields>> {
+export async function publicStores(guest: Query, after: string | null): Promise<Result<Fields>> {
+  const off = closed("stores");
+  if (off) return off;
   return call(guest, "SELECT souqak.public_stores($1,$2) AS answer", [after, pageSize],
     answer => ({ stores: (answer.stores as Fields[]).map(card), next: answer.next }));
 }
 
 export async function publicStore(guest: Query, handle: string, now = Date.now()): Promise<Result<Fields>> {
+  const off = closed("stores");
+  if (off) return off;
   const found = await call(guest, "SELECT souqak.public_store($1) AS answer", [handle], answer => answer.store as Fields);
   if (!found.ok) return found;
   const store = found.value;
@@ -306,7 +311,9 @@ export async function publicStore(guest: Query, handle: string, now = Date.now()
   } };
 }
 
-export function publicBranches(guest: Query, handle: string, now = Date.now()): Promise<Result<unknown[]>> {
+export async function publicBranches(guest: Query, handle: string, now = Date.now()): Promise<Result<unknown[]>> {
+  const off = closed("stores");
+  if (off) return off;
   return call(guest, "SELECT souqak.public_branches($1) AS answer", [handle],
     answer => (answer.branches as Fields[]).map(branch =>
       ({ ...branch, name: shown(branch.name), opening: openingToday(branch.hours as Hours, now) })));
@@ -314,6 +321,8 @@ export function publicBranches(guest: Query, handle: string, now = Date.now()): 
 
 export async function publicArrivals(guest: Query, handle: string, category: string | null, place: number):
   Promise<Result<Fields>> {
+  const off = closed("stores");
+  if (off) return off;
   const found = await call(guest, "SELECT souqak.public_arrivals($1,$2,$3,$4,$5) AS answer",
     [handle, category, newForDays, pageSize, (place - 1) * pageSize], answer => answer);
   if (!found.ok) return found;

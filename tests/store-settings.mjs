@@ -8,6 +8,9 @@ import {
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "./fixtures/settings-database.mjs";
 
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
+
 const all = ["vendor.store.read", "vendor.store.write", "vendor.store.publish", "vendor.locations.write",
   "vendor.shipping.write", "vendor.tax.write", "vendor.investment.write", "vendor.workspace.look",
   "vendor.catalog.read", "vendor.catalog.write", "vendor.catalog.publish"];
