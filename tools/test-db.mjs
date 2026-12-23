@@ -150,7 +150,8 @@ async function migrate() {
   const db = new PGlite({ loadDataDir: cluster, database: "postgres" });
   let file = "db/pilot/roles.sql";
   try {
-    await db.exec(readFileSync(file, "utf8").replaceAll("souqak_merchant_pilot", "postgres"));
+    for (file of ["db/pilot/roles.sql", "db/pilot/app-roles.sql"])
+      await db.exec(readFileSync(file, "utf8").replaceAll("souqak_merchant_pilot", "postgres"));
     // The pilot starts as an administrator and becomes the owner. Here the administrator is not a
     // superuser, so that no migration can reach one. Whatever it makes itself has the wrong owner.
     await db.exec(`CREATE ROLE sq_pilot_admin NOLOGIN; GRANT sq_pilot_owner TO sq_pilot_admin;

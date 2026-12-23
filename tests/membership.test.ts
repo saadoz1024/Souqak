@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { permits, type Membership, type Session } from "../lib/membership.ts";
+import { permits, shopperPermits, staffPermits, type Membership, type Session } from "../lib/membership.ts";
 
 const session: Session = { userId: "user-a", merchantId: "merchant-a" };
 const read = "vendor.catalog.read";
@@ -100,5 +100,12 @@ test("membership fields require a boolean and a list of known strings", () => {
     { ...member, permissions: [read, , read] },
   ]) {
     assert.equal(permits(session, [invalid as Membership], read, "merchant-a"), false);
+  }
+});
+
+test("no shopper or staff name exists yet, so both checks refuse everything", () => {
+  for (const action of [read, "vendor.team.invite", "shopper.basket.own", "souqak.unknown.read", "toString", ""]) {
+    assert.equal(shopperPermits("user-a", action), false, action);
+    assert.equal(staffPermits([action], action), false, action);
   }
 });
