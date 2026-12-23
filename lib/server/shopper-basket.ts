@@ -251,7 +251,8 @@ export type Listing = Selection & {
   priceMinor: number;
   originalPriceMinor: number;
 };
-export type Availability = "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable";
+/** `choose`: the product got options after it was put in the basket. It can only be removed or chosen again. */
+export type Availability = "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable" | "choose";
 /** Names, picture and prices are null when the item is no longer for sale: it can only be removed. */
 export type BasketItem = { [K in keyof Listing]: K extends "slug" | keyof Selection ? Listing[K] : Listing[K] | null }
   & { quantity: number | null; saved: boolean; availability: Availability | null;
@@ -317,8 +318,9 @@ async function readFull(query: Query, id: string): Promise<Basket> {
     revision: (rows[0]?.revision ?? "0") as string, currency: "SAR", items,
     count: 0, itemsMinor: 0, savingsMinor: 0,
   };
-  for (const { quantity, priceMinor, originalPriceMinor } of items) {
-    if (quantity === null || priceMinor === null) continue;
+  for (const { quantity, priceMinor, originalPriceMinor, availability } of items) {
+    // Without a chosen option there is nothing to buy yet, and its price is not known.
+    if (quantity === null || priceMinor === null || availability === "choose") continue;
     basket.count += quantity;
     basket.itemsMinor += quantity * priceMinor;
     basket.savingsMinor += quantity * (originalPriceMinor! - priceMinor);
