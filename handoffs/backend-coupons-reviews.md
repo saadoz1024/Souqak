@@ -2,8 +2,8 @@
 
 **Closed since 23 December 2026:** Reading and writing reviews, votes and buyer photos answer 503 `stores_closed` until the server has `SOUQAK_PUBLIC_STORES=1` (`lib/server/access-switches.ts`). The functions ask too, not only the routes. It needs the owner's own yes.
 
-- Status: coupon-try limit and own-review rule built and pushed on the branch, NOT joined: the Vice Head joins and pins the pilot list.
-- Branch: `backend/coupons-reviews`, `backend/base` c230ebd3 merged.
+- Status: coupon-try limit and own-review rule built and joined into `backend/base` (9d8c2cfa, pinned in 5430ad5c).
+- Branch: `backend/coupons-reviews`, `backend/base` 5430ad5c merged.
 - Owner session: backend builder for piece 19a. Reports go to the Backend Vice Head.
 - Updated: 23 December 2026
 - Migration: `db/migrations/2026-12-24-15-coupons-reviews.sql`, changed in place. Two more lines each in `2026-12-24-16-orders.sql` (`review_checkout`) and `2026-12-24-18-options-in-orders.sql` (`place_order`), so their pilot-list sums change too.
@@ -22,17 +22,15 @@ Functions VEN-072, VEN-073, WEB-044, WEB-083. Screens V016, W024, W029, W036, W0
 - An active member of the store, or of another store with the same owner (the team record's `owner` flag), gets `own` for write, edit, vote and photo changes; `mine.mayWrite` is false. A store without a team record counts by its members only.
 - Somebody who left may again. Votes cast before joining stay.
 
-## What has run (base 88da0d74)
+## What has run (base c230ebd3, 23 December)
 | Check | Result |
 |---|---|
-| `tests/reviews.mjs`, `reviews.test.ts` | 11 of 11, counting the parent test |
-| `tests/coupons.mjs`, `coupons.test.ts`, `membership.test.ts`, `reviews.mjs` together | Pass |
-| orders, permissions, files, notifications, notices | 74 of 74 |
-| product management, options (and orders), catalogue search, store settings, lists | 94 of 94 |
-| All unit tests `tests/*.test.ts` | 613 of 613 |
-| `npx tsc --noEmit`, `npm run build` | Pass |
-| "Received" removed on purpose | 7 review tests failed |
-| `tests/coupons-native.mjs` (two orders, last use) | NEVER RUN: needs the GitHub PostgreSQL |
+| `npx tsc --noEmit` | Pass |
+| Unit tests `tests/*.test.ts`, `tests/*.test.mjs` | 651 of 652, 0 failed |
+| All embedded database suites, 4 shards | 651 of 651 |
+| 12 checks broken on purpose (limit, each counting path, known codes, accepted code, lock, window, per person, own store, same owner, former member, photos) | each caught |
+| `npm run build` | Not run again after this change |
+| `tests/coupons-native.mjs` (last use; two checks at the same moment) | NEVER RUN: needs the GitHub PostgreSQL |
 
 ## Must be joined
 | What | Who |
