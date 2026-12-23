@@ -79,7 +79,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 - Code Review has all five commits, but reads parts 3, 7, 12, 18, 20 and 23 for main first.
 - To tell the Head: the period of a chosen plan starts on the day of the approval, not of the opening.
 
-**`backend/base` = 13fabcda, local, not pushed:** join of main 25ac1951 (part 2 is in). Outside `tools/demo` nothing changed; types, migrations and the 50 demo tests green. Push it together with the next join after a full check. Conflicts of such a join: main equals the part, so our side is right; check it with `git diff <part> origin/main -- <file>`.
+**`backend/base` = be3765d3, pushed:** main 18cf05f5 (parts 2 and 3 are in) is joined. Outside `tools/demo` it is the same as c2ab15b3, which passed the full check; types, migrations and the 50 demo tests are green. Main to base is now 309 files. A conflict in such a join: when main equals the part (`git diff <save/exact-n> origin/main -- . ':!tools/demo'` is empty) and part 23 equals the base, our side is right.
 
 **Helper at work** (database 1 and 2): worktree `backend-database`, same order as before; report in `handoffs/backend-database-drills.md` there.
 
