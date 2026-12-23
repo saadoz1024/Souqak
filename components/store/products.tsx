@@ -38,6 +38,8 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   const [message, setMessage] = useState<string[]>([]);
   const [asking, setAsking] = useState<ListedProduct[]>([]);
   const sent = useRef(address.search);
+  // The new status of what was saved, until the new list is here.
+  const [saved, setSaved] = useState<Readonly<Record<string, ListedProduct["status"]>>>({});
   const moving = useRef(new Set<string>());
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -50,8 +52,6 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   // The list may be old, because an answer was lost. `ended` means that the session is over.
   const [old, setOld] = useState<"unconfirmed" | "ended" | null>(null);
   const ended = useRef(false);
-  // Products that a save took out of this list. Saves at the same time count together.
-  const taken = useRef(new Set<string>());
   // Only the newest of several quick choices opens its list.
   const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -69,12 +69,22 @@ export function Products({ lang, store, storeName, open, address, list, pictures
     sent.current = address.search;
     setWords(address.search);
   }, [address.search]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => {
+    // Back, Forward or leaving the page wins over a choice that is still testing the connection.
+    const stop = () => { clearTimeout(timer.current); turn.current++; };
+    addEventListener("popstate", stop);
+    return () => { removeEventListener("popstate", stop); stop(); };
+  }, []);
+  useEffect(() => {
+    // The last page may be gone, and the server showed the one before. Never while another list is on its way.
+    if (waiting || (new URLSearchParams(location.search).get("page") ?? "1") === address.page) return;
+    history.replaceState(null, "", listAddress(store, address, { page: address.page }));
+  }, [list, waiting]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
     setOld(null);
     ended.current = false;
-    taken.current.clear();
+    setSaved({});
     if (!returning.current) return;
     returning.current = false;
     // The button that reads the list again is still here, and goes with the next drawing.
@@ -137,19 +147,22 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   /** One request for each product, one after the other. What was refused stays ticked and is named. */
   async function save(change: Change, products: ListedProduct[], before: string[] = []) {
     const list = products.filter(({ id }) => !(id in saving) && !moving.current.has(id));
-    if (!list.length) return;
+    if (!list.length) {
+      // Saved, but the list is old: without the new list nothing more can be changed here.
+      if (old) say(old === "ended" ? refusalWords("signed_out", lang) : t("هذا التغيير محفوظ. حدّث القائمة قبل تغييره مرة أخرى.", "This change is saved. Load the list again before you change it once more."));
+      return;
+    }
     for (const { id } of list) moving.current.add(id);
     if (!running.current++) setMessage([]);
     setSaving(now => ({ ...now, ...Object.fromEntries(list.map(({ id }) => [id, change === "publish"])) }));
     const refused: string[] = [], kept = new Set<string>();
-    let saved = 0, lost: typeof old = null;
+    let count = 0, lost: typeof old = null;
     for (const product of list) {
       // Once the session is over every other request would be refused too.
-      const refusal = lost === "ended" ? "signed_out" : await changeOne(store, product, change);
+      const refusal = lost === "ended" ? "signed_out" : await changeOne(store, product, change, fetch, status => setSaved(now => ({ ...now, [product.id]: status })));
       moving.current.delete(product.id);
       if (!refusal) {
-        saved++;
-        if (change === "delete" || address.status) taken.current.add(product.id);
+        count++;
         continue;
       }
       kept.add(product.id);
@@ -157,14 +170,14 @@ export function Products({ lang, store, storeName, open, address, list, pictures
       else refused.push(`${name(product)}: ${refusalWords(refusal, lang)}`);
       if (refusal === "unconfirmed") lost ??= "unconfirmed";
     }
-    const unsaved = list.length - saved - refused.length;
+    const unsaved = list.length - count - refused.length;
     if (unsaved) refused.push(t(`لم يتغير: ${countProducts(unsaved, lang)}. `, `Not changed: ${countProducts(unsaved, lang)}. `) + refusalWords("signed_out", lang));
     running.current--;
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => !kept.has(id))));
     tick(list.filter(({ id }) => !kept.has(id)).map(({ id }) => id), false);
-    const done = countProducts(saved, lang);
+    const done = countProducts(count, lang);
     setMessage(earlier => [...earlier,
-      ...(saved ? [change === "publish" ? t(`نُشر: ${done}`, `Published: ${done}`)
+      ...(count ? [change === "publish" ? t(`نُشر: ${done}`, `Published: ${done}`)
         : change === "unpublish" ? t(`أُخفي عن المتجر: ${done}`, `Hidden from the store: ${done}`) : t(`حُذف: ${done}`, `Deleted: ${done}`)] : []),
       ...refused, ...before,
     ]);
@@ -178,9 +191,8 @@ export function Products({ lang, store, storeName, open, address, list, pictures
     // Another save may have found the session over meanwhile.
     if (ended.current) return;
     returning.current = true;
-    // Nothing is left of the last page. The server would send us to the one before, but without the message.
-    const emptied = page > 1 && page === pages && items.every(({ id }) => taken.current.has(id));
-    start(() => emptied ? router.replace(listAddress(store, address, { page: String(page - 1) }), { scroll: false }) : router.refresh());
+    // Reads the newest address: a filter chosen meanwhile stays.
+    start(() => router.refresh());
   }
 
   function bulk(change: Change) {
@@ -309,7 +321,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
                 const { id, number, status, category, priceMinor, stock } = product;
                 const busy = id in saving;
                 const shown = saving[id] ?? (status === "published" || status === "waiting");
-                const state = shownStatus(product);
+                const state = shownStatus({ status: saved[id] ?? status, stock });
                 const picture = pictures[id];
                 return (
                   <tr role="row" key={id} aria-busy={busy}>
@@ -360,7 +372,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
           <div className={css.message}>
             <ul>{(message.length ? message : [old === "ended" ? refusalWords("signed_out", lang) : t("قد تكون هذه القائمة قديمة.", "This list may be old.")]).map((line, i) => <li key={i}>{line}</li>)}</ul>
             {old === "unconfirmed" && <button ref={again} type="button" className={css.again} onClick={() => void readAgain(true)}>{t("حدّث القائمة", "Load the list again")}</button>}
-            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page }))}>{t("تسجيل الدخول", "Sign in")}</a>}
+            {old === "ended" && <a className={css.again} href={"/sign-in?next=" + encodeURIComponent(listAddress(store, address, { page: address.page })) + "&ended=1"}>{t("تسجيل الدخول", "Sign in")}</a>}
             {/* As long as the list is old, the way to read it again stays. */}
             {message.length > 0 && <button type="button" aria-label={t("إغلاق الرسالة", "Close message")} onClick={() => { setMessage([]); top.current?.focus({ preventScroll: true }); }}><X size={20} strokeWidth={1.5} aria-hidden="true" /></button>}
           </div>

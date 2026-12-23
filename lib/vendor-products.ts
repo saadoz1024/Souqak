@@ -67,9 +67,9 @@ export type Refusal = "denied" | "missing" | "stale" | "bought" | "unconfirmed" 
 const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "bought", "unconfirmed", "signed_out"]);
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
-/** One change of one product. Null once it is saved. */
+/** One change of one product. Null once it is saved; `saved` then gets the new status, if the product is still there. */
 export async function changeOne(store: string, { id, revision }: Pick<ListedProduct, "id" | "revision">, change: Change,
-  send: Send = fetch): Promise<Refusal | null> {
+  send: Send = fetch, saved?: (status: ListedProduct["status"]) => void): Promise<Refusal | null> {
   let response: Response;
   try {
     response = await send(`/api/vendor/products/${store}/${id}`, {
@@ -83,7 +83,11 @@ export async function changeOne(store: string, { id, revision }: Pick<ListedProd
     // The connection broke or nothing came for too long: the server may have saved it.
     return "unconfirmed";
   }
-  if (response.ok) return null;
+  if (response.ok) {
+    const { result } = await response.json().catch(() => ({})) as { result?: Partial<ListedProduct> | null };
+    if (result?.status) saved?.(result.status);
+    return null;
+  }
   const { error } = await response.json().catch(() => ({ error: "" })) as { error?: unknown };
   if (typeof error === "string" && refusals.has(error)) return error as Refusal;
   // Somebody else was faster: it is already published, hidden or archived.
