@@ -28,7 +28,8 @@ export type Member = Person & Readonly<{ merchantId: string; memberships: readon
 export type Staff = Person & Readonly<{ granted: readonly string[] }>;
 
 /** A store the person is an active member of. `active` says whether the store itself is open. */
-export type Business = Readonly<{ id: string; active: boolean; permissions: readonly string[] }>;
+export type Business = Readonly<{ id: string; name: Readonly<{ ar: string; en: string }>; active: boolean;
+  permissions: readonly string[] }>;
 
 /** Each answers null when nobody is signed in. None checks a permission: that is the caller's job. */
 export type Who = Readonly<{
@@ -123,6 +124,7 @@ export function createAccounts(database: Database, settings: Settings, parts: Pa
     const { rows } = await database.query({ personId: accountId }, "SELECT * FROM souqak.my_memberships()", [], reading);
     return rows.map(row => ({
       id: String(row.merchant_id),
+      name: { ar: String(row.name_ar), en: String(row.name_en) },
       active: row.store_active === true,
       // During a release the database can already know a newer name. Here it opens nothing yet, and
       // permits() would refuse the whole membership because of it.

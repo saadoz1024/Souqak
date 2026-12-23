@@ -144,14 +144,14 @@ test("everybody sees their own stores and rights, and nobody else's", async () =
   const owner = await signedIn();
   const other = await signedIn();
   const nobody = browser();
-  await as(null, "INSERT INTO souqak.stores VALUES ('shop-closed',false) ON CONFLICT DO NOTHING");
+  await as(null, "INSERT INTO souqak.stores (id, active, label) VALUES ('shop-closed',false,'متجر') ON CONFLICT DO NOTHING");
   await join(owner.id, "shop-a", ["vendor.catalog.read", "vendor.catalog.write"]);
   await join(owner.id, "shop-closed", ["vendor.catalog.read"]);
   await join(owner.id, "shop-b", ["vendor.catalog.read"], false);
 
   const stores = [
-    { id: "shop-a", active: true, permissions: ["vendor.catalog.read", "vendor.catalog.write"] },
-    { id: "shop-closed", active: false, permissions: ["vendor.catalog.read"] },
+    { id: "shop-a", name: { ar: "store", en: "store" }, active: true, permissions: ["vendor.catalog.read", "vendor.catalog.write"] },
+    { id: "shop-closed", name: { ar: "متجر", en: "متجر" }, active: false, permissions: ["vendor.catalog.read"] },
   ];
   assert.deepEqual(await who.businesses(owner.browser.headers), stores);
   assert.deepEqual(await who.businesses(other.browser.headers), []);
