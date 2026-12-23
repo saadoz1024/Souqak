@@ -191,6 +191,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
                   {gone.length > 0 && (
                     <section className={css.store} aria-labelledby="store-gone">
                       <div className={css["store-head"]}><h2 id="store-gone">{t("لم تعد معروضة للبيع", "No longer for sale")}</h2></div>
+                      <p className={css.was}>{t("لا تدخل في الإجمالي.", "Not in the total.")}</p>
                       <ul>{gone.map(product)}</ul>
                     </section>
                   )}
@@ -313,7 +314,7 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       <p role="status">{listings ? t("لم تعد معروضة للبيع، فلا يمكن إضافتها إلى سلتك.", "They are no longer for sale, so they cannot be added to your basket.")
         : t("تعذّر تحميلها الآن. لم يُحذف منها شيء.", "They cannot be loaded just now. Nothing was removed.")}</p>
       <div>
-        {listings ? <button key="gone" type="button" className={css.join} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
+        {listings ? <button key="gone" type="button" className={css.later} onClick={() => void remove(slugs).then(top)}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>
           : <button key="again" type="button" className={css.join} onClick={() => setTries(tries + 1)}>{t("حاول مرة أخرى", "Try again")}</button>}
         <button type="button" className={css.later} onClick={later}>{t("ليس الآن", "Not now")}</button>
       </div>
@@ -367,12 +368,12 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       </>}
       {refused.length > 0 && <>
         <p role="status">{t("لم تُضف هذه المنتجات، وبقيت على هذا الجهاز:", "These products were not added, and stay on this device:")}</p>
-        <ul>{refused.map(({ slug, nameAr, nameEn }) => <li key={slug}><bdi>{lang === "ar" ? nameAr : nameEn}</bdi> <span>{refusedWords(kept[slug]!, lang)}</span></li>)}</ul>
+        <ul className={css.reasons}>{refused.map(({ slug, nameAr, nameEn }) => <li key={slug}><bdi>{lang === "ar" ? nameAr : nameEn}</bdi> <span>{refusedWords(kept[slug]!, lang)}</span></li>)}</ul>
       </>}
       {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
       <div>
         {offered.length > 0 ? <button key="join" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
-          : <button key="refused" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
+          : <button key="refused" type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) void remove(refused.map(({ slug }) => slug)).then(top); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
         <button type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) later(); }}>{t("ليس الآن", "Not now")}</button>
       </div>
     </section>

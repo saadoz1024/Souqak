@@ -42,11 +42,27 @@ export default async function check({ origin, people, as }) {
     return page;
   }
   const shot = (page, name, fullPage = true) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage });
+  /** In this size and in the other one. */
+  async function shots(page, name, lang, width) {
+    if (!out) return;
+    await shot(page, `${name}-${lang}-${width}`);
+    const now = page.viewportSize(), other = width === 390 ? 1440 : 390;
+    await page.setViewportSize({ width: other, height: other === 390 ? 844 : 1024 });
+    await settle(page);
+    await shot(page, `${name}-${lang}-${other}`);
+    await page.setViewportSize(now);
+    await settle(page);
+  }
   async function healthy(page) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id + ": " + v.nodes[0].target), []);
   }
   const focus = page => page.evaluate(() => dispatchEvent(new Event("focus")));
+
+  // One store has one name, as in basket.mjs.
+  await as(null, "UPDATE souqak.products SET store_label = 'Souqak Test Store' WHERE merchant_id = 'test-one'");
+  await as(null, "UPDATE souqak.stores SET label = 'living' WHERE id = 'test-two'");
+  await as(null, "UPDATE souqak.products SET store_label = 'living' WHERE merchant_id = 'test-two'");
 
   // Each person's own second device: it reads and changes the basket behind the page's back.
   const phones = new Map();
@@ -122,7 +138,7 @@ export default async function check({ origin, people, as }) {
       const again = alert(page).getByRole("button", { name: lang === "ar" ? "حمّل الصفحة من جديد" : "Load the page again" });
       await again.waitFor();
       await settle(page);
-      await shot(page, `other-account-${lang}-${width}`);
+      await shots(page, "other-account", lang, width);
       await healthy(page);
       await again.click();
       await lines(page).locator('a[href="/?product=perfume"]').waitFor();
@@ -240,7 +256,7 @@ export default async function check({ origin, people, as }) {
       await mine.getByText(ar ? "منتج تجريبي 2" : "Test product 2", { exact: true }).waitFor();
       await mine.getByText(ar ? "في سلتك نسخة أقدم من هذا المنتج" : "Your basket holds an older version of this product").waitFor();
       await settle(page);
-      await shot(page, `join-kept-${lang}-${width}`);
+      await shots(page, "join-kept", lang, width);
       await healthy(page);
       await page.reload({ waitUntil: "networkidle" });
       assert.equal(await mine.getByRole("listitem").count(), 2, "both still lie on this device");
@@ -286,7 +302,7 @@ export default async function check({ origin, people, as }) {
       await page.waitForTimeout(500);
       assert.deepEqual([await page.getByText("0.00 SAR").count(), await badge(page), await page.getByRole("heading", { name: ar ? "لا توجد منتجات بعد" : "No products yet" }).count()], [0, 0, 0], "no zero is claimed");
       await again.waitFor();
-      await shot(page, `device-unread-${lang}-${width}`);
+      await shots(page, "device-unread", lang, width);
       await healthy(page);
       await page.evaluate(() => { window.broken = false; });
       await again.click();
@@ -326,7 +342,7 @@ export default async function check({ origin, people, as }) {
         await page.waitForTimeout(700);
         assert.deepEqual([await again.count(), await again.isEnabled().catch(() => false)], [1, true], "the button is there again");
       }
-      await shot(page, `failed-again-${lang}-${width}`);
+      await shots(page, "failed-again", lang, width);
       await page.unroute("**" + api);
       await again.click();
       await until("the basket is here", () => lines(page).count(), 1);
@@ -408,6 +424,26 @@ export default async function check({ origin, people, as }) {
       assert.deepEqual(await stored("shopper"), { chair: 1, sweater: 1, perfume: 1 }, `at ${width}: a press went through the closing question`);
       await context.close();
     } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'"); }
+  });
+
+  await step("foreign: a 200 that is not a basket is not a yes, and the next press is sent", async () => {
+    await fill("vendor", { chair: 1 });
+    const context = await device("vendor"), page = await open(context), errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    let real = 1;
+    for (const answer of [{ json: {} }, { json: { result: {} } }, { contentType: "text/html", body: "<html>Welcome to the hotel</html>" }]) {
+      await page.route("**" + api, route => route.request().method() === "POST" ? route.fulfill(answer) : route.continue());
+      await plus(page).click();
+      await alert(page).getByText("may have been saved").waitFor();
+      assert.deepEqual(await stored("vendor"), { chair: real });
+      await until("the page shows what is saved", () => lines(page).first().locator('[role="status"]').innerText().then(words => words.match(/\d+/)[0]), String(real));
+      await page.unroute("**" + api);
+      await plus(page).click();
+      await until("the next press is sent", () => stored("vendor"), { chair: ++real });
+      await page.waitForTimeout(300);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
   });
 
   /** Enter twice, or held down: the browser then sends it again and again. */
@@ -624,9 +660,10 @@ export default async function check({ origin, people, as }) {
       await page.setViewportSize({ width, height: width > 500 ? 1024 : 844 });
       const gone = page.getByRole("region", { name: ar ? "لم تعد معروضة للبيع" : "No longer for sale" });
       await until(`it is told (${lang})`, () => gone.getByTestId("basket-line").count(), 1);
+      await gone.getByText(ar ? "لا تدخل في الإجمالي." : "Not in the total.", { exact: true }).waitFor();
       assert.equal(await page.locator('a[href="/basket"] .badge').first().innerText(), "2");
       await settle(page);
-      await shot(page, `guest-left-${lang}-${width}`);
+      await shots(page, "guest-left", lang, width);
       await healthy(page);
       await page.close();
     }

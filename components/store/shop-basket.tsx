@@ -113,43 +113,54 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   async function work() {
     if (working.current) return;
     working.current = true;
-    while (jobs.current.length) {
-      const by = whose.current;
-      let failure: Refusal | null = by === null ? { refused: "unavailable" } : null;
-      if (!failure && !newest.current) {
-        const answer = await readStored(fetch, by);
-        if ("value" in answer) accept(answer.value, by); else failure = answer;
+    let current: Job | undefined;
+    try {
+      while (jobs.current.length) {
+        const by = whose.current;
+        let failure: Refusal | null = by === null ? { refused: "unavailable" } : null;
+        if (!failure && !newest.current) {
+          const answer = await readStored(fetch, by);
+          if ("value" in answer) accept(answer.value, by); else failure = answer;
+        }
+        const job = current = jobs.current.shift();
+        // Another account came meanwhile, and its page has nothing to send.
+        if (!job) break;
+        const { change, quiet, done } = job, now = newest.current;
+        if (!failure && now) {
+          const answer = await changeStored(now.revision, change.type !== "add" ? change : {
+            type: "quantity", slug: change.slug,
+            quantity: Math.min(99, (now.items.find(item => item.slug === change.slug && !item.optionId)?.quantity ?? 0) + 1),
+          }, fetch, by);
+          if ("value" in answer) accept(answer.value, by); else failure = answer;
+        }
+        if (failure && by !== whose.current) failure = { refused: "other_account" };
+        else if (failure && none.includes(failure.refused)) leave(failure.refused);
+        else if (failure && !(quiet && failure.field)) {
+          const answer = await readStored(fetch, by);
+          if ("value" in answer) accept(answer.value, by);
+          // Also what was pressed during that reading: it was meant for the basket that the page showed then.
+          for (const job of jobs.current.splice(0)) job.done(failure);
+          setWishes({});
+          if (!(quiet && failure.refused === "used")) setRefused(failure.refused);
+        } else if ("slug" in change && !jobs.current.some(job => same(job.change, change))) {
+          setWishes(({ [keyOf(change)]: wish, ...rest }) => {
+            const left = { ...wish };
+            delete left[change.type === "save" ? "saved" : "quantity"];
+            return Object.keys(left).length ? { ...rest, [keyOf(change)]: left } : rest;
+          });
+        }
+        done(failure);
+        current = undefined;
       }
-      const job = jobs.current.shift();
-      // Another account came meanwhile, and its page has nothing to send.
-      if (!job) break;
-      const { change, quiet, done } = job, now = newest.current;
-      if (!failure && now) {
-        const answer = await changeStored(now.revision, change.type !== "add" ? change : {
-          type: "quantity", slug: change.slug,
-          quantity: Math.min(99, (now.items.find(item => item.slug === change.slug && !item.optionId)?.quantity ?? 0) + 1),
-        }, fetch, by);
-        if ("value" in answer) accept(answer.value, by); else failure = answer;
-      }
-      if (failure && by !== whose.current) failure = { refused: "other_account" };
-      else if (failure && none.includes(failure.refused)) leave(failure.refused);
-      else if (failure && !(quiet && failure.field)) {
-        const answer = await readStored(fetch, by);
-        if ("value" in answer) accept(answer.value, by);
-        // Also what was pressed during that reading: it was meant for the basket that the page showed then.
-        for (const job of jobs.current.splice(0)) job.done(failure);
-        setWishes({});
-        if (!(quiet && failure.refused === "used")) setRefused(failure.refused);
-      } else if ("slug" in change && !jobs.current.some(job => same(job.change, change))) {
-        setWishes(({ [keyOf(change)]: wish, ...rest }) => {
-          const left = { ...wish };
-          delete left[change.type === "save" ? "saved" : "quantity"];
-          return Object.keys(left).length ? { ...rest, [keyOf(change)]: left } : rest;
-        });
-      }
-      done(failure);
+    } catch {
+      // Not expected. Nobody knows what was saved, and nothing pressed since stays on the page as if it were.
+      for (const job of [...(current ? [current] : []), ...jobs.current.splice(0)]) job.done({ refused: "unconfirmed" });
+      setWishes({});
+      setRefused("unconfirmed");
+    } finally {
+      // Otherwise every later press would show and never be sent.
+      working.current = false;
     }
-    working.current = false;
   }
   /** Null once it is saved, else the reason. */
   function save(change: Wanted, quiet = false): Promise<Refusal | null> {
