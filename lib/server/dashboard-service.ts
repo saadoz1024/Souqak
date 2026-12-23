@@ -1,14 +1,10 @@
 import { permits, type Membership } from "../membership.ts";
+import { inAccountScope, type AccountSource } from "./account-scope.ts";
 import type { createActorResolver } from "./actor.ts";
 import { readDashboard, type DashboardTransaction } from "./dashboard-repository.ts";
 
 type Authority = Pick<ReturnType<typeof createActorResolver>, "resolveSelection">;
 type TeamSnapshot = { memberships: readonly Membership[] };
-type Connection = {
-  query: DashboardTransaction["query"];
-  release(discard: boolean): void | Promise<void>;
-};
-
 const riyadh = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Riyadh" });
 
 // A second READ COMMITTED snapshot catches database revocation during projection.
@@ -18,13 +14,13 @@ const stillAllowed = `
     WHERE (dashboard.reader($1,$2,required.tab) = $3::text) IS NOT TRUE
   )`;
 
-/** Server composition only. Lease an exclusive idle non-owner, non-BYPASSRLS
- * connection authenticated as the resolved account. Destroy on discard.
- * readTeam must read the selected merchant's trusted TEAM repository anew
+/** Server composition only. connect is the app's database, or leases an exclusive idle
+ * non-owner, non-BYPASSRLS connection authenticated as the resolved account, destroyed on
+ * discard. readTeam must read the selected merchant's trusted TEAM anew
  * on a separate connection. SQL and TEAM each cover their last statement
  * snapshot. Changes after either snapshot may miss this response. */
-export function createDashboardService(actor: Authority, connect: (accountId: string) => Promise<Connection>,
-  readTeam: (merchantId: string) => Promise<TeamSnapshot>,
+export function createDashboardService(actor: Authority, connect: AccountSource<DashboardTransaction["query"]>,
+  readTeam: (merchantId: string, accountId: string) => Promise<TeamSnapshot>,
   clock: () => number = Date.now) {
   if (typeof readTeam !== "function") throw new Error("Durable team reader required");
   return async function read(session: string, generation: unknown, input: unknown) {
@@ -48,31 +44,20 @@ export function createDashboardService(actor: Authority, connect: (accountId: st
         return typeof grant === "string" && permits({ userId: accountId, merchantId }, memberships, grant, merchantId);
       }
 
-      if (!matchesTeam(await readTeam(merchantId)) || !current()) return null;
-      const db = await connect(accountId);
-      let discard = true;
-      let home;
-      try {
-        await db.query("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY", []);
-        try {
-          await db.query("SELECT set_config('souqak.merchant_id',$1,true)", [merchantId]);
+      if (!matchesTeam(await readTeam(merchantId, accountId)) || !current()) return null;
+      const home = await inAccountScope(connect, { accountId, merchantId, readOnly: true, end: "ROLLBACK" },
+        async query => {
           if (!current()) return null;
-          home = await readDashboard({
-            accountId, merchantId, asOf: riyadh.format(clock()), query: db.query.bind(db),
+          const found = await readDashboard({
+            accountId, merchantId, asOf: riyadh.format(clock()), query,
           }, input);
-          if (!home || !current()) return null;
-          const check = await db.query(stillAllowed, [merchantId, home.area, accountId, home.tabs.map(t => t.id)]);
-          if (check.rows.length !== 1) return null;
-        } finally {
-          // End every read the same way and clear transaction-local scope.
-          await db.query("ROLLBACK", []);
-          discard = false;
-        }
-      } finally {
-        await db.release(discard);
-      }
+          if (!found || !current()) return null;
+          const check = await query(stillAllowed, [merchantId, found.area, accountId, found.tabs.map(t => t.id)]);
+          return check.rows.length === 1 ? found : null;
+        });
+      if (!home) return null;
       if (!current()) return null;
-      return matchesTeam(await readTeam(merchantId)) && current() ? home : null;
+      return matchesTeam(await readTeam(merchantId, accountId)) && current() ? home : null;
     } catch {
       throw new Error("Dashboard unavailable");
     }

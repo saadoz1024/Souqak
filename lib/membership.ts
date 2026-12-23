@@ -5,7 +5,8 @@ export type Membership = Session & {
   permissions: readonly string[];
 };
 
-const privateActions = new Set([
+// Granted to a member of a store. The table souqak.permissions lists the same names, kind 'business'.
+export const privateActions: ReadonlySet<string> = new Set([
   "vendor.catalog.read",
   "vendor.catalog.publish",
   "vendor.team.invite",
@@ -15,6 +16,12 @@ const privateActions = new Set([
   "factory.request.read",
   "factory.attachment.read",
 ]);
+
+// Held by every confirmed account, for its own records only. Kind 'shopper' in the same table.
+export const shopperActions: ReadonlySet<string> = new Set<string>([]);
+
+// Granted to a person who works for Souqak and belongs to no store. Kind 'staff' in the same table.
+export const staffActions: ReadonlySet<string> = new Set<string>([]);
 
 function validId(id: unknown): boolean {
   return typeof id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
@@ -60,4 +67,14 @@ export function permits(
   }
 
   return match?.active === true && match.permissions.includes(action);
+}
+
+/** The account comes from a checked session. The caller still compares the owner of the record. */
+export function shopperPermits(accountId: string, action: string): boolean {
+  return validId(accountId) && shopperActions.has(action);
+}
+
+/** `granted` is what the database holds for an active staff member, never a caller's input. */
+export function staffPermits(granted: readonly string[], action: string): boolean {
+  return staffActions.has(action) && Array.isArray(granted) && granted.includes(action);
 }

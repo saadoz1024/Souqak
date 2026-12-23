@@ -79,6 +79,7 @@ END $$;
 \endif
 ${read(new URL("roles.sql", pilot))}
 \endif
+${read(new URL("app-roles.sql", pilot))}
 SET LOCAL ROLE sq_pilot_owner;
 \if :fresh
 CREATE SCHEMA pilot_bootstrap;

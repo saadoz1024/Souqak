@@ -11,7 +11,7 @@ test("inventory migration, actor binding and stored product boundaries", async t
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`
-    CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper;
+    CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper;
     CREATE ROLE inventory_a IN ROLE sq_member; CREATE ROLE inventory_b IN ROLE sq_member;
   `);
   const migrations = new URL("../db/migrations/", import.meta.url);
