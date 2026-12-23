@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 3, 9, 10, 13, 14 (all five places).** 1, 4, 5 and 7 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
+3. **At work now: 3, 10, 13, 14, and 6 takes the fifth place.** 1, 4, 5, 7 and 9 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,6 +22,7 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
+- **Joined, check running, not pushed: `7fe5c8ac`** (log folder `D:/Souqak-Setup/backend/logs-7fe5c8ac`). New: followed stores, search words, interests, favourite factories and supplier products (`0313ef85`), read by me, nothing to correct. After the push: start 176, start piece 6, tell Frontend.
 - **Pushed: `66490777`**, all nine check parts passed on that exact version (975 passed, 1 skipped), scan clean. New: saved products, favourite suppliers, watchlist (`03647458`), product details and guest reads (`95cc68c2`), files of applications and cases (`82ac7702`). Told: 9, 10, 14, Frontend; 3 and 13 merge it by themselves.
 - Before it `926972b5`, all nine check parts passed on that exact version (959 passed, 1 skipped). New: main with 177, reading and settings of notifications (`9ea22ce3`), routes of support, disputes and staff product approval, team members into memberships (`9955b867`), my repair of `read_case` in `notifications.ts`. Told: 3, 13, 14, Frontend. 9 and 10 merge it by themselves.
 - Before it `7a43854b`, all eight check parts passed on that exact version (870 passed, 1 skipped), scan clean. New: categories, brands, attributes and product options in the database (`81bc2956`), and the email in the profile after a sign-in (`7d660e10`). Told: 2, 10, Frontend.
@@ -61,7 +62,7 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 [176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged, watched. It runs `backend/two-at-once` (always the same files as the base; merge the base into it in worktree `backend-pr174` and push, that starts the run). All green on `d65b1bc1` (= `926972b5`). All green too on `56e52aad` (= `66490777`), all six checks, 23 December. It stays open for the next runs. Before: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`.
 [177](https://github.com/saadoz1024/Souqak/pull/177) is merged at `124536e4` on the Head's order (main `75a2a4f4`). The scan's one hit there, `synthetic-config-check`, is a made-up text that was on main before.
 **Standing permission from the Head, 23 December:** pull requests that change ONLY tests, checks and docs, all jobs green on the exact commit, clean scan, no weakened check: I may merge them myself and name them in the next report. Anything with a migration, route, page or server settings goes to the Head first. Required checks on main stay as they are; `all-checks` is on Saad's list.
-**The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before. Found in the Head's handoff, lines 31 and 75: it counted pieces JOINED, 8 of 21, and database parts joined, 8 of 19 (1 2 4 5 7 9 13 14; 3 and 17 have no database part). Same count now, with 3 and 10: joined 10 of 21, database 9 of 19. Really complete are only 1, 4, 5 and 7: 4 of 21. Give both numbers.
+**The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before. Found in the Head's handoff, lines 31 and 75: it counted pieces JOINED, 8 of 21, and database parts joined, 8 of 19 (1 2 4 5 7 9 13 14; 3 and 17 have no database part). Same count now, with 3 and 10: joined 10 of 21, database 9 of 19. Really complete are 1, 4, 5, 7 and 9: 5 of 21. Give both numbers.
 Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Order of the Head: try it on a throwaway PostgreSQL that starts with only the old migrations and then takes the new ones, before the release is planned, never on an existing pilot database. Next job of piece 3.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
@@ -85,7 +86,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 3, 9, 10, 13 and 14 at work, 1, 4, 5 and 7 complete, 2 waits, all others stopped
+## The builders: 3, 6, 10, 13 and 14 at work, 1, 4, 5, 7 and 9 complete, 2 waits, all others stopped
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -99,7 +100,7 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `cf219830`, 19 of 19 and types, not read by me | `quotes` `20f7ed49`: changed migration not run | Run everything on the newest commit, use `route.ts` |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
 | 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
-| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `03647458`, joined | none | Follow a store, search history, interests, more favourites |
+| 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `0313ef85`, joined. Complete | none | Nothing. Its thread is at 325k: fresh context if ever needed |
 | 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `95cc68c2`, joined | none | Speed of the filter facts, server files and routes, basket, stock holds |
 | 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `9ea22ce3`, joined | none | The calls of `notify`, speed |
