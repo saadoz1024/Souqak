@@ -14,7 +14,7 @@ import {
   isKey, isRevision, record, text, unexpected, wrong, type Errors, type FieldError,
 } from "./own-records.ts";
 import { app, type Person } from "./request.ts";
-import { simulatedPayment } from "./simulated-payment.ts";
+import { simulatedPayment, simulatedPaymentOpen } from "./simulated-payment.ts";
 
 type Unknown<T> = { [K in keyof T]: T[K] | null };
 
@@ -22,6 +22,8 @@ type Unknown<T> = { [K in keyof T]: T[K] | null };
 export type Review = Unknown<Amounts> & {
   currency: "SAR";
   delivery: string | null;
+  /** Null: nobody can pay here. Say so and keep the button off, placing and paying are refused. */
+  payment: "simulated" | null;
   /** The fingerprint to send back. Null while this cannot be bought: see availability, coupon and shippingMinor. */
   review: string | null;
   /** Any outcome but ok says why the code does not work. below_minimum also carries the amounts. */
@@ -31,7 +33,7 @@ export type Review = Unknown<Amounts> & {
     daysMax: number; businessDays: boolean; orderBefore: string | null }[];
   stores: (Unknown<Amounts> & { merchantId: string; nameAr: string; nameEn: string; expectedOn: string | null;
     couponId: string | null; couponCode: string | null })[];
-  lines: (Unknown<Omit<Line, "line" | "slug" | "productId" | "quantity" | "optionAr" | "optionEn">>
+  lines: (Unknown<Omit<Line, "line" | "slug" | "productId" | "quantity">>
     & Pick<Line, "line" | "slug" | "productId" | "quantity"> & {
       merchantId: string;
       availability: "sufficient" | "insufficient" | "out-of-stock" | "unknown" | "unavailable";
@@ -39,23 +41,37 @@ export type Review = Unknown<Amounts> & {
 };
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const optionPattern = /^v-[a-z0-9-]{1,80}$/;
 const methods: ReadonlySet<unknown> = new Set(["card", "apple_pay", "google_pay", "paypal"]);
+
+/** One line is a product and, when it is sold in options, the chosen one. Null when one is unreadable. */
+function readLines(input: unknown): { slug: string; optionId: string | null }[] | null {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 200) return null;
+  const lines = new Map<string, { slug: string; optionId: string | null }>();
+  for (const given of input) {
+    const { slug, optionId = null, ...rest } = record(given) ?? {};
+    if (typeof slug !== "string" || slug.length > 200 || !slugPattern.test(slug) || Object.keys(rest).length
+      || (optionId !== null && (typeof optionId !== "string" || !optionPattern.test(optionId)))) return null;
+    lines.set(`${slug}/${optionId ?? ""}`, { slug, optionId });
+  }
+  // The order of the ticks says nothing, so it must not make a repeated request look different.
+  return [...lines].sort(([a], [b]) => a < b ? -1 : 1).map(([, line]) => line);
+}
 
 /** Checks what the page sent and keeps only what is known. `placing` is the final step, which needs all of it. */
 function readChoice(input: Record<string, unknown>, placing: boolean):
   { choice: Record<string, unknown> } | { errors: Errors } {
-  const { slugs, delivery, coupon, method } = input;
+  const { lines, delivery, coupon, method } = input;
   const errors = new Map(unexpected(input,
-    ["slugs", "delivery", "coupon", "address", "billing", "method", ...placing ? ["key", "review"] : []]));
+    ["lines", "delivery", "coupon", "address", "billing", "method", ...placing ? ["key", "review"] : []]));
   const choice: Record<string, unknown> = {};
   const need = (name: string) => { if (placing) errors.set(name, "required"); };
 
-  if (slugs !== undefined) {
-    if (Array.isArray(slugs) && slugs.length > 0 && slugs.length <= 200
-      && slugs.every(slug => typeof slug === "string" && slug.length <= 200 && slugPattern.test(slug)))
-      // The order of the ticks says nothing, so it must not make a repeated request look different.
-      choice.slugs = [...new Set(slugs)].sort();
-    else errors.set("slugs", "invalid");
+  // The ticked lines of the basket. Left out: all of them.
+  if (lines !== undefined) {
+    const ticked = readLines(lines);
+    if (ticked) choice.lines = ticked;
+    else errors.set("lines", "invalid");
   }
   if (delivery === undefined) need("delivery");
   else if (typeof delivery === "string" && delivery.length <= 40 && slugPattern.test(delivery)) choice.delivery = delivery;
@@ -127,21 +143,35 @@ export async function payOrder(person: Person, id: unknown, input: Record<string
   return ask(person.query, "SELECT souqak.settle_simulated_payment($1,$2) AS answer", [id, result], "order");
 }
 
-/** One handler for each route under app/api/shopper. */
-export function createShopperOrders(resolve: (headers: Headers) => Promise<Person | null>, origin: string) {
+const withPayment = (review: Review, open: boolean): Review => ({ ...review, payment: open ? "simulated" : null });
+
+/** One handler for each route under app/api/shopper. `open`: whether somebody can pay on this server. */
+export function createShopperOrders(resolve: (headers: Headers) => Promise<Person | null>, origin: string, open = false) {
   const enter = createOrderDoor(resolve, origin);
+  // Before anything is saved: an order that nobody can pay would only hold stock.
+  const paying = (work: (person: Person, input: Record<string, unknown>) => Promise<Answer<Order>>) =>
+    async (person: Person, input: Record<string, unknown>) => {
+      if (!mayBuy(person)) return refuse("denied");
+      if (!open) return refuse("payment_closed");
+      const result = await work(person, input);
+      return !result.ok && result.review ? { ...result, review: withPayment(result.review, open) } : result;
+    };
   return {
-    review: (request: Request) => enter(request, "POST", reviewCheckout),
+    review: (request: Request) => enter(request, "POST", async (person, input) => {
+      const result = await reviewCheckout(person, input);
+      return result.ok ? { ok: true, value: withPayment(result.value, open) } : result;
+    }),
     attempt: (request: Request, key: string) => enter(request, "GET", person => readAttempt(person, key)),
-    place: (request: Request) => enter(request, "POST", placeOrder),
+    place: (request: Request) => enter(request, "POST", paying(placeOrder)),
     list: (request: Request) => enter(request, "GET", listOrders),
     read: (request: Request, id: string) => enter(request, "GET", person => readOrder(person, id)),
-    pay: (request: Request, id: string) => enter(request, "POST", (person, input) => payOrder(person, id, input)),
+    pay: (request: Request, id: string) => enter(request, "POST", paying((person, input) => payOrder(person, id, input))),
   };
 }
 
 /** For the route files. Null without a database: they answer 404. */
 export async function shopperOrders() {
   const site = await app();
-  return site && createShopperOrders(headers => site.who.person(headers), site.origin);
+  return site && createShopperOrders(headers => site.who.person(headers), site.origin,
+    simulatedPaymentOpen(site.origin, process.env));
 }
