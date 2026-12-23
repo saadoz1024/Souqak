@@ -13,8 +13,17 @@ State on 23 December, 13:45. **Steps 1 and 2 passed on a finished build with the
 2. **The reload: proven.** The development server loads open pages again while it compiles another one (`watch.mjs`: again and again). A finished build with 8 other addresses opened beside it: never. One reload on purpose gives the old symptom (`reload.mjs`).
 3. `sh D:/Souqak-Setup/plan/logs-editor/all.sh` builds and runs every job on its own port (3161 to 3166), then the watch on a development server (3167). Logs are named after the jobs; `all.sh nobuild` skips the build.
 4. Unsaved work and a reload: Head wants it to survive. Not built; the way proposed in the report to Head waits for an answer.
-5. Then step 3: publish and versions. **Merge `backend/base` 635a1cd9 first** (Backend, 23 December: reviewed, tested, pushed; one conflict, in `handoffs/backend-site-pages.md`). It brings `keep: true` on `save` (use it in `keepMine`), `open` in `GET .../home` and in the answer to `publish` (after `show`, read again), and `GET|POST /api/vendor/opening/{store}`. A local database with an earlier `2026-12-31-store-opening.sql` must be rebuilt.
-   Code Review wants to see the part where links get real addresses.
+5. **Step 3, publish and versions, begun.** `backend/base` 635a1cd9 is merged (02d5d283). Ready in `lib/site-editor.ts` and tested on the real route (`tests/site-editor.mjs`, "publishing, and earlier versions"): `publishSite`,
+   `readVersion`, `restoreVersion`, `showVersion`, `keep` in `saveDraft`, `Site` with `open`, `store`, `versions`. Each finds out by itself what happened when an answer is lost. No screen uses them yet. To build:
+   - `lib/server/site-screen.ts`: pass `open` on, and `mayPublish` (right `vendor.store.publish`).
+   - Header of `editor.tsx`: "Publish" beside "Save". Save first when something changed, then read again: a newer draft of somebody else opens the known question. The question before publishing lists what goes out
+     when `store` is not null (name, link, phone, WhatsApp, e-mail, hours, policies, logo, cover) and sends `store.revision`. `store_unseen`: read and show again. Afterwards say whether shoppers see it now (`open`).
+   - A list of versions: published or kept, when, which one is live. "Bring into the editor" (unsaved work goes aside first; tell `left`, and null means unknown) and "Show it to shoppers" (published ones; right to publish).
+   - `keepMine`: send `keep: true`. `components/store/my-website.tsx`: "Published" must say when shoppers do not see it yet.
+   - `mistakeWords` has no words for `profile.handle` and `profile.name`.
+   - Links in the store get real addresses (`components/site/views.tsx`). Code Review wants to see that part.
+   - Every dialog through `openQuestion`. Checks in Arabic and English, 1440 and 390, as a new job in `all.sh`.
+   **Gap:** the first publication needs the store's name and link, and no screen on this branch lets a vendor enter them. Head is asked.
 
 Unsaved work today: it lives only in the open page. Leaving or reloading makes the browser ask first; after "yes", or after a crash, it is gone.
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.

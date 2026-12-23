@@ -6,7 +6,7 @@ import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { GET, POST } from "../app/api/vendor/site/[store]/[[...path]]/route.ts";
 import { GET as productsRoute } from "../app/api/vendor/site-products/[store]/route.ts";
 import { siteScreen } from "../lib/server/site-screen.ts";
-import { findProducts, readDraft, saveDraft, startFrom } from "../lib/site-editor.ts";
+import { findProducts, publishSite, readDraft, readVersion, restoreVersion, saveDraft, showVersion, startFrom } from "../lib/site-editor.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 const origin = "http://127.0.0.1:3000", host = "127.0.0.1:3000";
@@ -105,6 +105,59 @@ test("opening, saving and two people at one page", async t => {
   cookies.vendor = "souqak-session=nobody";
   assert.deepEqual(await save("12", "x"), { kind: "refused", why: "signed_out" });
   assert.deepEqual((await as(null, "SELECT revision::text FROM appearance_private.site_drafts")).map(row => row.revision), ["12"]);
+});
+
+test("publishing, and earlier versions", async t => {
+  const { people, as, close } = await openTestPeople({ origin });
+  t.after(close);
+  const { email, password, accountId: me } = people.vendor, store = "test-one";
+  const cookie = (await signIn(new Request(origin + "/api/account/sign-in", { method: "POST", headers: { host, origin, "content-type": "application/json" }, body: JSON.stringify({ email, password }) }))).headers.get("set-cookie").split(";")[0];
+  const send = async (address, init) => { const [, ...path] = address.split("/").slice(4); return (init.method === "POST" ? POST : GET)(new Request(origin + address, { ...init, signal: undefined, headers: { ...init.headers, host, origin, cookie } }), { params: Promise.resolve({ store, path }) }); };
+  // The server works, but the answer to the write never arrives.
+  const lose = async (address, init) => { const answer = await send(address, init); if (init.method === "POST") throw TypeError("Failed to fetch"); return answer; };
+  const never = async (address, init) => { if (init.method === "POST") throw TypeError("Failed to fetch"); return send(address, init); };
+  const save = async (revision, value, keep) => { const saved = await saveDraft(me, store, revision, page(value), send, [], keep); assert.equal(saved.kind, "saved"); return saved.revision; };
+  const read = () => readDraft(me, store, send), title = data => data.content[0].props.value;
+
+  const one = await save("0", "أ"), before = await read();
+  assert.deepEqual([before.store, before.live, before.versions], [{ revision: "0", profile: null }, null, []]);
+  // Without a name and a link there is nowhere to publish to.
+  assert.deepEqual(await publishSite(me, store, one, null, send), { kind: "invalid", errors: { "profile.handle": "required", "profile.name": "required" } });
+  const layout = name => JSON.stringify({ profile: { handle: "cedar", name: { ar: name, en: "Cedar" }, contact: { phone: "+966500000001", whatsapp: null, email: null } } });
+  await as(null, "INSERT INTO appearance_private.drafts (merchant_id, revision, layout) VALUES ($1, 1, $2::jsonb)", [store, layout("أرز")]);
+  assert.equal((await read()).store.profile.handle, "cedar");
+  assert.deepEqual(await publishSite(me, store, "77", "1", send), { kind: "stale" });
+  assert.deepEqual(await publishSite(me, store, one, null, send), { kind: "store_unseen" }, "the store's details were not looked at");
+  assert.deepEqual(await publishSite(me, store, one, "1", never), { kind: "refused", why: "unsure" });
+  assert.equal((await read()).live, null, "nothing went out");
+  assert.deepEqual(await publishSite(me, store, one, "1", lose), { kind: "published", live: one, open: true }, "published, though the answer was lost");
+  assert.deepEqual([(await read()).live, (await read()).store], [one, null]);
+  assert.deepEqual(await publishSite(me, store, one, null, send), { kind: "published", live: one, open: true }, "a second press changes nothing");
+
+  // A save over a colleague's draft leaves it among the versions. A plain one does not.
+  const two = await save(one, "ب"), three = await save(two, "ج", true), four = await save(three, "د");
+  assert.deepEqual((await read()).versions.map(({ revision, published }) => [revision, published]), [[two, false], [one, true]]);
+  assert.equal(title(await readVersion(me, store, two, send)), "ب");
+
+  assert.deepEqual(await restoreVersion(me, store, three, one, send), { kind: "stale" });
+  const back = await restoreVersion(me, store, four, one, send);
+  assert.deepEqual([back.kind, title(back.data), back.left], ["restored", "أ", 0]);
+  assert.ok((await read()).versions.some(({ revision }) => revision === four), "the draft that was there is kept");
+  const lost = await restoreVersion(me, store, back.revision, two, lose);
+  assert.deepEqual([lost.kind, title(lost.data), lost.left], ["restored", "ب", null], "back, though the answer was lost");
+  assert.deepEqual(await restoreVersion(me, store, lost.revision, one, never), { kind: "refused", why: "unsure" });
+
+  assert.equal((await publishSite(me, store, lost.revision, null, send)).live, lost.revision);
+  assert.equal(await showVersion(me, store, one, two, send), "failed", "a draft was never published, so shoppers never get it this way");
+  assert.equal(await showVersion(me, store, two, one, send), "stale");
+  assert.equal(await showVersion(me, store, lost.revision, one, lose), "shown");
+  assert.deepEqual([(await read()).live, title((await read()).data)], [one, "ب"], "the draft stays as it is");
+
+  await as(null, "UPDATE souqak.stores SET is_open=false WHERE id=$1", [store]);
+  assert.equal((await read()).open, false);
+  assert.equal((await publishSite(me, store, lost.revision, null, send)).open, false, "published, and shoppers do not see it yet");
+  await as(null, "UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.store.publish') WHERE merchant_id=$1", [store]);
+  assert.deepEqual(await publishSite(me, store, lost.revision, null, send), { kind: "refused", why: "denied" });
 });
 
 test("a store with more products than the editor holds", async t => {

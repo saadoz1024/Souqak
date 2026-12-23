@@ -8,6 +8,14 @@ import { checkSitePage } from "./site-check.ts";
 
 /** The draft as `GET /api/vendor/site/{store}/home` answers it. Revision "0": there is none yet. */
 export type Draft = { revision: string; data: SitePage | null; savedAt: string | null; live: string | null };
+/** A page that was published, or a draft that something else took the place of. It never changes. */
+export type Version = { revision: string; published: boolean; at: string };
+type Words = Partial<Text> | null;
+/** What the first publication sends out beside the page. */
+export type StoreProfile = { handle?: string | null; name?: Words; contact?: Record<string, string | null> | null; hours?: unknown; policies?: Record<string, Words> | null;
+  logoFileId?: string | null; coverFileId?: string | null };
+/** `open` false: shoppers see nothing of the store, whatever is published. `store` null: its page is live already. */
+export type Site = Draft & { open: boolean; versions: Version[]; store: { revision: string; profile: StoreProfile | null } | null };
 
 /** `unsure`: no answer came, so nobody knows whether it was saved. Saving again finds out and is safe. */
 export type Refusal = "denied" | "signed_out" | "other_account" | "unsure" | "failed";
@@ -58,17 +66,18 @@ async function ask(account: string, address: string, body: object | null, send: 
   return { why: refusal(response.status, answer?.error), error: answer?.error, fields: answer?.fields };
 }
 
-export async function readDraft(account: string, store: string, send: Send = fetch): Promise<Draft | Refusal> {
+export async function readDraft(account: string, store: string, send: Send = fetch): Promise<Site | Refusal> {
   const answer = await ask(account, place(store), null, send);
-  return "why" in answer ? answer.why : isDraft(answer.result) ? answer.result : "unsure";
+  return "why" in answer ? answer.why : isDraft(answer.result) ? answer.result as Site : "unsure";
 }
 
 /** Saves the whole page. `revision` is the draft that this person started from. `unclear` are the pages this person sent
- * without a clear answer; keep one list for as long as the page is open. One of them may arrive late, and it is nobody else's. */
-export async function saveDraft(account: string, store: string, revision: string, page: SitePage, send: Send = fetch, unclear: SitePage[] = []): Promise<Saved> {
+ * without a clear answer; keep one list for as long as the page is open. One of them may arrive late, and it is nobody else's.
+ * `keep`: the draft that is replaced is a colleague's, and stays among the versions. */
+export async function saveDraft(account: string, store: string, revision: string, page: SitePage, send: Send = fetch, unclear: SitePage[] = [], keep = false): Promise<Saved> {
   const checked = checkSitePage(page);
   if ("errors" in checked) return { kind: "invalid", errors: checked.errors };
-  const answer = await ask(account, place(store), { action: "save", revision, data: checked.value }, send);
+  const answer = await ask(account, place(store), { action: "save", revision, data: checked.value, ...(keep && { keep }) }, send);
   if ("result" in answer) {
     const saved = (answer.result as { revision?: unknown }).revision;
     if (typeof saved === "string") {
@@ -88,7 +97,60 @@ export async function saveDraft(account: string, store: string, revision: string
   // if the save below gets lost, the next one meets it again.
   unclear.splice(0, unclear.length, ...(mine ? [newest.data!] : []));
   if (samePage(newest.data, checked.value)) return { kind: "saved", revision: newest.revision };
-  return mine ? saveDraft(account, store, newest.revision, page, send, unclear) : { kind: "stale", theirs: newest };
+  return mine ? saveDraft(account, store, newest.revision, page, send, unclear, keep) : { kind: "stale", theirs: newest };
+}
+
+export type Published =
+  /** `open` false: shoppers see it once the store is open. */
+  | { kind: "published"; live: string; open: boolean }
+  /** The draft or the store's details are not what this person saw. Nothing went out. */
+  | { kind: "stale" | "store_unseen" }
+  | { kind: "invalid"; errors: Errors }
+  | { kind: "refused"; why: Refusal };
+
+/** Shoppers get the draft with this number. `storeRevision` is the store page that the person saw, when it goes out too. */
+export async function publishSite(account: string, store: string, revision: string, storeRevision: string | null, send: Send = fetch): Promise<Published> {
+  const answer = await ask(account, place(store), { action: "publish", revision, ...(storeRevision && { storeRevision }) }, send);
+  if ("result" in answer) {
+    const { live, open } = answer.result as { live?: unknown; open?: unknown };
+    if (typeof live === "string") return { kind: "published", live, open: open === true };
+  } else if (answer.error === "stale" || answer.error === "store_unseen") return { kind: answer.error };
+  else if (answer.fields) return { kind: "invalid", errors: answer.fields };
+  else if (answer.why !== "unsure") return { kind: "refused", why: answer.why };
+  const now = await readDraft(account, store, send);
+  if (typeof now === "string") return { kind: "refused", why: now };
+  return now.live === revision ? { kind: "published", live: revision, open: now.open } : { kind: "refused", why: "unsure" };
+}
+
+export async function readVersion(account: string, store: string, version: string, send: Send = fetch): Promise<SitePage | Refusal> {
+  const answer = await ask(account, `${place(store)}/${version}`, null, send);
+  return "why" in answer ? answer.why : (answer.result as { data?: SitePage }).data ?? "unsure";
+}
+
+/** Puts an earlier version into the draft. The draft that was there stays among the versions. `left`: how many products and pictures are
+ * gone since; null when nobody knows, because the answer was lost. */
+export async function restoreVersion(account: string, store: string, revision: string, version: string, send: Send = fetch):
+  Promise<{ kind: "restored"; revision: string; data: SitePage; left: number | null } | { kind: "stale" } | { kind: "refused"; why: Refusal }> {
+  const answer = await ask(account, place(store), { action: "restore", revision, version }, send);
+  if ("result" in answer) {
+    const { revision, data, left } = answer.result as { revision?: unknown; data?: SitePage; left?: number };
+    if (typeof revision === "string" && data) return { kind: "restored", revision, data, left: left ?? 0 };
+  } else if (answer.error === "stale") return { kind: "stale" };
+  else if (answer.why !== "unsure") return { kind: "refused", why: answer.why };
+  const [now, wanted] = await Promise.all([readDraft(account, store, send), readVersion(account, store, version, send)]);
+  if (typeof now === "string") return { kind: "refused", why: now };
+  if (now.revision === revision || !now.data) return { kind: "refused", why: "unsure" };
+  return typeof wanted !== "string" && samePage(now.data, wanted) ? { kind: "restored", revision: now.revision, data: now.data, left: null } : { kind: "stale" };
+}
+
+/** Shoppers get an earlier published version at once. The draft stays as it is. `live` is the version that the person saw as live. */
+export async function showVersion(account: string, store: string, live: string, version: string, send: Send = fetch): Promise<"shown" | "stale" | Refusal> {
+  const answer = await ask(account, place(store), { action: "show", revision: live, version }, send);
+  if ("result" in answer) return "shown";
+  if (answer.error === "stale") return "stale";
+  if (answer.why !== "unsure") return answer.why;
+  const now = await readDraft(account, store, send);
+  return typeof now === "string" ? now : now.live === version ? "shown" : "unsure";
 }
 
 /** Published products whose name has `search` in it, or the products with these ids whatever their state. */
