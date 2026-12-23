@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { test } from "node:test";
-import { compareStores, exportReport, investorStore, investorStores, listEnquiries, readConsent, sendEnquiry,
+import { compareStores, createInvestorEnquiries, exportReport, investorStore, investorStores, listEnquiries, readConsent, sendEnquiry,
   setConsent, stepEnquiry, takesInvestors } from "../lib/server/investor.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
@@ -12,6 +12,7 @@ void PGlite;
 // The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
 process.env.SOUQAK_PUBLIC_STORES = "1";
 process.env.SOUQAK_INVESTOR_FIGURES = "1";
+process.env.SOUQAK_MESSAGES = "1";
 const storeRights = ["vendor.investment.read", "vendor.investment.answer", "vendor.investment.consent",
   "business.message.read", "business.message.send"];
 const investorRights = ["investor.store.read", "investor.compare", "investor.enquiry.write",
@@ -33,6 +34,30 @@ const saturday = yesterday - ((new Date(yesterday).getUTCDay() + 1) % 7) * 86_40
 /** The day n days before that Saturday, and noon of it. Negative n lies in the week that still runs. */
 const day = n => dayOf(saturday - n * 86_400_000);
 const noon = n => day(n) + "T09:00:00Z";
+
+test("no enquiry is sent while messages are off, by the function or the address", async t => {
+  t.after(() => { process.env.SOUQAK_MESSAGES = "1"; });
+  let asked = 0;
+  const actor = { accountId: "investor-c", merchantId: "fund-one",
+    memberships: [{ userId: "investor-c", merchantId: "fund-one", active: true, permissions: investorRights }],
+    query: async () => { asked++; return { rows: [{ answer: { outcome: "missing" } }] }; } };
+  const input = { store: "shop-a", key: randomUUID(), interest: "growth", amount: "a", goal: "b", message: "c" };
+  const origin = "http://127.0.0.1:3000";
+  const post = () => createInvestorEnquiries(() => actor, origin)(new Request(`${origin}/x`, { method: "POST",
+    headers: { host: "127.0.0.1:3000", origin, "content-type": "application/json" }, body: JSON.stringify(input) }));
+  for (const value of [undefined, "", "0", "true", "on", " 1", "11"]) {
+    if (value === undefined) delete process.env.SOUQAK_MESSAGES;
+    else process.env.SOUQAK_MESSAGES = value;
+    assert.deepEqual(await sendEnquiry(actor, input), { ok: false, code: "messages_closed" }, `${value}`);
+    const answer = await post();
+    assert.deepEqual([answer.status, (await answer.json()).error], [503, "messages_closed"], `${value}`);
+  }
+  assert.equal(asked, 0, "the database is never asked");
+  process.env.SOUQAK_MESSAGES = "1";
+  assert.equal((await sendEnquiry(actor, input)).code, "missing");
+  assert.equal((await post()).status, 404);
+  assert.equal(asked, 2, "open, both reach the database");
+});
 
 test("investors", async t => {
   const app = await embeddedApp(t);
@@ -262,7 +287,9 @@ test("investors", async t => {
     assert.deepEqual(told, [{ person_id: a.id, subject_id: enquiry.id }]);
   });
 
-  await t.test("the store lists, opens and declines; nobody else does", async () => {
+  await t.test("the store lists, opens and declines, also while messages are off; nobody else does", async t => {
+    delete process.env.SOUQAK_MESSAGES;
+    t.after(() => { process.env.SOUQAK_MESSAGES = "1"; });
     const got = ok(await listEnquiries(shopA, true, { state: "new" }));
     assert.deepEqual([got.total, got.investors, got.items[0].investor.id], [1, 1, "fund-one"]);
     assert.equal(ok(await listEnquiries(shopB, true, {})).total, 0);

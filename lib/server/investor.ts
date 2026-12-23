@@ -6,6 +6,7 @@ import { toCsv } from "./exports.ts";
 import { call, createRoute, invalid, isKey, isRevision, record, refuse, text, unexpected, wrong,
   type Errors, type FieldError, type Result, type Route } from "./own-records.ts";
 import type { Query } from "./db.ts";
+import { messagesOpen } from "./messages.ts";
 import { createRead, may, readPaging, readPeriod, readSearch, type Actor } from "./reports.ts";
 import { failed, send } from "./route.ts";
 
@@ -246,7 +247,10 @@ export type Enquiry = { id: string; interest: string; amount: string; goal: stri
 export type Enquiries = { page: number; size: number; total: number; all: number; investors: number;
   items: Enquiry[] };
 
+/** An enquiry is a message and opens a chat, so none is sent while messages are off. Those that were sent before can
+ *  still be read, declined and withdrawn. */
 export async function sendEnquiry(actor: Actor, input: Record<string, unknown>): Promise<Result<Enquiry>> {
+  if (!messagesOpen(process.env)) return refuse("messages_closed");
   const errors: [string, FieldError][] = unexpected(input,
     ["store", "key", "interest", "amount", "goal", "message"]);
   if (!storeId(input.store)) errors.push(["store", wrong(input.store)]);
