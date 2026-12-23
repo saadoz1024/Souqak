@@ -3,6 +3,7 @@
 import type { Text } from "../catalog.ts";
 import { catalogEntries, publicCatalogSql } from "../database-contract.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
+import { failed, readJson, refuse as refuseRequest, stop } from "./route.ts";
 
 export type FieldError =
   | "required" | "invalid" | "too_long" | "too_many" | "not_supported" | "taken" | "duplicate";
@@ -176,68 +177,24 @@ export async function productCards(guest: Query, slugs: readonly string[]) {
 
 // ---------------------------------------------------------------- Requests
 
-const headers = { "Cache-Control": "no-store" };
-const statuses: Record<Failure, number> = {
-  denied: 403, missing: 404, stale: 409, published: 409, in_use: 409, unconfirmed: 503, unavailable: 503,
-};
-export const failure = (status: number, extra?: Record<string, string>) =>
-  new Response(null, { status, headers: { ...headers, ...extra } });
-
-export function reply<T>(result: Result<T>, created = false) {
-  if (result.ok) return Response.json({ result: result.value }, { status: created ? 201 : 200, headers });
-  if (result.code === "invalid")
-    return Response.json({ error: result.code, fields: result.errors }, { status: 400, headers });
-  return Response.json({ error: result.code, ...(result.revision && { revision: result.revision }) },
-    { status: statuses[result.code], headers });
-}
-
 const bodyLimit = 131_072;
-async function readJson(request: Request): Promise<Fields | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > bodyLimit) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      chunks.push(value);
-    }
-    const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
-    return input && typeof input === "object" && !Array.isArray(input) ? input : null;
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
 
 /** The order of docs/CODE-STYLE.md: method, own site, signed in, readable input, then the work.
  * `origin` is configured. Never derive it from a request header. */
 export async function receive<Asker>(request: Request, origin: string, methods: readonly string[],
   resolve: () => Promise<Asker | null>, work: (asker: Asker, input: Fields | null) => Promise<Response>,
 ): Promise<Response> {
-  if (!methods.includes(request.method)) return failure(405, { Allow: methods.join(", ") });
-  const write = request.method === "POST";
-  const sent = request.headers.get("origin");
-  if (request.headers.get("host") !== new URL(origin).host || ((write || sent !== null) && sent !== origin))
-    return failure(403);
+  const stopped = stop(request, origin, methods);
+  if (stopped) return stopped;
   try {
     const asker = await resolve();
-    if (!asker) return failure(401);
-    if (!write) return await work(asker, null);
-    if (new URL(request.url).search) return failure(400);
-    if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
-      return failure(415);
-    const input = await readJson(request);
-    return input ? await work(asker, input) : failure(400);
-  } catch {
-    return failure(503);
+    if (!asker) return refuseRequest(401, "signed_out");
+    if (request.method !== "POST") return await work(asker, null);
+    if (new URL(request.url).search) return refuseRequest(400, "invalid");
+    const input = await readJson(request, bodyLimit);
+    return input instanceof Response ? input : await work(asker, input);
+  } catch (error) {
+    return failed(error);
   }
 }
 

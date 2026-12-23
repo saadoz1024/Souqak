@@ -4,9 +4,10 @@ import { sections } from "../appearance.ts";
 import { permits } from "../membership.ts";
 import type { Query } from "./db.ts";
 import type { Member, Who } from "./request.ts";
+import { refuse as refuseRequest, send } from "./route.ts";
 import {
-  also, between, call, check, country, eitherLanguage, email, failure, fromColumns, invalid, isId, isKey, isRevision,
-  lines, list, matching, oneOf, optional, phone, productCards, receive, refuse, reply, required, searchOf, shape, shown,
+  also, between, call, check, country, eitherLanguage, email, fromColumns, invalid, isId, isKey, isRevision,
+  lines, list, matching, oneOf, optional, phone, productCards, receive, refuse, required, searchOf, shape, shown,
   slug, text, toColumns, unexpected, utc, whole, yesNo, type Errors, type Fields, type Result, type Rule,
 } from "./settings-shared.ts";
 
@@ -330,18 +331,18 @@ const of = (names: Record<string, Kind>, name: string) => Object.hasOwn(names, n
 
 async function changePage(member: Member, input: Fields) {
   if (input.action === "save")
-    return refused(input, "action", "revision", "page") ?? reply(await savePage(member, input.revision, input.page));
+    return refused(input, "action", "revision", "page") ?? send(await savePage(member, input.revision, input.page));
   if (input.action === "publish")
-    return refused(input, "action", "revision") ?? reply(await publishPage(member, input.revision));
+    return refused(input, "action", "revision") ?? send(await publishPage(member, input.revision));
   if (input.action === "restore")
     return refused(input, "action", "revision", "version")
-      ?? reply(await restorePage(member, input.revision, input.version));
-  return reply(invalid({ action: input.action === undefined ? "required" : "invalid" }));
+      ?? send(await restorePage(member, input.revision, input.version));
+  return send(invalid({ action: input.action === undefined ? "required" : "invalid" }));
 }
 
 function refused(input: Fields, ...known: string[]) {
   const errors = unexpected(input, ...known);
-  return errors && reply(invalid(errors));
+  return errors && send(invalid(errors));
 }
 
 /** /api/vendor/store/{store} is the page. Below it: locations, zones and carriers, each with /{id};
@@ -353,30 +354,30 @@ export function createStoreSettings(resolve: Who["member"], origin: string,
     const kind = of(lists, area);
     const one = of(single, area);
     if (rest.length || (id !== undefined && !kind) || (area && !kind && !one && area !== "look"))
-      return Promise.resolve(failure(404));
+      return Promise.resolve(refuseRequest(404, "missing"));
     return receive(request, origin, id === undefined ? ["GET", "POST"] : ["POST"],
       async () => isId(store) ? resolve(request.headers, store) : null, async (member, input) => {
-        if (member.merchantId !== store) return failure(403);
+        if (member.merchantId !== store) return refuseRequest(403, "denied");
         if (!input) {
-          if (new URL(request.url).search) return failure(400);
-          if (kind) return reply(await readSettings(member, kind));
-          if (area === "look") return reply(await workspaceLook(member));
-          if (!one) return reply(await readPage(member));
+          if (new URL(request.url).search) return refuseRequest(400, "invalid");
+          if (kind) return send(await readSettings(member, kind));
+          if (area === "look") return send(await workspaceLook(member));
+          if (!one) return send(await readPage(member));
           const found = await readSettings(member, one);
-          return reply(found.ok
+          return send(found.ok
             ? { ok: true, value: { [one]: found.value.rows[0] ?? null, history: found.value.history } } : found);
         }
         if (!area) return changePage(member, input);
-        if (area === "look") return refused(input, "look") ?? reply(await workspaceLook(member, input.look ?? null));
+        if (area === "look") return refused(input, "look") ?? send(await workspaceLook(member, input.look ?? null));
         if (one)
-          return refused(input, "revision", one) ?? reply(await saveSetting(member, one, store, input.revision, input[one]));
-        if (!kind) return failure(404);
+          return refused(input, "revision", one) ?? send(await saveSetting(member, one, store, input.revision, input[one]));
+        if (!kind) return refuseRequest(404, "missing");
         if (id === undefined)
-          return refused(input, "key", kind) ?? reply(await addSetting(member, kind, input.key, input[kind]), true);
+          return refused(input, "key", kind) ?? send(await addSetting(member, kind, input.key, input[kind]), 201);
         if (input.action === "edit")
           return refused(input, "action", "revision", kind)
-            ?? reply(await saveSetting(member, kind, id, input.revision, input[kind]));
-        return refused(input, "action", "revision") ?? reply(input.action === "test" && kind === "carrier"
+            ?? send(await saveSetting(member, kind, id, input.revision, input[kind]));
+        return refused(input, "action", "revision") ?? send(input.action === "test" && kind === "carrier"
           ? await testCarrier(member, id, input.revision, carriers)
           : await stepSetting(member, kind, id, input.action, input.revision));
       });
@@ -389,15 +390,15 @@ export function createPublicStores(guest: Query, origin: string) {
     async () => guest, async () => {
       const [handle, part, ...rest] = path;
       const search = searchOf(request, ...(handle === undefined ? ["after"] : part === "arrivals" ? ["category", "page"] : []));
-      if (!search) return failure(400);
+      if (!search) return refuseRequest(400, "invalid");
       if (handle === undefined)
-        return search.after === undefined || isId(search.after) ? reply(await publicStores(guest, search.after ?? null)) : failure(400);
-      if (rest.length || !isId(handle)) return failure(404);
-      if (part === undefined) return reply(await publicStore(guest, handle));
-      if (part === "branches") return reply(await publicBranches(guest, handle));
-      if (part !== "arrivals") return failure(404);
+        return search.after === undefined || isId(search.after) ? send(await publicStores(guest, search.after ?? null)) : refuseRequest(400, "invalid");
+      if (rest.length || !isId(handle)) return refuseRequest(404, "missing");
+      if (part === undefined) return send(await publicStore(guest, handle));
+      if (part === "branches") return send(await publicBranches(guest, handle));
+      if (part !== "arrivals") return refuseRequest(404, "missing");
       const { category = null, page: place = "1" } = search;
       return (category === null || isId(category)) && /^[1-9][0-9]{0,3}$/.test(place)
-        ? reply(await publicArrivals(guest, handle, category, Number(place))) : failure(400);
+        ? send(await publicArrivals(guest, handle, category, Number(place))) : refuseRequest(400, "invalid");
     });
 }

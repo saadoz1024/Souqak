@@ -131,7 +131,7 @@ test("the addresses are closed to other sites, other stores and strange requests
   assert.equal(await send({}, [], "shop", "?x=1"), 400);
   assert.equal(await send(post("{}", { "content-type": "text/plain" })), 415);
   assert.equal(await send(post("[]")), 400);
-  assert.equal(await send(post(JSON.stringify({ x: "y".repeat(131_072) }))), 400);
+  assert.equal(await send(post(JSON.stringify({ x: "y".repeat(131_072) }))), 413);
   assert.equal(await send(post(`{"action":"approve"}`)), 400);
   const guest = createPublicStores(async () => ({ rows: [], rowCount: 0 }), origin);
   const ask = async (method: string, path: string[]) =>
