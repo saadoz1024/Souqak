@@ -1,8 +1,11 @@
-// Saved products of a shopper, favourite suppliers of a vendor and the watchlist of an investor. Server only.
+// What a person keeps: saved products, followed stores and search words of a shopper, favourite suppliers of a
+// vendor, favourite factories of a supplier and the watchlist of an investor. Server only.
 import { permits, shopperPermits } from "../membership.ts";
 import {
-  call, createRoute, invalid, refuse, unexpected, wrong, type Resolve, type Result, type Shopper,
+  call, createRoute, invalid, refuse, text, unexpected, wrong, type Resolve, type Result, type Shopper,
 } from "./own-records.ts";
+import { send } from "./route.ts";
+import type { Query } from "./db.ts";
 import type { Member } from "./request.ts";
 
 /** Every list answers one part of it, with the number of things in the whole and of those left out. */
@@ -12,7 +15,13 @@ export type SavedProduct = {
   priceMinor: number; originalMinor: number; currency: "SAR"; rating: number | null; store: string; image: string;
 };
 export type FavoriteSupplier = { supplier: Record<string, unknown>; addedAt: string };
+export type FavoriteFactory = { factory: Record<string, unknown>; addedAt: string };
+export type FavoriteProduct = {
+  productId: string; supplier: string; nameAr: string; nameEn: string; priceMinor: number; currency: "SAR";
+  addedAt: string;
+};
 export type Watched = { store: string; addedAt: string };
+export type Followed = { store: string; followedAt: string };
 
 export const pageSizes = [10, 20] as const;
 
@@ -59,22 +68,101 @@ export async function setSaved({ accountId, query }: Shopper, slug: unknown, sav
 const may = ({ accountId, merchantId, memberships }: Member, action: string) =>
   permits({ userId: accountId, merchantId }, memberships, action, merchantId);
 
-export async function listFavoriteSuppliers(member: Member, search: URLSearchParams):
-  Promise<Result<Part<FavoriteSupplier>>> {
+type ProfileKind = "supplier" | "factory";
+const favoriteRight = { supplier: "vendor.favorite.own", factory: "supplier.favorite.own" } as const;
+
+async function listFavorites<Item>(kind: ProfileKind, member: Member, search: URLSearchParams):
+  Promise<Result<Part<Item>>> {
+  const asked = readPage(search);
+  if ("errors" in asked) return invalid(asked.errors);
+  if (!may(member, favoriteRight[kind])) return refuse("denied");
+  return call(member.query, "SELECT souqak.list_favorite_profiles($1,$2::integer,$3::integer) AS answer",
+    [kind, asked.page, asked.size], part<Item>);
+}
+
+async function setFavorite(kind: ProfileKind, member: Member, id: unknown, favorite: unknown):
+  Promise<Result<object>> {
+  if (!isPublicId(id)) return invalid({ [kind]: wrong(id) });
+  if (typeof favorite !== "boolean") return invalid({ favorite: wrong(favorite) });
+  if (!may(member, favoriteRight[kind])) return refuse("denied");
+  return call(member.query, "SELECT souqak.set_favorite_profile($1,$2,$3) AS answer", [kind, id, favorite], done);
+}
+
+export const listFavoriteSuppliers = (member: Member, search: URLSearchParams) =>
+  listFavorites<FavoriteSupplier>("supplier", member, search);
+export const listFavoriteFactories = (member: Member, search: URLSearchParams) =>
+  listFavorites<FavoriteFactory>("factory", member, search);
+/** `supplier` and `factory` are the ids the directory shows. */
+export const setFavoriteSupplier = (member: Member, supplier: unknown, favorite: unknown) =>
+  setFavorite("supplier", member, supplier, favorite);
+export const setFavoriteFactory = (member: Member, factory: unknown, favorite: unknown) =>
+  setFavorite("factory", member, factory, favorite);
+
+export async function listFavoriteProducts(member: Member, search: URLSearchParams):
+  Promise<Result<Part<FavoriteProduct>>> {
   const asked = readPage(search);
   if ("errors" in asked) return invalid(asked.errors);
   if (!may(member, "vendor.favorite.own")) return refuse("denied");
-  return call(member.query, "SELECT souqak.list_favorite_suppliers($1::integer,$2::integer) AS answer",
-    [asked.page, asked.size], part<FavoriteSupplier>);
+  return call(member.query, "SELECT souqak.list_favorite_products($1::integer,$2::integer) AS answer",
+    [asked.page, asked.size], part<FavoriteProduct>);
 }
 
-/** `supplier` is the id the directory shows. */
-export async function setFavoriteSupplier(member: Member, supplier: unknown, favorite: unknown):
+export async function setFavoriteProduct(member: Member, product: unknown, favorite: unknown):
   Promise<Result<object>> {
-  if (!isPublicId(supplier)) return invalid({ supplier: wrong(supplier) });
+  if (!isPublicId(product)) return invalid({ product: wrong(product) });
   if (typeof favorite !== "boolean") return invalid({ favorite: wrong(favorite) });
   if (!may(member, "vendor.favorite.own")) return refuse("denied");
-  return call(member.query, "SELECT souqak.set_favorite_supplier($1,$2) AS answer", [supplier, favorite], done);
+  return call(member.query, "SELECT souqak.set_favorite_product($1,$2) AS answer", [product, favorite], done);
+}
+
+export async function listFollowed({ accountId, query }: Shopper, search: URLSearchParams):
+  Promise<Result<Part<Followed>>> {
+  const asked = readPage(search);
+  if ("errors" in asked) return invalid(asked.errors);
+  if (!shopperPermits(accountId, "shopper.follow.own")) return refuse("denied");
+  return call(query, "SELECT souqak.list_followed($1::integer,$2::integer) AS answer", [asked.page, asked.size],
+    part<Followed>);
+}
+
+export async function setFollowed({ accountId, query }: Shopper, store: unknown, followed: unknown):
+  Promise<Result<object>> {
+  if (!isPublicId(store)) return invalid({ store: wrong(store) });
+  if (typeof followed !== "boolean") return invalid({ followed: wrong(followed) });
+  if (!shopperPermits(accountId, "shopper.follow.own")) return refuse("denied");
+  return call(query, "SELECT souqak.set_followed($1,$2) AS answer", [store, followed], done);
+}
+
+/** The number of followers of a store, for anybody. `guest` is the public connection. */
+export async function storeFollowers(guest: Query, store: unknown): Promise<Result<{ followers: number }>> {
+  if (!isPublicId(store)) return refuse("missing");
+  return call(guest, "SELECT souqak.store_followers($1) AS answer", [store],
+    answer => ({ followers: answer.followers as number }));
+}
+
+/** The answer of the public route. */
+export const sendFollowers = async (guest: Query, store: unknown) => send(await storeFollowers(guest, store));
+
+type Terms = { terms: string[] };
+
+async function history({ accountId, query }: Shopper, step: "read" | "add" | "remove" | "clear", word: string | null):
+  Promise<Result<Terms>> {
+  if (!shopperPermits(accountId, "shopper.search.own")) return refuse("denied");
+  return call(query, "SELECT souqak.search_history($1,$2) AS answer", [step, word],
+    answer => ({ terms: answer.terms as string[] }));
+}
+
+export const listSearches = (shopper: Shopper) => history(shopper, "read", null);
+
+/** `{ term }` keeps a word, `{ remove: term }` takes one out, `{ clear: true }` all. Answers with what is left. */
+export async function changeSearches(shopper: Shopper, input: Record<string, unknown>): Promise<Result<Terms>> {
+  const keys = Object.keys(input);
+  if (keys.length !== 1) return invalid({ term: keys.length ? "invalid" : "required" });
+  if (input.clear === true) return history(shopper, "clear", null);
+  const step = Object.hasOwn(input, "remove") ? "remove" : "add";
+  const name = step === "add" ? "term" : "remove";
+  if (!Object.hasOwn(input, name)) return invalid({ [keys[0]!]: "not_supported" });
+  const word = text(input[name], 100);
+  return "value" in word ? history(shopper, step, word.value) : invalid({ [name]: word.error });
 }
 
 export async function listWatched(member: Member, search: URLSearchParams): Promise<Result<Part<Watched>>> {
@@ -120,5 +208,40 @@ export function createWatchlist(resolve: Resolve<Member>, origin: string) {
   return createRoute<Member>(resolve, origin, {
     read: listWatched,
     write: async (member, input) => only(input, ["store", "watched"]) ?? setWatched(member, input.store, input.watched),
+  });
+}
+
+/** GET the last words, POST a change of them. */
+export function createSearches(resolve: Resolve, origin: string) {
+  return createRoute(resolve, origin, {
+    read: async (shopper, search) => search.size ? invalid({ search: "not_supported" }) : listSearches(shopper),
+    write: changeSearches,
+  });
+}
+
+/** GET a part of the list, POST { store, followed }. */
+export function createFollowed(resolve: Resolve, origin: string) {
+  return createRoute(resolve, origin, {
+    read: listFollowed,
+    write: async (shopper, input) => only(input, ["store", "followed"])
+      ?? setFollowed(shopper, input.store, input.followed),
+  });
+}
+
+/** GET a part of the list, POST { factory, favorite }. */
+export function createFavoriteFactories(resolve: Resolve<Member>, origin: string) {
+  return createRoute<Member>(resolve, origin, {
+    read: listFavoriteFactories,
+    write: async (member, input) => only(input, ["factory", "favorite"])
+      ?? setFavoriteFactory(member, input.factory, input.favorite),
+  });
+}
+
+/** GET a part of the list, POST { product, favorite }. */
+export function createFavoriteProducts(resolve: Resolve<Member>, origin: string) {
+  return createRoute<Member>(resolve, origin, {
+    read: listFavoriteProducts,
+    write: async (member, input) => only(input, ["product", "favorite"])
+      ?? setFavoriteProduct(member, input.product, input.favorite),
   });
 }

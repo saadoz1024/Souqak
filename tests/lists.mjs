@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import {
-  listFavoriteSuppliers, listSaved, listWatched, setFavoriteSupplier, setSaved, setWatched,
+  changeSearches, listFavoriteFactories, listFavoriteProducts, listFavoriteSuppliers, listFollowed, listSaved, listSearches, listWatched,
+  setFavoriteFactory, setFavoriteProduct, setFavoriteSupplier, setFollowed, setSaved, setWatched, storeFollowers,
 } from "../lib/server/lists.ts";
 import { start } from "./fixtures/people-lists.mjs";
 
@@ -14,8 +15,8 @@ const ask = (search = "") => new URLSearchParams(search);
 const ok = answer => (assert.ok(answer.ok, JSON.stringify(answer)), answer.value);
 
 test("lists", async t => {
-  const { admin, person, member, a, b } = await start(t, new PGlite());
-  const rights = ["vendor.favorite.own", "investor.watchlist.own"];
+  const { db, admin, person, member, a, b } = await start(t, new PGlite());
+  const rights = ["vendor.favorite.own", "supplier.favorite.own", "investor.watchlist.own"];
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[]", [rights]);
   const shopA = member(a.accountId, "shop-a", rights);
   const shopB = member(b.accountId, "shop-b", rights);
@@ -117,6 +118,83 @@ test("lists", async t => {
     // The same answer for a hidden supplier and for nobody.
     assert.deepEqual(await setFavoriteSupplier(shopA, "first", true), await setFavoriteSupplier(shopA, "nobody", true));
     assert.deepEqual(await setFavoriteSupplier(shopA, "nobody", false), { ok: true, value: {} });
+  });
+
+  await t.test("a supplier keeps factories apart from suppliers", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind) VALUES ('f1', true, 'factory')");
+    const factory = { id: "maker", name: label("Maker"), city: label("City"), products: [], capabilities: [],
+      leadDays: 3, minimumUnits: 10 };
+    await admin("INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ('f1','factory',$1,true)",
+      [JSON.stringify(factory)]);
+    await admin("UPDATE directory.profiles SET listed=true, approved_revision=revision WHERE kind='factory'");
+    ok(await setFavoriteFactory(shopA, "maker", true));
+    assert.deepEqual(ok(await listFavoriteFactories(shopA, ask())).items.map(x => x.factory.id), ["maker"]);
+    assert.ok(!ok(await listFavoriteSuppliers(shopA, ask())).items.some(x => x.supplier.id === "maker"));
+    assert.equal((await setFavoriteSupplier(shopA, "maker", true)).code, "missing", "a factory is no supplier");
+    // Each kind has its own right.
+    const vendorOnly = member(a.accountId, "shop-a", ["vendor.favorite.own"]);
+    assert.equal((await listFavoriteFactories(vendorOnly, ask())).code, "denied");
+    ok(await setFavoriteFactory(shopA, "maker", false));
+    assert.equal(ok(await listFavoriteFactories(shopA, ask())).total, 0);
+  });
+
+  await t.test("a vendor keeps a supplier's product only while the supplier is to be seen", async () => {
+    await admin("UPDATE directory.profiles SET listed=true, approved_revision=revision WHERE merchant_id='s1'");
+    await admin(`INSERT INTO souqak.products
+      VALUES ('s1-cup','s1','s1-cup',false,'a','b','c','d','cat','brand',101,110,4,'store',7)`);
+    assert.equal((await setFavoriteProduct(shopA, "s1-cup", true)).code, "missing", "not published");
+    await admin("UPDATE souqak.products SET published=true WHERE id='s1-cup'");
+    ok(await setFavoriteProduct(shopA, "s1-cup", true));
+    ok(await setFavoriteProduct(shopA, "s1-cup", true));
+    assert.equal((await setFavoriteProduct(shopA, "shop-b-cup", true)).code, "missing", "no supplier's product");
+    const [{ addedAt, ...item }] = ok(await listFavoriteProducts(shopA, ask())).items;
+    assert.deepEqual(item, { productId: "s1-cup", supplier: "first", nameAr: "a", nameEn: "b", priceMinor: 101,
+      currency: "SAR" });
+    await admin("UPDATE directory.profiles SET listed=false WHERE merchant_id='s1'");
+    const left = ok(await listFavoriteProducts(shopA, ask()));
+    assert.deepEqual([left.total, left.hidden], [0, 1]);
+    ok(await setFavoriteProduct(shopA, "s1-cup", false));
+    assert.equal(ok(await listFavoriteProducts(shopA, ask())).hidden, 0);
+    assert.equal((await setFavoriteProduct(member(a.accountId, "shop-a", []), "s1-cup", true)).code, "denied");
+    await assert.rejects(a.query("SELECT * FROM souqak.trader_products"), { code: "42501" });
+  });
+
+  await t.test("a shopper follows open shops, and everybody sees the number", async () => {
+    const guest = (sql, values) => db.query(null, sql, values);
+    for (const [who, store] of [[a, "shop-a"], [a, "shop-b"], [a, "shop-a"], [b, "shop-a"]])
+      ok(await setFollowed(who, store, true));
+    for (const store of ["supply", "f1", "no-store"])
+      assert.deepEqual(await setFollowed(a, store, true), { ok: false, code: "missing", field: "store" }, store);
+    assert.deepEqual(ok(await listFollowed(a, ask())).items.map(x => x.store), ["shop-b", "shop-a"]);
+    assert.deepEqual(await storeFollowers(guest, "shop-a"), { ok: true, value: { followers: 2 } });
+    assert.equal((await storeFollowers(guest, "supply")).code, "missing");
+    await assert.rejects(guest("SELECT * FROM souqak.shopper_follows"), { code: "42501" });
+    ok(await setFollowed(b, "shop-a", false));
+    assert.equal(ok(await storeFollowers(guest, "shop-a")).followers, 1);
+    await admin("UPDATE souqak.stores SET active=false WHERE id='shop-b'");
+    const left = ok(await listFollowed(a, ask()));
+    assert.deepEqual([left.total, left.hidden], [1, 1]);
+    assert.equal((await storeFollowers(guest, "shop-b")).code, "missing");
+    ok(await setFollowed(a, "shop-b", false));
+    assert.equal(ok(await listFollowed(a, ask())).hidden, 0);
+    await admin("UPDATE souqak.stores SET active=true WHERE id='shop-b'");
+  });
+
+  await t.test("the last five search words, each once, only for their owner", async () => {
+    for (const term of ["one", "two", "three", "four", "five", "six", " two "]) ok(await changeSearches(a, { term }));
+    assert.deepEqual(ok(await listSearches(a)).terms, ["two", "six", "five", "four", "three"]);
+    assert.deepEqual(ok(await listSearches(b)).terms, []);
+    assert.deepEqual(ok(await changeSearches(a, { remove: "six" })).terms, ["two", "five", "four", "three"]);
+    for (const wrong of [{}, { term: " " }, { term: "x".repeat(101) }, { term: "a", remove: "b" }, { clear: false }, { all: 1 }])
+      assert.equal((await changeSearches(a, wrong)).code, "invalid", JSON.stringify(wrong));
+    assert.deepEqual(ok(await changeSearches(a, { clear: true })).terms, []);
+    assert.deepEqual(await admin("SELECT 1 FROM souqak.shopper_searches"), []);
+    await admin("DELETE FROM souqak.permissions WHERE name IN ('shopper.search.own','shopper.follow.own')");
+    assert.equal((await changeSearches(a, { term: "one" })).code, "denied");
+    assert.equal((await listSearches(a)).code, "denied");
+    assert.equal((await setFollowed(a, "shop-a", true)).code, "denied");
+    assert.equal((await listFollowed(a, ask())).code, "denied");
+    await admin("INSERT INTO souqak.permissions VALUES ('shopper.search.own','shopper'), ('shopper.follow.own','shopper')");
   });
 
   await t.test("an investor watches an open store once", async () => {

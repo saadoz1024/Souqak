@@ -19,6 +19,8 @@ export const countries: readonly string[] = (
   + "PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM "
   + "TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW").split(" ");
 export const languages = ["ar", "en"] as const;
+/** The fixed list of the registration page. */
+export const interests = ["electronics", "fashion", "home", "sports", "beauty", "grocery", "toys"] as const;
 
 /** What the person has not filled in is null. */
 export type Profile = {
@@ -33,6 +35,8 @@ export type Profile = {
   phone: string | null;
   /** The address the person signs in with. The account changes it, not this form. */
   email: string | null;
+  /** Three of `interests`, or null. */
+  interests: typeof interests[number][] | null;
   /** When the account was confirmed, in UTC. Null for an account that is older than the profiles. */
   since: string | null;
 };
@@ -56,11 +60,19 @@ const readers: Record<string, (value: unknown) => string | null> = {
 const removable: ReadonlySet<string> = new Set(["birthDate", "phone"]);
 
 /** Checks only the fields that are given. An empty birth date or phone number removes it. */
-export function validateProfile(input: unknown): { fields: Record<string, string | null> } | { errors: Errors } {
+export function validateProfile(input: unknown): { fields: Record<string, string | string[] | null> } | { errors: Errors } {
   const given = record(input);
   if (!given) return { errors: { profile: "invalid" } };
-  const errors: [string, FieldError][] = unexpected(given, ["fullName", ...Object.keys(readers)]);
-  const fields: Record<string, string | null> = {};
+  const errors: [string, FieldError][] = unexpected(given, ["fullName", "interests", ...Object.keys(readers)]);
+  const fields: Record<string, string | string[] | null> = {};
+  if (Object.hasOwn(given, "interests")) {
+    // Exactly three, or an empty list to remove them. Skipping the question sends nothing.
+    const chosen = given.interests;
+    if (chosen === null || (Array.isArray(chosen) && !chosen.length)) fields.interests = null;
+    else if (Array.isArray(chosen) && chosen.length === 3 && new Set(chosen).size === 3
+      && chosen.every(one => (interests as readonly unknown[]).includes(one))) fields.interests = chosen as string[];
+    else errors.push(["interests", "invalid"]);
+  }
   if (Object.hasOwn(given, "fullName")) {
     const name = text(given.fullName, 200);
     if ("value" in name) fields.fullName = name.value;
