@@ -3,6 +3,7 @@
 // db/migrations/2026-12-26-returns.sql, in the transaction of the step. The refund is SIMULATED.
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
+import { createFulfilmentDoor } from "./fulfilment.ts";
 import { isKey, isRevision, record, unexpected, wrong, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
 import type { Result } from "./route.ts";
@@ -162,4 +163,14 @@ export async function changeStoreReturn(member: Member, id: unknown, input: Row)
   else if (reason.length > 500) errors.push(["reason", "too_long"]);
   return found(errors) ?? ask(member.query, "SELECT souqak.decide_return($1,$2,$3,$4) AS answer",
     [id, revision, step === "approve", reason || null]);
+}
+
+/** The same way in as for fulfilment, whose list of refusals does not know `too_late`. */
+export function createReturnsDoor<Who extends { accountId: string }>(
+  resolve: (headers: Headers) => Promise<Who | null>, origin: string,
+) {
+  const door = createFulfilmentDoor(resolve, origin);
+  return (request: Request, methods: readonly ("GET" | "POST")[],
+    work: (who: Who, input: Row, method: string) => Promise<Answer>) =>
+    door(request, methods, work as Parameters<typeof door>[2]);
 }

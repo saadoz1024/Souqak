@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { changeSellerOrder, confirmReceived } from "../lib/server/fulfilment.ts";
-import { cancelOrder, changeStoreReturn, listStoreReturns, readOrderReturns, readReturn, readStoreReturn,
+import { cancelOrder, changeStoreReturn, createReturnsDoor, listStoreReturns, readOrderReturns, readReturn, readStoreReturn,
   requestReturn, withdrawReturn } from "../lib/server/returns.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -290,6 +290,19 @@ test("returns", async t => {
     assert.equal(some.refundMinor + done.refundMinor, paid.total, "with the last piece, delivery too");
     await admin("UPDATE souqak.return_settings SET refund_delivery = false");
     await noDifference();
+  });
+
+  await t.test("the routes: our own site, signed in, a late cancel is a conflict", async () => {
+    const id = await bought();
+    await step(id, "accept");
+    const door = createReturnsDoor(async headers => headers.get("x-who") ? buyer : null, "http://localhost");
+    const send = (headers, body) => door(new Request("http://localhost/x", { method: "POST",
+      headers: { host: "localhost", "content-type": "application/json", origin: "http://localhost", ...headers }, body }),
+    ["POST"], (who, input) => cancelOrder(who, id, input));
+    assert.equal((await send({}, "{}")).status, 401);
+    assert.equal((await send({ "x-who": "a", origin: "http://elsewhere.invalid" }, "{}")).status, 403);
+    const late = await send({ "x-who": "a" }, JSON.stringify({ merchantId: "shop-a", revision: (await part(id)).revision }));
+    assert.deepEqual([late.status, (await late.json()).error], [409, "too_late"]);
   });
 
   await t.test("no app role reaches the tables or the inner functions", async () => {
