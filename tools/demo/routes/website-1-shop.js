@@ -147,7 +147,7 @@
   addEventListener("popstate", sameProduct);
   const openProduct = (card) => {
     const product = identify(card);
-    demo.save({ product });
+    demo.save({ product, photo: null });
     /* From one product to another the address stays the same, and the browser would show the old entry again. */
     if (demo.address("W022") === location.pathname + location.search) history.pushState({ product }, "");
   };
@@ -441,6 +441,17 @@
     main.setAttribute("aria-label", thumbs[next].getAttribute("aria-label"));
     /* Without the design's pictures there is only the highlight. */
     showPhoto(main, thumbs[next].querySelector(".ph"));
+    demo.save({ photo: photoKey(thumbs[next].querySelector(".ph")) });
+  };
+  const photoKey = (small) => small?.dataset.artKey?.split("@")[0] ?? null;
+  /* The photo that was chosen stays the large one on the other tabs of the product and in the window that enlarges it.
+     The small pictures get their keys when they have loaded. */
+  const samePhoto = (tries = 50) => {
+    const key = demo.read().photo;
+    if (!key || key === "p004") return;
+    const small = all(demo.frame === "W027" ? ".viewer-list .ph" : ".strip .thumb .ph").find((picture) => photoKey(picture) === key);
+    if (small) small.closest("button").click();
+    else if (tries) setTimeout(() => samePhoto(tries - 1), 100);
   };
   /* Arrows move the cards along by one, so they work at every width. */
   const turn = (arrow) => {
@@ -590,6 +601,7 @@
       showChoice();
       /* The page's own script marks the chosen photo first. */
       $("#viewer")?.addEventListener("click", () => setTimeout(() => showPhoto($("#viewer-photo"), $(".viewer-list [aria-current] .ph")), 0));
+      samePhoto();
       return;
     }
     const name = pick(product.name);

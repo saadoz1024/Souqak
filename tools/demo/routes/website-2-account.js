@@ -466,7 +466,17 @@
     $$("#remove [data-copy=t5], #remove [data-copy=t6]").forEach((element) => set(element, nameOf(item)));
     set($("#remove [data-copy=t7]"), money(cents(item.price)));
   };
+  /* Back, after the last product was removed: the basket is empty, not the drawn one. The question of W038 that was answered
+     does not come again either. */
+  const outdated = () => {
+    if (demo.read().basket && !priced()) return "W037";
+    const back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+    return demo.frame === "W038" && back && priced() && demo.read().removing === null ? "W036" : "";
+  };
+  addEventListener("pageshow", (event) => { if (event.persisted && ["W036", "W038"].includes(demo.frame)) location.reload(); });
   const basketPage = () => {
+    const now = outdated();
+    if (now) return location.replace(demo.address(now));
     /* The design's page is as tall as its three stores. A shorter basket ends after its content. */
     dress(".columns { min-block-size: 0; }");
     drawnRows().forEach((line, i) => picture(line.querySelector(".shot"), DRAWN_PICTURES[DRAWN[i].id], TILE));
