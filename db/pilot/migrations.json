@@ -90,7 +90,7 @@
   ],
   [
     "2026-12-23-accounts.sql",
-    "9fff14c8b306261f363ecf0450273315ffe147f2b7d1b7b00112a31f202389aa"
+    "2410525e84347f56bdce65e93d304f40c9ec856d770c572b0f1b5894b070659f"
   ],
   [
     "2026-12-23-permissions.sql",
@@ -134,7 +134,7 @@
   ],
   [
     "2026-12-24-sign-in-codes.sql",
-    "cf4bfd9079348abcf02192b2acc9174f869350d3787104b9fa305b96e466a586"
+    "57d0027e163eef6f445bb28242af915151041bec5b189ffcbbce6773af34c69e"
   ],
   [
     "2026-12-24-sign-in-tidy.sql",
