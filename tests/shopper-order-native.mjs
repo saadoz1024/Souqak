@@ -171,7 +171,7 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
   assert.equal(instance.data.replaceAll("\\", "/"), data.replaceAll("\\", "/"));
   t.diagnostic("Native PostgreSQL " + instance.version);
 
-  await admin.query("CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper");
+  await admin.query("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member; CREATE ROLE sq_shopper");
   const migrations = new URL("../db/migrations/", import.meta.url);
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort()) {
     await admin.query(await readFile(new URL(file, migrations), "utf8"));

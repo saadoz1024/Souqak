@@ -32,15 +32,15 @@ export async function prepare({ exec, query, password }, a, b) {
     CREATE ROLE sq_accounts NOLOGIN;
     CREATE ROLE sq_owner NOLOGIN;
     GRANT sq_publish TO sq_owner WITH INHERIT FALSE, SET TRUE;
+    -- PostgreSQL makes whoever creates a role a member of it, without its rights.
+    CREATE ROLE maker_login LOGIN CREATEROLE${secret} IN ROLE sq_shopper, sq_member;
+    SET ROLE maker_login; CREATE ROLE sq_app NOLOGIN; RESET ROLE;
+    ALTER ROLE maker_login NOCREATEROLE;
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO sq_owner', current_database()); END $$;
     SET ROLE sq_owner`);
   for (const file of (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort())
     await exec(await readFile(new URL(file, migrations), "utf8"));
   await exec(`RESET ROLE;
-    -- PostgreSQL makes whoever creates a role a member of it, without its rights.
-    CREATE ROLE maker_login LOGIN CREATEROLE${secret} IN ROLE sq_shopper, sq_member;
-    SET ROLE maker_login; CREATE ROLE sq_app NOLOGIN; RESET ROLE;
-    ALTER ROLE maker_login NOCREATEROLE;
     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     CREATE ROLE souqak_app LOGIN${secret} IN ROLE sq_app;
     CREATE ROLE legacy_login LOGIN${secret} IN ROLE sq_shopper, sq_member;
