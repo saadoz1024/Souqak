@@ -15,6 +15,7 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { addAddress, addressLimit, changeAddress } from "../lib/server/addresses.ts";
+import { setWatched } from "../lib/server/lists.ts";
 import { createDatabase } from "../lib/server/db.ts";
 import { confirmPhone, requestPhoneCode } from "../lib/server/profile.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
@@ -116,4 +117,18 @@ test("two changes of one person at the same moment", { timeout: 90_000 }, async 
   assert.equal(sent.length, 1);
   const confirmed = await together(confirmPhone(person, asked, sent[0]), confirmPhone(person, asked, sent[0]));
   assert.deepEqual(confirmed.map(answer => answer.value?.profile.phone), ["+966500000001", "+966500000001"]);
+
+  // Two hearts for the last free place of the 500: one is kept.
+  await admin.query("UPDATE souqak.memberships SET permissions = ARRAY['investor.watchlist.own'] WHERE user_id=$1", [a.id]);
+  await admin.query("INSERT INTO souqak.stores (id, active) SELECT 'many-' || n, true FROM generate_series(1, 501) n");
+  await admin.query(`INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
+    SELECT $1, 'shop-a', 'investment', 'many-' || n FROM generate_series(1, 499) n`, [a.id]);
+  const member = {
+    accountId: a.id, merchantId: "shop-a",
+    memberships: [{ userId: a.id, merchantId: "shop-a", active: true, permissions: ["investor.watchlist.own"] }],
+    query: (sql, values) => db.query({ personId: a.id, businessId: "shop-a" }, sql, values),
+  };
+  const hearts = await together(setWatched(member, "many-500", true), setWatched(member, "many-501", true));
+  assert.deepEqual(hearts.map(answer => answer.ok ? "kept" : answer.code).sort(), ["full", "kept"]);
+  assert.equal(await count("business_hearts"), 500);
 });

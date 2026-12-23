@@ -11,7 +11,7 @@ import {
 import { start } from "./fixtures/people-lists.mjs";
 
 const full = { fullName: "متسوق سوقك", country: "SA", language: "ar", birthDate: "2000-02-29" };
-const empty = { fullName: null, country: null, language: null, birthDate: null, phone: null, email: null };
+const empty = { fullName: null, country: null, language: null, birthDate: null, phone: null, email: null, interests: null };
 const [first, second] = ["+966500000001", "+966500000002"];
 
 test("profile", async t => {
@@ -63,6 +63,20 @@ test("profile", async t => {
       assert.equal((await edit(same)).value.profile.revision, "3");
     assert.deepEqual(await lines(), before, "a save that changes nothing adds no line");
     assert.equal((await edit({ birthDate: null })).value.profile.birthDate, null);
+  });
+
+  await t.test("three interests or none, checked by the database too", async () => {
+    const chosen = ["toys", "home", "beauty"];
+    assert.deepEqual((await edit({ interests: chosen })).value.profile.interests, chosen);
+    assert.deepEqual((await lines()).at(-1).fields, ["interests"]);
+    assert.deepEqual((await edit({ fullName: "Keeps them" })).value.profile.interests, chosen);
+    for (const wrong of [["toys", "home"], ["toys", "home", "home"], ["toys", "home", "cars"], "toys"])
+      assert.deepEqual((await edit({ interests: wrong })).errors, { interests: "invalid" }, JSON.stringify(wrong));
+    const { revision } = await read();
+    for (const wrong of ['["toys","home"]', '["toys","home","home"]', '["toys","home",null]', '["toys","home","cars"]'])
+      await assert.rejects(a.query("SELECT souqak.change_profile($1,$2)", [revision, `{"interests":${wrong}}`]),
+        { code: "23514" }, wrong);
+    assert.equal((await edit({ interests: [] })).value.profile.interests, null);
   });
 
   await t.test("the second editor gets a conflict and nothing is overwritten", async () => {
