@@ -67,6 +67,19 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 **Newest, 23 December, about 07:10. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
+**Decisions of the Head, about 07:00, and the order for the next session. This block wins over the numbered list below.**
+1. GitHub results: **both are fully green**, 176 on `f615c89c` (holds `90502b91`) and 180 on `96ddd0e3`. Nothing more to look at. Then the three switches: correct the failures below, full check, push.
+2. **The direct access goes away:** the about 250 new functions of parts 2 to 16 are granted to the app's own connection only, as in 180. Only what is new against main; what an old login can do on main today stays exactly as it is. One shared way to give the right. One test that reads the list of all functions from the database and fails when a new one can be called by an old login or by everybody; exceptions are named in the test with their reason. The app's connection has no more than it needs. Full check, 176 green. **Then report once to the Head.**
+3. Investors' figures: only weeks or months with enough orders, never a single day of a small store. The number is a setting and goes on the list for Saad (`plans/values-for-saad.md`).
+4. Late payment, simulation only.
+5. Parts 2 and following locally. No push and no pull request before 180 is merged and Saad has given their own yes.
+6. One browser round with real sign-in. **Do not merge 180.** Its reviews by Code Review and Functional are open.
+
+**Full check of the switches branch FAILED** (`logs-switches-3`; it ran on `24fa8f38`, `a8ab45a1` differs only in a test label and the message). Green: types, migrations, db2, unit1, unit2, runner. Nothing pushed. To correct:
+- `db3`, `tests/files.mjs`, 7 tests and their parent: seen for the first one, the test pins the keys of `open_file`, and I added `store`. The reason of the other six was not read; they may only follow from the first. `store` reaches the server only (`show()` and the refusals send `opened.file`). Either name the new key in the test with that reason, or find the owner without changing the answer. Do not loosen the check.
+- `db1`, `tests/shared-connection.mjs`, my old-login test: in the base the old login gets `[]` from `souqak.documents`, on 180 it gets `d1`. Reason not known. Find out whether a later migration took from old logins something they can do on main: that would break decision 2, and is not to be hidden by changing the test.
+- `db4`, `tests/account-store.mjs` stopped as a whole file; the log is in `db4.log`. Reason not known; run it alone first.
+
 Order of the Head at the fresh start (five points, then one round of the main routes in a browser with made-up accounts and real sign-in). Nothing of parts 2 to 16 goes to main before 180 is merged and Saad has given their own yes. Independent test parts at the same time, long ones in the background, never more than the queue allows.
 
 1. **Wrong person's write: done.** `backend/base` = `90502b91`, pushed, nine check parts passed (1,364 passed, 1 skipped), scan clean. 176 runs it as `f615c89c`: the app and both native jobs are green, `database` and `verify` were still open. Look once; Frontend was told that I write again only if it fails. A planted unsafe route made `tests/wrong-account.mjs` fail, so a new route cannot be left out.
