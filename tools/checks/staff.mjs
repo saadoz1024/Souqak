@@ -24,6 +24,7 @@ export default async function check({ origin, people }) {
     page.on("pageerror", error => errors.push(error.message));
     page.on("console", entry => entry.type() === "error" && errors.push(entry.text()));
     await page.goto(origin + path, { waitUntil: "load" });
+    if (sessions[who]) await page.locator('main [role="status"]', { hasText: /^(Loading|جارٍ التحميل)$/ }).waitFor({ state: "detached" });
     await settle(page);
     return { page, errors, close: () => context.close() };
   }
@@ -37,7 +38,9 @@ export default async function check({ origin, people }) {
   try {
     await Promise.all(["vendor", "twoStores"].map(async who => {
       const { page, close } = await open(who, "ar", 1440);
-      assert.equal(new URL(page.url()).pathname, "/sign-in", "a guest is sent to sign in");
+      // The loading page comes first and then leads a guest to the sign-in.
+      await page.waitForURL(url => url.pathname === "/sign-in" && url.searchParams.get("next") === home, { timeout: 60_000 });
+      await settle(page);
       await page.fill("#email", people[who].email);
       await page.fill("#password", people[who].password);
       await page.press("#password", "Enter");
@@ -164,6 +167,15 @@ export default async function check({ origin, people }) {
       await page.waitForTimeout(900);
       await dialog.getByRole("button", { name: "Cancel the invitation" }).click();
       await main.getByText("of 24").waitFor();
+    });
+    await step("a stopped account is activated again", async () => {
+      await page.goto(origin + home + "&status=inactive"); await settle(page);
+      await rows.first().waitFor();
+      const count = await rows.count(), name = await rows.first().locator("bdi").first().innerText();
+      await more(0, "Activate the account");
+      await status.getByText(name + "'s account is active").waitFor();
+      await page.waitForFunction(n => document.querySelectorAll("main tbody tr").length === n, count - 1);
+      await page.goto(origin + home); await settle(page);
     });
     await step("lost connection and a change by somebody else", async () => {
       await rows.nth(3).getByRole("button", { name: /^Edit/ }).click();

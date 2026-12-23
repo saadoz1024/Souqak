@@ -107,6 +107,10 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
 .areas input { inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--purple); }
 .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: 24px; }
 
+.bones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.bones i, .bone { display: block; block-size: 104px; border-radius: 16px; background: #f1f3f7; }
+.bone { block-size: 570px; }
+
 /* Cards, once the table itself has no room. */
 @container (max-width: 700px) {
   .list, .list tbody { display: grid; }
@@ -127,12 +131,13 @@ main:has(.page) { --soft: #f6f8fa; --selection: rgb(116 68 164 / 6%); --muted: #
   .form[data-shown] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
   .form h2, .form > .hint { grid-column: 1 / -1; }
   .second[data-cancel] { display: flex; }
+  .boneForm { display: none; }
 }
 @media (max-width: 1099px) {
   .bar .choice.choice.choice, .filter, .size .choice.choice.choice, .statuses button { min-block-size: 46px; }
   .statuses button { border-radius: 23px; }
   .trail a { min-block-size: 44px; }
-  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figures, .bones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .open { align-self: stretch; }

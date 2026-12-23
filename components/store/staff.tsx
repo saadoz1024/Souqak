@@ -364,3 +364,15 @@ export function StaffNotice({ lang, kind, title }: { lang: Locale; kind: "closed
     </div>
   );
 }
+
+/** While the list is on its way. The boxes stand where the figures, the table and the form will be. */
+export function StaffLoading({ lang, title }: { lang: Locale; title: { ar: string; en: string } }) {
+  return (
+    <div className={shared.page + " " + css.page}>
+      <div className={css.head}><span className={css.headIcon}><Users size={24} strokeWidth={1.5} aria-hidden="true" /></span><h1>{title[lang]}</h1></div>
+      <p className="spoken" role="status">{lang === "ar" ? "جارٍ التحميل" : "Loading"}</p>
+      <div className={css.bones} aria-hidden="true"><i /><i /><i /><i /></div>
+      <div className={css.columns} aria-hidden="true"><i className={css.bone} /><i className={css.bone + " " + css.boneForm} /></div>
+    </div>
+  );
+}

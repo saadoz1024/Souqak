@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Staff, StaffNotice } from "../../../../components/store/staff";
+import { Suspense } from "react";
+import { Dashboard } from "../../../../components/store/dashboard";
+import { Staff, StaffLoading, StaffNotice } from "../../../../components/store/staff";
 import { teamSource } from "../../../../lib/server/vendor-team";
 import { readTeamAddress, teamAddress } from "../../../../lib/vendor-team";
 import { locale, openVendorPage } from "../open-page";
@@ -12,8 +14,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await locale() === "en" ? "Souqak | " + title.en : "سوقك | " + title.ar };
 }
 
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
 /** The people who work in the store, and what each may do. */
-export default async function StaffPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function StaffPage({ searchParams }: { searchParams: Search }) {
+  const lang = await locale();
+  return (
+    <Suspense fallback={<Dashboard lang={lang} current="staff" phoneMenu
+      header={{ products: null, categories: [], visitor: "closed", owner: null, first: null, here: "/vendor/staff" }}><StaffLoading lang={lang} title={title} /></Dashboard>}>
+      <Content searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Content({ searchParams }: { searchParams: Search }) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
   const asked = params.get("store") ?? "", address = readTeamAddress(params), source = teamSource();
