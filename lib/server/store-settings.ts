@@ -61,7 +61,7 @@ const profile = shape({
   description: optional(eitherLanguage(1000, true)),
   logoFileId: fileId,
   coverFileId: fileId,
-  contact: optional(shape({ phone: optional(phone), email: optional(email) })),
+  contact: optional(shape({ phone: optional(phone), whatsapp: optional(phone), email: optional(email) })),
   hours: optional(hours),
   policies: optional(shape(Object.fromEntries(policies.map(name => [name, optional(eitherLanguage(5000, true))])))),
 }, true);
