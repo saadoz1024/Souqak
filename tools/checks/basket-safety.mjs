@@ -343,12 +343,14 @@ export default async function check({ origin, people, as }) {
     await show(false);
     try {
       await page.reload({ waitUntil: "networkidle" });
-      await until("the page knows one of them", () => lines(page).count(), 1);
+      await until("both stay to be seen", () => lines(page).count(), 2);
+      assert.equal(await page.getByRole("region", { name: "No longer for sale" }).getByTestId("basket-line").count(), 1);
       await plus(page).click();
       await page.waitForTimeout(700);
     } finally { await show(true); }
     await page.reload({ waitUntil: "networkidle" });
     await until("both are there", () => lines(page).count(), 2);
+    assert.equal(await page.getByRole("region", { name: "No longer for sale" }).count(), 0, "and both are for sale");
     // An explicit clear takes everything.
     await page.locator("main").getByRole("button", { name: "Clear all", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Clear all", exact: true }).click();
@@ -379,7 +381,7 @@ export default async function check({ origin, people, as }) {
         const answer = await middle(yes);
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "hidden" });
-        for (const gap of [60, 250, 400]) {
+        for (const gap of [0, 100, 300, 500]) {
           await opener.scrollIntoViewIfNeeded();
           await opener.click({ trial: true });
           await press(page, await middle(opener), touch);
@@ -406,6 +408,90 @@ export default async function check({ origin, people, as }) {
       assert.deepEqual(await stored("shopper"), { chair: 1, sweater: 1, perfume: 1 }, `at ${width}: a press went through the closing question`);
       await context.close();
     } finally { await as(null, "UPDATE souqak.products SET published = true WHERE id = 'perfume'"); }
+  });
+
+  /** Enter twice, or held down: the browser then sends it again and again. */
+  const enter = async (page, held) => {
+    await page.keyboard.down("Enter");
+    for (let n = 0; n < (held ? 12 : 1); n++) { await page.waitForTimeout(held ? 35 : 60); if (!held) await page.keyboard.up("Enter"); await page.keyboard.down("Enter"); }
+    await page.keyboard.up("Enter");
+    await page.waitForTimeout(400);
+  };
+  await step("enter: pressed twice or held, it answers no question", async () => {
+    const all = { chair: 1, sweater: 1, perfume: 1 };
+    await fill("shopper", all);
+    const context = await device("shopper"), page = await open(context), dialog = page.getByRole("dialog");
+    const minus = lines(page).first().getByRole("button", { name: "Remove from the basket" }), clear = page.locator("main").getByRole("button", { name: "Clear all", exact: true });
+    for (const [what, opener] of [["the last minus", minus], ["Clear all", clear]]) for (const held of [false, true]) {
+      if (await dialog.count()) { await page.keyboard.press("Escape"); await dialog.waitFor({ state: "hidden" }); }
+      await opener.focus();
+      await enter(page, held);
+      assert.deepEqual(await stored("shopper"), all, `${what}, ${held ? "held" : "twice"}`);
+    }
+    if (await dialog.count()) await page.keyboard.press("Escape");
+    // The answer itself, held: what was asked for goes, and nothing else.
+    await minus.click();
+    await dialog.getByRole("button", { name: "Remove", exact: true }).focus();
+    await enter(page, true);
+    await until("one is gone", async () => Object.keys(await stored("shopper")).length, 2);
+    await page.waitForTimeout(500);
+    assert.deepEqual([Object.keys(await stored("shopper")).length, await dialog.count()], [2, 0]);
+    await context.close();
+  });
+
+  // "Add them to my basket" becomes "Remove them from this device" in the same place when none of them could be added.
+  for (const how of ["click", "tap", "enter"]) await step(`device ${how}: a second press on Add does not remove them from the device`, async () => {
+    const who = { click: "closedStore", tap: "twoStores", enter: "vendor" }[how], touch = how === "tap";
+    await fill(who, {});
+    const context = await device(null, "en", touch ? 390 : 1440);
+    await choose(context, other);
+    await combination("test-one-product-2", { click: 911, tap: 912, enter: 913 }[how]).catch(() => {});
+    await swap(context, who);
+    const page = await open(context), gone = box(page).getByRole("button", { name: "Remove them from this device" });
+    for (const gap of how === "enter" ? [0, 200, "held"] : [0, 100, 300]) {
+      await join(page).waitFor();
+      await join(page).scrollIntoViewIfNeeded();
+      await join(page).click({ trial: true });
+      const at = await middle(join(page));
+      if (how === "enter") { await join(page).focus(); await page.keyboard.down("Enter"); if (gap !== "held") await page.keyboard.up("Enter"); } else await press(page, at, touch);
+      await gone.waitFor();
+      if (gap === "held") await enter(page, true);
+      else { await page.waitForTimeout(gap); if (how === "enter") await page.keyboard.press("Enter"); else await press(page, at, touch); }
+      await page.waitForTimeout(500);
+      assert.equal(await box(page).count(), 1, `removed without a question, ${gap} after the button changed`);
+      await page.reload({ waitUntil: "networkidle" });
+    }
+    // Pressed on purpose it does remove them.
+    await join(page).click();
+    await gone.click();
+    await box(page).waitFor({ state: "hidden" });
+    await context.close();
+  });
+  for (const width of [1440, 390]) await step(`later ${width}: a second press on Not now reaches nothing below it`, async () => {
+    const who = width === 390 ? "twoStores" : "closedStore", all = { chair: 3, sweater: 3, perfume: 3 };
+    await fill(who, all);
+    const context = await device(null, "en", width);
+    await choose(context, other);
+    await swap(context, who);
+    const page = await open(context), later = box(page).getByRole("button", { name: "Not now" });
+    const state = () => page.evaluate(() => [document.querySelectorAll("dialog[open]").length, location.pathname + location.search, ...[...document.querySelectorAll("main input")].map(input => input.checked)]);
+    await later.waitFor();
+    const before = await state();
+    for (const gap of [60, 250]) {
+      await later.scrollIntoViewIfNeeded();
+      await later.click({ trial: true });
+      const at = await middle(later);
+      // The worst place: a button of the basket comes to lie exactly under the finger.
+      await press(page, at, width === 390);
+      await box(page).waitFor({ state: "hidden" });
+      const under = await middle(lines(page).first().getByRole("button", { name: "Decrease quantity" }));
+      await page.waitForTimeout(gap);
+      await press(page, under.y > 0 && under.y < page.viewportSize().height ? under : at, width === 390);
+      await page.waitForTimeout(500);
+      assert.deepEqual([await stored(who), await state()], [all, before], `${gap} ms`);
+      await page.reload({ waitUntil: "networkidle" });
+    }
+    await context.close();
   });
 
   await step("keyboard: its place is kept after Remove, Clear all, Add and at 99", async () => {

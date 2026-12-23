@@ -1113,7 +1113,7 @@ REVOKE ALL ON FUNCTION souqak.order_part_may_move(text,text), souqak.guard_order
     souqak.list_store_orders(text,integer,integer), souqak.may_order_from(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.expire_unpaid_orders(integer), souqak.review_checkout(jsonb),
     souqak.place_order(uuid,text,jsonb), souqak.settle_simulated_payment(text,text), souqak.read_order(text),
-    souqak.read_attempt(uuid), souqak.list_orders(text,integer,integer) TO sq_shopper;
-GRANT EXECUTE ON FUNCTION souqak.read_store_order(text), souqak.list_store_orders(text,integer,integer) TO sq_member;
+    souqak.read_attempt(uuid), souqak.list_orders(text,integer,integer) TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.read_store_order(text), souqak.list_store_orders(text,integer,integer) TO sq_app;
 
 COMMIT;

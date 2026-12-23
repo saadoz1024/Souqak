@@ -86,11 +86,12 @@ export async function changeOne(account: string, store: string, { id, revision }
     return "unconfirmed";
   }
   if (response.ok) {
-    const answer = await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null;
-    // Not our server's answer, so nobody has said that it is saved.
-    if (answer?.result === undefined) return "unconfirmed";
-    const status = answer.result?.status;
-    if (status && known.has(status)) saved?.(status);
+    const result = (await response.json().catch(() => null) as { result?: Partial<ListedProduct> | null } | null)?.result;
+    // A deleted product is answered with null, every other change with this product. Anything else is not our server's
+    // answer, as from the sign-in page of a hotel: nobody has said that it is saved.
+    if (change === "delete") return result === null ? null : "unconfirmed";
+    if (result?.id !== id || !result.status || !known.has(result.status)) return "unconfirmed";
+    saved?.(result.status);
     return null;
   }
   const error = (await response.json().catch(() => null) as { error?: unknown } | null)?.error;

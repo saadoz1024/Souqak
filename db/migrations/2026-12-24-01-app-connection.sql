@@ -1,8 +1,10 @@
 -- Apply in file-name order, under the same migration owner. No login or password is created here.
 -- Later migrations must identify the person with souqak.request_user(), never with
 -- principal = session_user: an app person has no database login.
--- The app uses ONE limited login. Provision it after this file, outside the repository:
+-- The app uses ONE limited login. An administrator provisions it, outside the repository.
+-- BEFORE migration 2026-12-24-03, which grants to this role:
 --   CREATE ROLE sq_app NOLOGIN;
+-- Any time later:
 --   GRANT sq_guest, sq_member, sq_shopper TO sq_app WITH INHERIT TRUE, SET FALSE;
 --   (and, in the same way, sq_accounts once the accounts migration provides it: functions only)
 --   CREATE ROLE <app login> LOGIN PASSWORD '<secret>' IN ROLE sq_app;

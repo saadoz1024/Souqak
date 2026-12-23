@@ -1,6 +1,7 @@
 // Quotes between a vendor and a supplier. Server only.
 // The states and the tables are described in db/migrations/2026-12-24-19-quotes.sql.
 import { permits } from "../membership.ts";
+import { isOpen } from "./access-switches.ts";
 import { isCommitUnknown } from "./db.ts";
 import type { Member } from "./request.ts";
 import { failed, readJson, refuse as answerRefusal, send, stop, type Result as Answered } from "./route.ts";
@@ -340,10 +341,15 @@ async function list(member: Member, needed: string, params: URLSearchParams, kno
 export const listQuotes = (member: Member, side: Side, params: URLSearchParams): Shown =>
   list(member, `${side}.quote.read`, params, ["status", "month", "search"], "sourcing.list_quotes($1,$2::jsonb)", [side]);
 
-/** What a quote can hold. A vendor names the supplier by its ID in the public directory. */
-export const listProducts = (member: Member, side: Side, supplierId: string | null, params: URLSearchParams): Shown =>
-  list(member, side === "vendor" ? "vendor.quote.request" : "supplier.quote.write", params, ["category", "search", "available"],
+/** What a quote can hold. A vendor names the supplier by its ID in the public directory, and gets no
+ * picture while SOUQAK_SUPPLIER_PICTURES is off. */
+export async function listProducts(member: Member, side: Side, supplierId: string | null, params: URLSearchParams): Shown {
+  const found = await list(member, side === "vendor" ? "vendor.quote.request" : "supplier.quote.write", params, ["category", "search", "available"],
     "sourcing.list_products($1,$2,$3::jsonb)", [side, supplierId]);
+  if (!found.ok || side === "supplier" || isOpen("supplierPictures")) return found;
+  const products = (found.value.products as Record<string, unknown>[]).map(product => ({ ...product, pictureId: null }));
+  return { ok: true, value: { ...found.value, products } };
+}
 
 type Minimum = Promise<Result<{ quantity: number; revision: string }>>;
 const minimumOf = ({ quantity, revision }: Record<string, unknown>) =>

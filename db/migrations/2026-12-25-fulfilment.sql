@@ -735,7 +735,7 @@ REVOKE ALL ON FUNCTION souqak.open_wholesale(sourcing.quotes), souqak.start_whol
     souqak.parcel_grams(jsonb,text), souqak.delivery_quote(text,text,jsonb,bigint,bigint) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION souqak.fulfil(text,text,text,bigint,uuid,jsonb), souqak.read_fulfilment(text,text),
     souqak.list_wholesale(text,text,integer,integer), souqak.read_purchase(text),
-    souqak.receive_purchase(text,bigint) TO sq_member;
-GRANT EXECUTE ON FUNCTION souqak.read_tracking(text), souqak.confirm_received(text,text,bigint) TO sq_shopper;
+    souqak.receive_purchase(text,bigint) TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.read_tracking(text), souqak.confirm_received(text,text,bigint) TO sq_app;
 
 COMMIT;

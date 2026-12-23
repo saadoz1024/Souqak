@@ -20,7 +20,7 @@ INSERT INTO souqak.permissions (name, kind) VALUES
 
 CREATE SCHEMA sourcing;
 REVOKE ALL ON SCHEMA sourcing FROM PUBLIC;
-GRANT USAGE ON SCHEMA sourcing TO sq_member;
+GRANT USAGE ON SCHEMA sourcing TO sq_app;
 
 CREATE SEQUENCE sourcing.quote_numbers;
 
@@ -929,6 +929,6 @@ GRANT EXECUTE ON FUNCTION
     sourcing.read_quote(text,text), sourcing.list_quotes(text,jsonb),
     sourcing.list_products(text,text,jsonb), sourcing.list_traders(jsonb),
     sourcing.set_minimum(text,integer,bigint), sourcing.read_minimum(text)
-TO sq_member;
+TO sq_app;
 
 COMMIT;

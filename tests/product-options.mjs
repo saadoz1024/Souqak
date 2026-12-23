@@ -480,12 +480,10 @@ test("product options, combinations and stock", async t => {
 
   await t.test("the app calls a few functions and reaches no table", async () => {
     const { rows } = await db.query(`SELECT name, role FROM unnest($1::text[]) AS name,
-      unnest(ARRAY['public','sq_guest','sq_shopper','sq_accounts','sq_publish','sq_member']) AS role
+      unnest(ARRAY['public','app_login','sq_guest','sq_shopper','sq_accounts','sq_publish','sq_member']) AS role
       WHERE has_function_privilege(role, name, 'EXECUTE') ORDER BY name, role`, [shop.made]);
-    assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(), [
-      ...open.map(name => "sq_member souqak." + name),
-      ...shown.flatMap(name => ["sq_guest souqak." + name, "sq_shopper souqak." + name]),
-      "sq_shopper souqak.shopper_basket_option_lines()"].sort());
+    assert.deepEqual(rows.map(found => `${found.role} ${found.name}`).sort(),
+      [...open, ...shown, "shopper_basket_option_lines()"].map(name => "app_login souqak." + name).sort());
     const tables = ["catalog_terms", "attribute_values", "product_details", "product_tags", "product_specifications", "product_warnings", "product_options",
       "product_combinations", "combination_values", "catalog_history", "option_settings"];
     const reach = await db.query(`SELECT t, role FROM unnest($1::text[]) AS t,

@@ -447,7 +447,7 @@ export default async function check({ origin, people, as }) {
     const { context, page } = await open("vendor", "en", 1440, list);
     await page.getByLabel("Select all").check();
     let sent = 0;
-    await page.route("**/api/vendor/products/**", route => sent++ ? route.fulfill({ status: 401, json: { error: "signed_out" } }) : route.fulfill({ json: { result: { status: "draft" } } }));
+    await page.route("**/api/vendor/products/**", route => sent++ ? route.fulfill({ status: 401, json: { error: "signed_out" } }) : route.fulfill({ json: { result: { id: new URL(route.request().url()).pathname.split("/").at(-1), status: "draft" } } }));
     await page.locator("main").getByRole("button", { name: "Hide", exact: true }).click();
     await page.getByText("Hidden from the store: 1 product").waitFor();
     await page.getByText(/^Not changed: \d+ products\. Your session has ended/).waitFor();
@@ -569,27 +569,111 @@ export default async function check({ origin, people, as }) {
     await healthy(page, errors, 1440);
     await context.close();
   });
-  await step("a double click does not answer the question before deleting", async () => {
-    await as(null, `INSERT INTO souqak.products VALUES ('twice','test-one','twice',false,'منتج مرتين','Twice','وصف','Text','home','brand',1000,1000,4,'store',1)`);
-    const { context, page } = await open("vendor", "en", 1440, list + "&search=twice"), dialog = page.getByRole("dialog");
+  // Each kind of second press on the button that opens the question, then on the answer. What is saved counts, not the page.
+  for (const [how, width] of [["a double click", 1440], ["a double tap", 390], ["Enter twice", 1440], ["Enter held", 1440]]) await step(`${how} does not answer the question before deleting`, async () => {
+    const own = `twice-${how.length}-`, ids = [own + "a", own + "b"];
+    for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج مرتين',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+    const there = async () => (await as(null, "SELECT id FROM souqak.products WHERE id = ANY($1) ORDER BY id", [ids])).map(({ id }) => id);
+    const { context, page } = await open("vendor", "en", width, list + "&search=" + own), dialog = page.getByRole("dialog");
     const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
-    await page.getByLabel("Select all").check();
+    const press = at => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at);
+    const tick = page.getByRole("checkbox", { name: new RegExp(ids[0]) });
+    await tick.check();
     const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
     await ask.click();
     await yes.click({ trial: true });
     const answer = await middle(yes);
-    for (const gap of [60, 250, 400]) {
-      await page.keyboard.press("Escape");
-      await dialog.waitFor({ state: "hidden" });
+    const close = async () => { if (await dialog.count()) { await page.keyboard.press("Escape"); await dialog.waitFor({ state: "hidden" }); } };
+    const held = async () => { for (let n = 0; n < 12; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); };
+    for (const gap of [0, 100, 300, 500]) {
+      await close();
       await ask.click({ trial: true });
-      await page.mouse.click(...await middle(ask));
-      await page.waitForTimeout(gap);
-      await page.mouse.click(...answer);
-      await page.waitForTimeout(400);
-      assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = 'twice'")).length, await dialog.count()], [1, 1], `deleted after ${gap} ms without being asked`);
+      if (how === "Enter held") { await ask.focus(); await held(); }
+      else if (how === "Enter twice") { await ask.focus(); await page.keyboard.press("Enter"); await page.waitForTimeout(gap); await page.keyboard.press("Enter"); }
+      else { await press(await middle(ask)); await page.waitForTimeout(gap); await press(answer); }
+      await page.waitForTimeout(500);
+      assert.deepEqual(await there(), ids, `deleted after ${gap} ms without being asked`);
+      if (!how.startsWith("Enter")) assert.equal(await dialog.count(), 1, "the question stays to be read");
     }
-    await yes.click();
-    await page.getByText(/^Deleted: /).waitFor();
+    if (!await dialog.count()) await ask.click();
+    await yes.click({ trial: true });
+    // The answer twice: it deletes what was asked, once.
+    let sent = 0;
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent++; });
+    if (how.startsWith("Enter")) { await yes.focus(); await held(); } else { await press(answer); await page.waitForTimeout(60); await press(answer); }
+    await until(async () => (await there()).join(), ids[1]);
+    await page.waitForTimeout(900);
+    assert.deepEqual([await there(), sent, await dialog.count()], [[ids[1]], 1, 0]);
+    await context.close();
+  });
+  // Hide has no question: it saves at once, and can be undone with Publish.
+  for (const [how, width] of [["a double click", 1440], ["a double tap", 390], ["Enter held", 1440]]) await step(`${how} on Hide hides only what was chosen, once`, async () => {
+    const own = `hide-${how.length}-`, ids = ["a", "b", "c"].map(x => own + x);
+    for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج يخفى',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+    const shown = async () => (await as(null, "SELECT id FROM souqak.products WHERE id = ANY($1) AND published ORDER BY id", [ids])).map(({ id }) => id);
+    // Only published ones are listed, so the hidden one leaves the list and the next one takes its place.
+    const { context, page } = await open("vendor", "en", width, list + "&status=published&search=" + own);
+    const hide = page.locator("main").getByRole("button", { name: "Hide", exact: true });
+    let sent = 0;
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent++; });
+    for (const gap of [60, 250, 400]) {
+      await as(null, "UPDATE souqak.products SET published = true WHERE id = ANY($1)", [ids]);
+      await page.reload({ waitUntil: "networkidle" });
+      sent = 0;
+      await page.locator("tbody").getByRole("checkbox").first().check();
+      if (how === "Enter held") { await hide.focus(); for (let n = 0; n < 20; n++) { await page.keyboard.down("Enter"); await page.waitForTimeout(35); } await page.keyboard.up("Enter"); }
+      else { await hide.click({ trial: true }); const { x, y, width: w, height: h } = await hide.boundingBox(), at = [x + w / 2, y + h / 2], press = () => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at); await press(); await page.waitForTimeout(gap); await press(); }
+      await page.waitForTimeout(900);
+      assert.deepEqual([(await shown()).length, sent], [2, 1], `${gap} ms`);
+    }
+    await context.close();
+  });
+  // Somebody else answers, with 200: a sign-in page of a hotel, or nothing that names the product.
+  await step("a foreign answer is not a yes", async () => {
+    for (const x of ["a", "b"]) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج جواب',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, ["said-" + x, x === "a"]);
+    const { context, page } = await open("vendor", "en", 1440, list + "&search=said-"), main = page.locator("main"), message = main.locator('div[role="status"]');
+    const button = name => main.getByRole("button", { name, exact: true });
+    const answers = [{ contentType: "text/html", body: "<html><body>Welcome to the hotel</body></html>" }, { json: {} }, { json: { result: {} } }, { json: { result: { id: "somebody-elses", status: "draft" } } }];
+    for (const [i, answer] of answers.entries()) for (const [what, row, press] of [
+      ["the switch", "said-a", () => page.getByRole("switch", { name: /said-a/ }).click()],
+      ["Hide", "said-a", () => button("Hide").click()],
+      ["Publish", "said-b", () => button("Publish").click()],
+      ["Delete", "said-b", async () => { await button("Delete").click(); await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click(); }],
+    ]) {
+      await page.goto(origin + list + "&search=said-", { waitUntil: "networkidle" });
+      await page.route("**/api/vendor/products/**", route => route.fulfill(answer), { times: 1 });
+      if (what !== "the switch") await page.getByRole("checkbox", { name: new RegExp(row) }).check();
+      await press();
+      await message.getByText(/may have been saved/).waitFor();
+      assert.equal(await message.getByText(/^(Hidden from the store|Published|Deleted):/).count(), 0, `${what}, answer ${i}`);
+      await page.unroute("**/api/vendor/products/**");
+    }
+    // And a real delete still says so.
+    await page.goto(origin + list + "&search=said-", { waitUntil: "networkidle" });
+    await page.getByRole("checkbox", { name: /said-b/ }).check();
+    await button("Delete").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await message.getByText("Deleted: 1 product").waitFor();
+    assert.equal((await as(null, "SELECT id FROM souqak.products WHERE id = 'said-b'")).length, 0);
+    await context.close();
+  });
+  await step("switch: a double click hides one product, not the next one too", async () => {
+    const ids = ["a", "b", "c"].map(x => "flip-" + x);
+    for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج يخفى',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+    const { context, page } = await open("vendor", "en", 1440, list + "&status=published&search=flip-"), seen = [];
+    for (const gap of [60, 150, 250, 400]) {
+      await as(null, "UPDATE souqak.products SET published = true WHERE id = ANY($1)", [ids]);
+      await page.reload({ waitUntil: "networkidle" });
+      const flip = page.getByRole("switch").first();
+      await flip.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await flip.boundingBox();
+      await page.mouse.click(x + width / 2, y + height / 2);
+      await page.waitForTimeout(gap);
+      await page.mouse.click(x + width / 2, y + height / 2);
+      await page.waitForTimeout(900);
+      seen.push([gap, (await as(null, "SELECT id FROM souqak.products WHERE id = ANY($1) AND published", [ids])).length]);
+    }
+    assert.equal(JSON.stringify(seen), JSON.stringify(seen.map(([gap]) => [gap, 2])), "[wait, still in the store of 3]");
     await context.close();
   });
   await step("another person signs in in another tab", async () => {
