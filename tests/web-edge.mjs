@@ -88,16 +88,24 @@ test("the proxy writes the caller's address and a caller cannot send it", { time
 });
 
 test("no page, picture or answer of ours may be shown in a frame", { timeout: 60_000 }, async t => {
-  const port = await freePort();
+  // The customer test page answers only on this port, and never where CI is set.
+  const port = 4372;
+  const socket = createServer().listen(port, host);
+  await once(socket, "listening"); // fails when another server is there already
+  socket.close();
+  await once(socket, "close");
+  const env = { ...process.env, NODE_ENV: "production", SOUQAK_LOCAL_CUSTOMER_TEST: "1" };
+  delete env.CI;
   const next = new URL("../node_modules/next/dist/bin/next", import.meta.url);
   await start(t, port, process.execPath, [fileURLToPath(next), "start", "-H", host, "-p", String(port)],
-    { cwd: fileURLToPath(new URL("../", import.meta.url)), env: { ...process.env, NODE_ENV: "production" } });
+    { cwd: fileURLToPath(new URL("../", import.meta.url)), env });
   // Pages, a refused answer, a missing page, a picture and a page of the review gallery. A redirect shows nothing itself.
   for (const [path, expected] of [["/", 200], ["/api/catalog", 403], ["/no-such-page", 404],
-    ["/design/airpods.webp", 200], ["/review-gallery/en.html", 200]]) {
+    ["/design/airpods.webp", 200], ["/review-gallery/en.html", 200], ["/customer/test", 200]]) {
     const { status, headers } = await get(port, path);
     assert.equal(status, expected, path);
-    assert.ok(headers["content-security-policy"]?.some(rule => /(^|;\s*)frame-ancestors 'none'/.test(rule)), path);
     assert.deepEqual(headers["x-frame-options"], ["DENY"], path);
+    // The rule for all pages must not push out the stricter one that this page writes itself.
+    if (path === "/customer/test") assert.match(headers["content-security-policy"]?.join() ?? "", /^default-src 'none'; /);
   }
 });

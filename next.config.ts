@@ -7,10 +7,8 @@ const config: NextConfig = {
   // Next serves no folder index. A redirect, so that the start page's own links keep working.
   redirects: async () => [{ source: "/demo-app", destination: "/demo-app/index.html", permanent: false }],
   // No other site may show ours inside its own page, where a person could be led to press our buttons
-  // unseen. Nothing of ours is shown in a frame either. The second header is for older browsers.
-  headers: async () => [{ source: "/:path*", headers: [
-    { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
-    { key: "X-Frame-Options", value: "DENY" },
-  ] }],
+  // unseen. Nothing of ours is shown in a frame either. Never add a Content-Security-Policy here:
+  // Next would then drop the stricter one that a route writes for itself.
+  headers: async () => [{ source: "/:path*", headers: [{ key: "X-Frame-Options", value: "DENY" }] }],
 };
 export default config;
