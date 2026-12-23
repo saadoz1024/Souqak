@@ -14,7 +14,7 @@ export type Box = { open: boolean; limits: Limits; kept: Document[]; drafts: Doc
 /** What the server answered. `fields` names what was wrong. */
 export type Failure = { ok: false; code: string; fields: Record<string, string> };
 export type Answer<T> = { ok: true; value: T } | Failure;
-type Send = (address: string, init: RequestInit) => Promise<Response>;
+export type Send = (address: string, init: RequestInit) => Promise<Response>;
 
 const drafts = "/api/files/mine/application-document";
 const failure = (code: string, fields: Record<string, string> = {}): Failure => ({ ok: false, code, fields });
@@ -25,7 +25,7 @@ function readFailure(status: number, body: unknown): Failure {
   return failure(typeof error === "string" ? error : status >= 500 || status < 400 ? "unconfirmed" : "failed", fields);
 }
 
-async function call<T>(send: Send, account: string, address: string, method: string, body?: unknown): Promise<Answer<T>> {
+export async function call<T>(send: Send, account: string, address: string, method: string, body?: unknown): Promise<Answer<T>> {
   try {
     const response = await send(address, { method, credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(20_000),
       headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...forAccount(account) },

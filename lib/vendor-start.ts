@@ -21,6 +21,10 @@ export type Start = {
   plan: { state: StepState; name: Text | null };
   /** Null when this person may not see them. */
   products: number | null;
+  /** Null when this person may not see it. `may`: this person can open the store, once nothing is missing. */
+  opening: { open: boolean; missing: string[]; may: boolean; account: string } | null;
+  /** This person works in a store, and their own application for another one needs a correction. */
+  ownCorrection: boolean;
 };
 
 export type StartScreen =

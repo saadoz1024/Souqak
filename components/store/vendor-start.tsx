@@ -1,6 +1,7 @@
 import type { Locale, Text } from "../../lib/catalog";
 import { isApproved, stepStates, type Start, type StepState } from "../../lib/vendor-start";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
+import { OpenStore } from "./open-store";
 import css from "./vendor-start.module.css";
 
 const documentsPage = "/vendor/documents";
@@ -52,15 +53,20 @@ function rowsOf(start: Start, t: Say): Row[] {
     given = true;
     return { title, text, mark: now ? "now" : "number", label: now ? next : undefined, href };
   };
-  const at = "?store=" + start.store;
+  const at = "?store=" + start.store, plan = start.plan.state, planPage = "/vendor/plan" + (approved ? at : "");
+  // Shoppers see only what is published.
+  const drafts = start.product === "open" && !!start.products;
   return [first, papers,
     ofStore(t("ابنِ موقعك", "Build your website"), start.site.state === "done" ? t("موقعك منشور.", "Your website is published.")
       : start.site.drafted ? t("بدأت به، ولم تنشره بعد.", "You started it. It is not published yet.") : t("ابدأ من قالب جاهز.", "Start from a ready template."), start.site.state, "/vendor/site" + at),
-    ofStore(t("أضف أول منتج", "Add your first product"), t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock."), start.product, "/vendor/products" + at),
-    // Neither has a page yet.
+    ofStore(drafts ? t("انشر أول منتج", "Publish your first product") : t("أضف أول منتج", "Add your first product"),
+      drafts ? t("لديك منتج لم يُنشر بعد.", "You have a product that is not published yet.") : t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock."), start.product, "/vendor/products" + at),
+    // It has no page yet.
     ofStore(t("جهّز الشحن", "Set up shipping"), t("اختر شركة شحن والمناطق التي توصل إليها.", "Choose a shipping company and the areas you deliver to."), start.shipping, null),
-    // The server keeps a plan only for a store, so before the approval there is nothing to press here.
-    { title: t("اختر باقتك", "Choose your plan"), text: t("قبل افتتاح متجرك.", "Before you open your store."), ...(start.plan.state === "done" ? { mark: "done", label: done } : { mark: "number", label: later }) },
+    // The plan can be chosen before the approval too. It starts with it. After a refusal there is nothing to choose for.
+    approved ? ofStore(t("اختر باقتك", "Choose your plan"), plan === "done" ? start.plan.name?.[t("ar", "en") as Locale] ?? "" : t("قبل افتتاح متجرك.", "Before you open your store."), plan, plan === "unknown" ? null : planPage)
+      : { title: t("اختر باقتك", "Choose your plan"), text: plan === "done" ? start.plan.name?.[t("ar", "en") as Locale] ?? "" : t("في أي وقت قبل افتتاح متجرك.", "At any time before you open your store."),
+        ...(plan === "done" ? { mark: "done", label: done } : { mark: "number" }), href: phase === "refused" ? null : planPage },
   ];
 }
 
@@ -77,8 +83,9 @@ export function VendorStart({ lang, start, demo, art }: {
     <div className={css.page}>
       <div className={css.head}>
         <h1>{t("أهلًا بك في لوحة متجرك", "Welcome to your store's dashboard")}</h1>
-        <p>{phase === "refused" ? t("لا يُفتح متجرك قبل أن توافق سوقك على طلبك.", "Your store cannot open before Souqak approves your application.") : left(rows.length - done, t)}</p>
+        <p>{start.opening?.open ? t("متجرك مفتوح للمتسوقين.", "Your store is open to shoppers.") : phase === "refused" ? t("لا يُفتح متجرك قبل أن توافق سوقك على طلبك.", "Your store cannot open before Souqak approves your application.") : left(rows.length - done, t)}</p>
       </div>
+      {start.ownCorrection && <a className={css.own} href={documentsPage}><MenuIcon name="info" /><span>{t("طلبك لمتجر آخر يحتاج إلى تصحيح.", "Your application for another store needs a correction.")}</span><MenuIcon name="next" className={css.turn} /></a>}
       <div className={css.two}>
         <div className={css.stack}>
           <Lead lang={lang} start={start} demo={demo} art={art} />
@@ -101,18 +108,21 @@ export function VendorStart({ lang, start, demo, art }: {
           <section className={css.card + " " + css.shop}>
             <span className={css.mark} aria-hidden="true"><MenuIcon name="store" size={36} /></span>
             <h2><bdi>{start.name?.[lang] ?? t("متجرك", "Your store")}</bdi></h2>
-            {start.site.state === "done" ? <Label kind="good">{t("موقعك منشور", "Your website is published")}</Label> : <Label>{t("لم يُفتح بعد", "Not open yet")}</Label>}
+            {start.opening?.open ? <Label kind="good">{t("مفتوح", "Open")}</Label> : (start.opening || phase !== "approved") && <Label>{t("لم يُفتح بعد", "Not open yet")}</Label>}
             <dl>
               <div><dt>{t("رابط المتجر", "Store link")}</dt><dd><bdi>{start.link ?? t("لم تختره بعد", "Not chosen yet")}</bdi></dd></div>
               <div><dt>{t("المنتجات", "Products")}</dt><dd>{start.products ?? t("لا تظهر لك", "Not shown to you")}</dd></div>
               <div><dt>{t("الباقة", "Plan")}</dt><dd>{start.plan.name?.[lang] ?? (start.plan.state === "unknown" ? t("لا تظهر لك", "Not shown to you") : t("لم تُختر بعد", "Not chosen yet"))}</dd></div>
             </dl>
-            <button type="button" className={css.button + " " + css.edge + " " + css.wide} disabled aria-describedby="why">{t("افتح المتجر", "Open the store")}</button>
-            <p className={css.why} id="why">{t("يصبح متاحًا عند إتمام الخطوات الست.", "Available when all six steps are done.")}</p>
+            {!start.opening?.open && (start.opening?.may && !start.opening.missing.length ? <OpenStore lang={lang} store={start.store!} account={start.opening.account} /> : <>
+              <button type="button" className={css.button + " " + css.edge + " " + css.wide} disabled aria-describedby="why">{t("افتح المتجر", "Open the store")}</button>
+              <p className={css.why} id="why">{start.opening?.missing.length || phase !== "approved" ? t("يصبح متاحًا عند إتمام الخطوات الست.", "Available when all six steps are done.")
+                : start.opening ? t("لا يفتحه إلا من لديه الإذن. اطلبه من مالك المتجر.", "Only someone with permission can open it. Ask the owner of the store.")
+                  : t("لا نستطيع معرفة ما ينقص متجرك الآن.", "We cannot tell what your store still needs just now.")}</p></>)}
           </section>
           <section className={css.card + " " + css.box}>
             <h2>{t("الطلبات والمبيعات", "Orders and sales")}</h2>
-            <p className={css.grey}>{t("تظهر هنا بعد افتتاح متجرك.", "They appear here after your store opens.")}</p>
+            <p className={css.grey}>{start.opening?.open ? t("غير متاحة هنا بعد.", "Not available here yet.") : t("تظهر هنا بعد افتتاح متجرك.", "They appear here after your store opens.")}</p>
           </section>
         </aside>
       </div>
@@ -153,8 +163,13 @@ function Lead({ lang, start, demo, art }: { lang: Locale; start: Start; demo: st
     <p>{start.site.drafted ? t("بدأت بموقعك. أكمله، ثم انشره.", "You started your website. Finish it, then publish it.")
       : t("تمت الموافقة على مستنداتك. اختر قالبًا، ثم ضع صورك وكلماتك وألوانك.", "Your documents are approved. Choose a template, then add your pictures, words and colours.")}</p>,
     go(start.site.drafted ? t("أكمل موقعك", "Continue your website") : t("ابنِ موقعك", "Build your website"), "/vendor/site" + at), <Example lang={lang} />);
-  if (start.product === "open") return card(t("أضف أول منتج", "Add your first product"), <p>{t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock.")}</p>,
+  if (start.product === "open") return card(start.products ? t("انشر أول منتج", "Publish your first product") : t("أضف أول منتج", "Add your first product"),
+    <p>{start.products ? t("لديك منتج لم يُنشر بعد. المتسوقون يرون المنتجات المنشورة فقط.", "You have a product that is not published yet. Shoppers see only published products.") : t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock.")}</p>,
     go(t("افتح المنتجات", "Open Products"), "/vendor/products" + at), drawing(art.store));
+  if (start.plan.state === "open") return card(t("اختر باقتك", "Choose your plan"), <p>{t("تحتاج إلى باقة قبل افتتاح متجرك.", "You need a plan before you open your store.")}</p>,
+    go(t("اختر باقتك", "Choose your plan"), "/vendor/plan" + at), drawing(art.store));
+  if (start.opening && !start.opening.open && start.opening.may && !start.opening.missing.length) return card(t("متجرك جاهز للافتتاح", "Your store is ready to open"),
+    <p>{t("أتممت كل الخطوات. افتح متجرك ليراه المتسوقون.", "Every step is done. Open your store so that shoppers see it.")}</p>, null, drawing(art.store));
   return card(t("لا شيء مطلوب منك الآن", "Nothing to do right now"), <p>{t("تجد كل خطوة وحالتها في القائمة أدناه.", "Every step and how it stands is in the list below.")}</p>, null, drawing(art.store));
 }
 
