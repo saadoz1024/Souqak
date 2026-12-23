@@ -1,10 +1,10 @@
 # Backend piece 10: product options, specifications, categories, brands
 
-- Status: running (23 December). Step 3 (basket, holds, order by combination) built and tested. Next: public search, contract with Frontend first
+- Status: running (23 December). Step 3 and the public search are built. Next: term pictures
 - Owner session: backend builder for piece 10. Reports go to the Backend Vice Head, address in the backend brief
-- Branch: `backend/product-options`, with `backend/base` merged in up to `7fe5c8ac`
+- Branch: `backend/product-options`, with `backend/base` merged in up to `a4f82862`
 - Running version: none, not released
-- Updated: 23 December 2026, after step 3
+- Updated: 23 December 2026, after the public search
 
 ## Goal
 A store manages its categories (a tree), brands, tags and attributes with permission. A product can be sold in options such as size and colour; each combination has its own price, stock number and picture. Choosing options finds exactly one combination or says that it is sold out. Basket and order lines name the combination. Specifications and warnings in Arabic and English. Filters with counts for the search page. A product without options works exactly as it does today.
@@ -24,7 +24,7 @@ Functions WEB-031, 038, 043, 045, 078, VEN-021, 022, 071. Screens V022 to V029, 
 
 Files: `db/migrations/2026-12-24-product-options.sql`, `tests/taxonomy.mjs`, `tests/product-options.mjs`, `tests/fixtures/product-options.mjs`, `lib/membership.ts`.
 
-## Next job after the present list: public search in the database (order of the Head, 23 December)
+## The Head's order for the public search (done)
 W031 reads the whole product list and sends it to the browser. Filter, sort, counts and pages move into one database query with a limit on the page size. Counts follow the chosen filters, so `public_filter_facts` becomes part of it and is not built twice.
 1. Read `lib/catalog.ts` (`searchProducts`), `lib/filters.ts`, `lib/catalog-handler.ts`, `lib/database-contract.ts`, `lib/persistent-catalog.ts`, and what W031 needs on `origin/app/base`.
 2. Write the contract first (question, answer, sort orders, limits, what a count means) and agree it with Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`. No code and no change to W031 before Frontend agrees.
@@ -47,10 +47,10 @@ A saved product is saved once, whatever option is in the basket. When `option_id
 - Server files, routes, `lib/option-choice.ts` and unit tests are built. Open: a file purpose for term pictures, step 3 (basket and order holds).
 
 ## Checks
-| Check | Last result, 23 December, on base `7fe5c8ac` |
+| Check | Last result, 23 December, on base `a4f82862` |
 |---|---|
-| All embedded suites, two halves | 382 of 382 (173 and 209) |
-| `tests/*.test.ts` | 550 of 550 |
+| All embedded suites, three parts | 421 of 421 |
+| `tests/*.test.ts` | 561 of 561 |
 | Type check | Passed |
 | Returning a cancelled combination removed on purpose | 4 tests failed, then put back |
 
@@ -108,9 +108,20 @@ outcome := souqak.move_option_stock(option_id text, units integer, step text);
 - Choosing slugs at checkout buys every line of that slug.
 - Not changed: `basket-price-check.ts` and the older `submit_basket_checkout`. Nothing in the app calls them; with a line that has a combination they fail, they do not sell.
 
+## Public search (built, contract agreed with Frontend on 23 December)
+- `searchCatalog(guest, params)` and `publicProducts(guest, slugs)` in `lib/server/catalog-search.ts`; `GET /api/catalog/products?slug=a&slug=b` (1 to 100) answers `{ result: Product[] }`. An error is never an empty list. The search has no route: the page calls it.
+- `souqak.search_catalog(wanted)` does filtering, numbers and pages in one query. 18 per page.
+- The answer is `searchResults` of the app, except: `priceSteps: { from, count }[]` for `prices`; `specs` and `categories` added; a chosen brand or value that no public product has is not listed; each search word must match somewhere, in any order.
+- `spec=<attribute slug>:<value slug>`: "or" inside one attribute, "and" between, met by one combination.
+- Frontend switches W031 and keeps `lib/search-results.ts` until then. Do not change their page.
+- 5,000 invented products, embedded: no words 0.15 to 0.25 s, words 0.6 to 1.1 s. With 15,000 combinations: 0.4 to 0.6 s, words 1.6 s. A stored search text would cut the word search; not done.
+- `supplier.stock.write` is new: option stock asks `<kind>.stock.write`. Suppliers still cannot create attributes, so they cannot create options.
+
+## Quotes (piece 6), once options may be quoted
+`lib/server/quotes.ts` refuses `optionId` (`not_supported`). `sourcing.lines.option_id` and `sourcing.change_quote` already carry it, but take name and price from the product only, and `sourcing.create_order` must hold and sell the combination with `move_option_stock`. All three need `sale_line`.
+
 ## Next step
-1. Public search in the database (section below): contract with Frontend first.
-2. Still open: a file purpose and gate for term pictures.
+1. Still open: a file purpose and gate for term pictures.
 
 ### Design of the open parts (the builder's choices, not Saad's decisions)
 - Specification: group in ar and en, position, then either attribute and value, or a free label with a text or yes/no.
