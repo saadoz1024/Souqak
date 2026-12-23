@@ -9,6 +9,7 @@ import { createDatabase } from "../lib/server/db.ts";
 import { changeQuote, listProducts, listQuotes, listTraders, readMinimum, readQuote, setMinimum }
   from "../lib/server/quotes.ts";
 import { prepare } from "./fixtures/app-database.mjs";
+import { form, value } from "./fixtures/product-options.mjs";
 
 const vendor = ["vendor.quote.read", "vendor.quote.request", "vendor.quote.accept", "vendor.quote.decline"];
 const supplier = ["supplier.quote.read", "supplier.quote.write", "supplier.quote.send", "supplier.quote.decline"];
@@ -616,6 +617,114 @@ test("quotes", async t => {
     assert.equal(await code(step(posing, "supplier", null, "draft", { traderId: "shop-a", offer: offer() })), "denied");
     assert.deepEqual(await everything(), before);
     await admin("UPDATE souqak.memberships SET permissions = $1 WHERE user_id = 'buyer'", [vendor]);
+  });
+
+  const grant = (name, permissions) => admin("UPDATE souqak.memberships SET permissions = permissions || $2 WHERE user_id = $1",
+    [name, permissions]);
+  const call = async (name, sql, values) => (await member(name).query(`SELECT ${sql} AS answer`, values)).rows[0].answer;
+  const stock = async id => (await admin("SELECT on_hand::int, held::int FROM souqak.product_combinations WHERE id = $1", [id]))[0];
+  let small, medium;
+
+  await t.test("a supplier cannot make an option: the right to make an attribute is a vendor's", async () => {
+    const answer = await call("maker", "souqak.change_term($1,$2::bigint,'create',$3::jsonb)",
+      ["t-" + randomUUID(), null, JSON.stringify(form("attribute", "Size", { values: [value("S"), value("M")] }))]);
+    assert.equal(answer.outcome, "denied");
+  });
+
+  await t.test("options: named on the line, priced by the option, checked against the product", async () => {
+    // Stands in for the missing right of the supplier. Nobody receives it in the app.
+    await grant("maker", ["vendor.taxonomy.write", "vendor.taxonomy.publish", "supplier.stock.write"]);
+    const size = await call("maker", "souqak.change_term($1,$2::bigint,'create',$3::jsonb)",
+      ["t-" + randomUUID(), null, JSON.stringify(form("attribute", "Size", { values: [value("S"), value("M")] }))]);
+    assert.equal(size.outcome, "ok", JSON.stringify(size));
+    const made = await call("maker", "souqak.save_product_options($1,$2::bigint,$3::jsonb)", ["sheet", 0, JSON.stringify({
+      options: [size.term.id],
+      combinations: size.term.values.map((entry, index) => ({ valueIds: [entry.id], sku: null,
+        priceMinor: 300 + index * 100, originalPriceMinor: 300 + index * 100, onHand: 2 })),
+    })]);
+    assert.equal(made.outcome, "ok", JSON.stringify(made));
+    [small, medium] = (await admin("SELECT id FROM souqak.product_combinations WHERE product_id = 'sheet' ORDER BY position"))
+      .map(row => row.id);
+
+    const shown = (await listProducts(buyer, "vendor", "north-mill", new URLSearchParams())).value.products;
+    assert.deepEqual(shown.find(product => product.id === "sheet").options.map(option =>
+      [option.id, option.labelEn, option.unitPriceMinor, option.stock, "available" in option]),
+    [[small, "S", 300, "available", false], [medium, "M", 400, "available", false]]);
+    assert.ok(!("options" in shown.find(product => product.id === "towel")));
+
+    const wrong = lines => step(buyer, "vendor", null, "send", { supplierId: "north-mill", request: request({ lines }) });
+    const before = await everything();
+    assert.deepEqual((await wrong([{ productId: "sheet", quantity: 1 }])).errors, { "lines.0.optionId": "required" });
+    assert.deepEqual((await wrong([{ productId: "towel", quantity: 10, optionId: small },
+      { productId: "sheet", quantity: 1, optionId: "v-none" }])).errors,
+    { "lines.0.optionId": "not_found", "lines.1.optionId": "not_found" });
+    assert.deepEqual((await wrong([{ productId: "sheet", quantity: 1, optionId: small },
+      { productId: "sheet", quantity: 1, optionId: small }])).errors, { "lines.1.productId": "duplicate" });
+    // The minimum order is of the product: two sizes add up.
+    await admin("UPDATE sourcing.minimums SET quantity = 3 WHERE product_id = 'sheet'");
+    assert.deepEqual((await wrong([{ productId: "sheet", quantity: 2, optionId: small }])).errors,
+      { "lines.0.quantity": "below_minimum" });
+    assert.deepEqual(await everything(), before);
+    const both = await saved(wrong([{ productId: "sheet", quantity: 2, optionId: small },
+      { productId: "sheet", quantity: 1, optionId: medium }]));
+    assert.deepEqual(both.request.lines.map(line => [line.optionId, line.optionEn, line.unitPriceMinor]),
+      [[small, "S", 300], [medium, "M", 400]]);
+    assert.equal(both.request.totalMinor, 1000);
+    await admin("UPDATE sourcing.minimums SET quantity = 1 WHERE product_id = 'sheet'");
+  });
+
+  await t.test("accepting holds the stock of each option, all or nothing", async () => {
+    const lines = [{ productId: "sheet", quantity: 2, unitPriceMinor: 250, optionId: small },
+      { productId: "sheet", quantity: 3, unitPriceMinor: 350, optionId: medium }];
+    const quote = await seen(buyer, "vendor", (await offered(await asked(buyer,
+      { lines: [{ productId: "towel", quantity: 10 }] }), { lines, discountMinor: 0 })).id);
+    assert.equal(quote.offers[0].lines[1].optionEn, "M");
+    const before = await everything();
+    // Three of M are asked, two are there: S, which would fit, is not held either.
+    const accept = { key: randomUUID() };
+    assert.equal(await code(step(buyer, "vendor", quote, "accept", accept)), "out_of_stock");
+    assert.deepEqual(await everything(), before);
+    assert.deepEqual([await stock(small), await stock(medium)], [{ on_hand: 2, held: 0 }, { on_hand: 2, held: 0 }]);
+    await admin("UPDATE souqak.product_combinations SET on_hand = 5 WHERE id = $1", [medium]);
+    const accepted = await saved(step(buyer, "vendor", quote, "accept", accept));
+    await saved(step(buyer, "vendor", quote, "accept", accept));
+    assert.deepEqual([await stock(small), await stock(medium)], [{ on_hand: 2, held: 2 }, { on_hand: 5, held: 3 }]);
+    const [order] = await admin("SELECT title_en FROM dashboard.activity WHERE id = $1", [accepted.orderId]);
+    assert.equal(order.title_en, "En sheet (S) + En sheet (M)");
+  });
+
+  await t.test("an option the supplier dropped since the offer cannot be accepted", async () => {
+    const lines = [{ productId: "sheet", quantity: 1, unitPriceMinor: 350, optionId: medium }];
+    const quote = await seen(buyer, "vendor", (await offered(await asked(buyer,
+      { lines: [{ productId: "towel", quantity: 10 }] }), { lines, discountMinor: 0 })).id);
+    await admin("UPDATE souqak.product_combinations SET retired_at = now() WHERE id = $1", [medium]);
+    const before = await everything();
+    assert.equal(await code(step(buyer, "vendor", quote, "accept")), "option_gone");
+    assert.deepEqual(await everything(), before);
+    await admin("UPDATE souqak.product_combinations SET retired_at = NULL WHERE id = $1", [medium]);
+  });
+
+  await t.test("both sides of a quote talk about it, nobody else", async () => {
+    // The sheet loses its options again, for the requests from here on.
+    await admin("UPDATE souqak.product_combinations SET retired_at = now()");
+    for (const name of ["buyer", "maker", "stranger", "rival"])
+      await grant(name, ["business.message.read", "business.message.send"]);
+    const start = (name, ref) => call(name, "messaging.start_conversation('quote',$1,$2,'hello','{}')", [ref, randomUUID()]);
+    const look = async (name, ref) => (await call(name, "messaging.look_up('quote',$1)", [ref])).outcome;
+    const quote = await asked();
+    for (const name of ["stranger", "rival"]) {
+      assert.equal(await look(name, quote.id), "missing", name);
+      assert.equal((await start(name, quote.id)).outcome, "missing", name);
+    }
+    assert.equal((await start("maker", quote.id)).outcome, "ok");
+    assert.equal((await start("buyer", quote.id)).outcome, "ok");
+    const found = await admin("SELECT asker_business, answerer, last_number, title_en FROM messaging.conversations WHERE subject_id = $1",
+      [quote.id]);
+    assert.deepEqual(found, [{ asker_business: "shop-a", answerer: "store-m", last_number: 2, title_en: "Quote " + quote.number }]);
+    // A draft is one side's own.
+    const draft = await saved(step(buyer, "vendor", null, "draft", { supplierId: "north-mill",
+      request: request({ lines: [{ productId: "towel", quantity: 10 }] }) }));
+    for (const name of ["buyer", "maker"]) assert.equal(await look(name, draft.id), "missing", name);
   });
 
   await t.test("neither side learns the other's people, store ID or private notes", async () => {
