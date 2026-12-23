@@ -95,6 +95,17 @@ Tests:
 4. main is at 8f0050b6 (pull request 184, part 5): join it into `backend/base` as described below.
 5. Then database point 3 and the rest of the Head's order.
 
+**New order, passed on by the Head as Saad's own, 23 December: five more vendor screens with their functions.** Not started. First finish the piece in hand (steps 1 to 4 above), then this. The Head did not say whether it goes before database point 3 and registering: ask in one line.
+- Pictures: `C:/Users/saado/Desktop/Souqak/figma screens`. Private, never in Git.
+- The Design Review officer builds the pages (branch `app/five-screens`) and sends us the exact list. Answer them directly. Tell the Head only when 1 is ready or something blocks.
+- Every function has its own permission, checked on the server and in the database. No store reaches another's data. New migrations only, nothing into main: Saad's yes covers parts 2 to 23 only.
+1. **Staff and users, FIRST:** list with search, role filter and pages; add; change role; switch active or not; last sign-in; permissions per role. Read `lib/server/team.ts`, `team-repository.ts`, `lib/membership.ts` and the team tables first (`copy_team` in the applications migration copies rights to `souqak.memberships`), and say what is missing.
+2. **Waybill to print** for an order that is ready to ship, reached from the product panel.
+3. **Services directory:** affiliate programme, marketing companies, models, influencers, with details and featured ones.
+4. **Affiliates:** commission 5 to 30 %, referral link, orders and sales that came through it, commission owed. Discount codes: the coupons that exist.
+5. **Booking a model:** free times; one time booked only once, also with two people at the same moment (prove it with a native test); waits for the model's confirmation.
+- **Not decided:** paying commission, paying for a booking, messages to people, who may list a model. Build no payout and send nothing. Keep them behind a switch that is off, and send the questions to the officer for their list.
+
 **For the Head, in the report:** a plan chosen before the approval starts on the day of the approval, not of the opening. No money moves today; Saad decides before real payments.
 
 **For new migrations:** always run `node tools/test-db.mjs migrations`, the embedded suites do not know the limits of the real owner. A text that is replaced inside a function must stay on one line, because files here have CRLF.
