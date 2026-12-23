@@ -28,7 +28,7 @@ function fixture(onDelivery: () => unknown = () => {}) {
     const password = fresh();
     assert.ok((await auth.register(email, password)).ok);
     const confirmation = proof;
-    assert.ok((await auth.confirm(confirmation)).ok);
+    assert.ok((await auth.confirm(confirmation, password)).ok);
     const session = (await login(email, password));
     return { email, password, session, confirmation };
   }
@@ -50,7 +50,7 @@ test("only the new contact receives proof, then identity survives and all old ac
   assert.ok(!(await auth.signIn(next, password)).ok);
   assert.ok((await auth.requestRecovery(email)).ok);
   const recovery = proof();
-  assert.ok(!(await auth.confirm(code)).ok && !(await auth.reset(code, fresh())).ok);
+  assert.ok(!(await auth.confirm(code, password)).ok && !(await auth.reset(code, fresh())).ok);
   assert.ok(!(await auth.confirmContactChange(session, recovery)).ok);
   assert.ok(!(await auth.confirmContactChange(other.session, code)).ok);
   assert.ok(!(await auth.confirmContactChange(second, code)).ok);
@@ -62,7 +62,7 @@ test("only the new contact receives proof, then identity survives and all old ac
   assert.ok(principal.accountId === id);
   assert.deepEqual(Object.keys(principal).sort(), ["accountId", "expiresAt"]);
   assert.ok(!(await auth.confirmContactChange(current, code)).ok);
-  assert.ok(!(await auth.reset(recovery, fresh())).ok && !(await auth.confirm(confirmation)).ok);
+  assert.ok(!(await auth.reset(recovery, fresh())).ok && !(await auth.confirm(confirmation, password)).ok);
   (await auth.requestRecovery(email));
   assert.ok(proof() === recovery);
   (await auth.requestRecovery(next));
@@ -88,14 +88,13 @@ test("requires verified session and current password, with account-scoped attemp
   assert.equal(sent.length, 1);
 });
 
-test("duplicate, pending and failed delivery give identical acknowledgments and preserve prior proof", async () => {
+test("duplicate and failed delivery give identical acknowledgments and preserve prior proof", async () => {
   const { auth, owner, sent, fail } = fixture();
-  const a = (await owner()), b = (await owner()), pending = address();
-  (await auth.register(pending, fresh()));
+  const a = (await owner()), b = (await owner());
   const request = async (to: string) => (await auth.requestContactChange(a.session, a.password, to));
   const ack = (await request(address()));
   assert.deepEqual(ack, { ok: true });
-  for (const to of [a.email, b.email, pending]) {
+  for (const to of [a.email, b.email]) {
     assert.deepEqual((await request(" " + to.toUpperCase() + " ")), ack);
   }
   assert.equal(sent.length, 1);
@@ -117,8 +116,8 @@ test("replacement supersedes earlier proof across sessions and expires at the ex
   assert.ok((await auth.resolve(second)));
 });
 
-test("competing owners cannot overwrite the winner or a subsequent registration", async () => {
-  const { auth, owner, sent, login } = fixture();
+test("competing owners cannot overwrite the winner or a confirmed registration", async () => {
+  const { auth, owner, sent, login, proof } = fixture();
   const a = (await owner()), b = (await owner()), next = address();
   (await auth.requestContactChange(a.session, a.password, next));
   (await auth.requestContactChange(b.session, b.password, next.toUpperCase()));
@@ -127,9 +126,29 @@ test("competing owners cannot overwrite the winner or a subsequent registration"
   (await login(next, b.password));
   const reserved = address();
   (await auth.requestContactChange(a.session, a.password, reserved));
-  (await auth.register(reserved, fresh()));
+  const password = fresh();
+  (await auth.register(reserved, password));
+  assert.ok((await auth.confirm(proof(), password)).ok);
+  // Freed again, the address still does not go to the earlier request.
+  const winner = (await login(reserved, password));
+  (await auth.requestContactChange(winner, password, address()));
+  assert.ok((await auth.confirmContactChange(winner, sent[3].code)).ok);
   assert.ok(!(await auth.confirmContactChange(a.session, sent[2].code)).ok);
   (await login(a.email, a.password));
+});
+
+test("a registration that nobody confirmed neither blocks nor ends a change to its address", async () => {
+  const { auth, owner, sent, login, proof } = fixture();
+  const a = (await owner()), next = address(), stranger = fresh();
+  (await auth.register(next, stranger));
+  (await auth.requestContactChange(a.session, a.password, next));
+  assert.equal(sent.length, 1);
+  (await auth.register(next, stranger));
+  const code = proof();
+  assert.ok((await auth.confirmContactChange(a.session, sent[0].code)).ok);
+  assert.ok(!(await auth.confirm(code, stranger)).ok);
+  assert.ok(!(await auth.signIn(next, stranger)).ok);
+  (await login(next, a.password));
 });
 
 for (const reason of ["logout", "reset", "session expiry"]) {
