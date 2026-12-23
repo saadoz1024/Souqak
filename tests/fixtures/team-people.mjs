@@ -19,3 +19,14 @@ export async function approveStore({ db }, store, owner, kind = "vendor") {
     [randomUUID(), owner, kind, steps]);
   await db.query("SELECT service_private.create_business(a) FROM service_private.applications a WHERE a.link=$1", [store]);
 }
+
+/** The team record of stores that a test made by hand: { store: [accounts of its owners] }. */
+export async function nameOwners(query, stores) {
+  for (const [store, owners] of Object.entries(stores)) {
+    await query("DELETE FROM team_private.state WHERE merchant_id = $1", [store]);
+    await query(`INSERT INTO team_private.state (merchant_id, payload) VALUES ($1, jsonb_build_object('pending', '[]'::jsonb,
+      'events', '[]'::jsonb, 'members', (SELECT jsonb_agg(jsonb_build_array(m.user_id, jsonb_build_object('permissions', m.permissions,
+        'manage', true, 'owner', true, 'membershipVersion', gen_random_uuid()::text))) FROM souqak.memberships m
+        WHERE m.merchant_id = $1 AND m.user_id = ANY($2::text[]))))`, [store, owners]);
+  }
+}

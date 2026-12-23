@@ -16,6 +16,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createDatabase } from "../lib/server/db.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
+import { nameOwners } from "./fixtures/team-people.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -84,12 +85,13 @@ async function startServer(t) {
 test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
   const { a, b, db, admin } = await startServer(t);
   const one = async (sql, values) => (await admin(sql, values))[0];
-  // Both are members of shop-a, and the password step has its own tests.
+  // Both are owners of shop-a, and the password step has its own tests.
   await admin(`CREATE OR REPLACE FUNCTION souqak.password_confirmed(step text) RETURNS boolean
     LANGUAGE sql STABLE AS 'SELECT true'`);
   const rights = ["vendor.money.read", "vendor.money.withdraw"];
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id=$2", [rights, a.id]);
   await admin("INSERT INTO souqak.memberships VALUES ($1,'shop-a',true,$2) ON CONFLICT DO NOTHING", [b.id, rights]);
+  await nameOwners(admin, { "shop-a": [a.id, b.id] });
   await admin(`INSERT INTO money.destinations VALUES ('shop-a','Main','Example Bank','4821',1)`);
   await admin(`WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
       VALUES ('test','withdrawal_cancelled','shop-a',gen_random_uuid(),1000,now(),'test') RETURNING id)

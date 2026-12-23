@@ -39,6 +39,8 @@ export type TeamList = {
   people: TeamPerson[]; total: number; page: number; size: number;
   counts: { all: number; active: number; inactive: number; invited: number; custom: number };
   roles: { key: Role; permissions: string[] }[];
+  /** Rights that only the owner holds. Nobody can give them, and a person who has one from before cannot use it. */
+  ownerOnly: string[];
   may: { invite: boolean; manage: boolean };
 };
 export type Invitation = { id: string; store: { id: string; name: string }; role: Role; permissions: string[]; expiresAt: string };

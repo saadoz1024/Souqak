@@ -163,8 +163,8 @@ test("staff and users of a store", async t => {
     assert.equal(why(await changePerson(omar, manager.id, { action: "rights", revision: manager.revision, permissions: ["vendor.order.read"] })), "own");
     const sara = (await list(omar, { search: "sara" })).people[0];
     const give = permissions => changePerson(omar, sara.id, { action: "rights", revision: sara.revision, permissions });
-    assert.equal(why(await give(["vendor.money.withdraw"])), "beyond", "a manager does not hold it");
-    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["vendor.money.withdraw"] })).person;
+    assert.equal(why(await give(["business.plan.manage"])), "beyond", "a manager does not hold it");
+    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["business.plan.manage"] })).person;
     for (const input of [{ action: "stop" }, { action: "remove" }, { action: "edit", name: "x", role: "orders" }, { action: "rights", permissions: ["vendor.order.read"] }])
       assert.equal(why(await changePerson(omar, sara.id, { revision: raised.revision, ...input })), "beyond", input.action);
     good(await changePerson(owner, sara.id, { action: "edit", revision: raised.revision, name: "Sara", role: "products" }));
@@ -340,7 +340,8 @@ test("the migration gives members from before a place, and keeps the right to in
     { account_id: helper, name: "", email: null, role: "assistant", state: "active" }]);
   assert.deepEqual(rows[1].permissions, rights);
   const { rows: [held] } = await db.query("SELECT permissions FROM souqak.memberships WHERE user_id=$1", [owner]);
-  assert.ok(held.permissions.includes("vendor.team.invite") && !held.permissions.includes("vendor.team.manage"));
+  // The other two come from 2027-01-03-owner-team-rights.sql: see tests/team-owner-rights.mjs.
+  assert.deepEqual(held.permissions.filter(name => name.startsWith("vendor.team.")).sort(), ["vendor.team.invite", "vendor.team.manage", "vendor.team.read"]);
   // A change of the record by the older code reaches the people too.
   await db.query("UPDATE team_private.state SET payload = jsonb_set(payload, '{members}', jsonb_build_array(payload->'members'->0))");
   assert.deepEqual((await db.query("SELECT account_id FROM team_private.people")).rows, [{ account_id: owner }]);

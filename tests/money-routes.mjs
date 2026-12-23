@@ -8,6 +8,7 @@ import { createMoney, createStaffMoney } from "../lib/server/ledger.ts";
 import { createPlans } from "../lib/server/plans.ts";
 import { createAccounts } from "../lib/server/request.ts";
 import { createAccountSecurity } from "../lib/server/security.ts";
+import { nameOwners } from "./fixtures/team-people.mjs";
 import { openSecurityDatabase } from "./fixtures/security-database.mjs";
 
 const origin = "https://shop.example";
@@ -50,6 +51,7 @@ test("money routes", async t => {
   const stranger = await signedIn();
   await as(null, `INSERT INTO souqak.memberships VALUES ($1,'shop-a',true,
     ARRAY['vendor.money.read','vendor.money.withdraw','business.plan.manage'])`, [owner.id]);
+  await nameOwners((sql, values) => as(null, sql, values), { "shop-a": [owner.id] });
   // Money that may be withdrawn, without an order behind it.
   await as(null, `WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
       VALUES ('test','withdrawal_cancelled','shop-a',$1,1000,now(),'test') RETURNING id)
