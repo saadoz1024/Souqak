@@ -40,8 +40,9 @@ export type ShippingCheck = (member: Member) => Promise<boolean | null>;
 
 const file: Check = value => isId(value) ? { value } : { error: "invalid" };
 
+// As long as a store page's link may be.
 const link: Check = value => {
-  const checked = words(60)(value);
+  const checked = words(40)(value);
   if ("error" in checked) return checked;
   const name = String(checked.value).toLowerCase();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name) || name.length < 3) return { error: "invalid" };

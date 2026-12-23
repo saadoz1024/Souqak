@@ -2,5 +2,9 @@ https://staging.example.invalid {
 	reverse_proxy 127.0.0.1:3180 {
 		header_up X-Forwarded-Proto {http.request.scheme}
 		header_up X-Forwarded-Host {http.request.host}
+		# The caller's own address, for the limits on sign-in tries. This replaces whatever the caller sent under
+		# that name. Never use "+" here: it would keep the caller's text. If another proxy ever stands in front
+		# of this one, everybody would have that proxy's address, so change this line first.
+		header_up X-Souqak-Address {http.request.remote.host}
 	}
 }
