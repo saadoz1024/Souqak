@@ -31,7 +31,7 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
   ]);
   return (
     <Dashboard lang={lang} current="site" header={{ products, categories: visibleLabels(products ?? []).categories, visitor, owner: person?.accountId ?? null, first: basket, here }}>
-      {screen.kind === "open" ? <MyWebsite lang={lang} store={screen.store} name={screen.name} draft={screen.draft} mayEdit={screen.mayEdit} />
+      {screen.kind === "open" ? <MyWebsite lang={lang} store={screen.store} name={screen.name} draft={screen.draft} open={screen.open} mayEdit={screen.mayEdit} />
         : <SiteNotice lang={lang} kind={screen.kind} stores={screen.kind === "choose" ? screen.stores : []} />}
     </Dashboard>
   );

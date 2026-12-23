@@ -7,13 +7,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Locale, Text } from "../../lib/catalog";
 import { blocks, limits, root, type Block, type BlockName, type SitePage } from "../../lib/site-blocks";
 import type { SiteProducts } from "../../lib/server/site-screen";
-import { findProducts, pageOf, productsOn, samePage, saveDraft, savedWords, type Draft, type Refusal } from "../../lib/site-editor";
+import { findProducts, pageOf, productsOn, samePage, saveDraft, savedWords, type Draft, type Refusal, type Saved } from "../../lib/site-editor";
 import { dropUnsaved, holdTab, keepUnsaved, openTabs, unsavedKey, unsavedOf, whenForgotten, type Unsaved } from "../../lib/site-unsaved";
 import { blockGroups, blockWords, mistakeWords } from "../../lib/site-words";
 import { BlockView, ShopContext, ShopFrame, type ShopProduct } from "../site/views";
 import { openQuestion } from "../store/question";
 import { GoodsContext, SectionsContext, lookField, puckFields } from "./fields";
 import { ZoomBox } from "./pick";
+import { Publishing, type Note } from "./publish";
 import { AddItem, AddList, FieldsPlace, PageKeys, SectionList, WorkBench, titleOf } from "./sections";
 import { EditorLang, useWords } from "./words";
 import "./drag.css";
@@ -29,7 +30,7 @@ export type EditorProps = {
   /** A draft that exists. */
   draft: Draft & { data: SitePage };
   /** Without it the page can be looked at, and nothing can be changed. */
-  mayEdit: boolean;
+  mayEdit: boolean; mayPublish: boolean;
 };
 
 const usePuck = createUsePuck();
@@ -111,7 +112,7 @@ const Editing = createContext<Shared | null>(null);
 type Kept = { page: SitePage; mine: boolean; at: string | null; /** Its copy in this browser. */ key?: string };
 
 function Header() {
-  const { owner, store, name, mayEdit, start, view, setView } = useContext(Editing)!;
+  const { owner, store, name, mayEdit, mayPublish, start, view, setView } = useContext(Editing)!;
   const { lang, t } = useWords();
   const data = usePuck(state => state.appState.data), history = usePuck(state => state.history), dispatch = usePuck(state => state.dispatch);
   const now = useGetPuck();
@@ -121,7 +122,7 @@ function Header() {
   const [stored, setStored] = useState<SitePage>(() => pageOf(data));
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(start.savedAt);
-  const [trouble, setTrouble] = useState<string[]>([]);
+  const [trouble, setTrouble] = useState<string[]>([]), [note, setNote] = useState<Note>(null);
   const [theirs, setTheirs] = useState<(Draft & { data: SitePage }) | null>(null);
   // After choosing between two versions the other one stays at hand, because the server keeps only one draft.
   // There can be a second such choice, so this is a list: no version leaves it by itself.
@@ -183,8 +184,9 @@ function Header() {
   }, [mayEdit, owner, store, copy, start]);
   useEffect(() => { if (found) openQuestion(foundBox.current!); }, [found]);
 
-  async function save(from = revision.current): Promise<boolean> {
-    if (running.current) return false;
+  /** Null: nothing was sent, because another save is on its way. */
+  async function save(from = revision.current): Promise<Saved["kind"] | null> {
+    if (running.current) return null;
     running.current = true;
     setBusy(true);
     setTrouble([]);
@@ -198,12 +200,12 @@ function Header() {
       setSavedAt(new Date().toISOString());
       signedOut.current = false;
       setNoCopy(false);
-      return true;
+      return "saved";
     }
     if (answer.kind === "stale" && answer.theirs.data) setTheirs(answer.theirs as Draft & { data: SitePage });
     else if (answer.kind === "invalid") setTrouble(Object.entries(answer.errors).slice(0, 5).map(([path, code]) => mistakeWords(path, code, page, lang)));
     else setTrouble([refusals[answer.kind === "refused" ? answer.why : "failed"][lang]]);
-    return false;
+    return answer.kind;
   }
   const show = (page: SitePage) => dispatch({ type: "setData", data: structuredClone(page) as Data, recordHistory: true });
 
@@ -221,7 +223,9 @@ function Header() {
     // Aside first: when the answer gets lost, the save may still have replaced their version on the server.
     const theirOne: Kept = { page: other.data, mine: false, at: other.savedAt }, known = aside.some(old => samePage(old.page, other.data));
     keep(theirOne);
-    if (!await save(other.revision) && !unclear.current.length && !known) setAside(list => list.filter(old => old !== theirOne));
+    const how = await save(other.revision);
+    // Only a clear refusal leaves their version on the server. "stale" does not: this save may have arrived, and a third person saved after it.
+    if ((!how || how === "invalid" || how === "refused" && !unclear.current.length) && !known) setAside(list => list.filter(old => old !== theirOne));
   }
   function takeTheirs() {
     const other = theirs!, mine = pageOf(now().appState.data);
@@ -238,6 +242,15 @@ function Header() {
     show(one.page);
     keep({ page: current, mine: mineNow.current, at: changed ? new Date().toISOString() : savedAt }, one);
     mineNow.current = one.mine;
+  }
+  /** An earlier version is the draft now. */
+  function bring(page: SitePage, to: string) {
+    if (changed) keep({ page: pageOf(now().appState.data), mine: true, at: new Date().toISOString() });
+    revision.current = to;
+    show(page);
+    setStored(page);
+    setSavedAt(new Date().toISOString());
+    mineNow.current = true;
   }
 
   function continueWork() {
@@ -275,12 +288,15 @@ function Header() {
             <button type="button" aria-label={t("إعادة", "Redo")} disabled={!history.hasFuture} onClick={() => history.forward()}>{lang === "ar" ? <Undo2 size={20} aria-hidden="true" /> : <Redo2 size={20} aria-hidden="true" />}</button>
           </div>
           <p className={css.state} role="status">{busy ? t("جارٍ الحفظ", "Saving") : changed ? t("تغييرات لم تُحفظ", "Changes not saved") : savedAt ? <>{t("حُفظ", "Saved")} <bdi>{savedWords(savedAt, lang)}</bdi></> : t("محفوظ", "Saved")}</p>
-          <button type="button" className={css.save} aria-disabled={busy || !changed || undefined} onClick={() => { if (!busy && changed) void save(); }}>{busy ? t("جارٍ الحفظ", "Saving") : t("حفظ", "Save")}</button>
+          <button type="button" className={css.second} aria-disabled={busy || !changed || undefined} onClick={() => { if (!busy && changed) void save(); }}>{busy ? t("جارٍ الحفظ", "Saving") : t("حفظ", "Save")}</button>
         </> : <p className={css.state}>{t("للمشاهدة فقط. اطلب صلاحية التعديل من مالك المتجر.", "Only for looking. Ask the store's owner for the right to change it.")}</p>}
+        <Publishing owner={owner} store={store} mayEdit={mayEdit} mayPublish={mayPublish} unsaved={changed} revision={revision} save={async () => await save() === "saved"} say={setNote}
+          clash={other => { if (other.data) setTheirs(other as Draft & { data: SitePage }); }} bring={bring} />
       </div>
+      {note && <div className={note.bad ? css.trouble : css.note} role={note.bad ? "alert" : "status"}><p>{note.text}</p><button type="button" onClick={() => setNote(null)}>{t("إخفاء", "Hide")}</button></div>}
       {trouble.length > 0 && <div className={css.trouble} role="alert">{trouble.length > 1 || !Object.values(refusals).some(words => words[lang] === trouble[0]) ? <p>{t("لم يُحفظ. أصلح هذا أولًا:", "Not saved. Repair this first:")}</p> : null}<ul>{trouble.map(line => <li key={line}>{line}</li>)}</ul></div>}
       {aside.length > 0 && <div className={css.aside} role="status"><p>{t("نسخ محفوظة جانبًا:", "Versions kept aside:")}</p>
-        <ul>{aside.map((one, at) => <li key={at}><span>{one.mine ? t("نسختك", "Yours") : t("نسخة الشخص الآخر", "The other person's")}{one.at && <>, <bdi>{savedWords(one.at, lang)}</bdi></>}</span>
+        <ul>{aside.map((one, at) => <li key={at}><span>{one.mine ? t("نسختك", "Yours") : t("نسخة الشخص الآخر", "The other person's")}{one.at && <>{t("، ", ", ")}<bdi>{savedWords(one.at, lang)}</bdi></>}</span>
           <button type="button" onClick={() => bringBack(one)}>{one.mine ? t("أظهر نسختي", "Show mine") : t("أظهر النسخة الأخرى", "Show the other one")}</button>
           <button type="button" onClick={() => setAside(list => list.filter(old => old !== one))}>{t("لا أحتاجها", "I do not need it")}</button></li>)}</ul></div>}
       {noCopy && changed && <p className={css.aside} role="status">{t("لا يحتفظ هذا المتصفح بنسخة من عملك. احفظ قبل أن تغلق الصفحة.", "This browser keeps no copy of your work. Save before you close the page.")}</p>}

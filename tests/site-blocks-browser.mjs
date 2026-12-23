@@ -39,10 +39,23 @@ export default async function check({ origin, people, as }) {
   const stored = async store => (await as(null, "SELECT revision::text, data FROM appearance_private.site_drafts WHERE merchant_id=$1", [store]))[0];
   const order = async store => (await stored(store)).data.content.map(({ props }) => props.id);
 
-  async function enter({ email, password, accountId }, lang = "ar", more = {}) {
+  /** The server refuses a person's fifth quick sign-in: each person signs in once here, and every page of theirs shares the cookies. */
+  const signedIn = new Map();
+  const signIn = async ({ email, password }) => {
+    const context = await browser.newContext();
+    const answer = await context.request.post(origin + "/api/account/sign-in", { headers: { origin }, data: { email, password }, timeout: 90_000 });
+    assert.ok(answer.ok(), "sign in: " + answer.status());
+    const cookies = await context.cookies();
+    await context.close();
+    return cookies;
+  };
+  async function enter(person, lang = "ar", more = {}) {
+    const { email, accountId } = person;
+    if (!signedIn.has(email)) signedIn.set(email, signIn(person));
+    const cookies = await signedIn.get(email);
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...more });
     context.setDefaultTimeout(30_000);
-    assert.ok((await context.request.post(origin + "/api/account/sign-in", { headers: { origin }, data: { email, password }, timeout: 90_000 })).ok(), "sign in");
+    await context.addCookies(cookies);
     if (lang === "en") await context.addCookies([{ name: "souqak-lang", value: "en", url: origin }]);
     const page = await context.newPage();
     pages.push(page);

@@ -3,48 +3,18 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
+import { editorTools, runParts } from "./fixtures/site-editor-page.mjs";
 
 const shots = process.env.SOUQAK_SHOTS, ask = "هل تكمل عملك الذي لم يُحفظ؟";
 
 export default async function check({ origin, people, as }) {
   const browser = await chromium.launch({ channel: "chrome" }), problems = [], step = name => console.log("ok", name);
-  const heading = (value, id = "one") => ({ type: "Heading", props: { id, value, level: "h2" } });
-  const stored = async store => (await as(null, "SELECT revision::text, data FROM appearance_private.site_drafts WHERE merchant_id=$1", [store]))[0];
-  const text = async store => { const value = (await stored(store)).data.content[0].props.value; return value.ar ?? value; };
-  const signIn = async (context, { email, password }) => assert.ok((await context.request.post(origin + "/api/account/sign-in", { headers: { origin }, data: { email, password } })).ok());
-  const put = async (context, { accountId }, store, value) => assert.ok((await context.request.post(`${origin}/api/vendor/site/${store}/home`, { headers: { origin, "x-souqak-account": accountId },
-    data: { action: "save", revision: (await stored(store))?.revision ?? "0", data: { root: { props: {} }, content: [heading(value)] } } })).ok());
-  const start = async (store, { more = [], lang, init } = {}) => {
-    await as(null, "INSERT INTO souqak.stores VALUES ($1,true)", [store]);
-    for (const one of [people.vendor, ...more]) await as(null, "INSERT INTO souqak.memberships SELECT $1, $2, true, permissions FROM souqak.memberships WHERE merchant_id='test-one' AND user_id=$3", [one.accountId, store, people.vendor.accountId]);
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
-    context.setDefaultTimeout(20_000);
-    if (init) await context.addInitScript(init);
-    if (lang) await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
-    context.on("weberror", error => problems.push(String(error.error()).slice(0, 300)));
-    await signIn(context, people.vendor);
-    await put(context, people.vendor, store, "محفوظ");
-    return context;
-  };
-  const open = async (context, store, page) => {
-    page ??= await context.newPage();
-    page.on("dialog", one => one.accept());
-    await page.goto(`${origin}/vendor/site/edit?store=${store}`);
-    const shop = page.frameLocator("#preview-frame");
-    await shop.locator(".shop h2").first().waitFor();
-    return { page, shop, question: page.getByRole("dialog", { name: /هل تكمل عملك|Continue your unsaved work/ }) };
-  };
-  const type = async ({ page, shop }, value) => {
-    await shop.locator(".shop h2").first().click();
-    await page.getByRole("textbox", { name: "النص" }).filter({ visible: true }).first().fill(value);
-    await shop.getByRole("heading", { name: value }).waitFor();
-    await page.waitForTimeout(700); // the copy is written 0.4 seconds after the last change
-  };
+  const { stored, text, signIn, start, open, type } = editorTools({ browser, origin, people, as, problems });
   // A question takes no press in its first moment (components/store/question.ts).
   const answer = async ({ page, question }, name) => { await question.waitFor(); await page.waitForTimeout(1000); await question.getByRole("button", { name }).click(); await question.waitFor({ state: "hidden" }); };
   const copies = page => page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("souqak.unsaved/")).length);
   const save = async page => { await page.getByRole("button", { name: "حفظ", exact: true }).click(); await page.getByText(/^حُفظ/).waitFor(); };
-  const quiet = async one => { await one.page.waitForTimeout(2500); assert.equal(await one.question.count() && await one.question.isVisible(), false, "nothing is offered"); };
+  const quiet = async one => { await one.page.waitForTimeout(2500); assert.equal(await one.question.isVisible(), false, "nothing is offered"); };
 
   const parts = {
     async reload() {
@@ -127,6 +97,7 @@ export default async function check({ origin, people, as }) {
       const store = "test-shared", other = people.twoStores, context = await start(store, { more: [other] }), one = await open(context, store);
       await type(one, "عمل الأول");
       await one.page.close();
+      await context.clearCookies(); // signing in ends the session before it, and the other parts still use that one
       await signIn(context, other);
       const two = await open(context, store);
       await quiet(two);
@@ -179,13 +150,5 @@ export default async function check({ origin, people, as }) {
       step("the question in English at 390");
     },
   };
-  try {
-    const done = await Promise.allSettled(Object.entries(parts).map(async ([name, part]) => { try { await part(); } catch (error) { console.log("FAILED", name, String(error?.stack ?? error).slice(0, 1200)); throw error; } }));
-    if (shots && done.some(({ status }) => status === "rejected")) for (const [n, one] of browser.contexts().flatMap(context => context.pages()).entries()) await one.screenshot({ path: join(shots, `failed-${n}.png`), timeout: 4000 }).catch(() => {});
-    console.log("problems:", problems.slice(0, 8));
-    assert.ok(done.every(({ status }) => status === "fulfilled"), "a part failed");
-    assert.deepEqual(problems, [], "no errors in the browser");
-  } finally {
-    await browser.close();
-  }
+  await runParts(parts, { browser, problems, shots });
 }

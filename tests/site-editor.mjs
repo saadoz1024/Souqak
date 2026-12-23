@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { GET, POST } from "../app/api/vendor/site/[store]/[[...path]]/route.ts";
+import { POST as storeRoute } from "../app/api/vendor/store/[store]/[[...path]]/route.ts";
 import { GET as productsRoute } from "../app/api/vendor/site-products/[store]/route.ts";
 import { siteScreen } from "../lib/server/site-screen.ts";
-import { findProducts, publishSite, readDraft, readVersion, restoreVersion, saveDraft, showVersion, startFrom } from "../lib/site-editor.ts";
+import { findProducts, publishSite, readDraft, readVersion, restoreVersion, saveDraft, saveStore, showVersion, startFrom } from "../lib/site-editor.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
 const origin = "http://127.0.0.1:3000", host = "127.0.0.1:3000";
@@ -158,6 +159,22 @@ test("publishing, and earlier versions", async t => {
   assert.equal((await publishSite(me, store, lost.revision, null, send)).open, false, "published, and shoppers do not see it yet");
   await as(null, "UPDATE souqak.memberships SET permissions = array_remove(permissions, 'vendor.store.publish') WHERE merchant_id=$1", [store]);
   assert.deepEqual(await publishSite(me, store, lost.revision, null, send), { kind: "refused", why: "denied" });
+});
+
+test("the name and the link of an older store", async t => {
+  const { people, as, close } = await openTestPeople({ origin });
+  t.after(close);
+  const { email, password, accountId: me } = people.vendor;
+  const cookie = (await signIn(new Request(origin + "/api/account/sign-in", { method: "POST", headers: { host, origin, "content-type": "application/json" }, body: JSON.stringify({ email, password }) }))).headers.get("set-cookie").split(";")[0];
+  const send = async (address, init) => { const [store, ...path] = address.split("/").slice(4); return storeRoute(new Request(origin + address, { ...init, signal: undefined, headers: { ...init.headers, host, origin, cookie } }), { params: Promise.resolve({ store, path }) }); };
+  const save = (revision, profile, store = "test-one") => saveStore(me, store, revision, profile, send), name = { ar: "أرز", en: "" };
+  assert.deepEqual(await save("0", { handle: "a b", name }), { errors: { "profile.handle": "invalid" } });
+  assert.deepEqual(await save("0", { handle: "test-two", name }), { errors: { "profile.handle": "taken" } }, "another store's link");
+  assert.deepEqual(Object.keys((await save("0", { name: { ar: "", en: "" } })).errors), ["profile.name"]);
+  assert.equal(await save("0", { handle: "cedar", name }), "saved");
+  assert.equal(await save("0", { handle: "cedar-two" }), "stale");
+  assert.equal(await save("0", { handle: "cedar", name }, "test-two"), "denied");
+  assert.deepEqual((await as(null, "SELECT layout FROM appearance_private.drafts WHERE merchant_id='test-one'"))[0].layout, { profile: { handle: "cedar", name } });
 });
 
 test("a store with more products than the editor holds", async t => {

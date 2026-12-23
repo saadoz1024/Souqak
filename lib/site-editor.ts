@@ -12,7 +12,7 @@ export type Draft = { revision: string; data: SitePage | null; savedAt: string |
 export type Version = { revision: string; published: boolean; at: string };
 type Words = Partial<Text> | null;
 /** What the first publication sends out beside the page. */
-export type StoreProfile = { handle?: string | null; name?: Words; contact?: Record<string, string | null> | null; hours?: unknown; policies?: Record<string, Words> | null;
+export type StoreProfile = { handle?: string | null; name?: Words; description?: Words; contact?: Record<string, string | null> | null; hours?: unknown; policies?: Record<string, Words> | null;
   logoFileId?: string | null; coverFileId?: string | null };
 /** `open` false: shoppers see nothing of the store, whatever is published. `store` null: its page is live already. */
 export type Site = Draft & { open: boolean; versions: Version[]; store: { revision: string; profile: StoreProfile | null } | null };
@@ -104,7 +104,8 @@ export type Published =
   /** `open` false: shoppers see it once the store is open. */
   | { kind: "published"; live: string; open: boolean }
   /** The draft or the store's details are not what this person saw. Nothing went out. */
-  | { kind: "stale" | "store_unseen" }
+  | { kind: "stale" }
+  | { kind: "store_unseen" }
   | { kind: "invalid"; errors: Errors }
   | { kind: "refused"; why: Refusal };
 
@@ -120,6 +121,13 @@ export async function publishSite(account: string, store: string, revision: stri
   const now = await readDraft(account, store, send);
   if (typeof now === "string") return { kind: "refused", why: now };
   return now.live === revision ? { kind: "published", live: revision, open: now.open } : { kind: "refused", why: "unsure" };
+}
+
+/** The name and the link of a store that has none yet. Nothing is public by this. `revision` is the store page the person saw. */
+export async function saveStore(account: string, store: string, revision: string, profile: { handle?: string; name?: Text }, send: Send = fetch): Promise<"saved" | "stale" | { errors: Errors } | Refusal> {
+  const answer = await ask(account, `/api/vendor/store/${encodeURIComponent(store)}`, { action: "save", revision, page: { profile } }, send);
+  if ("result" in answer) return "saved";
+  return answer.error === "stale" ? "stale" : answer.fields ? { errors: answer.fields } : answer.why;
 }
 
 export async function readVersion(account: string, store: string, version: string, send: Send = fetch): Promise<SitePage | Refusal> {
