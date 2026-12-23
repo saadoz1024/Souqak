@@ -47,7 +47,10 @@ export default async function check({ origin, people, as }) {
     return { context, page, errors };
   }
   const shot = (page, name) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  // SOUQAK_STEPS=<pattern> runs only the cases with such a name.
+  const wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
   async function step(name, work) {
+    if (!wanted.test(name)) return;
     try { await work(); console.log("ok   " + name); } catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 6).join("\n     ") + "\n     " + error.stack.match(/vendor-products\.mjs:\d+/g)?.[0]); }
   }
   async function until(read, wanted) {
@@ -291,6 +294,97 @@ export default async function check({ origin, people, as }) {
     await until(() => page.evaluate(() => document.activeElement !== document.body), true);
     await context.close();
   });
+  // Eleven products or more: what is on page 2 is all that a save has to empty.
+  let made = 0; // an id is never used twice
+  const shown = (await as(null, "SELECT id FROM souqak.products WHERE merchant_id = 'test-one' AND published")).map(({ id }) => id);
+  const lastPage = async left => {
+    await as(null, "DELETE FROM souqak.products WHERE id LIKE 'end-%'");
+    const { context, page } = await open("vendor", "en", 1440, list);
+    const { total } = await page.evaluate(async () => (await (await fetch("/api/vendor/products/test-one")).json()).result);
+    for (let n = total; n < 10 + left; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,$2,'منتج أخير','End ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`end-${++made}`, left > 1]);
+    return { context, page, rows: page.locator("main tbody tr"), message: page.locator('main div[role="status"]') };
+  };
+  await step("a filter chosen while a delete empties the last page", async () => {
+    const { context, page, rows, message } = await lastPage(1);
+    await page.goto(origin + list + "&page=2", { waitUntil: "networkidle" });
+    assert.equal(await rows.count(), 1);
+    if (await rows.getByRole("switch").isChecked()) {
+      await rows.getByRole("switch").click();
+      await page.getByText("Hidden from the store: 1 product").waitFor();
+      await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    }
+    await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 700)); await route.fulfill({ response }); });
+    await page.getByLabel("Select all").check();
+    await page.locator("main").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.locator("main select").nth(1).selectOption("published");
+    await message.getByText("Deleted: 1 product").waitFor();
+    await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await page.waitForTimeout(1500);
+    assert.match(page.url(), /status=published/, "the choice made meanwhile wins");
+    assert.equal(await page.locator("main select").nth(1).inputValue(), "published");
+    assert.equal(await message.getByText("Deleted: 1 product").count(), 1);
+    await context.close();
+  });
+  await step("two hides a second apart empty the last page", async () => {
+    for (const apart of [50, 400, 1000, 1500]) {
+      const { context, page, rows, message } = await lastPage(2);
+      await page.goto(origin + list + "&status=published", { waitUntil: "networkidle" });
+      // Page 2 of the published ones keeps exactly two.
+      const { total } = await page.evaluate(async () => (await (await fetch("/api/vendor/products/test-one?status=published")).json()).result);
+      for (let n = total; n < 12; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,true,'منتج أخير','End ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`end-${++made}`]);
+      if (total > 12) await as(null, "UPDATE souqak.products SET published = false WHERE id IN (SELECT id FROM souqak.products WHERE id LIKE 'end-%' AND published LIMIT $1)", [total - 12]);
+      await page.goto(origin + list + "&status=published&page=2", { waitUntil: "networkidle" });
+      assert.equal(await rows.count(), 2);
+      await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 300)); await route.fulfill({ response }); });
+      const [first, second] = await rows.getByRole("switch").evaluateAll(all => all.map(e => e.getAttribute("aria-label")));
+      await page.getByRole("switch", { name: first, exact: true }).press("Space");
+      await page.waitForTimeout(apart);
+      await page.getByRole("switch", { name: second, exact: true }).press("Space");
+      await page.waitForURL(url => !url.search.includes("page="));
+      await until(() => rows.count(), 10);
+      await page.waitForTimeout(800);
+      assert.match(await message.innerText(), /Hidden from the store: 1 product/, apart + " ms: the message stays");
+      assert.equal(await page.evaluate(() => document.activeElement !== document.body), true, apart + " ms: the keyboard keeps its place");
+      assert.match(page.url(), /status=published/);
+      await context.close();
+    }
+    // The next cases find the store as it was.
+    await as(null, "DELETE FROM souqak.products WHERE id LIKE 'end-%'");
+    await as(null, "UPDATE souqak.products SET published = true, revision = revision + 1 WHERE id = ANY($1) AND NOT published", [shown]);
+  });
+  await step("Back wins over a choice that still tests the connection", async () => {
+    const { context, page } = await open("vendor", "en", 1440, list);
+    await page.locator("main select").nth(1).selectOption("published");
+    await page.waitForURL(/status=published/);
+    await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    await page.route("**/design/logo.svg", async route => { await new Promise(done => setTimeout(done, 1000)); await route.continue(); });
+    await page.locator("main select").nth(1).selectOption("draft");
+    await page.waitForTimeout(200);
+    await page.goBack();
+    await page.waitForTimeout(2000);
+    assert.doesNotMatch(page.url(), /status=/);
+    await context.close();
+  });
+  await step("long names and the narrowest phone", async () => {
+    const long = "W".repeat(95), arabic = "متجر المفروشات والأدوات المنزلية ".repeat(4).trim();
+    const [{ label }] = await as(null, "SELECT label FROM souqak.stores WHERE id = 'test-one'");
+    const [{ label: other }] = await as(null, "SELECT label FROM souqak.stores WHERE id = 'test-three'");
+    const named = (one, three = one) => Promise.all([["test-one", one], ["test-three", three]].map(([id, name]) => as(null, "UPDATE souqak.stores SET label = $2 WHERE id = $1", [id, name])));
+    try {
+      for (const name of [long, arabic]) for (const [who, address] of [["vendor", list], ["twoStores", "/vendor/products"]]) for (const [lang, width] of [["en", 320], ["en", 390], ["ar", 320], ["ar", 390], ["en", 1440]]) {
+        if (name === arabic && lang === "en") continue;
+        await named(name);
+        const { context, page } = await open(who, lang, width, address);
+        if (who === "twoStores") await page.locator("main a").filter({ hasText: name }).waitFor();
+        await shot(page, `long-${name === long ? "word" : "words"}-${who}-${lang}-${width}`);
+        assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main h1, main h1 + p, main a, main .hit, main button")].filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect()).filter(b => b.left < -1 || b.right > innerWidth + 1).length), 0, `${who} ${lang} ${width}: nothing leaves the screen`);
+        const box = await page.locator(".category span").evaluate(e => { const words = document.createRange(); words.selectNodeContents(e); return [words.getBoundingClientRect().width, e.getBoundingClientRect().width]; });
+        assert.ok(box[0] <= box[1] + .01, `${lang} ${width}: "All categories" stands in full, ${box}`);
+        await context.close();
+      }
+    } finally { await named(label, other); }
+  });
   await step("the session ends during a bulk change", async () => {
     const { context, page } = await open("vendor", "en", 1440, list);
     await page.getByLabel("Select all").check();
@@ -304,7 +398,8 @@ export default async function check({ origin, people, as }) {
     await page.unroute("**/api/vendor/products/**");
     await context.clearCookies({ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name });
     await page.getByRole("link", { name: "Sign in", exact: true }).last().click();
-    await page.waitForURL(/\/sign-in\?next=/);
+    await page.waitForURL(/\/sign-in\?next=.*&ended=1$/);
+    await page.getByText("Your session has ended. Sign in again to go on.").waitFor();
     await context.addCookies([{ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name, value: "0".repeat(64), url: origin }]);
     await page.goto(origin + list);
     await page.getByText("Your session has ended. Sign in again to go on.").waitFor();
@@ -358,6 +453,11 @@ export default async function check({ origin, people, as }) {
     await cannot.waitFor();
     await button("Close message").click();
     await message.getByText("This list may be old.").waitFor();
+    const word = rows.nth(0).locator("td").nth(-2);
+    assert.match(await word.innerText(), on ? /Not published/ : /Published/, "the status changes with the switch");
+    await toggle.click();
+    await message.getByText("This change is saved. Load the list again before you change it once more.").waitFor();
+    await button("Close message").click();
     await button("Load the list again").click();
     await cannot.waitFor();
     assert.equal(page.url(), before);

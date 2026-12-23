@@ -238,7 +238,7 @@ button:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
 @media (max-width: 480px) {
   .category { min-width: 0; }
   .category span { max-width: 140px; } /* the longest name of today, 135px, stands in full */
-  @media (max-width: 359px) { .category span { max-width: 84px; } } /* room to type comes first */
+  @media (max-width: 359px) { .category span { max-width: 88px; } } /* "All categories" in full, then room to type comes first */
   /* 44px to touch, the picture stays as small as approved. */
   .logo { position: relative; }
   .logo::after { content: ""; position: absolute; inset: -4px 0; }

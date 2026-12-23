@@ -65,9 +65,14 @@ export default async function ProductsPage({ searchParams }: {
     if (listed?.code === "denied" && address.stock) redirect(listAddress(business.id, address, { stock: "" }));
     return frame("in", <Notice lang={lang} kind={listed?.code === "denied" ? "denied" : "failed"} />);
   }
-  const list = listed.value;
-  const pages = Math.max(1, Math.ceil(list.total / list.size));
-  if (list.page > pages) redirect(listAddress(business.id, address, { page: String(pages) }));
+  let list = listed.value;
+  // Nothing is left of the last page: show the one before. A redirect would lose the message about what was just saved.
+  for (let pages; list.page > (pages = Math.max(1, Math.ceil(list.total / list.size)));) {
+    address.page = String(pages);
+    const before = await listProducts(actor!, address);
+    if (!before.ok) return frame("in", <Notice lang={lang} kind={before.code === "denied" ? "denied" : "failed"} />);
+    list = before.value;
+  }
 
   return frame("in", <Products lang={lang} store={business.id} storeName={business.name} open={business.active} address={address} list={list}
     pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
