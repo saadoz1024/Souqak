@@ -24,7 +24,7 @@ const notices = {
 };
 const failedTitle = ["تعذّر تحميل لوحة متجرك", "Your dashboard did not load"];
 
-export default async function check({ origin, people, as }) {
+export default async function check({ origin, people, as, applicants: { reach } }) {
   if (out) mkdirSync(out, { recursive: true });
   // With --dev the first visit of a page compiles it, which can take longer than a browser waits.
   await Promise.all(["/vendor/start", "/sign-in", "/api/account/sign-in"].map(path => fetch(origin + path, { redirect: "manual" }).then(answer => answer.text())));
@@ -156,14 +156,16 @@ export default async function check({ origin, people, as }) {
     });
     // These stop the database for everybody, so nothing else runs beside them.
     add(alone, `loading-${lang}-${width}`, async () => {
-      const cookies = await session("applicantChecking"), began = Date.now();
-      let free = false;
-      const slow = as(null, "SELECT pg_sleep(10)").then(() => { free = true; });
+      const cookies = await session("applicantChecking");
+      // An open transaction: every other question waits behind it, and the server itself goes on. pg_sleep would stop both,
+      // because this database lives inside the same process.
+      let free;
+      const slow = reach(people.applicantChecking.accountId).transaction(async query => { await query("SELECT 1", []); await new Promise(done => { free = done; }); });
       const { context, page, errors, main, n } = await open("applicantChecking", lang, width, { cookies, wait: "commit" });
-      await main.getByRole("status").getByText(["جارٍ التحميل", "Loading"][n]).waitFor({ state: "attached", timeout: 9500 });
-      assert.equal(free, false, "it shows while the database still works");
-      console.log("     loading shown after " + (Date.now() - began) + " ms, with opening the browser window");
+      try { await main.getByRole("status").getByText(["جارٍ التحميل", "Loading"][n]).waitFor({ state: "attached", timeout: 15_000 }); }
+      catch (error) { free(); throw error; }
       await shot(page, `loading-${lang}-${width}`);
+      free();
       await slow;
       await shows(main, titles.applicantChecking[n]);
       assert.deepEqual(errors, []);
