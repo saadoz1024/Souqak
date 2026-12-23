@@ -65,6 +65,34 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, fifth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
+
+From now on no folder paths of this PC and no thread numbers in new text here (order of the Head). "Tools folder" is the backend folder outside the repository, named in the older text below.
+
+**State**
+- **180 is merged** (main `288da2dd`, from `76b333b9`). Nothing released, no database connected.
+- **The parts stay where they are.** Their start `96ddd0e3` is inside main. Main has 16 more changed files, all under `tools/demo`; no part touches one, and part 23 merges into main without a conflict. So the green checks and the saved commits stay valid. When a pull request is opened, merge main into that part first.
+- **No pull request for parts 2 to 23** before Saad's own yes about confirmed accounts.
+- Commits of the parts: the table in the older text below.
+
+**Point 1, full checks of 18 to 23**
+<!-- checks -->
+
+**Point 2, exact commits on GitHub**
+- Parts 2 to 17 are saved as `save/exact-<n>-<name>`, each the same commit as here, no workflow started. The six swapped copies are untouched. Tool: `order/save-exact.sh <n> ...`; it refuses a name that exists.
+- Before it: Gitleaks on exactly the 21 commits, no leaks; every added line of every commit looked through: no private path, no customer data, only made-up numbers and addresses. The owner's first name is in three SQL comments (parts 8 and 10). The same lines are already public in the base.
+<!-- saved -->
+
+**Point 3, lines for Saad:** written for 9 to 23 in `plans/parts-for-saad.md` of the tools folder, checked against the code. Worth knowing: when Souqak approves a store, its owner gets every right of that kind at once. The home page and help texts have no switch: what staff publish there, guests see.
+
+**Point 4, browser round**
+- A real PostgreSQL 17 for Windows is on this PC after all (from the test of 180), so the limit "no native PostgreSQL" below is out of date.
+- `round/round.mjs` in the tools folder: real Chrome, the built app of part 23 with main, Frontend's sign-in screen, four made-up people. Worktree `backend-round`, nothing in it is to be committed.
+- No part has a web address for the basket: Frontend writes it (known). The round uses a temporary one.
+<!-- round -->
+
+**Before this session, older:**
+
 **Newest, 23 December, end of the fourth session. This part wins over everything below. A fresh session reads only this part and "Limits".**
 
 **State**
