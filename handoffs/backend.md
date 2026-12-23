@@ -69,11 +69,17 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 | Piece | State |
 |---|---|
-| Drills 1dfc0666, registering 7a144076, owner rights b34c6ca1 | Code Review **PASS** on all three. Merged in `backend-base`, NOT pushed. `drill-rows.mjs` there knows the owner rights |
-| Only the owner takes money out | 7bb436e9 got ISSUES: every recorded owner could withdraw. Repaired in **8e0d045a** (`backend/owner-team-rights`, worktree `backend-site-pages`): while the one owner is not clear nobody withdraws or changes the account, 403 `owner_unclear`, and the wallet says why in `withdrawClosed`. With Code Review, second round |
-| Waybill | **f187f8f5** on `backend/waybill` (worktree `backend-waybill`, on e4bf1300): `stage`, `product` and `counts` on `GET /api/vendor/orders/{store}`, migration 2027-01-05. Tests green. With Code Review. Shape sent to Design Review, answer open: does the label need the store's name (`from`)? The picture shows only the button in the product panel |
+| Join: drills, registering, rights of older owners | **Done, pushed: `backend/base` = 1bc8b5bf.** Code Review PASS on the three. All nine parts of the full check, 22 native suites, both drills, gitleaks green; some only on a second run after three older tests were corrected (`logs-join-reg-*`). Those test commits (75b0cf23, 2c503422, 1bc8b5bf) are shown to Code Review, no answer yet. Told: Frontend, Design Review, GitHub & Deployment. main from part 14 on is not joined |
+| Only the owner takes money out | **15e10a22** on `backend/owner-team-rights` (worktree `backend-site-pages`), tests green, with Code Review. Nobody withdraws or changes the account while the one owner is not clear; the 403 says `several_owners`, `no_owner`, `no_record` or `owner_not_active`, the wallet the same in `withdrawClosed` |
+| Waybill | **6897da73** on `backend/waybill` (worktree `backend-waybill`, on e4bf1300), tests green, with Code Review. `GET /api/vendor/parcels/{store}?product=&page=&size=` is what the page prints; `stage`, `product`, `counts` on the order list. Shape agreed with Design Review |
+| Services, affiliates, booking, speed | Not started. The four pictures are read: `C:/Users/saado/Desktop/Souqak/figma screens` (private) |
 
-**Next:** after PASS on 8e0d045a: merge it into `backend-base`, the one full check and all native suites, gitleaks, push, tell Frontend, Design Review, GitHub & Deployment (with `owner_unclear` and `withdrawClosed`), then the one report to the Head. Then waybill, services, affiliates, booking, speed. A native result counts by its line `exit N`, never by the end of the pipe.
+**Next**
+1. PASS on 15e10a22 and 6897da73: bring `backend/base` into each branch or merge both in `backend-base` (only `db/pilot/migrations.json` can collide: `pin-migrations.mjs`), full check and native suites, push, send Design Review both commits (promised).
+2. Small piece, promised to Design Review: the list of invitations also returns ended ones with `expired: true`, only for the account with that confirmed address.
+3. Services, affiliates, booking, speed. Agree on the shape with Design Review first. No payout, no message, behind a switch that is off; who confirms a booking, who pays commission and when, who may list a model: open with Saad.
+
+Run the native suites BEFORE Code Review when a migration changes old rows. A native result counts by its line `exit N`, never by the end of a pipe.
 
 **The failing fetch in registering:** cause still not found, the log names it when it happens again.
 
