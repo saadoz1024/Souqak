@@ -682,7 +682,7 @@
   rule("V037", "button.help", { see: "dialog.d-box[open]", run: (button) => {
     const { body, add } = dialog(t("كيف أربط شركة شحن؟", "How do I connect a shipping company?"), button);
     const steps = make("ol", null, body, { margin: "0", paddingInlineStart: "20px" });
-    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["أدخل بيانات تجريبية. لا تستخدم مفاتيح حقيقية.", "Enter made-up details. Do not use real keys."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
+    for (const step of [["اختر شركة الشحن أو أضف شركة خاصة.", "Choose a carrier, or add your own."], ["افتح صفحة الربط واملأ خاناتها.", "Open the connection page and fill in its fields."], ["اختبر الاتصال ثم ارجع إلى القائمة.", "Test the connection, then return to the list."]]) make("li", pick(step), steps);
     add(t("إغلاق", "Close"), null, true);
   } });
   rule("V037", "#rows [role=switch]", { see: "#rows [role=switch]", run: (button) => {
@@ -890,6 +890,8 @@
       element.setAttribute("aria-describedby", element.getAttribute("aria-describedby").split(" ")[0]);
     }
     foldMenu($("nav"));
+    /* "Shipping zones" in the side menu leads to the zones on this page. */
+    if (read().toZones) { save({ toZones: undefined }); $("section.zones").scrollIntoView(); }
     style(`
       button, input[type=radio] { cursor: pointer; }
       input[type=text] { cursor: text; }
@@ -1142,6 +1144,14 @@
   const accounts = () => read().accounts ?? { list: [{ id: 0, type: "bank" }, { id: 1, type: "card", expired: true }, { id: 2, type: "wallet" }], def: 0 };
   const setAccounts = (change) => { save({ accounts: { ...accounts(), ...change } }); drawAccounts(); };
   const accountName = (account) => (account.id < 3 ? templates.names[account.id] : `${pick(NUMBERS[account.type][1])} ${account.id - 2}`);
+  /* The picture goes with the account, not with its place in the list. A bank keeps the drawn bank icon. */
+  const LOGOS = { 1: "mastercard", 2: "vodafone" };
+  const accountTile = (account) => {
+    const tile = templates.tiles[account.type].cloneNode(true);
+    const logo = LOGOS[account.id] ?? (account.type === "card" ? "visa" : "");
+    if (logo) tile.dataset.logo = logo;
+    return tile;
+  };
   const plansSection = () => $('section[aria-labelledby="plans-title"]');
   const drawPlans = () => {
     const state = plans();
@@ -1177,6 +1187,7 @@
       const item = templates.item.cloneNode(true);
       item.dataset.account = account.id;
       const name = accountName(account);
+      $(".tile", item).replaceWith(accountTile(account));
       $("h3", item).textContent = name;
       const line = $("h3", item).nextElementSibling;
       line.textContent = account.expired ? t("انتهت البطاقة 01/26", "Card expired 01/26") : `${pick(NUMBERS[account.type][2])} ${NUMBERS[account.type][3]}`;
@@ -1191,6 +1202,7 @@
     }
     const chosen_ = state.list.find((account) => account.id === state.def);
     const box = $(".defaultAccount") ?? $('section[aria-labelledby="payout-title"] h3').parentElement;
+    $(".tile", box)?.replaceWith(accountTile(chosen_));
     $("h3", box).textContent = accountName(chosen_);
     $("h3", box).nextElementSibling.textContent = `${pick(NUMBERS[chosen_.type][2])} ${NUMBERS[chosen_.type][3]}`;
     const iban = $(".iban", box);
@@ -1257,6 +1269,8 @@
   rule("V049", "main button", { text: [/^عرض جميع التحويلات/, /^View all transfers/], to: "V018" });
   onEnter("V049", () => {
     note("#review-note", "بيانات تجريبية. لا تُجرى أي دفعة.", "Sample data. No payment is made.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style("main .auto .switch[aria-checked=false] { justify-content: flex-start; } [dir=rtl] main .auto .switch[aria-checked=false] { justify-content: flex-end; } .switch[aria-checked=false]::before { background: #c4c8d2; }");
     for (const why of $$("main .why")) why.hidden = true;
     editable();
     remember();
@@ -1265,6 +1279,7 @@
     templates = {
       names: items_.map((item) => $("h3", item).textContent),
       item: items_[0].cloneNode(true),
+      tiles: Object.fromEntries(["bank", "card", "wallet"].map((type, i) => [type, $(".tile", items_[i]).cloneNode(true)])),
       chip: $(".chip", items_[0]).cloneNode(true),
       expired: $(".expired", items_[1]).cloneNode(true),
       link: $(".link", items_[2]).cloneNode(true),
@@ -1363,6 +1378,8 @@
   onEnter("V052", () => {
     note("#r-info", "جرّب الحقول. القيم أمثلة.", "Try the fields. The values are examples.");
     note("#r-share", "نسبة تجريبية، لا تُنشر.", "Sample share. Nothing is offered.");
+    /* The page draws its switch in the "on" state only, with the knob on the right in both languages. */
+    style(".switch[aria-checked=true] span { background: #7444a4; } .switch[aria-checked=false] span { background: #c4c8d2; justify-content: flex-end; } [dir=ltr] .switch[aria-checked=false] span { justify-content: flex-start; }");
     const share = $('main input[value*="%"]');
     if (share) { share.id = "d-share"; share.inputMode = "numeric"; }
     editable();

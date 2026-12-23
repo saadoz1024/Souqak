@@ -467,6 +467,8 @@
     set($("#remove [data-copy=t7]"), money(cents(item.price)));
   };
   const basketPage = () => {
+    /* The design's page is as tall as its three stores. A shorter basket ends after its content. */
+    dress(".columns { min-block-size: 0; }");
     drawnRows().forEach((line, i) => picture(line.querySelector(".shot"), DRAWN_PICTURES[DRAWN[i].id], TILE));
     $$(".store-head .store-logo").forEach((mark, i) => picture(mark, DRAWN_MARKS[i]));
     /* Minus, number, plus from left to right in both languages. */
@@ -875,7 +877,7 @@
       card.style.outline = on ? "2px solid #7444a4" : "";
       card.querySelector("button").setAttribute("aria-pressed", String(on));
     });
-    return false;
+    return chooseMethod($$("button.method")[3]);
   };
   const editSavedCard = (button) => {
     const title = button.closest(".saved").querySelector(".who > p");
@@ -920,6 +922,9 @@
     badge();
     arabicApplied();
     cardNumber($(".number-input"));
+    /* The design draws the writing mark of this field as a letter. */
+    const expiry = $("input.active");
+    if (expiry) expiry.value = expiry.value.replace("|", "");
     dress('[dir="ltr"] .field .number-input { justify-content: flex-start; }');
     $("#code").addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
@@ -932,6 +937,14 @@
     showPromo(on);
     if (on) demo.frame = "W042";
   };
+  /* What pays: a wallet by its place among the methods, or a saved card by its place. Nothing pressed is the first card, as the design's receipt has it. */
+  const LAST_DIGITS = ["9980", "1244"];
+  const WALLETS = [["جوجل باي", "Google Pay", "w041-google"], ["أبل باي", "Apple Pay", "w041-apple"], ["باي بال", "PayPal", "w041-paypal"]];
+  const payer = () => {
+    const wallet = $$("button.method").findIndex((method) => method.classList.contains("current"));
+    if (WALLETS[wallet]) return { wallet };
+    return { card: Math.max(0, $$(".saved").findIndex((card) => card.querySelector("button[aria-pressed=true]"))) };
+  };
   const makeOrder = (id, items, discounted) => ({ id, items, promo: discounted, shipping: demo.read().shipping || "standard", address: shipTo(), pickup: demo.read().pickup, ...totals(items, discounted) });
   const pay = (button) => {
     const items = buying();
@@ -940,7 +953,7 @@
       return false;
     }
     const orders = demo.read().orders || [];
-    const order = makeOrder(`DEMO-${201 + orders.length}`, items, promoShown);
+    const order = { ...makeOrder(`DEMO-${201 + orders.length}`, items, promoShown), payer: payer() };
     demo.save({ orders: [order, ...orders], basket: bag().filter((item) => item.off), paid: true, promo: false, lastOrder: order.id });
     return true;
   };
@@ -979,6 +992,18 @@
     set(product.querySelector("h2"), order.items.map(nameOf).join(t("، ", ", ")));
     set(product.querySelector(".order-total"), `${t("الإجمالي : ", "Total: ")}${money(order.total)}`);
     const list = $("#receipt .order dl");
+    const { wallet, card } = order.payer ?? { card: 0 };
+    const paidWith = list.children[0].querySelector("dd");
+    if (wallet !== undefined) {
+      const [ar, en, mark] = WALLETS[wallet];
+      picture(paidWith.querySelector(".mark"), [mark, "contain", ar, en]);
+      set(paidWith.querySelector(".holder"), t(ar, en));
+      gone("#receipt .order dl .number");
+    } else if (card) {
+      picture(paidWith.querySelector(".mark"), ["w041-visa", "contain", "فيزا", "Visa"]);
+      set(paidWith.querySelector(".holder"), $$(".saved .who > p:first-child")[card]?.textContent);
+      set(paidWith.querySelector(".number > span:last-child"), LAST_DIGITS[card]);
+    }
     const shipRow = list.children[1];
     const template = shipRow.cloneNode(true);
     set(shipRow.querySelector("dd"), order.shipping === "pickup" ? order.pickup : `${word(order.address?.name)}${t("، ", ", ")}${word(order.address?.line)}`);
@@ -1290,8 +1315,15 @@
       set($$(".metadata dd")[1], t("20 أكتوبر 2025، 8:10 صباحًا", "20 October 2025, 8:10 am"));
     }
     const paid = $("#payment-heading + .identity");
-    paid.querySelector("p").replaceWith(lines(t("بطاقة ائتمان", "Credit card"), `${t("متسوق سوقك", "Souqak shopper")} •••• 9980`));
-    make("span", t("ماستركارد", "Mastercard"), paid, "pill");
+    const { wallet, card } = order?.payer ?? { card: 0 };
+    if (wallet !== undefined) {
+      const [ar, en, mark] = WALLETS[wallet];
+      paid.querySelector("p").replaceWith(lines(t(ar, en)));
+      picture(paid.querySelector(".parcel"), [mark, "60% auto", ar, en]);
+    } else {
+      paid.querySelector("p").replaceWith(lines(t("بطاقة ائتمان", "Credit card"), `${card ? t("حامل البطاقة الثانية", "Second cardholder") : t("متسوق سوقك", "Souqak shopper")} •••• ${LAST_DIGITS[card]}`));
+      make("span", card ? t("فيزا", "Visa") : t("ماستركارد", "Mastercard"), paid, "pill");
+    }
     $("#address-heading + .identity > div").replaceWith(
       !order ? lines(t("متسوق سوقك", "Souqak shopper"), t("جنوب جاكرتا، كيبوياران بارو، إندونيسيا", "South Jakarta, Kebayoran Baru, Indonesia"), "(+62) 812-0000-0000")
         : order.shipping === "pickup" ? lines(t("استلام من المتجر", "Store pickup"), order.pickup)
