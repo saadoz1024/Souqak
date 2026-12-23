@@ -466,6 +466,133 @@ for (const [frame, row, bin] of [["V058", "li:has(button.pi-remove)", "button.pi
     }
   };
 }
+/* Head's five points of 23 December: empty boxes, the preview of a new product, quick presses, the basket after Back, the photo. */
+const VIEWS = [["ar", 1440], ["en", 1440], ["ar", 390], ["en", 390]];
+checks["an empty product box has the sign, and clothes of another colour are empty (F002)"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("F002", lang, { width });
+    await page.waitForFunction(() => document.querySelector("main .pic.small[data-art]"));
+    const rows = await page.evaluate(() => [...document.querySelectorAll("main tbody tr")].map((row) => {
+      const box = row.querySelector(".pic.small");
+      return { navy: /navy|كحلي/i.test(row.querySelector(".spec").lastElementChild.textContent), image: getComputedStyle(box).backgroundImage };
+    }));
+    expect(rows.length > 1 && rows.every(({ navy, image }) => (navy ? image.includes("_art/") : image.includes("sign.svg"))), `${lang} ${width}: ${JSON.stringify(rows)}`);
+    await context.close();
+  }
+};
+checks["the preview of a new product shows what was entered"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context, errors } = await open("V056", lang, { width });
+    const name = lang === "ar" ? "مصباح أزرق" : "Blue lamp";
+    const next = lang === "ar" ? /^\s*التالي\s*$/ : /^\s*Next\s*$/;
+    const card = async (frame, parts) => {
+      /* Next stands in the same place on the next page: a press within 0.6 s would be the second one of a double click. */
+      await page.waitForTimeout(700);
+      const text = await page.locator("aside.pp-preview").textContent();
+      expect(parts.every((part) => text.includes(part)) && !text.includes("849"), `${lang} ${width} ${frame}: ${text.replace(/\s+/g, " ").trim().slice(0, 200)}`);
+      expect(await page.locator("aside.pp-preview .pp-photo[data-art-empty]").count(), `${lang} ${width} ${frame}: no sign`);
+    };
+    await page.evaluate(() => window.SouqakDemo.go("V057"));
+    await at(page, "V057", lang);
+    await card("V057, blank", []);
+    await page.locator("main input[data-placeholder=example]").fill(name);
+    await page.locator("main select:has(option[value=watches])").selectOption("c3");
+    await card("V057", [name]);
+    await press(page, "main button", next);
+    await at(page, "V058", lang);
+    await card("V058", [name]);
+    await press(page, "main button", next);
+    await at(page, "V061", lang);
+    await page.locator("#money-0").fill("86");
+    await card("V061", [name, "86.00"]);
+    await press(page, "main button", next);
+    await at(page, "V059", lang);
+    await card("V059", [name, "86.00"]);
+    await press(page, "main button", lang === "ar" ? "نشر المنتج" : "Publish product");
+    await at(page, "V060", lang);
+    await card("V060", [name, "86.00"]);
+    expect(!errors.length, errors[0]);
+    await context.close();
+  }
+};
+checks["three quick presses on a card's plus add one, a later one adds another"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W031", lang, { width });
+    await page.evaluate(() => window.SouqakDemo.save({ basket: [] }));
+    const plus = page.locator(".card .add").filter({ visible: true }).first();
+    await plus.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(700);
+    const box = await plus.boundingBox();
+    const hit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const count = () => page.evaluate(() => window.SouqakDemo.read().basket.reduce((sum, item) => sum + item.qty, 0));
+    for (let i = 0; i < 3; i++) { await hit(); if (i < 2) await page.waitForTimeout(270); }
+    const first = await count();
+    await page.waitForTimeout(800);
+    await hit();
+    expect(first === 1 && (await count()) === 2, `${lang} ${width}: ${first}, then ${await count()}`);
+    await context.close();
+  }
+};
+/* The first tap opens W029. The second one may reach the old page, or the new one before it is ready: it takes the heart off all the
+   same. The browser may also drop a tap between two pages; then the heart stays on. */
+checks["a second quick tap on the heart counts, whichever page it meets"] = async () => {
+  const setup = () => addEventListener("click", (event) => { if (event.isTrusted) sessionStorage.setItem("taps", Number(sessionStorage.getItem("taps")) + 1); }, true);
+  for (const [lang, width] of VIEWS) for (const gap of [0, 20, 60, 150]) {
+    const { page, context } = await open("W022", lang, { width, setup });
+    await page.locator("#save").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(700);
+    await page.evaluate(() => sessionStorage.removeItem("taps"));
+    const box = await page.locator("#save").boundingBox();
+    const hit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const first = hit();
+    await page.waitForTimeout(gap);
+    await Promise.all([first, hit()]);
+    await at(page, "W029", lang);
+    await page.waitForTimeout(300);
+    const now = await page.evaluate(() => ({ taps: Number(sessionStorage.getItem("taps")), on: document.querySelector("#save").getAttribute("aria-pressed") === "true", kept: (window.SouqakDemo.read().wish || []).length }));
+    const wanted = now.taps % 2 === 1;
+    expect(now.on === wanted && now.kept === Number(wanted), `${lang} ${width}, ${gap} ms: ${JSON.stringify(now)}`);
+    await context.close();
+  }
+};
+checks["a basket that was emptied stays empty after Back"] = async () => {
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W001", lang, { width });
+    await page.evaluate(() => { window.SouqakDemo.save({ basket: [{ id: "macbook", qty: 1, name: { ar: "ماك بوك", en: "MacBook" }, price: 849.99 }] }); window.SouqakDemo.go("W036"); });
+    await at(page, "W036", lang);
+    await page.waitForTimeout(500);
+    await page.locator('button.step[data-label="less"]').filter({ visible: true }).first().click();
+    await at(page, "W038", lang);
+    await page.waitForTimeout(700);
+    await page.locator("#confirm").click();
+    await at(page, "W037", lang);
+    await page.waitForTimeout(400);
+    for (const time of [1, 2]) {
+      await page.goBack();
+      await page.waitForTimeout(1200);
+      const shown = await page.locator(".store li.product").filter({ visible: true }).count();
+      expect(!shown, `${lang} ${width}: Back ${time} shows ${shown} products`);
+    }
+    await context.close();
+  }
+};
+checks["the chosen photo of a product stays on its other pages"] = async () => {
+  const key = (page, on) => page.evaluate((box) => document.querySelector(box)?.dataset.artKey?.split("@")[0], on);
+  for (const [lang, width] of VIEWS) {
+    const { page, context } = await open("W022", lang, { width });
+    await page.waitForFunction(() => document.querySelectorAll(".strip .thumb .ph[data-art-key]").length > 2);
+    await page.locator(".thumb").filter({ visible: true }).nth(2).click();
+    await page.waitForTimeout(400);
+    const chosen = await key(page, ".gallery .main-photo, .gallery .photo");
+    for (const [frame, on] of [["W023", ".gallery .main-photo, .gallery .photo"], ["W027", "#viewer-photo"]]) {
+      await page.evaluate((to) => window.SouqakDemo.go(to), frame);
+      await at(page, frame, lang);
+      await page.waitForTimeout(1000);
+      expect(chosen && (await key(page, on)) === chosen, `${lang} ${width} ${frame}: ${await key(page, on)} instead of ${chosen}`);
+    }
+    await context.close();
+  }
+};
 // --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
 const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
 const [part, parts] = flag("part", "1/1").split("/").map(Number);
