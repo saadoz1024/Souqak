@@ -68,7 +68,9 @@ test("a vendor opens the store", async t => {
       good(await savePage(owner, page.revision, { profile: { handle: owner.merchantId, name: { ar: "", en: owner.merchantId } } }));
       const data = { root: { props: { accent: "#674096" } }, content: [{ type: "Heading", props: { id: "t", value: "Hello" } }] };
       const { revision, store } = good(await saveSitePage(owner, "home", "0", data));
-      good(await publishSitePage(owner, "home", revision, (store ?? good(await readSitePage(owner, "home")).store).revision));
+      const seen = store ?? good(await readSitePage(owner, "home")).store;
+      for (let click = 0; click < 2; click++)
+        assert.equal(good(await publishSitePage(owner, "home", revision, seen.revision)).open, false, "published, not seen yet");
     },
     async product(owner) {
       const { id, revision } = good(await createProduct(owner, { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب",
@@ -102,6 +104,7 @@ test("a vendor opens the store", async t => {
     assert.ok(Date.now() - Date.parse(open.openedAt) < 60_000);
     assert.deepEqual(await visible("shop-one"), { shop: 1, products: 1, page: true, website: true });
     assert.deepEqual(good(await openStore(owner)), open, "a second click changes nothing");
+    assert.equal(good(await readSitePage(owner, "home")).open, true);
     assert.deepEqual(good(await readOpening(owner)), open);
     assert.equal(await count("souqak.setting_history", "subject='opening' AND merchant_id='shop-one' AND actor='shop-one'"), 1);
   });
@@ -140,7 +143,7 @@ test("a vendor opens the store", async t => {
     const owner = await app.member("shop-one", "shop-one");
     await db.exec("UPDATE souqak.stores SET active=false WHERE id='shop-one'");
     assert.deepEqual(await visible("shop-one"), nothing);
-    assert.equal(good(await readOpening(owner)).open, false);
+    assert.deepEqual([good(await readOpening(owner)).open, good(await readSitePage(owner, "home")).open], [false, false]);
     assert.equal(why(await openStore(owner)), "denied", "the vendor cannot undo it");
     assert.deepEqual(await visible("shop-one"), nothing);
     await db.exec("UPDATE souqak.stores SET active=true WHERE id='shop-one'");
@@ -181,6 +184,10 @@ test("a vendor opens the store", async t => {
     await app.addPerson("clerk");
     await db.exec("INSERT INTO souqak.memberships VALUES ('clerk','shop-two',true,'{vendor.setup.read,vendor.store.publish}')");
     good(await readOpening(await app.member("clerk", "shop-two")));
+    await app.addPerson("writer");
+    await db.exec("INSERT INTO souqak.memberships VALUES ('writer','shop-two',true,'{vendor.store.read,vendor.store.write}')");
+    const writer = await app.member("writer", "shop-two");
+    assert.deepEqual([good(await readSitePage(writer, "home")).open, why(await readOpening(writer))], [false, "denied"]);
     const both = ["vendor.setup.read", "vendor.store.open"];
     for (const who of [await app.member("clerk", "shop-two"), await app.member("clerk", "shop-two", both),
       await app.member("clerk", "shop-one"), await app.member("clerk", "shop-one", both)])

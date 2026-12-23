@@ -32,7 +32,8 @@ function without(value: unknown, gone: (named: Fields) => boolean): unknown {
 }
 
 /** The draft with its number, the state of the products it names, the live version and the earlier ones.
- * `store` is the store page that publishing now would send out too, null when it is live already. */
+ * `store` is the store page that publishing now would send out too, null when it is live already.
+ * `open` is false while shoppers see nothing of the store: it was not opened yet, or Souqak stopped it. */
 export async function readSitePage(member: Member, page: SitePageName): Promise<Result<Fields>> {
   if (!may(member, "read")) return refuse("denied");
   return call(member.query, "SELECT souqak.read_site_page($1,$2) AS answer", [member.merchantId, page],
@@ -99,7 +100,8 @@ export async function restoreSiteVersion(member: Member, page: SitePageName, rev
 
 /** Shoppers see the draft with this number. While the store page was never published it goes out too, with its
  * contact, hours and policies. `storeRevision` is the draft of it that the person was looking at. Without it (or with null), or
- * when somebody changed it since, the answer is `store_unseen` with the newest number. */
+ * when somebody changed it since, the answer is `store_unseen` with the newest number.
+ * `open` false: published, but shoppers see it only once the store is open. */
 export async function publishSitePage(member: Member, page: SitePageName, revision: unknown, storeRevision?: unknown):
   Promise<Result<Fields>> {
   if (!may(member, "publish")) return refuse("denied");
@@ -107,7 +109,7 @@ export async function publishSitePage(member: Member, page: SitePageName, revisi
   if (storeRevision !== undefined && storeRevision !== null && !isRevision(storeRevision)) return badRevision(storeRevision, "storeRevision");
   return call(member.query, "SELECT souqak.publish_site_page($1,$2,$3::bigint,$4::bigint) AS answer",
     [member.merchantId, page, revision, storeRevision ?? null],
-    answer => ({ live: answer.revision, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
+    answer => ({ live: answer.revision, open: answer.open, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
 }
 
 /** Shows an earlier published version at once. `revision` is the live version the person was looking at. */

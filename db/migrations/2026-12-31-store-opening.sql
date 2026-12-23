@@ -17,7 +17,7 @@ ALTER TABLE souqak.stores ADD COLUMN is_open boolean NOT NULL DEFAULT true;
 CREATE OR REPLACE VIEW souqak.open_shops AS
     SELECT s.id FROM souqak.stores s WHERE s.active AND s.is_open AND s.kind = 'vendor';
 
--- Three functions learn it. The rest of each stays exactly as it was reviewed.
+-- Five functions learn it. The rest of each stays exactly as it was reviewed.
 -- Only for this file, and gone at its end. The migration owner may not make temporary functions.
 CREATE FUNCTION service_private.teach(target regprocedure, place text, new_text text) RETURNS void
 LANGUAGE plpgsql AS $$
@@ -51,6 +51,18 @@ $$;
 SELECT service_private.teach('service_private.setup_progress(text)', '''details'', entered ? ''store'',',
     '''details'', entered ? ''store'',
         ''shipping'', service_private.shipping_ready(owner_id),');
+
+-- The editor says "published, but shoppers do not see it yet". Who may only write the website reads no opening,
+-- so the yes or no comes with the website itself.
+SELECT service_private.teach('souqak.read_site_page(text,text)', '''live'', (SELECT l.revision::text',
+    '''open'', EXISTS (SELECT FROM souqak.open_shops s WHERE s.id = owner_id),
+        ''live'', (SELECT l.revision::text');
+SELECT service_private.teach('souqak.publish_site_page(text,text,bigint,bigint)', '''revision'', expected::text);',
+    '''revision'', expected::text,
+            ''open'', EXISTS (SELECT FROM souqak.open_shops s WHERE s.id = owner_id));');
+SELECT service_private.teach('souqak.publish_site_page(text,text,bigint,bigint)', '''store'', first_page::text);',
+    '''store'', first_page::text,
+        ''open'', EXISTS (SELECT FROM souqak.open_shops s WHERE s.id = owner_id));');
 
 DROP FUNCTION service_private.teach(regprocedure, text, text);
 

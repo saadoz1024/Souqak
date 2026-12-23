@@ -57,11 +57,11 @@ test("a vendor's website", async t => {
   await t.test("a draft is private, and the first publication takes the store's name and link along", async () => {
     const empty = await draft();
     assert.deepEqual(empty, { revision: "0", data: null, template: null, savedAt: null, savedBy: null, products: [], files: [],
-      live: null, versions: [], store: { revision: "1", profile: { handle: "cedar", name: { ar: "", en: "cedar" } } } });
+      live: null, open: true, versions: [], store: { revision: "1", profile: { handle: "cedar", name: { ar: "", en: "cedar" } } } });
     assert.deepEqual(good(await saveSitePage(owner, "home", "0", title("One"))), { revision: "1", data: title("One") });
     assert.equal((await publicSitePage(guest, "cedar", "home")).code, "missing");
     assert.equal((await publicStore(guest, "cedar")).code, "missing");
-    assert.deepEqual(good(await publishSitePage(owner, "home", "1", "1")), { live: "1", store: "1" });
+    assert.deepEqual(good(await publishSitePage(owner, "home", "1", "1")), { live: "1", open: true, store: "1" });
     assert.equal(heading((await seen()).data), "One");
     assert.equal(good(await publicStore(guest, "cedar")).name.en, "cedar");
     await save(owner, title("Two"));
@@ -94,15 +94,15 @@ test("a vendor's website", async t => {
     const { store } = await draft(third);
     assert.deepEqual([store.revision, store.profile.handle, store.profile.contact], ["2", "elm", { phone: "+966500000001", whatsapp: null, email: null }]);
     assert.equal(await count("SELECT count(*) FROM appearance_private.site_versions WHERE merchant_id='shop-c'"), 0);
-    assert.deepEqual(good(await publishSitePage(third, "home", "1", "2")), { live: "1", store: "2" });
+    assert.deepEqual(good(await publishSitePage(third, "home", "1", "2")), { live: "1", open: true, store: "2" });
     assert.equal((await draft(third)).store, null, "live already, so nothing more goes out");
     // From now on the store page is published by itself.
     good(await savePage(third, "2", { profile: { contact: { phone: "+966 50 000 0002" } } }));
-    assert.deepEqual(good(await publishSitePage(third, "home", await save(third, title("C2")))), { live: "2" });
+    assert.deepEqual(good(await publishSitePage(third, "home", await save(third, title("C2")))), { live: "2", open: true });
     assert.equal((await seen("elm")).contact.phone, "+966500000001");
     assert.equal(good(await publicStore(guest, "elm")).contact.phone, "+966500000001");
-    assert.deepEqual(await publishSitePage(third, "home", "2", "1"), { ok: true, value: { live: "2" } }, "no number is needed any more");
-    assert.deepEqual(await publishSitePage(third, "home", "2", null), { ok: true, value: { live: "2" } }, "nor is null in the way");
+    assert.deepEqual(await publishSitePage(third, "home", "2", "1"), { ok: true, value: { live: "2", open: true } }, "no number is needed any more");
+    assert.deepEqual(await publishSitePage(third, "home", "2", null), { ok: true, value: { live: "2", open: true } }, "nor is null in the way");
   });
 
   await t.test("the older save is refused and nothing is lost", async () => {
