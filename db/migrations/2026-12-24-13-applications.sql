@@ -571,13 +571,15 @@ $$;
 -- Nobody gives more than they hold in this store NOW. The team code compares with the giver's place in
 -- the team record. That place can still name a right that was taken from the membership, so what a
 -- member gains is compared with the giver's membership here. Too much stops the whole change.
+-- Every change by a person adds an event and raises the revision. Without that it is the database owner
+-- who corrects the record by hand, and no person of the team gives anything.
 CREATE FUNCTION service_private.copy_team() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     person text;
     grant_before jsonb;
     grant_now jsonb;
-    step jsonb := NEW.payload->'events'->-1;
+    step jsonb := CASE WHEN NEW.revision > OLD.revision THEN NEW.payload->'events'->-1 END;
     giver text;
     gained text[];
 BEGIN
@@ -600,7 +602,7 @@ BEGIN
                     SELECT i.item->1->>'inviter' FROM jsonb_array_elements(OLD.payload->'pending') AS i(item)
                     WHERE i.item->>0 = person)
                 ELSE step->>'actor' END;
-            IF NOT gained <@ coalesce((SELECT m.permissions FROM souqak.memberships m
+            IF NEW.revision > OLD.revision AND NOT gained <@ coalesce((SELECT m.permissions FROM souqak.memberships m
                 WHERE m.user_id = giver AND m.merchant_id = NEW.merchant_id AND m.active FOR SHARE), '{}') THEN
                 RAISE EXCEPTION 'Nobody gives a right that they do not hold in this store'
                     USING ERRCODE = 'insufficient_privilege';
