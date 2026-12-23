@@ -75,6 +75,15 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | Registering | 758b9388 on `backend/registering` (worktree `backend-opening`, on 22f88409), local, no migration. With Code Review. Full check: `logs-registering-1`. Routes `register`, `register/confirm`, `recovery`, `recovery/reset` under `/api/account`; off without `SOUQAK_REGISTRATION=1` and `SOUQAK_LOCAL_MAILBOX`. Not tried with the real Mailpit, only with a small server that takes the same call |
 | Next, nothing started | Waybill: `souqak.list_store_orders(wanted, page, size)` in 2026-12-24-16-orders.sql has no filters yet; `stages` in `lib/server/fulfilment.ts` has `ready_to_ship`; the export in 2026-12-25-reports.sql is the nearest example of filters. Add filters `product` and `stage=ready_to_ship` on the store's order list. Then services, affiliates, booking, speed |
 
+**Registering: Code Review answered ISSUES on 758b9388. First job of the next session, a new commit in `backend-opening`, then its tests, the full check whole in a new log folder, and the difference to Code Review:**
+1. Short codes: at least 8 digits (`readCodeRules`), and a limit per address and day, as `recoveryDay`. Today 100 guesses an hour go on for ever, and a staff invitation goes to whoever confirmed the address.
+2. The mail limit may not be silent: answer 429 `too_many` with the wait, the same for new and taken addresses. One caller gets a smaller share, for example 3 an hour, so that one stranger cannot use up all 10.
+3. Start the delivery after the answer. A mail that was not delivered must not use up one of the 10.
+4. `tests/registration.mjs` failed once in two runs there ("only a few mails", 9 instead of 10, TypeError of fetch): perhaps a kept connection that the test server had closed. Find the cause, do not just repeat.
+Right already: passwords, loopback only, log, long code for recovery. The old test page `lib/customer-test/http.ts:177` has a fixed 12.
+
+**Native suites of the staff join:** 20 of 22 green, 110 passed. `checkout-native-postgres` and `team-repository` stopped before their tests, because `initdb` took more than 30 s on the full PC. They run again in `logs-native-staff-join-2`. The drills run in `logs-drills-2`.
+
 **From Code Review on staff, open, not blocking:** owners of existing stores get only `vendor.team.invite` by the migration, not `.read` and `.manage` · a store without a team record cannot take anybody (only stores made without an approval) · a database that ran the earlier text of 2027-01-02 must be rebuilt.
 
 **For Saad, through the Head:** the code for a new account: long, for a link in the mail (default), or digits, now possible from 6 · shortest password, 12 now.
