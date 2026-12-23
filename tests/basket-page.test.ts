@@ -91,7 +91,13 @@ test("something that is no longer for sale costs nothing", () => {
 
 test("the answers of the server become the right message", async () => {
   const say = (status: number, body: unknown) => async () => Response.json(body, { status });
-  assert.deepEqual(await readStored(say(200, { result: { revision: "0" } })), { value: { revision: "0" } });
+  assert.deepEqual(await readStored(say(200, { result: { revision: "0", items: [] } })), { value: { revision: "0", items: [] } });
+  // A 200 from somebody else, as from the sign-in page of a hotel, is no basket and no yes.
+  for (const body of [{}, null, { result: {} }, { result: null }, { result: { revision: "0" } }, { result: { items: [] } }, { result: { revision: "x", items: [] } }]) {
+    assert.deepEqual(await readStored(say(200, body)), { refused: "unavailable" });
+    assert.deepEqual(await changeStored("1", { type: "clear" }, say(200, body)), { refused: "unconfirmed" });
+    assert.deepEqual(await readListings(["a"], say(200, body)), { refused: "unavailable" });
+  }
   assert.deepEqual(await changeStored("1", { type: "clear" }, say(409, { error: "stale", revision: "2" })), { refused: "stale" });
   assert.deepEqual(await changeStored("1", { type: "clear" }, say(400, { error: "invalid" })), { refused: "unavailable" });
   assert.deepEqual(await changeStored("1", { type: "clear" }, async () => { throw TypeError("offline"); }), { refused: "unconfirmed" }, "a lost change may be saved");

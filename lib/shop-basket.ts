@@ -21,12 +21,13 @@ type Send = (address: string, init?: RequestInit) => Promise<Response>;
 const address = "/api/shopper/basket";
 
 /** `account` is the one the page was drawn for. The server refuses when another one has signed in since. */
-async function ask<T>(send: Send, path: string, lost: Refused, account: string | null, init?: RequestInit): Promise<{ value: T } | Refusal> {
+async function ask<T>(send: Send, path: string, real: (result: Partial<T>) => boolean, lost: Refused, account: string | null, init?: RequestInit): Promise<{ value: T } | Refusal> {
   try {
     const response = await send(path, { credentials: "same-origin", cache: "no-store", ...init,
       headers: { ...init?.headers, ...forAccount(account) } });
     const { result, error, field } = await response.json();
-    if (response.ok && result) return { value: result };
+    // A 200 that is not what was asked for is not our server's answer.
+    if (response.ok) return result && real(result) ? { value: result } : { refused: lost };
     return { refused: codes.find(code => code === error) ?? "unavailable", ...(typeof field === "string" && { field }) };
   } catch {
     // No answer, or one that is not ours.
@@ -34,16 +35,17 @@ async function ask<T>(send: Send, path: string, lost: Refused, account: string |
   }
 }
 
-export const readStored = (send: Send = fetch, account: string | null = null) => ask<Basket>(send, address, "unavailable", account);
+const basket = ({ revision, items }: Partial<Basket>) => typeof revision === "string" && /^\d+$/.test(revision) && Array.isArray(items);
+export const readStored = (send: Send = fetch, account: string | null = null) => ask<Basket>(send, address, basket, "unavailable", account);
 
 export const changeStored = (revision: string, change: Change, send: Send = fetch, account: string | null = null) =>
-  ask<Basket>(send, address, "unconfirmed", account, {
+  ask<Basket>(send, address, basket, "unconfirmed", account, {
     // A press just before the page is left still arrives.
     method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }),
   });
 
 export const readListings = (slugs: string[], send: Send = fetch, account: string | null = null) =>
-  ask<{ listings: Listing[] }>(send, `${address}/listings?` + new URLSearchParams(slugs.map(slug => ["slug", slug])), "unavailable", account);
+  ask<{ listings: Listing[] }>(send, `${address}/listings?` + new URLSearchParams(slugs.map(slug => ["slug", slug])), ({ listings }) => Array.isArray(listings), "unavailable", account);
 
 export function refusedWords(refused: Refused, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;

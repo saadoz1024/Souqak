@@ -56,6 +56,9 @@
 .device p, .device li { color: #555463; font-size: 14px; line-height: 21px; }
 .checkout .device ul { margin-block: 8px; }
 .device li { display: flex; flex-wrap: wrap; column-gap: 12px; }
+/* The reason always under the name. */
+.device .reasons li { flex-direction: column; }
+.device .reasons li + li { margin-block-start: 8px; }
 .device li > bdi:first-child { color: #1f242e; font-weight: 500; }
 .device > div { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; }
 .join, .later { min-block-size: 44px; padding-inline: 20px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 500; }

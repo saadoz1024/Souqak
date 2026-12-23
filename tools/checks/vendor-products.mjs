@@ -46,7 +46,7 @@ export default async function check({ origin, people, as }) {
     await settle(page);
     return { context, page, errors };
   }
-  const shot = (page, name) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
+  const shot = (page, name, fullPage = true) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage });
   // SOUQAK_STEPS=<pattern> runs only the cases with such a name.
   const wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
   let ran = 0;
@@ -256,7 +256,8 @@ export default async function check({ origin, people, as }) {
     await button("حذف", "Delete").click();
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
-    await shot(page, `V055-${lang}-${width}-built`);
+    // Only what is on the screen: the grey layer covers no more than that.
+    await shot(page, `V055-${lang}-${width}-built`, false);
     assert.deepEqual((await new AxeBuilder({ page }).include("dialog").analyze()).violations.map(v => v.id), []);
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
@@ -606,6 +607,31 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual([await there(), sent, await dialog.count()], [[ids[1]], 1, 0]);
     await context.close();
   });
+  await step("a double click on Delete while the list of an earlier save arrives", async () => {
+    const ids = ["early-a", "early-b"];
+    for (const id of ids) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج مبكر',$1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [id]);
+    const { context, page } = await open("vendor", "en", 1440, list + "&status=draft&search=early-"), dialog = page.getByRole("dialog");
+    const middle = async button => { const { x, y, width, height } = await button.boundingBox(); return [x + width / 2, y + height / 2]; };
+    const ask = page.locator("main").getByRole("button", { name: "Delete", exact: true }).first(), yes = dialog.getByRole("button", { name: "Delete", exact: true });
+    await page.getByRole("checkbox", { name: /early-b/ }).check();
+    await ask.click();
+    await yes.click({ trial: true });
+    const answer = await middle(yes);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForTimeout(900);
+    const at = await middle(ask);
+    await page.route("**/api/vendor/products/**", async route => { const response = await route.fetch(); await new Promise(done => setTimeout(done, 350)); await route.fulfill({ response }); });
+    await page.getByRole("switch", { name: /early-a/ }).click();
+    await page.waitForTimeout(300);
+    await page.mouse.click(...at);
+    await page.getByRole("switch", { name: /early-a/, includeHidden: true }).waitFor({ state: "detached" });
+    await page.waitForTimeout(450);
+    await page.mouse.click(...answer);
+    await page.waitForTimeout(700);
+    assert.deepEqual([(await as(null, "SELECT id FROM souqak.products WHERE id = 'early-b'")).length, await dialog.count()], [1, 1], "deleted without being asked");
+    await context.close();
+  });
   // Hide has no question: it saves at once, and can be undone with Publish.
   for (const [how, width] of [["a double click", 1440], ["a double tap", 390], ["Enter held", 1440]]) await step(`${how} on Hide hides only what was chosen, once`, async () => {
     const own = `hide-${how.length}-`, ids = ["a", "b", "c"].map(x => own + x);
@@ -700,6 +726,17 @@ export default async function check({ origin, people, as }) {
         await context.close();
       }
     } finally { await as(null, "DELETE FROM souqak.memberships WHERE user_id = $1", [people.shopper.accountId]); }
+  });
+  if (out) await step("another person: the other pictures", async () => {
+    for (const [lang, width] of [["en", 390], ["ar", 1440], ["ar", 390]]) {
+      const { context, page } = await open("vendor", lang, width, list);
+      await context.addCookies(contexts.get("shopper").cookies);
+      await page.evaluate(() => dispatchEvent(new Event("focus")));
+      await page.locator('main [role="alert"]').waitFor();
+      await settle(page);
+      await shot(page, `V056-other-account-${lang}-${width}`);
+      await context.close();
+    }
   });
   await step("log out ends the session", async () => {
     const { context, page } = await open("closedStore", "en", 1440, "/vendor/products");

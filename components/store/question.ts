@@ -5,9 +5,13 @@
 // Longer than the slowest double click that is usual (0.5 s).
 export const pause = 800;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let end = 0;
 
+/** A shorter pause never ends one that is running: only the later end counts. */
 export function hold(time = pause) {
-  if (time <= 0) return;
+  const until = performance.now() + time;
+  if (time <= 0 || until <= end) return;
+  end = until;
   document.documentElement.dataset.hold = "";
   clearTimeout(timer);
   timer = setTimeout(() => { delete document.documentElement.dataset.hold; }, time);
