@@ -4,7 +4,7 @@
 - Owner: Backend Vice Head, thread `mcp:launch:602df76166f1de7a3c40512bf38f329f5196ff4c28766a71d6bed5ba647e349e`
 - Head: `mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958` · Quality: `mcp:launch:434907f426e1ab94fbd32b06979496f02ca4fce071720cf0a24688e9420a4254` · Frontend: `mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67`
 - Branch and worktree: `coordination/vice-backend`. Its commits are local, not pushed, because the repository is public
-- Updated: 2026-12-23, about 04:12, before a fresh start
+- Updated: 2026-12-23, about 04:25
 - Read with this: `D:/Souqak-Setup/backend/BRIEF.md`, the rules that all builders follow. I may change it
 - Only when needed: [review of piece 1](backend-review-piece-1.md), [stock-take with the piece list](backend-stocktake-2026-12-22.md), [older briefs](backend-wave-2-briefs.md), [older records](backend-history.md)
 
@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 8 and 12. Three places are free (10, 19b and 20 reported complete): 19a is next, then the new pieces 11 and 16.** 1, 3, 4, 5, 6, 7, 9, 13 and 14 are complete, 2 waits for Saad. Up to five builders (Head, 02:31), Sonnet 5.6 Medium: set the model with `t3_thread_configure` first, 19a's thread may still stand on Opus.
+3. **At work now: 12, 19a, 11, 16** (all Sonnet 5.6 Medium). One place is free. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,7 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Local, NOT pushed: `f3825251`.** On top of `a4f82862`: main `491e136b` (178, 179) and my V056 change. Its own tests pass (product-management 22, sign-in 12, orders, supplier-products and listing-review 37, types); the full check has not run. See "Now: three joins".
+- **Under check, not pushed: piece 8 joined** on top of `7ad9c6a2`: messages, `conversation` in `subjectChecks`, names of stores in chats, and the pilot upgrade test (see 176 below). Logs `logs-join8`.
+- **Pushed: `7ad9c6a2`**, all nine check parts passed (1,145 passed, 1 skipped), scan clean. New: main `491e136b`, V056, pieces 10, 19b and 20, `begin_store_page` at the approval, links checked on both sides (at most 40 characters). 176 ran it as `abafed5c`: `database-native (2)` FAILED, only `merchant-pilot-db.mjs` (its `SELECT *` before and after an upgrade saw the new columns `option_id`, `published_at`, `published_by`; the data was intact). Corrected in the next push. Told: 8, 12, 19a, Frontend.
 - **Pushed: `a4f82862`**, all nine check parts passed (1,032 passed, 1 skipped), scan clean. New: piece 6 (`600a894c`). 176 runs it as `0e8bde7f`, all six checks green, the first real run of `quotes-native.mjs`. Told: 10, 20, 8, 19b, 12, Frontend. I read its change of `souqak.product_files`: only `read` is wider, for a person with `vendor.quote.request` in an open vendor store, and only for published products of open, listed suppliers. Sound; it is still new access, so name it in the release request.
 - Before it `d0ee6f04`, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. All six checks green on 176 as `92499d73`. Told: 6, 10, 20, 8, 19b, Frontend.
 - Before it `dafc74f9`, all nine check parts passed (990 passed, 1 skipped). New: upgrade of an old pilot database (`29ced3a4`), routes of options and categories, faster filter facts (`5bc67345`). All six checks green on 176 as `bc8e1c77`, with the new native upgrade suite.
@@ -60,30 +61,20 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | `findings/` | What the readers found, one file per piece, with a test (`-try.mjs`) and its output (`-try.log`), outside Git |
 | `review/` | Copies of five pieces for the readers. May be deleted when the findings are settled |
 
-## Now: three joins, then ONE check and ONE push
+## Now
 
-V056, order of the Head (starting value until Saad's answer), committed in `f3825251`: in a closed store `unpublish` works (`souqak.may_hide_products`; it reads the membership itself, because `souqak.allowed` refuses the publish right there), everything else stays `denied`. `listProducts` answers `store: { id, name: { ar, en }, active }`, `who.businesses()` and `GET /api/account` give `name`. The name comes from `souqak.order_store_name`: `stores.label`, else the label on its products, else the id. Frontend has this contract and waits for the pushed commit. Piece 4 had started the same and stopped; nothing of it was pushed.
-
-I have read all three branches. No blocker found. Join in this order in `backend-base`, with the `join-attributes` option, read the three lists of `lib/membership.ts` after each:
-
-| Branch | Watch for |
-|---|---|
-| `backend/product-options` `def249a6` (10) | It changes the pinned file again. It replaces `checkout_quote`, `place_order`, `finish_order`, `set_saved` and the stock holds with `option_id` added; compare if orders or people-lists change. New route `GET /api/catalog/products`, `searchCatalog`, right `supplier.stock.write`. Its test in `tests/applications.mjs` now expects `ok` for a supplier |
-| `backend/store-settings` `e4d9fc06` (19b) | It replaces `order_store_name` WITHOUT `stores.label`: put `(SELECT s.label FROM souqak.stores s WHERE s.id = store)` first in its `coalesce` too, or approved stores lose their name in V056. It renames `delivery_quote` to `delivery_quote_without_settings`. New staff right `staff.content.write` |
-| `backend/account-security` `bfdf68dd` (20) | Conflict possible in `lib/server/request.ts` (`Parts` has `security` instead of `auth`; mine adds `name` to `Business`). `tests/sign-in.mjs` is changed by both. New setting `SOUQAK_TWO_STEP_KEY` |
-
-Then `node D:/Souqak-Setup/backend/pin-migrations.mjs`, commit, `SLOT_FIRST=0 sh D:/Souqak-Setup/backend/check.sh C:/Users/saado/.t3/worktrees/Souqak/backend-base D:/Souqak-Setup/backend/logs-join7` in the background, scan, push to `backend/base`, merge the base into `backend-pr174` and push (176), tell 8, 12 and Frontend.
+Push the join of piece 8 when its check is green, start 176, then the report to the Head. After it: 12 when it reports.
 
 Left over after the joins, nobody owns it yet:
-- Piece 14's `create_business` must call `souqak.begin_store_page(a.link, page)` after `hand_over_files` (19b's handoff has the exact text).
+- Subjects for messages: `quote`, `order`, `manufacturing` (`messaging.<kind>_subject`, contract at the top of the messages migration). One small job after 11 and 12.
 - Quotes refuse an `optionId` (6 with 10): needs `sale_line` for name and price and `move_option_stock` in `create_order`.
 - A file purpose for pictures of categories and brands (10 with 7). Suppliers cannot create attributes, so they have no options.
 - Profile fields of suppliers and factories in the directory: not built.
-- Checkout does not apply free delivery from an amount, the weight limit or carrier prices, because `delivery_quote` gets no basket: piece 11.
+- Checkout does not apply free delivery from an amount, the weight limit or carrier prices, because `delivery_quote` gets no basket: in the order of piece 11.
 - Changes of phone number and payout should use `withPassword` and `souqak.password_confirmed` of piece 20.
 - Not tested for V056: hiding a product that waits for approval in a closed store.
 
-New for Saad, not sent yet: an approval for a new store name or logo (start: no); how long a product is "new" (30 days); at most five links per store; the logo size (screens say 3.1 and 2 MB); the font Cairo is on V045 but not installed; "available in stores" means in stock; the key `SOUQAK_TWO_STEP_KEY` must be made and backed up before two-step sign-in is switched on.
+New for Saad, not sent yet: may a store see the name of a customer who writes to it (start: no name); when earnings may be withdrawn (start: received plus 7 days); an approval for a new store name or logo (start: no); how long a product is "new" (30 days); at most five links per store; the logo size (screens say 3.1 and 2 MB); the font Cairo is on V045 but not installed; "available in stores" means in stock; the key `SOUQAK_TWO_STEP_KEY` must be made and backed up before two-step sign-in is switched on.
 
 ## Pull requests
 
@@ -91,7 +82,7 @@ New for Saad, not sent yet: an approval for a new store name or logo (start: no)
 [176](https://github.com/saadoz1024/Souqak/pull/176) is a draft that is NEVER merged, watched. It runs `backend/two-at-once` (always the same files as the base; merge the base into it in worktree `backend-pr174` and push, that starts the run). All green on `d65b1bc1` (= `926972b5`). All green too on `56e52aad` (= `66490777`), all six checks, 23 December. It stays open for the next runs. Before: all green on `0c64681e` (= `738e205a`), 58 native tests with `people-lists-native.mjs` and `two-at-once-native.mjs`.
 [177](https://github.com/saadoz1024/Souqak/pull/177) is merged at `124536e4` on the Head's order (main `75a2a4f4`). The scan's one hit there, `synthetic-config-check`, is a made-up text that was on main before.
 **Standing permission from the Head, 23 December:** pull requests that change ONLY tests, checks and docs, all jobs green on the exact commit, clean scan, no weakened check: I may merge them myself and name them in the next report. Anything with a migration, route, page or server settings goes to the Head first. Required checks on main stay as they are; `all-checks` is on Saad's list.
-**The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before. Found in the Head's handoff, lines 31 and 75: it counted pieces JOINED, 8 of 21, and database parts joined, 8 of 19 (1 2 4 5 7 9 13 14; 3 and 17 have no database part). Same count now, with 3 and 10: joined 10 of 21, database 9 of 19. Really complete are 1, 3, 4, 5, 7, 9, 13 and 14: 8 of 21. Give both numbers.
+**The Head wants in each report the line** "pieces complete: N of 21, database parts: N of 19", counted by the same list as before. Found in the Head's handoff, lines 31 and 75: it counted pieces JOINED, 8 of 21, and database parts joined, 8 of 19 (1 2 4 5 7 9 13 14; 3 and 17 have no database part). The list of 21 is 1 to 18, 19a, 19b, 20; without a database part: 3 and 17. **Now: joined 14, complete 13, database 13 of 19** (with 8). Before, with 3 and 10: joined 10 of 21, database 9 of 19. Really complete are 1, 3, 4, 5, 7, 9, 13 and 14: 8 of 21. Give both numbers.
 Open from piece 3, read and not tried: a pilot database that already exists has no `sq_app` and `sq_accounts`, because `roles.sql` runs only on a new one. Order of the Head: try it on a throwaway PostgreSQL that starts with only the old migrations and then takes the new ones, before the release is planned, never on an existing pilot database. Next job of piece 3.
 Quality's smaller points are in `D:/Souqak-Setup/quality-pr174-20261223/result.md`. They go to piece 3 when it comes back: one last job that needs all others, tests that no rule finds, a migration check that notices `SET ROLE`, the pilot list compared with main, the five native upgrade cases, and the dashboard and directory suites first.
 
@@ -115,7 +106,7 @@ Sent to the Head at 01:30. One for each place that the Head gives back:
 
 Reason: 2 and 4 make the first real page work, 5 opens the way for 11, 15, 16 and 17.
 
-## The builders: 8 and 12 at work; 10, 19b and 20 complete, not joined; 19a next; 2 waits
+## The builders
 
 Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with `backend/`. Each branch holds its own handoff `handoffs/backend-<name>.md` with the exact next steps. "Proven" means that its tests and the type check passed on that commit.
 
@@ -128,15 +119,17 @@ Worktrees are under `C:/Users/saado/.t3/worktrees/Souqak/`, branches start with 
 | 5 Orders | `mcp:launch:24a5404eb47d65e210d7403ecffdee40194f632b16b3dd9e221fffe198809d6b` | `ff5912b0`, joined | **finished**, last report 02:10 | Nothing now. Known: a person with about 20,000 orders waits over a second for the list. The contract for 11, 15, 16 and 17 is the first section of its handoff |
 | 6 Quotes | `mcp:launch:488f421edc4eaad38ff74c0bb8dc58288e95a78b2184cb9b48452d834df15bbb` | `600a894c`, joined in `a4f82862`. Complete | none | Open: no notices for quote steps (piece 13), supplier home does not show quotes, S003 to S007 draw email and phone that are not served. For Saad: may a supplier offer unasked (now only to stores that asked); may it withdraw early (yes); does accepting hold stock (no); no VAT on any quote screen |
 | 7 Files | `mcp:launch:fd118478791d954e021b67e10d4382b36367fde59eac16adbb5d3f762fc9bbc6` | `509e4538`, joined | `ea139ace`, joined. Complete | Waits for Saad's answer on staff reading pictures of waiting products |
-| 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | none to join | `messages` `f49fbdc9`: 16 of 17 and 8 of 8. With 5,000 conversations the list takes over 3 seconds | Make the list fast, then the remaining checks |
+| 8 Messages | `mcp:launch:b8c338d14f86471ed28941c54c934f65b0ab308411255514ee8dedf016909434` | `d5512cab`, joined after `7ad9c6a2`. Complete | none | Nothing |
 | 9 Addresses, profile, lists | `mcp:launch:829dbcdd4fe15d9e0f404192cf01a7b7e8194e0dc5f3fa5a29aec93d8339708a` | `0313ef85`, joined. Complete | none | Nothing. Its thread is at 325k: fresh context if ever needed |
-| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `5bc67345`, joined | at work, fresh context | Basket and holds with `option_id`, term pictures, then the public search (point C) |
-| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `manufacturing` `c5c141fb`: 18 of 18 before the base was merged | Remove `set_config` and the `globalThis` switch, run again |
+| 10 Options | `mcp:launch:4224d90b668cb0ace4ab71f77e2ab8d83480020c62af1412397b1b366f8e1355` | `def249a6`, joined in `7ad9c6a2`. Complete | none | Nothing |
+| 12 Manufacturing | `mcp:launch:4a900372c4258e592a5232c4b983cda0a8c907818a89232615ea315e0043838a` | none to join | `39f3a173`: 20 of 20, routes and notices done | Merges `7ad9c6a2`, all suites, final report |
 | 13 Notifications | `mcp:launch:42d6d9c4bf89f45a2eba2e16f6cf61ea71295d49f247ae269dd52b8dfa210d10` | `21434d38`, joined. Complete | none | Kinds that are missing: product approval, disputes, staff, low stock |
 | 14 Applications, staff | `mcp:launch:5bef67fb2153c473f41a9e37a5a8af7bc24e89a87644d4875f212ba7bf4df401` | `721b1166`, joined. Complete | none | Dashboard and appearance rows for team members are NOT built, my decision: those old tables hold samples only and have no right names |
 | 19a Coupons, reviews | `mcp:launch:32fc1ed17d7b72dc34fc5a76576d0764a074a46a247e29798ee14efe73ce22f0` | none | `coupons-reviews` `a5332ce4`: 21 of 22, corrected, not run again. Reviews only a draft | Run again, `route.ts`, then reviews |
-| 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | none | `store-settings` `0f416834`: 14 of 18, corrected, not run again | Run again, then home content and help topics |
-| 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | none | `account-security` `3ebd5bf9`: all written, most tests never ran on the final code. It changes `createAccounts` of piece 2 | Merge the base, run its suites and `tests/sign-in.mjs`, tell piece 2. It tells the person through a trigger on `auth_private.history` |
+| 19b Store settings | `mcp:launch:ed32cdddb8799d22baaafc1080d9e0d2e20ab2525b9dd8af62f6af2084e45541` | `e4d9fc06`, joined in `7ad9c6a2`. Complete | none | Nothing |
+| 20 Account security | `mcp:launch:a9a116567dfe59403d0ef6a695a4125f682258e83e8c0acf4af24438e61d0c4b` | `bfdf68dd`, joined in `7ad9c6a2`. Complete | none | Nothing. `SOUQAK_TWO_STEP_KEY` is set nowhere |
+| 11 Ship and track | `mcp:launch:5dedba5461207540e2947f03d9c603eaeb1e43b6e6eee865f7f9a0f5766fa41e` | none | `backend/fulfilment`, started 04:19 | `orders/piece-11.md` |
+| 16 Money | `mcp:launch:3f3ec1989309529ac69b23c2e46472fec00ff3fb503650b92b58553c951533b8` | none | `backend/money`, started 04:19 | `orders/piece-16.md` |
 
 **Question to settle before registration opens:** the screens show a code of five digits and passwords from 8 characters, `auth.ts` uses codes of 64 characters and passwords from 12. Sent to the Head at 02:22 with piece 2's recommendation: the code as a link in the mail, passwords from 12 characters, and a confirmation step on the screens. If digits must stay, 8. Reasons at the end of `findings/sign-in.md`. It is on Saad's list (Head, 02:31). Registration stays closed until Saad's own answer.
 
