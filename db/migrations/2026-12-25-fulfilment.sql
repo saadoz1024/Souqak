@@ -572,7 +572,7 @@ BEGIN
 END
 $$;
 
--- From 2026-12-24-product-options.sql. Only the delivery price line changed.
+-- From the product options migration. Only the delivery price line changed.
 CREATE OR REPLACE FUNCTION souqak.checkout_quote(person text, new_id text, choice jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -672,7 +672,7 @@ BEGIN
 END
 $$;
 
--- From 2026-12-24-orders.sql, with the same basket given to delivery_quote.
+-- From the orders migration, with the same basket given to delivery_quote.
 CREATE OR REPLACE FUNCTION souqak.checkout_deliveries(quote jsonb, choice jsonb) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
     SELECT jsonb_agg(jsonb_build_object(

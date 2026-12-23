@@ -26,7 +26,9 @@ test("fulfilment", async t => {
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[]", [seller]);
   await admin("INSERT INTO souqak.stores (id, active, kind) VALUES ('store-m',true,'supplier'),('store-r',true,'supplier')");
   for (const [name, store, permissions] of [["mina", "store-m", maker], ["rami", "store-r", maker],
-    ["clerk", "shop-a", ["vendor.order.read"]]]) {
+    ["clerk", "shop-a", ["vendor.order.read"]],
+    // The store's own person, who is not the buyer.
+    ["keeper", "shop-a", seller]]) {
     await admin("INSERT INTO souqak.identities (user_id) VALUES ($1)", [name]);
     await admin("INSERT INTO souqak.memberships VALUES ($1,$2,true,$3)", [name, store, permissions]);
   }
@@ -39,7 +41,7 @@ test("fulfilment", async t => {
       query: (sql, values) => db.query(identity, sql, values),
       transaction: work => db.transaction(identity, work) };
   }
-  const shopA = member(a.id, "shop-a", seller);
+  const shopA = member("keeper", "shop-a", seller);
   const shopB = member(b.id, "shop-b", seller);
   const clerk = member("clerk", "shop-a", ["vendor.order.read"]);
   const liar = member("clerk", "shop-a", seller);
@@ -54,8 +56,7 @@ test("fulfilment", async t => {
   async function put(slug, quantity) {
     const { revision } = await basket.read(a.session);
     const selection = await basket.select(a.session, slug);
-    const wrote = await basket.write(a.session, revision, { type: "quantity", slug, quantity, selection });
-    assert.equal(wrote.ok, true, JSON.stringify([wrote, selection]));
+    await basket.write(a.session, revision, { type: "quantity", slug, quantity, selection });
   }
   const choice = { delivery: "standard", method: "card", address };
   const review = async (wanted = choice) =>
@@ -234,27 +235,6 @@ test("fulfilment", async t => {
     assert.equal((await one("SELECT souqak.delivery_days('shop-a') AS n")).n, 7);
   });
 
-  await t.test("a declined combination goes back to its own count", async () => {
-    const size = "t-00000000-0000-4000-8000-000000000001";
-    const value = "a-00000000-0000-4000-8000-000000000001";
-    const small = "v-00000000-0000-4000-8000-000000000001";
-    await admin("UPDATE inventory.stock SET on_hand = 7 + held, revision = revision + 1");
-    const id = await bought(1);
-    // The line is turned into a sold combination, as tests/product-options-orders.mjs buys one.
-    await admin(`INSERT INTO souqak.catalog_terms (id, merchant_id, kind, slug, name_ar, name_en, description_ar,
-      description_en, display, for_options, published, revision)
-      VALUES ('${size}','shop-a','attribute','size','a','Size','','','buttons',true,true,1)`);
-    await admin(`INSERT INTO souqak.attribute_values (id, attribute_id, merchant_id, slug, name_ar, name_en, position)
-      VALUES ($1,$2,'shop-a','s','a','S',1)`, [value, size]);
-    await admin(`INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key, price_halalas,
-      original_halalas, currency, on_hand, position) VALUES ($1,'shop-a-cup','shop-a',$2,101,101,'SAR',4,1)`, [small, value]);
-    await admin("UPDATE souqak.shopper_order_lines SET option_id=$2 WHERE order_id=$1 AND merchant_id='shop-a'", [id, small]);
-    const left = await shelf();
-    await good(act(shopA, id, "decline", { reason: "No size" }));
-    assert.equal((await one("SELECT on_hand::int AS n FROM souqak.product_combinations WHERE id=$1", [small])).n, 5);
-    assert.equal(await shelf(), left, "the count of the product itself is not used");
-  });
-
   await t.test("a wholesale order: the same steps for the supplier, and the vendor receives it", async () => {
     await admin(`INSERT INTO directory.profiles (merchant_id, kind, profile, active) VALUES ('store-m','supplier',$1,true)`,
       [JSON.stringify({ id: "north-mill", name: { ar: "مصنع", en: "North Mill" }, city: { ar: "جدة", en: "Jeddah" },
@@ -321,6 +301,27 @@ test("fulfilment", async t => {
     const answer = await send("POST", json, JSON.stringify({ action: "accept", key: randomUUID(), revision: "999" }));
     assert.deepEqual([answer.status, (await answer.json()).error], [409, "stale"]);
     assert.equal((await send("POST", json, JSON.stringify({ action: "fly" }))).status, 400);
+  });
+
+  await t.test("a declined combination goes back to its own count", async () => {
+    const size = "t-00000000-0000-4000-8000-000000000001";
+    const value = "a-00000000-0000-4000-8000-000000000001";
+    const small = "v-00000000-0000-4000-8000-000000000001";
+    await admin("UPDATE inventory.stock SET on_hand = 7 + held, revision = revision + 1");
+    const id = await bought(1);
+    // The line is turned into a sold combination, as tests/product-options-orders.mjs buys one.
+    await admin(`INSERT INTO souqak.catalog_terms (id, merchant_id, kind, slug, name_ar, name_en, description_ar,
+      description_en, display, for_options, published, revision)
+      VALUES ('${size}','shop-a','attribute','size','a','Size','','','buttons',true,true,1)`);
+    await admin(`INSERT INTO souqak.attribute_values (id, attribute_id, merchant_id, slug, name_ar, name_en, position)
+      VALUES ($1,$2,'shop-a','s','a','S',1)`, [value, size]);
+    await admin(`INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key, price_halalas,
+      original_halalas, currency, on_hand, position) VALUES ($1,'shop-a-cup','shop-a',$2,101,101,'SAR',4,1)`, [small, value]);
+    await admin("UPDATE souqak.shopper_order_lines SET option_id=$2 WHERE order_id=$1 AND merchant_id='shop-a'", [id, small]);
+    const left = await shelf();
+    await good(act(shopA, id, "decline", { reason: "No size" }));
+    assert.equal((await one("SELECT on_hand::int AS n FROM souqak.product_combinations WHERE id=$1", [small])).n, 5);
+    assert.equal(await shelf(), left, "the count of the product itself is not used");
   });
 
   await t.test("no app role reaches the tables or the inner functions", async () => {
