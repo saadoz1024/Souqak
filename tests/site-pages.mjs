@@ -20,6 +20,7 @@ const people = {
   publisher: ["shop-a", ["vendor.store.read", "vendor.store.publish"]],
   other: ["shop-b", all],
   third: ["shop-c", all],
+  fourth: ["shop-d", all],
 };
 const page = (...content) => ({ root: { props: { accent: "#674096" } }, content });
 const title = value => page({ type: "Heading", props: { id: "t", value } });
@@ -29,7 +30,7 @@ const good = result => { assert.ok(result.ok, JSON.stringify(result)); return re
 test("a vendor's website", async t => {
   const { db, as, member, guest, count } = await openDatabase(people);
   t.after(() => db.close());
-  const [owner, reader, writer, publisher, other, third] = Object.keys(people).map(name => member(name));
+  const [owner, reader, writer, publisher, other, third, fourth] = Object.keys(people).map(name => member(name));
   const save = async (who, data) => good(await saveSitePage(who, "home", good(await readSitePage(who, "home")).revision, data)).revision;
   const draft = async (who = owner) => good(await readSitePage(who, "home"));
   const seen = async (handle = "cedar") => good(await publicSitePage(guest, handle, "home"));
@@ -83,6 +84,7 @@ test("a vendor's website", async t => {
     const unseen = { ok: false, code: "store_unseen", revision: "2" };
     assert.deepEqual(await publishSitePage(third, "home", "1", "1"), unseen, "a colleague saved a phone number since then");
     assert.deepEqual(await publishSitePage(third, "home", "1"), unseen, "no number");
+    assert.deepEqual(await publishSitePage(third, "home", "1", null), unseen, "null is no number either");
     assert.deepEqual((await publishSitePage(third, "home", "1", 2)).errors, { storeRevision: "invalid" });
     const post = await send(createSite(async () => third, origin), "POST", { action: "publish", revision: "1" })("shop-c", ["home"]);
     assert.deepEqual(await said(post), [409, { error: "store_unseen", revision: "2" }]);
@@ -90,7 +92,7 @@ test("a vendor's website", async t => {
     assert.equal((await publicSitePage(guest, "elm", "home")).code, "missing");
     assert.equal(await count("SELECT count(*) FROM appearance_private.live_versions WHERE merchant_id='shop-c'"), 0);
     const { store } = await draft(third);
-    assert.deepEqual([store.revision, store.profile.handle, store.profile.contact], ["2", "elm", { phone: "+966500000001", email: null }]);
+    assert.deepEqual([store.revision, store.profile.handle, store.profile.contact], ["2", "elm", { phone: "+966500000001", whatsapp: null, email: null }]);
     assert.equal(await count("SELECT count(*) FROM appearance_private.site_versions WHERE merchant_id='shop-c'"), 0);
     assert.deepEqual(good(await publishSitePage(third, "home", "1", "2")), { live: "1", store: "2" });
     assert.equal((await draft(third)).store, null, "live already, so nothing more goes out");
@@ -100,6 +102,7 @@ test("a vendor's website", async t => {
     assert.equal((await seen("elm")).contact.phone, "+966500000001");
     assert.equal(good(await publicStore(guest, "elm")).contact.phone, "+966500000001");
     assert.deepEqual(await publishSitePage(third, "home", "2", "1"), { ok: true, value: { live: "2" } }, "no number is needed any more");
+    assert.deepEqual(await publishSitePage(third, "home", "2", null), { ok: true, value: { live: "2" } }, "nor is null in the way");
   });
 
   await t.test("the older save is refused and nothing is lost", async () => {
@@ -290,6 +293,21 @@ test("a vendor's website", async t => {
     assert.deepEqual((await seen()).data.content[0].props.pic, { file: second });
   });
 
+  await t.test("the first website names a deleted logo, and lists the WhatsApp number that goes out with it", async () => {
+    const logo = await draftPicture("fourth", "shop-d");
+    good(await savePage(fourth, "0", { profile: { ...profile("fir", "Fir").profile, logoFileId: logo, contact: { whatsapp: "+966 50 000 0004" } } }));
+    good(await saveSitePage(fourth, "home", "0", title("Fir")));
+    const { rows: [{ revision }] } = await db.query("SELECT revision::text FROM souqak.files WHERE id=$1", [logo]);
+    assert.equal((await as("fourth", "shop-d", "SELECT souqak.delete_file($1,$2) AS answer", [logo, revision])).rows[0].answer.outcome, "ok");
+    const { store } = await draft(fourth);
+    assert.deepEqual(store.profile.contact, { phone: null, whatsapp: "+966500000004", email: null });
+    assert.deepEqual((await publishSitePage(fourth, "home", "1", store.revision)).errors, { "profile.logoFileId": "invalid" });
+    assert.deepEqual([(await publicStore(guest, "fir")).code, (await publicSitePage(guest, "fir", "home")).code], ["missing", "missing"]);
+    good(await savePage(fourth, "1", { profile: { logoFileId: null } }));
+    good(await publishSitePage(fourth, "home", "1", "2"));
+    assert.equal(good(await publicStore(guest, "fir")).contact.whatsapp, "+966500000004");
+  });
+
   const steps = (who, revision) => ({
     read: () => readSitePage(who, "home"), version: () => readSiteVersion(who, "home", "1"),
     save: () => saveSitePage(who, "home", revision, title("Taken over")), template: () => chooseTemplate(who, "home", revision, "calm"),
@@ -396,16 +414,24 @@ test("a vendor's website", async t => {
     const button = contact => ({ type: "Button", props: { id: contact, to: { kind: "contact", contact } } });
     const links = async () => { const { data, contact } = await seen("dune"); return [...data.content.map(one => one.props.to), contact]; };
     const change = async contact => good(await savePage(other, good(await readPage(other)).revision, { profile: { contact } })).revision;
-    const [phone, email] = ["phone", "email"].map(contact => ({ kind: "contact", contact }));
-    good(await publishSitePage(other, "home", await save(other, page(button("phone"), button("email")))));
-    assert.deepEqual(await links(), [null, null, null]);
+    const [phone, whatsapp, email] = ["phone", "whatsapp", "email"].map(contact => ({ kind: "contact", contact }));
+    good(await publishSitePage(other, "home", await save(other, page(button("phone"), button("whatsapp"), button("email")))));
+    assert.deepEqual(await links(), [null, null, null, null]);
     const revision = await change({ phone: "+966 50 000 0000" });
-    assert.deepEqual(await links(), [null, null, null], "saved in the store page, not published yet");
+    assert.deepEqual(await links(), [null, null, null, null], "saved in the store page, not published yet");
     good(await publishPage(other, revision));
-    assert.deepEqual(await links(), [phone, null, { phone: "+966500000000", email: null }]);
+    assert.deepEqual(await links(), [phone, null, null, { phone: "+966500000000", whatsapp: null, email: null }]);
+    good(await publishPage(other, await change({ whatsapp: "+966 50 000 0003" })));
+    assert.deepEqual(await links(), [null, whatsapp, null, { phone: null, whatsapp: "+966500000003", email: null }]);
     good(await publishPage(other, await change({ email: "shop@example.invalid" })));
-    assert.deepEqual(await links(), [null, email, { phone: null, email: "shop@example.invalid" }], "the page itself was not published again");
-    assert.deepEqual((await draft(other)).data.content.map(one => one.props.to), [phone, email], "the vendor's draft keeps both");
+    assert.deepEqual(await links(), [null, null, email, { phone: null, whatsapp: null, email: "shop@example.invalid" }], "the page itself was not published again");
+    assert.deepEqual((await draft(other)).data.content.map(one => one.props.to), [phone, whatsapp, email], "the vendor's draft keeps all");
+    // A store page that was saved and published before there was a WhatsApp number.
+    await db.exec(`UPDATE appearance_private.drafts SET layout = layout #- '{profile,contact,whatsapp}' WHERE merchant_id='shop-b'`);
+    const old = good(await readPage(other));
+    assert.ok(!("whatsapp" in old.page.profile.contact));
+    good(await publishPage(other, good(await savePage(other, old.revision, { profile: { description: { ar: "", en: "Old" } } })).revision));
+    assert.deepEqual(await links(), [null, null, email, { phone: null, email: "shop@example.invalid" }]);
   });
 
   await t.test("kept drafts stay at twenty, published versions all stay", async () => {

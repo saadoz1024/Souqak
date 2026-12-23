@@ -96,13 +96,13 @@ export async function restoreSiteVersion(member: Member, page: SitePageName, rev
 }
 
 /** Shoppers see the draft with this number. While the store page was never published it goes out too, with its
- * contact, hours and policies. `storeRevision` is the draft of it that the person was looking at. Without it, or
+ * contact, hours and policies. `storeRevision` is the draft of it that the person was looking at. Without it (or with null), or
  * when somebody changed it since, the answer is `store_unseen` with the newest number. */
 export async function publishSitePage(member: Member, page: SitePageName, revision: unknown, storeRevision?: unknown):
   Promise<Result<Fields>> {
   if (!may(member, "publish")) return refuse("denied");
   if (!isRevision(revision)) return badRevision(revision);
-  if (storeRevision !== undefined && !isRevision(storeRevision)) return badRevision(storeRevision, "storeRevision");
+  if (storeRevision !== undefined && storeRevision !== null && !isRevision(storeRevision)) return badRevision(storeRevision, "storeRevision");
   return call(member.query, "SELECT souqak.publish_site_page($1,$2,$3::bigint,$4::bigint) AS answer",
     [member.merchantId, page, revision, storeRevision ?? null],
     answer => ({ live: answer.revision, ...(typeof answer.store === "string" && { store: answer.store }) }), linkField);
