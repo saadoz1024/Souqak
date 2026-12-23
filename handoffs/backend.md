@@ -65,6 +65,17 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, twelfth session. This part wins over everything below.**
+
+| Piece | State |
+|---|---|
+| Staff and users | Head of `backend/staff` = 85f70299 (55d61a53 + one line in tests/applications.mjs: the right to invite now reaches the membership). Full check: types, migrations, db1 (`logs-staff-1`), db2, db4, unit1, unit2, runner (`logs-staff-2`) green; db3 was red only from that line, runs again in `logs-staff-3`. Native suites: `logs-native-staff-3`. Code Review has it next, told of 85f70299. Then join into `backend/base` (worktree `backend-base`, 1bd36fb9 local), push, tell Design Review and Frontend, one report to the Head |
+| Database 2 | No helper any more, I finish it. The suite and a new throwaway `tests/zz-break-backup.mjs` (one restore, all breaks in transactions; never commit it) run in `logs-backup-1`. Then `docs/operations/backup-restore.md`, commit |
+| Folders `catalog-...` | Cause found: `tests/persistent-catalog-db.mjs` never deleted its folder, also when green. Repaired in b7548419 (four tests, also after a failure), in main since part 9. Runs from part 9 on leave none. The 116 old ones wait for Saad. A run that is killed from outside can still leave one |
+| Registering | Next, in the worktree `backend-opening` |
+
+**Older, eleventh session:**
+
 **Newest, 23 December, eleventh session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
 
 **Order of the Head:** 1 public profile, 2 enquiries closed, 3 staff, 4 (helper) database 2, 5 registering, then waybill, services, affiliates, booking, then speed. One report when 1 to 3 are done. New migrations only, nothing into main by us, at most two sonnet helpers. A supplier or factory that changes its public name after the approval: no decision, the Head asks Saad; change nothing, each change stays in the history with who and when.
