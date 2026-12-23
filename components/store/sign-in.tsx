@@ -12,11 +12,13 @@ const tiles: [string, string?][] = [
 ];
 
 /** W011, and W012 after a refusal. `open` is false when this app runs without accounts. */
-export function SignIn({ lang, next, open, answer: first = null }: {
+export function SignIn({ lang, next, open, ended = false, answer: first = null }: {
   lang: Locale;
   /** The page to open afterwards, already checked by nextPage. */
   next: string;
   open: boolean;
+  /** The person was signed in and is asked again. */
+  ended?: boolean;
   answer?: SignInAnswer | null;
 }) {
   const form = useRef<HTMLFormElement>(null);
@@ -24,6 +26,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState(first);
+  const [again, setAgain] = useState(false);
   // Too many tries: this address must wait. Another address may try at once.
   const held = useRef("");
   const holding = answer?.kind === "wait";
@@ -48,7 +51,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
 
   useEffect(() => {
     if (answer?.kind !== "wait") return;
-    const timer = setTimeout(() => setAnswer(null), Math.min(answer.ms, 2 ** 31 - 1));
+    const timer = setTimeout(() => { setAnswer(null); setAgain(true); }, Math.min(answer.ms, 2 ** 31 - 1));
     return () => clearTimeout(timer);
   }, [answer]);
 
@@ -58,6 +61,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
     if (busy || holding || !open || !email || !password) return;
     held.current = email;
     setBusy(true);
+    setAgain(false);
     setAnswer(null);
     const result = await signIn(email, password);
     // A normal navigation: every page is drawn again for the signed-in person.
@@ -70,7 +74,8 @@ export function SignIn({ lang, next, open, answer: first = null }: {
   const refused = answer?.kind === "refused";
   const words = answer ? signInWords(answer, lang) : "";
   const reason = !open ? signInWords({ kind: "closed" }, lang)
-    : !filled ? t("اكتب البريد وكلمة المرور أولًا.", "Enter your email and password first.") : "";
+    : !filled ? t("اكتب البريد وكلمة المرور أولًا.", "Enter your email and password first.")
+    : again ? t("يمكنك المحاولة مرة أخرى الآن.", "You can try again now.") : "";
 
   return (
     <div className={css.split}>
@@ -81,7 +86,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
             <img src="/design/sign-in-demo/mark.webp" alt="" width="34" height="37" />
           </a>
           <h1>{t("مرحبًا بعودتك !", "Welcome back!")}</h1>
-          <p className={css.lead}>{t("قم بتسجيل الدخول الآن واشتري العناصر التي قمت بحفظها في سلة التسوق الخاصة بك.",
+          <p className={css.lead}>{ended ? t("انتهت جلستك. سجّل الدخول مرة أخرى للمتابعة.", "Your session has ended. Sign in again to go on.") : t("قم بتسجيل الدخول الآن واشتري العناصر التي قمت بحفظها في سلة التسوق الخاصة بك.",
             "Sign in now and buy the items you saved in your shopping cart.")}</p>
 
           {/* Google, Apple and "Remember me" are in the approved picture. They wait for the owner's decision. */}
@@ -117,7 +122,7 @@ export function SignIn({ lang, next, open, answer: first = null }: {
           {/* Recovery (W013) and registration (W016) are closed on the server, so these are words, not links. */}
           <p className={css.forgot}>{t("نسيت كلمة المرور ؟", "Forgot password?")}</p>
           <div className={css.under}>
-            <button type="submit" className={css.button} disabled={!open || !filled || busy || holding} aria-describedby="sign-in-reason">
+            <button type="submit" className={css.button} disabled={!open || !filled} aria-disabled={busy || holding || undefined} aria-describedby="sign-in-reason">
               {busy ? t("جارٍ تسجيل الدخول…", "Signing in…") : t("تسجيل الدخول", "Sign in")}
             </button>
             <p className={css.reason} id="sign-in-reason" role="status">{reason}</p>

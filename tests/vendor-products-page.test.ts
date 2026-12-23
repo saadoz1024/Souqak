@@ -42,7 +42,8 @@ test("without a right its controls and numbers are gone", () => {
   assert.equal(seen.match(/role="switch"[^>]*disabled=""/g)?.length, 4);
   const closed = page("en", { open: false });
   assert.match(closed, /Your store is closed/);
-  assert.equal(closed.match(/role="switch"[^>]*disabled=""/g)?.length, 1, "a closed store can still hide");
+  assert.equal(closed.match(/role="switch"[^>]*disabled=""/g)?.length, 4, "the server refuses every change in a closed store");
+  assert.match(closed, /ask the Souqak team/);
 });
 
 test("empty, nothing found, no access, failed and closed each say so", () => {
@@ -67,6 +68,7 @@ test("the address keeps what is known and drops the rest", () => {
   assert.equal(listAddress("s", read, { page: "3" }), "/vendor/products?store=s&search=cup&category=home&stock=in&page=3");
   assert.equal(listAddress("s", { ...read, page: "3" }, { stock: "", size: "20" }), "/vendor/products?store=s&search=cup&category=home&size=20", "a new choice starts at page 1");
   assert.equal(readAddress(new URLSearchParams({ search: "a\u0000b" })).search, "ab");
+  assert.equal(readAddress(new URLSearchParams({ search: "a".repeat(199) + "🎁" })).search, "a".repeat(199), "no half emoji");
 });
 
 test("status, count words and what may be asked", () => {
@@ -93,7 +95,7 @@ test("a change sends the version and every refusal has its own words", async () 
   assert.equal(await said(401, { error: "signed_out" }), "signed_out");
   assert.equal(await said(503, { error: "unconfirmed" }), "unconfirmed");
   assert.equal(await said(503, { error: "unavailable" }), "failed");
-  assert.equal(await changeOne("s", one, "delete", async () => new Response("<html>", { status: 502 })), "failed");
+  assert.equal(await changeOne("s", one, "delete", async () => new Response("<html>", { status: 502 })), "unconfirmed");
   assert.equal(await changeOne("s", one, "delete", async () => { throw TypeError("offline"); }), "unconfirmed");
   const all: Refusal[] = ["denied", "missing", "stale", "bought", "unconfirmed", "signed_out", "failed"];
   for (const lang of ["ar", "en"] as const) {

@@ -57,7 +57,8 @@ export function Dashboard({ lang, current, header, children }: {
         : <StoreHeader lang={lang} categories={header.categories} basket={header.first?.count ?? 0} visitor={header.visitor} here={header.here} />}
       <div className={css.body}>
         <nav className={css.side} aria-labelledby="side-title">
-          <p className={css.title} id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
+          <div className={css.title}><p id="side-title">{t("لوحة التحكم", "Dashboard")}</p>
+            <p className={css.soon}>{t("الصفحات الأخرى غير متاحة بعد", "The other pages are not available yet")}</p></div>
           <div className={css.menu}>
             <ul>
               {places.map(({ key, icon, on, ar, en, href }) => {
@@ -66,7 +67,7 @@ export function Dashboard({ lang, current, header, children }: {
                 return (
                   <li key={key}>
                     {href ? <a className={now ? css.place + " " + css.now : css.place} href={href} aria-current={now ? "page" : undefined}>{inside}</a>
-                      : <span className={css.place}>{inside}</span>}
+                      : <span className={css.place + " " + css.later}>{inside}</span>}
                   </li>
                 );
               })}

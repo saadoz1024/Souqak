@@ -50,6 +50,15 @@ export default async function check({ origin, people, as }) {
   async function step(name, work) {
     try { await work(); console.log("ok   " + name); } catch (error) { failures.push(name); console.log("FAIL " + name + "\n     " + error.message.split("\n").slice(0, 6).join("\n     ") + "\n     " + error.stack.match(/vendor-products\.mjs:\d+/g)?.[0]); }
   }
+  async function until(read, wanted) {
+    let last;
+    for (let n = 0; n < 80; n++) {
+      last = await read().catch(() => undefined);
+      if (last === wanted) return;
+      await new Promise(done => setTimeout(done, 100));
+    }
+    assert.equal(last, wanted);
+  }
   async function healthy(page, errors, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
     assert.deepEqual(await page.evaluate(() => [...document.images].filter(i => i.complete && !i.naturalWidth).map(i => i.src)), [], "no broken picture");
@@ -169,7 +178,65 @@ export default async function check({ origin, people, as }) {
     await settled();
     assert.equal(await product(10).getByRole("switch").isChecked(), true);
     await page.unroute("**/api/vendor/products/**");
-    errors.splice(0); // the browser logs the broken request itself
+    // The whole connection is cut: the page and its message stay, also for a filter and a search.
+    await context.setOffline(true);
+    const before = page.url();
+    await product(10).getByRole("switch").click();
+    await message.getByText(ar ? /انقطع الاتصال/ : /The connection broke/).waitFor();
+    await shot(page, `V056-offline-${lang}-${width}`);
+    await button("حدّث القائمة", "Load the list again").click();
+    await main.locator("select").first().selectOption({ index: 1 });
+    await message.getByText(ar ? /لا يوجد اتصال/ : /There is no internet connection/).waitFor();
+    await search.fill("zzz");
+    await page.waitForTimeout(600);
+    assert.equal(page.url(), before);
+    assert.equal(await rows.count(), 10, "the list stays");
+    assert.equal(await main.locator("select").first().inputValue(), "", "the filter goes back");
+    await search.fill("");
+    await page.waitForTimeout(600);
+    // Somebody hides it meanwhile. The list is read again by itself once the connection is back.
+    await as(null, "UPDATE souqak.products SET published = false, revision = revision + 1 WHERE id = 'test-one-product-10'");
+    await product(10).getByRole("switch").click();
+    await message.getByText(ar ? /انقطع الاتصال/ : /The connection broke/).waitFor();
+    await context.setOffline(false);
+    await until(() => product(10).getByRole("switch").isChecked(), false);
+    await as(null, "UPDATE souqak.products SET published = true, revision = revision + 1 WHERE id = 'test-one-product-10'");
+    await page.reload({ waitUntil: "networkidle" });
+    errors.splice(0); // the browser logs the broken requests itself
+
+    // A proxy answers instead of us: nobody knows whether it was saved.
+    await page.route("**/api/vendor/products/**", route => route.fulfill({ status: 502, body: "<html>" }), { times: 1 });
+    await product(10).getByRole("switch").click();
+    await message.getByText(ar ? /قد يكون التغيير حُفظ/ : /may have been saved/).waitFor();
+    await button("حدّث القائمة", "Load the list again").click();
+    await settled();
+
+    // Two saves at once: both results stay, and a product on its way is not left out in silence.
+    await page.route("**/api/vendor/products/**", async route => { await new Promise(done => setTimeout(done, 500)); await route.continue(); });
+    const pair = [9, 10];
+    await product(pair[0]).getByRole("switch").click();
+    for (const n of pair) await product(n).getByRole("checkbox").first().check();
+    await button("إخفاء", "Hide").click();
+    await message.getByText(ar ? /ما زال يُحفظ/ : /Still being saved/).waitFor();
+    await until(() => message.getByText(ar ? "أُخفي عن المتجر: منتج واحد" : "Hidden from the store: 1 product").count(), 2);
+    await settled();
+    await page.unroute("**/api/vendor/products/**");
+    for (const n of pair) await product(n).getByRole("checkbox").first().check();
+    await button("نشر", "Publish").click();
+    await message.getByText(ar ? "نُشر: منتجان" : "Published: 2 products").waitFor();
+    await settled();
+    errors.splice(0);
+
+    // A product that leaves the filtered list takes the keyboard's place with it: the title gets it.
+    await main.locator("select").nth(1).selectOption("published");
+    await page.waitForURL(/status=published/);
+    await settled();
+    await product(pair[0]).getByRole("switch").focus();
+    await page.keyboard.press("Space");
+    await until(() => product(pair[0]).count(), 0);
+    await until(() => page.evaluate(() => document.activeElement?.tagName), "H1");
+    await as(null, "UPDATE souqak.products SET published = true, revision = revision + 1 WHERE id = $1", [`test-one-product-${pair[0]}`]);
+    await page.goto(origin + list, { waitUntil: "networkidle" });
 
     // Deleting: refused in the store, asked first, and "keep" keeps it.
     const n = ar ? 7 : 6;
@@ -203,6 +270,44 @@ export default async function check({ origin, people, as }) {
     await context.close();
   });
 
+  await step("the last product of the last page", async () => {
+    const { context, page } = await open("vendor", "en", 1440, list);
+    const { total } = await page.evaluate(async () => (await (await fetch("/api/vendor/products/test-one")).json()).result);
+    for (let n = total; n <= 10; n++) await as(null, `INSERT INTO souqak.products VALUES ($1,'test-one',$1,false,'منتج أخير','Last ' || $1,'وصف','Text','home','brand',1000,1000,4,'store',1)`, [`last-${n}`]);
+    await page.goto(origin + list + "&page=2", { waitUntil: "networkidle" });
+    const boxes = page.locator("main tbody tr");
+    assert.ok(await boxes.count() >= 1);
+    // All that is on this page: hide first, then delete.
+    await page.getByLabel("Select all").check();
+    await page.locator("main").getByRole("button", { name: "Hide", exact: true }).click();
+    await page.locator('main div[role="status"] li').first().waitFor();
+    await page.waitForFunction(() => !document.querySelector('main [aria-busy="true"]'));
+    if (!await page.getByLabel("Select all").isChecked()) await page.getByLabel("Select all").check();
+    await page.locator("main").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.waitForURL(url => !url.search.includes("page="));
+    await page.getByText(/^Deleted: /).waitFor();
+    await until(() => page.evaluate(() => document.activeElement !== document.body), true);
+    await context.close();
+  });
+  await step("the session ends during a bulk change", async () => {
+    const { context, page } = await open("vendor", "en", 1440, list);
+    await page.getByLabel("Select all").check();
+    let sent = 0;
+    await page.route("**/api/vendor/products/**", route => sent++ ? route.fulfill({ status: 401, json: { error: "signed_out" } }) : route.fulfill({ json: { result: {} } }));
+    await page.locator("main").getByRole("button", { name: "Hide", exact: true }).click();
+    await page.getByText("Hidden from the store: 1 product").waitFor();
+    await page.getByText(/^Not changed: \d+ products\. Your session has ended/).waitFor();
+    assert.equal(sent, 2, "nothing is sent after that");
+    await page.unroute("**/api/vendor/products/**");
+    await context.clearCookies({ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name });
+    await page.getByRole("link", { name: "Sign in", exact: true }).last().click();
+    await page.waitForURL(/\/sign-in\?next=/);
+    await context.addCookies([{ name: contexts.get("vendor").cookies.find(({ name }) => name.includes("souqak-session")).name, value: "0".repeat(64), url: origin }]);
+    await page.goto(origin + list);
+    await page.getByText("Your session has ended. Sign in again to go on.").waitFor();
+    await context.close();
+  });
   await step("log out ends the session", async () => {
     const { context, page } = await open("closedStore", "en", 1440, "/vendor/products");
     await page.getByRole("button", { name: "Log out" }).click();

@@ -88,6 +88,7 @@
 .list td > .cutText { display: block; padding-block: 2px; }
 .picture { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; overflow: hidden; border-radius: 5px; color: var(--grey); background: var(--line); }
 .picture img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.list td .unknown { color: var(--grey); font-size: 12px; line-height: 16px; }
 .pill { display: inline-block; padding: 7px 15px; border: 1px solid; border-radius: 16px; font-size: 12px; line-height: 16px; white-space: nowrap; }
 .on { border-color: #abf0c6; color: #0c7a47; background: #ecfdf3; }
 .off { border-color: var(--line); color: var(--grey); background: #f9fafc; }
@@ -121,11 +122,14 @@ tr[aria-busy="true"] .acts { opacity: .6; }
 .size .pick { inline-size: 64px; border-color: var(--line); border-radius: 12px; background: none; }
 .size .pick select { color: var(--grey); }
 
-.messageBox { position: fixed; z-index: 3; inset-block-end: 24px; inset-inline: 16px; pointer-events: none; }
+/* In its own row above the page numbers, and always in sight while the list is longer than the window. */
+.messageBox { position: sticky; z-index: 3; inset-block-end: 24px; pointer-events: none; }
+.messageBox:not(:empty) { margin-block-start: 16px; }
 .message { display: flex; align-items: center; gap: 8px; inline-size: fit-content; max-inline-size: min(100%, 640px); margin-inline: auto; padding: 4px 16px; padding-inline-end: 4px; outline: 1px solid transparent; border-radius: 12px; color: #fff; background: #0c0a20; line-height: 22px; pointer-events: auto; }
-.message ul { max-block-size: 40vh; overflow: auto; }
-.message button { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border-radius: 8px; }
-.message button:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.message ul { max-block-size: 40vh; padding-block: 8px; overflow: auto; }
+.message button, .message .again { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border-radius: 8px; }
+.message .again { inline-size: auto; padding-inline: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.message button:focus-visible, .message .again:focus-visible { outline-color: #fff; outline-offset: -4px; }
 
 .ask { inline-size: 400px; max-inline-size: calc(100% - 34px); padding: 32px; border: 0; border-radius: 16px; color: #1f2029; background: #fff; text-align: center; }
 .ask::backdrop { background: rgb(22 21 36 / 20%); backdrop-filter: blur(5px); }
@@ -180,6 +184,7 @@ tr[aria-busy="true"] .acts { opacity: .6; }
   .row { gap: 12px; }
   .row .pick, .row .more { flex: 1 0 100%; }
   .figures, .figures[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .figures[data-n="3"] li:last-child { grid-column: 1 / -1; }
   .figure { flex-direction: column; align-items: flex-start; block-size: auto; padding: 12px; }
   .mark { inset-inline: auto 12px; inline-size: 44px; block-size: 44px; }
   .bulks { flex: 1 0 100%; margin: 0; }
