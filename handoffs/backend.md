@@ -65,6 +65,36 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
+**Newest, 23 December, tenth session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
+
+**Order of the Head:** public profile, staff and users, registering, then waybill, services, affiliates, booking. New migrations only, nothing into main by us, at most two sonnet helpers.
+
+**Done**
+- **Proof of the closed switches:** `save/exact2-8` to `exact2-23` on GitHub. GitHub & Deployment compared them and goes on with part 8. Parts up to 7 are in main (56227c8e).
+- **`backend/base` = 635a1cd9, pushed:** opening a store, plan step, documents, stock, kept drafts, main with part 7. PASS from Code Review. Full check on 184a08e1: 1423 passed, 0 failed, 1 skipped; 635a1cd9 differs only under `tools/demo`. 20 native suites green (11 on 15cc30f4, 9 on 184a08e1); `merchant-pilot-db` was red only from a connection timeout, 11 of 11 alone.
+- Told: Frontend, Vendor, Website UI, Supplier, Quality, and the report of points 1 and 2 to the Head.
+- In a join with main: `lib/server/merchant-appearance.ts` and its two routes stay deleted here (removed in a1b5e870), main still has them.
+
+**In hand**
+| Piece | State |
+|---|---|
+| Public profile of supplier and factory | 05ef8836, branch `backend/public-profile`, worktree `backend-opening`, local. Migration `2027-01-01-business-profile.sql`. Its tests 12 of 12, native 3 of 3, seven rules broken on purpose all caught. Full check running: logs `logs-profile-05ef` in the tools folder. Code Review asked (635a1cd9..05ef8836). After both: join into `backend/base`, push, tell the Supplier officer (mcp:launch:4f8522d0063be69fd2c1b59a00e1d6ded3022f13e5c1f7032062541a3011c266, has the shape already) and Frontend |
+| Database points 1 and 2 | A sonnet helper continues in `backend-database`; reads `handoffs/backend-database-drills.md` there. It ends with this session |
+| Staff and users | Shape agreed with Design Review (mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913), see below. Not started in code when this was written |
+
+**Staff, what I promised Design Review**
+- `GET|POST /api/vendor/team/{store}`, `POST /api/vendor/team/{store}/{person}` with edit, rights, stop, start, remove, renew. Rights `vendor.team.read`, `.invite`, `.manage`.
+- `id` is a team record, not the account. Name, email, phone are what the store typed, never the person's own profile. The email cannot be edited. `revision` per person.
+- An invitation waits 14 days by the digest of the email; the person accepts it themselves at `GET|POST /api/account/invitations`. The answer never says whether the email has an account. Nothing is sent.
+- `lastSignInAt` comes from `auth_private.history` (`signed_in`), only after the person joined.
+- Six roles: manager, orders, products, support, accountant, assistant. Their rights are our starting values, Saad decides.
+- Answers: 409 taken, stale, last_owner, expired; 403 beyond, own.
+- Waybill: filters `product` and `stage=ready_to_ship` on the store's order list. Affiliate: `rate` 5 to 30, figures, no payout. Services and booking behind a switch that is off. Coupon without an end: noted, not promised.
+
+**Later questions for Saad, sent to the Head:** a plan chosen before the approval starts on the day of the approval; whether small changes of a public profile may stay visible without a new yes.
+
+**Older, ninth session:**
+
 **Newest, 23 December, ninth session. This part wins over everything below. A fresh session reads only this part, "Left, in order" points 5 to 9 and the conditions of the eighth session, and "Limits".**
 
 **Orders of the Head today:** opening a store, then the plan step (both approved), then full check of everything together after Code Review, merge, and one report. Then database 1 to 3, registering, V057, gaps. Closing a store by the vendor stays out. At least one document per kind is fine as a start. No pull requests from us. At most four test databases for us and helpers.
