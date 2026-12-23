@@ -286,6 +286,48 @@ test("fulfilment", async t => {
     assert.equal(done.status, "completed");
     assert.equal((await good(receivePurchase(shopA, id, { revision: mine.revision }))).status, "completed");
     assert.equal((await read(mina, id, "supplier")).stage, "completed");
+
+    // A size or colour that the accepted quote holds: sold when it has left, free again when declined.
+    const size = "t-00000000-0000-4000-8000-000000000002";
+    const value = "a-00000000-0000-4000-8000-000000000002";
+    const wide = "v-00000000-0000-4000-8000-000000000002";
+    await admin(`INSERT INTO souqak.catalog_terms (id, merchant_id, kind, slug, name_ar, name_en, description_ar,
+      description_en, display, for_options, published, revision)
+      VALUES ('${size}','store-m','attribute','width','a','Width','','','buttons',true,true,1)`);
+    await admin(`INSERT INTO souqak.attribute_values (id, attribute_id, merchant_id, slug, name_ar, name_en, position)
+      VALUES ($1,$2,'store-m','w','a','Wide',1)`, [value, size]);
+    await admin(`INSERT INTO souqak.product_combinations (id, product_id, merchant_id, value_key, price_halalas,
+      original_halalas, currency, on_hand, position) VALUES ($1,'sheet','store-m',$2,101,101,'SAR',20,1)`, [wide, value]);
+    const stock = async () => Object.values(await one(
+      "SELECT on_hand::int, held::int FROM souqak.product_combinations WHERE id=$1", [wide]));
+    /** Another accepted order of five wide sheets, as if its acceptance had held them. */
+    async function again(number) {
+      const next = `so-2099-0000${number}`;
+      await admin("INSERT INTO souqak.orders (id, merchant_id, status) VALUES ($1,'store-m','pending')", [next]);
+      await admin(`INSERT INTO sourcing.quotes SELECT (jsonb_populate_record(q, jsonb_build_object(
+        'id', $1::text, 'order_id', NULL, 'state', 'offered', 'closed_at', NULL, 'closed_by', NULL))).*
+        FROM sourcing.quotes q WHERE q.order_id = $2`, [`q-2099-0000${number}`, id]);
+      await admin(`INSERT INTO sourcing.versions SELECT (jsonb_populate_record(v,
+        jsonb_build_object('quote_id', $1::text, 'sent_at', NULL))).* FROM sourcing.versions v
+        JOIN sourcing.quotes q ON q.id = v.quote_id WHERE q.order_id = $2`, [`q-2099-0000${number}`, id]);
+      await admin(`INSERT INTO sourcing.lines SELECT (jsonb_populate_record(l,
+        jsonb_build_object('quote_id', $1::text, 'option_id', $3::text))).* FROM sourcing.lines l
+        JOIN sourcing.quotes q ON q.id = l.quote_id WHERE q.order_id = $2`, [`q-2099-0000${number}`, id, wide]);
+      await admin(`UPDATE sourcing.quotes SET order_id=$2, state='accepted', closed_at=now(), closed_by='vendor'
+        WHERE id=$1`, [`q-2099-0000${number}`, next]);
+      await admin("UPDATE souqak.product_combinations SET held = held + 5 WHERE id=$1", [wide]);
+      return next;
+    }
+    const sending = await again(1);
+    await good(act(mina, sending, "accept", {}, "supplier"));
+    await good(act(mina, sending, "ship", { lines: [{ line: 1, quantity: 2 }] }, "supplier"));
+    assert.deepEqual(await stock(), [20, 5], "still held while pieces wait");
+    await good(act(mina, sending, "ship", {}, "supplier"));
+    assert.deepEqual(await stock(), [15, 0]);
+    const refusing = await again(2);
+    await good(act(mina, refusing, "decline", { reason: "No width" }, "supplier"));
+    assert.deepEqual(await stock(), [15, 0], "given back");
+    assert.equal((await read(mina, refusing, "supplier")).lines[0].optionEn, "Wide");
   });
 
   await t.test("the routes: our own site, signed in, readable input", async () => {

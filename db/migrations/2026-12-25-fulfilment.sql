@@ -116,6 +116,29 @@ CREATE TRIGGER start_wholesale AFTER UPDATE ON sourcing.quotes
     FOR EACH ROW WHEN (NEW.order_id IS NOT NULL AND OLD.order_id IS NULL)
     EXECUTE FUNCTION souqak.start_wholesale();
 
+-- Accepting a quote holds the stock of each line with a size or colour. The goods are sold when the whole
+-- order has left, and given back when it is declined. A line without one holds nothing.
+CREATE FUNCTION souqak.move_wholesale_stock() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    wanted record;
+BEGIN
+    FOR wanted IN
+        SELECT l.option_id, l.quantity FROM sourcing.quotes q
+        JOIN sourcing.lines l ON l.quote_id = q.id AND l.version = q.version
+        WHERE q.id = NEW.quote_id AND l.option_id IS NOT NULL
+        ORDER BY l.product_id COLLATE "C", l.option_id COLLATE "C"
+    LOOP
+        PERFORM souqak.move_option_stock(wanted.option_id, wanted.quantity,
+            CASE NEW.status WHEN 'shipped' THEN 'sell' ELSE 'release' END);
+    END LOOP;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER move_wholesale_stock AFTER UPDATE ON souqak.wholesale_orders
+    FOR EACH ROW WHEN (NEW.status <> OLD.status AND NEW.status IN ('shipped', 'cancelled'))
+    EXECUTE FUNCTION souqak.move_wholesale_stock();
+
 -- Quotes accepted before this migration.
 SELECT souqak.open_wholesale(q) FROM sourcing.quotes q WHERE q.order_id IS NOT NULL;
 
@@ -197,7 +220,9 @@ BEGIN
             'shippingMinor', v.shipping_halalas, 'totalMinor', v.total_halalas,
             'declineReason', souqak.decline_reason(w.order_id, w.supplier_id),
             'lines', (SELECT jsonb_agg(jsonb_build_object('line', l.position, 'productId', l.product_id,
-                    'nameAr', l.name_ar, 'nameEn', l.name_en, 'quantity', l.quantity,
+                    'nameAr', l.name_ar, 'nameEn', l.name_en, 'optionId', l.option_id,
+                    'optionAr', souqak.combination_label(l.option_id, 'ar'),
+                    'optionEn', souqak.combination_label(l.option_id, 'en'), 'quantity', l.quantity,
                     'unitPriceMinor', l.unit_price_halalas, 'amountMinor', l.total_halalas) ORDER BY l.position)
                 FROM sourcing.lines l WHERE l.quote_id = q.id AND l.version = q.version),
             'parcels', souqak.parcels_view(w.order_id, w.supplier_id))
@@ -690,7 +715,7 @@ $$;
 ---------------------------------------------------------------------------------------------------
 -- Who may call what.
 
-REVOKE ALL ON FUNCTION souqak.open_wholesale(sourcing.quotes), souqak.start_wholesale(),
+REVOKE ALL ON FUNCTION souqak.open_wholesale(sourcing.quotes), souqak.start_wholesale(), souqak.move_wholesale_stock(),
     souqak.ordered_lines(text,text), souqak.unpacked_lines(text,text), souqak.stage(text,text,text),
     souqak.parcels_view(text,text), souqak.decline_reason(text,text), souqak.wholesale_view(text,text),
     souqak.seller_view(text,text,text), souqak.make_parcel(text,text,text,jsonb),

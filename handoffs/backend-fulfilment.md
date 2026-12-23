@@ -35,6 +35,11 @@ Order: `D:/Souqak-Setup/backend/orders/piece-11.md`, rules `D:/Souqak-Setup/back
 
 Refusals: `stale` (with `revision`), `state` (that step is not possible now), `conflict` (same key, other content).
 
+## Stock of a wholesale order (with piece 6, ee73f4d9)
+Accepting a quote holds lines that name a size or colour. A trigger here sells them when the order is `shipped` and
+releases them at `cancelled`. Lines without one hold nothing. An optioned order accepted without a hold could not be
+declined or shipped: none exists, because nothing is released yet.
+
 ## Choices of the builder, not of Saad
 - Decline is possible from `new` and `accepted`, while no parcel has left. From `accepted` the buyer's notice says cancelled.
 - `ship` sends the waiting parcels; with `lines`, or with none waiting, it makes one first. No `lines` means all that is left.
