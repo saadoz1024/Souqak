@@ -10,12 +10,13 @@
 //   SOUQAK_REGISTRATION=1       everybody: a new account, and a new password when the old one is forgotten.
 //                               It also needs a mailbox (see mailbox.ts), and today that is one on this computer only
 //   SOUQAK_SERVICES=1           a vendor: marketing companies, models and influencers
+//   SOUQAK_AFFILIATES=1         a vendor: the commission offered to marketers. Nothing is counted or paid
 //
 // Anything but "1" is off. The functions themselves ask, not only the routes, because a page may call them directly.
 const switches = {
   stores: "SOUQAK_PUBLIC_STORES", sales: "SOUQAK_PUBLIC_SALES", customers: "SOUQAK_CUSTOMER_LISTS",
   investors: "SOUQAK_INVESTOR_FIGURES", returnPhotos: "SOUQAK_RETURN_PHOTOS", supplierPictures: "SOUQAK_SUPPLIER_PICTURES",
-  registration: "SOUQAK_REGISTRATION", services: "SOUQAK_SERVICES",
+  registration: "SOUQAK_REGISTRATION", services: "SOUQAK_SERVICES", affiliates: "SOUQAK_AFFILIATES",
 } as const;
 
 export type Switch = keyof typeof switches;

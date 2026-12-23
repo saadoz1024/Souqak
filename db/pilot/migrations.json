@@ -239,5 +239,9 @@
   [
     "2027-01-06-services.sql",
     "814893270870503c47958d840a3cae69dfee16091791f5f57aced9ea469c5550"
+  ],
+  [
+    "2027-01-07-affiliates.sql",
+    "9cd4269fff78a0806facbd2225f9e0baeb2a6fcac0922faf1e29be102db0f99c"
   ]
 ]

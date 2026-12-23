@@ -35,6 +35,7 @@ const statuses = new Map([
   // lib/server/access-switches.ts
   ["stores_closed", 503], ["sales_closed", 503], ["customers_closed", 503], ["investors_closed", 503],
   ["messages_closed", 503], ["registration_closed", 503], ["services_closed", 503],
+  ["affiliates_closed", 503],
 ]);
 
 /** `{ result }`, or `{ error }` with `fields`, `revision`, `field` or `missing` beside it. */
