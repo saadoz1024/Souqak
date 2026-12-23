@@ -42,10 +42,7 @@ const right = {
   "staff/content/[[...path]]": { path: ["items"] },
   "vendor/store/[store]/[[...path]]": { path: [] },
 };
-const bodies = {
-  "vendor/products/[store]": { key: uuid, product: { nameAr: "كوب", nameEn: "Cup", descriptionAr: "كوب قهوة",
-    descriptionEn: "Coffee cup", priceMinor: 4500, currency: "SAR" } },
-};
+const bodies = { "catalog/visits": { kind: "product", name: "test-one-product-1" } };
 
 /** The names in an address. A store is one of the person who is signed in. */
 const paramsOf = route => ({
@@ -117,10 +114,12 @@ test("a page opened for one account never writes for another", async t => {
 });
 
 test("guests, signing in and out, and a page that was open before the release", async t => {
+  process.env.SOUQAK_PUBLIC_SALES = "1";
+  t.after(() => { delete process.env.SOUQAK_PUBLIC_SALES; });
   const { people, as, close } = await openTestPeople({ origin });
   t.after(close);
-  const [signIn, signOut, me, saved] = (await Promise.all(["account/sign-in", "account/sign-out", "account",
-    "account/saved"].map(route => import(new URL(route + "/route.ts", root)))));
+  const [signIn, signOut, me, saved, visits] = (await Promise.all(["account/sign-in", "account/sign-out", "account",
+    "account/saved", "catalog/visits"].map(route => import(new URL(route + "/route.ts", root)))));
   const ask = async (route, { method = "POST", body = {}, cookie, account } = {}) => {
     const response = await route[method](new Request(origin + "/api/x", { method, ...(method === "POST" && { body: JSON.stringify(body) }),
       headers: { host: "127.0.0.1:3000", ...(method === "POST" && { origin, "content-type": "application/json" }),
@@ -135,9 +134,11 @@ test("guests, signing in and out, and a page that was open before the release", 
   const kept = async () => Number((await as(null, "SELECT count(*) AS n FROM souqak.shopper_items WHERE saved"))[0].n);
   const { shopper, vendor } = people;
   const save = { body: { slug: "test-one-product-1", saved: true } };
+  const visit = { body: bodies["catalog/visits"] };
   const unnamed = { error: "invalid", fields: { account: "required" } };
 
-  // A guest has no account to name. What needs a person stays closed.
+  // A guest has no account to name. What needs a person stays closed, what does not still works.
+  assert.equal((await ask(visits, visit)).status, 200);
   assert.deepEqual([(await ask(saved, save)).status, await kept()], [401, 0]);
   // Opened as a guest, and then somebody signs in in another tab.
   let cookie = await enter(shopper);
