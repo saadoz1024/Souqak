@@ -465,7 +465,7 @@ function Pick({ label, value, options, change }: {
   );
 }
 
-function Step({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
+export function Step({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
   return to < 1 || to > pages ? <a className={css.step} role="link" aria-disabled="true">{children}</a>
     : <Link className={css.step} {...link(to)}>{children}</Link>;
 }
@@ -487,12 +487,12 @@ export function Notice({ lang, kind, title = { ar: "المنتجات", en: "Prod
 }
 
 /** For a person with several stores. */
-export function StoreChoice({ lang, stores }: { lang: Locale; stores: { id: string; name: { ar: string; en: string } }[] }) {
+export function StoreChoice({ lang, stores, title = { ar: "المنتجات", en: "Products" }, path = "/vendor/products" }: { lang: Locale; stores: { id: string; name: { ar: string; en: string } }[]; title?: { ar: string; en: string }; path?: string }) {
   return (
     <div className={css.page}>
-      <div className={css.head}><div><h1>{lang === "ar" ? "المنتجات" : "Products"}</h1><p>{lang === "ar" ? "اختر المتجر" : "Choose the store"}</p></div></div>
+      <div className={css.head}><div><h1>{title[lang]}</h1><p>{lang === "ar" ? "اختر المتجر" : "Choose the store"}</p></div></div>
       <ul className={css.stores}>
-        {stores.map(({ id, name }) => <li key={id}><a href={"/vendor/products?store=" + id}><bdi>{name[lang]}</bdi></a></li>)}
+        {stores.map(({ id, name }) => <li key={id}><a href={path + "?store=" + id}><bdi>{name[lang]}</bdi></a></li>)}
       </ul>
     </div>
   );
