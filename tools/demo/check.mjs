@@ -186,6 +186,37 @@ checks["on desktop the guide button covers no control"] = async () => {
     }
   }
 };
+checks["the guide button leaves a message that stays on screen free, and comes back after it"] = async () => {
+  for (const [lang, width] of [["ar", 390], ["en", 390], ["ar", 1440], ["en", 1440]]) {
+    const { page, context } = await open("W029", lang, { width });
+    const places = () => page.evaluate(() => {
+      const own = document.querySelector("#souqak-demo-guide > button").getBoundingClientRect(), box = document.querySelector("#toast").getBoundingClientRect();
+      return { shown: box.height > 0, over: own.right > box.left && own.left < box.right && own.bottom > box.top && own.top < box.bottom, below: Math.round(innerHeight - own.bottom) };
+    });
+    const first = await places();
+    expect(first.shown && !first.over, `${lang} ${width}: ${first.shown ? "covers the message" : "no message"}`);
+    await page.locator("#toast-close").click();
+    await page.waitForTimeout(200);
+    const then = await places();
+    /* Its own place again, unless a control of the page lies there on a wide screen: then it must stand clear of every control. */
+    const taken = width >= 700 && await page.evaluate(() => {
+      const button = document.querySelector("#souqak-demo-guide > button");
+      const controls = [...document.body.querySelectorAll("a[href],button,input,select,textarea")];
+      const lies = () => {
+        const own = button.getBoundingClientRect();
+        return controls.some((item) => { const box = item.getBoundingClientRect(); return item.checkVisibility() && box.right > own.left && box.left < own.right && box.bottom > own.top && box.top < own.bottom; });
+      };
+      const now = button.style.insetBlockEnd;
+      if (now && lies()) return false;
+      button.style.insetBlockEnd = "";
+      const home = lies();
+      button.style.insetBlockEnd = now;
+      return home;
+    });
+    expect(!then.shown && (then.below === 12 || taken), `${lang} ${width}: stands ${then.below} px above the bottom after the message`);
+    await context.close();
+  }
+};
 checks["Enter and Space work a control that is not a button or link"] = async () => {
   for (const key of ["Enter", " "]) {
     const { page, context } = await open("W001", "en", { width: 1440, rules: 'SouqakDemo.routes({ rules: [{ from: "W001", on: "h1, h2", to: "W002" }] });' });
@@ -213,6 +244,33 @@ checks["the guide works with the keyboard in both languages"] = async () => {
     await context.close();
   }
 };
+checks["the guide's list is closed and plain, Close stays in view, a tap beside the panel closes it"] = async () => {
+  for (const [lang, width] of [["ar", 390], ["en", 390], ["ar", 1440], ["en", 1440]]) {
+    const at = `${lang} ${width}`;
+    const { page, context } = await open("V010", lang, { width });
+    const guide = page.locator("#souqak-demo-guide dialog");
+    const button = page.locator("#souqak-demo-guide > button");
+    await button.click();
+    expect(!await guide.locator("details[open]").count(), `${at}: the list is open`);
+    await guide.locator("summary").click();
+    const words = await guide.innerText();
+    expect(!/\d|✓/.test(words), `${at}: a code, a count or a tick in ${words.match(/.*(\d|✓).*/)?.[0]}`);
+    expect(await guide.locator("details a").count() === 140, `${at}: ${await guide.locator("details a").count()} screens`);
+    await guide.evaluate((dialog) => { dialog.scrollTop = dialog.scrollHeight; });
+    const close = guide.getByRole("button", { name: lang === "ar" ? "إغلاق" : "Close" });
+    expect(await close.evaluate((element) => { const box = element.getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element; }), `${at}: Close scrolled away`);
+    const box = await guide.boundingBox();
+    await page.mouse.click(box.x + 3, box.y + box.height / 2);
+    expect(await guide.evaluate((dialog) => dialog.open), `${at}: a tap on the panel's own edge closed it`);
+    await page.mouse.click(box.x + box.width / 2, box.y - 10);
+    expect(!await guide.evaluate((dialog) => dialog.open), `${at}: a tap beside the panel did not close it`);
+    await button.click();
+    await guide.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    expect(await guide.evaluate((dialog) => dialog.open), `${at}: the keyboard closed the panel`);
+    await context.close();
+  }
+};
 checks["the demo opens and moves with browser storage blocked"] = async () => {
   const setup = () => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } });
   for (const frame of ["W001", "V001", "V010", "S001", "F001", "I001"]) {
@@ -220,7 +278,7 @@ checks["the demo opens and moves with browser storage blocked"] = async () => {
     const now = await state(page);
     expect(now.frame === frame && now.guide, `${frame} opened as ${now.frame}`);
     await page.locator("#souqak-demo-guide > button").click();
-    await page.locator("#souqak-demo-guide dialog a[aria-current]").click();
+    await page.locator("#souqak-demo-guide dialog a[aria-current]").first().click();
     await ready(page);
     await context.close();
   }
@@ -237,11 +295,11 @@ checks["a route that fails on its page leaves the demo working"] = async () => {
 let failed = 0;
 checks["Start again clears the demo's data and leaves the real app's alone"] = async () => {
   const { page, context } = await open("W001", "en");
-  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); });
+  await page.evaluate(() => { sessionStorage.setItem("another-app", "keep"); sessionStorage.setItem("souqak-s003-quote", "{}"); window.SouqakDemo.save({ basket: 1 }); });
   await page.locator("#souqak-demo-guide > button").click();
   await Promise.all([page.waitForURL("**/demo-app/en.html"), page.getByRole("button", { name: "Start again" }).click()]);
-  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), JSON.parse(sessionStorage.getItem("souqak-demo") || "{}").seen?.length ?? 0]);
-  if (kept[0] !== "keep" || kept[1] !== null || kept[2] > 0) throw Error(`kept ${JSON.stringify(kept)}`);
+  const kept = await page.evaluate(() => [sessionStorage.getItem("another-app"), sessionStorage.getItem("souqak-s003-quote"), sessionStorage.getItem("souqak-demo")]);
+  if (kept[0] !== "keep" || kept[1] !== null || kept[2] !== null) throw Error(`kept ${JSON.stringify(kept)}`);
   await context.close();
 };
 /* A place on the screen outside a window and not on a control, or nothing when the window fills the screen. */
@@ -344,9 +402,11 @@ for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
     }
   };
 }
-// --part=1/3 runs every third check, so that parts can run side by side.
-const [part, parts] = (process.argv.find((item) => item.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
-const mine = Object.entries(checks).filter((_, index) => index % parts === part - 1);
+// --part=1/3 runs every third check, so that parts can run side by side. --only=message runs the checks with that word in their name.
+const flag = (name, fallback) => process.argv.find((item) => item.startsWith(`--${name}=`))?.split("=")[1] ?? fallback;
+const [part, parts] = flag("part", "1/1").split("/").map(Number);
+const mine = Object.entries(checks).filter(([name]) => name.includes(flag("only", ""))).filter((_, index) => index % parts === part - 1);
+if (!mine.length) throw Error("No check has that name");
 for (const [name, check] of mine) {
   try {
     await check();

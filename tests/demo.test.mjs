@@ -24,7 +24,12 @@ const out = join(work, "demo-app");
 execFileSync(process.execPath, [join(import.meta.dirname, "../tools/demo/build.mjs"), out], { stdio: "pipe" });
 after(() => rmSync(work, { recursive: true, force: true }));
 
-const read = (name) => readFileSync(join(out, name), "utf8");
+// Each file is read once: Windows checks every first read of a new file, and most tests go over all of them.
+const kept = new Map();
+const read = (name) => {
+  if (!kept.has(name)) kept.set(name, readFileSync(join(out, name), "utf8"));
+  return kept.get(name);
+};
 const files = list(out);
 const pages = files.filter((name) => name.endsWith(".html"));
 const first = read("_flow/flow.js").split("\n")[0];
@@ -142,10 +147,12 @@ test("no sentence of the gallery that is only for reviewers stays in the demo", 
   assert.deepEqual([...left], []);
 });
 
-test("both start pages list every screen and the way home", () => {
+test("both start pages list every screen by its name in a closed list, and the way home", () => {
   for (const [name, lang] of [["index.html", "ar"], ["en.html", "en"]]) {
     const html = read(name).replaceAll("&#38;", "&").replaceAll("&amp;", "&");
-    for (const frame of Object.keys(frames)) assert.ok(html.includes(`demo=${frame}">${frame} `), `${name} ${frame}`);
+    const screens = html.slice(html.indexOf("<details>"), html.indexOf("</details>"));
+    for (const [frame, item] of Object.entries(frames)) assert.ok(screens.includes(`demo=${frame}">${lang === "ar" ? item.titleAr : item.title}</a>`), `${name} ${frame}`);
+    assert.doesNotMatch(screens.replace(/<[^>]*>/g, ""), /\d/, `${name} shows a code or a count`);
     assert.ok(html.includes(`class="home" href="/demo-app/w001/index.html?lang=${lang}&demo=W001"`), name);
   }
 });

@@ -6,10 +6,12 @@
   const art = window.SOUQAK_ART;
   const demo = window.SouqakDemo;
   if (!art || !demo) return;
+  /* The language switch shows the flag of the language it leads to. The maps name the British one, for the Arabic pages. */
+  const flag = (key) => (key === "flag" && (document.documentElement.lang.slice(0, 2) || demo.lang) === "en" ? "v030-flag" : key);
   /* "product" picks the picture by the product's name, wherever its row stands: the first item of the list in shared.json
      that has one of its words. The name is read from the box's parent, or from "words" inside "near". */
   art.choose = (element, entry, index) => {
-    if (entry.art !== "product") return { entry, key: [].concat(entry.art)[index % [].concat(entry.art).length] };
+    if (entry.art !== "product") return { entry, key: flag([].concat(entry.art)[index % [].concat(entry.art).length]) };
     const place = entry.near ? element.closest(entry.near) : element.parentElement;
     const name = (entry.words ? [...(place?.querySelectorAll(entry.words) ?? [])] : [place]).map((part) => part?.textContent ?? "").join(" ").toLowerCase();
     const product = art.products.find((item) => item.words.some((word) => name.includes(word)));
