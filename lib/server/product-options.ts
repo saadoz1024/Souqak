@@ -95,11 +95,12 @@ export function validateDetails(input: unknown): Checked {
   return wrong() ? { errors } : { fields };
 }
 
+/** A line without an id is the product itself, when it is counted as a whole. Its first count has stockRevision "0". */
 export function validateStock(input: unknown): { lines: unknown[] } | { errors: Errors } {
   const { note, whole, id, list, errors, failed: wrong } = checker();
   const lines = list("stock", input, 100, ["id", "onHand", "stockRevision"]).map((line, n) => {
     if (!isRevision(line.stockRevision)) note(`stock.${n}.stockRevision`, line.stockRevision === undefined ? "required" : "invalid");
-    return { id: id(`stock.${n}.id`, line.id, "v", true), stockRevision: line.stockRevision,
+    return { id: id(`stock.${n}.id`, line.id, "v"), stockRevision: line.stockRevision,
       onHand: whole(`stock.${n}.onHand`, line.onHand, 0, Number.MAX_SAFE_INTEGER, true) };
   });
   return wrong() ? { errors } : { lines };

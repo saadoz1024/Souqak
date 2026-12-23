@@ -104,7 +104,7 @@ test("text in one or two languages", () => {
 test("a link leads to a known place and never to an address", () => {
   for (const to of [{ kind: "home" }, { kind: "product", product: "cup" }, { kind: "category", category: "kitchen" },
     { kind: "policy", policy: "returns" }, { kind: "section", section: "b1" }, { kind: "basket" }, { kind: "branches" },
-    { kind: "contact", contact: "phone" }, { kind: "contact", contact: "email" }, null])
+    { kind: "contact", contact: "phone" }, { kind: "contact", contact: "whatsapp" }, { kind: "contact", contact: "email" }, null])
     assert.equal(errors(page(block("Button", { to }))), null, JSON.stringify(to));
   assert.deepEqual(inBlock("Button", { to: "https://example.invalid" }), { to: "invalid" });
   assert.deepEqual(inBlock("Button", { to: { kind: "url", url: "javascript:x" } }), { "to.url": "not_supported", "to.kind": "invalid" });
@@ -115,7 +115,7 @@ test("a link leads to a known place and never to an address", () => {
   assert.deepEqual(inBlock("Button", { to: { kind: "toString" } }), { "to.kind": "invalid" });
   // The number or address itself is never typed into a block, and only what the store page saves can be chosen.
   assert.deepEqual(inBlock("Button", { to: { kind: "contact" } }), { "to.contact": "required" });
-  for (const contact of ["whatsapp", "+966500000000", "tel:+966500000000"])
+  for (const contact of ["fax", "+966500000000", "https://wa.me/966500000000"])
     assert.deepEqual(inBlock("Button", { to: { kind: "contact", contact } }), { "to.contact": "invalid" });
   const entry = { title: "x", to: { kind: "home" } };
   assert.equal(errors(page(block("Header", { links: Array(12).fill(entry) }))), null);
