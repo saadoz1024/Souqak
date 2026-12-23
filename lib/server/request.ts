@@ -10,6 +10,7 @@ import { privateActions, type Membership } from "../membership.ts";
 import type { StoredAuth } from "./auth.ts";
 import { appDatabase, type Database, type Query } from "./db.ts";
 import { createAccountSecurity, type AccountSecurity } from "./security.ts";
+import { rememberEmail } from "./profile.ts";
 import { WrongAccount } from "./route.ts";
 import { deviceCookie, sessionCookie, type Cookie } from "./session-cookie.ts";
 import { readTwoStepKey } from "./two-step.ts";
@@ -202,7 +203,7 @@ export async function accounts(): Promise<Accounts | null> {
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
       { security: createAccountSecurity({ database, key: readTwoStepKey(process.env.SOUQAK_TWO_STEP_KEY),
-        deliver: noMailbox, contactInbox: noMailbox }) }) };
+        deliver: noMailbox, contactInbox: noMailbox }), rememberEmail }) };
   }
   return shared.souqakAccounts.accounts;
 }
