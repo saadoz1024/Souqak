@@ -3,7 +3,7 @@
 // db/migrations/2026-12-25-fulfilment.sql. Parcels come from a SIMULATED shipping company.
 import { permits, shopperPermits } from "../membership.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
-import { stages, type listStoreOrders } from "./orders.ts";
+import { stages, type listStoreOrders, type listWaitingParcels } from "./orders.ts";
 import { isKey, isRevision, record, unexpected, wrong, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
 import { failed, readJson, refuse as reply, send, stop, type Result } from "./route.ts";
@@ -209,7 +209,7 @@ export function createFulfilmentDoor<Who extends { accountId: string }>(
   resolve: (headers: Headers) => Promise<Who | null>, origin: string,
 ) {
   return async (request: Request, methods: readonly ("GET" | "POST")[],
-    work: (who: Who, input: Row, method: string) => Promise<Answer<unknown> | Awaited<ReturnType<typeof listStoreOrders>>>,
+    work: (who: Who, input: Row, method: string) => Promise<Answer<unknown> | Awaited<ReturnType<typeof listStoreOrders | typeof listWaitingParcels>>>,
   ): Promise<Response> => {
     const stopped = stop(request, origin, methods);
     if (stopped) return stopped;

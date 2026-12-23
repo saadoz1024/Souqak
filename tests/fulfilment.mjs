@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { changeSellerOrder, confirmReceived, createFulfilmentDoor, listSupplyOrders, readPurchase, readSellerOrder,
   readTracking, receivePurchase } from "../lib/server/fulfilment.ts";
-import { listStoreOrders } from "../lib/server/orders.ts";
+import { listStoreOrders, listWaitingParcels } from "../lib/server/orders.ts";
 import { changeQuote, readQuote } from "../lib/server/quotes.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -238,8 +238,28 @@ test("fulfilment", async t => {
     assert.deepEqual((await ask("keeper", "SELECT souqak.list_store_orders(NULL,1,50) AS answer", [], "shop-a")).page, await list({}),
       "a server from before still gets its list");
 
+    // The waybills to print: both parcels, with the whole address but no phone.
+    const waiting = input => good(listWaitingParcels(shopA, input));
+    const papers = await waiting({ product: cup });
+    const packed = (await read(shopA, id)).parcels;
+    assert.deepEqual([papers.total, papers.parcels.map(p => [p.orderId, p.number, p.lines.map(l => [l.productId, l.quantity])])],
+      [2, packed.map((p, n) => [id, p.number, [[cup, n + 1]]])]);
+    const { nameAr, nameEn } = await one("SELECT store_name_ar AS \"nameAr\", store_name_en AS \"nameEn\" FROM souqak.shopper_order_stores WHERE order_id=$1 AND merchant_id='shop-a'", [id]);
+    assert.ok(nameAr && nameEn);
+    assert.deepEqual(papers.parcels[0].from, { nameAr, nameEn });
+    assert.deepEqual(papers.parcels[0].to, { name: "Test Person", address: home.fullAddress, district: null, city: "Riyadh",
+      postalCode: "12345", country: "SA" });
+    assert.ok(papers.parcels.every(p => p.simulated === true) && !JSON.stringify(papers).includes(home.phone));
+    assert.deepEqual((await waiting({ product: cup, size: "1", page: "2" })).parcels, [papers.parcels[1]]);
+    for (const product of [theirs, "never-existed"]) assert.deepEqual((await waiting({ product })).parcels, [], product);
+    assert.equal((await good(listWaitingParcels(shopB, {}))).total, 0, "another store sees none of them");
+    assert.equal(await code(listWaitingParcels(member(b.id, "shop-a", seller), {})), "denied", "the database checks too");
+    assert.equal(await code(listWaitingParcels(member("clerk", "shop-a", []), {})), "denied");
+    for (const wrong of [{ product: "" }, { status: "new" }, { page: "0" }]) assert.equal(await code(listWaitingParcels(shopA, wrong)), "invalid");
+
     await good(act(shopA, id, "ship"));
     assert.equal((await list({ product: cup, stage: "ready_to_ship" })).total, 0);
+    assert.equal((await waiting({ product: cup })).total, 0, "a parcel that left needs no waybill");
   });
 
   await t.test("delivery price: zones, free from an amount and the weight limit", async () => {
