@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applications, checkStep, setup } from "../lib/server/applications.ts";
+import { staffListings, listingReviewSwitch } from "../lib/server/listings.ts";
 import type { App, Member, Person, Staff } from "../lib/server/request.ts";
 import { staffApplications, staffPeople } from "../lib/server/staff.ts";
 import * as own from "../app/api/applications/route.ts";
@@ -10,6 +11,9 @@ import * as review from "../app/api/staff/applications/[application]/route.ts";
 import * as document from "../app/api/staff/applications/[application]/documents/[document]/route.ts";
 import * as people from "../app/api/staff/people/route.ts";
 import * as progress from "../app/api/vendor/setup/[store]/route.ts";
+import * as listings from "../app/api/staff/listings/route.ts";
+import * as listing from "../app/api/staff/listings/[product]/route.ts";
+import * as listingSwitch from "../app/api/staff/listing-review/route.ts";
 
 const origin = "http://127.0.0.1:3000";
 const address = {
@@ -92,6 +96,7 @@ test("without a database every route is closed", async () => {
     await queue.GET(send()), await review.GET(send(), at({ application: "a-1" })),
     await review.POST(send({}), at({ application: "a-1" })), await people.GET(send()), await people.POST(send({})),
     await document.GET(send(), at({ application: "a-1", document: "f-1" })), await progress.GET(send(), at({ store: "shop-a" })),
+    await listings.GET(send()), await listing.POST(send({}), at({ product: "p-1" })), await listingSwitch.POST(send({})),
   ]) assert.deepEqual([response.status, await response.text(), response.headers.get("cache-control")], [404, "", "no-store"]);
 });
 
@@ -105,7 +110,10 @@ test("a route refuses the wrong method, place, person and body before any work",
   assert.equal(await status(send({ kind: "vendor" }, { origin: "http://evil.invalid" })), 403);
   assert.equal(await status(send(), undefined, open({}, [], false).app), 401);
   assert.equal(await status(send({ kind: "vendor" }, { "content-type": "text/plain" })), 415);
-  for (const body of ["", "{", "[]", "null", `{"kind":"${"x".repeat(70000)}"}`]) assert.equal(await status(send(body)), 400);
+  for (const body of ["", "{", "[]", "null"]) assert.equal(await status(send(body)), 400);
+  assert.equal(await status(send(`{"kind":"${"x".repeat(70000)}"}`)), 413);
+  const out = await applications(open({}, [], false).app, send());
+  assert.deepEqual([out.status, await out.json()], [401, { error: "signed_out" }]);
   assert.equal(await status(send({ kind: "vendor" }, {}, "/api/applications?x=1")), 400);
   assert.equal(await status(send(undefined, {}, "/api/applications?x=1")), 400);
   assert.equal(calls.length, 0);
@@ -153,6 +161,27 @@ test("a save that nobody can confirm says so, and is not called unsaved", async 
     const response = await applications(lost, send({ action: "send", revision: "2" }), "a-1");
     assert.deepEqual([response.status, await response.json()], [503, { error }]);
   }
+});
+
+test("listing staff routes check the right, and a refusal needs a reason", async () => {
+  const none = open({ outcome: "ok" }, ["staff.application.review"]);
+  for (const response of [
+    await staffListings(none.app, send()), await staffListings(none.app, send({ action: "approve", revision: "2" }), "p-1"),
+    await listingReviewSwitch(none.app, send({ on: true })),
+  ]) assert.deepEqual([response.status, await response.json()], [403, { error: "denied" }]);
+  assert.equal(none.calls.length, 0);
+
+  const { app, calls } = open({ outcome: "ok", product: { id: "p-1" } }, ["staff.listing.review", "staff.listing.manage"]);
+  for (const [input, fields] of [
+    [{ action: "refuse", revision: "2" }, { reason: "required" }], [{ action: "refuse", revision: "2", reason: " " }, { reason: "required" }],
+    [{ action: "refuse", revision: "2", reason: "x".repeat(1001) }, { reason: "too_long" }],
+    [{ action: "approve", revision: "2", reason: "no" }, { reason: "not_supported" }],
+    [{ action: "delete", revision: "2" }, { action: "invalid" }], [{ action: "approve" }, { revision: "required" }],
+  ] as const) assert.deepEqual((await (await staffListings(app, send(input), "p-1")).json()).fields, fields);
+  assert.deepEqual((await (await listingReviewSwitch(app, send({ on: "yes" }))).json()).fields, { on: "invalid" });
+  assert.equal(calls.length, 0);
+  assert.equal((await staffListings(app, send({ action: "refuse", revision: "2", reason: " Blurred " }), "p-1")).status, 200);
+  assert.deepEqual(calls[0].values, ["p-1", "2", false, "Blurred"]);
 });
 
 test("staff routes ask the server's own check first", async () => {

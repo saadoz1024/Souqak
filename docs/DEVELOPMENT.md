@@ -32,7 +32,7 @@ Status words: planned → active → checked → approved → released → verif
 ## Database tests
 - `npm run test:db` applies every migration to an empty embedded database and runs its tests. It works on Windows and Mac after `npm ci`.
 - Tests that need a real PostgreSQL run only when `SOUQAK_PG_BIN` points to a PostgreSQL 17 `bin` folder. GitHub runs them on every pull request.
-- A new database test needs no list: use `tests/<name>.mjs` for the embedded database, or `tests/<name>-native.mjs` for real PostgreSQL.
+- A new database test needs no list: use `tests/<name>.mjs` for the embedded database, or `tests/<name>-native.mjs` for real PostgreSQL. Suites that start the built app are named in `tools/test-db.mjs` and need `npm run build` first.
 
 ## Never
 - Force-push, skip checks, or reset a shared branch.

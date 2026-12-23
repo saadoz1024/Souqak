@@ -1,8 +1,7 @@
 # Backend piece 14: store application, staff review, support and disputes
 
-- Status: running again since 23 December, 02:31. `backend/base` ca576d50 is merged in (`3b7d69b0`).
-- **Findings F1 to F9 are corrected and tested** (step 1 of the Vice Head's list). Support and disputes: the SQL loads, but has no server code, routes or tests.
-- Order of work: 1 findings (done), 2 routes on `lib/server/route.ts` and staff routes for product approval, 3 accepted team members into `souqak.memberships`, 4 support and disputes, 5 rows in `D:/Souqak-Setup/app/map/gaps.md`.
+- Status: steps 1 to 4 of the Vice Head's list are built, tested and pushed (`c1bc1bf7`). Step 5 (rows in `D:/Souqak-Setup/app/map/gaps.md`) waits for the Vice Head's answer on which rows.
+- `backend/base` 63a598e9 is merged in. It holds the findings; steps 2 to 4 are not joined yet.
 - Branch: `backend/applications-staff`
 - Updated: 2026-12-23
 - Reports to the Backend Vice Head. The backend brief holds the rules: one builder, no subagents, no workflows, also when the session has them switched on.
@@ -21,10 +20,14 @@
 Functions: VEN-001, VEN-006, OPS-001, OPS-002, OPS-003, OPS-004, OPS-009.
 
 ## Next step
-1. Routes on `lib/server/route.ts`: take `stop`, `readJson`, `send` and `failed` from it and remove the copies in `lib/server/service.ts`. Log only the error's code. Then staff routes for `souqak.waiting_listings`, `souqak.decide_listing`, `souqak.set_listing_review`; check the refusal reason on the server (without one the database raises). The approval stays OFF. No right for staff to see pictures of waiting products (new access, waits for Saad).
-2. An accepted team member must reach `souqak.memberships`.
-3. Support and disputes: `lib/server/support.ts`, routes, `tests/support.mjs`, `tests/support.test.ts`, as planned below. `order_customer` still answers null.
-4. Files of piece 7 are in the base: the gate for `application-document` and `application-picture`, `hand_over_files` on approval (documents to `store-document`, record `documents`), and the routes' `FileCheck`.
+1. The rows of `gaps.md` that the Vice Head confirms.
+2. Files: the gate for `application-document` and `application-picture`, `hand_over_files` on approval (documents to `store-document`, record `documents`), the routes' `FileCheck`, and files on case messages (no purpose exists yet).
+
+## Built in steps 2 to 4
+- Routes use `lib/server/route.ts`; `serve` and `ask` in `service.ts` sit on it. Nobody signed in is 401 `signed_out`.
+- Product approval, staff side: `lib/server/listings.ts`, `app/api/staff/listings`, `.../[product]`, `app/api/staff/listing-review`. The switch stays off. Staff have no right to see pictures of waiting products (new access, waits for Saad).
+- Team: the trigger `copy_team` on `team_private.state` copies each added, changed or removed member into `souqak.memberships`. A new record is not copied. It does not give the older per-person rows (dashboard, inventory, appearance entitlements) to the new member.
+- Support and disputes: `lib/server/support.ts`, routes `app/api/cases/[kind]`, `app/api/business/[store]/cases/[kind]`, `app/api/staff/cases/[kind]`, each also with `/[case]`. Staff POST on one case takes `words`+`key` (a message) or `action`+`revision` (a change). Disputes use the real order tables; an unpaid part is no order.
 
 ## What the findings changed
 - F1: `change_staff` answers `last` (409) when a change would leave a right that nobody who may give rights holds.
@@ -65,18 +68,7 @@ How it works, where the code does not say it:
 - Support and disputes keep their own messages. Piece 8 has no subject for them.
 - Listing review (OPS-002): piece 4 owns `staff.listing.review`, `staff.listing.manage`, `souqak.waiting_listings(after_id, most)`, `souqak.decide_listing(product_id, revision, approve, reason)` and `souqak.set_listing_review(is_on)`. I own the staff routes. I asked piece 4 for the answer `own` for a member of the product's store, and for the same outcomes as mine.
 
-## Design of support and disputes (mine, not yet reviewed)
-Written in the migration:
-- `cases`: one table for both. A case is open while `outcome` is null. `waiting_since` says since when somebody waits for Souqak, for the 24 hours.
-- `case_messages`: side, author, key, words, files. It only grows. A message raises the version, so nobody decides without having read it.
-- No table for closings, unlike the first plan: each decision and its words are a line in `history`, so earlier ones stay.
-- `order_customer(order_id, store)` answers null for now. Piece 5 replaces it with `CREATE OR REPLACE`, as it does with `souqak.product_is_ordered`. Its migration runs after this one. In its tables: `shopper_orders.account_id`, joined with `shopper_order_stores`. The owner of that answer should also say whether an unpaid order counts.
-
-Planned, not written:
-- `lib/server/support.ts`: checks `shopperPermits`, `permits` or `staffPermits`, then `ask`. The person acts for a store when a store is given. A new outcome `reused` (409, the key was used for another message) must be added to `statuses` in `service.ts`.
-- Routes, with kind `support` or `dispute`: `app/api/cases/[kind]`, `app/api/business/[store]/cases/[kind]`, `app/api/staff/cases/[kind]`, each also with `/[case]`.
-- Files of a message: refused as `not_supported` until piece 7. Its purpose list has none for a case, so this migration must add one.
-- Tests: the good path of both kinds; another customer, store and a member without the right; staff who take part (`own`); an earlier assignee; double click and a reused key; `stale` after a new message; reopening; nothing left after a failed step. In the test, replace `order_customer` with an invented one.
+## Support and disputes
 
 Permissions, also in `lib/membership.ts`:
 - Shopper: `shopper.support.own`, `shopper.dispute.own`.
@@ -92,24 +84,22 @@ Rules:
 - The customer and store of an order come from piece 5 as a check function. Without it no dispute can be opened.
 
 ## Checked
-23 December, on the findings commit:
+23 December, at `c1bc1bf7`:
 
 | What | Result |
 |---|---|
-| Embedded database and units: `applications.mjs`, `applications.test.ts`, `permissions.mjs`, `product-management.mjs`, `files.mjs`, `listing-review.mjs` | 74 passed in the last combined run |
-| `membership`, `products`, `route`, `applications` unit tests | 37 passed |
+| `support.mjs`, `support.test.ts`, `applications.mjs`, `applications.test.ts`, `membership`, `permissions.mjs`, `orders.mjs`, `listing-review.mjs` | 98 passed, then one more support test added (7 of 7) |
+| `product-management`, `shared-connection`, `stock-reservation`, `app-database` (before support) | passed |
 | Type check | Clean |
-| Each correction F1 to F9 removed in a copy | its test fails |
+| Checks broken on purpose (findings, own case, assignee, unpaid order, other customer, staff rights, team copy) | the tests fail |
 
 ## Not tested
-- Everything about support and disputes: the migration was not loaded, and types, unit and database tests did not run after the change.
-- Two people at the same moment. The embedded database has one connection, so locks were read, not run.
+- Two people at the same moment (one embedded connection). `team-repository.mjs`: needs a real PostgreSQL.
 - The routes with a real session, and any screen.
 
 ## To report
 - `db/pilot/migrations.json` needs the line for this migration (`pin-migrations.mjs`).
 - The brief says staff belong to no store. The database does not enforce it. It only blocks deciding on one's own application.
 - The database owner enters the first staff person. A staff name that a later piece adds must be entered for one person in the same way, because nobody can give a right they do not hold.
-- Not seen anywhere: who copies an accepted team member from `team_private.state` to `souqak.memberships`. Approval writes both, the team code writes only the first.
 - Pieces that can join: 13 (tell the person about a decision), 19 (the approved application is the first content of the store profile, and `service_private.link_used` must know other links), 11 (shipping is set up).
 - Settings for Saad: one open application at a time, the same steps for all four kinds, documents optional when sending, at most 100 documents, the activity and country lists, 5 GB and 3.1 MB.

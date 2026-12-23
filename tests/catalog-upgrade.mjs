@@ -184,7 +184,7 @@ async function exercise(db, catalog) {
 
 for (const populated of [true, false]) {
   test(populated ? "populated upgrade and rollback" : "fresh install", async () => {
-    const bin = resolve("../node_modules/@embedded-postgres/darwin-arm64/native/bin");
+    const bin = resolve(process.env.SOUQAK_PG_BIN ?? "../node_modules/@embedded-postgres/darwin-arm64/native/bin");
     const host = await mkdtemp(resolve("../i4-"));
     try {
       assert.ok(Buffer.byteLength(join(host, ".s.PGSQL.5432")) < 104);
