@@ -14,6 +14,13 @@ export const limits = Object.freeze({
   windowMs: 60_000,
   confirmationMs: 3_600_000,
   recoveryMs: 900_000,
+  // Mails to one address in that time.
+  recoveryMails: 3,
+  // More requests than this in a day are not one person who forgot a password. From then on one link
+  // at a time is sent and lives longer, so that the mailbox always holds a working one and stays readable.
+  recoveryDayRequests: 10,
+  recoveryDayMs: 86_400_000,
+  recoveryLongMs: 7_200_000,
   contactChangeMs: 300_000,
   sessionMs: 28_800_000,
 });
@@ -23,6 +30,7 @@ type Failure = { ok: false; retryAfterMs?: number };
 type Result = { ok: true } | Failure;
 // `device` is for the browser to keep. It shows later that this browser knew the password.
 type Login = { ok: true; session: string; device: string } | Failure;
+type Reset = { ok: true; device: string } | Failure;
 type Principal = Readonly<{ accountId: string; expiresAt: number }>;
 
 export interface SessionResolver {
@@ -36,7 +44,8 @@ export interface Auth extends SessionResolver {
   signIn(email: string, password: string, from?: string, device?: string): Login;
   signOut(session: string): Result;
   requestRecovery(email: string, from?: string): Result;
-  reset(code: string, password: string, from?: string): Result;
+  /** The browser that sets the new password gets a `device`, as after a sign-in. */
+  reset(code: string, password: string, from?: string): Reset;
 }
 
 type ContactInbox = (recipient: string, code: string) => void;
@@ -118,6 +127,10 @@ function opaque(value: string) {
 // The hash is known to this server only, so nobody can make one, and a new password ends them all.
 function deviceProof(id: string, { hash }: Credentials) {
   return createHmac("sha256", hash).update("device:" + id).digest("hex");
+}
+
+function newDevice(credentials: Credentials, id = randomBytes(16).toString("hex")) {
+  return id + "." + deviceProof(id, credentials);
 }
 
 /** The id inside a device's proof, when it was made for this account and its present password. */
@@ -298,8 +311,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const session = randomBytes(32).toString("hex");
     const created = yield* wait(
       store.createSession(digest(session), account.id, account.version, at + limits.sessionMs));
-    const id = known || randomBytes(16).toString("hex");
-    return created ? { ok: true, session, device: id + "." + deviceProof(id, account.credentials) } : { ok: false };
+    return created ? { ok: true, session, device: newDevice(account.credentials, known || undefined) } : { ok: false };
   }
 
   function* resolve(session: string): Step<Principal | null> {
@@ -317,28 +329,36 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
     const key = digest(recipient);
-    const blocked = yield* throttle("requestRecovery", seen, key, from, network(from));
+    // No limit for all callers together: strangers would fill it and the owner could not ask.
+    const blocked = yield* throttle("requestRecovery", seen, key, from, network(from), true);
     if (blocked) return blocked;
     // Every code that was sent stays good, so a stranger's request cannot take the owner's away. When
     // enough are in the mailbox no more are sent. Counted for unknown addresses too, which tells nothing.
-    const enough = (yield* wait(store.throttle("recoveryCodes:" + key, limits.attempts, limits.recoveryMs, seen))) !== undefined;
+    const full = function* (name: string, limit: number, ms: number): Step<boolean> {
+      return (yield* wait(store.throttle(name + ":" + key, limit, ms, seen))) !== undefined;
+    };
+    const pressed = yield* full("recoveryDay", limits.recoveryDayRequests, limits.recoveryDayMs);
+    const life = pressed ? limits.recoveryLongMs : limits.recoveryMs;
+    const enough = yield* (pressed ? full("recoveryLong", 1, life) : full("recoveryCodes", limits.recoveryMails, life));
     const account = yield* wait(store.byEmail(key, seen));
     if (account && !enough) {
-      yield* issue(recipient, "recovery", at + limits.recoveryMs, function* (proof) {
+      yield* issue(recipient, "recovery", at + life, function* (proof) {
         yield* wait(store.setRecovery(account.id, account.version, proof));
       });
     }
     return { ok: true };
   }
 
-  function* reset(code: string, password: string, from?: string): Step<Result> {
+  function* reset(code: string, password: string, from?: string): Step<Reset> {
     const { seen } = yield* now();
     const id = opaque(code) ? yield* wait(store.recovering(digest(code), seen)) : undefined;
     const blocked = yield* throttle("reset", seen, id, from);
     if (blocked) return blocked;
     if (!validPassword(password) || !id) return { ok: false };
     const credentials = yield* derive(hash, password);
-    return { ok: yield* wait(store.reset(digest(code), seen, credentials)) };
+    // Only after the change. Older devices end with the old password, whose hash their proof is made of.
+    return (yield* wait(store.reset(digest(code), seen, credentials)))
+      ? { ok: true, device: newDevice(credentials) } : { ok: false };
   }
 
   function* requestContactChange(session: string, currentPassword: string, newEmail: string,
