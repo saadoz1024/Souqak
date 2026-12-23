@@ -14,7 +14,7 @@ It replaces Max and Ultracode, for everybody.
 
 1. Opus 5.6 at Medium effort, Ultracode off, **no workflows**. At most two helpers at once per session, always Sonnet 5.6 Medium.
 2. All of Souqak has 12 places for long-running sessions.
-3. **At work now: 12, 19a, 11, 16** (all Sonnet 5.6 Medium). One place is free. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
+3. **At work now: 12, 19a, 11, 16, and 6 again** (options in quotes, messages about a quote), all Sonnet 5.6 Medium. No place is free. 2 waits for Saad, all others are complete. Up to five builders (Head, 02:31). Orders of 11 and 16: `D:/Souqak-Setup/backend/orders/`.
 4. The demo is out (main `5648151f`, Head 02:31): two heavy backend jobs at once.
 5. Nothing goes to main. 174 is merged (main `d5871e00`), the Head has the report with the PostgreSQL result (about 02:45). Next report: when 3 is ready for main, or the findings of 9 and 14 are all joined.
 
@@ -22,7 +22,8 @@ It replaces Max and Ultracode, for everybody.
 
 Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
-- **Under check, not pushed: piece 8 joined** on top of `7ad9c6a2`: messages, `conversation` in `subjectChecks`, names of stores in chats, and the pilot upgrade test (see 176 below). Logs `logs-join8`.
+- **Local, not pushed: `7d363890`**, one more test only (V056: a closed store takes a waiting product back), passes. Goes with the next join.
+- **Pushed: `c3741a59`**, all nine check parts passed (1,173 passed, 1 skipped), scan clean. New: piece 8 (`d5512cab`), `conversation` in `subjectChecks`, names of stores in chats, the corrected pilot upgrade test. 176 runs it as `07596a30`. Told: Frontend; 6.
 - **Pushed: `7ad9c6a2`**, all nine check parts passed (1,145 passed, 1 skipped), scan clean. New: main `491e136b`, V056, pieces 10, 19b and 20, `begin_store_page` at the approval, links checked on both sides (at most 40 characters). 176 ran it as `abafed5c`: `database-native (2)` FAILED, only `merchant-pilot-db.mjs` (its `SELECT *` before and after an upgrade saw the new columns `option_id`, `published_at`, `published_by`; the data was intact). Corrected in the next push. Told: 8, 12, 19a, Frontend.
 - **Pushed: `a4f82862`**, all nine check parts passed (1,032 passed, 1 skipped), scan clean. New: piece 6 (`600a894c`). 176 runs it as `0e8bde7f`, all six checks green, the first real run of `quotes-native.mjs`. Told: 10, 20, 8, 19b, 12, Frontend. I read its change of `souqak.product_files`: only `read` is wider, for a person with `vendor.quote.request` in an open vendor store, and only for published products of open, listed suppliers. Sound; it is still new access, so name it in the release request.
 - Before it `d0ee6f04`, all nine check parts passed on that exact version (998 passed, 1 skipped), scan clean. New: pieces 13 (`21434d38`) and 14 (`721b1166`), both complete, point A (`f9f2cb48`), and my correction of piece 14's team trigger: it had deleted the stock rows of members whose team record never named the stock right. All six checks green on 176 as `92499d73`. Told: 6, 10, 20, 8, 19b, Frontend.
@@ -63,16 +64,15 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-Push the join of piece 8 when its check is green, start 176, then the report to the Head. After it: 12 when it reports.
+Wait for 176 on `07596a30`, then the report to the Head (counts under "Pull requests", V056 done, the new questions for Saad). After it: 12 when it reports.
 
 Left over after the joins, nobody owns it yet:
-- Subjects for messages: `quote`, `order`, `manufacturing` (`messaging.<kind>_subject`, contract at the top of the messages migration). One small job after 11 and 12.
-- Quotes refuse an `optionId` (6 with 10): needs `sale_line` for name and price and `move_option_stock` in `create_order`.
+- Subjects for messages: `quote` (piece 6 at work), `order`, `manufacturing` (`messaging.<kind>_subject`, contract at the top of the messages migration). One small job after 11 and 12.
+- Quotes with `optionId`: piece 6 is at work on it.
 - A file purpose for pictures of categories and brands (10 with 7). Suppliers cannot create attributes, so they have no options.
 - Profile fields of suppliers and factories in the directory: not built.
 - Checkout does not apply free delivery from an amount, the weight limit or carrier prices, because `delivery_quote` gets no basket: in the order of piece 11.
 - Changes of phone number and payout should use `withPassword` and `souqak.password_confirmed` of piece 20.
-- Not tested for V056: hiding a product that waits for approval in a closed store.
 
 New for Saad, not sent yet: may a store see the name of a customer who writes to it (start: no name); when earnings may be withdrawn (start: received plus 7 days); an approval for a new store name or logo (start: no); how long a product is "new" (30 days); at most five links per store; the logo size (screens say 3.1 and 2 MB); the font Cairo is on V045 but not installed; "available in stores" means in stock; the key `SOUQAK_TWO_STEP_KEY` must be made and backed up before two-step sign-in is switched on.
 
