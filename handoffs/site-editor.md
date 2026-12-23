@@ -1,10 +1,10 @@
 # My website: the vendor's website builder
 
-- Status: step 1 of 4 is with Code Review (d7b39f32, base 7561878b). Step 2 is written and NOT finished: one check fails. No pull request, no release, no connected database
+- Status: step 1 of 4 came back from Code Review with ISSUES (d7b39f32, base 7561878b), none fixed yet. Step 2 is written and NOT finished: one check fails. No pull request, no release, no connected database
 - Owner: Vendor Dashboard officer. Branch `app/site-editor`, from `app/base`, with `backend/base` 19bd908a merged. Save branch `save/site-editor`
 - Updated: 23 December 2026
 
-## Next: finish step 2, in this order
+## Next: first the findings of Code Review (below), then finish step 2 in this order
 1. **Failing:** in `tests/site-blocks-browser.mjs`, part `keys`, after choosing "Place: first column" for a section and adding a text to the second column, the saved page has both columns empty. The cause is not found.
    Look at `place` and `add` in `components/site-editor/sections.tsx`. It may be the editor or the check. `SOUQAK_TALK=1` prints the saved page at that point.
 2. The part `dragging` has never run past its first lines: the check found the drag handle twice. That is corrected, and not run again. So tilt, dashed place, mouse on the page and the free board are **written, not proven**.
@@ -19,6 +19,25 @@
 
 Run one part alone: `SOUQAK_PART=keys` or `all`, `dragging`, `early`. A whole round takes about a minute. The last one (12:05) stopped at its time limit with the processor at 100 % from other sessions, and says nothing about the code.
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.
+
+## Code Review of step 1, 23 December: ISSUES, nothing fixed yet
+Line numbers are those of d7b39f32; step 2 moved some. Each fix gets a test that fails without it. Commit these fixes apart from step 2, and send Code Review only that difference.
+
+To fix:
+1. **A person's own save is shown as somebody else's** (`lib/site-editor.ts:78`, `editor.tsx:121`). The save arrives, but its answer and the look-up after it are lost; the person types on, saves, and reads "Somebody else saved this page
+   before you". The same when the look-up runs before a slow save has landed. Remember each page sent without a clear answer. If the server's newest draft is one of those, take its number and save again without asking.
+2. **The version kept aside is lost at a second clash** (`editor.tsx:131`, `:140`). `aside` holds one version, so the second choice replaces the long first work. Keep a list, or ask before replacing.
+3. **More than 100 published products** (`site-screen.ts:39` reads one page of 100). The others cannot be chosen, and a chosen one is called "not published" (`fields.tsx:163`) or "No longer there" (`:145`) and is missing from the preview.
+   Without the right to see products the box says "Your store has no published products yet" (`:162`), also untrue. `readSitePage` answers the named products with `published`: use it for the state, and a search or more pages for choosing.
+   The category links of step 2 come from the same list and have the same fault.
+4. **"Phone only" cannot switch anything off** (`site-css.ts:37` to `:40`). Hide, shadow, entrance and hover set for all devices stay on the phone, because "no", 0 and "none" make no CSS. Write the opposite rule for the phone.
+
+Small:
+5. `views.tsx:101` shows prices when `price` is empty, but `Switch` (`fields.tsx:83`) shows it as off.
+6. `fields.tsx:142`: choosing "product" for a link removes the old target at once; saving then stores "leads nowhere" without a word while the box says product.
+7. `editor.tsx:80`: the saved time has no date, here and in the question about two versions.
+
+Found good: access, the vendor's text, the package, editing. A finished build works and passes our Chrome check there. **Code Review wants to see the part where links get real addresses (step 3).**
 
 ## Step 2, written on 23 December
 | Part | Where | State |
