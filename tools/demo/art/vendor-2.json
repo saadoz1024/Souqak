@@ -19,7 +19,7 @@
       {"on": "section.hero > .hero-pic", "art": "p003@V032", "keep": true, "fit": "cover", "alt": {"ar": "واجهة المتجر", "en": "Store front"}},
       {"on": ".hero-t > .logo", "art": "v032-store", "alt": {"ar": "شعار المتجر", "en": "Store logo"}},
       {"on": ".hero-t .flag", "art": "v032-flag"},
-      {"on": "td.q-name > .thumb", "art": ["p002@V032#0", "p002@V032#1", "p002@V032#2"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+      {"on": "td.q-name > .thumb", "art": "product", "color": "#f3f4f6"}
     ],
     "V033": [
       {"on": "th > .avatar", "art": ["p018@V033", "p038@V033", "p047@V033"], "fit": "cover", "alt": {"ar": "شعار المستثمر", "en": "Investor logo"}},
@@ -115,39 +115,43 @@
     "V054": [
       {"on": "span.who > span.pic[data-picture=watch]", "art": "p035", "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
       {"on": "span.who > span.pic[data-picture=none]", "art": null},
-      {"on": "span.who > span.pic", "art": ["p002@V054#0", "p002@V054#1", "p002@V054#2", "p002@V054#3", "p002@V054#4", "p002@V054#5", "p002@V054#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}},
+      {"on": "span.who > span.pic", "art": "product", "color": "#f3f4f6"},
       {"on": ".p-pic > span[data-picture=watch]", "art": "p035", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
       {"on": ".p-pic > span[data-picture=none]", "art": null},
-      {"on": ".p-pic > span", "art": "p037@V054", "alt": {"ar": "حذاء رياضي", "en": "Sports shoe"}}
+      {"on": ".p-pic > span", "art": "product", "near": ".drawer", "words": "h3", "fit": "contain"}
     ],
     "V055": [
       {"on": "a.language > svg.lucide-globe", "art": "flag"},
-      {"on": ".product > .thumb", "art": ["p002@V055#0", "p002@V055#1", "p002@V055#2", "p002@V055#3", "p002@V055#4", "p002@V055#5", "p002@V055#6"], "fit": "20px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+      {"on": ".product > .thumb", "art": "product", "color": "#f3f4f6"}
     ],
     "V056": [
       {"on": "span.who > span.pic[data-picture=watch]", "art": "p035", "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "ساعة ذكية", "en": "Smartwatch"}},
       {"on": "span.who > span.pic[data-picture=none]", "art": null},
-      {"on": "span.who > span.pic", "art": ["p002@V056#0", "p002@V056#1", "p002@V056#2", "p002@V056#3", "p002@V056#4", "p002@V056#5", "p002@V056#6"], "fit": "24px auto", "color": "#f3f4f6", "alt": {"ar": "سماعات رأس", "en": "Headphones"}}
+      {"on": "span.who > span.pic", "art": "product", "color": "#f3f4f6"}
     ],
     "V057": [
-      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+      {"on": ".pp-preview > .pp-photo", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true}
     ],
     "V058": [
-      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}},
-      {"on": ".tiles span.tile", "art": ["p029@V058#1", "p043@V058#2", "p077@V058", "p110@V058", "p043@V058#0"], "keep": true, "fit": "cover"}
+      {"on": ".pp-preview > .pp-photo", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true},
+      {"on": ".tiles li:nth-child(1) span.tile", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true, "fit": "auto 78%", "at": "center"},
+      {"on": ".tiles li:nth-child(2) span.tile", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true, "fit": "auto 190%", "at": "30% 22%"},
+      {"on": ".tiles li:nth-child(3) span.tile", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true, "fit": "auto 190%", "at": "30% 60%"},
+      {"on": ".tiles li:nth-child(4) span.tile", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true, "fit": "auto 190%", "at": "90% 40%"},
+      {"on": ".tiles li:nth-child(5) span.tile", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true, "fit": "auto 130%", "at": "center"}
     ],
     "V059": [
-      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+      {"on": ".pp-preview > .pp-photo", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true}
     ],
     "V060": [
-      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}},
+      {"on": ".pp-preview > .pp-photo", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true},
       {"on": ".publish-success > .publish-success-art", "art": "v042-success"}
     ],
     "V061": [
-      {"on": ".pp-preview > .pp-photo", "art": "p029@V057", "keep": true, "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+      {"on": ".pp-preview > .pp-photo", "art": "product", "near": "main", "words": ".pp-preview h3, .pp-preview dl > div:first-child dd", "keep": true}
     ],
     "V062": [
-      {"on": ".product > .product-image", "art": "p029@V062", "fit": "cover", "alt": {"ar": "طاولة وكراسي في مطبخ", "en": "Table and chairs in a kitchen"}}
+      {"on": ".product > .product-image", "art": "product", "color": "#f2f3f6"}
     ]
   }
 }

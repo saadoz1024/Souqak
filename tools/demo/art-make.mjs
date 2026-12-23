@@ -25,7 +25,7 @@ const vectors = {};
 for (const name of readdirSync(join(here, "art")).filter((item) => item.endsWith(".json"))) {
   const map = JSON.parse(readFileSync(join(here, "art", name), "utf8"));
   Object.assign(vectors, map.vectors);
-  for (const entry of Object.values(map.frames).flat()) for (const key of [].concat(entry.art)) if (key) keys.add(key);
+  for (const entry of [...Object.values(map.frames).flat(), ...(map.products ?? [])]) for (const key of [].concat(entry.art)) if (key && key !== "product") keys.add(key);
 }
 const hashes = Object.fromEntries(JSON.parse(readFileSync(join(render, "../pictures.json"), "utf8")).map((item) => [item.k, item.h]));
 
