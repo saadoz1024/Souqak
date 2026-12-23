@@ -1,12 +1,13 @@
 // What an investor sees of stores that agreed, and the enquiries between them. Server only.
 // Information and introductions only: no money, no advice. Consent, plan and permission are checked
 // again in db/migrations/2026-12-26-investors.sql, which also counts nothing on its own.
+import { closed } from "./access-switches.ts";
 import { toCsv } from "./exports.ts";
 import { call, createRoute, invalid, isKey, isRevision, record, refuse, text, unexpected, wrong,
   type Errors, type FieldError, type Result, type Route } from "./own-records.ts";
 import type { Query } from "./db.ts";
 import { createRead, may, readPaging, readPeriod, readSearch, type Actor } from "./reports.ts";
-import { answer, failed } from "./route.ts";
+import { failed, send } from "./route.ts";
 
 type Resolve = (headers: Headers) => Actor | null | Promise<Actor | null>;
 
@@ -66,15 +67,17 @@ export async function setConsent(actor: Actor, input: Record<string, unknown>): 
 }
 
 /** For the "invest in this store" button, open to everybody. */
-export async function takesInvestors(guest: Query, store: unknown): Promise<{ takesInvestors: boolean }> {
-  if (!storeId(store)) return { takesInvestors: false };
+export async function takesInvestors(guest: Query, store: unknown): Promise<Result<{ takesInvestors: boolean }>> {
+  const off = closed("stores");
+  if (off) return off;
+  if (!storeId(store)) return { ok: true, value: { takesInvestors: false } };
   const { rows } = await guest("SELECT souqak.takes_investors($1) AS answer", [store]);
-  return { takesInvestors: rows[0]?.answer === true };
+  return { ok: true, value: { takesInvestors: rows[0]?.answer === true } };
 }
 
 export async function sendTakesInvestors(guest: Query, store: unknown): Promise<Response> {
   try {
-    return answer(await takesInvestors(guest, store));
+    return send(await takesInvestors(guest, store));
   } catch (error) {
     return failed(error);
   }

@@ -9,6 +9,8 @@ import { compareStores, exportReport, investorStore, investorStores, listEnquiri
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
 void PGlite;
+// The switches of lib/server/access-switches.ts, off by default: tests/access-switches.test.ts.
+process.env.SOUQAK_PUBLIC_STORES = "1";
 const storeRights = ["vendor.investment.read", "vendor.investment.answer", "vendor.investment.consent",
   "business.message.read", "business.message.send"];
 const investorRights = ["investor.store.read", "investor.compare", "investor.enquiry.write",
@@ -100,7 +102,7 @@ test("investors", async t => {
     const found = ok(await compareStores(fund, { stores: "shop-a,no-such-shop" }));
     assert.deepEqual(found.stores, [{ store: "shop-a", available: false },
       { store: "no-such-shop", available: false }]);
-    assert.equal((await takesInvestors((s, v) => db.query(null, s, v), "shop-a")).takesInvestors, false);
+    assert.equal((await takesInvestors((s, v) => db.query(null, s, v), "shop-a")).value.takesInvestors, false);
   });
 
   await t.test("only a member with the right gives consent, one change at a time", async () => {
@@ -298,7 +300,7 @@ test("investors", async t => {
       chat: (await db.query({ personId: people.c, businessId: "fund-one" },
         "SELECT messaging.start_conversation('investment',$1,$2,'hi','{}') AS answer", [id, randomUUID()]))
         .rows[0].answer,
-      button: (await takesInvestors((s, v) => db.query(null, s, v), id)).takesInvestors,
+      button: (await takesInvestors((s, v) => db.query(null, s, v), id)).value.takesInvestors,
     });
     const quiet = await ask("shop-n");
     assert.deepEqual(quiet, await ask("no-such-shop"));
