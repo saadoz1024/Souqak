@@ -634,12 +634,7 @@ BEGIN
             i.merchant_id, i.product_id, i.slug, i.quantity, p.name_ar, p.name_en,
             i.option_id, goods.label_ar, goods.label_en, goods.price_halalas AS price,
             greatest(goods.original_halalas, goods.price_halalas) AS original,
-            -- Words only: the number in stock is the store's business.
-            CASE WHEN p.id IS NULL OR goods.state IN ('gone', 'choose') THEN 'unavailable'
-                 WHEN goods.available IS NULL THEN 'unknown'
-                 WHEN goods.available < 1 THEN 'out-of-stock'
-                 WHEN goods.available < i.quantity THEN 'insufficient'
-                 ELSE 'sufficient' END AS availability
+            souqak.line_word(goods.state, goods.available, i.quantity) AS availability
         FROM souqak.shopper_items i
         LEFT JOIN (souqak.products p JOIN souqak.open_shops s ON s.id = p.merchant_id)
             ON p.id = i.product_id AND p.merchant_id = i.merchant_id AND p.slug = i.slug AND p.published
