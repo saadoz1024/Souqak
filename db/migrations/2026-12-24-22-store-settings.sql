@@ -862,13 +862,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     WHERE l.merchant_id = owner_id
 $$;
 
--- Named field by field, so that a new private part of the page never slips out. The rating belongs to
--- the reviews piece and is unknown until it is joined.
+-- Named field by field, so that a new private part of the page never slips out. The average of the
+-- rating is null while nobody has rated.
 CREATE FUNCTION souqak.store_card(owner_id text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT jsonb_build_object('handle', p.profile->'handle', 'name', p.profile->'name',
         'description', p.profile->'description', 'logoFileId', p.profile->'logoFileId',
-        'coverFileId', p.profile->'coverFileId', 'rating', NULL,
+        'coverFileId', p.profile->'coverFileId', 'rating', souqak.store_rating(owner_id),
         'productCount', (SELECT count(*) FROM souqak.products x WHERE x.merchant_id = owner_id AND x.published),
         'takesOffers', EXISTS (SELECT FROM souqak.store_investment i WHERE i.merchant_id = owner_id AND i.takes_offers))
     FROM (SELECT souqak.live_page(owner_id)->'profile' AS profile) p WHERE p.profile IS NOT NULL

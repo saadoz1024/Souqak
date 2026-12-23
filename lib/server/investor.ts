@@ -204,7 +204,7 @@ export async function exportReport(actor: Actor, input: Record<string, unknown>)
 
 export type Enquiry = { id: string; interest: string; amount: string; goal: string; message: string;
   state: string; revision: string; createdAt: string; chat: string;
-  history: { state: string; at: string; by: string | null }[];
+  history: { state: string; at: string; actor: string | null }[];
   store?: { id: string; name: { ar: string; en: string } };
   investor?: { id: string; name: { ar: string; en: string } } };
 export type Enquiries = { page: number; size: number; total: number; all: number; investors: number;

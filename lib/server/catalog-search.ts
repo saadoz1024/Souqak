@@ -7,8 +7,12 @@ import { visibleLabels } from "../labels.ts";
 import type { Query } from "./db.ts";
 import { answer, failed, refuse as refuseRequest, stop } from "./route.ts";
 
+/** `store` stays the word that the store filter compares. People read `storeAr` or `storeEn`.
+ * `soldOut`: no choice of the product can be bought now, or its stock was never entered. */
+export type PublicProduct = Product & { storeAr: string; storeEn: string; soldOut: boolean };
+
 export type CatalogSearch = {
-  items: Product[];
+  items: PublicProduct[];
   total: number;
   page: number;
   pages: number;
@@ -76,14 +80,16 @@ export async function searchCatalog(guest: Query, params: URLSearchParams): Prom
 const slugs = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The products for sale among 1 to 100 addresses. The others are left out. */
-export async function publicProducts(guest: Query, wanted: readonly string[]): Promise<Product[]> {
+export async function publicProducts(guest: Query, wanted: readonly string[]): Promise<PublicProduct[]> {
   const { rows } = await guest(`SELECT slug, name_ar, name_en, description_ar, description_en, category, brand,
-      price_halalas::text, original_halalas::text, rating::text, image, store_label
-    FROM souqak.public_catalog WHERE slug = ANY($1::text[]) ORDER BY slug COLLATE "C"`, [wanted]);
-  return catalogEntries(rows).map(({ published: _published, activeStore: _active, ...product }) => product);
+      price_halalas::text, original_halalas::text, rating::text, image, store_label, store_ar, store_en, sold_out
+    FROM souqak.public_catalog JOIN souqak.public_labels($1::text[]) USING (slug) ORDER BY slug COLLATE "C"`, [wanted]);
+  return rows.flatMap(({ store_ar, store_en, sold_out, ...row }) =>
+    catalogEntries([row]).map(({ published: _published, activeStore: _active, ...product }) =>
+      ({ ...product, storeAr: store_ar as string, storeEn: store_en as string, soldOut: sold_out as boolean })));
 }
 
-/** GET ?slug=a&slug=b answers { result: Product[] }. An error is never an empty list, or a browser
+/** GET ?slug=a&slug=b answers { result: PublicProduct[] }. An error is never an empty list, or a browser
  * would forget its basket. */
 export function createPublicProducts(guest: Query, origin: string) {
   return async function products(request: Request): Promise<Response> {

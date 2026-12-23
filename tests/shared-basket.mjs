@@ -34,7 +34,7 @@ test("basket of a signed-in person", async t => {
     assert.deepEqual(await value(changeBasket(alice, "0", quantity("shop-a-cup", 2))), {
       revision: "1", currency: "SAR", count: 2, itemsMinor: 202, savingsMinor: 18,
       items: [{
-        slug: "shop-a-cup", ...cupA, nameAr: "a", nameEn: "b", storeName: "store",
+        slug: "shop-a-cup", ...cupA, nameAr: "a", nameEn: "b", storeName: "store", storeAr: "store", storeEn: "store",
         image: "/design/shop-a-cup.webp", priceMinor: 101, originalPriceMinor: 110,
         quantity: 2, saved: false, availability: "sufficient",
       }],

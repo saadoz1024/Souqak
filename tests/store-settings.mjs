@@ -42,7 +42,7 @@ test("store page", async t => {
     const store = good(await publicStore(guest, "cedar"));
     // The form had one box: the visitor reads that name in both languages.
     assert.deepEqual([store.handle, store.theme, store.name], ["cedar", "blue", { ar: "Cedar", en: "Cedar" }]);
-    assert.equal(store.rating, null, "unknown, never invented");
+    assert.deepEqual([store.rating.average, store.rating.ratings], [null, 0], "unknown, never invented");
     assert.deepEqual(good(await publicStores(guest, null)).stores.map(one => one.handle), ["cedar"]);
 
     good(await savePage(owner, "1", { profile: { name: { ar: "أرز", en: "Cedar Home" } } }));

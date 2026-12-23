@@ -244,8 +244,8 @@ test("investors", async t => {
     assert.deepEqual(await stepEnquiry(shopB, enquiry.id, { action: "open" }, ["open"]),
       { ok: false, code: "missing" });
     const read = ok(await stepEnquiry(shopA, enquiry.id, { action: "open" }, ["open", "decline"]));
-    assert.deepEqual([read.state, read.revision, read.history.at(-1).by], ["read", "2", a.id]);
-    assert.equal(ok(await listEnquiries(fund, false, {})).items[0].history.at(-1).by, null,
+    assert.deepEqual([read.state, read.revision, read.history.at(-1).actor], ["read", "2", a.id]);
+    assert.equal(ok(await listEnquiries(fund, false, {})).items[0].history.at(-1).actor, null,
       "the investor sees no person of the store");
     const stale = await stepEnquiry(shopA, enquiry.id, { action: "decline", revision: "1" }, ["decline"]);
     assert.deepEqual([stale.code, stale.revision], ["stale", "2"]);
@@ -286,6 +286,48 @@ test("investors", async t => {
     assert.deepEqual(await sendEnquiry(fund, { ...words, key: randomUUID() }),
       { ok: false, code: "missing", field: "store" });
     await give(shopA, all);
+  });
+
+  await t.test("a store that never agreed answers exactly like one that does not exist", async () => {
+    await admin("INSERT INTO souqak.stores (id, active, kind, label) VALUES ('shop-n', true, 'vendor', 'Quiet Shop')");
+    await sale("shop-a", noon(1), 100);
+    const ask = async id => ({
+      page: await investorStore(fund, id, {}),
+      comparison: ok(await compareStores(fund, { stores: "shop-a," + id })).stores[1].available,
+      enquiry: await sendEnquiry(fund, { ...words, store: id, key: randomUUID() }),
+      chat: (await db.query({ personId: people.c, businessId: "fund-one" },
+        "SELECT messaging.start_conversation('investment',$1,$2,'hi','{}') AS answer", [id, randomUUID()]))
+        .rows[0].answer,
+      button: (await takesInvestors((s, v) => db.query(null, s, v), id)).takesInvestors,
+    });
+    const quiet = await ask("shop-n");
+    assert.deepEqual(quiet, await ask("no-such-shop"));
+    assert.deepEqual([quiet.page.code, quiet.comparison, quiet.chat.outcome, quiet.button],
+      ["missing", false, "missing", false]);
+    assert.equal(ok(await investorStores(fund, { search: "Quiet" })).total, 0);
+    assert.ok(!(await listed()).includes("shop-n"));
+  });
+
+  await t.test("two investors never see each other's enquiries", async () => {
+    const mine = ok(await listEnquiries(fund, false, {})).items.map(e => e.id);
+    assert.ok(mine.length > 0);
+    assert.equal(ok(await listEnquiries(other, false, {})).all, 0);
+    assert.deepEqual(await stepEnquiry(other, mine[0], { action: "withdraw", revision: "1" }, ["withdraw"]),
+      { ok: false, code: "missing" });
+    const theirs = ok(await sendEnquiry(other, { ...words, key: randomUUID() }));
+    assert.deepEqual(ok(await listEnquiries(other, false, {})).items.map(e => e.id), [theirs.id]);
+    assert.deepEqual(ok(await listEnquiries(fund, false, {})).items.map(e => e.id), mine);
+  });
+
+  await t.test("the plan of the subscription decides, and every plan opens all to start with", async () => {
+    const sales = async () => ok(await investorStore(fund, "shop-a", {})).access.sales;
+    await admin(`INSERT INTO money.subscriptions (merchant_id, plan_id, period, anchor, period_start, period_end)
+      VALUES ('fund-one', 'investor-basic', 'month', current_date, current_date, current_date + 30)`);
+    assert.equal(await sales(), "open");
+    await admin("DELETE FROM souqak.investor_plan_opens WHERE plan='investor-basic' AND figure_group='sales'");
+    assert.equal(await sales(), "locked");
+    await admin("UPDATE money.subscriptions SET stops = true, period_end = current_date - 1");
+    assert.equal(await sales(), "open", "an ended plan counts as none");
   });
 
   await t.test("a failed step leaves nothing behind", async () => {

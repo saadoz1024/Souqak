@@ -1,5 +1,5 @@
 -- Investors: a store's consent, the figures an investor may see, enquiries and reports.
--- Apply after the reports, messages, notifications and people-lists migrations, under the same owner.
+-- Apply after the money, reports, messages, notifications and people-lists migrations, under the same owner.
 --
 -- Information and introductions only. No money, no advice, no promise of profit.
 --
@@ -8,7 +8,7 @@
 -- exist get the same answer. Every figure is counted by the reports migration, never counted anew here.
 --
 -- HOW ANOTHER PIECE JOINS:
---   souqak.investor_plan_of(business)  the plan of an investor. Answers 'start'. Piece 16 replaces the body.
+--   souqak.investor_plan_opens         which groups each plan of the money migration opens. All, today.
 --   souqak.investor_return_percent(store, first, last)  answers NULL, "not counted". Piece 15 replaces it.
 BEGIN;
 
@@ -59,8 +59,11 @@ CREATE TABLE souqak.investor_plan_opens (
     figure_group text NOT NULL CHECK (figure_group IN ('sales', 'growth', 'orders', 'products')),
     PRIMARY KEY (plan, figure_group)
 );
+-- 'start' is an investor without a subscription. A plan added later opens nothing until it has its rows.
 INSERT INTO souqak.investor_plan_opens (plan, figure_group)
-    SELECT 'start', unnest(ARRAY['sales', 'growth', 'orders', 'products']);
+    SELECT p.id, g.name
+    FROM (SELECT 'start' AS id UNION ALL SELECT m.id FROM money.plans m WHERE m.store_kind = 'investor') p
+    CROSS JOIN unnest(ARRAY['sales', 'growth', 'orders', 'products']) g(name);
 
 -- The id of the one conversation between an investor and a store, made when the investor first looks.
 CREATE TABLE souqak.investor_chats (
@@ -123,10 +126,16 @@ REVOKE ALL ON souqak.investor_settings, souqak.investor_consent, souqak.investor
 ---------------------------------------------------------------------------------------------------
 -- Who may see what.
 
+-- The plan the investor has today, as the money migration would renew it. 'start' without one.
 CREATE FUNCTION souqak.investor_plan_of(business text) RETURNS text
 LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+    today date := souqak.riyadh_today();
 BEGIN
-    RETURN 'start';
+    RETURN coalesce((SELECT CASE WHEN s.period_end <= today THEN coalesce(s.next_plan_id, s.plan_id)
+                ELSE s.plan_id END
+        FROM money.subscriptions s
+        WHERE s.merchant_id = business AND NOT s.ended AND NOT (s.stops AND s.period_end <= today)), 'start');
 END
 $$;
 
@@ -691,7 +700,7 @@ BEGIN
             WHERE c.investor_id = e.investor_id AND c.merchant_id = e.merchant_id),
         -- Who and when, of the last step. The person only for the own business.
         'history', (SELECT coalesce(jsonb_agg(jsonb_build_object('state', h.state, 'at', souqak.utc_text(h.at),
-                'by', CASE WHEN EXISTS (SELECT FROM souqak.memberships m WHERE m.user_id = h.actor
+                'actor', CASE WHEN EXISTS (SELECT FROM souqak.memberships m WHERE m.user_id = h.actor
                     AND m.merchant_id = CASE WHEN for_store THEN e.merchant_id ELSE e.investor_id END)
                     THEN h.actor END) ORDER BY h.id), '[]')
             FROM souqak.investor_enquiry_history h WHERE h.enquiry_id = e.id));

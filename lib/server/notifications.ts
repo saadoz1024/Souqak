@@ -70,6 +70,8 @@ export const subjectChecks: CanSee = {
   },
   conversation: async (actor, id) => seen(await readConversation(actor, id)),
   investment: async (actor, id) => member(actor) && seen(await readEnquiry(actor, id)),
+  review: async (actor, id) =>
+    (await actor.query("SELECT souqak.may_open_review($1) AS yes", [id])).rows[0]?.yes === true,
   async "support-request"(actor, id) {
     if (!shopperPermits(actor.accountId, "shopper.support.own")) return false;
     const read = async (store: string | null) =>

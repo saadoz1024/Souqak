@@ -8,6 +8,7 @@ import {
   ask, idList, invalid, isId, matching, no, oneOf, optional, pages, readFields, revision, serve, text, uuid, whole,
   type FieldError, type Rule,
 } from "./coupons-reviews-http.ts";
+import { readLines, type TickedLine } from "./checkout-submission.ts";
 import { refuse, type Result } from "./route.ts";
 import type { Member, Person, Who } from "./request.ts";
 
@@ -56,17 +57,10 @@ const actions = {
   stop: "vendor.coupon.publish",
 } as const;
 
-type Line = { slug: string; optionId: string | null };
-
-// The field "lines" of the checkout, in the same form, so that the screens send one list to both.
-const ticked: Rule<Line[]> = value => {
-  const lines = Array.isArray(value) && value.length >= 1 && value.length <= 200 ? value.map(given => {
-    const { slug, optionId = null, ...rest } = (given ?? {}) as Record<string, unknown>;
-    return isId(slug) && !Object.keys(rest).length
-      && (optionId === null || (typeof optionId === "string" && /^v-[a-z0-9-]{1,80}$/.test(optionId)))
-      ? { slug, optionId } : null;
-  }) : [null];
-  return lines.includes(null) ? { error: "invalid" } : { value: lines as Line[] };
+// The field "lines" of the checkout, read by the same function, so that the screens send one list to both.
+const ticked: Rule<TickedLine[]> = value => {
+  const lines = readLines(value);
+  return lines ? { value: lines } : { error: "invalid" };
 };
 
 // JavaScript turns 30 February into 2 March, so the day must come back unchanged.
@@ -172,7 +166,7 @@ export async function listCouponUses(member: Member, input: unknown):
 export async function checkCoupon(person: Person, input: unknown): Promise<Result<{
   discountMinor: number;
   currency: "SAR";
-  lines: (Line & { discountMinor: number })[];
+  lines: (TickedLine & { discountMinor: number })[];
   coupons: { code: string; kind: Coupon["kind"]; value: number; discountMinor: number }[];
 }>> {
   const read = readFields(input, { code: text(100), lines: optional(ticked) });

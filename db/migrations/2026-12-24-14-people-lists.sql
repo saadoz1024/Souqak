@@ -591,12 +591,15 @@ BEGIN
         WHERE i.account_id = person AND i.saved GROUP BY i.product_id
     ), shown AS (
         SELECT c.slug, c.product_id, m.saved_at, p.name_ar, p.name_en, p.price_halalas,
-            p.original_halalas, p.rating, p.store_label, p.image
+            p.original_halalas, p.rating, p.store_label, p.image, c.merchant_id
         FROM mine m
         JOIN souqak.shopper_catalog c ON c.product_id = m.product_id
         JOIN souqak.public_catalog p ON p.slug = c.slug
     ), part AS (
         SELECT * FROM shown ORDER BY saved_at DESC, slug LIMIT size OFFSET (page - 1) * size
+    ), named AS (
+        SELECT s.*, n.name_ar AS store_ar, n.name_en AS store_en
+        FROM part s CROSS JOIN LATERAL souqak.order_store_name(s.merchant_id) n
     )
     SELECT jsonb_build_object('outcome', 'ok', 'page', page, 'size', size,
         'total', (SELECT count(*) FROM shown),
@@ -605,8 +608,9 @@ BEGIN
             'slug', s.slug, 'productId', s.product_id, 'savedAt', souqak.utc_text(s.saved_at),
             'nameAr', s.name_ar, 'nameEn', s.name_en, 'priceMinor', s.price_halalas,
             'originalMinor', s.original_halalas, 'currency', 'SAR', 'rating', s.rating,
-            'store', s.store_label, 'image', s.image) ORDER BY s.saved_at DESC, s.slug)
-            FROM part s), '[]')) INTO result;
+            'store', s.store_label, 'storeAr', s.store_ar, 'storeEn', s.store_en,
+            'image', s.image) ORDER BY s.saved_at DESC, s.slug)
+            FROM named s), '[]')) INTO result;
     RETURN result;
 END
 $$;
