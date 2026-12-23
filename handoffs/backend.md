@@ -65,7 +65,36 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 
 ## Now
 
-**Newest, 23 December, thirteenth session. This part wins over everything below.**
+**Newest, 23 December, end of the thirteenth session. This part wins over everything below.**
+
+| Piece | State |
+|---|---|
+| main joined | Done, pushed: `backend/base` = e4bf1300 (main 859d6406; tree the same as 0b0c69cf) |
+| Database drills | **Code Review PASS on 1dfc0666** (`backend/database-drills`, worktree `backend-database`). Ready for the next join. No hosted and no large database was tried |
+| Registering | **7a144076** on `backend/registering` (worktree `backend-opening`), committed BEFORE its tests ended. It repairs both points of the second round of Code Review (ISSUES on 4744cf70): the four routes stand in the list of `tests/wrong-account.mjs`, and a refused try costs no other limit anything (`giveBack` in the account store, `spend` in `auth.ts`; the wait is the longest of the full limits). The full check on 4744cf70 (`logs-registering-2`) was green except `wrong-account`. Real Mailpit tried once on that text: good |
+| Owners of older stores | **b34c6ca1** on `backend/owner-team-rights` (worktree `backend-site-pages`): `2027-01-03-owner-team-rights.sql`, 5 of 5, three deliberate breaks caught. Not with Code Review yet |
+| Only the owner takes money out | **7bb436e9**, the commit after it: `2027-01-04-owner-takes-money.sql`, `tests/owner-takes-money.mjs` 9 of 9. `money`, `money-routes` and `vendor-team` were red only from the test rows, repaired, second run not read yet |
+
+**First, in this order**
+1. Read the results of the last round (registration, account-store, wrong-account, owner-takes-money, vendor-team, money, money-routes, both type checks): `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/y-*.log`. A log without a result: run it again through `slot.sh`. Repair what is red in a new commit.
+2. Registering: send the difference `4744cf70..HEAD` to Code Review (mcp:launch:22509c02dd49cfe79ae17bbaca0c3e306fa2c71b4efa58939f1e75240a7d4bbb), with the answer on the failing fetch below.
+3. Money: the tests must be seen to fail without the change. Breaks still to make, in a copy: the gate in `money.acting_store`, the refusals in `change_person`, `add_person` and `accept_invitation`, the trigger `keep_owner_only`. Also run `money-native` (its rows changed) and `vendor-team-native`.
+4. Join into `backend/base`, in `backend-base`: drills 1dfc0666 (PASS), registering after its PASS. The one full check there. Push.
+5. Bring that base into `backend/owner-team-rights`. Then the drills know the two new migrations: add the changed rows to `rowChanges` in `tests/fixtures/drill-rows.mjs` if they name some. Full check, native, gitleaks, then both commits to Code Review as an access change (`docs/CODE-APPROVAL.md`).
+6. The one report to the Head (mcp:launch:e2f7630467ba2e538093f1b99a92bd1f3a82b9213acbe637b87d701f00ff1958), short, done / not done.
+7. Waybill, services, affiliates, booking, speed. Design Review (mcp:launch:10053aa6dfd31e3249b0911dd68373dafb2eb51b7c2e386abf3b19bed775c913) agrees on the shape first; it has the shape of the money rule (`ownerOnly`, `owner_only`). Who confirms a booking, who pays commission and when: open with Saad, no rule of ours.
+
+**The failing fetch:** cause NOT found. 6,000 fast tries and three whole runs of the old code under load did not repeat it (fourth run: `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/m/old4.log`). The log now names the network cause, so the next one explains itself. The answer is read to its end now and no longer cut off, which was the suspicion, not a proof.
+
+**Clean up:** `C:/Users/saado/AppData/Local/Temp/claude/f44ee8532e750ff6/e9742080-d5e5-4400-acaa-bd03dfa594b2/scratchpad/m` holds nine copies of our own code for the breaks. In each, `node_modules` is a link to the one of `backend-base`: remove the links first with `cmd /c rmdir`, never `rm -rf` through them.
+
+**Condition before the first release that contains the staff page:** both migrations go with it, because the owners of older stores are refused without the first. They change existing access, so **Saad himself must say yes**. Never on a hosted database before that. Afterwards read `SELECT merchant_id, kind, reason FROM team_private.store_owners WHERE reason IS NOT NULL` and give Saad the list: those stores were left as they are, somebody has to name their owner, and until then nobody can withdraw there.
+
+**Money rule:** decided by the Head until Saad says otherwise. The bank account has no right of its own, it asks for the same one, so it is closed too, also for suppliers. To open it again `team_private.owner_only()` answers an empty list; nobody's stored rights were changed.
+
+**For Saad, before short codes are ever switched on for customers:** five callers together can keep one address from confirming for a day. The long code has no such limit.
+
+**Older, earlier in the thirteenth session:**
 
 | Piece | State |
 |---|---|
