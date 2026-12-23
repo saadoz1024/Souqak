@@ -7,6 +7,7 @@ import { POST as signIn } from "../app/api/account/sign-in/route.ts";
 import { GET, POST } from "../app/api/shopper/basket/route.ts";
 import { POST as checkout } from "../app/api/shopper/checkout/route.ts";
 import { GET as listings } from "../app/api/shopper/basket/listings/route.ts";
+import { forAccount } from "../lib/for-account.ts";
 import { changeStored, payable, readListings, readStored, storedLines } from "../lib/shop-basket.ts";
 import { openTestPeople } from "./fixtures/test-people.mjs";
 
@@ -22,9 +23,9 @@ test("a basket is saved for its own person only, and refusals change nothing", a
     const request = new Request(origin + address, { ...init, headers: { ...init.headers, host, cookie, ...(init.method && { origin: from }) } });
     return address.includes("/listings") ? listings(request) : init.method ? POST(request) : GET(request);
   };
-  const mine = send(shopper);
+  const mine = send(shopper), me = people.shopper.accountId;
   const [a, b, c] = (await as(null, "SELECT slug FROM souqak.public_catalog ORDER BY slug LIMIT 3")).map(row => row.slug);
-  const change = async (revision, wish, by = mine) => await changeStored(revision, wish, by);
+  const change = async (revision, wish, by = mine, openedFor = me) => await changeStored(revision, wish, by, openedFor);
   const saved = async (by = mine) => (await readStored(by)).value;
 
   assert.deepEqual((await saved()).items, []);
@@ -34,7 +35,7 @@ test("a basket is saved for its own person only, and refusals change nothing", a
   assert.deepEqual(await change("0", { type: "quantity", slug: a, quantity: 9 }), { refused: "stale" });
   ({ value } = await change(value.revision, { type: "save", slug: b, saved: true }));
   assert.equal(value.count, 2, "a favourite is not in the basket");
-  assert.deepEqual(await change(value.revision, { type: "quantity", slug: "nothing-here", quantity: 1 }), { refused: "not_for_sale" });
+  assert.deepEqual(await change(value.revision, { type: "quantity", slug: "nothing-here", quantity: 1 }), { refused: "not_for_sale", field: "nothing-here" });
   assert.equal((await saved()).revision, value.revision);
 
   assert.deepEqual((await saved(send(other))).items, [], "another person has their own basket");
@@ -63,7 +64,7 @@ test("a basket is saved for its own person only, and refusals change nothing", a
     ({ value } = await change((await saved()).revision, { type: "quantity", slug: a, quantity: 2 }));
     const [line] = storedLines(await saved(), "en");
     const response = await checkout(new Request(origin + "/api/shopper/checkout", { method: "POST",
-      headers: { host, origin, cookie: shopper, "content-type": "application/json" }, body: JSON.stringify({ delivery: "standard" }) }));
+      headers: { host, origin, cookie: shopper, "content-type": "application/json", ...forAccount(me) }, body: JSON.stringify({ delivery: "standard" }) }));
     const { result } = await response.json();
     assert.equal(response.status, 200);
     assert.deepEqual([payable(line), result.lines[0].availability === "sufficient", result.review !== null], [sold, sold, sold], `stock ${stock}`);
@@ -75,11 +76,27 @@ test("a basket is saved for its own person only, and refusals change nothing", a
   {
     const [line] = storedLines(await saved(), "en");
     const response = await checkout(new Request(origin + "/api/shopper/checkout", { method: "POST",
-      headers: { host, origin, cookie: shopper, "content-type": "application/json" }, body: JSON.stringify({ delivery: "standard" }) }));
+      headers: { host, origin, cookie: shopper, "content-type": "application/json", ...forAccount(me) }, body: JSON.stringify({ delivery: "standard" }) }));
     const { result } = await response.json();
     assert.deepEqual([line.short, payable(line), result.review], ["options", false, null]);
   }
   ({ value } = await change((await saved()).revision, { type: "clear" }));
-  const strange = await mine("/api/shopper/basket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ revision: value.revision, change: { type: "clear", all: true } }) });
-  assert.equal(strange.status, 400);
+  const strange = await mine("/api/shopper/basket", { method: "POST", headers: { "content-type": "application/json", ...forAccount(me) }, body: JSON.stringify({ revision: value.revision, change: { type: "clear", all: true } }) });
+  assert.deepEqual([strange.status, (await strange.json()).fields], [400, { change: "invalid" }]);
+
+  // Somebody else signed in in another tab, and their basket happens to be at the same revision.
+  const theirs = send(other), them = people.vendor.accountId;
+  const last = Number(value.revision);
+  for (let { revision } = await saved(theirs); Number(revision) < last;)
+    ({ value: { revision } } = await change(revision, { type: "quantity", slug: c === a ? b : a, quantity: null }, theirs, them));
+  const before = await saved(theirs), [offer] = offered;
+  assert.equal(before.revision, value.revision);
+  const wishes = [{ type: "quantity", slug: b, quantity: 3 }, { type: "clear" },
+    { type: "merge", id: randomUUID(), items: [{ slug: offer.slug, quantity: 1, saved: false, selection: { productId: offer.productId, merchantId: offer.merchantId } }] }];
+  for (const wish of wishes) assert.deepEqual(await change(before.revision, wish, theirs, me), { refused: "other_account" }, wish.type);
+  assert.deepEqual(await readStored(theirs, me), { refused: "other_account" }, "nor is their basket shown");
+  assert.deepEqual(await readListings([b], theirs, me), { refused: "other_account" });
+  assert.deepEqual(await changeStored(before.revision, wishes[0], theirs), { refused: "unavailable" }, "a write that says nobody is refused too");
+  assert.deepEqual(await saved(theirs), before, "nothing was written");
+  assert.equal((await change(before.revision, wishes[0], theirs, them)).value.items[0].quantity, 3, "their own page still works");
 });

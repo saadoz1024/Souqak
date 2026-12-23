@@ -44,14 +44,6 @@ export function send(result: Result<unknown>, status = 200): Response {
   return refuse(statuses.get(code) ?? 409, code, { revision, field });
 }
 
-/** The account that the page was drawn for. Somebody else may have signed in since, in another tab of the same browser. */
-export const accountHeader = "X-Souqak-Account";
-/** Null when the request may go on. Without the header nothing is checked. */
-export function otherAccount(request: Request, person: { accountId: string }): Response | null {
-  const meant = request.headers.get(accountHeader);
-  return meant === null || meant === person.accountId ? null : refuse(409, "other_account");
-}
-
 /** Null when the request may go on. A write must come from our own pages. */
 export function stop(request: Request, origin: string, methods: readonly string[]): Response | null {
   if (!methods.includes(request.method)) {

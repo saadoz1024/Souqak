@@ -28,7 +28,9 @@ test("publish, hide and delete from the page are saved, and refusals change noth
     const [store, product] = address.split("/").slice(-2);
     return productRoute(new Request(origin + address, { ...init, headers: { ...init.headers, host, origin, cookie } }), { params: Promise.resolve({ store, product }) });
   };
-  const change = (product, action, cookie = vendor, store = "test-one") => changeOne(store, product, action, send(cookie));
+  // The page was opened for the person of the cookie, unless `openedFor` says somebody else.
+  const change = (product, action, cookie = vendor, store = "test-one", openedFor = cookie === reader ? people.twoStores.accountId : people.vendor.accountId) =>
+    changeOne(openedFor, store, product, action, send(cookie));
   const find = async n => (await list("size=50")).items.find(({ id }) => id === "test-one-product-" + n);
 
   const draft = await find(12);
@@ -50,6 +52,13 @@ test("publish, hide and delete from the page are saved, and refusals change noth
   assert.equal(await change(one, "unpublish", reader), "denied", "a member of other stores changes nothing here");
   assert.equal(await change(one, "unpublish", "souqak-session=nobody"), "signed_out");
   assert.equal((await find(1)).revision, one.revision);
+
+  // Somebody else signed in in another tab. A person with rights in the same store changes nothing either from this page.
+  await as(null, "INSERT INTO souqak.memberships SELECT $1, merchant_id, true, permissions FROM souqak.memberships WHERE user_id = $2", [people.shopper.accountId, people.vendor.accountId]);
+  const shopper = await enter(people.shopper);
+  assert.equal(await change(one, "unpublish", shopper), "other_account");
+  assert.equal((await find(1)).revision, one.revision);
+  assert.equal(await change(one, "unpublish", shopper, "test-one", people.shopper.accountId), null, "from a page of their own it works");
 
   // Seeing the list is not the right to change it.
   await as(null, `INSERT INTO souqak.products VALUES ('three-1','test-three','three-1',true,'منتج','Product','وصف','Text','home','brand',1000,1000,4,'store',1)`);

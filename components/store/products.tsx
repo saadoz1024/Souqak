@@ -15,8 +15,10 @@ const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, arch
 const amount = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
 
 /** The vendor's product list, V056, on the stored products. */
-export function Products({ lang, store, storeName, open, address, list, pictures, rights }: {
+export function Products({ lang, owner, store, storeName, open, address, list, pictures, rights }: {
   lang: Locale;
+  /** The account that this page was drawn for. */
+  owner: string;
   store: string;
   storeName: { ar: string; en: string };
   /** Whether the store itself is open. A closed one can hide products, but not publish them. */
@@ -52,6 +54,8 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   // The list may be old, because an answer was lost. `ended` means that the session is over.
   const [old, setOld] = useState<"unconfirmed" | "ended" | null>(null);
   const ended = useRef(false);
+  // Somebody else has signed in on this browser: nothing of this list stays.
+  const [other, setOther] = useState(false);
   // Only the newest of several quick choices opens its list.
   const turn = useRef(0);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -170,11 +174,17 @@ export function Products({ lang, store, storeName, open, address, list, pictures
     let count = 0, lost: typeof old = null;
     for (const product of list) {
       // Once the session is over every other request would be refused too.
-      const refusal = lost === "ended" ? "signed_out" : await changeOne(store, product, change, fetch, status => setSaved(now => ({ ...now, [product.id]: status })));
+      const refusal = lost === "ended" ? "signed_out" : await changeOne(owner, store, product, change, fetch, status => setSaved(now => ({ ...now, [product.id]: status })));
       moving.current.delete(product.id);
       if (!refusal) {
         count++;
         continue;
+      }
+      if (refusal === "other_account") {
+        setOther(true);
+        // The header looks again whose basket it shows.
+        dispatchEvent(new Event("focus"));
+        return;
       }
       kept.add(product.id);
       if (refusal === "signed_out") lost = "ended";
@@ -238,6 +248,7 @@ export function Products({ lang, store, storeName, open, address, list, pictures
   const soon = t("غير متاح بعد", "Not available yet");
   // In a closed store the server allows hiding and nothing else.
   const closed = open ? undefined : "closed-note";
+  if (other) return <Notice lang={lang} kind="other" />;
 
   return (
     <div className={css.page}>
@@ -440,16 +451,16 @@ function Step({ to, pages, link, children }: { to: number; pages: number; link: 
 }
 
 /** In place of the list. */
-export function Notice({ lang, kind }: { lang: Locale; kind: "closed" | "denied" | "failed" }) {
+export function Notice({ lang, kind }: { lang: Locale; kind: "closed" | "denied" | "failed" | "other" }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return (
     <div className={css.page}>
       <div className={css.head}><h1>{t("المنتجات", "Products")}</h1></div>
       <div className={css.notice}>
-        <p role={kind === "failed" ? "alert" : undefined}>{kind === "failed" ? t("تعذّر تحميل منتجاتك الآن.", "Your products could not be loaded just now.")
+        <p role={kind === "failed" || kind === "other" ? "alert" : undefined}>{kind === "other" ? refusalWords("other_account", lang) : kind === "failed" ? t("تعذّر تحميل منتجاتك الآن.", "Your products could not be loaded just now.")
           : kind === "denied" ? t("ليست لديك صلاحية لرؤية منتجات هذا المتجر. اطلبها من مالك المتجر.", "You do not have the right to see this store's products. Ask the store's owner for it.")
             : t("لوحة التحكم غير متاحة هنا بعد.", "The dashboard is not available here yet.")}</p>
-        {kind === "failed" ? <a href="">{t("حاول مرة أخرى", "Try again")}</a> : <a href="/">{t("العودة إلى الصفحة الرئيسية", "Back to the home page")}</a>}
+        {kind === "other" ? <a href="" onClick={event => { event.preventDefault(); location.reload(); }}>{t("حمّل الصفحة من جديد", "Load the page again")}</a> : kind === "failed" ? <a href="">{t("حاول مرة أخرى", "Try again")}</a> : <a href="/">{t("العودة إلى الصفحة الرئيسية", "Back to the home page")}</a>}
       </div>
     </div>
   );

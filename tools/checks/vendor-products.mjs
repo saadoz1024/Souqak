@@ -569,6 +569,31 @@ export default async function check({ origin, people, as }) {
     await healthy(page, errors, 1440);
     await context.close();
   });
+  await step("another person signs in in another tab", async () => {
+    // With every right in the same store, so that only the account of the page can tell them apart.
+    await as(null, "INSERT INTO souqak.memberships SELECT $1, merchant_id, true, permissions FROM souqak.memberships WHERE user_id = $2", [people.shopper.accountId, people.vendor.accountId]);
+    try {
+      const seen = async () => (await as(null, "SELECT id, published, revision FROM souqak.products WHERE merchant_id = 'test-one' ORDER BY id"));
+      const words = "Another account is signed in on this browser now. Load the page again to see that account.";
+      for (const way of ["press", "return"]) {
+        const { context, page } = await open("vendor", "en", 1440, list), before = await seen();
+        await context.addCookies(contexts.get("shopper").cookies);
+        if (way === "press") await page.locator("main tbody").getByRole("switch").first().click();
+        else await page.evaluate(() => dispatchEvent(new Event("focus")));
+        await page.getByRole("alert").getByText(words).waitFor();
+        assert.equal(await page.locator("main tbody tr").count(), 0, "the first person's list is gone");
+        await until(() => page.locator('a[href="/basket"] .badge').count(), 0);
+        assert.deepEqual(await seen(), before, "nothing was changed");
+        if (way === "press") await shot(page, "V056-other-account-en-1440");
+        assert.deepEqual((await new AxeBuilder({ page }).analyze()).violations.map(v => v.id), []);
+        await page.getByRole("link", { name: "Load the page again" }).click();
+        await page.locator("main tbody tr").first().waitFor();
+        await page.locator("main tbody").getByRole("switch").first().click();
+        await until(async () => JSON.stringify(await seen()) !== JSON.stringify(before), true);
+        await context.close();
+      }
+    } finally { await as(null, "DELETE FROM souqak.memberships WHERE user_id = $1", [people.shopper.accountId]); }
+  });
   await step("log out ends the session", async () => {
     const { context, page } = await open("closedStore", "en", 1440, "/vendor/products");
     await page.getByRole("button", { name: "Log out" }).click();

@@ -178,6 +178,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
       </main>
       <p className={css.toast} role="status">
         {basket.refused ? refusedWords(basket.refused, lang) : toast}
+        {basket.refused === "other_account" && <> <button type="button" onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button></>}
       </p>
     </>
   );

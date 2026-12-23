@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
 import type { Basket } from "../../lib/server/shopper-basket";
@@ -7,6 +7,7 @@ import type { Visitor } from "../../lib/visitor";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import { StoreHeader } from "./header";
 import { pieces, storedLines } from "../../lib/shop-basket";
+import { Notice } from "./products";
 import { useShopBasket } from "./shop-basket";
 import css from "./dashboard.module.css";
 
@@ -44,6 +45,8 @@ export function Dashboard({ lang, current, header, children }: {
 }) {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The header asks each time the person comes back to this tab.
+  const [other, setOther] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
 
   async function leave() {
@@ -56,7 +59,7 @@ export function Dashboard({ lang, current, header, children }: {
 
   return (
     <>
-      {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} />
+      {header.products ? <HeaderWithBasket lang={lang} {...header} products={header.products} others={setOther} />
         : <StoreHeader lang={lang} categories={header.categories} basket={header.first && pieces(storedLines(header.first, lang))} visitor={header.visitor} here={header.here} />}
       <div className={css.body}>
         <nav className={css.side} aria-labelledby="side-title">
@@ -85,13 +88,14 @@ export function Dashboard({ lang, current, header, children }: {
             )}
           </div>
         </nav>
-        <main className={css.content}>{children}</main>
+        <main className={css.content}>{other ? <Notice lang={lang} kind="other" /> : children}</main>
       </div>
     </>
   );
 }
 
-function HeaderWithBasket({ products, owner, first, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[] }) {
-  const { count, loaded } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, owner, first });
+function HeaderWithBasket({ products, owner, first, others, ...rest }: Omit<HeaderData, "products"> & { lang: Locale; products: Product[]; others: (signedIn: boolean) => void }) {
+  const { count, loaded, refused } = useShopBasket({ lang: rest.lang, products, visitor: rest.visitor, owner, first });
+  useEffect(() => others(refused === "other_account"), [refused]);
   return <StoreHeader {...rest} basket={loaded ? count : null} />;
 }

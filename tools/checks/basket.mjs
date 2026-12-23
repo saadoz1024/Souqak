@@ -31,8 +31,10 @@ export default async function check({ origin, people, as }) {
 
   // SOUQAK_STEPS=<pattern> runs only the cases with such a name.
   const wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
+  let ran = 0;
   async function step(name, work) {
     if (!wanted.test(name)) return;
+    ran++;
     try { await work(); console.log("ok   " + name); } catch (error) {
       failures.push(name);
       console.log(`FAIL ${name}\n     ${error.message.split("\n").slice(0, 8).join("\n     ")}\n     ${error.stack.match(/basket\.mjs:\d+/g)?.join(" ")}`);
@@ -72,7 +74,8 @@ export default async function check({ origin, people, as }) {
       const now = await fetch(address);
       if (!now.ok) throw Error(`the basket cannot be read: ${now.status} ${await now.text()}`);
       const { result: { revision } } = await now.json();
-      const answer = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ revision, change }) });
+      const { result: { accountId } } = await (await fetch("/api/account")).json();
+      const answer = await fetch(address, { method: "POST", headers: { "Content-Type": "application/json", "X-Souqak-Account": accountId }, body: JSON.stringify({ revision, change }) });
       if (!answer.ok) throw Error(await answer.text());
     }
   }, [api, changes]);
@@ -111,6 +114,7 @@ export default async function check({ origin, people, as }) {
   await as(null, "UPDATE souqak.products SET store_label = 'Souqak Test Store' WHERE merchant_id = 'test-one'");
   // One store has one name. The sample products carry four different ones, although they lie in one store here.
   await as(null, "UPDATE souqak.stores SET label = 'living' WHERE id = 'test-two'");
+  await as(null, "UPDATE souqak.products SET store_label = 'living' WHERE merchant_id = 'test-two'");
   // Five tries a minute for each person: sign in twice and share the cookies. The second one is for the case that signs out.
   const leaving = new Map();
   await Promise.all(runs.flatMap(({ who }) => [[who, cookies], [who, leaving]]).map(async ([who, kept]) => {
@@ -476,9 +480,9 @@ export default async function check({ origin, people, as }) {
     const { lang, width, two } = run, file = `${lang}-${width}`, context = await device(run), slug = slugOf(two);
     const { page, errors } = await open(context), h = hands(page, lang);
     await elsewhere(page, { type: "clear" }, put(slug, 1), put("perfume", 1), put("chair", 1));
-    const saved = await page.evaluate(async address => (await fetch("/api/account/addresses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: crypto.randomUUID(), address }) })).status, {
+    const saved = await page.evaluate(async ([account, address]) => (await fetch("/api/account/addresses", { method: "POST", headers: { "Content-Type": "application/json", "X-Souqak-Account": account }, body: JSON.stringify({ key: crypto.randomUUID(), address }) })).status, [people[run.who].accountId, {
       country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: h.w("الرياض", "Riyadh"), district: null, building: null, buildingType: "villa", postalCode: "12345", phone: "0500000000",
-      fullAddress: h.w("شارع تجريبي طويل الاسم بجوار الحديقة الكبيرة، مبنى 19، الطابق الثالث", "A test street with a long name beside the big garden, building 19, third floor") });
+      fullAddress: h.w("شارع تجريبي طويل الاسم بجوار الحديقة الكبيرة، مبنى 19، الطابق الثالث", "A test street with a long name beside the big garden, building 19, third floor") }]);
     assert.equal(saved, 200);
     const [was] = await as(null, "SELECT name_ar, name_en FROM souqak.products WHERE id = $1", [slug]);
     const name = names => as(null, "UPDATE souqak.products SET name_ar = $2, name_en = $3 WHERE id = $1", [slug, ...names]);
@@ -548,5 +552,6 @@ export default async function check({ origin, people, as }) {
 
   await browser.close();
   gallery.close();
+  if (!ran) throw Error("No case has such a name: " + wanted);
   if (failures.length) throw Error(`${failures.length} failed: ${failures.join(", ")}`);
 }

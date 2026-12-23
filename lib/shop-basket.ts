@@ -1,5 +1,6 @@
 // The basket of the account, as the browser sees it: the calls, the sums and what the person reads.
 import type { Locale, Product } from "./catalog.ts";
+import { forAccount } from "./for-account.ts";
 import { stores } from "./labels.ts";
 import type { PublicProduct } from "./server/catalog-search.ts";
 import type { Basket, Listing } from "./server/shopper-basket.ts";
@@ -23,7 +24,7 @@ const address = "/api/shopper/basket";
 async function ask<T>(send: Send, path: string, lost: Refused, account: string | null, init?: RequestInit): Promise<{ value: T } | Refusal> {
   try {
     const response = await send(path, { credentials: "same-origin", cache: "no-store", ...init,
-      headers: { ...init?.headers, ...(account !== null && { "X-Souqak-Account": account }) } });
+      headers: { ...init?.headers, ...forAccount(account) } });
     const { result, error, field } = await response.json();
     if (response.ok && result) return { value: result };
     return { refused: codes.find(code => code === error) ?? "unavailable", ...(typeof field === "string" && { field }) };
@@ -49,7 +50,7 @@ export function refusedWords(refused: Refused, lang: Locale): string {
   switch (refused) {
     case "stale": return t("تغيّرت سلتك في مكان آخر. هذه هي السلة الآن، حاول مرة أخرى.", "Your basket changed elsewhere. This is how it is now. Try again.");
     case "not_for_sale": return t("لم يعد هذا المنتج معروضًا للبيع.", "This product is no longer for sale.");
-    case "choose_option": return t("لهذا المنتج خيارات مثل اللون أو المقاس، واختيارها غير متاح هنا بعد.", "This product comes in options, such as colour or size. Choosing them is not available here yet.");
+    case "choose_option": return t("اختر أولًا اللون أو المقاس أو ما يشبههما. هذا الاختيار غير متاح هنا بعد.", "Choose an option first, such as colour or size. Choosing is not available here yet.");
     case "conflict": return t("في سلتك نسخة أقدم من هذا المنتج. أزلها أولًا ثم أضفه.", "Your basket holds an older version of this product. Remove it first, then add it.");
     case "used": return t("أُضيفت هذه المنتجات من قبل.", "These products were added before.");
     case "denied": return t("لا يمكن لهذا الحساب استخدام السلة.", "This account cannot use the basket.");
@@ -57,7 +58,7 @@ export function refusedWords(refused: Refused, lang: Locale): string {
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. راجع السلة قبل المحاولة مرة أخرى.",
       "The connection broke, so the change may have been saved. Look at the basket before you try again.");
     case "unavailable": return t("تعذّر الوصول إلى السلة الآن. حاول مرة أخرى.", "The basket cannot be reached just now. Try again.");
-    case "other_account": return t("سُجّل الدخول بحساب آخر في هذا المتصفح. هذه سلة ذلك الحساب.", "Another account has signed in on this browser. This is the basket of that account.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. لم يتغير شيء. حمّل الصفحة من جديد لترى ذلك الحساب.", "Another account is signed in on this browser now. Nothing was changed. Load the page again to see that account.");
     case "device_unread": return t("تعذّرت قراءة السلة المحفوظة على هذا الجهاز الآن.", "The basket on this device cannot be read just now.");
     case "device": return t("تعذّر الحفظ على هذا الجهاز.", "This could not be saved on this device.");
   }

@@ -60,7 +60,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   const name = (line: Line) => line.name?.[lang] ?? t("منتج من سلتك", "A product from your basket");
 
   useEffect(() => {
-    if (ended) return forgetSeen();
+    if (ended || away) return forgetSeen();
     if (!priced) return;
     // Signing out keeps this page open: what the account was shown is not the guest's.
     const other = seer.current !== owner;
@@ -79,7 +79,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
     if (changed.length + out.length) setSaid([...changed.map(line => `${name(line)}: ${priceWords(last[line.key]!)}`),
       ...out.map(line => line.short ? `${name(line)}: ${shortWords(line.short, lang)}`
         : `${before![line.key]?.name?.[lang] ?? name(line)}: ${t("لم يعد معروضًا للبيع، ولا يدخل في الإجمالي.", "No longer for sale. Not in the total.")}`)].join(" "));
-  }, [priced, whys, ended, owner]);
+  }, [priced, whys, ended, away, owner]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
   async function remove() {
@@ -150,6 +150,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
             <div role="alert">{problem && (
               <p className={css.problem}><span>{problem}</span>
                 {basket.refused === "signed_out" ? <a href="/sign-in?next=%2Fbasket">{t("تسجيل الدخول", "Sign in")}</a>
+                  : away ? <button type="button" onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>
                   : !basket.loaded && <button type="button" disabled={basket.busy} onClick={() => void basket.retry()}>{t("حاول مرة أخرى", "Try again")}</button>}</p>
             )}</div>
             {basket.account && basket.loaded && <FromDevice key={owner} lang={lang} t={t} basket={basket} done={setSaid} />}
@@ -191,7 +192,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
                 <span className={css.pin}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" d="M12 10a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM12 10v4.6M6 13.4c-2.2.9-3.5 2.2-3.5 3.6 0 2.3 4.2 4.1 9.5 4.1s9.5-1.8 9.5-4.1c0-1.4-1.3-2.7-3.5-3.6M8.6 17c1.8 1.3 5 1.3 6.8 0" /></svg></span>
                 <div className={css["ship-text"]}>
                   <h2>{t("الشحن إلى", "Ship to")}</h2>
-                  <p>{away && !ended ? t("جارٍ التحميل…", "Loading…") : address === "failed" && !ended ? t("تعذّر تحميل عنوانك الآن.", "Your address cannot be loaded just now.")
+                  <p>{away && !ended ? t("غير معروف الآن.", "Not known just now.") : address === "failed" && !ended ? t("تعذّر تحميل عنوانك الآن.", "Your address cannot be loaded just now.")
                     : address && !ended ? <bdi>{address}</bdi>
                     : address === "" && !ended ? t("لا يوجد عنوان محفوظ بعد.", "No saved address yet.")
                     : visitor === "out" || ended ? <a href="/sign-in?next=%2Fbasket">{t("سجّل الدخول لترى عنوانك", "Sign in to see your address")}</a>
@@ -306,7 +307,7 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
   async function join() {
     setBusy(true);
     const out: Record<string, Refused> = {};
-    let list = offered;
+    let list = offered, once = true;
     while (list.length) {
       const items = list.map(({ slug, productId, merchantId }) => ({ slug, quantity: device.items[slug] ?? null, saved: device.saved.includes(slug), selection: { productId, merchantId } }));
       const refusal = await basket.save({ type: "merge", id: joinNumber(basket.owner, items), items }, true);
@@ -325,6 +326,9 @@ function FromDevice({ lang, t, basket, done }: { lang: Locale; t: Words; basket:
         // The next try is a new one.
         try { localStorage.removeItem("souqak.join"); } catch { /* It is only a number. */ }
         if (joined.length) done(t("أُضيفت المنتجات إلى سلتك.", "The products were added to your basket."));
+        // Added by an earlier try and removed from the basket since: the person wants it now, so it is asked with a new number.
+        const rest = list.filter(({ slug }) => !joined.some(item => item.slug === slug));
+        if (refusal && rest.length && once) { once = false; list = rest; continue; }
       }
       break;
     }

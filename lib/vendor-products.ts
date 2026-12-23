@@ -1,5 +1,6 @@
 // The vendor's product list (V056): its address, the calls that change a product, and what the person reads.
 import type { Locale } from "./catalog.ts";
+import { forAccount } from "./for-account.ts";
 import { categories } from "./labels.ts";
 import type { Action, ListedProduct } from "./server/products.ts";
 
@@ -63,20 +64,20 @@ export function can(change: Change, { status }: Pick<ListedProduct, "status">): 
   return status === "draft";
 }
 
-export type Refusal = "denied" | "missing" | "stale" | "bought" | "unconfirmed" | "signed_out" | "failed";
-const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "bought", "unconfirmed", "signed_out"]);
+export type Refusal = "denied" | "missing" | "stale" | "bought" | "unconfirmed" | "signed_out" | "other_account" | "failed";
+const refusals: ReadonlySet<string> = new Set(["denied", "missing", "stale", "bought", "unconfirmed", "signed_out", "other_account"]);
 const known: ReadonlySet<string> = new Set<ListedProduct["status"]>(["draft", "waiting", "published", "archived"]);
 type Send = (address: string, init: RequestInit) => Promise<Response>;
 
-/** One change of one product. Null once it is saved; `saved` then gets the new status, if the product is still there. */
-export async function changeOne(store: string, { id, revision }: Pick<ListedProduct, "id" | "revision">, change: Change,
+/** One change of one product, for the account that the page was opened for. Null once it is saved; `saved` then gets the new status, if the product is still there. */
+export async function changeOne(account: string, store: string, { id, revision }: Pick<ListedProduct, "id" | "revision">, change: Change,
   send: Send = fetch, saved?: (status: ListedProduct["status"]) => void): Promise<Refusal | null> {
   let response: Response;
   try {
     response = await send(`/api/vendor/products/${store}/${id}`, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...forAccount(account) },
       body: JSON.stringify({ action: change, revision }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -108,6 +109,7 @@ export function refusalWords(refusal: Refusal, lang: Locale): string {
     case "unconfirmed": return t("انقطع الاتصال، وقد يكون التغيير حُفظ. راجع القائمة قبل المحاولة مرة أخرى.",
       "The connection broke, so the change may have been saved. Look at the list before you try again.");
     case "signed_out": return t("انتهت جلستك. سجّل الدخول ثم حاول مرة أخرى.", "Your session has ended. Sign in, then try again.");
+    case "other_account": return t("سُجّل الدخول الآن بحساب آخر في هذا المتصفح. حمّل الصفحة من جديد لترى ذلك الحساب.", "Another account is signed in on this browser now. Load the page again to see that account.");
     case "failed": return t("تعذّر الحفظ الآن، ولم يتغير شيء. حاول مرة أخرى.", "This could not be saved just now. Nothing changed. Try again.");
   }
 }

@@ -45,20 +45,21 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   const adding = useRef(new Map<string, Promise<boolean>>());
 
   function accept(basket: Basket, of: string | null) {
-    if (of !== whose.current) return;
+    // Nobody could say whose page this is, so nobody can say whose basket came.
+    if (of === null || of !== whose.current) return;
     // An answer that was asked for earlier may arrive later.
     if (newest.current && BigInt(basket.revision) < BigInt(newest.current.revision)) return;
     newest.current = basket;
     setHeld({ owner: of, basket });
   }
-  /** The session is over, or it is somebody else's now: nothing of the last person stays on the page. */
+  /** The session is over, or it is somebody else's now: nothing of the last person stays on the page.
+   * It is not loaded again by itself: the person reads first why it is empty. */
   function leave(why: Refused) {
     for (const job of jobs.current.splice(0)) job.done({ refused: why });
     newest.current = null;
     setHeld({ owner: whose.current, basket: null });
     setWishes({});
     setRefused(why);
-    if (why === "other_account") refresh(() => router.refresh());
   }
   useEffect(() => {
     if (whose.current !== owner) {
@@ -66,7 +67,7 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
       newest.current = null;
       for (const job of jobs.current.splice(0)) job.done({ refused: "other_account" });
       setWishes({});
-      setRefused(now => now === "other_account" ? now : null);
+      setRefused(null);
       setHeld({ owner, basket: null });
     }
     if (first) accept(first, owner);
@@ -75,12 +76,15 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
     if (!account) return;
     // The basket may have changed on another device or in another tab.
     const look = async () => {
-      if (working.current) return;
+      if (working.current || owner === null) return;
       const answer = await readStored(fetch, owner);
       // A press meanwhile was made for what the page showed. The server says so if that is old.
       if (working.current || whose.current !== owner) return;
-      if ("value" in answer) accept(answer.value, owner);
-      else if (none.includes(answer.refused)) leave(answer.refused);
+      if ("value" in answer) {
+        accept(answer.value, owner);
+        // The same person is back.
+        setRefused(now => now && none.includes(now) ? null : now);
+      } else if (none.includes(answer.refused)) leave(answer.refused);
     };
     addEventListener("focus", look);
     addEventListener("pageshow", look);
@@ -89,13 +93,14 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
   async function retry() {
     if (!account) return device.read();
     setRefused(null);
+    // Without a known account only the server may say whose basket it is.
+    if (owner === null) return refresh(() => router.refresh());
     setReading(true);
     const answer = await readStored(fetch, owner);
     setReading(false);
     if (whose.current !== owner) return;
     if (!("value" in answer)) return none.includes(answer.refused) ? leave(answer.refused) : undefined;
-    // Without a known account only the server may say whose basket it is.
-    if (owner !== null) accept(answer.value, owner);
+    accept(answer.value, owner);
     // What else the page could not read.
     refresh(() => router.refresh());
   }
@@ -110,8 +115,8 @@ export function useShopBasket({ lang, products, pictures = {}, visitor, owner, f
     working.current = true;
     while (jobs.current.length) {
       const by = whose.current;
-      let failure: Refusal | null = null;
-      if (!newest.current) {
+      let failure: Refusal | null = by === null ? { refused: "unavailable" } : null;
+      if (!failure && !newest.current) {
         const answer = await readStored(fetch, by);
         if ("value" in answer) accept(answer.value, by); else failure = answer;
       }
