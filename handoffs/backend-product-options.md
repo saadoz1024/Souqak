@@ -4,7 +4,7 @@
 - Owner session: backend builder for piece 10. Reports go to the Backend Vice Head, address in the backend brief
 - Branch: `backend/product-options`, with `backend/base` merged in up to `88a5486c`
 - Running version: none, not released
-- Updated: 23 December 2026
+- Updated: 23 December 2026, after step 2
 
 ## Goal
 A store manages its categories (a tree), brands, tags and attributes with permission. A product can be sold in options such as size and colour; each combination has its own price, stock number and picture. Choosing options finds exactly one combination or says that it is sold out. Basket and order lines name the combination. Specifications and warnings in Arabic and English. Filters with counts for the search page. A product without options works exactly as it does today.
@@ -101,13 +101,10 @@ outcome := souqak.move_option_stock(option_id text, units integer, step text);
 - Term changes take an exclusive lock per store, product saves the shared one, before any row.
 
 ## Next step
-1. Run `tests/taxonomy.mjs` and `tests/product-options.mjs` first: the last correction is untested. Then fetch and merge the newest `backend/base`.
-2. In the same migration, which has not been applied anywhere: tables `product_specifications` and `product_warnings`, and `save_product_details(product, version, fields)`. Only the fields that are sent change. Add specifications to `term_uses` and `value_uses`, and the new fields to `product_options_view`. A SKU of a simple product must also differ from the combinations of other products. Setting a category or brand back to none writes `uncategorized` or `unbranded`.
-3. Public reads for `sq_guest`: one product with options, details and "sold out" as yes or no; facts of all published products for the filters; the category tree of a store.
-4. `lib/option-choice.ts`, pure functions for choosing and counting. Read `lib/filters.ts` and `lib/catalog.ts` first.
-5. `lib/server/taxonomy.ts` and `lib/server/product-options.ts` as `createTaxonomy(resolve, origin)` and `createProductOptions(resolve, origin)`, their routes, unit tests. Look first at `lib/server/route.ts` on `backend/sign-in`: it may be the shared way to write a route.
-6. The join with the files piece.
-7. Break one check on purpose, see the test fail, put it back. Type check, unit tests, build, all embedded suites in parts. Scan, push, last report.
+1. Merge the newest `origin/backend/base` (`7fe5c8ac` or newer, it brings piece 9's lists).
+2. Step 3, basket and order holds with `option_id`: `souqak.shopper_items` (key), `inventory.basket_stock_holds` and its two indexes, the checkout reads in `2026-12-24-orders.sql`, `set_saved`. Agree the change with pieces 1 and 5 through their handoffs. Replace functions in this piece's migration or a later one of its own; do not edit their files without telling the Vice Head.
+3. Then the public search in the database (section below): contract with Frontend first.
+4. Still open: a file purpose and gate for term pictures.
 
 ### Design of the open parts (the builder's choices, not Saad's decisions)
 - Specification: group in ar and en, position, then either attribute and value, or a free label with a text or yes/no.
@@ -148,4 +145,4 @@ Settings that need Saad, with the starting value:
 - The build, the other embedded suites and all unit tests except `tests/membership.test.ts` were not run on this branch.
 
 ## Limits
-PGlite only, through the queue in the backend brief. No subagents, workflows, new threads, browser, pull request, merge into the base or release. Do not edit `package.json`, the lock file, `lib/server/db.ts`, `db/pilot/migrations.json`, any page, or another piece's files. The Head's order of 23 December: do not restart yourself, wait to be called.
+Running again since 23 December (Vice Head); the brief's rule to restart yourself past 300,000 tokens applies. Sonnet 5.6 Medium, no workflows, no new threads, at most two Sonnet helpers. Heavy commands through `sh D:/Souqak-Setup/backend/slot.sh`. Scan with `scan.sh <worktree> <merge base> HEAD`. No pull request, nothing into `backend/base` or `main`. Do not edit `package.json`, the lock file, `lib/server/db.ts`, `db/pilot/migrations.json`, any page, or another piece's files. Reports under 200 words to the Backend Vice Head.
