@@ -81,9 +81,9 @@ Worktree `C:/Users/saado/.t3/worktrees/Souqak/backend-base`, mine.
 | 12 orders, basket and checkout with options | `9288e93d` | 1,180 | green |
 | 13 the bell | `5ed65756` | 310 | green |
 | 14 coupons and reviews: server | `d8f9297c` | 634 | green |
-| 15 quotes | `a79cdce4` | 1,513 | was running |
-| 16 manufacturing | `f92cc2fd` | 1,564 | was queued |
-| 17 messages | `7e0fd92b` | 982 | was queued |
+| 15 quotes | `a79cdce4` | 1,513 | green |
+| 16 manufacturing | `f92cc2fd` | 1,564 | green |
+| 17 messages | `7e0fd92b` | 982 | green |
 | 18 store pages, settings, home content, help | `ea6b1e51` | 2,210 | **not run** |
 | 19 fulfilment and notices of real steps | `1fc33825` | 1,298 | **not run** |
 | 20 money | `c8bf5d31` | 1,781 | **not run** |
@@ -99,16 +99,20 @@ For 9, 10, 12 and 15 to 23 also: own suites green, types green, main's database 
   1. the investors' migration is called `2026-12-27-investors.sql`, not `2026-12-26-investors.sql`, and holds the real percent of returned pieces at once;
   2. `2026-12-26-returns.sql` no longer holds that function;
   3. `db/pilot/migrations.json` follows; 4. one comment in `lib/server/investor.ts` names the file.
-- 22 files `handoffs/backend-*.md` of the base are in no part. To the Head: leave them out, or bring them with the last part?
+- 23 files `handoffs/backend-*.md` of the base are in no part (22 was my miscount). **Head: they stay out of main.** Looked through, nothing changed: no secret, email address, phone number, server address or customer data; 23 folder paths of this PC in 15 files, the first name of the owner 21 times in 14 files, two thread numbers (`backend-people-lists.md`, `backend-product-options.md`). The Head knows, and decides whether anything is changed.
 
 **Saved copies on GitHub:** `save/main-2-...` to `save/main-8-...`, after Gitleaks, no workflow starts for them. The exact commits hold a few lines that are not in the public base (test stand-ins, the older basket form of part 3), so they stay local by the Head's rule: in the copies `order/save-parts.mjs` puts the base's file instead and writes the difference to `own-lines/<name>.patch`. For 9 to 23 not done yet. The script stops at part 23, because its migration has no file of that name in the base: that file and its pin stay local, tell the Head.
 
-**Next, in this order**
-1. `logs-main-15` to `-17`: nine `.exit` files each, all starting with 0? Otherwise run again. Then 18 to 23: `sh check.sh <worktree> logs-main-<n>`, one part after another in the background.
-2. Three lines for Saad for parts 9 to 23 in `plans/parts-for-saad.md`; read the rights in each part's `INSERT INTO souqak.permissions` and the switches in `lib/server/access-switches.ts`. Payment is simulated and closed (`lib/server/simulated-payment.ts`).
-3. Section 8 of `plans/to-main.md`: replace the last row of the table by parts 12 to 23 as above. Reading order for the reviewers of part 3 with 4 (agreed with the Head: it keeps its 2,988 lines).
-4. Saved copies of 9 to 23.
-5. The browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+**Answers of the Head, 23 December**
+- The **exact commits** of all parts may go up under `save/`, after Gitleaks on exactly those commits and a look for private paths, names, addresses and real customer data. The repository is public. This replaces the copies with swapped files.
+- Demo release 2 is running; the Head merges 180 after it is live. Parts 2 to 23 wait for Saad's own yes about confirmed accounts. No pull request before.
+
+**Next, in this order (order of the Head)**
+1. Full checks of 18 to 23, one after the other: `sh D:/Souqak-Setup/backend/check.sh <worktree> D:/Souqak-Setup/backend/logs-main-<n>`. Look at the free space of C: and D: before each and stop under 5 GB (at 08:44: C: 16, D: 8.8).
+2. The exact commits of parts 2 to 23 under `save/`, scanned as above. The six swapped copies `save/main-2-...` to `save/main-8-...` are there already: use new names for the exact ones, no force-push, and ask the Head before deleting the swapped ones.
+3. Three plain lines for Saad for each of parts 9 to 23 in `plans/parts-for-saad.md`, first the parts that a shopper and a store notice. Read the rights in each part's `INSERT INTO souqak.permissions` and the switches in `lib/server/access-switches.ts`. Payment is simulated and closed (`lib/server/simulated-payment.ts`).
+4. The browser round with made-up accounts and real sign-in: sign-in, address, basket, checkout, order, return.
+5. Small: the last row of the table in section 8 of `plans/to-main.md` becomes parts 12 to 23 as above; a short reading order for the reviewers of part 3 with 4 (it keeps its 2,988 lines).
 6. One report to the Head. A fault in the base from Quality or Frontend goes first, and the parts follow it.
 
 **Tools in `D:/Souqak-Setup/backend/order/`:** `part.sh <n> <name> <branch before> <base> <tests>` cuts a part again from scratch and prints RED when it must not be committed; `cut-part-<n>.mjs` the cutters; `cut-lib.mjs` with `bellServer` (the bell without subjects of later parts); `commit-part.sh`; `not-in-base.mjs`. After a change in one part, rebase each later one: `git rebase --onto <new branch before> HEAD~1`.
