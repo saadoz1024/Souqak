@@ -48,20 +48,22 @@ export async function readSiteVersion(member: Member, page: SitePageName, versio
 }
 
 async function store(member: Member, page: SitePageName, revision: string, input: unknown, template: string | null,
-  keep: boolean): Promise<Result<Fields>> {
+  action: "save" | "keep" | "template" | "restore"): Promise<Result<Fields>> {
   const checked = checkSitePage(input);
   if ("errors" in checked) return invalid(checked.errors);
   return call(member.query, "SELECT souqak.save_site_page($1,$2,$3::bigint,$4::jsonb,$5,$6) AS answer",
-    [member.merchantId, page, revision, JSON.stringify(checked.value), template, keep],
+    [member.merchantId, page, revision, JSON.stringify(checked.value), template, action],
     answer => ({ revision: answer.revision, data: checked.value }));
 }
 
-/** The whole page. `revision` is the draft the person was looking at, "0" when there was none. */
-export async function saveSitePage(member: Member, page: SitePageName, revision: unknown, data: unknown):
+/** The whole page. `revision` is the draft the person was looking at, "0" when there was none.
+ * `keep` is for a save over a colleague's draft: that draft stays among the versions. */
+export async function saveSitePage(member: Member, page: SitePageName, revision: unknown, data: unknown, keep?: unknown):
   Promise<Result<Fields>> {
   if (!may(member, "edit")) return refuse("denied");
   if (!isRevision(revision)) return badRevision(revision);
-  return store(member, page, revision, data, null, false);
+  if (keep !== undefined && typeof keep !== "boolean") return invalid({ keep: "invalid" });
+  return store(member, page, revision, data, null, keep ? "keep" : "save");
 }
 
 /** Copies a ready page into the draft. The draft that was there stays among the versions. */
@@ -71,7 +73,7 @@ export async function chooseTemplate(member: Member, page: SitePageName, revisio
   if (!isRevision(revision)) return badRevision(revision);
   const template = siteTemplates.find(one => one.id === id && one.page === page);
   if (!template) return invalid({ template: id === undefined ? "required" : "invalid" });
-  return store(member, page, revision, template.data, template.id, true);
+  return store(member, page, revision, template.data, template.id, "template");
 }
 
 /** Copies an earlier version into the draft. The draft that was there stays among the versions.
@@ -91,7 +93,7 @@ export async function restoreSiteVersion(member: Member, page: SitePageName, rev
     if (gone) left++;
     return gone;
   });
-  const saved = await store(member, page, revision, data, null, true);
+  const saved = await store(member, page, revision, data, null, "restore");
   return saved.ok ? { ok: true, value: { ...saved.value, left } } : saved;
 }
 
@@ -143,7 +145,7 @@ export async function publicSitePage(guest: Query, handle: string, page: SitePag
 // ---------------------------------------------------------------- Requests
 
 const actions: Record<string, { fields: string[]; run(member: Member, page: SitePageName, input: Fields): Promise<Result<Fields>> }> = {
-  save: { fields: ["data"], run: (member, page, input) => saveSitePage(member, page, input.revision, input.data) },
+  save: { fields: ["data", "keep"], run: (member, page, input) => saveSitePage(member, page, input.revision, input.data, input.keep) },
   template: { fields: ["template"], run: (member, page, input) => chooseTemplate(member, page, input.revision, input.template) },
   restore: { fields: ["version"], run: (member, page, input) => restoreSiteVersion(member, page, input.revision, input.version) },
   publish: { fields: ["storeRevision"], run: (member, page, input) => publishSitePage(member, page, input.revision, input.storeRevision) },

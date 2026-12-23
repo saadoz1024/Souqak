@@ -117,6 +117,35 @@ test("a vendor's website", async t => {
     assert.equal((await saveSitePage(third, "home", "0", title("x"))).code, "stale", "there is a draft already");
   });
 
+  await t.test("a save over a colleague's draft keeps that draft when asked", async () => {
+    good(await chooseTemplate(owner, "home", (await draft()).revision, "calm"));
+    const theirs = await draft();
+    const rows = () => count("SELECT count(*) FROM appearance_private.site_versions");
+    const before = await rows();
+    const mine = () => saveSitePage(writer, "home", theirs.revision, title("Mine"), true);
+    const { revision } = good(await mine());
+    assert.deepEqual(good(await mine()).revision, revision, "a double click");
+    assert.equal(await rows(), before + 1);
+    const now = await draft();
+    assert.deepEqual([heading(now.data), now.savedBy, now.template], ["Mine", "writer", "calm"]);
+    const kept = now.versions.find(one => one.revision === theirs.revision);
+    assert.deepEqual([kept.published, kept.by, kept.template], [false, "owner", "calm"]);
+    assert.deepEqual(good(await readSiteVersion(reader, "home", theirs.revision)).data, theirs.data);
+    assert.equal((await readSiteVersion(member("other", { merchantId: "shop-a" }), "home", theirs.revision)).code, "denied");
+    const { rows: [line] } = await db.query("SELECT actor, action, revision::text FROM souqak.setting_history WHERE subject='site' ORDER BY id DESC LIMIT 1");
+    assert.deepEqual(line, { actor: "writer", action: "keep", revision });
+    assert.deepEqual((await saveSitePage(writer, "home", revision, title("x"), "yes")).errors, { keep: "invalid" });
+    assert.equal((await saveSitePage(writer, "home", theirs.revision, title("x"), true)).code, "stale");
+    assert.equal((await saveSitePage(reader, "home", revision, title("x"), true)).code, "denied");
+    await assert.rejects(as("writer", "shop-a", "SELECT souqak.save_site_page('shop-a','home',$1,'{}',NULL,'x')", [revision]), /Unknown way/);
+    const post = body => send(createSite(async () => writer, origin), "POST", { action: "save", ...body })("shop-a", ["home"]);
+    assert.deepEqual(await said(await post({ revision, data: title("Over the address"), keep: true })),
+      [200, { result: { revision: String(Number(revision) + 1), data: title("Over the address") } }]);
+    assert.equal(await rows(), before + 2);
+    good(await saveSitePage(writer, "home", String(Number(revision) + 1), title("Plain"), false));
+    assert.equal(await rows(), before + 2, "a plain save keeps nothing");
+  });
+
   await t.test("a double click saves, chooses and publishes once", async () => {
     const { revision } = await draft();
     const rows = () => count("SELECT count(*) FROM appearance_private.site_versions");
@@ -197,10 +226,10 @@ test("a vendor's website", async t => {
     assert.equal(asked, 0);
     assert.deepEqual(await draft(), before);
     // The database's own limits, for whoever passes the server.
-    const put = data => as("owner", "shop-a", "SELECT souqak.save_site_page('shop-a','home',$1,$2::jsonb,NULL,false)", [before.revision, JSON.stringify(data)]);
+    const put = data => as("owner", "shop-a", "SELECT souqak.save_site_page('shop-a','home',$1,$2::jsonb,NULL,'save')", [before.revision, JSON.stringify(data)]);
     await assert.rejects(put([]), /site_drafts_data_check/);
     await assert.rejects(put({ x: "y".repeat(300_001) }), /site_drafts_data_check/);
-    await assert.rejects(as("owner", "shop-a", "SELECT souqak.save_site_page('shop-a','secret',0,'{}',NULL,false)"), /page_check/);
+    await assert.rejects(as("owner", "shop-a", "SELECT souqak.save_site_page('shop-a','secret',0,'{}',NULL,'save')"), /page_check/);
   });
 
   await t.test("a hidden product and a product of another store never show", async () => {
@@ -442,6 +471,9 @@ test("a vendor's website", async t => {
     const { versions } = await draft();
     assert.equal(versions.filter(one => !one.published).length, 20);
     assert.equal(versions.find(one => !one.published).revision, String(Number(revision) - 1), "the newest ones");
+    good(await saveSitePage(writer, "home", revision, title("Over it"), true));
+    const after = (await draft()).versions.filter(one => !one.published);
+    assert.deepEqual([after.length, after[0].revision], [20, revision], "a kept draft counts among the twenty");
     assert.equal(await published(), before);
   });
 });

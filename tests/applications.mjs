@@ -123,7 +123,7 @@ test("store applications and their review", async t => {
       [version, product.id])).outcome, "ok");
     assert.equal((await asked("SELECT on_hand FROM inventory.read_stock('sara','test-shop',$1,$2)",
       [version, product.id])).on_hand, "5");
-    assert.deepEqual((await asked("SELECT souqak.save_site_page('test-shop','home',0,'{}',NULL,false) AS answer")).answer,
+    assert.deepEqual((await asked("SELECT souqak.save_site_page('test-shop','home',0,'{}',NULL,'save') AS answer")).answer,
       { outcome: "ok", revision: "1" });
   });
 
