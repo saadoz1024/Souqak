@@ -41,7 +41,7 @@ test("lists", async t => {
     assert.match(savedAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.equal(image, "/design/shop-b-cup.webp");
     assert.deepEqual(first, { slug: "shop-b-cup", productId: "shop-b-cup", nameAr: "a", nameEn: "b",
-      priceMinor: 101, originalMinor: 110, currency: "SAR", rating: 4, store: "store", storeAr: "store", storeEn: "store" });
+      priceMinor: 101, originalMinor: 110, currency: "SAR", rating: 4, store: "store", storeId: "shop-b", storeAr: "store", storeEn: "store" });
     assert.deepEqual(await names(b), []);
     assert.deepEqual(ok(await listSaved(a, ask("page=2"))).items, []);
   });
@@ -200,15 +200,22 @@ test("lists", async t => {
     await admin("INSERT INTO souqak.permissions VALUES ('shopper.search.own','shopper'), ('shopper.follow.own','shopper')");
   });
 
+  // An investor sees only a store that agreed (piece 18).
+  const agree = (...stores) => admin(`INSERT INTO souqak.investor_consent
+    SELECT unnest($1::text[]), true, true, true, true, 1, now()`, [stores]);
+
   await t.test("an investor watches an open store once", async () => {
-    for (const store of ["shop-b", "s1", "shop-b"]) ok(await setWatched(shopA, store, true));
+    await admin("INSERT INTO souqak.stores (id, active, kind) VALUES ('v1', true, 'vendor')");
+    await agree("shop-b", "v1", "s1");
+    for (const store of ["shop-b", "v1", "shop-b"]) ok(await setWatched(shopA, store, true));
     assert.equal((await setWatched(shopA, "no-store", true)).code, "missing");
+    assert.equal((await setWatched(shopA, "s1", true)).code, "missing", "only a vendor store takes investors");
     const list = ok(await listWatched(shopA, ask()));
-    assert.deepEqual([list.items.map(x => x.store), list.total], [["s1", "shop-b"], 2]);
-    await admin("UPDATE souqak.stores SET active=false WHERE id='s1'");
+    assert.deepEqual([list.items.map(x => x.store), list.total], [["v1", "shop-b"], 2]);
+    await admin("UPDATE souqak.stores SET active=false WHERE id='v1'");
     const left = ok(await listWatched(shopA, ask()));
     assert.deepEqual([left.total, left.hidden], [1, 1]);
-    ok(await setWatched(shopA, "s1", false));
+    ok(await setWatched(shopA, "v1", false));
     assert.equal(ok(await listWatched(shopA, ask())).hidden, 0);
     assert.equal(ok(await listWatched(shopB, ask())).total, 0);
   });
@@ -238,6 +245,7 @@ test("lists", async t => {
   await t.test("at most 500 of each", async () => {
     await admin("UPDATE souqak.memberships SET permissions = $2::text[] WHERE user_id=$1", [a.accountId, rights]);
     await admin("INSERT INTO souqak.stores (id, active) SELECT 'many-' || n, true FROM generate_series(1, 500) n");
+    await agree("many-500");
     await admin(`INSERT INTO souqak.business_hearts (account_id, merchant_id, kind, target_id)
       SELECT $1, 'shop-a', 'investment', 'many-' || n FROM generate_series(1, 499) n`, [a.accountId]);
     ok(await setWatched(shopA, "shop-b", true));

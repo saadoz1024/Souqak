@@ -7,12 +7,15 @@ import { visibleLabels } from "../labels.ts";
 import type { Query } from "./db.ts";
 import { answer, failed, refuse as refuseRequest, stop } from "./route.ts";
 
-/** `store` stays the word that the store filter compares. People read `storeAr` or `storeEn`.
+/** The store is `storeId`, and people read `storeAr` or `storeEn`: never null, and both alike when the store has one
+ * name. `store` is the old word on the product, only for pages that do not use the id yet.
  * `soldOut`: no choice of the product can be bought now, or its stock was never entered. */
-export type PublicProduct = Product & { storeAr: string; storeEn: string; soldOut: boolean };
+export type PublicProduct = Product & { storeId: string; storeAr: string; storeEn: string; soldOut: boolean };
 
 export type CatalogSearch = {
   items: PublicProduct[];
+  /** The chosen store and its name. Null when none is chosen or the choice fits no single store. */
+  store: { id: string; ar: string; en: string } | null;
   total: number;
   page: number;
   pages: number;
@@ -82,11 +85,12 @@ const slugs = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** The products for sale among 1 to 100 addresses. The others are left out. */
 export async function publicProducts(guest: Query, wanted: readonly string[]): Promise<PublicProduct[]> {
   const { rows } = await guest(`SELECT slug, name_ar, name_en, description_ar, description_en, category, brand,
-      price_halalas::text, original_halalas::text, rating::text, image, store_label, store_ar, store_en, sold_out
+      price_halalas::text, original_halalas::text, rating::text, image, store_label, store_id, store_ar, store_en, sold_out
     FROM souqak.public_catalog JOIN souqak.public_labels($1::text[]) USING (slug) ORDER BY slug COLLATE "C"`, [wanted]);
-  return rows.flatMap(({ store_ar, store_en, sold_out, ...row }) =>
+  return rows.flatMap(({ store_id, store_ar, store_en, sold_out, ...row }) =>
     catalogEntries([row]).map(({ published: _published, activeStore: _active, ...product }) =>
-      ({ ...product, storeAr: store_ar as string, storeEn: store_en as string, soldOut: sold_out as boolean })));
+      ({ ...product, storeId: store_id as string, storeAr: store_ar as string, storeEn: store_en as string,
+        soldOut: sold_out as boolean })));
 }
 
 /** GET ?slug=a&slug=b answers { result: PublicProduct[] }. An error is never an empty list, or a browser

@@ -7,6 +7,7 @@ import { createCustomer, createCustomerList, listCustomers, readCustomer, setBlo
 import { createCustomerExport, createOrderExport, exportCustomers, exportStoreOrders,
   exportSupplierOrders } from "../lib/server/exports.ts";
 import { createFiles } from "../lib/server/files.ts";
+import { sendTakesInvestors, takesInvestors } from "../lib/server/investor.ts";
 import { sendFollowers, storeFollowers } from "../lib/server/lists.ts";
 import type { Actor } from "../lib/server/reports.ts";
 import type { App, Person } from "../lib/server/request.ts";
@@ -66,13 +67,14 @@ test("store pages, followers and reviews are closed, for a page that calls the f
   for (const value of offValues) {
     set(t, "stores", value);
     for (const answer of [publicStores(query, null), publicStore(query, "cedar"), publicBranches(query, "cedar"),
-      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), listReviews(query, "cup", {}),
+      publicArrivals(query, "cedar", null, 1), storeFollowers(query, "shop-a"), takesInvestors(query, "shop-a"), listReviews(query, "cup", {}),
       writeReview(person(query), "cup", { stars: 5 }), changeReview(person(query), "r-1", { action: "vote", helpful: true })])
       assert.deepEqual(await answer, { ok: false, code: "stores_closed" }, String(value));
     const stores = createPublicStores(query, origin);
     const reviews = createProductReviews(async () => person(query), query, origin);
     for (const answer of [stores(request()), stores(request(), ["cedar"]), stores(request(), ["cedar", "branches"]),
-      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"), reviews(request(), "cup"),
+      stores(request(), ["cedar", "arrivals"]), sendFollowers(query, "shop-a"), sendTakesInvestors(query, "shop-a"),
+      reviews(request(), "cup"),
       reviews(request("POST", { stars: 5 }), "cup"),
       createShopperReview(async () => person(query), origin)(request("POST", { action: "vote" }), "r-1")])
       assert.deepEqual(await said(answer), [503, "stores_closed"], String(value));
