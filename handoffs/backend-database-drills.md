@@ -4,6 +4,7 @@ Branch `backend/database-drills` (local only, not pushed). `backend/store-openin
 
 ## Done
 - `tests/fixtures/disposable-cluster.mjs`: a throwaway PostgreSQL 17 cluster with `pg_dump` access, and readers for rows, rights, row rules and functions.
+- `tests/backup-restore-native.mjs` and `docs/operations/backup-restore.md`: 1 passed, 0 failed; 14 damages on the restored copy and three cut files caught, a control without damage stayed green. `pg_restore` alone accepted 2 of 3 files with one damaged byte, so the checksum is part of the steps.
 - `tests/migrations-native.mjs` with `fixtures/drill-fill.mjs` and `drill-rows.mjs`: finished.
 
 ## Results (23 December 2026, this PC)
@@ -16,8 +17,7 @@ Branch `backend/database-drills` (local only, not pushed). `backend/store-openin
 File order, a step that errors, a changed old row, a schema difference, a constraint left unchecked, and an extra grant (access). The throwaway copy used for this is deleted.
 
 ## Left
-- `tests/backup-restore-native.mjs`: **does not exist**.
-- `docs/operations/backup-restore.md`: **does not exist**.
+- After the staff join: merge `backend/base` here, add rows for `team_private.state` and `directory.profiles`, run both suites again.
 - A backfill check of `drill-rows.mjs` was not seen red by itself: the break for it (`is_open = false`) was stopped earlier by the old-rows check.
 
 ## Not tested
