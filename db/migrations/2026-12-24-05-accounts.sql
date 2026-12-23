@@ -1,11 +1,14 @@
 -- Permanent accounts, sessions and one-time codes. Apply after
--- 2026-12-22-app-connection.sql, which lets an identity have no database principal.
+-- 2026-12-24-01-app-connection.sql, which lets an identity have no database principal.
 -- Provision the NOLOGIN role sq_accounts before applying, and grant it to sq_app
 -- only. It may run these functions and nothing else: no
 -- table access, so password hashes cannot be listed or read by another route.
 -- Times are milliseconds from the app's clock. Addresses, codes and session
 -- tokens arrive already hashed.
 BEGIN;
+
+-- Every confirmed account may keep its own basket. The same name is in lib/membership.ts.
+INSERT INTO souqak.permissions (name, kind) VALUES ('shopper.basket.own', 'shopper');
 CREATE SCHEMA auth_private;
 REVOKE ALL ON SCHEMA auth_private FROM PUBLIC;
 

@@ -13,7 +13,7 @@
 //   DELETE  ?revision=
 // ?as={store} names the store the person acts for, when it is not the one in the address.
 //
-// The database decides who may (db/migrations/2026-12-23-shared-files.sql), after the check here. It
+// The database decides who may (db/migrations/2026-12-24-12-shared-files.sql), after the check here. It
 // also remembers the key of every content that belongs to no file: begin_upload notes the key, the
 // storage takes the content, finish_upload makes the file. Whatever breaks in between, a later
 // cleaning deletes the content.

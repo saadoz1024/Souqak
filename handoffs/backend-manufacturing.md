@@ -12,7 +12,7 @@ confirms accepted and damaged units. Both sides read a timeline. Functions SUP-0
 ## Files
 | File | What |
 |---|---|
-| `db/migrations/2026-12-24-manufacturing.sql` | schema `manufacturing`: settings, requests, offers, batches, steps, events, keys, the functions, the file gate and the notices |
+| `db/migrations/2026-12-24-20-manufacturing.sql` | schema `manufacturing`: settings, requests, offers, batches, steps, events, keys, the functions, the file gate and the notices |
 | `lib/server/manufacturing.ts` | permission, input, answers, HTTP handler, types for the screens |
 | `app/api/supplier/manufacturing/[store]` and `[store]/[request]` | GET list, POST create; GET page, POST action |
 | `app/api/factory/manufacturing/[store]` and `[store]/[request]` | GET list; GET page, POST action |

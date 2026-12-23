@@ -11,13 +11,13 @@ A store's team member with the right permission can create a draft, edit, publis
 
 ## Done: the permission list
 Branch `backend/permission-list`. `bcd43173`, and `a00ed522` with Souqak staff, are joined into `backend/base`.
-- `db/migrations/2026-12-23-permissions.sql`: the table `souqak.permissions` with the kinds business, shopper and staff, the table `souqak.staff`, one trigger that refuses unknown names or names of the wrong kind, `souqak.shopper_allowed` and `souqak.staff_allowed`.
+- `db/migrations/2026-12-24-02-permissions.sql`: the table `souqak.permissions` with the kinds business, shopper and staff, the table `souqak.staff`, one trigger that refuses unknown names or names of the wrong kind, `souqak.shopper_allowed` and `souqak.staff_allowed`.
 - `lib/membership.ts`: `privateActions`, `shopperActions`, `staffActions` (empty), `shopperPermits`, `staffPermits`.
 - `tests/permissions.mjs`: compares everybody's access before and after all migrations, and the server's lists with the table.
 - `vendor.team.invite` is on the server only, because a membership could not hold it before. The test names it as the one exception.
 
 ## Files and tables of the product part
-`lib/server/products.ts`, the two route files under `app/api/vendor/products/[store]`, `db/migrations/2026-12-23-product-management.sql`, `tests/products.test.ts`, `tests/product-management.mjs`. Tables: `souqak.products` (new columns `currency`, `archived_at`) and `souqak.product_history` (new).
+`lib/server/products.ts`, the two route files under `app/api/vendor/products/[store]`, `db/migrations/2026-12-24-10-product-management.sql`, `tests/products.test.ts`, `tests/product-management.mjs`. Tables: `souqak.products` (new columns `currency`, `archived_at`) and `souqak.product_history` (new).
 
 ## Next step
 The Vice Head fixed this order. Push after each step and send the commit: every step is joined on its own. The product migration has not been applied anywhere, so it may be edited.
@@ -69,7 +69,7 @@ Why it is built this way:
 - In the database: `create_product(key, fields)`, `change_product(id, revision, step, fields)`, `read_product(id)`. The store comes from the request. No function sets it.
 
 ### Souqak's approval before publishing (done, starts switched off)
-- Vendor side and the switch's table: `2026-12-23-product-management.sql`. Staff side: `2026-12-24-listing-review.sql`. Rights: `staff.listing.review`, `staff.listing.manage`.
+- Vendor side and the switch's table: `2026-12-24-10-product-management.sql`. Staff side: `2026-12-24-11-listing-review.sql`. Rights: `staff.listing.review`, `staff.listing.manage`.
 - While it is on: publish makes a product `waiting`. New words for a published product make it wait again, a new price does not. Editing a waiting product needs the publish right. Unpublish takes it back.
 - A trigger refuses every other way into the shop, also for the database owner.
 - `waiting_listings(after_id, most)` answers `{ outcome, isOn, products }`: each has all fields of the product, `storeId`, `sentAt`, `own`. After a product that was deleted the list starts again, so staff screens should skip ids they have already.

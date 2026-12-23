@@ -10,7 +10,7 @@
 The right people are told once, in Arabic and English. Each person sees their own list behind the bell, marks notices as read, opens the subject while they may still see it, and chooses what they receive. Email, SMS and push are simulated.
 
 ## Built
-Files: `db/migrations/2026-12-23-shared-notifications.sql`, `lib/server/notifications.ts`, `app/api/notifications/**`, `tests/notifications.mjs`, `tests/notifications.test.ts`.
+Files: `db/migrations/2026-12-24-04-shared-notifications.sql`, `lib/server/notifications.ts`, `app/api/notifications/**`, `tests/notifications.mjs`, `tests/notifications.test.ts`.
 
 ### Telling (for other pieces)
 From your own database function (`SECURITY DEFINER`, same owner), after it has checked the permission:
@@ -48,7 +48,7 @@ The kinds are the 84 rows of `souqak.notification_kinds`. `step` is needed only 
 A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notifications.ts`. No notice has a file as its subject, so piece 7 has no check.
 
 ## Who is told
-`db/migrations/2026-12-25-notices.sql` holds triggers on the tables of the other pieces. No file of theirs changed. Proven in `tests/notices.mjs`.
+`db/migrations/2026-12-24-23-notices.sql` holds triggers on the tables of the other pieces. No file of theirs changed. Proven in `tests/notices.mjs`.
 
 | Step | Kinds |
 |---|---|
@@ -58,7 +58,7 @@ A piece that becomes ready adds one line to `subjectChecks` in `lib/server/notif
 | Support answered or closed | `account.support.replied` to the customer, or to whoever opened a store's case while still a member |
 | Team invited, changed, removed, joined | `account.team.*`; `vendor.team.joined` to members with `vendor.setup.read` |
 
-No function moves an order part yet. The test updates the part, as `2026-12-24-orders.sql` says to.
+No function moves an order part yet. The test updates the part, as `2026-12-24-16-orders.sql` says to.
 
 A store's support notice also shows in the bell of the shop, where it opens as `missing`. From the bell of the business it opens.
 
@@ -85,7 +85,7 @@ A store's support notice also shows in the bell of the shop, where it opens as `
 The texts are written for the page only; the person is looked up once per statement; `notifications` keeps half of each page free and no index names `read_at`, so marking rewrites no index (the table is about twice the size). Faster marking of everything would need another way of keeping read state.
 
 ## Must be joined
-- `db/pilot/migrations.json`: `2026-12-23-shared-notifications.sql` changed, and `2026-12-25-notices.sql` is new. LF checksums: `23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d` and `6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040`.
+- `db/pilot/migrations.json`: `2026-12-24-04-shared-notifications.sql` changed, and `2026-12-24-23-notices.sql` is new. LF checksums: `23f3cbbd0481c0e594c0b67fe83603fae89438b4277204b40727679e42e2a68d` and `6a8249981705871a35cc09c12dd76fa7be9665c9593ad7c33e75258973f93040`.
 - A real sender needs the address from the profile piece. Accounts keep only a digest of it.
 
 ## For Saad

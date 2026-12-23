@@ -9,7 +9,7 @@ Accounts, password hashes, sessions, one-time codes and recovery kept in Postgre
 store interface, with the in-memory store as the default.
 
 ## Done
-- `lib/server/account-store.ts`, `db/migrations/2026-12-23-accounts.sql`, `auth.ts` over the store.
+- `lib/server/account-store.ts`, `db/migrations/2026-12-24-05-accounts.sql`, `auth.ts` over the store.
 - Piece 1 commit 8d603045 is merged; `Query` comes from `./db.ts`.
 - The Backend Vice Head's seven findings are done.
 
