@@ -17,6 +17,7 @@ const words = {
   again: ["قدّم طلبًا جديدًا", "Apply again"], start: ["ابدأ طلبًا جديدًا", "Start a new application"], unfinished: ["أكمل التسجيل أولًا", "Finish registering first"],
   closed: ["إرسال المستندات غير متاح بعد", "Sending documents is not available yet"], remove: ["احذف", "Delete"], keep: ["أبقِه", "Keep"],
   retry: ["حاول مرة أخرى", "Try again"], failed: ["تعذّر تحميل مستنداتك", "Your documents did not load"],
+  other: ["سُجّل الدخول الآن بحساب آخر في هذا المتصفح.", "Another account is signed in on this browser now."], large: ["الملف أكبر من", "The file is larger than"],
 };
 
 export default async function check({ origin, people, uploads, applicants }) {
@@ -52,11 +53,17 @@ export default async function check({ origin, people, uploads, applicants }) {
   const shot = (page, name) => out && page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
   async function healthy(page, errors, width) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
+    assert.deepEqual(await page.evaluate(() => {
+      const edge = document.querySelector("main section").getBoundingClientRect();
+      return [...document.querySelectorAll("main section *")].filter(e => e.checkVisibility() && !e.closest(".spoken") && (e.getBoundingClientRect().left < edge.left || e.getBoundingClientRect().right > edge.right)).map(e => e.textContent || e.tagName);
+    }), [], "nothing reaches out of the card");
     if (width < 500) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("main a, main button, main input")].filter(e => e.checkVisibility() && (e.getBoundingClientRect().height < 43.5 || e.getBoundingClientRect().width < 43.5)).map(e => e.textContent || e.ariaLabel)), [], "at least 44 px");
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
   const file = (name, content = pdf(name), mimeType = "application/pdf") => ({ name, mimeType, buffer: Buffer.from(content) });
+  /** From now on the browser belongs to somebody else, as after a sign-in in another tab. */
+  const become = async (context, name) => context.addCookies((await session(name)).filter(one => one.name !== "souqak-lang"));
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
   if (!uploads) for (const lang of ["ar", "en"]) {
@@ -89,6 +96,17 @@ export default async function check({ origin, people, uploads, applicants }) {
       await page.waitForURL(url => url.pathname === "/vendor/start");
       await context.close();
     });
+    // The app's own answer when somebody else signed in meanwhile, without the simulated storage.
+    add(`other-${lang}`, async () => {
+      let broken = true;
+      const { context, main, title, button, n } = await open("applicantDraft", lang, 1440, page => page.route("**/api/files/mine/**", route => broken ? route.abort() : route.continue()));
+      await title("failed");
+      broken = false;
+      await become(context, "applicantNew");
+      await button("retry").click();
+      await main.getByText(words.other[n]).waitFor();
+      await context.close();
+    });
     add(`failed-${lang}`, async () => {
       let broken = true;
       const { context, page, title, button } = await open("applicantDraft", lang, 390, page => page.route("**/api/files/mine/**", route => broken ? route.abort() : route.continue()));
@@ -102,6 +120,41 @@ export default async function check({ origin, people, uploads, applicants }) {
     });
   }
 
+  // The files at every width: one that was sent before, and two that cannot be sent. Nothing leaves the browser.
+  if (uploads) for (const lang of ["ar", "en"]) for (const width of widths) add(`open-${lang}-${width}`, async () => {
+    const { context, page, errors, sent, main, title, n } = await open("applicantMore", lang, width);
+    await title("title");
+    const picker = main.locator("input[type=file]");
+    await picker.waitFor({ state: "attached" });
+    await picker.setInputFiles([file("notes.txt", "text", "text/plain"), file("a-very-long-name-of-a-trade-licence-that-does-not-fit-on-one-line-of-a-phone.txt", "text", "text/plain")]);
+    await main.getByRole("alert").nth(1).waitFor();
+    await settle(page);
+    await shot(page, `documents-open-${lang}-${width}`);
+    assert.ok((await main.innerText()).includes(reasons.more), "Souqak's reason is there");
+    assert.equal(await page.locator("html").getAttribute("dir"), n ? "ltr" : "rtl");
+    assert.deepEqual(sent, []);
+    await healthy(page, errors, width);
+    await context.close();
+  });
+  // Another person's application: every way to it from the browser is refused, and nothing in it changes.
+  if (uploads) for (const lang of ["ar", "en"]) add(`stranger-${lang}`, async () => {
+    const owner = people.applicantChecking.accountId, theirs = await applicants.read(owner), { context, page, title } = await open("applicantNew", lang, 1440);
+    await title("unfinished");
+    const answers = await page.evaluate(async ({ id, revision, file, me }) => {
+      const ask = async (address, method, body) => {
+        const response = await fetch(address, { method, headers: { "Content-Type": "application/json", "X-Souqak-Account": me }, ...(body && { body: JSON.stringify(body) }) });
+        return [response.status, (await response.json().catch(() => null))?.error];
+      };
+      return [await ask("/api/files/mine/application-document/" + id, "GET"), await ask("/api/files/mine/application-document/a-00000000-0000-4000-8000-000000000000", "GET"), await ask("/api/files/" + file, "GET"), await ask(`/api/files/${file}?revision=1`, "DELETE"),
+        await ask("/api/applications/" + id, "POST", { action: "save", revision, step: "documents", value: [] }), await ask("/api/applications/" + id, "POST", { action: "send", revision })];
+    }, { id: theirs.id, revision: theirs.revision, file: theirs.steps.documents[0].id, me: people.applicantNew.accountId });
+    // An application that does not exist gets the same answer, so nobody learns that this one does.
+    const none = [404, "missing"], no = [403, "denied"];
+    assert.deepEqual(answers, [no, no, none, none, none, none]);
+    assert.deepEqual(await applicants.read(owner), theirs);
+    await context.close();
+  });
+
   // One whole journey each. The two people are different, so both run side by side.
   if (uploads) for (const [name, lang, width] of [["applicantDraft", "ar", 1440], ["applicantMore", "en", 390]]) add(`journey-${lang}-${width}`, async () => {
     const { context, page, errors, sent, main, button, title, n } = await open(name, lang, width);
@@ -112,6 +165,14 @@ export default async function check({ origin, people, uploads, applicants }) {
     const kept = await rows.count();
     assert.equal(kept, name === "applicantMore" ? 1 : 0, "what was sent before is still there");
     if (!kept) assert.ok(await button("send").isDisabled(), "nothing to send yet");
+
+    // Somebody else signed in meanwhile: the file does not land in the wrong account.
+    await become(context, "applicantNew");
+    await picker.setInputFiles([file("wrong-account.pdf")]);
+    await main.getByRole("alert").getByText(words.other[n]).waitFor();
+    await become(context, name);
+    await of("wrong-account.pdf").getByRole("button", { name: ["إزالة", "Remove"][n] }).click();
+    errors.length = sent.length = 0;
 
     // While one uploads: how far it is, and no sending.
     let release;
@@ -126,11 +187,12 @@ export default async function check({ origin, people, uploads, applicants }) {
     await page.unroute("**/api/files/mine/application-document");
 
     // The wrong type is told at once, and a wrong content by the server.
-    await picker.setInputFiles([file("notes.txt", "text", "text/plain"), file("not-a-pdf.pdf", "MZ")]);
-    await main.getByRole("alert").nth(1).waitFor();
-    assert.equal(sent.filter(one => one === "POST /api/files/mine/application-document").length, 3, "the text file was never sent");
+    await picker.setInputFiles([file("notes.txt", "text", "text/plain"), file("not-a-pdf.pdf", "MZ"), file("too-large.pdf", Buffer.alloc(32 * 1024 * 1024 + 1))]);
+    await main.getByRole("alert").nth(2).waitFor();
+    assert.ok((await of("too-large.pdf").innerText()).includes(words.large[n]));
+    assert.equal(sent.filter(one => one === "POST /api/files/mine/application-document").length, 3, "the text file and the large one were never sent");
     await shot(page, `documents-wrong-${lang}-${width}`);
-    for (const text of ["notes.txt", "not-a-pdf.pdf"]) await of(text).getByRole("button", { name: ["إزالة", "Remove"][n] }).click();
+    for (const text of ["notes.txt", "not-a-pdf.pdf", "too-large.pdf"]) await of(text).getByRole("button", { name: ["إزالة", "Remove"][n] }).click();
     // A broken connection: the same file once more, saved once.
     await page.route("**/api/files/mine/application-document", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
     await picker.setInputFiles([file("broken-line.pdf")]);
@@ -217,7 +279,9 @@ export default async function check({ origin, people, uploads, applicants }) {
   async function run([id, work]) {
     try { await work(); passed++; console.log("ok   " + id); } catch (error) { failures.push(id); console.log("FAIL " + id + "\n     " + error.message.split("\n").slice(0, 9).join("\n     ") + "\n     " + error.stack.match(/vendor-documents\.mjs:\d+/g)?.[0]); }
   }
-  try { await Promise.all([1, 2, 3].map(async () => { for (let one; (one = cases.shift());) await run(one); })); } finally { await browser.close(); }
+  // The journeys change the applications that the other cases look at, so they come last.
+  const last = cases.filter(([id]) => /^(journey|again)/.test(id)), first = cases.filter(one => !last.includes(one));
+  try { for (const list of [first, last]) await Promise.all([1, 2, 3].map(async () => { for (let one; (one = list.shift());) await run(one); })); } finally { await browser.close(); }
   console.log(`${passed} of ${passed + failures.length} passed`);
   assert.deepEqual(failures, []);
 }

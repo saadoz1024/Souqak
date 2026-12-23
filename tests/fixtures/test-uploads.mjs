@@ -8,8 +8,14 @@ import { applications, sendApplication } from "../../lib/server/applications.ts"
 import { scanWaitingFiles } from "../../lib/server/file-store.ts";
 import { createFiles } from "../../lib/server/files.ts";
 import { app } from "../../lib/server/request.ts";
+import { WrongAccount } from "../../lib/server/route.ts";
 import { serve } from "../../lib/server/service.ts";
 import { createSimulatedFileStore, createSimulatedVirusScanner } from "../../lib/server/simulated-file-store.ts";
+
+/** The built app has its own copy of WrongAccount, and the handlers here only know theirs. */
+const ownErrors = who => new Proxy(who, { get: (from, name) => typeof from[name] !== "function" ? from[name] : async (...given) => {
+  try { return await from[name](...given); } catch (error) { throw typeof error?.unnamed === "boolean" ? new WrongAccount(error.unnamed) : error; }
+} });
 
 /** `as` comes from openTestPeople, whose app has to be open already. */
 export async function openTestUploads({ as }) {
@@ -18,7 +24,7 @@ export async function openTestUploads({ as }) {
   return {
     /** The answer to a request, or null when it is not about files. */
     async answer(request) {
-      const running = await app(), path = new URL(request.url).pathname.split("/").slice(1).map(decodeURIComponent);
+      const open = await app(), running = { ...open, who: ownErrors(open.who) }, path = new URL(request.url).pathname.split("/").slice(1).map(decodeURIComponent);
       if (path[0] !== "api") return null;
       if (path[1] === "files" && path[2] === "mine") return createFiles(running, services).box(request, null, path[3], path[4] ?? null);
       if (path[1] === "files" && path.length === 3) return createFiles(running, services).file(request, path[2]);

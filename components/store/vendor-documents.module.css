@@ -1,5 +1,5 @@
 /* The approved V008, in the dashboard's frame. */
-.card { max-inline-size: 644px; margin-inline: auto; padding: 32px 24px 24px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.card { inline-size: 100%; max-inline-size: 644px; margin-inline: auto; padding: 32px 24px 24px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
 .title { margin-block-end: 24px; text-align: center; }
 .title h1 { font-size: 20px; font-weight: 600; line-height: 30px; }
 .title p { margin-block-start: 4px; color: var(--grey); }
@@ -50,7 +50,7 @@
   .file, [dir="rtl"] .file { flex-wrap: wrap; padding: 12px 8px; }
   .paper { margin-inline-end: 8px; }
   .body { flex-basis: calc(100% - 150px); }
-  .answers { flex-basis: 100%; margin-block-start: 8px; margin-inline-start: 41px; }
+  .answers { flex-basis: calc(100% - 41px); margin-block-start: 8px; margin-inline-start: 41px; }
   .answers button { flex: 1; }
   .end { grid-template-columns: 1fr; }
 }
