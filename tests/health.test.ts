@@ -1,0 +1,85 @@
+// app/api/health/route.ts with a pretended pool. tests/production-system.mjs asks the real one.
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { beforeEach, test } from "node:test";
+import { GET } from "../app/api/health/route.ts";
+import { createDatabase, type Database, type Pool } from "../lib/server/db.ts";
+
+const shared = globalThis as typeof globalThis & { souqakDatabase?: Promise<Database> };
+const secret = "postgresql://souqak_app:hunter2@database.example/souqak";
+let connections = 0;
+
+function connect({ down = false, limited = true } = {}) {
+  const pool = Object.assign(new EventEmitter(), {
+    async connect() {
+      connections += 1;
+      if (down) throw Object.assign(new Error(secret), { code: "ECONNREFUSED" });
+      return {
+        query: async ({ text }: { text: string }) => ({ rows: [{ limited }], rowCount: 1, command: text }),
+        release() {},
+      };
+    },
+    async end() {},
+  }) as unknown as Pool;
+  process.env.SOUQAK_DATABASE_URL = secret;
+  process.env.SOUQAK_ORIGIN = "http://127.0.0.1:3200";
+  shared.souqakDatabase = Promise.resolve(createDatabase(pool));
+}
+
+const ask = async (path = "") => {
+  const response = await GET(new Request("http://10.0.0.7:3200/api/health" + path));
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  return { status: response.status, body: await response.json() };
+};
+const notReady = { status: 503, body: { alive: true, ready: false } };
+
+beforeEach(t => {
+  connections = 0;
+  delete process.env.SOUQAK_DATABASE_URL;
+  delete process.env.SOUQAK_ADDRESS_HEADER;
+  delete shared.souqakDatabase;
+  if ("mock" in t) t.mock.method(console, "error", () => {});
+});
+
+test("ready while the database answers", async () => {
+  connect();
+  assert.deepEqual(await ask(), { status: 200, body: { alive: true, ready: true } });
+});
+
+test("not ready without a database, and it can become ready again", async () => {
+  assert.deepEqual(await ask(), notReady);
+  connect({ down: true });
+  assert.deepEqual(await ask(), notReady);
+  connect();
+  assert.equal((await ask()).status, 200);
+});
+
+test("not ready with a login that db.ts refuses, or with a wrong setting", async () => {
+  connect({ limited: false });
+  assert.deepEqual(await ask(), notReady);
+  connect();
+  process.env.SOUQAK_ORIGIN = "http://shop.example";
+  assert.deepEqual(await ask(), notReady);
+});
+
+test("alive does not ask the database", async () => {
+  connect({ down: true });
+  assert.deepEqual(await ask("?only=alive"), { status: 200, body: { alive: true } });
+  assert.equal(connections, 0);
+});
+
+test("the log does not repeat the address of the database", async t => {
+  const lines: string[] = [];
+  t.mock.method(console, "error", (...parts: unknown[]) => { lines.push(parts.join(" ")); });
+  connect({ down: true });
+  await ask();
+  assert.ok(lines.length > 0);
+  assert.doesNotMatch(lines.join("\n"), /hunter2|database\.example/);
+});
+
+test("many questions at once use one connection", async () => {
+  connect();
+  const answers = await Promise.all(Array.from({ length: 50 }, () => ask()));
+  assert.ok(answers.every(({ status }) => status === 200));
+  assert.equal(connections, 1);
+});

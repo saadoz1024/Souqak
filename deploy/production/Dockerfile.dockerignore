@@ -1,0 +1,30 @@
+# Nothing gets in unless it is named here. The last line that fits a file decides.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!proxy.ts
+!instrumentation.ts
+!tsconfig.json
+!app/**
+!components/**
+!lib/**
+!public/**
+!db/**
+!tools/worker.mjs
+!tools/migrate.mjs
+!tools/make-staff.mjs
+!tools/test-payment-company.mjs
+!tools/test-sign-in-company.mjs
+# Not used in the image. It only makes sure that the folder tools exists.
+!tools/start.mjs
+# Sample data, and pictures whose rights are not confirmed.
+public/review-gallery
+public/demo-app
+public/design/test-one-product-*
+**/_art
+**/.env*
+**/.npmrc
+**/secrets
+**/*.pem
+**/*.key
