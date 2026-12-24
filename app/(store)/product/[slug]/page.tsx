@@ -22,11 +22,12 @@ const locale = async () => (await cookies()).get("souqak-lang")?.value === "en" 
  * may take for a product that does not exist. */
 const read = cache(async (slug: string): Promise<{ items: ShopProduct[]; found: Compared | null } | null> => {
   if (slug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return { items: [], found: null };
-  const asked = await headers();
+  // Read as any guest would: what only this demo session has published gets no address of its own.
+  const host = (await headers()).get("host"), guest = { get: (name: string) => name === "host" ? host : null };
   try {
     const open = await app();
     const [snapshot, listed, told] = await Promise.all([
-      publicSnapshot(asked),
+      publicSnapshot(guest),
       open && publicProducts(open.guest, [slug]),
       open && open.guest("SELECT souqak.public_product($1) AS answer", [slug]),
     ]);
