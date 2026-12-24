@@ -72,6 +72,12 @@ BEGIN
     UPDATE souqak.simulated_outbox o SET state = 'failed', reason = 'unanswered', ended_at = moment
     WHERE o.id IN (SELECT x.id FROM souqak.simulated_outbox x
         WHERE x.state = 'sending' AND x.claimed_at < moment - interval '10 minutes' FOR UPDATE SKIP LOCKED);
+    -- No news any more, on every channel. Nobody asks for one without a company, so its rows would stay for ever,
+    -- and each search below would first read past all of them.
+    UPDATE souqak.simulated_outbox o SET state = 'failed', reason = 'expired', ended_at = moment
+    WHERE o.id IN (SELECT x.id FROM souqak.simulated_outbox x
+        WHERE x.state = 'waiting' AND x.due_at < moment - interval '2 days'
+        ORDER BY x.due_at LIMIT 1000 FOR UPDATE SKIP LOCKED);
 
     -- Every turn moves its row away, so the next one meets another. The limit keeps one call short.
     FOR turn IN 1..1000 LOOP

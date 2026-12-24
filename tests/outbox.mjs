@@ -219,6 +219,18 @@ test("the outbox", async t => {
     assert.deepEqual([await states("stale"), mailsTo("late")], [["email failed expired"], 0]);
   });
 
+  await t.test("a notice on a channel that nobody serves ends too, and does not stay in front of the others", async () => {
+    await person("textless", { phone: "+966500000022" });
+    await db.query("UPDATE souqak.notification_kinds SET email=false, sms=true, push=false WHERE kind='shop.order.shipped'");
+    await tell("textless", "shop.order.shipped", "no-company", { number: "8" });
+    const { sendDue } = createOutbox({ query, mail, sms: null });
+    await sendDue();
+    assert.deepEqual(await states("no-company"), ["sms waiting"], "a company may still come");
+    await wait("no-company", "49 hours");
+    await sendDue();
+    assert.deepEqual(await states("no-company"), ["sms failed expired"]);
+  });
+
   await t.test("only the worker may claim and mark, and it reads no table", async () => {
     const calls = ["SELECT souqak.claim_outbox('{email}')", "SELECT souqak.mark_outbox_sent(1, gen_random_uuid())",
       "SELECT souqak.mark_outbox_failed(1, gen_random_uuid(), 'later')"];
