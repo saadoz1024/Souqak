@@ -1,0 +1,179 @@
+// The work that no person waits for: tools/worker.mjs runs it. Server only.
+//
+// Two workers at once do no harm. Not this file but the database hands out the work: every call that asks for
+// it takes the rows for this worker ("skip locked") and puts off their next turn in the same statement. What a
+// worker leaves unfinished, because it stopped or something failed, is handed out again after that time.
+// So every kind of work here has to be safe to do again.
+import type { Query } from "./db.ts";
+import { scanWaitingFiles, type FileServices, type FileStore } from "./file-store.ts";
+import { wrongSetting, type Integrations, type Mail, type Payment, type Sms } from "./integrations.ts";
+
+export type Job = Readonly<{
+  name: string;
+  /** How long to wait when there was nothing to do. */
+  pauseMs: number;
+  /** One round: takes what is due now and returns how many it finished. Starts nothing new after `signal`. */
+  work(signal: AbortSignal): Promise<number>;
+}>;
+
+// ---------------------------------------------------------------- The loop
+
+export type Limits = Readonly<{
+  /** After the stop, for what is running. Then the process ends anyway. */
+  graceMs: number;
+  /** After many failures in a row. */
+  longestPauseMs: number;
+  /** After a round that did something: there may be more. */
+  shortPauseMs: number;
+}>;
+// The server kills the process 30 seconds after it asked it to stop.
+export const usual: Limits = { graceMs: 25_000, longestPauseMs: 300_000, shortPauseMs: 100 };
+
+// Never the text of an error: it can quote an address, a key or what a person typed.
+const why = (error: unknown) => {
+  const { code, cause, name } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown }; name?: unknown };
+  // The code of a time limit is the number 23. Its name says more.
+  return [code, cause?.code, name].find(word => typeof word === "string") ?? "no code";
+};
+
+/** Ends early, and without an error, when `signal` says so. */
+const wait = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
+  if (signal.aborted) return resolve();
+  const end = () => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", end);
+    resolve();
+  };
+  const timer = setTimeout(end, ms);
+  signal.addEventListener("abort", end);
+});
+
+async function repeat(job: Job, signal: AbortSignal, { longestPauseMs, shortPauseMs }: Limits): Promise<void> {
+  let failures = 0;
+  while (!signal.aborted) {
+    let pauseMs = job.pauseMs;
+    try {
+      if (await job.work(signal) > 0) pauseMs = shortPauseMs;
+      failures = 0;
+    } catch (error) {
+      failures += 1;
+      pauseMs = Math.max(pauseMs, Math.min(pauseMs * 2 ** failures, longestPauseMs));
+      console.error(`The worker could not ${job.name}:`, why(error));
+    }
+    await wait(pauseMs, signal);
+  }
+}
+
+/**
+ * Runs every job in a loop of its own, so that one that fails or hangs never stops the others. Ends after
+ * `signal`: true when all work was finished, false when some was still running after the grace time.
+ */
+export async function runJobs(jobs: readonly Job[], signal: AbortSignal, limits: Limits = usual): Promise<boolean> {
+  const running = new Set(jobs.map(job => job.name));
+  const all = Promise.all(jobs.map(async job => {
+    await repeat(job, signal, limits);
+    running.delete(job.name);
+  }));
+  const ended = new AbortController();
+  const tooLate = (async () => {
+    await new Promise<void>(resolve => {
+      if (signal.aborted) resolve();
+      else signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+    await wait(limits.graceMs, ended.signal);
+  })();
+  await Promise.race([all, tooLate]);
+  ended.abort();
+  if (running.size) console.warn("The worker stopped in the middle of:", [...running].join(", "));
+  return running.size === 0;
+}
+
+// ---------------------------------------------------------------- The work
+
+const second = 1_000;
+const batch = 10;
+
+/** Looks for viruses in what was uploaded. Until then nobody can open it, so somebody may be waiting. */
+export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
+  return { name: "scan files", pauseMs: 3 * second, work: signal => {
+    // After the stop the rest of the round finds nothing to scan, and keeps waiting in the database.
+    const until: FileStore = { put: (key, content) => store.put(key, content), delete: key => store.delete(key),
+      get: async key => signal.aborted ? null : store.get(key) };
+    return scanWaitingFiles(query, { store: until, scanner });
+  } };
+}
+
+/** Deletes content that belongs to no file any more. An upload does the same (files.ts), but not every day has one. */
+export function cleanFiles(query: Query, store: FileStore): Job {
+  return { name: "clean files", pauseMs: 60 * second, work: async () => {
+    const { rows } = await query("SELECT souqak.next_file_cleaning($1) AS keys", [batch]);
+    const keys = rows[0]!.keys as string[];
+    if (!keys.length) return 0;
+    const deleted = await Promise.allSettled(keys.map(async key => store.delete(key)));
+    const gone = keys.filter((_, index) => deleted[index]!.status === "fulfilled");
+    // What the storage did not delete stays noted, and comes back in 10 minutes.
+    if (gone.length < keys.length) console.error("The storage did not delete:", keys.length - gone.length);
+    if (gone.length) await query("SELECT souqak.file_cleaned(key) FROM unnest($1::uuid[]) AS key", [gone]);
+    return gone.length;
+  } };
+}
+
+/** Gives back what unpaid orders hold. The checkout does it too, but only when somebody buys. */
+export function expireOrders(query: Query): Job {
+  return { name: "expire unpaid orders", pauseMs: 30 * second, work: async () => {
+    const { rows } = await query("SELECT souqak.expire_unpaid_orders($1) AS expired", [50]);
+    return Number(rows[0]!.expired);
+  } };
+}
+
+/** One statement in its own transaction, as in worker-db.ts. */
+type Connection = Readonly<{ query: Query }>;
+/** createOutbox of outbox.ts. */
+type Outbox = Readonly<{
+  sendDue(options: Readonly<{ signal: AbortSignal }>): Promise<Readonly<{ sent: number; later: number; failed: number }>>;
+}>;
+
+/** Sends the messages that are due. */
+export function sendMessages(outbox: Outbox): Job {
+  return { name: "send messages", pauseMs: 5 * second, work: async signal => {
+    const { sent, later, failed } = await outbox.sendDue({ signal });
+    // Nothing got through: the company is away. A longer pause, so that not every message uses up its tries.
+    if (later && !sent) throw Object.assign(new Error("No message was taken"), { code: "NOT_TAKEN" });
+    return sent + failed;
+  } };
+}
+
+/** lookUpPayments and sendRefunds of payments.ts. */
+type PaymentWork = (payment: Payment, database: Connection) => Promise<Readonly<{ done: number }>>;
+
+export type Parts = Readonly<{
+  integrations: Pick<Integrations, "files" | "mail" | "sms" | "payment">;
+  /** The logins of sq_worker and sq_payments. Null when their setting is missing. */
+  worker: Connection | null;
+  payments: Connection | null;
+  createOutbox(parts: Readonly<{ query: Query; mail: Mail | null; sms: Sms | null }>): Outbox;
+  lookUpPayments: PaymentWork;
+  sendRefunds: PaymentWork;
+}>;
+
+/** What there is to do with what is connected, and what is off. Throws when a login is missing. */
+export function workerJobs(parts: Parts): { jobs: Job[]; off: string[] } {
+  const { integrations: { files, mail, sms, payment }, worker, payments } = parts;
+  if (!worker) throw wrongSetting("SOUQAK_WORKER_DATABASE_URL", "is missing");
+  if (payment && !payments) throw wrongSetting("SOUQAK_PAYMENTS_DATABASE_URL", "is missing, but SOUQAK_PAYMENT is set");
+  const { query } = worker;
+  const jobs = [expireOrders(query)];
+  const off: string[] = [];
+
+  if (files) jobs.push(scanFiles(query, files), cleanFiles(query, files.store));
+  else off.push("files");
+  if (mail || sms) jobs.push(sendMessages(parts.createOutbox({ query, mail, sms })));
+  if (!mail) off.push("mail");
+  if (!sms) off.push("SMS");
+  if (payment && payments) {
+    const paying = (name: string, work: PaymentWork): Job =>
+      ({ name, pauseMs: 60 * second, work: async () => (await work(payment, payments)).done });
+    jobs.push(paying("look up payments", parts.lookUpPayments), paying("send refunds", parts.sendRefunds));
+  } else off.push("payments");
+  return { jobs, off };
+}
