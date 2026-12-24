@@ -42,6 +42,7 @@ test("files from the request to the storage and back", async t => {
   await pglite.exec(`
     CREATE ROLE migrator; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts; CREATE ROLE sq_app; CREATE ROLE app_login IN ROLE sq_app;
+    CREATE ROLE sq_worker; CREATE ROLE sq_payments;
     CREATE ROLE sq_scanner; CREATE ROLE scan_login IN ROLE sq_scanner;
     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;`);

@@ -8,6 +8,7 @@ export async function openDatabase(people) {
   await db.exec(`
     CREATE ROLE migrator; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts; CREATE ROLE sq_app; CREATE ROLE app_login IN ROLE sq_app;
+    CREATE ROLE sq_worker; CREATE ROLE sq_payments;
     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO migrator', current_database()); END $$;

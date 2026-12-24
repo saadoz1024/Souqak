@@ -9,6 +9,7 @@ test("stock reservation through restricted database principals", async t => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec("CREATE ROLE sq_app; CREATE ROLE sq_guest; CREATE ROLE sq_member; CREATE ROLE sq_publish; CREATE ROLE sq_shopper; CREATE ROLE sq_accounts NOLOGIN;"
+    + "CREATE ROLE sq_worker; CREATE ROLE sq_payments;"
     + "CREATE ROLE shopper_a IN ROLE sq_shopper; CREATE ROLE shopper_b IN ROLE sq_shopper;"
     + "CREATE ROLE seller IN ROLE sq_member; CREATE ROLE unmapped IN ROLE sq_shopper");
   const migrations = new URL("../db/migrations/", import.meta.url);
