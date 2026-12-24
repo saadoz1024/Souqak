@@ -27,7 +27,7 @@ The full list of names is in [`deploy/production/env.example`](../deploy/product
 |---|---|---|---|---|
 | 1 | [Database](#1-database) | Yes | Owner's address, CA file | Yes, by settings |
 | 2 | [Storage](#2-storage) | For pictures and files | Bucket, key, secret | Yes, by settings |
-| 3 | [Virus scanner](#3-virus-scanner) | For pictures and files | Nothing to buy, a place to run it | Yes, by settings |
+| 3 | [Virus scanner](#3-virus-scanner) | For pictures and files | Nothing to buy, but a place with 3 to 4 GiB of memory | Yes, by settings |
 | 4 | [Mail](#4-mail) | For new accounts | SMTP login, own domain | Yes, by settings |
 | 5 | [SMS](#5-sms) | No | Company, sender name | No, adapter comes later |
 | 6 | [Payment](#6-payment) | For selling | Merchant account, test keys | No, adapter comes later |
@@ -117,6 +117,8 @@ The first line tries everything and takes it back. The second does it. Tables it
 
 The owner's login needs the right to create roles and must own the database. It does not need to be a superuser.
 
+**One database server for each system.** Never put the test system and the real one on the same server, not even in two databases. Logins and their rights belong to the [whole server](https://www.postgresql.org/docs/17/database-roles.html), so the test website's login would have all rights of the real website in the real database. With the same login name, preparing one system also changes the password that the other one uses. At Supabase take one project for each system, because [every project has its own server](https://supabase.com/docs/guides/platform/compute-and-disk). In Cloud SQL take one instance for each.
+
 **The first staff member.** In an empty database nobody can approve a store. Register your own account on the site first, which needs mail and the switch `SOUQAK_REGISTRATION`. Then give it the staff rights, from the command line, with the owner's address set:
 
 ```sh
@@ -128,7 +130,7 @@ node tools/make-staff.mjs <your email> --all
 2. `/api/health` answers 200.
 3. Give it the CA file of another company. The app must refuse to connect. Change it back.
 
-**Costs to look up.** Monthly price of the plan, storage, backups, traffic going out, and a second database for testing.
+**Costs to look up.** Monthly price of the plan, storage, backups, traffic going out, and a second database server for testing.
 
 ---
 
@@ -145,7 +147,7 @@ node tools/make-staff.mjs <your email> --all
 | Address | `https://<project-ref>.storage.supabase.co/storage/v1/s3` ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | `https://storage.googleapis.com` ([source](https://docs.cloud.google.com/storage/docs/interoperability)) |
 | Region | The project's region | Any value is accepted, the bucket's location is recommended ([source](https://docs.cloud.google.com/storage/docs/authentication/signatures)) |
 | Key | Made in the Storage S3 settings ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | An HMAC key of a service account: Cloud Storage, Settings, Interoperability ([source](https://docs.cloud.google.com/storage/docs/authentication/managing-hmackeys)) |
-| Watch out | The key passes all storage rules, so it stays on the server ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | Give the service account rights on this one bucket only |
+| Watch out | The key opens every bucket of the project and passes all row rules, so it stays on the server ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | Give the service account rights on this one bucket only. Deleted files can be restored for 7 days, unless you set 0 there ([source](https://docs.cloud.google.com/storage/docs/soft-delete)) |
 
 **Settings**
 
@@ -159,6 +161,10 @@ node tools/make-staff.mjs <your email> --all
 
 **The bucket must be private.** Supabase buckets are [private by default](https://supabase.com/docs/guides/storage/buckets/fundamentals). On Google, switch on [public access prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention).
 
+**On Amazon S3** the key also needs the right `s3:ListBucket`. Without it a missing file answers [403 instead of 404](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html), and Souqak takes that for a fault of the storage.
+
+**Moving to another bucket.** The settings do not move files. Stop the app and the worker, copy everything, change the settings and start again. Empty the old bucket last. With an empty new bucket every file counts as missing, files that wait for the scan are passed over without a message, and Souqak forgets which files it still had to delete in the old one. Not tried.
+
 **Test.** Upload a product picture and wait until it is scanned. Open it in the shop. Then open the file's storage address without signing in: it must be refused.
 
 **Costs to look up.** Stored GB, traffic going out, number of requests, and the largest file allowed. On Supabase's free plan a file may be [at most 50 MB](https://supabase.com/docs/guides/storage/uploads/file-limits).
@@ -171,15 +177,17 @@ node tools/make-staff.mjs <your email> --all
 
 **What for.** Every uploaded file is checked before anybody can open it.
 
-**Where to get it.** No key and no account. ClamAV is free software that we run ourselves, from the [official image `clamav/clamav`](https://docs.clamav.net/manual/Installing/Docker.html), port 3310.
+**Where to get it.** No key and no account. ClamAV is free software that we run ourselves, from the [official image `clamav/clamav`](https://docs.clamav.net/manual/Installing/Docker.html), port 3310. It needs [at least 3 GiB of memory, better 4](https://docs.clamav.net/manual/Installing/Docker.html). With less, its daily update can stop it, and files wait.
 
 **Setting:** `SOUQAK_CLAMAV` as `host:port`, such as `127.0.0.1:3310`.
 
 **Keep it private.** The connection has [no encryption and no password](https://docs.clamav.net/manual/Usage/ClamdProtocol.html). It must never be reachable from the internet.
 
+**Password-protected documents are refused**, because nobody can look inside them. So are files that unpack past the scanner's limits. ClamAV does neither [by itself](https://github.com/Cisco-Talos/clamav/blob/main/etc/clamd.conf.sample). It needs three settings of its own: `AlertEncryptedDoc yes`, `AlertEncryptedArchive yes` and `AlertExceedsMax yes`. `deploy/production/compose.yaml` sets them. A scanner that runs elsewhere, such as on Cloud Run, needs them too. Not tried.
+
 **Test.** Stop the scanner and upload a picture: it must stay closed. Start the scanner: the picture becomes visible. That a virus is refused is the job of our own test `tests/storage-docker.mjs`, which is being written. It uses the [EICAR text](https://www.eicar.org/download-anti-malware-testfile/), harmless but treated as a virus. Uploading that text by hand proves nothing, because Souqak already refuses everything that is no picture or PDF.
 
-**Costs to look up.** Memory. ClamAV's page asks for [at least 3 GiB, better 4](https://docs.clamav.net/manual/Installing/Docker.html). This may cost more than the app itself. The scanner takes files up to [100 MB unless changed](https://github.com/Cisco-Talos/clamav/blob/main/etc/clamd.conf.sample). Souqak's largest file is 32 MB, so nothing needs changing.
+**Costs to look up.** The memory, all day. It may cost more than the app itself. The scanner takes files up to [100 MB unless changed](https://github.com/Cisco-Talos/clamav/blob/main/etc/clamd.conf.sample). Souqak's largest file is 32 MB, so this limit can stay.
 
 ---
 
@@ -311,7 +319,7 @@ A real company may need fewer or other `SOUQAK_PAYMENT_...` names. They come wit
 
 **National Address: a rule that is already in force.** Since 1 January 2026 every parcel company must put the National Address on each shipment, says the [Saudi Press Agency](https://www.spa.gov.sa/en/N2300857). People find theirs in Absher, Tawakkalna, Sehhaty or SPL. The transport authority's own text: source not found.
 
-Souqak's address form asks for region, city, district, building and postal code. It has no own field for the National Address yet. Ask the delivery company exactly which parts it needs, before its adapter is written. SPL offers an official [address service](https://splonline.com.sa/en/national-address-api/).
+Souqak's address form asks for region, city, district, building and postal code. A field for the [short address](https://splonline.com.sa/en/national-address-1/), 4 letters and 4 digits, is being added. Souqak checks only its form, and gives it to the label and the delivery company. It may stay empty until one setting makes it required (name fixed by T2.8 of the build plan). Ask the delivery company exactly which parts it needs, before its adapter is written. SPL offers an official [address service](https://splonline.com.sa/en/national-address-api/).
 
 **Test.** In the company's test system: make a label, cancel it, and follow a parcel until "delivered".
 
@@ -475,7 +483,7 @@ An owner who made these logins [may do this](https://www.postgresql.org/docs/17/
 ### Choices and costs
 
 - **Version:** choose PostgreSQL 17. Supabase's news says [new projects get 15 or 17](https://supabase.com/changelog/postgres-15-19-17-11-breaking-changes).
-- **Place:** the [list of regions](https://supabase.com/docs/guides/platform/regions) has none in the Middle East. You cannot change it later, only move to a new project. Ask a lawyer whether customers' data may be kept outside Saudi Arabia. Measure the speed from Riyadh: not tried.
+- **Place:** the [list of regions](https://supabase.com/docs/guides/platform/regions) has none in the Middle East. You cannot change it later, only move to a new project. Ask a lawyer whether customers' data may be kept outside Saudi Arabia. Measure the speed from Riyadh. **Not tried: the owner decides the region when the servers are chosen.**
 - **Price:** the [price page](https://supabase.com/pricing) showed Free 0, Pro from 25 US dollars a month. Free has no backups and **stops after one week without use**, so it is for trials only. Pro keeps backups for 7 days.
 
 ## Google Cloud
@@ -484,7 +492,7 @@ An owner who made these logins [may do this](https://www.postgresql.org/docs/17/
 
 ### Before you start
 
-**A Saudi billing address must buy through CNTXT**, Google's reseller, [for every region](https://docs.cloud.google.com/docs/dammam-region-access). The Dammam region (`me-central2`) has extra conditions on the same page. Doha is `me-central1`. Cloud Run is offered [in both](https://docs.cloud.google.com/run/docs/locations).
+**A Saudi billing address must buy through CNTXT**, Google's reseller, [for every region](https://docs.cloud.google.com/docs/dammam-region-access). The Dammam region (`me-central2`) has extra conditions on the same page. Doha is `me-central1`. Cloud Run is offered [in both](https://docs.cloud.google.com/run/docs/locations). **Buying through CNTXT is not tried: the owner decides when the servers are chosen.**
 
 **Ask CNTXT one question first:** "Are HMAC keys for Cloud Storage allowed in our project?" In its Saudi Data Boundary package they are [blocked by default](https://docs.cloud.google.com/sovereign-controls-by-partners/docs/data-boundaries/ksa-data-boundary-cntxt-foundation). Souqak's storage needs them. If they are blocked, a developer must write another way to sign in to storage.
 
@@ -553,7 +561,7 @@ Prices through CNTXT may differ. Ask for them in writing. Set a budget alert on 
 3. A **test** set first: database, storage, scanner, mail. Register, make yourself staff, approve a store, upload a picture and fill a basket. Paying stops there: the test payment company works only on this computer, so a server needs a real company's test key.
 4. Google sign-in, then Apple, because they need the final address.
 5. Real payment and delivery with test keys.
-6. A second, separate set for live. Never reuse a test key there.
+6. A second, separate set for live, with [its own database server](#1-database). Never reuse a test key there.
 
 Before opening to the public, the owner's yes is needed for each release and for all spending. See [Code approval](CODE-APPROVAL.md) and [Deployment](DEPLOYMENT.md).
 
@@ -572,6 +580,9 @@ Before opening to the public, the owner's yes is needed for each release and for
 | 7 | Mail through ports 465 and 587 from Cloud Run, and URL-encoded mail passwords |
 | 8 | Cloud SQL with `verify-full` |
 | 9 | The app's memory on Cloud Run, and documents close to 32 MiB there |
+| 10 | Buying Google Cloud through CNTXT, and any region at Supabase. The owner decides when the servers are chosen |
+| 11 | Moving the files to another bucket |
+| 12 | That Supabase and Google refuse a file that does not fit the checksum (SHA-256) we send with it |
 
 **Source not found**
 
