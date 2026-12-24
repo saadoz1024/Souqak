@@ -2,18 +2,21 @@
 import { ChevronDown, ChevronLeft, ChevronRight, CirclePower, EllipsisVertical, Eye, EyeOff, ImageOff, Search, SlidersVertical, SquarePen, SquarePlus, Trash, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { countProducts } from "../../lib/count";
 import { pageNumbers } from "../../lib/search-results";
 import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
+import { ProductPanel } from "./product-panel";
 import { changed, hold, moved, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
 const amount = (minor: number) => (minor / 100).toLocaleString("en-US", { minimumFractionDigits: minor % 100 ? 2 : 0 });
+
+const never = () => () => {};
 
 /** The vendor's product list, V056, on the stored products. */
 export function Products({ lang, owner, store, storeName, open, address, list, pictures, rights }: {
@@ -28,7 +31,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   list: ProductList;
   /** By product. Null where there is no picture. */
   pictures: Record<string, string | null>;
-  rights: { publish: boolean; delete: boolean };
+  /** `orders` and `figures`: what the product panel may show. */
+  rights: { publish: boolean; delete: boolean; orders: boolean; figures: boolean };
 }) {
   const router = useRouter();
   const [waiting, start] = useTransition();
@@ -40,6 +44,9 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const [saving, setSaving] = useState<Readonly<Record<string, boolean>>>({});
   const [message, setMessage] = useState<string[]>([]);
   const [asking, setAsking] = useState<ListedProduct[]>([]);
+  // The product beside the list. Its button waits for the scripts, or an early press would be lost.
+  const [looking, setLooking] = useState<string | null>(null);
+  const live = useSyncExternalStore(never, () => true, () => false);
   const sent = useRef(address.search);
   // The new status of what was saved, until the new list is here.
   const [saved, setSaved] = useState<Readonly<Record<string, ListedProduct["status"]>>>({});
@@ -269,6 +276,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   const soon = t("غير متاح بعد", "Not available yet");
   // In a closed store the server allows hiding and nothing else.
   const closed = open ? undefined : "closed-note";
+  const seen = items.find(({ id }) => id === looking);
   if (other) return <Notice lang={lang} kind="other" />;
 
   return (
@@ -346,7 +354,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
               </div>
             </>
           )}
-          <p className={css.note} id="row-note">{t("التعديل والتفاصيل والمزيد: غير متاحة بعد", "Edit, details and more: not available yet")}</p>
+          <p className={css.note} id="row-note">{t("التعديل والمزيد: غير متاحين بعد", "Edit and more: not available yet")}</p>
         </div>}
 
         {items.length > 0 ? (
@@ -395,7 +403,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
                           onChange={event => void save(event.target.checked ? "publish" : "unpublish", [product])} /></label>
                         <span className={css.gap} />
                         {([[SquarePen, t("تعديل: ", "Edit: ")], [Eye, t("عرض التفاصيل: ", "View details: ")], [EllipsisVertical, t("المزيد: ", "More: ")]] as const).map(([Icon, label]) => (
-                          <button key={label} type="button" className={css.act} disabled aria-describedby="row-note" aria-label={label + name(product)}><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></button>
+                          <button key={label} type="button" className={css.act} disabled={Icon !== Eye || !live} aria-describedby={Icon === Eye ? undefined : "row-note"} aria-label={label + name(product)} onClick={() => setLooking(id)}><Icon size={18} strokeWidth={1.5} aria-hidden="true" /></button>
                         ))}
                       </span>
                     </td>
@@ -442,6 +450,10 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
         )}
       </div>
 
+      {/* V054 */}
+      {seen && <ProductPanel key={seen.id} lang={lang} owner={owner} store={store} storeName={storeName} product={seen} picture={pictures[seen.id] ?? null} rights={rights} open={open}
+        close={() => setLooking(null)} remove={() => { setAsking([seen]); openQuestion(dialog.current!); }} />}
+
       {/* V055. The server cannot bring a deleted product back, so the page asks first. */}
       <dialog ref={dialog} className={css.ask} aria-labelledby="ask-title" aria-describedby="ask-text">
         <div className={css.askIcon}><Trash2 size={52} aria-hidden="true" /></div>
@@ -468,7 +480,7 @@ function Pick({ label, value, options, change }: {
   );
 }
 
-function Step({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
+export function Step({ to, pages, link, children }: { to: number; pages: number; link: (page: number) => React.ComponentProps<typeof Link>; children: React.ReactNode }) {
   return to < 1 || to > pages ? <a className={css.step} role="link" aria-disabled="true">{children}</a>
     : <Link className={css.step} {...link(to)}>{children}</Link>;
 }
@@ -490,12 +502,12 @@ export function Notice({ lang, kind, title = { ar: "المنتجات", en: "Prod
 }
 
 /** For a person with several stores. */
-export function StoreChoice({ lang, stores }: { lang: Locale; stores: { id: string; name: { ar: string; en: string } }[] }) {
+export function StoreChoice({ lang, stores, title = { ar: "المنتجات", en: "Products" }, path = "/vendor/products" }: { lang: Locale; stores: { id: string; name: { ar: string; en: string } }[]; title?: { ar: string; en: string }; path?: string }) {
   return (
     <div className={css.page}>
-      <div className={css.head}><div><h1>{lang === "ar" ? "المنتجات" : "Products"}</h1><p>{lang === "ar" ? "اختر المتجر" : "Choose the store"}</p></div></div>
+      <div className={css.head}><div><h1>{title[lang]}</h1><p>{lang === "ar" ? "اختر المتجر" : "Choose the store"}</p></div></div>
       <ul className={css.stores}>
-        {stores.map(({ id, name }) => <li key={id}><a href={"/vendor/products?store=" + id}><bdi>{name[lang]}</bdi></a></li>)}
+        {stores.map(({ id, name }) => <li key={id}><a href={path + "?store=" + id}><bdi>{name[lang]}</bdi></a></li>)}
       </ul>
     </div>
   );

@@ -77,5 +77,6 @@ export default async function ProductsPage({ searchParams }: {
 
   return frame("in", <Products lang={lang} owner={actor!.accountId} store={business.id} storeName={business.name} open={business.active} address={address} list={list}
     pictures={Object.fromEntries(list.items.map(({ id, slug }) => [id, productPicture(slug)]))}
-    rights={{ publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive") }} />);
+    rights={{ publish: business.permissions.includes("vendor.catalog.publish"), delete: business.permissions.includes("vendor.catalog.archive"),
+      orders: business.permissions.includes("vendor.order.read"), figures: business.permissions.includes("vendor.report.read") }} />);
 }

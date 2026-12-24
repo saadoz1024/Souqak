@@ -15,6 +15,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
+import { addReadyOrders } from "../tests/fixtures/ready-orders.mjs";
+import { addStaff } from "../tests/fixtures/staff.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
 import { openTestUploads } from "../tests/fixtures/test-uploads.mjs";
 import { addApplicants } from "../tests/fixtures/vendor-applicants.mjs";
@@ -45,6 +47,9 @@ const { people, as, addPerson, database, close } = await openTestPeople({ origin
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 const applicants = await addApplicants({ as, addPerson, database });
+// Only for the check of the product panel: they change the stock that the other checks count.
+if (process.env.SOUQAK_ORDERS === "ready") await addReadyOrders({ people, database, as });
+await addStaff({ people, database, as });
 const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
 // SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
