@@ -356,7 +356,15 @@ Souqak's address form asks for region, city, district, building and postal code.
 
 **Settings:** `SOUQAK_OIDC_APPLE_CLIENT_ID` (the Services ID) and `SOUQAK_OIDC_APPLE_CLIENT_SECRET`. Leave `SOUQAK_OIDC_APPLE_ISSUER` empty: it is only for the test company.
 
-**Apple's client secret expires.** It is not the `.p8` file. It is a text signed with that file, and it lives [six months at most](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret). After that, Apple sign-in stops until you put in a new one. Set a reminder for month five. We have no command yet that makes this text.
+**Apple's client secret expires.** It is not the `.p8` file. It is a text signed with that file, and it lives [six months at most](https://developer.apple.com/documentation/accountorganizationaldatasharing/creating-a-client-secret). After that, Apple sign-in stops until you put in a new one. Set a reminder for month five.
+
+**Make the client secret** on your own computer, and put it straight into the secret store:
+
+```sh
+node tools/apple-client-secret.mjs --file <path of the .p8 file> --team-id <Team ID> --key-id <Key ID> --client-id <Services ID>
+```
+
+You find the Team ID under ["Membership details"](https://developer.apple.com/help/glossary/team-id) and the Key ID [below the name of the key](https://developer.apple.com/help/account/keys/get-a-key-identifier). The secret works for 180 days, and the command names the last day. `--days` takes another number, but never more than Apple's six months. In Windows PowerShell copy the secret from the screen, because a pipe (`|`) adds a line end to it. The command does not show or save the key. Keep the `.p8` file outside the project folder, so that it never gets into Git. Not tried with a real Apple account.
 
 **Test.** Only on a server with a real `https` address. Try once with "Hide my email", and send a mail to that person. Apple gives the name [only the first time](https://developer.apple.com/documentation/signinwithapple/configuring-your-webpage-for-sign-in-with-apple), so check that it was saved.
 
