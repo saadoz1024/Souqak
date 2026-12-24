@@ -52,8 +52,8 @@
 .problem a, .problem button { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
 .wait { padding: 48px; color: var(--grey); }
 .device { margin: 24px 48px 0; padding: 20px 24px; border: 1px solid #e9ebf0; border-radius: 16px; background: #f9fafc; }
-.checkout .device h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
-.device p, .device li { color: #555463; font-size: 14px; line-height: 21px; }
+.checkout .device > h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.device > p, .device li { color: #555463; font-size: 14px; line-height: 21px; }
 .checkout .device ul { margin-block: 8px; }
 .device li { display: flex; flex-wrap: wrap; column-gap: 12px; }
 /* The reason always under the name. */
