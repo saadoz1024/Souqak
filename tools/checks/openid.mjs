@@ -283,9 +283,9 @@ export default async function check({ origin, people, as }) {
       const page = await context.newPage();
       const own = {
         context, page,
-        /** As the later button will do it: a form of our own page. */
-        async start(name, next = "/basket", tab = page) {
-          await tab.goto(origin + "/sign-in", { waitUntil: "load" });
+        /** As the later button will do it: a form of our own page. With `stay` it is the page that is open now. */
+        async start(name, next = "/basket", tab = page, stay = false) {
+          if (!stay) await tab.goto(origin + "/sign-in", { waitUntil: "load" });
           await Promise.all([tab.waitForURL(url => url.origin === companyOrigin), tab.evaluate(address => {
             const button = document.createElement("form");
             Object.assign(button, { method: "post", action: address });
@@ -373,7 +373,11 @@ export default async function check({ origin, people, as }) {
           assert.equal(await own.who(), undefined, press);
         }
         assert.equal(await count("accounts"), before);
-        assert.equal(await own.enter(name, newcomer(), { next: "https://evil.example/" }), "/");
+        // Pressed again on the page that says "cancelled". It came through our redirect without a referrer, and the
+        // browser must still name our own page as the sender.
+        await own.start(name, "https://evil.example/", own.page, true);
+        assert.equal(await own.decide(newcomer()), "/");
+        assert.ok(await own.who());
         assert.equal(new URL(own.page.url()).origin, origin);
         await own.context.close();
       });
