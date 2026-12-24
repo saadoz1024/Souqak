@@ -235,5 +235,9 @@
   [
     "2027-01-03-owner-team-rights.sql",
     "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
+  ],
+  [
+    "2027-01-10-05-openid.sql",
+    "8cf793a51e1244711d2fb5bf2a829957bfd12f6de16c9371e3ef5afbe238307e"
   ]
 ]
