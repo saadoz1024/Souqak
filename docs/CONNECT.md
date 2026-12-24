@@ -319,7 +319,7 @@ A real company may need fewer or other `SOUQAK_PAYMENT_...` names. They come wit
 
 **National Address: a rule that is already in force.** Since 1 January 2026 every parcel company must put the National Address on each shipment, says the [Saudi Press Agency](https://www.spa.gov.sa/en/N2300857). People find theirs in Absher, Tawakkalna, Sehhaty or SPL. The transport authority's own text: source not found.
 
-Souqak's address form asks for region, city, district, building and postal code. A field for the [short address](https://splonline.com.sa/en/national-address-1/), 4 letters and 4 digits, is being added. Souqak checks only its form, and gives it to the label and the delivery company. It may stay empty until one setting makes it required (name fixed by T2.8 of the build plan). Ask the delivery company exactly which parts it needs, before its adapter is written. SPL offers an official [address service](https://splonline.com.sa/en/national-address-api/).
+Souqak's address form asks for region, city, district, building and postal code. A field for the [short address](https://splonline.com.sa/en/national-address-1/), 4 letters and 4 digits, is being added. Souqak checks only its form, and gives it to the label and the delivery company. It may stay empty until the setting `SOUQAK_NATIONAL_ADDRESS_REQUIRED` makes it required. Ask the delivery company exactly which parts it needs, before its adapter is written. SPL offers an official [address service](https://splonline.com.sa/en/national-address-api/).
 
 **Test.** In the company's test system: make a label, cancel it, and follow a parcel until "delivered".
 
