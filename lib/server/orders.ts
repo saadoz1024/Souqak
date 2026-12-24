@@ -94,7 +94,12 @@ export type StoreOrder = Amounts & {
   lines: Line[];
 };
 
+/** The words of the screens for a seller's share. ready_to_ship: accepted, and every piece is in a parcel that waits. */
+export const stages = ["new", "being_prepared", "ready_to_ship", "shipped", "completed", "cancelled"] as const;
+export type Stage = typeof stages[number];
+
 export type Page<T> = { orders: T[]; total: number; page: number; size: number };
+export type StorePage = Page<StoreOrder & { stage: Stage }> & { counts: Partial<Record<Stage, number>> };
 
 export type Refusal = {
   ok: false;
@@ -143,8 +148,8 @@ export async function ask<T>(query: Query, sql: string, values: unknown[], name:
     ? refuse(outcome as Refusal["code"], rest) : refuse("unavailable");
 }
 
-function readPage(input: Record<string, unknown>): { values: [unknown, number, number] } | { errors: Errors } {
-  const errors: [string, FieldError][] = unexpected(input, ["status", "page", "size"]);
+function readPage(input: Record<string, unknown>, more: string[] = ["status"]): { values: [unknown, number, number] } | { errors: Errors } {
+  const errors: [string, FieldError][] = unexpected(input, ["page", "size", ...more]);
   const number = (key: string, preset: number, most: number) => {
     const value = input[key] ?? String(preset);
     if (typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value) && Number(value) <= most) return Number(value);
@@ -176,12 +181,52 @@ export async function readOrder(person: Person, id: unknown): Promise<Answer<Ord
 const mayReadStore = ({ accountId, merchantId, memberships }: Member) =>
   permits({ userId: accountId, merchantId }, memberships, "vendor.order.read", merchantId);
 
-/** The paid parts of one store, newest first. The routes belong to the pieces for shipping and the store pages. */
-export async function listStoreOrders(member: Member, input: Record<string, unknown>): Promise<Answer<Page<StoreOrder>>> {
+const isProduct = (id: unknown) => id === null || typeof id === "string" && id.length > 0 && id.length <= 200;
+
+/**
+ * The paid parts of one store, newest first, by `status`, `stage` and `product` (its id). `counts` follow the status and
+ * the product, not the stage. The routes belong to the pieces for shipping and the store pages.
+ */
+export async function listStoreOrders(member: Member, input: Record<string, unknown>): Promise<Answer<StorePage>> {
   if (!mayReadStore(member)) return refuse("denied");
-  const checked = readPage(input);
-  if ("errors" in checked) return refuse("invalid", checked);
-  return ask(member.query, "SELECT souqak.list_store_orders($1,$2,$3) AS answer", checked.values, "page");
+  const checked = readPage(input, ["status", "stage", "product"]);
+  const { stage = null, product = null } = input;
+  const errors: Errors = "errors" in checked ? checked.errors : {};
+  if (stage !== null && !(stages as readonly unknown[]).includes(stage)) errors.stage = "invalid";
+  if (!isProduct(product)) errors.product = "invalid";
+  if ("errors" in checked || Object.keys(errors).length) return refuse("invalid", { errors });
+  return ask(member.query, "SELECT souqak.list_store_orders($1,$2,$3,$4,$5) AS answer", [...checked.values, stage, product], "page");
+}
+
+/** One waybill to print. `lines` is everything in the parcel. `to` never holds a phone number. */
+export type WaitingParcel = {
+  orderId: string;
+  order: string;
+  placedAt: string;
+  number: string;
+  madeAt: string;
+  simulated: true;
+  lines: (Pick<Line, "productId" | "nameAr" | "nameEn" | "optionAr" | "optionEn" | "quantity">)[];
+  /** The store as the buyer saw it in the order. */
+  from: { nameAr: string; nameEn: string };
+  to: { name: string; address: string; district: string | null; city: string; postalCode: string | null; country: string };
+};
+
+/** The parcels of one store that are packed and not shipped, oldest first. `product`: only those with this product in them. */
+export async function listWaitingParcels(member: Member, input: Record<string, unknown>):
+  Promise<Answer<{ parcels: WaitingParcel[]; total: number; page: number; size: number }>> {
+  if (!mayReadStore(member)) return refuse("denied");
+  const checked = readPage(input, ["product"]);
+  const { product = null } = input;
+  const errors: Errors = "errors" in checked ? checked.errors : {};
+  if (!isProduct(product)) errors.product = "invalid";
+  if ("errors" in checked || Object.keys(errors).length) return refuse("invalid", { errors });
+  const [, page, size] = checked.values;
+  const result = await ask<{ parcels: Omit<WaitingParcel, "simulated">[]; total: number; page: number; size: number }>(
+    member.query, "SELECT souqak.list_waiting_parcels($1,$2,$3) AS answer", [product, page, size], "page");
+  if (!result.ok) return result;
+  // Every parcel comes from the simulated shipping company: lib/server/shipping.ts.
+  return { ok: true, value: { ...result.value, parcels: result.value.parcels.map(parcel => ({ ...parcel, simulated: true })) } };
 }
 
 export async function readStoreOrder(member: Member, id: unknown): Promise<Answer<StoreOrder>> {
