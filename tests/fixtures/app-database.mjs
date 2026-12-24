@@ -23,8 +23,11 @@ export function customers() {
 export const refusedLogins = ["owner_login", "bypass_login", "legacy_login", "maker_login",
   "backup_member", "publish_member", "writer_member"];
 
-/** Migrates as an ordinary owner, then provisions the logins as the migration header describes. */
-export async function prepare({ exec, query, password }, a, b) {
+/**
+ * Migrates as an ordinary owner, then provisions the logins as the migration header describes.
+ * `simulatedPayment: false` leaves the payment without a company closed, as the migrations do on a server.
+ */
+export async function prepare({ exec, query, password, simulatedPayment = true }, a, b) {
   const secret = password ? ` PASSWORD '${password}'` : "";
   await exec(`
     CREATE ROLE sq_guest NOLOGIN; CREATE ROLE sq_publish NOLOGIN;
@@ -54,6 +57,7 @@ export async function prepare({ exec, query, password }, a, b) {
     CREATE ROLE writer_member LOGIN${secret} IN ROLE sq_app, pg_write_all_data;
     INSERT INTO souqak.stores VALUES ('shop-a',true),('shop-b',true);
     INSERT INTO souqak.identities VALUES ('legacy','legacy_login')`);
+  if (simulatedPayment) await exec("GRANT EXECUTE ON FUNCTION souqak.settle_simulated_payment(text,text) TO sq_app");
   // App people have no database login of their own, so no principal.
   await query("INSERT INTO souqak.identities (user_id) VALUES ($1),($2)", [a, b]);
 

@@ -9,7 +9,8 @@ const home = { country: "SA", firstName: "Test", lastName: "Person", region: "ri
   building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
 
 test("payments through a company", async t => {
-  const { admin, db, auth, a, b } = await embeddedApp(t);
+  // As on a server. Every other test database gives the simulated payment back.
+  const { admin, db, auth, a, b } = await embeddedApp(t, { simulatedPayment: false });
   await admin("CREATE ROLE payments_login LOGIN IN ROLE sq_payments");
   const one = async (sql, values) => (await admin(sql, values))[0];
   const ask = async (person, call, values = []) =>
