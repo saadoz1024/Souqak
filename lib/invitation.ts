@@ -3,8 +3,8 @@ import type { Locale } from "./catalog.ts";
 import { forAccount } from "./for-account.ts";
 import type { Role } from "./vendor-team.ts";
 
-/** Only those for the address that the signed-in account has confirmed, and only while they last. */
-export type Invitation = { id: string; store: { id: string; /** A store from before the names has none. */ name: string | null }; role: Role; permissions: string[]; expiresAt: string };
+/** Only those for the address that the signed-in account has confirmed. The ended ones come last. */
+export type Invitation = { id: string; store: { id: string; name: string }; role: Role; permissions: string[]; expiresAt: string; /** Ended by time. The store can renew it. */ expired: boolean };
 
 export type InvitationRefusal = "missing" | "expired" | "taken" | "denied" | "signed_out" | "other_account" | "unconfirmed" | "failed";
 export type Accepted = { store: string; status: "active" | "inactive"; refusal?: undefined } | { refusal: InvitationRefusal };

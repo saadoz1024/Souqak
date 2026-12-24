@@ -1,9 +1,9 @@
 // The parcels with one product that are packed and wait for the shipping company: what "Print waybill" offers.
-// The orders have no filter by product and stage yet (asked from Backend), so this reads the store's accepted
-// orders and keeps the ones that fit. Both functions check vendor.order.read themselves. Server only.
+// This reads the store's accepted orders and keeps the ones that fit. listWaitingParcels in orders.ts answers the same
+// in one question: the panel still has to move to it. Both functions check vendor.order.read themselves. Server only.
 import type { ReadyParcel, ReadyParcels } from "../waybill.ts";
-import { readSellerOrder, type Parcel, type Stage } from "./fulfilment.ts";
-import { listStoreOrders, type StoreOrder } from "./orders.ts";
+import { readSellerOrder, type Parcel } from "./fulfilment.ts";
+import { listStoreOrders, type Stage, type StoreOrder } from "./orders.ts";
 import type { Member } from "./request.ts";
 
 /** Newest first. A store with more accepted orders than this is told that some are not looked at. */
