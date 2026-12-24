@@ -16,6 +16,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createDatabase } from "../lib/server/db.ts";
 import { customers, prepare } from "./fixtures/app-database.mjs";
+import { nameOwners } from "./fixtures/team-people.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -82,21 +83,21 @@ async function startServer(t) {
 }
 
 test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
-  const { a, b, db, admin } = await startServer(t);
+  const { a, db, admin } = await startServer(t);
   const one = async (sql, values) => (await admin(sql, values))[0];
-  // Both are members of shop-a, and the password step has its own tests.
+  // The owner of shop-a on two devices. The password step has its own tests.
   await admin(`CREATE OR REPLACE FUNCTION souqak.password_confirmed(step text) RETURNS boolean
     LANGUAGE sql STABLE AS 'SELECT true'`);
   const rights = ["vendor.money.read", "vendor.money.withdraw"];
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[] WHERE user_id=$2", [rights, a.id]);
-  await admin("INSERT INTO souqak.memberships VALUES ($1,'shop-a',true,$2) ON CONFLICT DO NOTHING", [b.id, rights]);
+  await nameOwners(admin, { "shop-a": [a.id] });
   await admin(`INSERT INTO money.destinations VALUES ('shop-a','Main','Example Bank','4821',1)`);
   await admin(`WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
       VALUES ('test','withdrawal_cancelled','shop-a',gen_random_uuid(),1000,now(),'test') RETURNING id)
     INSERT INTO money.entries SELECT id, l.account, l.amount FROM made,
       (VALUES ('store',1000),('bank',-1000)) l(account, amount)`);
 
-  const identity = person => ({ personId: person.id, businessId: "shop-a" });
+  const owner = { personId: a.id, businessId: "shop-a" };
   const withdraw = async (query, amount) =>
     (await query("SELECT souqak.money_withdraw($1,$2) AS answer", [randomUUID(), amount])).rows[0].answer.outcome;
   const balance = async () => Number((await one(
@@ -106,7 +107,7 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
     let finish, done;
     const mayEnd = new Promise(resolve => { finish = resolve; });
     const worked = new Promise((resolve, reject) => {
-      done = db.transaction(identity(a), async query => {
+      done = db.transaction(owner, async query => {
         resolve(await withdraw(query, 700));
         await mayEnd;
       });
@@ -114,7 +115,7 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
     });
     assert.equal(await worked, "ok");
     let settled = false;
-    const waiting = db.transaction(identity(b), query => withdraw(query, 700)).finally(() => { settled = true; });
+    const waiting = db.transaction(owner, query => withdraw(query, 700)).finally(() => { settled = true; });
     waiting.catch(() => {});
     let blocked = false;
     try {
@@ -140,8 +141,7 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
             now(),'test' WHERE money.available('shop-a') < 1000 RETURNING id, gross_minor)
         INSERT INTO money.entries SELECT id, l.account, l.sign * gross_minor FROM made,
           (VALUES ('store',1),('bank',-1)) l(account, sign)`, [round]);
-      const answers = await Promise.all([a, b].map(person =>
-        db.transaction(identity(person), query => withdraw(query, 600))));
+      const answers = await Promise.all([1, 2].map(() => db.transaction(owner, query => withdraw(query, 600))));
       assert.deepEqual(answers.sort(), ["ok", "too_much"], "round " + round);
       assert.equal(await balance(), 400);
     }

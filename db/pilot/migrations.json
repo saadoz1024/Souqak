@@ -235,5 +235,9 @@
   [
     "2027-01-03-owner-team-rights.sql",
     "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
+  ],
+  [
+    "2027-01-04-owner-takes-money.sql",
+    "169f30bdd8d036077a2524138eb65a1ffc9fbfe502fe4dfb3c7e0eafe26e9c08"
   ]
 ]

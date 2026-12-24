@@ -163,8 +163,8 @@ test("staff and users of a store", async t => {
     assert.equal(why(await changePerson(omar, manager.id, { action: "rights", revision: manager.revision, permissions: ["vendor.order.read"] })), "own");
     const sara = (await list(omar, { search: "sara" })).people[0];
     const give = permissions => changePerson(omar, sara.id, { action: "rights", revision: sara.revision, permissions });
-    assert.equal(why(await give(["vendor.money.withdraw"])), "beyond", "a manager does not hold it");
-    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["vendor.money.withdraw"] })).person;
+    assert.equal(why(await give(["business.plan.manage"])), "beyond", "a manager does not hold it");
+    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["business.plan.manage"] })).person;
     for (const input of [{ action: "stop" }, { action: "remove" }, { action: "edit", name: "x", role: "orders" }, { action: "rights", permissions: ["vendor.order.read"] }])
       assert.equal(why(await changePerson(omar, sara.id, { revision: raised.revision, ...input })), "beyond", input.action);
     good(await changePerson(owner, sara.id, { action: "edit", revision: raised.revision, name: "Sara", role: "products" }));
