@@ -92,8 +92,8 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
     const did = { scanned: [], deleted: [] };
     const stop = stopper();
     const workers = Promise.all([worker("one", did, stop.signal), worker("two", did, stop.signal)]);
-    // One stays: the order that is still held.
-    while (!stop.signal.aborted && await open() > 1) await new Promise(resolve => { setTimeout(resolve, 5); });
+    // One stays: the order that is still held. It needs about 40 looks. The limit makes a mistake fail here, not hang.
+    for (let look = 0; look < 500 && await open() > 1; look++) await new Promise(resolve => { setTimeout(resolve, 5); });
     stop.abort();
     assert.deepEqual(await workers, [true, true]);
 
