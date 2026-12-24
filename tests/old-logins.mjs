@@ -10,7 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 // The first file of the one connection. Older logins keep what the files before it give, except `closed`.
 const firstNew = "2026-12-24-01-app-connection.sql";
 
-// New, and still open to an older role. Each needs its reason.
+// New, and not the website's: still open to an older role, or for work in the background. Each needs its reason.
 const exceptions = {
   // Says yes or no about the asking person alone.
   "sq_member: EXECUTE function souqak.staff_allowed(text)": "the person's own staff right",
@@ -21,6 +21,18 @@ const exceptions = {
   "sq_publish: EXECUTE function souqak.catalog_allowed(text,text)": "the row rules of the products",
   "sq_publish: EXECUTE function souqak.hold_store_of(text)": "inside souqak.publish_product",
   "sq_publish: EXECUTE function souqak.listing_review_on()": "inside souqak.publish_product",
+  // The worker sends the notices, through a login of its own. It reads no table.
+  "sq_worker: USAGE schema souqak": "for these three",
+  "sq_worker: EXECUTE function souqak.claim_outbox(text[])": "the next notice to send",
+  "sq_worker: EXECUTE function souqak.mark_outbox_sent(bigint,uuid)": "a notice was sent",
+  "sq_worker: EXECUTE function souqak.mark_outbox_failed(bigint,uuid,text)": "a notice was not sent",
+  // What decides about money, through a login of its own. sq_app must never get one of these five.
+  "sq_payments: USAGE schema souqak": "for these five",
+  "sq_payments: EXECUTE function souqak.payment_started(text,text,text,text)": "the company opened a payment",
+  "sq_payments: EXECUTE function souqak.settle_payment(text,text,text,text,bigint,text)": "the company says how it ended",
+  "sq_payments: EXECUTE function souqak.payments_to_look_up(text,integer)": "payments nobody told us the end of",
+  "sq_payments: EXECUTE function souqak.claim_refunds(text,integer)": "the next refunds to send",
+  "sq_payments: EXECUTE function souqak.settle_refund(text,text,text)": "the company says how a refund ended",
 };
 
 // Taken away on purpose. Each needs its reason.
