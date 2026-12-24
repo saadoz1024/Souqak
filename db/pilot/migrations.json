@@ -243,5 +243,9 @@
   [
     "2027-01-05-ready-to-ship.sql",
     "247fa64179c07c74f5505fe8e9cd6d31fe01d408842c269e660ee4c2fe37bcb0"
+  ],
+  [
+    "2027-01-08-ended-invitations.sql",
+    "30ddad5f60135ff68a5d90bd2b47aa2d4228f66321ab3385dc624327c5aa61e1"
   ]
 ]
