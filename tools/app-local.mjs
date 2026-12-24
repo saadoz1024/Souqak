@@ -26,6 +26,18 @@ const port = Number(positionals.find(name => /^\d+$/.test(name)) ?? 3150);
 const hostname = "127.0.0.1";
 const origin = `http://${hostname}:${port}`;
 
+// First of all: a port that is taken ends this here with an error, before it draws the pictures and later removes them
+// from under the run that has the port. It used to end with 0 although no check ran.
+let started = false;
+const server = createServer((request, response) => {
+  if (!started) return void response.writeHead(503).end();
+  answer(request, response).catch(error => { console.error(error); response.destroy(); });
+});
+await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done)).catch(error => {
+  console.error(`No check ran: ${origin} cannot be opened (${error.code}).`);
+  process.exit(1);
+});
+
 process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
@@ -41,7 +53,8 @@ process.once("exit", () => { for (const file of pictures) rmSync(file, { force: 
 
 const { default: next } = await import("next");
 const app = next({ dev, hostname, port, webpack: true });
-await app.prepare();
+// The open port would keep this running after a failed start, such as one without a build.
+await app.prepare().catch(error => { console.error(error); process.exit(1); });
 const handle = app.getRequestHandler();
 async function answer(request, response) {
   if (!uploads || !/^\/api\/(files|applications)\//.test(request.url)) return handle(request, response);
@@ -52,8 +65,7 @@ async function answer(request, response) {
   response.writeHead(found.status, Object.fromEntries(found.headers));
   response.end(Buffer.from(await found.arrayBuffer()));
 }
-const server = createServer((request, response) => void answer(request, response).catch(error => { console.error(error); response.destroy(); }));
-await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done));
+started = true;
 console.log("Ready: " + origin);
 
 async function stop() {
