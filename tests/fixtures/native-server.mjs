@@ -17,8 +17,8 @@ const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
 const host = "127.0.0.1";
 
-/** A new PostgreSQL in its own temporary folder, stopped and deleted after the test. */
-export async function startServer(t) {
+/** A new PostgreSQL in its own temporary folder, stopped and deleted after the test. `options` go to prepare(). */
+export async function startServer(t, options) {
   assert.ok(bin, "Set SOUQAK_PG_BIN to the PostgreSQL 17 bin folder");
   const root = await mkdtemp(join(tmpdir(), "souqak-native-"));
   const data = join(root, "data");
@@ -69,10 +69,11 @@ export async function startServer(t) {
     }
   }
   t.diagnostic("Native PostgreSQL " + (await admin.query("SHOW server_version")).rows[0].server_version);
-  const { a, b } = customers();
+  const { auth, a, b } = customers();
   await prepare({ exec: sql => admin.query(sql), query: (sql, values) => admin.query(sql, values),
-    password: appPassword }, a.id, b.id);
+    password: appPassword, ...options }, a.id, b.id);
   pool = new pg.Pool({ ...connection, user: "souqak_app", password: appPassword, max: 4,
     options: "-c jit=off" }); // As lib/server/db.ts does.
-  return { a, b, db: createDatabase(pool), admin: async (sql, values) => (await admin.query(sql, values)).rows };
+  return { auth, a, b, db: createDatabase(pool), connection: { ...connection, password: appPassword },
+    admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }
