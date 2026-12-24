@@ -65,7 +65,7 @@ async function stop() {
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, applicants, uploads });
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, database, applicants, uploads });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

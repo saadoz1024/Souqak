@@ -60,6 +60,8 @@ export function VendorDocuments({ lang, account, application }: { lang: Locale }
   const [box, setBox] = useState<Box | Failure | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
+  /** The file that was kept: its delete button gets the keyboard's place back. */
+  const [spared, setSpared] = useState<string | null>(null);
   const [busy, setBusy] = useState<"send" | "delete" | null>(null);
   const [trouble, setTrouble] = useState<Failure | null>(null);
   const [said, setSaid] = useState("");
@@ -186,9 +188,9 @@ export function VendorDocuments({ lang, account, application }: { lang: Locale }
                 : <p className={document.scan === "refused" ? css.wrong : css.size}>{size(document.bytes, t)}{document.scan === "waiting" && t(" · قيد الفحص", " · being checked")}{document.scan === "refused" && t(" · رُفض في فحص الفيروسات. احذفه وأرسل نسخة أخرى.", " · refused by the virus check. Delete it and send another copy.")}</p>}</div>
             {asking === document.id ? <div className={css.answers}>
               <button type="button" className={css.yes} aria-disabled={!!busy || undefined} onClick={() => void remove(document)}>{t("احذف", "Delete")}</button>
-              <button type="button" autoFocus onClick={() => { if (!busy) setAsking(null); }}>{t("أبقِه", "Keep")}</button></div> : <>
+              <button type="button" autoFocus onClick={() => { if (!busy) { setSpared(document.id); setAsking(null); } }}>{t("أبقِه", "Keep")}</button></div> : <>
               {document.scan === "clean" && <a className={css.action} href={"/api/files/" + document.id} download={document.name} aria-label={t("تنزيل ", "Download ") + document.name}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 18a5 5 0 0 1-1-9.9 6 6 0 0 1 11.700 0A4.5 4.5 0 0 1 18 17M12 11v10m-3-3 3 3 3-3" /></svg></a>}
-              <button type="button" className={css.action} disabled={!!busy} aria-label={t("حذف ", "Delete ") + document.name} onClick={() => setAsking(document.id)}>{bin}</button></>}
+              <button type="button" className={css.action} autoFocus={spared === document.id} disabled={!!busy} aria-label={t("حذف ", "Delete ") + document.name} onClick={() => setAsking(document.id)}>{bin}</button></>}
           </li>)}
           {rows.map(({ key, file, state, percent, why, again }) => <li className={css.file} key={key}>
             {paper(kinds[file.type] ?? "")}
