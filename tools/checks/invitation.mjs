@@ -108,12 +108,13 @@ export default async function check({ origin, people, as }) {
       assert.equal(await main.getByRole("button", { name: /Decline/ }).count(), 0);
       await shown.close();
     });
-    await step("a store without a recorded name", async () => {
+    await step("a store without a recorded name is called as on an order", async () => {
       await nameStore("test-one", null);
       try {
         const shown = await open("shopper", link(person));
-        await shown.main.getByRole("heading", { level: 1, name: "Join a store on Souqak" }).waitFor();
-        assert.equal(await shown.main.getByText("Store", { exact: true }).count(), 0, "no empty row");
+        // The word "store" is what the products of this test store carry.
+        await shown.main.getByRole("heading", { level: 1, name: "Join store", exact: true }).waitFor();
+        assert.equal(await shown.main.locator("dd").first().innerText(), "store", "no empty row");
         await shot(shown.page, "unnamed"); await sound(shown, 1440); await shown.close();
       } finally { await nameStore("test-one", "Test Store One"); }
     });
@@ -135,6 +136,13 @@ export default async function check({ origin, people, as }) {
       await accept(shown.main).click();
       await shown.main.getByRole("heading", { name: "This invitation has ended" }).waitFor();
       await settle(shown.page); await shot(shown.page, "expired"); await sound(shown, 1440); await shown.close();
+    });
+    await step("an invitation that has ended before opens as ended, and nothing can be accepted", async () => {
+      const shown = await open("shopper", link(person));
+      await shown.main.getByRole("heading", { level: 1, name: "This invitation has ended" }).waitFor();
+      await shown.main.getByText("Ask the store to renew it").waitFor();
+      assert.equal(await accept(shown.main).count(), 0);
+      await sound(shown, 1440); await shown.close();
     });
     await step("the store cancels it while the page is open", async () => {
       await clear(); person = await invite();
@@ -183,6 +191,13 @@ export default async function check({ origin, people, as }) {
       person = await invite({ status: "inactive" });
       await as(null, `INSERT INTO team_private.people (merchant_id, name, email, email_key, role, permissions, state, granted_by, expires_at)
         SELECT 'test-two', 'Second', email, email_key, 'support', permissions, 'invited', $2, now() + interval '3 days' FROM team_private.people WHERE id=$1`, [person.id, people.twoStores.accountId]);
+      const ends = days => as(null, "UPDATE team_private.people SET expires_at=now() + $1 * interval '1 day' WHERE merchant_id='test-two' AND state='invited'", [days]);
+      await ends(-1);
+      const before = await open("shopper", "/invitation");
+      assert.deepEqual(await before.main.locator("ul a").evaluateAll(all => all.map(one => [...one.children].map(part => part.textContent))),
+        [["Test Store One", "Orders manager"], ["Test Store Two", "Ended"]], "the ended one is last and says so");
+      await sound(before, 1440); await before.close();
+      await ends(3);
       const shown = await open("shopper", "/invitation"), { main } = shown;
       assert.deepEqual((await main.locator("ul a bdi").allInnerTexts()).sort(), ["Test Store One", "Test Store Two"]);
       await shot(shown.page, "two"); await sound(shown, 1440);
