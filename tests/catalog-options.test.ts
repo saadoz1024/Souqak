@@ -56,11 +56,11 @@ test("a term: every wrong field is named, and only its kind's fields are taken",
     website: null, values: [{ colour: "#0000ff", nameAr: "أزرق", nameEn: "Blue" }] } });
   assert.deepEqual(validateTerm({ kind: "category", nameEn: "x".repeat(201), display: "buttons", website: "a.com",
     slug: "A b", pictureId: "p1", other: 1 }), { errors: {
-    other: "not_supported", display: "not_supported", slug: "invalid", website: "invalid", nameAr: "required",
+    other: "not_supported", display: "not_supported", slug: "invalid", website: "invalid",
     nameEn: "too_long", pictureId: "invalid" } });
   assert.deepEqual(validateTerm({ kind: "attribute", nameAr: "a", nameEn: "a" }), { errors: { values: "required" } });
-  assert.deepEqual(validateTerm({ kind: "attribute", nameAr: "a", nameEn: "a", values: [{ nameAr: "x", colour: "red" }] }),
-    { errors: { "values.0.colour": "invalid", "values.0.nameEn": "required" } });
+  assert.deepEqual(validateTerm({ kind: "attribute", nameAr: "a", nameEn: "a", values: [{ nameAr: "x", colour: "red" }, { nameEn: " " }] }),
+    { errors: { "values.0.colour": "invalid", "values.1.nameAr": "required" } });
 });
 
 test("options, details and stock name the line that is wrong", () => {
@@ -77,11 +77,8 @@ test("options, details and stock name the line that is wrong", () => {
     { labelAr: "a", labelEn: "a" }, { attributeId: term, valueId: value, yes: true }, { valueId: value }],
     warnings: [{ titleAr: "a" }] }), { errors: {
     weightGrams: "invalid", "tagIds.0": "invalid", "specifications.0.textAr": "required",
-    "specifications.0.textEn": "required", "specifications.1.yes": "not_supported",
-    "specifications.2.attributeId": "required", "specifications.2.textAr": "required",
-    "specifications.2.textEn": "required", "specifications.2.labelAr": "required",
-    "specifications.2.labelEn": "required", "warnings.0.titleEn": "required", "warnings.0.textAr": "required",
-    "warnings.0.textEn": "required" } });
+    "specifications.1.yes": "not_supported", "specifications.2.attributeId": "required",
+    "specifications.2.textAr": "required", "specifications.2.labelAr": "required", "warnings.0.textAr": "required" } });
   assert.deepEqual(validateStock([{ id: combination, onHand: 1 }]),
     { errors: { "stock.0.stockRevision": "required" } });
   assert.deepEqual(validateStock([{ onHand: 4, stockRevision: "0" }]), { lines: [{ id: null, onHand: 4, stockRevision: "0" }] });

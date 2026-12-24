@@ -34,10 +34,10 @@ const displays = ["dropdown", "buttons", "swatches", "checkbox"];
 const names = ["kind", "status", "nameAr", "nameEn", "descriptionAr", "descriptionEn", "parentId", "slug",
   "display", "forOptions", "pictureId", "bannerId", "website", "values"];
 
-/** The complete form of a term, as a screen sends it. */
+/** The complete form of a term, as a screen sends it. One language is enough for a name. */
 export function validateTerm(input: unknown): { fields: Record<string, unknown> } | { errors: Errors } {
   if (!isObject(input)) return { errors: { term: input === undefined ? "required" : "invalid" } };
-  const { note, text, id, list, only, errors, failed: wrong } = checker();
+  const { note, text, pair, id, list, only, errors, failed: wrong } = checker();
   only("", input, names);
   const kind = input.kind as string;
   if (!kinds.includes(kind)) note("kind", input.kind === undefined ? "required" : "invalid");
@@ -69,15 +69,14 @@ export function validateTerm(input: unknown): { fields: Record<string, unknown> 
       const known = id(`values.${n}.id`, line.id, "a");
       return {
         ...(known && { id: known }), colour: colour?.toLowerCase() ?? null,
-        nameAr: text(`values.${n}.nameAr`, line.nameAr, 200, true),
-        nameEn: text(`values.${n}.nameEn`, line.nameEn, 200, true),
+        ...pair(`values.${n}.`, line, "name", 200),
       };
     });
   } else if (input.values !== undefined) note("values", "not_supported");
 
   const fields = {
     kind, status,
-    nameAr: text("nameAr", input.nameAr, 200, true), nameEn: text("nameEn", input.nameEn, 200, true),
+    ...pair("", input, "name", 200),
     descriptionAr: text("descriptionAr", input.descriptionAr, 5000, false, true) ?? "",
     descriptionEn: text("descriptionEn", input.descriptionEn, 5000, false, true) ?? "",
     parentId: id("parentId", input.parentId, "t"), slug, display, forOptions,

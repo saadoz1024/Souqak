@@ -357,7 +357,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
   await t.test("wrong input names each field and saves nothing", async () => {
     const before = [await products(), await lines()];
     assert.deepEqual((await createProduct(owner, input)).errors, { key: "required" });
-    const bad = await create(owner, { ...input, nameAr: " ", priceMinor: 1.5, brand: "x" });
+    const bad = await create(owner, { ...input, nameAr: " ", nameEn: "", priceMinor: 1.5, brand: "x" });
     assert.deepEqual(bad.errors, { brand: "not_supported", nameAr: "required", priceMinor: "invalid" });
     // Past the server check, the table constraints still refuse the whole row.
     await assert.rejects(as("owner", "SELECT souqak.create_product($1,$2::jsonb)",

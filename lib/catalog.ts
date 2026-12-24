@@ -39,8 +39,16 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "" && !/[\p{Cc}\uFFFD]/u.test(value);
 }
 
+// One language is enough. The other one is then empty, never a copy.
 function isTranslation(value: Text): boolean {
-  return hasDataFields(value, ["ar", "en"]) && isText(value.ar) && isText(value.en);
+  if (!hasDataFields(value, ["ar", "en"])) return false;
+  const written = [value.ar, value.en].filter((text) => text !== "");
+  return written.length > 0 && written.every(isText);
+}
+
+/** What a page shows: the name in its own language, or the one there is. Never store the answer. */
+export function inLanguage(text: Text, language: keyof Text): string {
+  return text[language] || text[language === "ar" ? "en" : "ar"];
 }
 
 export function isProduct(entry: Product): boolean {

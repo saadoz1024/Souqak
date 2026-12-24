@@ -79,8 +79,9 @@ const actions = {
 } as const;
 export type Action = keyof typeof actions;
 
-const textLimits = { nameAr: 200, nameEn: 200, descriptionAr: 5000, descriptionEn: 5000 } as const;
-const known = new Set([...Object.keys(textLimits), "priceMinor", "originalPriceMinor", "currency"]);
+const textLimits = { name: 200, description: 5000 } as const;
+const known = new Set([...Object.keys(textLimits).flatMap(name => [`${name}Ar`, `${name}En`]),
+  "priceMinor", "originalPriceMinor", "currency"]);
 
 function isId(value: unknown): value is string {
   return typeof value === "string" && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
@@ -130,7 +131,8 @@ function isMinor(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-/** Product options, categories, brands and pictures are later pieces, so their fields are refused. */
+/** One language is enough for the name and the description. The other one stays empty, and nobody copies into it.
+ * Product options, categories, brands and pictures are other forms, so their fields are refused. */
 export function validateProduct(input: unknown):
   { fields: Record<string, string | number> } | { errors: Record<string, FieldError> } {
   if (input === undefined) return { errors: { product: "required" } };
@@ -140,14 +142,18 @@ export function validateProduct(input: unknown):
   const fields: Record<string, string | number> = {};
 
   for (const key of given.keys()) if (!known.has(key)) errors.push([key, "not_supported"]);
-  for (const [key, limit] of Object.entries(textLimits)) {
-    const raw = given.get(key);
-    const value = typeof raw === "string" ? raw.trim() : raw;
-    if (value === undefined || value === "") errors.push([key, "required"]);
-    else if (typeof value !== "string" || unprintable.test(value.replace(/[\r\n]/g, ""))) errors.push([key, "invalid"]);
-    else if (/[\r\n]/.test(value)) errors.push([key, "line_break"]);
-    else if (value.length > limit) errors.push([key, "too_long"]);
-    else fields[key] = value;
+  for (const [name, limit] of Object.entries(textLimits)) {
+    let written = false;
+    for (const key of [`${name}Ar`, `${name}En`]) {
+      const raw = given.get(key);
+      const value = typeof raw === "string" ? raw.trim() : raw ?? "";
+      if (value !== "") written = true;
+      if (typeof value !== "string" || unprintable.test(value.replace(/[\r\n]/g, ""))) errors.push([key, "invalid"]);
+      else if (/[\r\n]/.test(value)) errors.push([key, "line_break"]);
+      else if (value.length > limit) errors.push([key, "too_long"]);
+      else fields[key] = value;
+    }
+    if (!written) errors.push([`${name}Ar`, "required"]);
   }
 
   const price = given.get("priceMinor");
