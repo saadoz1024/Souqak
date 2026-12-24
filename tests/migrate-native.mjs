@@ -27,9 +27,10 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
   const cluster = await startCluster(t);
   const server = await cluster.connect("postgres");
   const passwords = { owner: secret(), app: secret(), worker: secret(), payments: secret(), outsider: secret() };
-  // What a provider has before we come: an owner with CREATEROLE, and roles of its own that get
-  // everything the owner makes, by default.
+  // What a provider has before we come: an owner with CREATEROLE, roles of its own that get everything the
+  // owner makes, by default, and a database that is open to everybody, which is no second Souqak.
   await server.query(`
+    GRANT ALL ON DATABASE postgres TO PUBLIC;
     CREATE ROLE owner_login LOGIN CREATEROLE PASSWORD '${passwords.owner}';
     CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN;
     CREATE ROLE outsider LOGIN PASSWORD '${passwords.outsider}' IN ROLE anon, authenticated`);
@@ -91,7 +92,7 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     assert.deepEqual((await admin.query("SELECT id FROM souqak.stores")).rows, []);
   });
 
-  await t.test("the app signs in, and the other two logins reach nothing yet", async () => {
+  await t.test("the app signs in, and the other two logins reach no table", async () => {
     const open = (login, password) => createDatabase(new pg.Pool({ host: "127.0.0.1", port: server.port, database: name,
       user: login, password, max: 1 }));
     const app = open("try_app", passwords.app);
@@ -136,10 +137,12 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
         AND CASE WHEN c.relkind IN ('r','p','v','m') THEN has_any_column_privilege(r.oid, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')
               OR has_table_privilege(r.oid, c.oid, 'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
             WHEN c.relkind = 'S' THEN has_sequence_privilege(r.oid, c.oid, 'USAGE,SELECT,UPDATE') ELSE false END
-      UNION ALL SELECT r.rolname, n.nspname FROM pg_namespace n CROSS JOIN pg_roles r
+      UNION ALL SELECT r.rolname, n.nspname || ' ' || given
+      FROM pg_namespace n CROSS JOIN pg_roles r CROSS JOIN unnest('{USAGE,CREATE}'::text[]) AS given
       WHERE pg_get_userbyid(n.nspowner) = 'sq_owner' AND r.rolname IN ('anon','authenticated','outsider','sq_worker','sq_payments')
-        AND has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE')`);
-    assert.deepEqual(rows, []);
+        AND has_schema_privilege(r.oid, n.oid, given) ORDER BY 1, 2`);
+    // These two call functions there, so they must see the schema. Nobody else, and nobody may add to it.
+    assert.deepEqual(rows, [{ role: "sq_payments", name: "souqak USAGE" }, { role: "sq_worker", name: "souqak USAGE" }]);
   });
 
   await t.test("a run refuses a table that somebody opened, and one that somebody else owns", async () => {
@@ -156,6 +159,36 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     assert.deepEqual((await migrate({ env })).added, []);
   });
 
+  await t.test("a run refuses a function that PUBLIC may call, also when nobody ever said so", async () => {
+    const refund = "souqak.refund_part(text,text,bigint,text,text)";
+    for (const [open, close, name] of [
+      // What a migration leaves behind that forgets its REVOKE.
+      ["SET ROLE sq_owner; CREATE FUNCTION souqak.stray() RETURNS integer LANGUAGE sql AS 'SELECT 1'; RESET ROLE",
+        "DROP FUNCTION souqak.stray()", "souqak.stray()"],
+      [`GRANT EXECUTE ON FUNCTION ${refund} TO PUBLIC`, `REVOKE EXECUTE ON FUNCTION ${refund} FROM PUBLIC`, refund],
+    ]) {
+      await admin.query(open);
+      await assert.rejects(migrate({ env }), error => {
+        assert.match(error.message, /^Open to roles that are not ours or to PUBLIC/);
+        assert.ok(error.message.endsWith(": " + name), error.message);
+        return true;
+      }, open);
+      await admin.query(close);
+    }
+    assert.deepEqual((await migrate({ env })).added, []);
+  });
+
+  await t.test("a second system on the same server is refused, and the first one keeps its logins", async () => {
+    const second = await provide("second_one");
+    // The same login names as the first system, with passwords of its own.
+    const theirs = settings("second_one");
+    for (const setting of ["SOUQAK_DATABASE_URL", "SOUQAK_WORKER_DATABASE_URL", "SOUQAK_PAYMENTS_DATABASE_URL"])
+      theirs[setting] = theirs[setting].replace(/:[0-9a-f]{48}@/, `:${secret()}@`);
+    await assert.rejects(migrate({ env: theirs }), /already holds Souqak in the database any_name/);
+    assert.deepEqual((await second.query("SELECT nspname FROM pg_namespace WHERE nspname LIKE 'souqak%'")).rows, []);
+    await as("try_app", name, async () => {});
+  });
+
   await t.test("a new password in the address becomes the login's password", async () => {
     passwords.app = secret();
     await assert.rejects(as("try_app", name, async () => {}), { code: "28P01" });
@@ -163,6 +196,50 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     const result = await migrate({ env });
     assert.match(result.logins[0], /try_app .*set again/);
     await as("try_app", name, async () => {});
+  });
+
+  await t.test("a new connection of each login has our time limits, although it asks for none", async () => {
+    // As behind a pooler that drops what the app asks for. What somebody changed, the next run puts back.
+    await admin.query("ALTER ROLE try_app RESET ALL; ALTER ROLE try_worker SET jit = on");
+    await migrate({ env });
+    const found = {};
+    for (const login of ["try_app", "try_worker", "try_payments"])
+      found[login] = await as(login, name, async client => {
+        const show = async option => Object.values((await client.query("SHOW " + option)).rows[0])[0];
+        return [await show("statement_timeout"), await show("lock_timeout"),
+          await show("idle_in_transaction_session_timeout"), await show("jit")];
+      });
+    assert.deepEqual(found, { try_app: ["5s", "3s", "10s", "off"],
+      try_worker: ["15s", "3s", "0", "off"], try_payments: ["15s", "3s", "0", "off"] });
+  });
+
+  await t.test("a run says where each address leads, without its password", async () => {
+    // With a pooler, projects share one host and only the login tells them apart. Nobody connects to it here.
+    const elsewhere = { ...env, SOUQAK_DATABASE_URL: env.SOUQAK_DATABASE_URL
+      .replace("try_app", "try_app.other-project").replace(/127\.0\.0\.1:\d+/, "pooler.example.invalid:6543") };
+    const { code, stdout, stderr } = await command("migrate.mjs", ["--dry-run"], elsewhere);
+    assert.equal(code, 0, stderr);
+    for (const line of [`Database any_name, as owner_login at 127.0.0.1:${server.port}: `,
+      "SOUQAK_DATABASE_URL names try_app.other-project at pooler.example.invalid:6543.\n",
+      `SOUQAK_WORKER_DATABASE_URL names try_worker at 127.0.0.1:${server.port}.\n`,
+      `SOUQAK_PAYMENTS_DATABASE_URL names try_payments at 127.0.0.1:${server.port}.\n`])
+      assert.ok(stdout.includes(line), line + stdout);
+    for (const password of Object.values(passwords)) assert.ok(!(stdout + stderr).includes(password));
+  });
+
+  await t.test("a run names every other login that still has rights of ours", async () => {
+    assert.deepEqual((await migrate({ env })).others, []);
+    await server.query(`
+      CREATE ROLE team NOLOGIN IN ROLE sq_app; CREATE ROLE through_team LOGIN IN ROLE team;
+      CREATE ROLE former_owner LOGIN; GRANT sq_owner TO former_owner WITH INHERIT FALSE, SET TRUE`);
+    // The worker gets a login with another name. The old one keeps its password and its rights.
+    const renamed = { ...env,
+      SOUQAK_WORKER_DATABASE_URL: env.SOUQAK_WORKER_DATABASE_URL.replace("try_worker", "new_worker") };
+    const { code, stdout, stderr } = await command("migrate.mjs", ["--dry-run"], renamed);
+    await server.query("DROP ROLE through_team, team, former_owner");
+    assert.equal(code, 0, stderr);
+    assert.deepEqual([...stdout.matchAll(/^Another login also has our rights: (.*?\))/gm)].map(([, login]) => login),
+      ["former_owner (sq_owner)", "through_team (sq_app)", "try_worker (sq_worker)"]);
   });
 
   await t.test("a login of somebody else is never taken over", async () => {
@@ -207,7 +284,8 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     const there = await provide(older);
     const count = real.length - 10;
     const folder = pathToFileURL(await copyOf("older", count) + "/");
-    assert.equal((await migrate({ env: settings(older), folder })).added.length, count);
+    // Only this test puts more than one system on a server. The command itself has no such option.
+    assert.equal((await migrate({ env: settings(older), folder, sharedServer: true })).added.length, count);
     // The last migration fails after the others that were waiting have run.
     const broken = await copyOf("broken", real.length);
     const last = join(broken, "migrations", real.at(-1));
@@ -216,10 +294,10 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     const list = JSON.parse(await readFile(join(broken, "pilot/migrations.json"), "utf8"));
     list.at(-1)[1] = createHash("sha256").update(sql).digest("hex");
     await writeFile(join(broken, "pilot/migrations.json"), JSON.stringify(list));
-    await assert.rejects(migrate({ env: settings(older), folder: pathToFileURL(broken + "/") }),
+    await assert.rejects(migrate({ env: settings(older), folder: pathToFileURL(broken + "/"), sharedServer: true }),
       new RegExp(real.at(-1).replaceAll(".", "\\.") + ": division by zero"));
     assert.equal((await history(there)).length, count);
-    const { before, added } = await migrate({ env: settings(older) });
+    const { before, added } = await migrate({ env: settings(older), sharedServer: true });
     assert.deepEqual([before, added], [count, real.slice(count)]);
     assert.deepEqual(await history(there), real);
   });
@@ -227,7 +305,7 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
   await t.test("tables without our history are left alone", async () => {
     const foreign = await provide("foreign_one");
     await foreign.query("CREATE SCHEMA souqak");
-    await assert.rejects(migrate({ env: settings("foreign_one") }), /without the history of this runner/);
+    await assert.rejects(migrate({ env: settings("foreign_one"), sharedServer: true }), /without the history of this runner/);
   });
 
   await t.test("wrong settings are refused before anything is sent, and never shown", async () => {
@@ -320,7 +398,7 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     for (let attempt = 0; (await server.query("SHOW ssl")).rows[0].ssl !== "on" && attempt < 50; attempt++)
       await new Promise(done => setTimeout(done, 100));
     const over = cert => settings(name, "?sslmode=verify-full&sslrootcert=" + encodeURIComponent(cert), "localhost");
-    assert.deepEqual((await migrate({ env: over(right.cert) })).added, []);
+    assert.deepEqual((await migrate({ env: over(right.cert), sharedServer: true })).added, []);
     await assert.rejects(migrate({ env: over(wrong.cert) }), /certificate/);
     await assert.rejects(migrate({ env: settings(name, "", "localhost") }), /certificate/);
     await rm(right.key);

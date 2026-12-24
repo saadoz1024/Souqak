@@ -4,11 +4,15 @@
 //
 //   node tools/migrate.mjs [--dry-run]
 //
+// Every system, test or real, needs a database server of its own, because logins and roles belong to the
+// whole server. A server that already holds Souqak in another database is refused.
+//
 // SOUQAK_OWNER_DATABASE_URL names the database and the login that owns it. That login needs CREATEROLE
 // and need not be a superuser. Only this command uses it: never give it to the app or the worker.
 //
 // These three are the addresses the app and the worker use anyway. For each one that is set, its login
-// is made here, or gets the password that the address now holds. So a password lives in one place.
+// is made here, or gets the password that the address now holds. So a password lives in one place. The
+// addresses are printed without their passwords and not tried: look whether all lead to the same server.
 //   SOUQAK_DATABASE_URL            the website
 //   SOUQAK_WORKER_DATABASE_URL     the background worker
 //   SOUQAK_PAYMENTS_DATABASE_URL   payments and refunds
@@ -24,10 +28,14 @@ import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
 
 const repository = new URL("../db/", import.meta.url);
+// lib/server/db.ts and lib/server/worker-db.ts ask for these same settings whenever they connect, but a
+// pooler such as Supabase's drops that. So each login has them as its own too. Change both places together.
+const serverSettings = { statement_timeout: "15s", lock_timeout: "3s", jit: "off" };
 const logins = [
-  ["SOUQAK_DATABASE_URL", "sq_app"],
-  ["SOUQAK_WORKER_DATABASE_URL", "sq_worker"],
-  ["SOUQAK_PAYMENTS_DATABASE_URL", "sq_payments"],
+  ["SOUQAK_DATABASE_URL", "sq_app",
+    { statement_timeout: "5s", lock_timeout: "3s", idle_in_transaction_session_timeout: "10s", jit: "off" }],
+  ["SOUQAK_WORKER_DATABASE_URL", "sq_worker", serverSettings],
+  ["SOUQAK_PAYMENTS_DATABASE_URL", "sq_payments", serverSettings],
 ];
 
 /** The parts of a database address. A mistake names the setting, never what it holds. */
@@ -42,7 +50,8 @@ function readAddress(name, env) {
     throw Error(`${name} must be postgresql://login:password@host:port/database, with only ssl parameters after it`);
   }
   // A pooler such as Supabase's wants login.project. The role in the database is the part before the dot.
-  return { text, host: url.hostname, database,
+  // All its projects share one host, so `place`, which may be printed, keeps the login as it was written.
+  return { text, host: url.hostname, place: `${url.username} at ${url.host}`, database,
     login: decodeURIComponent(url.username).split(".")[0], password: decodeURIComponent(url.password) };
 }
 
@@ -113,17 +122,17 @@ function scramVerifier(password) {
 }
 
 function readLogins(owner, env) {
-  const found = logins.flatMap(([setting, group]) => {
+  const found = logins.flatMap(([setting, group, options]) => {
     const address = readAddress(setting, env);
     if (!address) return [];
-    const { login, password, database } = address;
+    const { login, password, database, place } = address;
     if (database !== owner.database) throw Error(`${setting} names another database than SOUQAK_OWNER_DATABASE_URL`);
     if (!/^[a-z_][a-z0-9_]{0,62}$/.test(login)) throw Error(`The login in ${setting} may hold only a-z, 0-9 and _`);
     // Beyond plain ASCII both sides would have to rewrite the password in the same way first.
     if (!/^[\x21-\x7e]{16,}$/.test(password)) {
       throw Error(`The password in ${setting} needs at least 16 characters, only letters, digits and common signs`);
     }
-    return [{ setting, group, login, password }];
+    return [{ setting, group, options, login, password, place }];
   });
   if (new Set([owner.login, ...found.map(each => each.login)]).size !== found.length + 1) {
     throw Error("The owner, the website, the worker and payments each need a login of their own");
@@ -131,7 +140,7 @@ function readLogins(owner, env) {
   return found;
 }
 
-async function makeLogin(client, { setting, group, login, password }) {
+async function makeLogin(client, { setting, group, options, login, password, place }) {
   const name = pg.escapeIdentifier(login);
   const { rows: [found] } = await client.query(`
     SELECT rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication AS strong,
@@ -144,17 +153,32 @@ async function makeLogin(client, { setting, group, login, password }) {
   }
   await client.query(`${found ? "ALTER" : "CREATE"} ROLE ${name} LOGIN PASSWORD ${pg.escapeLiteral(scramVerifier(password))}`);
   if (!found) await client.query(`GRANT ${group} TO ${name} WITH INHERIT TRUE, SET FALSE`);
+  for (const [option, value] of Object.entries(options)) {
+    await client.query(`ALTER ROLE ${name} SET ${option} = '${value}'`);
+  }
   // A statement whose caller has gone stops early. A server on Windows cannot do this.
   await client.query(`DO $$ BEGIN
     ALTER ROLE ${name} SET client_connection_check_interval = '1s';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END $$`);
-  return `${login} (${group}): ${found ? "password set again" : "made"}`;
+  return `${login} (${group}): ${found ? "password set again" : "made"}. ${setting} names ${place}`;
 }
 
+// Every login besides the given ones that belongs to one of the four groups meant for one login each, also
+// through a group in between. Another name in an address makes a new login, and the old one stays behind
+// with its password and its rights.
+const otherLogins = `
+  SELECT r.rolname || ' (' || string_agg(held.rolname, ', ' ORDER BY held.rolname) || ')' AS login
+  FROM pg_roles r JOIN pg_roles held ON pg_has_role(r.oid, held.oid, 'MEMBER')
+  WHERE held.rolname IN ('sq_owner', 'sq_app', 'sq_worker', 'sq_payments')
+    AND r.rolcanlogin AND NOT r.rolsuper AND r.rolname <> ALL($1)
+  GROUP BY r.rolname ORDER BY r.rolname`;
+
 // Whatever a server grants by default to roles of its own, such as Supabase's anon and authenticated,
-// must not reach our things. Neither must PUBLIC, except for calling a function or naming a type: that is
-// PostgreSQL's default and needs the schema first, which PUBLIC never gets.
+// must not reach our things. Neither must PUBLIC: the website, the worker and payments all have the schema
+// souqak, so whatever PUBLIC may call there is open to all three. PostgreSQL opens every new function to
+// PUBLIC and leaves its list of rights empty, which acldefault() fills in. So a migration must REVOKE it.
+// One function stays open on purpose: a row rule needs it for everyone who reads the activity.
 const openToOthers = `
   WITH ours AS (SELECT n.* FROM pg_namespace n JOIN pg_roles o ON o.oid = n.nspowner WHERE o.rolname = 'sq_owner'),
   things (name, owner, rights) AS (
@@ -162,15 +186,20 @@ const openToOthers = `
     UNION ALL SELECT c.oid::regclass::text, c.relowner, c.relacl FROM pg_class c JOIN ours ON ours.oid = c.relnamespace
     UNION ALL SELECT c.oid::regclass || '.' || a.attname, c.relowner, a.attacl
       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN ours ON ours.oid = c.relnamespace
-    UNION ALL SELECT p.oid::regprocedure::text, p.proowner, p.proacl FROM pg_proc p JOIN ours ON ours.oid = p.pronamespace),
+    UNION ALL SELECT p.oid::regprocedure::text, p.proowner, coalesce(p.proacl, acldefault('f', p.proowner))
+      FROM pg_proc p JOIN ours ON ours.oid = p.pronamespace),
   groups AS (SELECT oid FROM pg_roles WHERE rolname LIKE 'sq\\_%' AND NOT rolcanlogin)
   SELECT DISTINCT name FROM things LEFT JOIN LATERAL aclexplode(rights) AS given ON true
   WHERE owner NOT IN (SELECT oid FROM groups)
-    OR given.grantee NOT IN (SELECT oid FROM groups) AND NOT (given.grantee = 0 AND given.privilege_type = 'EXECUTE')
+    OR given.grantee NOT IN (SELECT oid FROM groups)
+      AND NOT (given.grantee = 0 AND name = 'dashboard_policy.supplier_order_allowed(text)')
   ORDER BY name`;
 
-/** Does the whole run. Returns what it did. Throws, with nothing changed, when anything is wrong. */
-export async function migrate({ env = process.env, folder = repository, dryRun = false } = {}) {
+/**
+ * Does the whole run. Returns what it did. Throws, with nothing changed, when anything is wrong.
+ * `sharedServer` allows a second Souqak on one server. Only for our own tests, so the command has no such option.
+ */
+export async function migrate({ env = process.env, folder = repository, dryRun = false, sharedServer = false } = {}) {
   const { roles, steps } = readSteps(folder);
   const { client, address } = await connectAsOwner(env);
   try {
@@ -188,6 +217,17 @@ export async function migrate({ env = process.env, folder = repository, dryRun =
     if (!me.able) throw Error("The login in SOUQAK_OWNER_DATABASE_URL must own the database and have CREATEROLE");
     // One run at a time. A second one waits here, and then finds the work done.
     await client.query("SELECT pg_advisory_xact_lock(102791, 17)");
+    // On a shared server the website of a test system could reach the data of the real one, and a login with
+    // the same name would get another password while the first system still uses the old one. db/roles.sql and
+    // the local pilot both write sq_app into the list of rights of their database.
+    const { rows: [elsewhere] } = await client.query(`
+      SELECT d.datname AS name FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) AS given
+      JOIN pg_roles r ON r.oid = given.grantee
+      WHERE r.rolname = 'sq_app' AND d.datname <> current_database()`);
+    if (elsewhere && !sharedServer) {
+      throw Error(`This server already holds Souqak in the database ${elsewhere.name}. `
+        + "Every system, test or real, needs a server of its own");
+    }
     // From here a busy table ends the run instead of making the website wait behind it.
     await client.query("SET LOCAL lock_timeout = '10s'; SET LOCAL createrole_self_grant = ''");
     await client.query(roles);
@@ -229,14 +269,17 @@ export async function migrate({ env = process.env, folder = repository, dryRun =
     await client.query("RESET ROLE");
     const { rows: open } = await client.query(openToOthers);
     if (open.length) {
-      throw Error(`Open to roles that are not ours, or owned by one: ${open.slice(0, 10).map(row => row.name).join(", ")}`
+      throw Error("Open to roles that are not ours or to PUBLIC, or owned by one: "
+        + open.slice(0, 10).map(row => row.name).join(", ")
         + (open.length > 10 ? ` and ${open.length - 10} more` : ""));
     }
     const made = [];
     for (const login of wanted) made.push(await makeLogin(client, login));
+    const { rows: others } = await client.query(otherLogins, [[address, ...wanted].map(each => each.login)]);
     if (dryRun) await client.query("ROLLBACK");
     else await commit(client);
-    return { database: address.database, before: done.length, added: pending.map(step => step.file), logins: made,
+    return { database: address.database, owner: address.place, before: done.length,
+      added: pending.map(step => step.file), logins: made, others: others.map(row => row.login),
       missing: logins.map(([setting]) => setting).filter(setting => !wanted.some(login => login.setting === setting)) };
   } finally {
     // Without a COMMIT the server takes everything back.
@@ -250,9 +293,13 @@ if (import.meta.main) {
   try {
     if (args.length > (dryRun ? 1 : 0)) throw Error("Usage: node tools/migrate.mjs [--dry-run]");
     const result = await migrate({ dryRun });
-    console.log(`Database ${result.database}: ${result.before} migrations were there, ${result.added.length} added.`);
+    console.log(`Database ${result.database}, as ${result.owner}: `
+      + `${result.before} migrations were there, ${result.added.length} added.`);
     for (const file of result.added) console.log("  " + file);
-    for (const login of result.logins) console.log("Login " + login);
+    for (const login of result.logins) console.log(`Login ${login}.`);
+    for (const login of result.others) {
+      console.log(`Another login also has our rights: ${login}. If it is an old one of yours, remove it with DROP ROLE.`);
+    }
     for (const setting of result.missing) console.log(`No login: ${setting} is not set.`);
     console.log(dryRun ? "Dry run: all of it worked and was taken back. Nothing has changed." : "Done.");
   } catch (error) {

@@ -116,7 +116,8 @@ async function connect(setting: string, connectionString: string, group: Group) 
     keepAlive: true,
     keepAliveInitialDelayMillis: 5_000,
     // Longer than for a person's request: one call may work through a hundred orders. The last one is
-    // our own clock, for a server that has gone silent.
+    // our own clock, for a server that has gone silent. A pooler can drop the limits and jit, so
+    // tools/migrate.mjs gives them to both logins as well. Change both places together.
     statement_timeout: 15_000,
     lock_timeout: 3_000,
     query_timeout: 20_000,

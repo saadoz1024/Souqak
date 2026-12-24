@@ -10,13 +10,17 @@
 -- and the worker use. Rights that PUBLIC has on the database and on the schema "public" stay as they
 -- are, because Supabase's own services live from them. Nothing of ours is kept in "public".
 --
+-- Roles belong to the whole server, not to one database. Two systems on one server would share all of
+-- these: the website of the one could read the other. So every system, test or real, has a server of its
+-- own, and tools/migrate.mjs refuses one where sq_app already has a right on another database.
+--
 --   sq_owner      owns every schema, table and function. The runner steps into it, nobody signs in as it
 --   sq_publish    owns souqak.publish_product, so that this function obeys the row rules
 --   sq_app        the website, through one login. It holds the four below it and nothing else
 --     sq_guest, sq_member, sq_shopper, sq_accounts
 --   sq_worker     the background worker, through a login of its own: file scans, outbox, expiry
 --   sq_payments   settles payments and refunds, through a login of its own
--- sq_worker and sq_payments hold nothing yet, only the right to connect. A migration grants to them.
+-- sq_worker and sq_payments get only the right to connect here. Migrations grant them functions, never a table.
 DO $$
 DECLARE
     wanted name;

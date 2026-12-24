@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import test from "node:test";
 import pg from "pg";
-import { createDatabase, isCommitUnknown } from "../lib/server/db.ts";
+import { appDatabase, createDatabase, isCommitUnknown } from "../lib/server/db.ts";
 import { createServerDatabase, paymentsDatabase, workerDatabase } from "../lib/server/worker-db.ts";
 import { migrate } from "../tools/migrate.mjs";
 import { startCluster } from "./fixtures/disposable-cluster.mjs";
@@ -19,10 +19,13 @@ test("the worker and the payments connection", { timeout: 240_000 }, async t => 
   await server.query(`CREATE ROLE owner_login LOGIN CREATEROLE PASSWORD '${password}'`);
   await server.query("CREATE DATABASE any_name OWNER owner_login");
   const address = login => `postgresql://${login}:${password}@127.0.0.1:${server.port}/any_name?sslmode=disable`;
-  await migrate({ env: {
+  const env = {
     SOUQAK_OWNER_DATABASE_URL: address("owner_login"), SOUQAK_DATABASE_URL: address("try_app"),
     SOUQAK_WORKER_DATABASE_URL: address("try_worker"), SOUQAK_PAYMENTS_DATABASE_URL: address("try_payments"),
-  } });
+  };
+  await migrate({ env });
+  // Again, as at every start: db/roles.sql then runs on a finished database, and what it grants there counts too.
+  assert.deepEqual((await migrate({ env })).added, []);
   const admin = await cluster.connect("any_name");
   await admin.query(`
     CREATE ROLE both_login LOGIN PASSWORD '${password}' IN ROLE sq_worker, sq_payments;
@@ -35,7 +38,7 @@ test("the worker and the payments connection", { timeout: 240_000 }, async t => 
   async function using(database, work) {
     try { return await work(database); } finally { await database.close(); }
   }
-  const settings = ["SOUQAK_WORKER_DATABASE_URL", "SOUQAK_PAYMENTS_DATABASE_URL"];
+  const settings = ["SOUQAK_DATABASE_URL", "SOUQAK_WORKER_DATABASE_URL", "SOUQAK_PAYMENTS_DATABASE_URL"];
   const before = settings.map(name => process.env[name]);
   t.after(() => settings.forEach((name, i) => {
     if (before[i] === undefined) delete process.env[name]; else process.env[name] = before[i];
@@ -144,6 +147,22 @@ test("the worker and the payments connection", { timeout: 240_000 }, async t => 
         assert.rejects(database.query(me), /^Error: Database login is not allowed$/, `${login} as ${group}`));
     for (const login of ["try_worker", "try_payments"])
       await using(createDatabase(pool(login)), app => assert.rejects(app.query(null, me), /not allowed/, login));
+  });
+
+  await t.test("each login has by itself what our own connections ask for, because a pooler drops that", async () => {
+    process.env.SOUQAK_DATABASE_URL = address("try_app");
+    const ask = `SELECT name, setting FROM pg_settings
+      WHERE name IN ('statement_timeout','lock_timeout','idle_in_transaction_session_timeout','jit') ORDER BY name`;
+    const [worker, payments] = [await workerDatabase(), await paymentsDatabase()];
+    await using(await appDatabase(), async app => {
+      for (const [login, answer] of [["try_app", await app.query(null, ask)], ["try_worker", await worker.query(ask)],
+        ["try_payments", await payments.query(ask)]]) {
+        const plain = new pg.Client({ connectionString: address(login) });
+        await plain.connect();
+        assert.deepEqual((await plain.query(ask)).rows, answer.rows, login);
+        await plain.end();
+      }
+    });
   });
 
   await t.test("one saved statement at a time, and errors that tell what happened", async () => {
