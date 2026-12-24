@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { activities as known, checkStep } from "../lib/server/applications.ts";
+import { onward, registerScreen } from "../lib/server/vendor-register.ts";
+import { accountPage, activities, addressErrors, earlierPage, fieldWords, latinDigits, linkOf, openKinds, saveStep, storeErrors, uploadPicture } from "../lib/vendor-register.ts";
+
+const ar = (words: string) => words;
+/** What the server says about the same values. */
+const server = (step: string, value: unknown) => { const checked = checkStep(step, value); return "errors" in checked ? checked.errors : {}; };
+
+test("the page finds the same mistakes in a store as the server", () => {
+  const good = { name: "متجر الأرز", link: "cedar-store", description: "بخور وعطور" };
+  for (const store of [good, { ...good, name: " " }, { ...good, name: "x".repeat(201) }, { ...good, link: "" }, { ...good, link: "ab" }, { ...good, link: "a".repeat(41) },
+    { ...good, link: "-cedar" }, { ...good, link: "cedar--store" }, { ...good, link: "متجري" }, { ...good, description: "" }, { name: "", link: "", description: "" }]) {
+    assert.deepEqual(Object.keys(storeErrors(store)).sort(), Object.keys(server("store", store)).sort(), JSON.stringify(store).slice(0, 80));
+  }
+  assert.deepEqual(server("store", { ...good, link: "stores" }), { link: "taken" }, "only the server knows this one");
+});
+
+test("the page finds the same mistakes in an address as the server", () => {
+  const good = { country: "sa" as const, postalCode: "12345", city: "الرياض", buildingType: "house", fullAddress: "حي الملز، شارع الستين" };
+  for (const address of [good, { ...good, buildingNumber: "7أ" }, { ...good, postalCode: "" }, { ...good, postalCode: "1234" }, { ...good, city: "" }, { ...good, buildingType: "" },
+    { ...good, buildingNumber: "x".repeat(21) }, { ...good, fullAddress: " " }, { ...good, fullAddress: "x".repeat(501) }]) {
+    assert.deepEqual(Object.keys(addressErrors(address)).sort(), Object.keys(server("address", address)).sort(), JSON.stringify(address).slice(0, 120));
+  }
+});
+
+test("the activities are those of the server", () => {
+  assert.deepEqual([...activities], [...known]);
+  assert.deepEqual(server("activities", []), { activities: "required" });
+});
+
+test("what is pasted as a link becomes one, and Arabic digits count", () => {
+  for (const [typed, link] of [["Cedar Store", "cedar-store"], ["https://souqak.example/stores/cedar/", "cedar"], ["souqak.example/stores/cedar?x=1", "cedar"], ["my_shop", "my-shop"]] as const)
+    assert.equal(linkOf(typed), link);
+  assert.equal(latinDigits("١٢٣٤٥ ۶"), "12345 6");
+});
+
+test("a step opens only after the steps before it", () => {
+  const person = { fullName: "x" };
+  assert.equal(earlierPage("vendor", {}, "activities"), accountPage("vendor"));
+  assert.equal(earlierPage("vendor", { person }, "activities"), null);
+  assert.equal(earlierPage("vendor", { person }, "address"), "/vendor/register/activity");
+  assert.equal(earlierPage("vendor", { person, activities: ["home"] }, "address"), "/vendor/register/store");
+  assert.equal(earlierPage("vendor", { person, activities: ["home"], store: {} }, "address"), null);
+  assert.deepEqual(openKinds, ["vendor"], "the others wait for their own pages");
+});
+
+/** An app whose person has this application. */
+const having = (application: object | null, signedIn = true) => async () => ({ who: { person: async () => signedIn ? {
+  accountId: "a-1", query: async () => ({ rows: [{ answer: { outcome: "ok", application } }], rowCount: 1 }) } : null } }) as never;
+const draft = { id: "app-1", kind: "vendor", status: "draft", revision: "4", steps: { person: {}, activities: ["home"] }, reason: null };
+
+test("the server says which page a person sees", async () => {
+  const kind = async (application: object | null, signedIn = true) => (await registerScreen(new Headers(), "store", having(application, signedIn))).kind;
+  assert.equal(await kind(draft, false), "signed_out");
+  assert.equal(await kind(null), "none");
+  assert.equal(await kind(draft), "open");
+  assert.equal(await kind({ ...draft, status: "more" }), "open", "staff asked for more");
+  for (const status of ["submitted", "approved", "refused"]) assert.equal(await kind({ ...draft, status }), "home", status);
+  assert.deepEqual(await registerScreen(new Headers(), "address", having(draft)), { kind: "earlier", page: "/vendor/register/store" });
+  assert.equal((await registerScreen(new Headers(), "store", async () => null)).kind, "closed");
+  const logged = console.error;
+  console.error = () => {};
+  try { assert.equal((await registerScreen(new Headers(), "store", async () => { throw Error("down"); })).kind, "failed"); } finally { console.error = logged; }
+});
+
+test("somebody who began before goes on where they stopped", () => {
+  const at = (application: object | null) => onward(application as never);
+  assert.equal(at(null), null);
+  assert.equal(at(draft), "/vendor/register/store");
+  assert.equal(at({ ...draft, steps: { ...draft.steps, store: {} } }), "/vendor/register/address");
+  assert.equal(at({ ...draft, steps: { ...draft.steps, store: {}, address: {} } }), "/vendor/documents");
+  assert.equal(at({ ...draft, status: "submitted" }), "/vendor/start");
+  assert.equal(at({ ...draft, status: "refused" }), "/vendor/documents");
+  assert.equal(at({ ...draft, status: "approved" }), null, "they may register one more business");
+});
+
+test("a step and a picture are sent for the account of the page, and a lost answer is no success", async () => {
+  const sent: { address: string; init: RequestInit }[] = [];
+  const answers = [Response.json({ result: { id: "app-1", revision: "5" } }), Response.json({ error: "invalid", fields: { link: "taken" } }, { status: 400 }), new Response("proxy", { status: 502 })];
+  const send = async (address: string, init: RequestInit) => { sent.push({ address, init }); return answers.shift()!; };
+  const save = () => saveStep("a-1", { id: "app-1", revision: "4" }, "store", { name: "x" }, send);
+  assert.equal((await save()).ok, true);
+  assert.deepEqual(JSON.parse(String(sent[0]!.init.body)), { action: "save", revision: "4", step: "store", value: { name: "x" } });
+  assert.equal(new Headers(sent[0]!.init.headers).get("X-Souqak-Account"), "a-1");
+  assert.deepEqual(await save(), { ok: false, code: "invalid", fields: { link: "taken" } });
+  assert.deepEqual(await save(), { ok: false, code: "unconfirmed", fields: {} });
+  const picture = new File(["x"], "شعار.png", { type: "image/png" });
+  const uploaded = await uploadPicture("a-1", picture, "key-1", async (address, init) => { sent.push({ address, init }); return Response.json({ result: { id: "f-1", name: "شعار.png" } }); });
+  assert.equal(uploaded.ok && uploaded.value.id, "f-1");
+  const { address, init } = sent.at(-1)!, headers = new Headers(init.headers);
+  assert.equal(address, "/api/files/mine/application-picture");
+  assert.deepEqual([headers.get("X-Upload-Key"), headers.get("X-Souqak-Account"), decodeURIComponent(headers.get("X-File-Name")!)], ["key-1", "a-1", "شعار.png"]);
+  assert.deepEqual(await uploadPicture("a-1", picture, "key-1", async () => { throw Error("offline"); }), { ok: false, code: "unconfirmed", fields: {} });
+});
+
+test("every mistake has its own words", () => {
+  for (const field of ["activities", "name", "link", "description", "postalCode", "city", "buildingType", "fullAddress"]) assert.ok(fieldWords(field, "required", ar), field);
+  assert.notEqual(fieldWords("link", "taken", ar), fieldWords("link", "invalid", ar));
+  assert.equal(fieldWords("name", undefined, ar), undefined);
+});

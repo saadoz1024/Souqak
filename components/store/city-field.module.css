@@ -1,0 +1,26 @@
+/* The field of the approved forms with a list of cities under it. */
+.field { position: relative; min-width: 0; }
+.field > label { display: block; margin-bottom: 6px; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 20px; }
+.control { position: relative; display: flex; align-items: center; height: 48px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #8d93a2; outline: 1px solid transparent; }
+.control input { flex: 1; width: 100%; min-width: 0; height: 48px; padding-block: 0; padding-inline: 12px 44px; border: 0; border-radius: 12px; outline: 0; background: none; color: #1f242e; font-size: 14px; text-overflow: ellipsis; }
+.control ::placeholder { color: var(--grey); opacity: 1; }
+.control:focus-within { box-shadow: inset 0 0 0 1px var(--purple), 0 0 0 2px var(--purple); }
+.wrong { box-shadow: inset 0 0 0 1px #c93527; }
+.wrong:focus-within { box-shadow: inset 0 0 0 1px #c93527, 0 0 0 2px #c93527; }
+.arrow { position: absolute; inset-inline-end: 14px; color: #1f242e; pointer-events: none; }
+.message, .note { margin-top: 6px; font-size: 12px; line-height: 18px; }
+.message { color: #c93527; }
+.note { color: var(--grey); }
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.panel { position: absolute; z-index: 5; inset: 78px 0 auto; padding: 8px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--line), 0 4px 6px -2px #0d0d1208, 0 12px 16px -4px #0d0d1214; outline: 1px solid transparent; }
+.panel ul { max-height: 236px; overflow-y: auto; overscroll-behavior: contain; }
+.panel li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; border-radius: 8px; color: #1f242e; font-size: 14px; line-height: 20px; cursor: pointer; }
+.panel li:hover, .panel .now { background: rgb(116 68 164 / 8%); }
+.panel li[aria-selected="true"] { color: var(--purple); font-weight: 500; }
+.none { padding: 12px; color: var(--grey); font-size: 14px; line-height: 20px; }
+
+@media (forced-colors: active) {
+  .control:focus-within { outline: 3px solid Highlight; }
+  .panel .now { outline: 2px solid Highlight; outline-offset: -2px; }
+}
