@@ -16,7 +16,7 @@
 --     sq_guest, sq_member, sq_shopper, sq_accounts
 --   sq_worker     the background worker, through a login of its own: file scans, outbox, expiry
 --   sq_payments   settles payments and refunds, through a login of its own
--- sq_worker and sq_payments hold nothing yet, only the right to connect. A migration grants to them.
+-- Here sq_worker and sq_payments get only the right to connect. Migrations grant them their functions, never a table.
 DO $$
 DECLARE
     wanted name;

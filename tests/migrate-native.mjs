@@ -91,7 +91,7 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
     assert.deepEqual((await admin.query("SELECT id FROM souqak.stores")).rows, []);
   });
 
-  await t.test("the app signs in, and the other two logins reach nothing yet", async () => {
+  await t.test("the app signs in, and the other two logins read no table", async () => {
     const open = (login, password) => createDatabase(new pg.Pool({ host: "127.0.0.1", port: server.port, database: name,
       user: login, password, max: 1 }));
     const app = open("try_app", passwords.app);
@@ -138,8 +138,41 @@ test("a database is built, upgraded and guarded by an owner who is no superuser"
             WHEN c.relkind = 'S' THEN has_sequence_privilege(r.oid, c.oid, 'USAGE,SELECT,UPDATE') ELSE false END
       UNION ALL SELECT r.rolname, n.nspname FROM pg_namespace n CROSS JOIN pg_roles r
       WHERE pg_get_userbyid(n.nspowner) = 'sq_owner' AND r.rolname IN ('anon','authenticated','outsider','sq_worker','sq_payments')
-        AND has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE')`);
-    assert.deepEqual(rows, []);
+        AND has_schema_privilege(r.oid, n.oid, 'USAGE,CREATE') ORDER BY 1`);
+    // The two logins for work in the background enter one schema, only for the functions of the next case.
+    assert.deepEqual(rows, [{ role: "sq_payments", name: "souqak" }, { role: "sq_worker", name: "souqak" }]);
+  });
+
+  await t.test("the worker and the payments login call their own functions, and nobody else does", async () => {
+    const worker = ["souqak.claim_outbox('{email}')", "souqak.mark_outbox_failed(1,gen_random_uuid(),'later')",
+      "souqak.mark_outbox_sent(1,gen_random_uuid())"];
+    const payments = ["souqak.claim_refunds('test',1)", "souqak.payment_started('ord-1','test','pay-1','http://x')",
+      "souqak.payments_to_look_up('test',1)", "souqak.settle_payment('test','pay-1','evt-1','succeeded',100,'SAR')",
+      "souqak.settle_refund('late:ord-1','ref-1','succeeded')"];
+    const { rows } = await admin.query(`
+      SELECT r.rolname AS role, p.oid::regproc::text AS name, has_schema_privilege(r.oid, n.oid, 'CREATE') AS creates
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN pg_roles r
+      WHERE pg_get_userbyid(n.nspowner) = 'sq_owner' AND r.rolname IN ('anon','authenticated','outsider','sq_worker','sq_payments')
+        AND has_schema_privilege(r.oid, n.oid, 'USAGE') AND has_function_privilege(r.oid, p.oid, 'EXECUTE') ORDER BY 1, 2`);
+    const own = (role, calls) => calls.map(call => ({ role, name: call.split("(")[0], creates: false }));
+    assert.deepEqual(rows, [...own("sq_payments", payments), ...own("sq_worker", worker)]);
+
+    const call = (login, calls, check) => as(login, name, async client => {
+      for (const one of calls) await check(client.query(`SELECT ${one} AS answer`), `${login}: ${one}`);
+    });
+    const refused = (answer, text) => assert.rejects(answer, { code: "42501" }, text);
+    // Guests and shoppers share the website's login. It never says that something is paid or went back.
+    await call("try_app", [...payments, ...worker, "souqak.settle_simulated_payment('ord-1','succeeded')"], refused);
+    await call("try_worker", payments, refused);
+    await call("try_payments", worker, refused);
+    await call("outsider", [...payments, ...worker], refused);
+    // Without a payment and without a notice each own call answers, and changes nothing.
+    const answers = [];
+    const answered = async answer => answers.push((await answer).rows[0].answer);
+    await call("try_payments", payments, answered);
+    await call("try_worker", worker, answered);
+    assert.deepEqual(answers, [{ outcome: "ok", refunds: [] }, { outcome: "missing" }, { outcome: "ok", payments: [] },
+      { outcome: "missing" }, { outcome: "missing" }, null, false, false]);
   });
 
   await t.test("a run refuses a table that somebody opened, and one that somebody else owns", async () => {
