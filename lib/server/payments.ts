@@ -1,0 +1,264 @@
+// Payments through a payment company. Server only.
+//
+// 1. startPayment asks the company for its pay page and sends the shopper there. We never see a card.
+// 2. The company tells the server how it ended, in a signed notice: /api/payments/{provider}/notice.
+//    Only that, or our own question to the company (lookUpPayments), ends a payment.
+// 3. The page the shopper comes back to only reads the order. Nothing in its address is believed.
+// 4. When money goes back in our ledger (cancel, return, dispute, late payment), the database puts a refund
+//    in a queue in the same transaction, and sendRefunds asks the company for it.
+//
+// Two logins. What a shopper may ask runs as that person (sq_app). What decides about money runs as
+// sq_payments: guests and shoppers share sq_app, so it may not call settle_payment, payment_started or a refund.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { shopperPermits } from "../membership.ts";
+import type { Notice, Payment, PaymentStart, PaymentTestSettings, Refund } from "./integrations.ts";
+import { ask, isOrderId, refuse, type Answer } from "./orders.ts";
+import type { Person } from "./request.ts";
+import { answer as reply, refuse as refuseRequest } from "./route.ts";
+import { simulatedPaymentOpen } from "./simulated-payment.ts";
+
+/** One statement in its own transaction, as a login of sq_payments. Resolves only after COMMIT. */
+export type PaymentsDatabase = Readonly<{
+  query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+}>;
+
+/**
+ * Null: no payments login is connected, so nobody can pay through a company.
+ * AFTER C0: replace by the function of worker-db.ts (T1.2a), which reads SOUQAK_PAYMENTS_DATABASE_URL.
+ */
+export const paymentsDatabase = async (): Promise<PaymentsDatabase | null> => null;
+
+// Never the text: it can quote an address, a key or what a person typed.
+const why = (error: unknown) => {
+  const { code, cause, name } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown }; name?: unknown };
+  return code ?? cause?.code ?? name ?? "no code";
+};
+
+async function decide(database: PaymentsDatabase, call: string, values: unknown[]): Promise<Record<string, unknown>> {
+  const said = (await database.query(`SELECT souqak.${call} AS answer`, values)).rows[0]?.answer;
+  if (!said || typeof said !== "object") throw new Error("The database gave no answer");
+  return said as Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------- Starting
+
+type Begun = { paid: boolean; url: string | null } & Pick<PaymentStart, "amountMinor" | "currency" | "method" | "key">;
+
+/**
+ * Where the shopper pays for an own order. `url` null: there was nothing to pay and the order is paid.
+ * Asked again, it gives the same page. After "unavailable" the shopper may simply try again: the company gets
+ * the same key and never starts a second payment. conflict: the order is over, see `order`.
+ */
+export async function startPayment(person: Person, id: unknown, parts: Readonly<{
+  payment: Payment; database: PaymentsDatabase; origin: string;
+  /** The page that shows how it ended, such as /orders/ord-... */
+  returnPath: string;
+}>): Promise<Answer<{ url: string | null }>> {
+  const { payment, database, origin, returnPath } = parts;
+  if (!shopperPermits(person.accountId, "shopper.checkout.submit")) return refuse("denied");
+  if (!isOrderId(id)) return refuse("missing");
+  const begun = await ask<Begun>(person.query, "SELECT souqak.begin_payment($1,$2) AS answer", [id, payment.name], "payment");
+  if (!begun.ok) return begun;
+  const { paid, url, amountMinor, currency, method, key } = begun.value;
+  if (paid || url) return { ok: true, value: { url } };
+  try {
+    const started = await payment.start({
+      purpose: "order", subjectId: id, amountMinor, currency, method, key,
+      returnUrl: new URL(returnPath, origin).href,
+      notifyUrl: new URL(`/api/payments/${payment.name}/notice`, origin).href,
+    });
+    // Kept before the shopper goes there. A notice about a reference that nobody knows would be refused.
+    const kept = await decide(database, "payment_started($1,$2,$3,$4)", [id, payment.name, started.reference, started.url]);
+    if (kept.outcome !== "ok") throw Object.assign(new Error("The payment was not kept"), { code: kept.outcome });
+    return { ok: true, value: { url: started.url } };
+  } catch (error) {
+    console.error("A payment could not start:", why(error));
+    return refuse("unavailable");
+  }
+}
+
+// ---------------------------------------------------------------- Ending
+
+const results: ReadonlySet<unknown> = new Set(["succeeded", "failed", "abandoned", "waiting"]);
+const isName = (value: unknown): value is string => typeof value === "string" && value.length >= 1 && value.length <= 200;
+
+/** Throws when a company's answer cannot be understood. That never means "not paid". */
+function checkNotice(notice: Notice): Notice {
+  if (!isName(notice.reference) || !isName(notice.eventId) || !results.has(notice.result)
+    || !Number.isSafeInteger(notice.amountMinor) || notice.amountMinor < 0 || !/^[A-Z]{3}$/.test(notice.currency))
+    throw new Error("Unclear answer of the payment company");
+  return notice;
+}
+
+/**
+ * What the database made of it.
+ * ok: the order ended this way. waiting: not decided yet, nothing changed. missing: no such payment.
+ * conflict: the order had ended otherwise. Money that came too late is written down and goes back.
+ * mismatch: another amount or currency than ours. Nothing was sold, and staff have to look.
+ */
+export type Outcome = "ok" | "waiting" | "missing" | "conflict" | "mismatch";
+const outcomes: ReadonlySet<unknown> = new Set(["ok", "missing", "conflict", "mismatch"]);
+
+/** The only way to end a payment. The database compares amount and currency and counts each event once. */
+export async function settle(database: PaymentsDatabase, company: string, notice: Notice): Promise<Outcome> {
+  const { reference, eventId, result, amountMinor, currency } = checkNotice(notice);
+  if (result === "waiting") return "waiting";
+  const { outcome } = await decide(database, "settle_payment($1,$2,$3,$4,$5,$6)",
+    [company, reference, eventId, result, amountMinor, currency]);
+  if (!outcomes.has(outcome)) throw Object.assign(new Error("The payment was not settled"), { code: outcome });
+  if (outcome !== "ok") console.warn(`Payment notice of ${company}: ${outcome}`);
+  return outcome as Outcome;
+}
+
+const noticeLimit = 65_536;
+
+/** The body byte for byte, because the signature is over exactly these bytes. Null when it is too large. */
+async function readRaw(request: Request): Promise<Uint8Array | null> {
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > noticeLimit) {
+      void reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  return new Uint8Array(Buffer.concat(chunks));
+}
+
+/**
+ * The address a company calls. No session and no check of our own origin: the signature says who is asking.
+ * 200 only after the notice was saved. Everything else makes the company send it again, and that does no harm.
+ */
+export function createPaymentNotices(payment: Payment, database: PaymentsDatabase) {
+  return async (request: Request, provider: string): Promise<Response> => {
+    if (provider !== payment.name) return refuseRequest(404, "missing");
+    try {
+      const raw = await readRaw(request);
+      if (!raw) return refuseRequest(413, "too_large");
+      const notice = await payment.readNotice(request.headers, raw);
+      if (!notice) return refuseRequest(401, "signature");
+      const outcome = await settle(database, payment.name, notice);
+      return outcome === "missing" ? refuseRequest(404, "missing") : reply({ outcome });
+    } catch (error) {
+      console.error("A payment notice was not saved:", why(error));
+      return refuseRequest(503, "unavailable");
+    }
+  };
+}
+
+// ---------------------------------------------------------------- For the worker (T1.8)
+
+type Done = Readonly<{ done: number; unclear: number }>;
+
+/** One after the other. One that fails does not stop the rest: its turn comes again after a longer pause. */
+async function each<T>(items: T[], work: (item: T) => Promise<void>, what: string): Promise<Done> {
+  let unclear = 0;
+  for (const item of items) {
+    try {
+      await work(item);
+    } catch (error) {
+      unclear++;
+      console.error(`${what}:`, why(error));
+    }
+  }
+  return { done: items.length - unclear, unclear };
+}
+
+/** Asks the company about payments that nobody told us the end of. This also finds money that came too late. */
+export async function lookUpPayments(payment: Payment, database: PaymentsDatabase, batch = 20): Promise<Done> {
+  const { payments } = await decide(database, "payments_to_look_up($1,$2)", [payment.name, batch]);
+  return each(payments as { reference: string }[], async ({ reference }) => {
+    const notice = await payment.look(reference);
+    if (notice.reference !== reference) throw new Error("The company answered about another payment");
+    await settle(database, payment.name, notice);
+  }, "A payment could not be looked up");
+}
+
+/** Sends the refunds that are due. The company gets the same key each time, so it pays back once. */
+export async function sendRefunds(payment: Payment, database: PaymentsDatabase, batch = 20): Promise<Done> {
+  const { refunds } = await decide(database, "claim_refunds($1,$2)", [payment.name, batch]);
+  return each(refunds as { key: string; reference: string; amountMinor: number }[], async refund => {
+    const { reference, state } = await payment.refund(refund);
+    if (!isName(reference) || !["succeeded", "failed", "waiting"].includes(state)) {
+      throw new Error("Unclear answer of the payment company");
+    }
+    const { outcome } = await decide(database, "settle_refund($1,$2,$3)", [refund.key, reference, state]);
+    if (outcome !== "ok") throw Object.assign(new Error("The refund was not kept"), { code: outcome });
+  }, "A refund was not sent");
+}
+
+// ---------------------------------------------------------------- The test company
+
+const wrongSetting = (setting: string, problem: string) =>
+  Object.assign(new Error(`${setting} ${problem}`), { code: setting });
+
+// This computer, or a neighbour in Compose such as "payments". A real server has a dot in its name.
+const near = /^http:\/\/(?:127\.0\.0\.1|\[::1\]|[a-z][a-z0-9-]*)(?::\d{2,5})?$/;
+const payPage = /^http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{2,5})?\/pay\/[a-z0-9_-]{1,100}$/;
+const noticeAgeMs = 5 * 60_000;
+const statuses = new Map<unknown, Notice["result"]>([
+  ["paid", "succeeded"], ["declined", "failed"], ["cancelled", "abandoned"], ["open", "waiting"],
+]);
+
+/** The signature of the test company: over the time and the body, so that an old notice cannot be sent again later. */
+export const signTestNotice = (secret: string, time: string, raw: Uint8Array | string) =>
+  createHmac("sha256", secret).update(`${time}.`).update(raw).digest("hex");
+
+/**
+ * tools/test-payment-company.mjs. No card and no money. Whoever pays there says how it ended, so it never works
+ * for an app that others can reach: the same rule as for the simulated payment.
+ */
+export function testPaymentCompany(settings: PaymentTestSettings, origin: string | undefined, now = Date.now): Payment {
+  const rule = { SOUQAK_SIMULATED_PAYMENT: "1", SOUQAK_PREVIEW_MODE: process.env.SOUQAK_PREVIEW_MODE };
+  if (!simulatedPaymentOpen(origin ?? "", rule)) {
+    throw wrongSetting("SOUQAK_PAYMENT", "can be test only while the app itself is served from this computer");
+  }
+  const base = settings.url.replace(/\/$/, "");
+  if (!near.test(base)) throw wrongSetting("SOUQAK_PAYMENT_URL", "must be an http address of this computer");
+
+  async function call(path: string, body?: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const response = await fetch(base + path, {
+      method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${settings.key}`, ...(body && { "Content-Type": "application/json" }) },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    if (!response.ok) throw Object.assign(new Error("The test payment company refused"), { code: response.status });
+    return JSON.parse(text) as Record<string, unknown>;
+  }
+  const read = (told: Record<string, unknown>): Notice => checkNotice({
+    reference: told.payment as string, eventId: told.event as string, result: statuses.get(told.status)!,
+    amountMinor: told.amount as number, currency: told.currency as string,
+  });
+
+  return Object.freeze({
+    name: "test",
+    async start({ subjectId, amountMinor, currency, method, returnUrl, notifyUrl, key }: PaymentStart) {
+      const { payment, page } = await call("/v1/payments", { key, amount: amountMinor, currency, method,
+        description: subjectId, return_url: returnUrl, notify_url: notifyUrl });
+      if (!isName(payment) || typeof page !== "string" || !payPage.test(page)) {
+        throw new Error("Unclear answer of the payment company");
+      }
+      return { reference: payment, url: page };
+    },
+    async readNotice(headers: Headers, raw: Uint8Array) {
+      const time = headers.get("x-test-payment-time") ?? "";
+      const signature = Buffer.from(headers.get("x-test-payment-signature") ?? "");
+      const expected = Buffer.from(signTestNotice(settings.noticeSecret, time, raw));
+      if (signature.length !== expected.length || !timingSafeEqual(signature, expected)) return null;
+      if (!/^\d{13}$/.test(time) || Math.abs(now() - Number(time)) > noticeAgeMs) return null;
+      return read(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(raw)));
+    },
+    look: async (reference: string) => read(await call(`/v1/payments/${encodeURIComponent(reference)}`)),
+    async refund({ reference, amountMinor, key }: { reference: string; amountMinor: number; key: string }): Promise<Refund> {
+      const { refund, status } = await call(`/v1/payments/${encodeURIComponent(reference)}/refunds`, { key, amount: amountMinor });
+      if (!isName(refund) || status !== "refunded") throw new Error("Unclear answer of the payment company");
+      return { reference: refund, state: "succeeded" };
+    },
+  });
+}
