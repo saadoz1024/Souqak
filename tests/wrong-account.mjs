@@ -11,6 +11,9 @@ const writes = ["POST", "PUT", "PATCH", "DELETE"];
 
 // Routes that act for nobody signed in here. Each needs its reason.
 const others = {
+  "account/openid/[company]": "the first step of signing in with a company, nobody is signed in yet",
+  "account/openid/[company]/callback": "the way back from the company: its POST only turns into our own GET",
+  "account/openid/join": "the password names the account, nobody is signed in yet",
   "account/recovery": "nobody is signed in: the person has forgotten the password",
   "account/recovery/reset": "the code in the mail names the account, not the browser's session",
   "account/register": "nobody is signed in yet, the account does not exist",
