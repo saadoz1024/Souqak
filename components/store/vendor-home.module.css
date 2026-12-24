@@ -1,0 +1,104 @@
+/* V010 and V053, in the drawn sizes. The three order cards are those of vendor-order-parts.tsx, the table is the one of
+ * products.module.css, whose `.page` also gives the colours. */
+.card { min-inline-size: 0; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.card h2, .setup h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.quiet { color: var(--grey); }
+.quiet a { color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.alone { display: grid; align-items: center; min-block-size: 82px; margin-block-end: 12px; padding: 16px 19px; }
+[dir="ltr"] .turn { transform: scaleX(-1); }
+
+.top { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 20px; }
+.main { display: flex; flex-direction: column; min-inline-size: 0; }
+
+.setup { display: flex; align-items: center; gap: 28px; min-block-size: 144px; margin-block-end: 12px; padding: 16px; padding-inline: 28px 23px; border: 1px solid #fef3c7; border-radius: 16px; background: #fefce8; }
+.setup img, .sign { flex: none; inline-size: 86px; block-size: 92px; object-fit: contain; }
+.sign { display: grid; place-items: center; border-radius: 12px; color: #8a6405; background: #fef3c7; }
+.setup div { flex: 1; min-inline-size: 0; }
+.setup p { max-inline-size: 240px; margin-block-start: 8px; color: #555463; }
+.setup a { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: none; min-inline-size: 172px; min-block-size: 48px; padding-inline: 16px; border-radius: 12px; color: #8a6405; background: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 6%); font-weight: 500; }
+.setup a:hover { background: #fffef7; }
+
+.payments { display: flex; flex: 1; flex-direction: column; gap: 12px; padding: 19px; }
+.payments header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.payments header p { color: var(--grey); font-size: 12px; line-height: 18px; }
+.payments ul { display: grid; flex: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.payments li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 96px; padding-inline: 16px 8px; overflow: hidden; border-radius: 12px; }
+.payments li > span { display: grid; min-inline-size: 0; padding-block: 12px; }
+.payments li > span > span, .payments small { color: var(--grey); font-size: 12px; line-height: 16px; }
+.payments b { margin-block-start: 3px; color: var(--ink); font-size: 20px; font-weight: 600; line-height: 32px; overflow-wrap: anywhere; }
+.payments li > svg, .payments img { flex: none; margin-inline-end: 8px; }
+.wait { color: #2f6fd6; background: linear-gradient(90deg, #f0f9ff, #f9fdff); }
+.free { color: #2fb463; background: linear-gradient(90deg, #eefcf3, #fafefb); }
+[dir="ltr"] .wait { background: linear-gradient(270deg, #f0f9ff, #f9fdff); }
+[dir="ltr"] .free { background: linear-gradient(270deg, #eefcf3, #fafefb); }
+
+.store { display: flex; flex-direction: column; align-items: center; padding: 23px; text-align: center; background: linear-gradient(#ececfb, #fff 260px); }
+.logo { display: grid; place-items: center; inline-size: 80px; block-size: 80px; border: 1px dashed var(--purple); border-radius: 50%; color: var(--purple); }
+.store h2 { max-inline-size: 100%; margin-block: 24px 4px; font-size: 20px; font-weight: 600; line-height: 30px; overflow-wrap: anywhere; }
+.store p { display: flex; align-items: center; justify-content: center; gap: 8px; max-inline-size: 100%; min-block-size: 28px; color: var(--grey); overflow-wrap: anywhere; }
+.store p svg { flex: none; }
+.store ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: stretch; margin-block-start: auto; border: 1px solid var(--soft-line); border-radius: 12px; background: #fff; text-align: start; }
+.store p:has(+ ul), .store h2:has(+ ul) { margin-block-end: 24px; }
+.store li { display: flex; align-items: center; gap: 8px; min-inline-size: 0; min-block-size: 72px; padding: 12px; }
+.store li + li { border-inline-start: 1px solid var(--soft-line); }
+.store li > span:first-child { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border: 1px solid var(--soft-line); border-radius: 50%; color: var(--grey); }
+.store li > span:last-child { display: grid; gap: 3px; min-inline-size: 0; }
+.store li > span:last-child > span { color: var(--grey); font-size: 12px; line-height: 16px; }
+.store li b { font-size: 16px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.store a { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: stretch; min-block-size: 48px; margin-block-start: 29px; border-radius: 12px; color: #fff; background: var(--purple); font-size: 16px; font-weight: 500; }
+.store a:hover { background: #623890; }
+
+.quick { margin-block-start: 20px; padding: 23px; }
+.quick ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-block-start: 13px; }
+.quick a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; block-size: 100%; min-block-size: 120px; padding: 12px; border-radius: 12px; background: #f9fafc; font-weight: 500; text-align: center; }
+.quick a:hover { color: var(--purple); }
+.quick a > span { display: grid; place-items: center; inline-size: 48px; block-size: 48px; border-radius: 50%; color: var(--purple); background: var(--tint); }
+
+.bottom { display: grid; grid-template-columns: minmax(0, 690fr) minmax(0, 398fr); gap: 16px; margin-block-start: 16px; }
+.latest header, .notices header { display: flex; align-items: center; gap: 12px; min-block-size: 59px; padding-inline: 15px; }
+.latest h2, .notices h2 { font-size: 16px; }
+.latest header a { display: inline-flex; align-items: center; gap: 4px; min-block-size: 44px; color: var(--purple); font-size: 12px; font-weight: 500; }
+.latest > p, .notices > p { padding: 16px; }
+.list th { block-size: 52px; }
+.list th, .list td { padding-inline: 15px 8px; }
+.list td { block-size: 52px; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.list tbody tr:last-child td { border-block-end: 0; }
+.list th:nth-child(1) { inline-size: 30%; }
+.list th:nth-child(3) { inline-size: 17%; }
+.list th:nth-child(4) { inline-size: 20%; }
+.list th:nth-child(5) { inline-size: 12%; }
+.list td a:last-child { color: var(--purple); }
+
+.notices ul { display: grid; gap: 8px; padding: 16px 15px; }
+.notices li { display: flex; align-items: center; gap: 8px; min-block-size: 64px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 12px; }
+.dot { display: grid; place-items: center; flex: none; inline-size: 40px; block-size: 40px; border-radius: 50%; color: var(--purple); background: var(--tint); }
+.dot[data-topic="payments"] { color: #8a6405; background: #fefce8; }
+.notices li div { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.notices li b { display: block; font-weight: 500; }
+.notices li div span { display: block; margin-block-start: 2px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.notices time { align-self: flex-end; color: var(--grey); font-size: 12px; line-height: 18px; white-space: nowrap; }
+.none { color: var(--grey); font-size: 12px; line-height: 18px; }
+
+@media (max-width: 1240px) {
+  .top, .bottom { grid-template-columns: minmax(0, 1fr); }
+  .store ul { margin-block-start: 20px; }
+}
+@media (max-width: 640px) {
+  .setup { flex-direction: column; gap: 12px; padding: 16px; text-align: center; }
+  .setup div { flex: none; }
+  .setup p { max-inline-size: none; }
+  .setup a { align-self: stretch; }
+  .payments, .quick { padding: 15px; }
+  .payments ul { grid-template-columns: minmax(0, 1fr); }
+  .store { padding: 16px; }
+  .quick ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .quick li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* The shared table turns into cards inside a box that is measured. */
+  .latest { container-type: inline-size; }
+  .notices li { flex-wrap: wrap; }
+  .notices time { flex-basis: 100%; text-align: end; }
+}
+@media (forced-colors: active) {
+  .card, .setup, .setup a, .payments li, .quick a, .store a, .dot { outline: 1px solid; outline-offset: -1px; }
+}
+@media (max-width: 1099px) { .quiet a { display: inline-flex; align-items: center; min-block-size: 44px; } }
