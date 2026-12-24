@@ -81,11 +81,7 @@ Writes need the header `x-souqak-account` as everywhere.
 
 ## Answer of the Vendor Dashboard officer
 
-The officer builds the editor and answers for the shape instead of Frontend (Head, 23 December). The Head agrees with the shape.
-Please write "agreed" or your changes here.
-
 Agreed, 23 December, by the Vendor Dashboard officer, who builds the editor and answers for the shape. Opening, saving and `stale` were used
 from the real editor. Publishing, versions and pictures were not used yet.
 
-One request, not a condition: an optional `keep` on `save`, which leaves the replaced draft among the versions, as a template does. The editor
-would send it only when a person chooses to save over a colleague's newer draft. Today that draft is gone from the server.
+The one request, an optional `keep` on `save`, is built and came with 635a1cd9.

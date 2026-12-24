@@ -17,6 +17,6 @@ export default async function EditPage({ searchParams }: { searchParams: Promise
   const screen = await siteScreen(await headers(), typeof store === "string" ? store : "");
   if (screen.kind === "signed_out") redirect("/sign-in?next=" + encodeURIComponent("/vendor/site/edit" + asked));
   if (screen.kind !== "open") redirect("/vendor/site" + asked);
-  const { owner, store: id, name, draft, mayEdit, products } = screen;
-  return <OpenEditor lang={await locale()} owner={owner} store={id} name={name} draft={draft} mayEdit={mayEdit} products={products} />;
+  const { owner, store: id, name, draft, mayEdit, mayPublish, products } = screen;
+  return <OpenEditor lang={await locale()} owner={owner} store={id} name={name} draft={draft} mayEdit={mayEdit} mayPublish={mayPublish} products={products} />;
 }

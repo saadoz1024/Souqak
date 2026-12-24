@@ -1,6 +1,7 @@
 // Signing in and out from a page: the calls to our own routes, and what the person reads. For the browser.
 import type { Locale } from "./catalog.ts";
 import { forgetSeen } from "./seen-prices.ts";
+import { forgetUnsaved } from "./site-unsaved.ts";
 
 export type SignInAnswer =
   | { kind: "done" | "code" | "refused" | "closed" | "failed" }
@@ -34,7 +35,10 @@ export async function signIn(email: string, password: string, send: Send = fetch
 export async function signOut(send: Send = fetch): Promise<boolean> {
   try {
     const { ok } = await post(send, "/api/account/sign-out", {});
-    if (ok) forgetSeen();
+    if (ok) {
+      forgetSeen();
+      forgetUnsaved();
+    }
     return ok;
   } catch {
     return false;

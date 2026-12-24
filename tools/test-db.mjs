@@ -31,6 +31,8 @@ const leftOut = {
   "merchant-handover-tab.mjs": "browser test",
   "site-editor-browser.mjs": "browser check of the website editor, run with tools/app-local.mjs",
   "site-blocks-browser.mjs": "browser check of the website editor, run with tools/app-local.mjs",
+  "site-publish-browser.mjs": "browser check of the website editor, run with tools/app-local.mjs",
+  "site-unsaved-browser.mjs": "browser check of the website editor, run with tools/app-local.mjs",
   "order-review-loopback.mjs": "needs a running local web server, except for its first case",
   "web-edge.mjs": "checks the built web server and Caddy, no database. The verify job runs it",
   "render-production.mjs": "checks a built web server, no database",

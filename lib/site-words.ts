@@ -101,9 +101,21 @@ const mistakes: Record<string, Text> = {
   duplicate: w("مكرر", "is there twice"),
 };
 
+/** What is wrong with the store's own details, which go out with the first publication. */
+const storeMistakes: Record<string, Text> = {
+  "profile.name": w("اكتب اسم المتجر.", "Write the store's name."),
+  "profile.handle": w("اكتب من 3 إلى 40 حرفًا إنجليزيًا صغيرًا أو رقمًا، وشرطة واحدة بين الكلمات.", "Write 3 to 40 small English letters or digits, with one hyphen between words."),
+  "profile.handle taken": w("هذا الرابط مأخوذ. اكتب رابطًا آخر.", "This link is taken. Write another one."),
+  "profile.handle too_many": w("استعمل متجرك أكبر عدد من الروابط. اكتب واحدًا سبق أن استعمله.", "Your store has used the largest number of links. Write one that it had before."),
+  "profile.logoFileId": w("شعار المتجر لم يعد موجودًا.", "The store's logo no longer exists."),
+  "profile.coverFileId": w("صورة الغلاف لم تعد موجودة.", "The cover picture no longer exists."),
+};
+
 /** "Banner, title: is too long" for a path such as "content.0.props.title". */
 export function mistakeWords(path: string, code: string, page: unknown, lang: Locale): string {
   const what = (mistakes[code] ?? w("قيمة غير صالحة", "is not a valid value"))[lang];
+  const own = storeMistakes[`${path} ${code}`] ?? storeMistakes[path];
+  if (own) return own[lang];
   if (path === "data") return lang === "ar" ? `الصفحة: ${code === "too_long" ? `أكبر من ${limits.bytes / 1000} كيلوبايت` : what}` : `The page ${what}`;
   if (/^(product|file)\./.test(path)) return lang === "ar" ? "منتج أو صورة لم تعد في متجرك" : "A product or picture that is no longer in your store";
   let at: unknown = page, block: BlockName | undefined, field = "";
@@ -113,6 +125,6 @@ export function mistakeWords(path: string, code: string, page: unknown, lang: Lo
     if (typeof type === "string" && Object.hasOwn(blockWords, type)) block = type as BlockName;
     if (!/^\d+$/.test(part) && !["content", "props", "ar", "en", "all", "phone", "look", "root"].includes(part)) field = part;
   }
-  const own = path.includes(".look.") ? lookWords[field]?.[lang] : fieldWords[field] && nameOf(fieldWords, field, lang, block ?? "root");
-  return [block ? blockWords[block][lang] : "", own ?? ""].filter(Boolean).join(lang === "ar" ? "، " : ", ") + ": " + what;
+  const named = path.includes(".look.") ? lookWords[field]?.[lang] : fieldWords[field] && nameOf(fieldWords, field, lang, block ?? "root");
+  return [block ? blockWords[block][lang] : "", named ?? ""].filter(Boolean).join(lang === "ar" ? "، " : ", ") + ": " + what;
 }

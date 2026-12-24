@@ -3,7 +3,7 @@ import type { Text } from "../catalog.ts";
 import { limits } from "../site-blocks.ts";
 import { permits } from "../membership.ts";
 import { productPicture } from "../product-picture.ts";
-import type { Draft } from "../site-editor.ts";
+import type { Draft, Site } from "../site-editor.ts";
 import { listProducts, readProduct, type Product } from "./products.ts";
 import { app, type Business, type Member, type Who } from "./request.ts";
 import { refuse as refuseRequest, send } from "./route.ts";
@@ -19,7 +19,7 @@ export type SiteScreen =
   /** No store that Souqak has approved and that is open. The builder starts only after that (owner, 23 December 2026). */
   | { kind: "unapproved" }
   | { kind: "choose"; stores: { id: string; name: Text }[] }
-  | { kind: "open"; owner: string; store: string; name: Text; draft: Draft; mayEdit: boolean; products: SiteProducts };
+  | { kind: "open"; owner: string; store: string; name: Text; draft: Draft; /** Whether shoppers see anything of the store. */ open: boolean; mayEdit: boolean; mayPublish: boolean; products: SiteProducts };
 
 const card = ({ id, slug, nameAr, nameEn, priceMinor, originalPriceMinor, category, status }: Omit<Product, "descriptionAr" | "descriptionEn">): SiteProduct =>
   ({ id, name: { ar: nameAr, en: nameEn }, priceMinor, originalMinor: originalPriceMinor, picture: productPicture(slug), category, published: status === "published" });
@@ -75,11 +75,12 @@ export async function siteScreen(headers: Headers, asked: string): Promise<SiteS
   const [site, page] = await Promise.all([readSitePage(member, "home"), readPage(member)]);
   if (!site.ok) return { kind: site.code === "denied" ? "denied" : "failed" };
   const named = (page.ok ? (page.value.page as { profile?: { name?: Partial<Text> } } | null)?.profile?.name : null) ?? {};
-  const { revision, data, savedAt, live } = site.value as unknown as Draft;
+  const { revision, data, savedAt, live, open } = site.value as unknown as Site;
+  const may = (right: string) => permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, right, member.merchantId);
   return {
-    kind: "open", owner: member.accountId, store: business.id, draft: { revision, data, savedAt, live },
+    kind: "open", owner: member.accountId, store: business.id, draft: { revision, data, savedAt, live }, open,
     name: { ar: named.ar || business.name.ar, en: named.en || business.name.en },
-    mayEdit: permits({ userId: member.accountId, merchantId: member.merchantId }, member.memberships, "vendor.store.write", member.merchantId),
+    mayEdit: may("vendor.store.write"), mayPublish: may("vendor.store.publish"),
     // Without the right to see products the page still opens, and the editor says why it shows none.
     products: await productsFor(member),
   };

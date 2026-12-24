@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
+import { dropOldUnsaved } from "../../lib/site-unsaved";
 import type { Basket } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
@@ -54,6 +55,9 @@ export function Dashboard({ lang, current, header, locked = false, phoneMenu = f
   // The header asks each time the person comes back to this tab.
   const [other, setOther] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+
+  // Unsaved website work that nobody came back for.
+  useEffect(() => dropOldUnsaved(), []);
 
   async function leave() {
     if (busy) return;
