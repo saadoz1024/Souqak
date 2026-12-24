@@ -235,5 +235,17 @@
   [
     "2027-01-03-owner-team-rights.sql",
     "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
+  ],
+  [
+    "2027-01-10-01-worker-roles.sql",
+    "73906603e94834d188d72692e54c5f2dfa182b7f83b41a1c2949cd7229e955ce"
+  ],
+  [
+    "2027-01-10-02-outbox.sql",
+    "5004f2b2ec81e84b3085a308ad94ae3f653b92a058efd9e4a977565034304a02"
+  ],
+  [
+    "2027-01-10-03-payments.sql",
+    "727d1176fd151c71494885112766c74ba4cecda861b08d3a11a3abd00b123ed7"
   ]
 ]
