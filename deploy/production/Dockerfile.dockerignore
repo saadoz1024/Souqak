@@ -11,6 +11,7 @@
 !lib/**
 !public/**
 !db/**
+!deploy/production/stop.mjs
 !tools/worker.mjs
 !tools/migrate.mjs
 !tools/make-staff.mjs
@@ -22,9 +23,25 @@
 public/review-gallery
 public/demo-app
 public/design/test-one-product-*
+db/pilot/2026-*
 **/_art
-**/.env*
+# The credentials of .gitignore: one that lies in a folder above would get in unseen.
+**/.codex
+**/.t3
+**/.worktrees
+**/.vercel
+**/.render
+**/.gcloud
 **/.npmrc
-**/secrets
+**/.env*
+**/*.dpapi
 **/*.pem
 **/*.key
+**/*.pfx
+**/*.p12
+**/*.local.json
+**/secrets
+**/*.sql.gz
+**/*.dump
+**/playwright/.auth
+**/storageState.json

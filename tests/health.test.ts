@@ -77,6 +77,27 @@ test("the log does not repeat the address of the database", async t => {
   assert.doesNotMatch(lines.join("\n"), /hunter2|database\.example/);
 });
 
+test("the log names the reason, but only in words that we know", async t => {
+  const lines: string[] = [];
+  t.mock.method(console, "error", (...parts: unknown[]) => { lines.push(parts.join(" ")); });
+  const reason = async () => {
+    assert.deepEqual(await ask(), notReady);
+    return lines.at(-1);
+  };
+  connect({ limited: false });
+  assert.equal(await reason(), "Not ready: the database login is not allowed (see db.ts)");
+  connect();
+  process.env.SOUQAK_ORIGIN = "http://shop.example";
+  assert.equal(await reason(), "Not ready: SOUQAK_ORIGIN");
+  // db.ts refuses this address before it connects.
+  delete shared.souqakDatabase;
+  process.env.SOUQAK_DATABASE_URL = secret + "?host=elsewhere.example";
+  assert.equal(await reason(), "Not ready: SOUQAK_DATABASE_URL");
+  connect();
+  t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort(new DOMException(secret, "TimeoutError")));
+  assert.equal(await reason(), "Not ready: the database did not answer");
+});
+
 test("many questions at once use one connection", async () => {
   connect();
   const answers = await Promise.all(Array.from({ length: 50 }, () => ask()));

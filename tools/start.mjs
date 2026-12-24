@@ -8,7 +8,9 @@
 //   --ports 3300     the first of its eight ports. Only on the first start. Without it: 3200
 //
 // The first start writes deploy/production/local/<name>/, which Git ignores. Later starts only add what is
-// missing there, so a changed setting stays changed. An empty one is off.
+// missing there, so a changed setting stays changed. To switch something off, empty every setting of it, such as
+// all that start with SOUQAK_PAYMENT: a half-filled block stops the app. Only SOUQAK_CLAMAV and SOUQAK_DELIVERY
+// are a block each.
 //   app.env      everything the app needs: another database, storage, mail server or company goes in here
 //   worker.env   the worker's own database login
 //   owner.env    the login that prepares the database
@@ -132,13 +134,13 @@ export function readCommand(args) {
 export const cleanEnv = env =>
   Object.fromEntries(Object.entries(env).filter(([name]) => !/^(?:SOUQAK|SYSTEM|COMPOSE)_/i.test(name)));
 
-function docker(args, { quiet = false } = {}) {
+function callDocker(args, { quiet = false } = {}) {
   const { error, status, stdout } = spawnSync("docker", args, { cwd: root, env: cleanEnv(process.env), encoding: "utf8",
     stdio: quiet ? ["ignore", "pipe", "ignore"] : "inherit" });
   return { ok: !error && status === 0, text: stdout?.trim() ?? "" };
 }
 
-async function health(system) {
+async function askHealth(system) {
   try {
     const response = await fetch(`http://127.0.0.1:${system.SYSTEM_APP_PORT}/api/health`,
       { redirect: "error", signal: AbortSignal.timeout(10_000) });
@@ -149,18 +151,20 @@ async function health(system) {
   }
 }
 
-async function main() {
-  const { command, name, ports } = readCommand(process.argv.slice(2));
+/** Returns the exit code. The tests hand over their own Docker, health, output and folder for the settings. */
+export async function main(args, { docker = callDocker, health = askHealth, say = console.log,
+  local = join(production, "local") } = {}) {
+  const { command, name, ports } = readCommand(args);
   const project = `souqak-system-${name}`;
-  const folder = join(production, "local", name);
+  const folder = join(local, name);
   const systemFile = join(folder, "system.env");
   const known = existsSync(systemFile);
   if (!docker(["info", "--format", "{{.ServerVersion}}"], { quiet: true }).ok) {
     throw new Error("Docker does not answer. Start Docker Desktop, wait until it is ready, and try again.");
   }
   if (command !== "up" && !known) {
-    console.log(`The system "${name}" was never started from this folder.`);
-    return;
+    say(`The system "${name}" was never started from this folder.`);
+    return 0;
   }
   if (command === "up" && !known) {
     // New passwords would not open data that is there already.
@@ -176,15 +180,15 @@ async function main() {
   const compose = (...args) => docker(["compose", "--project-name", project, "--env-file", systemFile,
     "--file", join(production, "compose.yaml"), ...args]).ok;
   const step = (text, ...args) => {
-    console.log(`\n${text}`);
+    say(`\n${text}`);
     if (!compose(...args)) throw new Error(`This step failed: ${text}`);
   };
 
   if (command === "down") {
     // Never --volumes: that would delete the data.
     step("Stopping", "down");
-    console.log("Stopped. The data and the settings are kept.");
-    return;
+    say("Stopped. The data and the settings are kept. Until the next start, \"docker volume prune --all\" would delete the data.");
+    return 0;
   }
 
   const missing = [];
@@ -193,6 +197,10 @@ async function main() {
       existsSync(join(root, file)) || !missing.push(`${service}: not started, ${file} does not exist yet`));
     const services = ["app", ...later.map(([service]) => service)];
     step("Building", "build", ...services.filter(service => service !== "worker"));
+    // Its container stays up when the program in it ends, and --wait gives up at once on an unhealthy one.
+    const unhealthy = docker(["ps", "--quiet", "--filter", `label=com.docker.compose.project=${project}`,
+      "--filter", "label=com.docker.compose.service=scanner", "--filter", "health=unhealthy"], { quiet: true });
+    if (unhealthy.text) step("Restarting the virus scanner, which does not answer", "restart", "scanner");
     step("Starting the servers. The first time, the virus scanner takes some minutes",
       "up", "--detach", "--wait", "--wait-timeout", "900", ...servers);
     if (existsSync(join(root, "tools", "migrate.mjs"))) step("Preparing the database", "run", "--rm", "migrate");
@@ -203,16 +211,16 @@ async function main() {
   }
 
   const { alive, ready } = await health(system);
-  console.log(`\nApp      ${system.SYSTEM_APP_PORT ? `http://127.0.0.1:${system.SYSTEM_APP_PORT}` : "?"}   ${
+  say(`\nApp      ${system.SYSTEM_APP_PORT ? `http://127.0.0.1:${system.SYSTEM_APP_PORT}` : "?"}   ${
     ready ? "ready" : alive ? "runs, but its database or a setting is not ready" : "does not answer"}`);
-  console.log(`Mailbox  http://127.0.0.1:${system.SYSTEM_MAIL_PORT}`);
-  for (const line of missing) console.log(line);
-  if (!ready) process.exitCode = 1;
+  say(`Mailbox  http://127.0.0.1:${system.SYSTEM_MAIL_PORT}`);
+  for (const line of missing) say(line);
+  return ready ? 0 : 1;
 }
 
 if (import.meta.main) {
-  await main().catch(error => {
+  process.exitCode = await main(process.argv.slice(2)).catch(error => {
     console.error(error.message);
-    process.exitCode = 1;
+    return 1;
   });
 }

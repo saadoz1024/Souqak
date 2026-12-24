@@ -36,10 +36,15 @@ COPY --from=build /app/public ./public
 COPY lib ./lib
 COPY db ./db
 COPY --from=programs /app/product ./tools
+COPY deploy/production/stop.mjs ./
+# A builder that does not know Dockerfile.dockerignore copies these too.
+RUN for name in public/review-gallery public/demo-app db/pilot/2026-*; do if [ -e "$name" ]; then \
+    echo "$name must not be in the product image. Build with a builder that reads Dockerfile.dockerignore." >&2; exit 1; fi; done
 USER node
 # Without npm in between, so that SIGTERM reaches Next: it takes no new request, finishes the open ones and ends
-# with code 143. Next reads PORT itself. The hostname is named because Docker sets HOSTNAME to the container's id.
-CMD ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0"]
+# with code 143. stop.mjs limits how long that may take. Next reads PORT itself. The hostname is named because
+# Docker sets HOSTNAME to the container's id.
+CMD ["node", "--import", "./stop.mjs", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0"]
 
 # Only for the system on one's own computer, never released: the invented companies.
 FROM runtime AS test-companies
