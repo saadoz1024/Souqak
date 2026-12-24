@@ -37,7 +37,7 @@ function database(count: number) {
   const scanned: string[] = [], cleaned: string[] = [];
   const query: Query = async (sql, values = []) => {
     const row = (() => {
-      if (sql.includes("next_file_scans")) return { keys: toScan.splice(0, 10) };
+      if (sql.includes("next_file_scans")) return { keys: toScan.splice(0, values[0] as number) };
       if (sql.includes("next_file_cleaning")) return { keys: toClean.splice(0, values[0] as number) };
       if (sql.includes("set_scan_result")) scanned.push(`${values[0]} ${values[1]}`);
       else if (sql.includes("file_cleaned")) cleaned.push(...values[0] as string[]);
@@ -47,7 +47,7 @@ function database(count: number) {
     await turn();
     return { rows: [row], rowCount: 1 } satisfies Result;
   };
-  return { names, scanned, cleaned, query };
+  return { names, toScan, scanned, cleaned, query };
 }
 
 /** The content of a key is the key itself. What is in `stuck` cannot be deleted. */
@@ -112,10 +112,6 @@ test("a job that fails or hangs does not stop the others", limit, async t => {
   assert.equal(lines.at(-1), "The worker stopped in the middle of: hang");
   assert.ok(lines.includes("The worker could not fail: Error"));
   assert.ok(lines.includes("The worker could not fail at once: Error"));
-});
-
-test("the server's 30 seconds are enough for the grace time", () => {
-  assert.ok(usual.graceMs <= 25_000);
 });
 
 test("after failures the pause doubles up to a limit, and a success ends that", limit, async t => {
@@ -187,17 +183,40 @@ test("the log names the work and a code, never what an error says", limit, async
   assert.deepEqual(lines, expected);
 });
 
-test("after the stop the rest of the round is left for the next worker", limit, async t => {
-  const { scanned, query } = database(10);
+test("a worker claims only the file it scans, so after a stop the next worker has the others at once", limit, async t => {
+  const { toScan, scanned, query } = database(10);
   const { store, read } = storage();
   const stop = stopper(t);
   const scanner = { scan: async () => {
     if (read.length === 3) stop.abort();
     return "refused" as const;
   } };
-  assert.equal(await scanFiles(query, { store, scanner }).work(stop.signal), 3);
+  assert.equal(await runJobs([scanFiles(query, { store, scanner })], stop.signal, fast), true);
   assert.deepEqual(read, ["key-0", "key-1", "key-2"]);
   assert.deepEqual(scanned, ["key-0 refused", "key-1 refused", "key-2 refused"]);
+  assert.equal(toScan.length, 7);
+});
+
+test("a file that cannot be scanned keeps waiting and does not hold up the next one", limit, async t => {
+  const lines = listen(t);
+  const { scanned, query } = database(4);
+  const { store } = storage();
+  const failure = (name: string) => Object.assign(new Error("secret.example"), { name });
+  const { work } = scanFiles(query, {
+    store: { ...store, get: async key => {
+      if (key === "key-0") throw failure("StorageError");
+      // Replaced or deleted since the claim.
+      return key === "key-1" ? null : store.get(key);
+    } },
+    scanner: { scan: async content => {
+      if (await new Response(content).text() === "key-2") throw failure("ScannerUnreachable");
+      return "clean";
+    } },
+  });
+  // More than 0 each time, so the next file comes at once and not after a pause.
+  assert.deepEqual([await work(never), await work(never), await work(never), await work(never), await work(never)], [1, 1, 1, 1, 0]);
+  assert.deepEqual(scanned, ["key-3 clean"]);
+  assert.deepEqual(lines, ["A file could not be scanned: StorageError", "A file could not be scanned: ScannerUnreachable"]);
 });
 
 test("content that the storage did not delete stays noted", limit, async t => {
@@ -246,18 +265,19 @@ test("the worker does what is connected, says what is not, and needs its logins"
         return { sent: 4, later: 0, failed: 0 };
       } };
     },
-    lookUpPayments: async (...given) => { asked.push(["look", ...given]); return { done: 5 }; },
-    sendRefunds: async (...given) => { asked.push(["refund", ...given]); return { done: 6 }; },
+    lookUpPayments: async (...given) => { asked.push(["look", ...given]); return { done: 1, unclear: 0 }; },
+    // One that failed does not hold up the next one either.
+    sendRefunds: async (...given) => { asked.push(["refund", ...given]); return { done: 0, unclear: 1 }; },
   };
   const all = workerJobs(parts);
   assert.deepEqual(all.off, []);
   assert.deepEqual(all.jobs.map(job => job.name),
     ["expire unpaid orders", "scan files", "clean files", "send messages", "look up payments", "send refunds"]);
   const run = (name: string) => all.jobs.find(job => job.name === name)!.work(never);
-  assert.deepEqual([await run("send messages"), await run("look up payments"), await run("send refunds")], [4, 5, 6]);
-  // Only the payments login speaks about money.
+  assert.deepEqual([await run("send messages"), await run("look up payments"), await run("send refunds")], [4, 1, 1]);
+  // Only the payments login speaks about money, and about one payment at a time: a stop keeps no other one back.
   assert.deepEqual(asked, [["outbox", true, { mail, sms }], ["send", never],
-    ["look", payment, payments], ["refund", payment, payments]]);
+    ["look", payment, payments, 1], ["refund", payment, payments, 1]]);
 
   const none = { files: null, mail: null, sms: null, payment: null };
   const names = (integrations: Parts["integrations"]) => {

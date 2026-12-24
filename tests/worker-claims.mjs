@@ -108,7 +108,28 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
       [{ id: "held", status: "awaiting_payment" }, { id: "paid", status: "paid" }]);
   });
 
-  await t.test("what a stopped worker left is done by the next one, but not before 10 minutes", async t => {
+  await t.test("what a stopped worker had not begun, the next one does at once", async () => {
+    const keys = Array.from({ length: 5 }, () => randomUUID()).sort();
+    await db.query("INSERT INTO souqak.files (id, storage_key) SELECT 'f-' || key, key FROM unnest($1::uuid[]) AS key", [keys]);
+    const did = { scanned: [], deleted: [] };
+    const first = stopper(), second = stopper();
+    // It is asked to stop while it reads its first file, and finishes that one.
+    const get = async key => {
+      first.abort();
+      return { bytes: key.length, stream: new Blob([key]).stream() };
+    };
+    assert.equal(await worker("first", did, first.signal, { store: { get } }), true);
+    assert.equal(did.scanned.length, 1);
+    const ended = worker("second", did, second.signal);
+    // One stays: the order that is still held.
+    for (let look = 0; look < 300 && await open() > 1; look++) await new Promise(resolve => { setTimeout(resolve, 10); });
+    second.abort();
+    assert.equal(await ended, true);
+    assert.deepEqual(did.scanned.map(([key]) => key).sort(), keys);
+    assert.deepEqual(did.scanned.map(([, name]) => name), ["first", ...Array(4).fill("second")]);
+  });
+
+  await t.test("what a stopped worker had begun is done by the next one, but not before 10 minutes", async t => {
     t.mock.method(console, "warn", () => {});
     const file = randomUUID(), leftover = randomUUID();
     await db.query("INSERT INTO souqak.files (id, storage_key) VALUES ('f-left', $1)", [file]);

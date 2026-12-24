@@ -90,6 +90,10 @@ export async function checkIntegrations({ app, mail, makeStaff }, say) {
     return (await response.json()).Text;
   }
 
+  /** The worker sends the notices. The texts may change, but the number of the order stays in them. */
+  const noticeTo = ({ email }, order) => until(`the mail to ${email} about ${order}`, 60 * seconds, async () =>
+    (await Promise.all((await mailsTo(email)).map(textOf))).some(text => text.includes(order)));
+
   /** Somebody new, who registered with the code from the mailbox and has signed in. */
   async function newPerson(name) {
     const email = `${name}-${run}@example.com`, password = `${randomBytes(18).toString("base64url")}-Aa1`;
@@ -106,13 +110,14 @@ export async function checkIntegrations({ app, mail, makeStaff }, say) {
     return { ...person, email };
   }
 
-  /** Uploads, and waits until the worker had it scanned. Before that nobody may open it. */
-  async function upload(person, path, name, content) {
-    const { file } = await person.post(path, content, { "x-file-name": name, "x-upload-key": randomUUID() });
-    const first = (await person.ask("GET", `/api/files/${file.id}`)).status;
+  /** Uploads, and waits until the worker had it scanned. Before that nobody may open it. `as`: "?as=" and the store. */
+  async function upload(person, path, name, content, as = "") {
+    const { id } = await person.post(path, content, { "x-file-name": name, "x-upload-key": randomUUID() });
+    const look = async () => (await person.ask("GET", `/api/files/${id}${as}`)).status;
+    const first = await look();
     assert.ok([200, 409].includes(first), `A new file answered ${first}`);
-    await until(`the scan of ${name}`, 60 * seconds, async () => (await person.ask("GET", `/api/files/${file.id}`)).status === 200);
-    return { id: file.id, waited: first === 409 };
+    await until(`the scan of ${name}`, 60 * seconds, async () => await look() === 200);
+    return { id, waited: first === 409 };
   }
 
   const [vendor, reviewer, shopper] = [await newPerson("vendor"), await newPerson("reviewer"), await newPerson("shopper")];
@@ -159,13 +164,13 @@ export async function checkIntegrations({ app, mail, makeStaff }, say) {
     descriptionAr: "كوب للتجربة", descriptionEn: "A cup for a check", priceMinor: 1200, currency: "SAR" } });
   await vendor.post(`/api/vendor/product-options/${store}/${product.id}`,
     { action: "stock", fields: [{ onHand: 5, stockRevision: "0" }] });
-  await upload(vendor, `/api/files/of/${store}/product-picture/${product.id}`, "cup.png", png(600, 600));
+  await upload(vendor, `/api/files/of/${store}/product-picture/${product.id}`, "cup.png", png(600, 600), `?as=${store}`);
   await vendor.post(`${products}/${product.id}`, { action: "publish", revision: product.revision });
   await vendor.post(`/api/vendor/opening/${store}`, { action: "open" });
   say("The store opened with a website, shipping, a plan and one product with stock and a scanned picture");
 
   // ---------------------------------------------------------------- Two orders
-  const address = await shopper.post("/api/account/addresses", { key: randomUUID(), address: {
+  const { addresses: [address] } = await shopper.post("/api/account/addresses", { key: randomUUID(), address: {
     country: "SA", firstName: "Test", lastName: "Shopper", region: "riyadh", city: "Riyadh", district: null, building: "1",
     buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" } });
 
@@ -197,6 +202,9 @@ export async function checkIntegrations({ app, mail, makeStaff }, say) {
   assert.equal((await press(told.url, "paid")).status, 303);
   await until("the paid order", 30 * seconds, async () => await stateOf(told.id) === "succeeded");
   say("The right notice of the test company paid the order");
+  await noticeTo(shopper, told.id);
+  await noticeTo(vendor, told.id);
+  say("The worker wrote to the shopper and to the store about it");
 
   const untold = await order();
   assert.equal((await press(untold.url, "no-notice")).status, 303);

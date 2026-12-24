@@ -12,6 +12,8 @@ const standIns = {
   "worker-db.ts": `
     const login = setting => process.env[setting] ? { async query(sql) {
       console.log("ASKED", sql);
+      // As a connection that is open and says nothing.
+      if (process.env[setting] === "silent") await new Promise(resolve => setTimeout(resolve, 60_000));
       return { rows: [{ expired: 0 }], rowCount: 1 };
     } } : null;
     export const workerDatabase = async () => login("SOUQAK_WORKER_DATABASE_URL");
@@ -37,17 +39,17 @@ async function run(t, settings, stopAfter) {
   const child = spawn(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent(before), worker],
     { env: { ...clean, ...settings }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   t.after(() => child.kill());
-  let out = "", errors = "", asked = false;
+  let out = "", errors = "", asked;
   child.stdout.setEncoding("utf8").on("data", text => {
     out += text;
     if (asked || !stopAfter || !out.includes(stopAfter)) return;
-    asked = true;
+    asked = performance.now();
     if (process.platform === "win32") child.send("stop");
     else child.kill("SIGTERM");
   });
   child.stderr.setEncoding("utf8").on("data", text => { errors += text; });
   const [code, signal] = await once(child, "close");
-  return { code, signal, out, errors };
+  return { code, signal, out, errors, seconds: (performance.now() - asked) / 1_000 };
 }
 
 test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
@@ -61,6 +63,13 @@ test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
         "The worker has finished its work and ends.",
         "",
       ]);
+    }),
+    t.test("asked to stop in the middle of work that hangs, it still ends by itself before Cloud Run kills it", async t => {
+      const { code, signal, out, errors, seconds } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent" }, "ASKED");
+      assert.deepEqual({ code, signal, errors },
+        { code: 0, signal: null, errors: "The worker stopped in the middle of: expire unpaid orders\n" });
+      assert.doesNotMatch(out, /finished/);
+      assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds, and Cloud Run waits 10`);
     }),
     t.test("does not start with a half-filled block, and never repeats a value", async t => {
       const { code, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "set", SOUQAK_S3_KEY: "hidden" });

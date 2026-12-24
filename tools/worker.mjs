@@ -4,7 +4,7 @@
 //
 // It takes the same settings as the app, and SOUQAK_WORKER_DATABASE_URL. What is not connected is left out.
 // A half-filled block of settings stops it at the start. Several may run at once. After SIGTERM it starts
-// nothing new and ends within 30 seconds: what it could not finish, the next worker does.
+// nothing new and ends within 10 seconds: what it could not finish, the next worker does.
 import { readIntegrations } from "../lib/server/integrations.ts";
 import { runJobs, workerJobs } from "../lib/server/jobs.ts";
 import { createOutbox } from "../lib/server/outbox.ts";

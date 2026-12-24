@@ -2,17 +2,18 @@
 //
 // Two workers at once do no harm. Not this file but the database hands out the work: every call that asks for
 // it takes the rows for this worker ("skip locked") and puts off their next turn in the same statement. What a
-// worker leaves unfinished, because it stopped or something failed, is handed out again after that time.
-// So every kind of work here has to be safe to do again.
+// worker leaves unfinished, because it stopped or something failed, is handed out again after that time. Only a
+// message is not, because it may have arrived (outbox.ts). So the work here has to be safe to do again, and a
+// worker takes no more than it works on right now: a stop then holds up nothing that nobody has begun.
 import type { Query } from "./db.ts";
-import { scanWaitingFiles, type FileServices, type FileStore } from "./file-store.ts";
+import type { FileServices, FileStore } from "./file-store.ts";
 import { wrongSetting, type Integrations, type Mail, type Payment, type Sms } from "./integrations.ts";
 
 export type Job = Readonly<{
   name: string;
   /** How long to wait when there was nothing to do. */
   pauseMs: number;
-  /** One round: takes what is due now and returns how many it finished. Starts nothing new after `signal`. */
+  /** One round. Returns how much it did: after 0 comes the pause. Starts nothing new after `signal`. */
   work(signal: AbortSignal): Promise<number>;
 }>;
 
@@ -26,8 +27,8 @@ export type Limits = Readonly<{
   /** After a round that did something: there may be more. */
   shortPauseMs: number;
 }>;
-// The server kills the process 30 seconds after it asked it to stop.
-export const usual: Limits = { graceMs: 25_000, longestPauseMs: 300_000, shortPauseMs: 100 };
+// Cloud Run kills the process 10 seconds after it asked it to stop, and so does our compose.yaml.
+export const usual: Limits = { graceMs: 8_000, longestPauseMs: 300_000, shortPauseMs: 100 };
 
 // Never the text of an error: it can quote an address, a key or what a person typed.
 const why = (error: unknown) => {
@@ -93,13 +94,24 @@ export async function runJobs(jobs: readonly Job[], signal: AbortSignal, limits:
 const second = 1_000;
 const batch = 10;
 
-/** Looks for viruses in what was uploaded. Until then nobody can open it, so somebody may be waiting. */
+/**
+ * Looks for viruses in what was uploaded. Until then nobody can open it, so somebody may be waiting. That is why
+ * it claims one file at a time: the others would wait 10 minutes after a stop.
+ */
 export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
-  return { name: "scan files", pauseMs: 3 * second, work: signal => {
-    // After the stop the rest of the round finds nothing to scan, and keeps waiting in the database.
-    const until: FileStore = { put: (key, content) => store.put(key, content), delete: key => store.delete(key),
-      get: async key => signal.aborted ? null : store.get(key) };
-    return scanWaitingFiles(query, { store: until, scanner });
+  return { name: "scan files", pauseMs: 3 * second, work: async () => {
+    const { rows } = await query("SELECT souqak.next_file_scans($1) AS keys", [1]);
+    const [key] = rows[0]!.keys as string[];
+    if (!key) return 0;
+    try {
+      const content = await store.get(key);
+      // Nothing is there when it was replaced or deleted since.
+      if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
+    } catch (error) {
+      // It keeps waiting, and the next one may well work. The name says whether the storage or the scanner failed.
+      console.error("A file could not be scanned:", (error as Error | undefined)?.name);
+    }
+    return 1;
   } };
 }
 
@@ -143,8 +155,9 @@ export function sendMessages(outbox: Outbox): Job {
   } };
 }
 
-/** lookUpPayments and sendRefunds of payments.ts. */
-type PaymentWork = (payment: Payment, database: Connection) => Promise<Readonly<{ done: number }>>;
+/** lookUpPayments and sendRefunds of payments.ts. What stayed unclear comes back by itself, after a longer pause. */
+type PaymentWork = (payment: Payment, database: Connection, batch: number) =>
+  Promise<Readonly<{ done: number; unclear: number }>>;
 
 export type Parts = Readonly<{
   integrations: Pick<Integrations, "files" | "mail" | "sms" | "payment">;
@@ -171,8 +184,10 @@ export function workerJobs(parts: Parts): { jobs: Job[]; off: string[] } {
   if (!mail) off.push("mail");
   if (!sms) off.push("SMS");
   if (payment && payments) {
-    const paying = (name: string, work: PaymentWork): Job =>
-      ({ name, pauseMs: 60 * second, work: async () => (await work(payment, payments)).done });
+    const paying = (name: string, work: PaymentWork): Job => ({ name, pauseMs: 60 * second, work: async () => {
+      const { done, unclear } = await work(payment, payments, 1);
+      return done + unclear;
+    } });
     jobs.push(paying("look up payments", parts.lookUpPayments), paying("send refunds", parts.sendRefunds));
   } else off.push("payments");
   return { jobs, off };
