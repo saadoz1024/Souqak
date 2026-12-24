@@ -2,20 +2,24 @@
 //
 // Needs Docker with about 4 GB of memory, the internet for the first pull, and some minutes: ClamAV reads all
 // its virus names at the start. It makes two containers with names of its own and removes only those.
-// The images are the ones of deploy/production/compose.yaml.
+// It reads the images and the scanner's settings from deploy/production/compose.yaml, so that it asks what really runs.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { connect } from "node:net";
 import { after, before, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
+import { deflateSync } from "node:zlib";
 import { createClamav } from "../lib/server/clamav.ts";
 import { createS3Store } from "../lib/server/s3-store.ts";
 
-const images = {
-  storage: "versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158",
-  scanner: "clamav/clamav:1.5.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd",
-};
+const compose = readFileSync(new URL("../deploy/production/compose.yaml", import.meta.url), "utf8");
+const image = name => new RegExp(`image: "?(${name}:[^\\s"]+)`).exec(compose)[1];
+const images = { storage: image("versity/versitygw"), scanner: image("clamav/clamav") };
+// Such as CLAMD_CONF_AlertExceedsMax: "yes".
+const scannerSettings = [...compose.matchAll(/(CLAMD_CONF_\w+)(?:: *|=)"?(\w+)/g)]
+  .flatMap(([, name, value]) => ["--env", `${name}=${value}`]);
 // The largest file that the database allows.
 const largest = 33_554_432;
 
@@ -41,18 +45,21 @@ const ping = where => new Promise((resolve, reject) => {
   socket.on("error", reject).on("close", () => reject(Error("closed")));
 });
 
-let settings, store, scanner;
+let settings, store, scanner, patient;
 
 before(async () => {
   // Without values on the command line, where other programs could read them.
   docker("run", "--detach", "--rm", "--name", names.storage, "--publish", "127.0.0.1::7070",
     "--env", "ROOT_ACCESS_KEY", "--env", "ROOT_SECRET_KEY", "--env", "VGW_REGION=us-east-1", "--entrypoint", "sh",
     images.storage, "-c", "mkdir -p /data/files && exec versitygw --port :7070 --health /health posix /data");
-  docker("run", "--detach", "--rm", "--name", names.scanner, "--publish", "127.0.0.1::3310", images.scanner);
+  docker("run", "--detach", "--rm", "--name", names.scanner, "--publish", "127.0.0.1::3310", ...scannerSettings,
+    images.scanner);
   settings = { endpoint: "http://" + address(names.storage, 7070), region: "us-east-1", bucket: "files", ...login };
   store = createS3Store(settings);
   const clamd = address(names.scanner, 3310);
   scanner = createClamav({ address: clamd });
+  // For what costs ClamAV seconds even on a fast computer. On a Mac its image runs emulated, much slower.
+  patient = createClamav({ address: clamd }, { scanMs: 10 * 60_000 });
   await until("The storage", async () => (await fetch(settings.endpoint + "/health")).ok, 1);
   await until("ClamAV", () => ping(clamd), 15);
 }, { timeout: 40 * 60_000 });
@@ -68,10 +75,10 @@ after(() => {
 });
 
 const hash = content => createHash("sha256").update(content).digest("hex");
-async function scan(content) {
+async function scan(content, by = scanner) {
   const key = randomUUID();
   await store.put(key, content);
-  const result = await scanner.scan((await store.get(key)).stream);
+  const result = await by.scan((await store.get(key)).stream);
   await store.delete(key);
   return result;
 }
@@ -96,13 +103,31 @@ test("a wrong secret or bucket is an error, not a missing file", async () => {
   await assert.rejects(createS3Store({ ...settings, bucket: "nobody" }).get(key), /refused: 404 NoSuchBucket/);
 });
 
+// Harmless, but every scanner knows it. In two parts, so that this file itself raises no alarm.
+const eicar = Buffer.from(String.raw`X5O!P%@AP[4\PZX54(P^)7CC)7}$` + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*");
+const harmless = Buffer.from("سوقك");
+/** A PDF with these contents, packed as in a real one. */
+const pdf = (...contents) => Buffer.concat([Buffer.from("%PDF-1.7\n"), ...contents.flatMap((content, index) => {
+  const packed = deflateSync(content);
+  return [Buffer.from(`${index + 1} 0 obj\n<< /Filter /FlateDecode /Length ${packed.length} >>\nstream\n`), packed,
+    Buffer.from("\nendstream\nendobj\n")];
+}), Buffer.from("trailer\n<< /Root 1 0 R >>\n%%EOF\n")]);
+
 test("ClamAV refuses the EICAR test text and lets other content through", async () => {
-  // Harmless, but every scanner knows it. In two parts, so that this file itself raises no alarm.
-  const eicar = String.raw`X5O!P%@AP[4\PZX54(P^)7CC)7}$` + "EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
-  assert.equal(await scan(Buffer.from(eicar)), "refused");
-  assert.equal(await scan(Buffer.from("سوقك")), "clean");
+  assert.equal(await scan(eicar), "refused");
+  assert.equal(await scan(harmless), "clean");
 });
 
-test("ClamAV takes the largest file", async () => {
+// The next two belong together. ClamAV also says "OK" to a file that it stopped reading at one of its limits,
+// unless AlertExceedsMax is yes. Only then "clean" means that it read everything.
+test("a small file that unpacks past ClamAV's limit is refused, not called clean", async () => {
+  // MaxFileSize is 100 MB. Without the setting this is "clean".
+  assert.equal(await scan(pdf(Buffer.alloc(101 * 1024 * 1024)), patient), "refused");
+});
+
+test("ClamAV takes the largest file and reads it to its end", async () => {
   assert.equal(await scan(randomBytes(largest)), "clean");
+  const filled = randomBytes(largest - 100_000);
+  assert.equal(await scan(pdf(filled, harmless)), "clean");
+  assert.equal(await scan(pdf(filled, eicar)), "refused");
 });

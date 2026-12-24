@@ -7,7 +7,7 @@
 // The bucket must be private and must exist already.
 import { createHash, createHmac } from "node:crypto";
 import type { FileStore } from "./file-store.ts";
-import { readAddress, wrongSetting, type StorageSettings } from "./integrations.ts";
+import { isLocal, readAddress, wrongSetting, type StorageSettings } from "./integrations.ts";
 
 const contentKey = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -42,12 +42,12 @@ const unanswered = (error: unknown) => {
   return failure("did not answer", cause?.code ?? name);
 };
 
-/** `callMs`: a whole put or delete, and the start of a get. `silenceMs`: between two parts of a get. */
+/** `callMs`: all the time that the storage takes for one call. `silenceMs`: between two parts of a get. */
 export function createS3Store(settings: StorageSettings, { callMs = 50_000, silenceMs = 20_000 } = {}): FileStore {
   const { region, bucket, key: login, secret } = settings;
   const address = readAddress("SOUQAK_S3_ENDPOINT", settings.endpoint, ["https:", "http:"]);
-  // Plain http only on this computer, or to a neighbour in Compose.
-  if (address.protocol === "http:" && address.hostname.includes(".") && !address.hostname.startsWith("127."))
+  // Without https anybody on the way could read the files.
+  if (address.protocol === "http:" && !isLocal(address))
     throw wrongSetting("SOUQAK_S3_ENDPOINT", "must start with https://");
   if (address.search || address.hash || address.username || address.password)
     throw wrongSetting("SOUQAK_S3_ENDPOINT", "must be an address only, without a login or a question mark");
@@ -68,15 +68,19 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       content ? { "content-type": "application/octet-stream" } : {}, content ?? new Uint8Array(), new Date());
     // Without "identity" something on the way may pack the content, and its length would be wrong.
     return fetch(url, { method, headers: { ...headers, "accept-encoding": "identity" }, signal,
-      body: content as BodyInit | undefined, redirect: "error", cache: "no-store" });
+      body: content as BodyInit | undefined, redirect: "manual", cache: "no-store" });
   }
 
   /** What the storage says is wrong, such as NoSuchKey. */
   const problem = async (response: Response) => /<Code>(\w{1,64})<\/Code>/.exec(await response.text())?.[1] ?? "";
-  const refused = (response: Response, code: string) => failure("refused", `${response.status} ${code}`.trim());
+  /** Also for a server at a wrong address, which may say 200 to everything. */
+  const refused = (response: Response, code: string) =>
+    failure(response.ok ? "does not answer like S3" : "refused", `${response.status} ${code}`.trim());
+  /** S3 says 200 with an ETag when it kept something, and when it gives it back. */
+  const kept = (response: Response) => response.status === 200 && response.headers.has("etag");
 
   return Object.freeze({
-    // S3 shows new content only when all of it arrived and fits the signed SHA-256.
+    // S3 shows new content only when all of it arrived. Amazon also compares it with the signed SHA-256.
     async put(key: string, content: Uint8Array) {
       const url = place(key);
       let response: Response;
@@ -87,28 +91,36 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       } catch (error) {
         throw unanswered(error);
       }
-      if (!response.ok) throw refused(response, code);
+      if (!kept(response)) throw refused(response, code);
     },
 
     async get(key: string) {
       const url = place(key);
       const stop = new AbortController();
-      const late = () => stop.abort(new DOMException("Too slow", "TimeoutError"));
-      let clock = setTimeout(late, callMs);
-      let response: Response;
-      try {
-        response = await call("GET", url, stop.signal);
-        if (response.status !== 200) {
-          const code = await problem(response);
-          // A missing bucket is also a 404, but no reason to say that a file is gone.
-          if (response.status === 404 && code === "NoSuchKey") return null;
-          throw refused(response, code);
+      let left = callMs;
+      /** Only the waiting for the storage counts, not a slow person who downloads. */
+      async function wait<T>(limit: number, work: () => Promise<T>): Promise<T> {
+        const start = performance.now();
+        const clock = setTimeout(() => stop.abort(new DOMException("Too slow", "TimeoutError")), Math.min(limit, left));
+        try {
+          return await work();
+        } catch (error) {
+          throw (error as Error).name === "StorageError" ? error : unanswered(error);
+        } finally {
+          clearTimeout(clock);
+          left -= performance.now() - start;
         }
-      } catch (error) {
-        throw (error as Error).name === "StorageError" ? error : unanswered(error);
-      } finally {
-        clearTimeout(clock);
       }
+
+      const response = await wait(callMs, async () => {
+        const answer = await call("GET", url, stop.signal);
+        if (kept(answer)) return answer;
+        const code = await problem(answer);
+        // A missing bucket is also a 404, but no reason to say that a file is gone.
+        if (answer.status === 404 && code === "NoSuchKey") return null;
+        throw refused(answer, code);
+      });
+      if (!response) return null;
       const length = response.headers.get("content-length");
       if (!length || !response.body) {
         stop.abort();
@@ -118,22 +130,14 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       const reader = response.body.getReader();
       let read = 0;
       const stream = new ReadableStream<Uint8Array>({
-        // Only the storage's own silence counts, not a slow person who downloads.
-        async pull(controller) {
-          clock = setTimeout(late, silenceMs);
-          try {
-            const { done, value } = await reader.read();
-            if (!done) {
-              read += value.length;
-              controller.enqueue(value);
-            } else if (read === bytes) controller.close();
-            else throw failure("broke off", `${read} of ${bytes} bytes`);
-          } catch (error) {
-            throw (error as Error).name === "StorageError" ? error : unanswered(error);
-          } finally {
-            clearTimeout(clock);
-          }
-        },
+        pull: controller => wait(silenceMs, async () => {
+          const { done, value } = await reader.read();
+          if (!done) {
+            read += value.length;
+            controller.enqueue(value);
+          } else if (read === bytes) controller.close();
+          else throw failure("broke off", `${read} of ${bytes} bytes`);
+        }),
         cancel: () => stop.abort(),
       });
       return { bytes, stream };
@@ -149,8 +153,8 @@ export function createS3Store(settings: StorageSettings, { callMs = 50_000, sile
       } catch (error) {
         throw unanswered(error);
       }
-      // Amazon answers 204 for content that is gone already, others 404.
-      if (!response.ok && !(response.status === 404 && code === "NoSuchKey")) throw refused(response, code);
+      // Amazon answers 204 for content that is gone already, Google 404.
+      if (response.status !== 204 && !(response.status === 404 && code === "NoSuchKey")) throw refused(response, code);
     },
   });
 }

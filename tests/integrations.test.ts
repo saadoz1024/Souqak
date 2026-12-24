@@ -96,6 +96,16 @@ for (const { name, state, env } of blocks) {
   });
 }
 
+test("a value with a space or a line end around it stops the start", () => {
+  // The issuer is no part of what a block needs, but goes to the sign-in as it is.
+  for (const env of [...blocks.map(block => block.env),
+    { ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "http://invented-3:4100" }]) {
+    for (const [setting, value] of Object.entries(env))
+      for (const wrong of [value + "\r\n", value + "\n", value + " ", " " + value, "\t" + value])
+        refuses({ ...env, [setting]: wrong }, [setting], parts);
+  }
+});
+
 test("all blocks together give every integration", () => {
   const env = Object.assign({ SOUQAK_DATABASE_URL: "postgres://invented.example/souqak",
     SOUQAK_ORIGIN: "https://souqak.example" }, ...blocks.map(block => block.env)) as Record<string, string>;
@@ -136,6 +146,8 @@ test("a test version never calls itself connected", () => {
   const mail = (url: string) => readIntegrations({ SOUQAK_SMTP_URL: url, SOUQAK_MAIL_FROM: "a@souqak.invalid" }, parts);
   for (const url of ["smtp://mailpit:1025", "smtp://localhost:1025", "smtp://127.0.0.1:1025", "smtp://[::1]:1025"])
     assert.equal(mail(url).states.mail, "test", url);
+  for (const url of ["smtp://mail.example:25", "smtp://127.mail.example:25", "smtp://[2001:db8::1]:25"])
+    assert.equal(mail(url).states.mail, "connected", url);
   const google = readIntegrations({ ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "http://sign-in:4100" });
   assert.equal(google.states.google, "test");
   assert.equal(google.signIn[0]!.issuer, "http://sign-in:4100");
@@ -146,7 +158,7 @@ test("a wrong address stops the start and is not repeated", () => {
   for (const url of ["invented", "https://invented:invented@mail.example", "smtp://invented:invented@:x"])
     refuses({ SOUQAK_SMTP_URL: url, SOUQAK_MAIL_FROM: "a@souqak.invalid" }, ["SOUQAK_SMTP_URL"], { ...parts,
       mail: { ...parts.mail, make: () => { throw new Error("The adapter must not see " + url); } } });
-  for (const issuer of ["invented", "http://invented.example"])
+  for (const issuer of ["invented", "http://invented.example", "http://127.invented.example", "http://[2001:db8::1]"])
     refuses({ ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: issuer }, ["SOUQAK_OIDC_GOOGLE_ISSUER"]);
   refuses({ SOUQAK_OIDC_APPLE_ISSUER: "https://invented.example" }, ["SOUQAK_OIDC_APPLE_CLIENT_ID"]);
   refuses({ SOUQAK_MAP_TILES_URL: "http://invented.example", SOUQAK_MAP_ATTRIBUTION: "a" }, ["SOUQAK_MAP_TILES_URL"]);

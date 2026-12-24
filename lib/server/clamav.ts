@@ -1,8 +1,9 @@
 // Looks for viruses with ClamAV (clamd) over TCP. Server only.
 //
 // clamd neither encrypts nor asks who is calling, so SOUQAK_CLAMAV must be an address in our own network.
-// Its StreamMaxLength, MaxFileSize and MaxScanSize must stay above the largest file (32 MB): it refuses a
-// longer stream, but calls a file above the other two clean without reading it.
+// Its StreamMaxLength, MaxFileSize and MaxScanSize must stay above the largest file (32 MB), and AlertExceedsMax
+// must be yes: without it clamd also says "OK" to a file that it stopped reading at one of its limits, such as a
+// small PDF that unpacks to more than MaxFileSize. tests/storage-docker.mjs checks both.
 import { once } from "node:events";
 import { connect } from "node:net";
 import type { VirusScanner } from "./file-store.ts";
