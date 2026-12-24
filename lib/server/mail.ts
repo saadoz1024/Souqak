@@ -1,0 +1,125 @@
+// Mail through an SMTP server. Server only. Settings: SOUQAK_SMTP_URL and SOUQAK_MAIL_FROM (integrations.ts).
+//
+// Nothing here logs. An error carries a code such as SMTP_550 and nothing the server or nodemailer said,
+// because that text can quote the address, the message or the login.
+//
+// It speaks through nodemailer's SMTPConnection and not its transporter: only so is it known whether the
+// server already had the text when a connection broke. Then the mail may have arrived and is not repeated.
+import { Readable } from "node:stream";
+import MailComposer from "nodemailer/lib/mail-composer";
+import SMTPConnection from "nodemailer/lib/smtp-connection";
+import { readAddress, wrongSetting, type Mail, type MailMessage, type MailSettings } from "./integrations.ts";
+import { notSent } from "./outbox.ts";
+
+export type MailLimits = Readonly<{
+  /** Each for the connection and for the server's greeting. */
+  connectMs: number;
+  /** Silence in the middle. */
+  silentMs: number;
+  /** One whole mail. */
+  sendMs: number;
+  readyMs: number;
+}>;
+const usual: MailLimits = { connectMs: 10_000, silentMs: 20_000, sendMs: 45_000, readyMs: 5_000 };
+
+// One plain address, so that no text can name a second receiver.
+const plain = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+$/;
+
+// This computer or a neighbour in Compose, where no password crosses a network that others share.
+const near = /^(?:localhost|\[::1\]|127(?:\.\d{1,3}){3}|[^.:[\]]+)$/;
+
+function readServer(value: string) {
+  const setting = "SOUQAK_SMTP_URL";
+  const url = readAddress(setting, value, ["smtp:", "smtps:"]);
+  // nodemailer would read options from there, one of which switches off the check of the certificate.
+  if (url.search || url.hash || !["", "/"].includes(url.pathname)) {
+    throw wrongSetting(setting, "must end after the host and port. Write special letters of the password as %XX");
+  }
+  if (Boolean(url.username) !== Boolean(url.password)) throw wrongSetting(setting, "needs both login and password, or none");
+  const secure = url.protocol === "smtps:";
+  try {
+    return {
+      host: url.hostname.replace(/^\[|\]$/g, ""), port: Number(url.port) || (secure ? 465 : 587), secure,
+      // Without this a server, or someone in between, could ask for the password unencrypted.
+      requireTLS: !secure && !near.test(url.hostname),
+      login: url.username ? { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) } : null,
+    };
+  } catch {
+    throw wrongSetting(setting, "has a login or password with a % that is not written as %25");
+  }
+}
+
+function readSender(value: string) {
+  const [, name = "", inside] = /^([^<>\r\n]*)<([^<>]*)>$/.exec(value.trim()) ?? [];
+  const address = inside ?? value.trim();
+  if (!plain.test(address)) throw wrongSetting("SOUQAK_MAIL_FROM", "must be one address, such as Souqak <no-reply@example.com>");
+  return { name: name.trim().replace(/^"(.*)"$/, "$1"), address };
+}
+
+type Failure = { code?: unknown; command?: unknown; responseCode?: unknown };
+
+function translate(error: unknown, textLeft: boolean) {
+  const { code, command, responseCode } = (error ?? {}) as Failure;
+  const answer = typeof responseCode === "number" && responseCode >= 400 ? responseCode : null;
+  const name = answer ?? (typeof code === "string" && /^[A-Z]{2,20}$/.test(code) ? code : "FAILED");
+  // A 5xx to the login or the sender is about our settings, not about this mail. It may work later.
+  const refused = answer !== null && answer >= 500 && (textLeft || command === "RCPT TO");
+  return notSent("SMTP_" + name, refused ? "refused" : textLeft && answer === null ? "unanswered" : "later");
+}
+
+/** Built without calling the server. `limits` is for tests. */
+export function smtpMail({ url, from }: MailSettings, limits: MailLimits = usual): Mail {
+  const { login, ...server } = readServer(url);
+  const sender = readSender(from);
+
+  /** Connects, signs in and hands over to `work`. The connection is closed in every case. */
+  function talk(ms: number, work: (connection: SMTPConnection, done: (error?: unknown) => void) => void) {
+    return new Promise<void>((resolve, reject) => {
+      const connection = new SMTPConnection({ ...server, logger: false,
+        dnsTimeout: limits.connectMs, connectionTimeout: limits.connectMs, greetingTimeout: limits.connectMs,
+        socketTimeout: limits.silentMs });
+      const done = (error?: unknown) => {
+        clearTimeout(timer);
+        if (error) {
+          connection.close();
+          reject(error);
+        } else {
+          connection.quit();
+          resolve();
+        }
+      };
+      const timer = setTimeout(() => done({ code: "ETIMEDOUT" }), ms);
+      // Stays for the whole life of the connection: unheard, a late error would stop the process.
+      connection.on("error", done);
+      connection.connect(error => {
+        if (error) done(error);
+        else if (login && connection.allowsAuth) {
+          connection.login({ credentials: login }, failed => failed ? done(failed) : work(connection, done));
+        } else work(connection, done);
+      });
+    });
+  }
+
+  return {
+    async send({ to, subject, text, html }: MailMessage) {
+      if (!plain.test(to)) throw notSent("MAIL_ADDRESS", "refused");
+      let textLeft = false;
+      try {
+        const composed = new MailComposer({ from: sender, to: { name: "", address: to }, subject, text, html,
+          disableFileAccess: true, disableUrlAccess: true }).compile();
+        const content = await composed.build();
+        // Read only when the server has said that it takes the text.
+        const body = new Readable({ read() {
+          textLeft = true;
+          this.push(content);
+          this.push(null);
+        } });
+        await talk(limits.sendMs, (connection, done) =>
+          connection.send(composed.getEnvelope(), body, error => done(error ?? undefined)));
+      } catch (error) {
+        throw translate(error, textLeft);
+      }
+    },
+    ready: () => talk(limits.readyMs, (_, done) => done()).then(() => true, () => false),
+  };
+}
