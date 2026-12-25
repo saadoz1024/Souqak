@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { store } = await searchParams, asked = typeof store === "string" ? store : "";
   const opened = await openVendorPage({ current: "settings", title, path, here: path + (asked ? "?store=" + encodeURIComponent(asked) : ""), asked });
-  if (opened.page) return opened.page;
+  if (!("frame" in opened)) return opened.page;
   const { lang, business, frame } = opened;
   return frame(<SettingsHome lang={lang} store={business.id} />);
 }

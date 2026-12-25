@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InvestmentProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { store } = await searchParams, asked = typeof store === "string" ? store : "";
   const opened = await openVendorPage({ current: "settings/investment", title, path, here: path + (asked ? "?store=" + encodeURIComponent(asked) : ""), asked });
-  if (opened.page) return opened.page;
+  if (!("frame" in opened)) return opened.page;
   const { lang, member, business, frame } = opened;
   const [offer, consent] = await Promise.all([readSettings(member, "investment"), readConsent(member)]);
   const none = (part: { ok: boolean; code?: string }) => !part.ok && part.code === "denied";

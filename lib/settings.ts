@@ -26,7 +26,26 @@ export const fonts = ["alexandria", "readex-pro", "inter", "inter-tight"] as con
 export const sizes = ["small", "medium", "large"] as const;
 export type Look = { colour: string; font: typeof fonts[number]; size: typeof sizes[number] };
 /** The look the dashboard has while nobody chose one. */
-export const firstLook: Look = { colour: "#046389", font: "alexandria", size: "medium" };
+export const firstLook: Look = { colour: "#7444a4", font: "readex-pro", size: "medium" };
+
+const parts = (colour: string) => [1, 3, 5].map(at => parseInt(colour.slice(at, at + 2), 16));
+/** How far a colour stands out from white, as WCAG counts it. */
+export function onWhite(colour: string): number {
+  const [r = 0, g = 0, b = 0] = parts(colour).map(part => part / 255).map(part => part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+/** The same colour, darker until white text on it and the colour as text on white can be read (4.5 to 1). */
+export function readable(colour: string): string {
+  let now = colour.toLowerCase();
+  while (onWhite(now) < 4.5) now = "#" + parts(now).map(part => Math.floor(part * 0.96).toString(16).padStart(2, "0")).join("");
+  return now;
+}
+const families: Record<Look["font"], string> = { "readex-pro": '"Souqak Readex"', alexandria: '"Look Alexandria"', inter: '"Look Inter"', "inter-tight": '"Look Inter Tight"' };
+const scales: Record<Look["size"], number> = { small: 0.9, medium: 1, large: 1.15 };
+/** The look as styles of the part of the page that has it. `--purple` is the main colour of every dashboard page. */
+export const lookStyle = ({ colour, font, size }: Look) => ({ "--purple": readable(colour), fontFamily: families[font] + ", Tahoma, Arial, sans-serif", zoom: scales[size] });
+/** What a person types as a colour: with or without "#". Null: not a colour. */
+export const colourOf = (text: string) => /^#?[0-9a-f]{6}$/i.test(text.trim()) ? "#" + text.trim().replace("#", "").toLowerCase() : null;
 
 const place = (store: string, area = "") => "/api/vendor/store/" + encodeURIComponent(store) + (area && "/" + area);
 export const sameLook = (a: Look | null, b: Look) => !!a && a.colour.toLowerCase() === b.colour.toLowerCase() && a.font === b.font && a.size === b.size;
@@ -109,4 +128,106 @@ export async function saveConsent(account: string, store: string, before: Consen
   const { sales, growth, orders, products } = wanted;
   return settle(await call<Consent>(send, account, address, "POST", { sales, growth, orders, products, revision: before.revision }),
     () => call<Consent>(send, account, address, "GET"), before.revision, now => groups.every(name => now[name] === wanted[name]));
+}
+
+// ---------------------------------------------------------------- The store's name, link, description and address
+
+export type Profile = { handle?: string | null; name?: Both | null; description?: Both | null };
+type Layout = Record<string, unknown> & { profile?: Profile };
+/** `page` is what the vendor works on, `live` is what customers see. The website's own parts lie in the same page. */
+export type StorePage = { revision: string; page: Layout | null; live: { revision: string; page: Layout } | null };
+const kept = ["nameAr", "nameEn", "country", "city", "address", "postalCode", "buildingType", "buildingNumber", "phone", "pictureFileId", "latitude", "longitude", "hours"] as const;
+export type Location = { id: string; revision: string; main: boolean } & Record<typeof kept[number], unknown> & { country: string; city: string; address: string; postalCode: string | null };
+/** `place` null: no address yet. */
+export type StoreStored = { page: StorePage; place: Location | null };
+export type StoreForm = { name: string; handle: string; description: string; country: string; city: string; postalCode: string; address: string };
+
+export const mainPlace = (rows: Location[]) => rows.find(({ main }) => main) ?? rows[0] ?? null;
+export const storeFormOf = ({ page, place }: StoreStored, lang: Locale): StoreForm => ({
+  name: shownIn(page.page?.profile?.name, lang), handle: page.page?.profile?.handle ?? "", description: shownIn(page.page?.profile?.description, lang),
+  country: place?.country ?? "SA", city: place?.city ?? "", postalCode: place?.postalCode ?? "", address: place?.address ?? "",
+});
+
+/** The language of a name by its letters. Digits alone belong to the page's language. */
+export const languageOf = (text: string, page: Locale): Locale => /[\u0600-\u06FF]/.test(text) ? "ar" : /[A-Za-z]/.test(text) ? "en" : page;
+/** One text in one language takes the place of the text that was shown. The other language stays, if somebody wrote it. */
+export function rewrite(stored: Both | null | undefined, text: string, page: Locale): Both {
+  const now: Both = { ...(stored?.ar && { ar: stored.ar }), ...(stored?.en && { en: stored.en }) };
+  if (text === shownIn(stored, page)) return now;
+  delete now[page === "ar" ? (now.ar ? "ar" : "en") : now.en ? "en" : "ar"];
+  return text ? { ...now, [languageOf(text, page)]: text } : now;
+}
+/** The text of the language that this page does not show, if there is one. */
+export const hiddenText = (stored: Both | null | undefined, page: Locale) => stored?.ar && stored.en ? stored[page === "ar" ? "en" : "ar"]! : "";
+
+const emptyPlace = (form: StoreForm) => !form.city.trim() && !form.address.trim() && !form.postalCode.trim();
+/** The rules of the server. An address is given whole or not at all. */
+export function checkStore(form: StoreForm, stored: StoreStored): Codes<StoreForm> {
+  const long = (text: string, limit: number) => [...text.trim()].length > limit;
+  const address = stored.place || !emptyPlace(form);
+  return {
+    ...(!form.name.trim() ? { name: "required" } : long(form.name, 80) && { name: "long" }),
+    ...(!form.handle.trim() ? { handle: "required" } : !/^(?=.{3,40}$)[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.handle.trim()) && { handle: "invalid" }),
+    ...(long(form.description, 1000) && { description: "long" }),
+    ...(address && (!form.city.trim() ? { city: "required" } : long(form.city, 100) && { city: "long" })),
+    ...(address && (!form.address.trim() ? { address: "required" } : long(form.address, 500) && { address: "long" })),
+    ...(long(form.postalCode, 20) && { postalCode: "long" }),
+  };
+}
+
+export type StoreAt = { account: string; store: string; page: Locale; /** One per opened form: a new address is made once. */ key: string; may: { page: boolean; place: boolean } };
+export type StoreSaved = { stored: StoreStored; refusal: string; fields: Codes<StoreForm> };
+const boxOf: Record<string, keyof StoreForm> = { name: "name", handle: "handle", description: "description", country: "country", city: "city", postalCode: "postalCode", address: "address", nameAr: "name", nameEn: "name" };
+const fieldsOf = (fields: Record<string, string>) => Object.fromEntries(Object.entries(fields).flatMap(([name, code]) => {
+  const box = boxOf[name.split(".").find(part => part in boxOf) ?? ""];
+  return box ? [[box, code]] : [];
+})) as Codes<StoreForm>;
+
+const readStorePage = async (send: Send, { account, store }: StoreAt): Promise<Answer<StorePage>> => call<StorePage>(send, account, place(store), "GET");
+
+/** First the page, then the address, because the server keeps them apart. What was saved stays saved: `stored` always goes on the screen. */
+export async function saveStore(at: StoreAt, form: StoreForm, stored: StoreStored, send: Send = fetch): Promise<StoreSaved> {
+  let now = stored;
+  const refused = (answer: { code: string; fields: Record<string, string> }): StoreSaved => ({ stored: now, refusal: answer.code, fields: fieldsOf(answer.fields) });
+  const profile = now.page.page?.profile ?? {}, name = rewrite(profile.name, form.name.trim(), at.page), description = rewrite(profile.description, form.description.trim(), at.page), handle = form.handle.trim();
+  const text = (value: Both | null | undefined) => JSON.stringify([value?.ar || "", value?.en || ""]);
+  const fits = (other: Profile) => text(other.name) === text(name) && text(other.description) === text(description) && other.handle === handle;
+  if (at.may.page && !fits(profile)) {
+    const { revision } = now.page;
+    const sent = await call<{ revision: string; page: Layout }>(send, at.account, place(at.store), "POST",
+      { action: "save", revision, page: { profile: { name, handle, description: description.ar || description.en ? description : null } } });
+    const answer = await settle<{ revision: string; page: Layout | null }>(sent, () => readStorePage(send, at), revision, ({ page }) => !!page?.profile && fits(page.profile));
+    if (!answer.ok) return refused(answer);
+    now = { ...now, page: { ...now.page, revision: answer.value.revision, page: answer.value.page } };
+  }
+  const old = now.place, wanted = { country: form.country, city: form.city.trim(), address: form.address.trim(), postalCode: form.postalCode.trim() || null };
+  const there = (row: Location | null) => !!row && row.country === wanted.country && row.city === wanted.city && row.address === wanted.address && same(row.postalCode, wanted.postalCode);
+  if (at.may.place && (old || !emptyPlace(form)) && !there(old)) {
+    const location = old ? { ...Object.fromEntries(kept.map(key => [key, old[key]])), ...wanted } : { nameAr: name.ar ?? "", nameEn: name.en ?? "", ...wanted };
+    const sent = old ? await call<Location>(send, at.account, place(at.store, "locations/" + old.id), "POST", { action: "edit", revision: old.revision, location })
+      : await call<Location>(send, at.account, place(at.store, "locations"), "POST", { key: at.key, location });
+    const read = async (): Promise<Answer<Location | null>> => {
+      const rows = await call<{ rows: Location[] }>(send, at.account, place(at.store, "locations"), "GET");
+      return rows.ok ? { ok: true, value: rows.value.rows.find(({ id }) => id === (old?.id ?? "l-" + at.key)) ?? null } : rows;
+    };
+    const answer = await settle<Location | null>(sent, read, old?.revision ?? "0", there);
+    if (!answer.ok) return refused(answer);
+    now = { ...now, place: answer.value };
+  }
+  return { stored: now, refusal: "", fields: {} };
+}
+
+const flat = (value: unknown): string => JSON.stringify(value, (_, inner) => inner && typeof inner === "object" && !Array.isArray(inner)
+  ? Object.fromEntries(Object.entries(inner).filter(([, one]) => one !== null && one !== "").sort(([a], [b]) => a < b ? -1 : 1)) : inner);
+/** What customers do not see yet: nothing, only these details, or parts of the website too. */
+export function waiting({ page, live }: StorePage): "" | "details" | "website" {
+  const { profile: mine, ...site } = page ?? {}, { profile: theirs, ...liveSite } = live?.page ?? {};
+  return flat(site) !== flat(liveSite) ? "website" : flat(mine ?? {}) !== flat(theirs ?? {}) ? "details" : "";
+}
+export async function publishStore({ account, store }: Pick<StoreAt, "account" | "store">, stored: StorePage, send: Send = fetch): Promise<Answer<StorePage>> {
+  const sent = await call<{ live: string }>(send, account, place(store), "POST", { action: "publish", revision: stored.revision });
+  if (sent.ok) return { ok: true, value: { ...stored, live: { revision: sent.value.live, page: stored.page ?? {} } } };
+  if (sent.code !== "unconfirmed") return sent;
+  const now = await call<StorePage>(send, account, place(store), "GET");
+  return !now.ok ? sent : waiting(now.value) ? { ok: false, code: "unsaved", fields: {} } : now;
 }
