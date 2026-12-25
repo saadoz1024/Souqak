@@ -62,6 +62,8 @@ const either = (errors: Errors, fields: Record<string, unknown>): Read => Object
 const missing = (text: string) => text.trim() ? "invalid" : "required";
 const notesOf = (text: string) => text.trim() ? { notes: text.trim() } : {};
 
+export const readReason = (text: string): Read => either(text.trim() ? {} : { reason: "required" }, { reason: text.trim() });
+
 export type QuoteForm = { quantity: string; total: string; readyOn: string; notes: string };
 export const quoteOf = ({ quote, specification }: Pick<FactoryRequest, "quote" | "specification">): QuoteForm =>
   ({ quantity: String(quote?.quantity ?? specification.quantity ?? ""), total: amountText(quote?.totalMinor ?? null), readyOn: quote?.readyOn ?? "", notes: quote?.notes ?? "" });
@@ -70,6 +72,11 @@ export function readQuote(form: QuoteForm, now = today()): Read {
   return either({ ...(quantity === null && { quantity: missing(form.quantity) }), ...(!totalMinor && { totalMinor: missing(form.total) }), ...(form.readyOn < now && { readyOn: form.readyOn ? "past" : "required" }) },
     { quantity, totalMinor, currency: "SAR", readyOn: form.readyOn, ...notesOf(form.notes) });
 }
+
+/** What is agreed and not in a batch yet can be planned, until everything was received. */
+export const mayPlan = ({ status, unplanned }: Pick<Offer, "status" | "unplanned">) => ["accepted", "production"].includes(status) && !!unplanned;
+/** The one step that can be started or finished now: they go one after the other. */
+export const nextStep = ({ status, steps }: Pick<Batch, "status" | "steps">) => ["planned", "started"].includes(status) ? steps.find(({ finishedAt }) => !finishedAt)?.number : undefined;
 
 export type PlanStep = { name: string; line: string; startsOn: string; endsOn: string };
 export type PlanForm = { quantity: string; steps: PlanStep[] };

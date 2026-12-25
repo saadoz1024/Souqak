@@ -2,7 +2,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { mayQuote, offerWords, quoteOf, readQuote, requestAddress, requestTitle } from "../../lib/factory-requests";
+import { mayPlan, mayQuote, nextStep, offerWords, quoteOf, readQuote, readReason, requestAddress, requestTitle } from "../../lib/factory-requests";
 import { countUnits, shown } from "../../lib/factories";
 import type { Batch, FactoryRequest } from "../../lib/server/manufacturing";
 import { day, money } from "../../lib/supplier-orders";
@@ -31,7 +31,7 @@ export function FactoryRequestPage({ lang, owner, store, back, request: given, r
   if (steps.other) return <FactoryNotice lang={lang} kind="other" title={requestTitle} />;
   const { status, trader, quote, batches, unplanned } = request, locked = !!steps.open || !!steps.working || undefined, Back = lang === "ar" ? ArrowRight : ArrowLeft;
   const ask = (next: Asking) => { if (!locked) { steps.clear(); setAsking(next); } }, now = (action: string, revision: string, fields?: Record<string, unknown>) => { if (!locked) void steps.take(action, revision, fields); };
-  const form: Form = { lang, steps, here, close: () => setAsking(null) }, toPlan = ["accepted", "production"].includes(status) && !!unplanned;
+  const form: Form = { lang, steps, here, close: () => setAsking(null) }, toPlan = mayPlan(request);
   const button = (words: string, act: () => void, look = quotes.line) => <button type="button" className={look} aria-disabled={locked} onClick={act}>{words}</button>;
   return (
     <div className={shared.page}>
@@ -69,8 +69,6 @@ export function FactoryRequestPage({ lang, owner, store, back, request: given, r
     </div>
   );
 }
-/** The one step that can be started or finished now: they go one after the other. */
-const nextStep = ({ status, steps }: Batch) => ["planned", "started"].includes(status) ? steps.find(({ finishedAt }) => !finishedAt)?.number : undefined;
 
 function Quote({ request, ...form }: Form & { request: FactoryRequest }) {
   const { lang, steps } = form, t = (ar: string, en: string) => lang === "ar" ? ar : en;
@@ -94,7 +92,7 @@ function Reject({ revision, ...form }: Form & { revision: string }) {
     <FormBox title={t("رفض هذا الطلب؟", "Reject this request?")} close={form.close}>
       <p className={quotes.hint}>{t("يرى التاجر السبب، ولا يمكن التراجع بعد ذلك.", "The trader sees the reason, and this cannot be undone.")}</p>
       <div className={quotes.terms}><Field lang={lang} steps={steps} wide name="reason" label={t("السبب", "Reason")} input={given => <textarea {...given} rows={3} maxLength={500} value={reason} onChange={event => { setReason(event.target.value); steps.clear(); }} />} /></div>
-      <FormEnd {...form} red yes={t("رفض الطلب", "Reject request")} save={() => void send(form, "reject", revision, reason.trim() ? { fields: { reason: reason.trim() } } : { errors: { reason: "required" } })} />
+      <FormEnd {...form} red yes={t("رفض الطلب", "Reject request")} save={() => void send(form, "reject", revision, readReason(reason))} />
     </FormBox>
   );
 }
