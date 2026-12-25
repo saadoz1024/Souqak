@@ -6,6 +6,7 @@ import { SupplierChoice, SupplierFrame, SupplierNotice } from "../../../../../co
 import type { Details, Stored } from "../../../../../lib/product-form";
 import { readOptions } from "../../../../../lib/server/product-options";
 import { readProduct } from "../../../../../lib/server/products";
+import { readMinimum } from "../../../../../lib/server/quotes";
 import { openSupplier, supplierHeader } from "../../../../../lib/server/supplier-page";
 
 export const dynamic = "force-dynamic";
@@ -40,12 +41,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const gone = (why: "missing" | "archived") => frame(<ProductGone lang={lang} store={business.id} why={why} base={base} />);
   let stored: Stored | null = null;
   if (!isNew) {
-    const [found, more] = await Promise.all([readProduct(member, product), readOptions(member, product)]);
+    const [found, more, least] = await Promise.all([readProduct(member, product), readOptions(member, product), readMinimum(member, product)]);
     if (found.ok ? !found.value.product : found.code === "missing") return gone("missing");
-    if (!found.ok || !more.ok) return frame(<SupplierNotice lang={lang} kind="failed" title={title} />);
+    if (!found.ok || !more.ok || !least.ok) return frame(<SupplierNotice lang={lang} kind="failed" title={title} />);
     if (found.value.product!.status === "archived") return gone("archived");
     // The form reads the pictures itself, because it can ask for them again.
-    stored = { product: found.value.product!, details: more.value.product as Details, pictures: null };
+    stored = { product: found.value.product!, details: more.value.product as Details, pictures: null, minimum: least.value };
   }
   // The server keeps categories, brands and specifications for vendors only, so these boxes stay away (terms: null).
   return frame(<ProductForm key={product} lang={lang} owner={member.accountId} store={business.id} stored={stored} terms={null} base={base}
