@@ -4,13 +4,31 @@ import type { Product } from "../catalog.ts";
 import { catalogEntries } from "../database-contract.ts";
 import { discountLimits, minimumRating, orderBy, priceRange, selectedDiscount } from "../filters.ts";
 import { visibleLabels } from "../labels.ts";
+import { shownLogo } from "../product-picture.ts";
 import type { Query } from "./db.ts";
 import { answer, failed, refuse as refuseRequest, stop } from "./route.ts";
 
+/** What a list shows beside a product, all from souqak.public_labels. */
+export type Marks = {
+  /** No choice of the product can be bought now, or its stock was never entered. */
+  soldOut: boolean;
+  /** A size or a colour has to be chosen first, so it cannot go into the basket from a list. */
+  hasOptions: boolean;
+  /** How many people rated it. With 0 the stars come from nobody: do not show them. */
+  ratings: number;
+  /** Souqak approved the store's application. */
+  storeVerified: boolean;
+  /** Null without a logo, and while the pages of the stores are closed. */
+  storeLogo: string | null;
+};
+
 /** The store is `storeId`, and people read `storeAr` or `storeEn`: never null, and both alike when the store has one
- * name. `store` is the old word on the product, only for pages that do not use the id yet.
- * `soldOut`: no choice of the product can be bought now, or its stock was never entered. */
-export type PublicProduct = Product & { storeId: string; storeAr: string; storeEn: string; soldOut: boolean };
+ * name. `store` is the old word on the product, only for pages that do not use the id yet. */
+export type PublicProduct = Product & Marks & { storeId: string; storeAr: string; storeEn: string };
+
+/** The database answers the id of the logo's file, a page gets its address. */
+export const withLogo = <T extends { logoFileId: string | null }>({ logoFileId, ...item }: T) =>
+  ({ ...item, storeLogo: shownLogo(logoFileId) });
 
 export type CatalogSearch = {
   items: PublicProduct[];
@@ -71,10 +89,12 @@ function question(params: URLSearchParams) {
 export async function searchCatalog(guest: Query, params: URLSearchParams): Promise<CatalogSearch> {
   const { range, wanted } = question(params);
   const { rows } = await guest("SELECT souqak.search_catalog($1::jsonb) AS answer", [JSON.stringify(wanted)]);
-  const found = rows[0]!.answer as Omit<CatalogSearch, "categories" | "badPrice"> & { categories: string[] };
+  const found = rows[0]!.answer as Omit<CatalogSearch, "items" | "categories" | "badPrice">
+    & { items: (Omit<PublicProduct, "storeLogo"> & { logoFileId: string | null })[]; categories: string[] };
   found.brands.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "en"));
   return {
     ...found,
+    items: found.items.map(withLogo),
     ...(range.invalid && { badPrice: range.format ? "format" as const : "reversed" as const }),
     categories: visibleLabels(found.categories.map(category => ({ category, store: "" }) as Product)).categories,
   };
@@ -85,12 +105,14 @@ const slugs = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** The products for sale among 1 to 100 addresses. The others are left out. */
 export async function publicProducts(guest: Query, wanted: readonly string[]): Promise<PublicProduct[]> {
   const { rows } = await guest(`SELECT slug, name_ar, name_en, description_ar, description_en, category, brand,
-      price_halalas::text, original_halalas::text, rating::text, image, store_label, store_id, store_ar, store_en, sold_out
+      price_halalas::text, original_halalas::text, rating::text, image, store_label, store_id, store_ar, store_en, sold_out,
+      has_options, ratings, verified, logo_id
     FROM souqak.public_catalog JOIN souqak.public_labels($1::text[]) USING (slug) ORDER BY slug COLLATE "C"`, [wanted]);
-  return rows.flatMap(({ store_id, store_ar, store_en, sold_out, ...row }) =>
+  return rows.flatMap(({ store_id, store_ar, store_en, sold_out, has_options, ratings, verified, logo_id, ...row }) =>
     catalogEntries([row]).map(({ published: _published, activeStore: _active, ...product }) =>
       ({ ...product, storeId: store_id as string, storeAr: store_ar as string, storeEn: store_en as string,
-        soldOut: sold_out as boolean })));
+        soldOut: sold_out as boolean, hasOptions: has_options as boolean, ratings: ratings as number,
+        storeVerified: verified as boolean, storeLogo: shownLogo(logo_id as string | null) })));
 }
 
 /** GET ?slug=a&slug=b answers { result: PublicProduct[] }. An error is never an empty list, or a browser

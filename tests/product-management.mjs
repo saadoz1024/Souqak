@@ -409,6 +409,7 @@ test("product create, edit, publish, unpublish, archive and delete", async t => 
     assert.deepEqual(first.items, [{
       id: stocked.id, number: stocked.number, slug: stocked.slug, status: "published", refusal: null, nameAr: "كوب", nameEn: "Cup 4",
       category: "home", priceMinor: 400, originalPriceMinor: 400, currency: "SAR", revision: "5", stock: 7,
+      sku: null, pictureId: null,
     }]);
     assert.ok(stocked.number > sold.number && Number.isInteger(stocked.number));
     // The figures and the categories stay those of the whole store.

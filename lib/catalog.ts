@@ -26,6 +26,7 @@ type Filters = {
 };
 
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const upload = /^\/api\/files\/f-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function hasDataFields(value: unknown, keys: readonly string[]): boolean {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -63,7 +64,8 @@ export function isProduct(entry: Product): boolean {
     Number.isSafeInteger(entry.priceHalalas) && entry.priceHalalas >= 0 &&
     Number.isSafeInteger(entry.originalHalalas) && entry.originalHalalas >= 0 &&
     Number.isFinite(entry.rating) && entry.rating >= 0 && entry.rating <= 5 &&
-    entry.image === `/design/${entry.slug}.webp`;
+    // The first picture that the store uploaded, or the drawing of a sample product.
+    typeof entry.image === "string" && (upload.test(entry.image) || entry.image === `/design/${entry.slug}.webp`);
 }
 
 function isPublicEntry(entry: Entry): boolean {

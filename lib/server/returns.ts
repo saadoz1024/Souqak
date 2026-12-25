@@ -5,6 +5,7 @@ import { permits, shopperPermits } from "../membership.ts";
 import { isOpen } from "./access-switches.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { createFulfilmentDoor } from "./fulfilment.ts";
+import { shownOrder } from "./orders.ts";
 import { isKey, isRevision, record, unexpected, wrong, type Errors, type FieldError } from "./own-records.ts";
 import type { Member, Person } from "./request.ts";
 import type { Result } from "./route.ts";
@@ -63,8 +64,12 @@ export async function cancelOrder(person: Buyer, id: unknown, input: Row): Promi
   const errors: [string, FieldError][] = unexpected(input, one ? ["merchantId", "revision"] : []);
   if (one && !isStoreId(input.merchantId)) errors.push(["merchantId", "invalid"]);
   if (one && !isRevision(input.revision)) errors.push(["revision", wrong(input.revision)]);
-  return found(errors) ?? ask(person.query, "SELECT souqak.cancel_order($1,$2,$3) AS answer",
+  const done = found(errors) ?? await ask(person.query, "SELECT souqak.cancel_order($1,$2,$3) AS answer",
     [id, one ? input.merchantId : null, one ? input.revision : null]);
+  if (!done.ok) return done;
+  // As every other read of an order: only pictures that open, and no logo while the pages of the stores are closed.
+  const { order, ...rest } = done.value as Row;
+  return { ok: true, value: { ...rest, order: shownOrder(order as Row) } };
 }
 
 const whole = (n: unknown, least: number) => Number.isInteger(n) && (n as number) >= least && (n as number) <= 1_000_000;
