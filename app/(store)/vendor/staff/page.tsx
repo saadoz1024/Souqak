@@ -36,11 +36,14 @@ async function Content({ searchParams }: { searchParams: Search }) {
   if ("page" in open) return open.page;
 
   const { lang, member, business, frame } = open;
-  const { search, role, status, page, size } = address;
+  const { view, search, role, status, page, size } = address;
   const listed = await listTeam(member, { search, role, status, page, size }).catch(() => null);
   if (!listed?.ok) return frame(<StaffNotice lang={lang} title={title} kind={listed?.code === "denied" ? "denied" : "failed"} />);
   // Nothing is left of the last page: show the one before.
   const last = Math.max(1, Math.ceil(listed.value.total / listed.value.size));
   if (listed.value.page > last) redirect(teamAddress(business.id, address, { page: String(last) }));
-  return frame(<Staff lang={lang} owner={member.accountId} store={business.id} storeName={business.name} address={address} list={listed.value} now={Date.now()} />);
+  // Asked for by itself, because the list above can be searched, filtered or on another page.
+  const owners = view ? await listTeam(member, { role: "owner", size: "1" }).catch(() => null) : null;
+  return frame(<Staff lang={lang} owner={member.accountId} store={business.id} storeName={business.name} address={address} list={listed.value}
+    severalOwners={!!owners?.ok && owners.value.total > 1} now={Date.now()} />);
 }
