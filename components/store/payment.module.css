@@ -64,6 +64,8 @@
 .main { background: var(--purple); color: #fff; }
 .other { background: #f1f3f7; color: #1a144f; }
 .main[aria-disabled], .other[aria-disabled] { opacity: .6; cursor: not-allowed; }
+/* The choice while its order is on its way. */
+.method:has([aria-disabled]), .address:has([aria-disabled]), .add[aria-disabled], .remove[aria-disabled] { opacity: .6; cursor: not-allowed; }
 
 @media (max-width: 1100px) {
   .columns { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }

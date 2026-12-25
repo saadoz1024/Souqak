@@ -69,7 +69,8 @@ export function useOrder(owner: string | null, first: Order | null, why: NoOrder
   async function look(): Promise<Order | null> {
     if (!id || owner === null) return null;
     const mine = ++turn.current, answer = await readOrder(owner, id);
-    if (mine !== turn.current) return null;
+    // A newer read is the one for the screen. What this one saw still answers who asked for it.
+    if (mine !== turn.current) return "order" in answer ? answer.order : null;
     if ("order" in answer) return take(answer.order);
     const { code } = answer.problem;
     if (code === "signed_out" || code === "other_account" || code === "missing" || code === "denied") lose(code); else setStale(true);

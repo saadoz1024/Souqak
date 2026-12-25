@@ -42,6 +42,24 @@ export const receivePart = async (account: string, id: string, part: Pick<Part, 
 export type PartAct = "cancel" | "received";
 export const doneBy: Record<PartAct, PartStatus> = { cancel: "cancelled", received: "completed" };
 
+/**
+ * What the person reads after a press. `now` is the order as it was read after it, null when that read did not come through.
+ * A 200 is the server's word, so no second read can take it back. Without that word and without the order nobody knows yet, and
+ * "it was not saved" would be a guess.
+ */
+export function pressWords(answer: PartAnswer, now: Pick<Order, "stores"> | null, act: PartAct, merchantId: string, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  const problem = "problem" in answer ? answer.problem : null;
+  if (!problem || now?.stores.find(part => part.merchantId === merchantId)?.status === doneBy[act]) return act === "cancel"
+    ? t("أُلغي الطلب.", "The order is cancelled.")
+    : t("سجّلنا أن الطلب وصلك. شكرًا لك.", "It is saved that you received the order. Thank you.");
+  // A changed order that cannot be read is just as unknown.
+  if (!now && ["unconfirmed", "stale", "state"].includes(problem)) return act === "cancel"
+    ? t("لا نعرف بعد هل أُلغي الطلب. انظر إلى حالته أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether the order was cancelled. Look at the order first, before you try again.")
+    : t("لا نعرف بعد هل سُجّل الاستلام. انظر إلى حالة الطلب أولًا، قبل أن تحاول مرة أخرى.", "We do not know yet whether it was saved that you received the order. Look at the order first, before you try again.");
+  return partProblemWords(problem, act, lang);
+}
+
 /** Why it did not happen. The order on the screen was read again before this is said. */
 export function partProblemWords(problem: PartProblem, act: PartAct, lang: Locale): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;

@@ -1,9 +1,9 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { cancelPart, day, doneBy, partProblemWords, partSteps, partWords, receivePart, type Part, type PartAct } from "../../lib/my-orders";
+import { cancelPart, day, partSteps, partWords, pressWords, receivePart, type Part, type PartAct } from "../../lib/my-orders";
 import { isTest, paidWith } from "../../lib/payment";
-import type { ShipTo } from "../../lib/server/orders";
+import type { Order, ShipTo } from "../../lib/server/orders";
 import { shownPhone } from "../../lib/checkout";
 import { StoreHeader } from "./header";
 import { Money, OrderMissing, OrderSum, Picture, useOrder, type OrderPage } from "./order-summary";
@@ -25,6 +25,8 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState("");
   const working = useRef(false);
+  // What to say about a press that nobody knows the end of, as soon as the order is read again.
+  const unsure = useRef<((now: Order) => string) | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   // A store may be called "about", so its id never stands alone.
   const uid = useId();
@@ -42,19 +44,28 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
     if (order && order.stores.some(({ status, merchantId }) => status === "cancelled" && first?.stores.some(part => part.merchantId === merchantId && part.status !== "cancelled"))) router.refresh();
   }, [states]);
 
+  useEffect(() => {
+    if (!order || !unsure.current) return;
+    setTold(unsure.current(order));
+    unsure.current = null;
+  }, [order]);
+
   async function act() {
     if (working.current || !asked || !order || owner === null) return;
     working.current = true;
     setBusy(true);
     setTold("");
+    unsure.current = null;
     const { act, part } = asked;
     const answer = await (act === "cancel" ? cancelPart : receivePart)(owner, order.id, part);
-    // Saved or not, the order itself tells how it stands.
+    // The screen shows the order as it stands after this.
     const now = "order" in answer && answer.order ? take(answer.order) : await look();
-    const done = now?.stores.find(({ merchantId }) => merchantId === part.merchantId)?.status === doneBy[act];
+    const tell = (now: Order | null) => pressWords(answer, now, act, part.merchantId, lang);
     if ("problem" in answer && ["signed_out", "other_account", "missing"].includes(answer.problem)) lose(answer.problem as "missing");
-    else setTold(done ? act === "cancel" ? t("أُلغي الطلب.", "The order is cancelled.") : t("سجّلنا أن الطلب وصلك. شكرًا لك.", "It is saved that you received the order. Thank you.")
-      : partProblemWords("problem" in answer ? answer.problem : "unconfirmed", act, lang));
+    else {
+      setTold(tell(now));
+      if (!now) unsure.current = tell;
+    }
     working.current = false;
     setBusy(false);
     setAsked(null);
@@ -107,7 +118,7 @@ export function MyOrder({ lang, categories, visitor, owner, count, here, order: 
                       <Picture className={css.shot} src={pictures[line.slug]} />
                       <div>
                         <p className={css.name}><bdi>{t(line.nameAr || line.nameEn, line.nameEn || line.nameAr)}</bdi></p>
-                        {line.optionId && <p className={css.muted}><bdi>{lang === "ar" ? line.optionAr : line.optionEn}</bdi></p>}
+                        {line.optionId && <p className={css.muted}><bdi>{lang === "ar" ? line.optionAr || line.optionEn : line.optionEn || line.optionAr}</bdi></p>}
                         <p>{t("الكمية", "Quantity")} {line.quantity} · <Money minor={line.amountMinor} lang={lang} /></p>
                       </div>
                     </li>

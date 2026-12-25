@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import {
   clock, couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, methods, nameOrder, noOrderWords, noteAway, paidWith, payWords, pauseBefore, placeOrder,
-  readOrder, startPayment, stateOf, stateWords, sumRows, sumWords, townWords, tryKey, waitWords, wasAway, whyNotPay, type Placed, type Placing, type PayProblem,
+  readOrder, startPayment, stateOf, stateWords, stuckWords, sumRows, sumWords, townWords, tryKey, waitWords, wasAway, whyNotPay, type Placed, type Placing, type PayProblem,
 } from "../lib/payment.ts";
 import type { Review } from "../lib/server/checkout-submission.ts";
 import type { Order } from "../lib/server/orders.ts";
 
 const arabic = /[\u0600-\u06ff]/;
-const order = (more = {}) => ({ id: "ord-261225-abcdefgh", number: "SQ-1", status: "awaiting_payment", paidAt: null, heldUntil: "2026-12-25T12:30:00Z", stores: [], ...more }) as unknown as Order;
+const order = (more = {}) => ({ id: "ord-261225-abcdefgh", number: "SQ-1", status: "awaiting_payment", paidAt: null, heldUntil: "2026-12-25T12:30:00Z", payment: { provider: "company", method: "card" }, stores: [], ...more }) as unknown as Order;
 const what: Placing = { review: "f".repeat(64), lines: [{ slug: "chair", optionId: null }], delivery: "standard", method: "card", coupon: "SAVE",
   address: { id: "a1", revision: "4", city: "Riyadh" } as Placing["address"], billing: { id: "b1", revision: "2" } };
 
@@ -172,6 +172,26 @@ test("every state has its own words in both languages", () => {
   assert.match(couponWords({ outcome: "below_minimum", minimumMinor: 20000, basketMinor: 15050 }, "en"), /200\.00 SAR.*150\.50 SAR/);
   assert.match(couponWords({ outcome: "ok", discountMinor: 500 }, "en"), /5\.00 SAR/);
   for (const [ar, en] of [...methods.map(method => methodWords[method]), ...Object.values(sumWords)]) assert.deepEqual([arabic.test(ar), arabic.test(en)], [true, false]);
+});
+
+test("where nobody can pay, a waiting order says so and never \"try again\"", () => {
+  const closed = { payment: null, coupon: null, lines: [] } as unknown as Review;
+  for (const [lang, again] of [["ar", /حاول مرة أخرى/], ["en", /Try again/]] as const) {
+    for (const what of ["company", "succeeded", "failed", "abandoned"] as const) {
+      assert.equal(stuckWords("payment_closed", what, lang), whyNotPay(closed, lang), "the words of the step before");
+      assert.doesNotMatch(stuckWords("payment_closed", what, lang), again);
+      // Anything else may pass.
+      for (const code of ["unconfirmed", "unavailable"] as const) assert.match(stuckWords(code, what, lang), again);
+    }
+    assert.notEqual(stuckWords("unavailable", "company", lang), stuckWords("unavailable", "failed", lang));
+  }
+});
+
+test("money that comes too late goes back, and the page says so", () => {
+  for (const [lang, back] of [["ar", /وإذا خُصم منك مبلغ فسيعود إليك\.$/], ["en", /If money was taken, it goes back to you\.$/]] as const) {
+    assert.match(stateWords("expired", order(), lang).text, back);
+    assert.doesNotMatch(stateWords("expired", order({ payment: { provider: "simulated", method: "card" } }), lang).text, back, "a test payment takes no money");
+  }
 });
 
 test("the button is off for one true reason, and on only with the fingerprint of the sum", () => {

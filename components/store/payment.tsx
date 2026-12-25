@@ -6,8 +6,9 @@ import type { Locale } from "../../lib/catalog";
 import { readAddresses, type Choice } from "../../lib/checkout";
 import {
   couponWords, endTestPayment, endTry, findOrder, isTest, methodWords, methods, noteAway, pauseBefore, payWords, placeOrder, startPayment, stateOf, stateWords,
-  waitWords, wasAway, whyNotPay, type PaymentChoice, type PayProblem, type TestResult,
+  stuckWords, waitWords, wasAway, whyNotPay, type PaymentChoice, type PayProblem, type TestResult,
 } from "../../lib/payment";
+import type { ShortRule } from "../../lib/short-address";
 import type { Address } from "../../lib/server/addresses";
 import type { Review } from "../../lib/server/checkout-submission";
 import type { Order, PaymentMethod } from "../../lib/server/orders";
@@ -31,7 +32,7 @@ async function payFor(owner: string, order: Order, open: (address: string) => vo
 }
 
 /** W041 and W042: the last step of the checkout. It is drawn inside components/store/checkout.tsx, which asks for the sum. */
-export function PaymentStep({ lang, title, owner, addresses, address, choice, change, review, asking, again, refreshed, lost }: {
+export function PaymentStep({ lang, title, owner, addresses, address, choice, change, review, asking, again, shortAddress, refreshed, lost }: {
   lang: Locale;
   /** Who comes from the step before goes on reading here. */
   title?: React.Ref<HTMLHeadingElement>;
@@ -46,6 +47,8 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
   /** The sum is being asked for again. */
   asking: boolean;
   again: () => void;
+  /** For the address form, see there. */
+  shortAddress?: ShortRule;
   /** The address book was read again. */
   refreshed: (book: Address[]) => void;
   lost: (code: "other_account" | "signed_out") => void;
@@ -82,6 +85,8 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
     working.current = false;
     setBusy(false);
   }
+  /** What is on its way is the choice that was confirmed. Until its answer is here nobody changes it. */
+  const choose: typeof change = part => { if (!working.current) change(part); };
   /** One order for one press, however often it is pressed. */
   async function send(ask: () => ReturnType<typeof placeOrder>) {
     if (working.current) return;
@@ -116,7 +121,7 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
           <div className={css.methods}>
             {methods.map(method => (
               <label key={method} className={css.method}>
-                <input className="spoken" type="radio" name="method" value={method} checked={choice.method === method} onChange={() => change({ method })} />
+                <input className="spoken" type="radio" name="method" value={method} checked={choice.method === method} aria-disabled={busy || undefined} onChange={() => choose({ method })} />
                 <MethodIcon method={method} /><span>{t(...methodWords[method])}</span>
               </label>
             ))}
@@ -127,12 +132,12 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
           : t("تدفع في صفحة شركة الدفع نفسها. لا يرى سوقك بيانات بطاقتك ولا يحفظها.", "You pay on the payment company's own page. Souqak never sees your card details and never keeps them.")}</p>}
         <div className={css["billing-head"]}>
           <h2 id={id + "billing"}>{t("عنوان الفواتير", "Billing address")}</h2>
-          <button type="button" className={css.add} aria-haspopup="dialog" onClick={() => setAdding(true)}><Icon name="plus" size={16} /><span>{t("عنوان جديد", "New address")}</span></button>
+          <button type="button" className={css.add} aria-haspopup="dialog" aria-disabled={busy || undefined} onClick={() => { if (!working.current) setAdding(true); }}><Icon name="plus" size={16} /><span>{t("عنوان جديد", "New address")}</span></button>
         </div>
         <div role="radiogroup" aria-labelledby={id + "billing"}>
           {addresses.map(item => (
             <label key={item.id} className={css.address}>
-              <span className={css.round}><input type="radio" name="billing" value={item.id} checked={item.id === billing.id} onChange={() => change({ billing: item.id === address.id ? null : item.id })} /><Icon name="check" size={12} /></span>
+              <span className={css.round}><input type="radio" name="billing" value={item.id} checked={item.id === billing.id} aria-disabled={busy || undefined} onChange={() => choose({ billing: item.id === address.id ? null : item.id })} /><Icon name="check" size={12} /></span>
               <span className={css["address-text"]}>
                 <span className={css.name}><bdi>{item.firstName} {item.lastName}</bdi>{item.id === address.id && <span className={css.tag}>{t("عنوان الشحن", "Shipping address")}</span>}</span>
                 <span className={css.street}><bdi>{item.fullAddress}</bdi><br /><bdi>{item.city}</bdi> <bdi dir="ltr">{item.postalCode}</bdi></span>
@@ -166,7 +171,7 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
             <span className={css.code}><Icon name="discount" /><input aria-labelledby={id + "promo"} aria-describedby={refused ? id + "code" : undefined} aria-invalid={!!refused || undefined} dir="auto" maxLength={40} autoComplete="off" autoCapitalize="characters" spellCheck={false}
               placeholder={t("أدخل رمز الترويج", "Enter promo code")} value={applied ? choice.coupon : code} readOnly={!!applied} onChange={event => { setCode(event.target.value); setRefused(null); }} /></span>
             {applied
-              ? <button key="remove" type="button" className={css.remove} onClick={() => { changed(); setCode(""); change({ coupon: "" }); }}>{t("إزالة الرمز", "Remove code")}</button>
+              ? <button key="remove" type="button" className={css.remove} aria-disabled={busy || undefined} onClick={() => { if (working.current) return; changed(); setCode(""); change({ coupon: "" }); }}>{t("إزالة الرمز", "Remove code")}</button>
               : <button key="apply" type="submit" className={css.apply} aria-disabled={asking || busy || !code.trim() || undefined}>{choice.coupon && asking ? t("جارٍ التحقق…", "Checking…") : t("تطبيق الرمز", "Apply code")}</button>}
           </form>
           <div role="status">
@@ -175,7 +180,7 @@ export function PaymentStep({ lang, title, owner, addresses, address, choice, ch
           </div>
         </section>
       </div>
-      {adding && <AddressDialog lang={lang} owner={owner} here="/checkout?step=payment" title={t("إضافة عنوان فواتير جديد", "Add a new billing address")} close={() => setAdding(false)}
+      {adding && <AddressDialog lang={lang} owner={owner} shortAddress={shortAddress} here="/checkout?step=payment" title={t("إضافة عنوان فواتير جديد", "Add a new billing address")} close={() => setAdding(false)}
         saved={(book, id) => { refreshed(book); change({ billing: id }); setAdding(false); }} refreshed={refreshed} lost={() => lost("other_account")} />}
     </div>
   );
@@ -191,12 +196,15 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
   const [looks, setLooks] = useState(0);
   const [busy, setBusy] = useState<TestResult | "company" | null>(null);
   const [told, setTold] = useState("");
+  // The server said that nobody can pay here now, so no button offers it until the page is opened again.
+  const [closed, setClosed] = useState(false);
   const working = useRef(false);
   const state = order && stateOf(order);
   const test = order?.payment.provider === "simulated";
   // About twenty seconds of looking. Then the person hears what else can be done.
-  const wait = state !== "waiting" ? null : test ? "test" as const : away === false ? "start" as const : looks < 8 ? "away" as const : "late" as const;
-  const view = wait ?? state;
+  const wait = state !== "waiting" ? null : test && !closed ? "test" as const : test || away === false ? "start" as const : looks < 8 ? "away" as const : "late" as const;
+  const over = state === "failed" || state === "abandoned" || state === "expired";
+  const view = wait && closed ? "closed" : wait ?? state;
   const seen = useRef(view);
 
   useEffect(() => {
@@ -238,8 +246,7 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
         noteAway(order.id);
         return location.assign(start.url);
       }
-      if ("problem" in start && !settle(start.problem))
-        setTold(t("تعذّر فتح صفحة الدفع الآن. حاول مرة أخرى: تبقى العملية نفسها، فلا تدفع مرتين.", "The payment page could not be opened just now. Try again: it stays the same payment, so you never pay twice."));
+      if ("problem" in start && !settle(start.problem)) stuck(start.problem, what);
       // Nothing is left to pay.
       if ("url" in start) await look();
     } else {
@@ -248,10 +255,14 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
       else if (!settle(answer.problem)) {
         // Saved or not: the order itself tells.
         const now = await look();
-        if (!now || stateOf(now) === "waiting") setTold(t("لم تُسجَّل النتيجة. حاول مرة أخرى.", "The result was not saved. Try again."));
+        if (!now || stateOf(now) === "waiting") stuck(answer.problem, what);
       }
     }
     rest();
+  }
+  function stuck({ code }: PayProblem, what: TestResult | "company") {
+    setClosed(code === "payment_closed");
+    setTold(stuckWords(code, what, lang));
   }
   /** Whether the refusal already tells how the order stands. */
   function settle({ code, order }: PayProblem): boolean {
@@ -277,11 +288,9 @@ export function PaymentPage({ lang, categories, visitor, owner, count, here, ord
             <div className={css.actions}>
               {wait === "test" && results.map(([result, ar, en]) => (
                 <button key={result} type="button" className={result === "succeeded" ? css.main : css.other} aria-disabled={!!busy || undefined} onClick={() => void act(result)}>{busy === result ? t("جارٍ الإرسال…", "Sending…") : t(ar, en)}</button>))}
-              {(wait === "start" || wait === "late") && <button type="button" className={css.main} aria-disabled={!!busy || undefined} onClick={() => void act("company")}>{busy ? t("جارٍ الفتح…", "Opening…") : t("المتابعة إلى الدفع", "Go on to payment")}</button>}
-              {(state === "failed" || state === "abandoned" || state === "expired") && <>
-                <a className={css.main} href="/checkout?step=payment">{t("حاول مرة أخرى", "Try again")}</a>
-                <a className={css.other} href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a>
-              </>}
+              {(wait === "start" || wait === "late") && !closed && <button type="button" className={css.main} aria-disabled={!!busy || undefined} onClick={() => void act("company")}>{busy ? t("جارٍ الفتح…", "Opening…") : t("المتابعة إلى الدفع", "Go on to payment")}</button>}
+              {over && <a className={css.main} href="/checkout?step=payment">{t("حاول مرة أخرى", "Try again")}</a>}
+              {(over || wait && closed) && <a className={css.other} href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a>}
             </div>
             <p role="alert" className={css.told}>{told}</p>
           </div>

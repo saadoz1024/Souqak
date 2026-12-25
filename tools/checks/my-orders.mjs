@@ -107,11 +107,37 @@ export default async function check(app) {
 
   const lost = (who, lang, width) => step(`lost ${lang} ${width}: a lost answer is looked up, and a refusal by the store is explained`, async () => {
     const { id } = await order(who, { chair: 1 }), context = await device(who, lang, width), { page } = await open(context, "/account/orders/" + id), h = hands(page, lang);
-    // Saved, but nobody heard it: the order itself tells.
+    // Saved, but nobody heard it: the order itself tells, also when the person comes back to the page and that newer read is quicker.
     await page.route("**/cancel", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    let reads = 0;
+    await page.route("**/api/shopper/orders/" + id, async route => {
+      if (++reads === 1) { await focus(page); await page.waitForTimeout(1000); }
+      await route.continue();
+    });
     await press(h.cancel);
     await press(h.yesCancel);
     await h.told.getByText(h.w("أُلغي الطلب.", "The order is cancelled.")).waitFor();
+    assert.ok(reads >= 2, "a newer read began");
+    // Saved, nobody heard it, and the order cannot be read either: nobody knows yet. The next read tells.
+    const { id: dark } = await order(who, { chair: 1 });
+    await page.goto(origin + "/account/orders/" + dark, { waitUntil: "networkidle" });
+    await page.route("**/cancel", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route("**/api/shopper/orders/" + dark, route => route.abort(), { times: 1 });
+    await press(h.cancel);
+    await press(h.yesCancel);
+    await h.told.getByText(h.w("لا نعرف بعد هل أُلغي الطلب.", "We do not know yet whether the order was cancelled.")).waitFor();
+    await healthy(page);
+    await press(page.locator('main [role="alert"]').getByRole("button", { name: h.w("حاول مرة أخرى", "Try again") }));
+    await h.told.getByText(h.w("أُلغي الطلب.", "The order is cancelled.")).waitFor();
+    // Received: the server's yes is enough, whatever becomes of the read after it.
+    const { id: got } = await order(who, { chair: 1 });
+    for (const act of ["accept", "pack", "ship"]) await store("test-two", got, act);
+    await page.goto(origin + "/account/orders/" + got, { waitUntil: "networkidle" });
+    await page.route("**/api/shopper/orders/" + got, route => route.abort(), { times: 1 });
+    await press(h.received);
+    await press(h.yesReceived);
+    await h.told.getByText(h.w("سجّلنا أن الطلب وصلك.", "It is saved that you received the order.")).waitFor();
+    assert.equal(await partOf(got, "test-two"), "completed");
     // Never arrived.
     const { id: other } = await order(who, { chair: 1 });
     await page.goto(origin + "/account/orders/" + other, { waitUntil: "networkidle" });

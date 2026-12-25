@@ -221,8 +221,17 @@ export function payWords({ code, order }: PayProblem, lang: Locale): string {
   }
 }
 
+/** W043: why a press did not open or end the payment. payment_closed: nobody can pay on this server, so it never says "try again". */
+export function stuckWords(code: PayProblem["code"], what: "company" | TestResult, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  if (code === "payment_closed") return t("الدفع غير متاح هنا بعد.", "Payment is not available here yet.");
+  return what === "company"
+    ? t("تعذّر فتح صفحة الدفع الآن. حاول مرة أخرى: تبقى العملية نفسها، فلا تدفع مرتين.", "The payment page could not be opened just now. Try again: it stays the same payment, so you never pay twice.")
+    : t("لم تُسجَّل النتيجة. حاول مرة أخرى.", "The result was not saved. Try again.");
+}
+
 /** W043: what became of the payment, in a title and a sentence. */
-export function stateWords(state: PaymentState, order: Pick<Order, "number">, lang: Locale): { title: string; text: string } {
+export function stateWords(state: PaymentState, order: Pick<Order, "number"> & Partial<Pick<Order, "payment">>, lang: Locale): { title: string; text: string } {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   switch (state) {
     case "waiting": return { title: t("لحظة واحدة!", "One moment!"), text: t("ننتظر نتيجة الدفع. من فضلك لا تغلق هذه الصفحة.", "We are waiting for the result of your payment. Please do not close this page.") };
@@ -232,7 +241,9 @@ export function stateWords(state: PaymentState, order: Pick<Order, "number">, la
     case "abandoned": return { title: t("توقفت عملية الدفع", "The payment was stopped"),
       text: t(`لم يُدفع ثمن الطلب ${order.number}، ولم يعد قائمًا. سلتك كما هي.`, `Order ${order.number} was not paid, so it is over. Your basket is as it was.`) };
     case "expired": return { title: t("انتهى وقت الدفع", "The time to pay is over"),
-      text: t(`لم يصلنا دفع للطلب ${order.number} في الوقت المحدد، ولم تعد منتجاته محجوزة لك. سلتك كما هي.`, `No payment for order ${order.number} reached us in time, and its products are not kept for you any more. Your basket is as it was.`) };
+      text: t(`لم يصلنا دفع للطلب ${order.number} في الوقت المحدد، ولم تعد منتجاته محجوزة لك. سلتك كما هي.`, `No payment for order ${order.number} reached us in time, and its products are not kept for you any more. Your basket is as it was.`)
+        // Real money can still arrive after that. The server sends it back. A test payment takes none.
+        + (isTest(order.payment?.provider ?? "") ? "" : t(" وإذا خُصم منك مبلغ فسيعود إليك.", " If money was taken, it goes back to you.")) };
   }
 }
 

@@ -219,7 +219,15 @@ export default async function check(app) {
     }
     await healthy(page, errors);
     await calm(h.pay);
+    // While the order is on its way the choice stands still, and looks so.
+    let arrive;
+    const held = new Promise(done => { arrive = done; }), chosen = () => page.locator("main input:checked").evaluateAll(all => all.map(({ value }) => value).join()), choice = await chosen();
+    await page.route("**" + ordersApi, async route => { if (route.request().method() === "POST") await held; await route.continue(); });
     await h.pay.dblclick();
+    await h.button("جارٍ الإرسال…", "Sending…").waitFor();
+    for (const other of [...["Google Pay", "The first street"].map(hasText => page.locator("main label").filter({ hasText })), h.button("عنوان جديد", "New address")]) await other.click({ force: true });
+    assert.deepEqual([await chosen(), await page.locator("dialog[open]").count(), await page.locator('main [type="radio"]:not([aria-disabled="true"])').count()], [choice, 0, 0], "the choice stands still");
+    arrive();
     const first = await atPayment(page);
     assert.deepEqual([await made(who), sent.length, "coupon" in sent[0]], [before + 1, 1, false], "one order, asked for once");
     const kept = await one("SELECT p.method, o.ship_to->>'fullAddress' AS ship, o.bill_to->>'fullAddress' AS bill FROM souqak.shopper_orders o JOIN souqak.shopper_order_payments p ON p.order_id = o.id WHERE o.id = $1", [first]);
@@ -265,6 +273,12 @@ export default async function check(app) {
     await until("it is over", () => heading(page), h.w("انتهى وقت الدفع", "The time to pay is over"));
     await shot(page, `W043-expired-${lang}-${width}-built`);
     await healthy(page);
+    // Real money can still come too late, a test payment takes none.
+    const back = page.getByText(h.w("وإذا خُصم منك مبلغ فسيعود إليك.", "If money was taken, it goes back to you."));
+    assert.equal(await back.count(), 0, "a test payment takes no money");
+    await as(null, "UPDATE souqak.shopper_order_payments SET provider = 'company' WHERE order_id = $1", [id]);
+    await focus(page);
+    await back.waitFor();
     await context.close();
   });
 
@@ -329,6 +343,16 @@ export default async function check(app) {
     await hands(late, lang).button("المتابعة إلى الدفع", "Go on to payment").waitFor();
     await shot(late, `W043-late-${lang}-${width}-built`);
     await late.close();
+    // SIMULATED: nobody can pay on this server any more. The page says so, and no button offers to try again.
+    const shut = await context.newPage(), says = hands(shut, lang);
+    await shut.route("**/payment/start", route => route.fulfill({ status: 503, json: { error: "payment_closed" } }));
+    await shut.goto(origin + here, { waitUntil: "load" });
+    await press(says.button("المتابعة إلى الدفع", "Go on to payment"));
+    await says.alert.getByText(h.w("الدفع غير متاح هنا بعد.", "Payment is not available here yet.")).waitFor();
+    assert.deepEqual([await shut.locator("main button").count(), await shut.getByText(h.w("حاول مرة أخرى", "Try again")).count()], [0, 0]);
+    await shot(shut, `W043-closed-${lang}-${width}-built`);
+    await healthy(shut);
+    await shut.close();
     // Now the company tells the server, and nobody touches the page.
     await on.ask(who, `${ordersApi}/${id}/payment`, { result: "succeeded" });
     await atDone(page);
@@ -372,10 +396,26 @@ export default async function check(app) {
 
   // The whole server without a payment, so nothing else may run beside it.
   await step("closed: where nobody can pay both buttons are off and say why", async () => {
-    delete process.env.SOUQAK_SIMULATED_PAYMENT;
-    try {
-      await fill("vendor", { chair: 1 });
-      const context = await device("vendor");
+    const context = await device("vendor"), { id } = await order("vendor", { chair: 1 }, { result: null });
+    const nobodyPays = async work => {
+      delete process.env.SOUQAK_SIMULATED_PAYMENT;
+      try { await work(); } finally { process.env.SOUQAK_SIMULATED_PAYMENT = "1"; }
+    };
+    // An order from before that waits for its payment. The server's own refusal, and no button that offers to try again.
+    await nobodyPays(async () => {
+      const { page } = await open(context, "/checkout/payment/" + id), h = hands(page, "en");
+      const [answer] = await Promise.all([page.waitForResponse(`${origin}${ordersApi}/${id}/payment`), press(h.ends.succeeded)]);
+      assert.deepEqual([answer.status(), (await answer.json()).error], [503, "payment_closed"]);
+      await h.alert.getByText("Payment is not available here yet.").waitFor();
+      assert.deepEqual([await heading(page), await page.locator("main button").count(), await page.getByText("Try again").count()], ["This order is not paid yet", 0, 0]);
+      assert.equal(await page.getByRole("link", { name: "Back to the basket" }).count(), 1);
+      await shot(page, "W043-refused-en-1440-built");
+      await healthy(page);
+    });
+    // While that order waits, the checkout speaks of it first. So it ends before the rest.
+    await on.ask("vendor", `${ordersApi}/${id}/payment`, { result: "failed" });
+    await fill("vendor", { chair: 1 });
+    await nobodyPays(async () => {
       for (const [address, name] of [["/checkout", "next"], ["/checkout?step=payment", "pay"]]) {
         const { page, errors } = await open(context, address), button = hands(page, "en")[name], before = await made("vendor");
         await page.getByText("Payment is not available here yet.").waitFor();
@@ -386,8 +426,8 @@ export default async function check(app) {
         assert.deepEqual([page.url(), await made("vendor")], [origin + address, before]);
         await healthy(page, errors);
       }
-      await context.close();
-    } finally { process.env.SOUQAK_SIMULATED_PAYMENT = "1"; }
+    });
+    await context.close();
   });
   await on.end();
 }
