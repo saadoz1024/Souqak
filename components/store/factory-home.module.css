@@ -1,0 +1,59 @@
+/* F001, with the look of the supplier's home. The lists and their phone view come from products.module.css, the pill's colours from supplier-requests.module.css. */
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; margin-block-end: 16px; }
+.figure, .action { display: flex; align-items: center; gap: 8px; min-block-size: 82px; padding: 16px; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.figure:hover, a.action:hover { border-color: var(--purple); }
+.figure > span:last-child, .action > .round + span { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.figure span span, .action span span { color: var(--grey); font-size: 12px; line-height: 18px; }
+.figure b { font-size: 20px; font-weight: 600; line-height: 30px; }
+.round { display: grid; place-items: center; flex: none; inline-size: 48px; block-size: 48px; border-radius: 50%; color: var(--purple); background: rgb(116 68 164 / 5%); }
+.figure[data-tone="completed"] .round { color: #067647; background: #ecfdf3; }
+.figure[data-tone="production"] .round { color: #b54708; background: #fef6ee; }
+
+.quick { margin-block-end: 16px; padding: 20px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.quick h2, .bar h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.quick ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-block-start: 16px; }
+.action { block-size: 100%; background: #f9fafc; }
+.action b { font-size: 14px; font-weight: 500; line-height: 22px; }
+/* What cannot be done now fades. The reason below it stays easy to read. */
+.later .round, .later b { opacity: .5; }
+.corner { flex: none; align-self: flex-start; margin-inline-start: auto; color: var(--purple); }
+
+.part { margin-block-end: 16px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; min-block-size: 60px; padding: 8px 16px; border-radius: 16px 16px 0 0; background: #fff; }
+.bar p { color: var(--grey); font-size: 12px; line-height: 18px; }
+.bar a { display: flex; align-items: center; gap: 8px; min-block-size: 44px; color: var(--purple); font-weight: 500; }
+.bar a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.list td, .most td { block-size: 56px; font-size: 14px; line-height: 20px; }
+.list td b { font-weight: 500; white-space: nowrap; }
+.list th:nth-child(1) { inline-size: 11%; }
+.list th:nth-child(2), .list th:nth-child(3) { inline-size: 20%; }
+.list th:nth-child(7) { inline-size: 10%; }
+.list td .act { color: var(--purple); }
+.most th:nth-child(1) { inline-size: 56%; }
+.two { display: grid; min-inline-size: 0; }
+.two small { color: var(--grey); font-size: 12px; line-height: 18px; }
+
+.notices { border-radius: 0 0 16px 16px; background: #fff; }
+.notices li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; padding: 12px 16px; border-block-start: 1px solid var(--soft-line); overflow-wrap: anywhere; }
+.notices b { font-size: 14px; font-weight: 500; line-height: 20px; }
+.notices p, .notices time { color: var(--grey); font-size: 12px; line-height: 18px; }
+.notices p { grid-column: 1; }
+.notices time { grid-area: 1 / 2 / span 2; white-space: nowrap; }
+
+.failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-block-end: 16px; padding: 8px 16px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.failed a { display: flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+
+/* A finger needs more room than the 28 pixels of the drawing. */
+@container (max-width: 1000px) {
+  .list td .act { inline-size: 44px; block-size: 44px; }
+}
+@media (max-width: 640px) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .figure { flex-direction: column; align-items: flex-start; block-size: 100%; padding: 12px; }
+  .quick { padding: 15px; }
+  .notices li { grid-template-columns: minmax(0, 1fr); }
+  .notices time { grid-area: auto; }
+}
+@media (forced-colors: active) {
+  .round { outline: 1px solid; outline-offset: -1px; }
+}
