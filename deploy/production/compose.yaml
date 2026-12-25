@@ -145,6 +145,13 @@ services:
     env_file:
       - ./local/${SYSTEM_NAME:?}/app.env
       - ./local/${SYSTEM_NAME:?}/worker.env
+    healthcheck:
+      # It has no address to ask. The first check comes after 10 seconds, so a worker that ends at once, such as
+      # with a wrong setting, never gets healthy and `start.mjs up` fails.
+      test: ["CMD", "true"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   # Invented companies. No money moves and nobody real signs in.
   payment-company:

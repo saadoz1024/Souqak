@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parseEnv } from "node:util";
-import { cleanEnv, complete, laterServices, main, newSystem, readCommand, settingsFrom, writeSettings } from "../tools/start.mjs";
+import { cleanEnv, complete, main, newSystem, readCommand, settingsFrom, writeSettings } from "../tools/start.mjs";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const compose = read("deploy/production/compose.yaml");
@@ -32,14 +32,13 @@ function reaches(file) {
 }
 
 /** main() of start.mjs with a pretended Docker. `answer` is what Docker prints when start.mjs asks it something. */
-async function run(local, args, answer = () => "") {
-  const calls = [];
+async function run(local, args, answer = () => "", { calls = [], fails = () => false } = {}) {
   const said = [];
   const code = await main(args, {
     local,
     docker(call) {
       calls.push(call.join(" "));
-      return { ok: true, text: answer(call.join(" ")) };
+      return { ok: !fails(call.join(" ")), text: answer(call.join(" ")) };
     },
     health: async () => ({ alive: true, ready: true }),
     say: line => said.push(line),
@@ -69,8 +68,8 @@ test("the first start makes new secrets, and a later one keeps every setting", t
   assert.equal(system.SYSTEM_APP_PORT, "3200");
   assert.equal(system.SYSTEM_SIGN_IN_PORT, "3207");
   const secrets = Object.entries(system).filter(([, value]) => value.length === 64);
-  assert.equal(secrets.length, 12);
-  assert.equal(new Set(secrets.map(([, value]) => value)).size, 12);
+  assert.equal(secrets.length, 14);
+  assert.equal(new Set(secrets.map(([, value]) => value)).size, 14);
   assert.notEqual(newSystem("main", 3200).SYSTEM_OWNER_PASSWORD, system.SYSTEM_OWNER_PASSWORD);
 
   const file = join(made, "app.env");
@@ -111,6 +110,27 @@ test("every switch of access-switches.ts is open in the local system", () => {
   const switches = [...read("lib/server/access-switches.ts").matchAll(/: "(SOUQAK_[A-Z_]+)"/g)].map(([, name]) => name);
   assert.ok(switches.length >= 7);
   for (const name of [...switches, "SOUQAK_MESSAGES"]) assert.equal(app[name], "1", name);
+});
+
+const connections = new URL("../lib/server/integrations.ts", import.meta.url);
+test("the first start fills every connection but the map", { skip: !existsSync(connections) && "comes with the join" }, async () => {
+  const { readIntegrations } = await import(connections.href);
+  const { states } = readIntegrations(settingsFrom(newSystem("main", 3200))["app.env"]);
+  assert.deepEqual(Object.keys(states).filter(name => states[name] === "off"), ["map"]);
+});
+
+test("the key for digital codes is 32 bytes in base64, and follows from system.env", () => {
+  const system = newSystem("main", 3200);
+  const key = settingsFrom(system)["app.env"].SOUQAK_CODES_KEY;
+  assert.match(key, /^[A-Za-z0-9+/]{43}=$/);
+  assert.equal(Buffer.from(key, "base64").toString("hex"), system.SYSTEM_CODES_KEY);
+});
+
+const example = "deploy/production/env.example";
+test("env.example names every setting of the local files", { skip: !existsSync(new URL("../" + example, import.meta.url)) && "comes with the join" }, () => {
+  const named = Object.keys(parseEnv(read(example)));
+  const used = Object.values(settingsFrom(newSystem("main", 3200))).flatMap(Object.keys);
+  assert.deepEqual(used.filter(name => !named.includes(name)), []);
 });
 
 test("settings of the shell do not reach Compose", () => {
@@ -169,11 +189,40 @@ test("down keeps the data, and says which command would delete it", async t => {
   assert.match(said, /docker volume prune --all/);
 });
 
-test("Compose has every service, and starts the later ones with the file that start.mjs waits for", () => {
-  for (const name of ["app", "worker", "database", "storage", "scanner", "mailbox", "migrate"]) assert.ok(services.includes(name), name);
-  for (const [name, file] of Object.entries(laterServices)) {
-    assert.ok(service(name).includes(`command: ["node", "${file}"]`), name);
+test("one command starts the servers, then prepares the database, then starts the app and the worker", async t => {
+  const local = folder(t);
+  const { calls, said } = await run(local, ["up"]);
+  const place = end => calls.findIndex(call => call.endsWith(end));
+  const order = [place(" build app payment-company sign-in-company"), place(" database storage scanner mailbox"),
+    place(" run --rm migrate"), place(" app worker payment-company sign-in-company")];
+  assert.deepEqual(order, order.toSorted((one, other) => one - other), calls.join("\n"));
+  assert.ok(order[0] > 0, calls.join("\n"));
+  for (const index of [order[1], order[3]]) assert.match(calls[index], / up --detach .*--wait /);
+
+  const app = parseEnv(readFileSync(join(local, "main", "app.env"), "utf8"));
+  const system = parseEnv(readFileSync(join(local, "main", "system.env"), "utf8"));
+  for (const secret of [app.SOUQAK_CODES_KEY, ...Object.values(system).filter(value => value.length === 64)]) {
+    assert.ok(!`${calls.join("\n")}\n${said}`.includes(secret));
   }
+});
+
+test("neither the app nor the worker starts on a database that could not be prepared", async t => {
+  const calls = [];
+  await assert.rejects(run(folder(t), ["up"], undefined, { calls, fails: call => call.endsWith(" run --rm migrate") }),
+    /This step failed: Preparing the database/);
+  assert.ok(calls.at(-1).endsWith(" run --rm migrate"));
+});
+
+test("Compose has every service, and starts again whatever ends by itself", () => {
+  assert.deepEqual(services, ["network", "database", "storage", "scanner", "mailbox", "migrate", "app", "worker",
+    "payment-company", "sign-in-company"]);
+  assert.deepEqual(services.filter(name => !/^    restart: unless-stopped$/m.test(service(name))), ["migrate"]);
+  for (const [name, file] of [["migrate", "migrate"], ["worker", "worker"], ["payment-company", "test-payment-company"],
+    ["sign-in-company", "test-sign-in-company"]]) {
+    assert.ok(service(name).includes(`command: ["node", "tools/${file}.mjs"]`), name);
+  }
+  // A worker that ends at once must not count as started: the first check comes after the interval.
+  assert.match(service("worker"), /^    healthcheck:\n      test: \["CMD", "true"\]\n      interval: 10s$/m);
 });
 
 test("the image gets what it needs, and no demo or sample data", () => {
