@@ -80,6 +80,25 @@ test("not ready with a key for digital codes that would only switch them off", a
   }
 });
 
+test("not ready with a payment company but without the login for payments, and the log names it", async t => {
+  const said = t.mock.method(console, "error", () => {});
+  const company = { SOUQAK_PAYMENT: "test", SOUQAK_PAYMENT_URL: "http://127.0.0.1:4000",
+    SOUQAK_PAYMENT_KEY: "invented", SOUQAK_PAYMENT_NOTICE_SECRET: "invented" };
+  t.after(() => {
+    for (const setting of [...Object.keys(company), "SOUQAK_PAYMENTS_DATABASE_URL"]) delete process.env[setting];
+  });
+  connect();
+  Object.assign(process.env, company);
+  // Compose passes an unset setting as an empty text.
+  for (const login of ["", " "]) {
+    process.env.SOUQAK_PAYMENTS_DATABASE_URL = login;
+    assert.deepEqual(await ask(), notReady);
+    assert.deepEqual(said.mock.calls.at(-1)?.arguments, ["Not ready:", "SOUQAK_PAYMENTS_DATABASE_URL"]);
+  }
+  process.env.SOUQAK_PAYMENTS_DATABASE_URL = "postgresql://invented@database.example/souqak";
+  assert.equal((await ask()).status, 200);
+});
+
 test("not ready with a half-filled block of settings, and the log names the missing one", async t => {
   const said = t.mock.method(console, "error", () => {});
   for (const [missing, half] of Object.entries({

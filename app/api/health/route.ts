@@ -7,6 +7,7 @@
 // It answers under any host name, because such a check calls the container by its address. It does not notice a
 // database change that has not run yet: the release runs tools/migrate.mjs before the new app gets visitors.
 import { appDatabase } from "../../../lib/server/db.ts";
+import { integrations, wrongSetting } from "../../../lib/server/integrations.ts";
 import { app } from "../../../lib/server/request.ts";
 
 export const runtime = "nodejs";
@@ -30,12 +31,19 @@ function checkCodesKey() {
   if (key && Buffer.from(key, "base64").length !== 32) throw Error("SOUQAK_CODES_KEY must be 32 random bytes in base64");
 }
 
+/** With a payment company but without this login nobody can pay, and the shop would only say that payment is off. */
+function checkPaymentsLogin() {
+  if (integrations().payment && !process.env.SOUQAK_PAYMENTS_DATABASE_URL?.trim())
+    throw wrongSetting("SOUQAK_PAYMENTS_DATABASE_URL", "is missing, but SOUQAK_PAYMENT is set");
+}
+
 async function ask() {
   try {
     checkCodesKey();
     const database = await appDatabase();
     // app() also reads the settings, and throws when one is wrong.
     if (!database || !await app()) return false;
+    checkPaymentsLogin();
     await database.query(null, "SELECT 1", [], { readOnly: true, signal: AbortSignal.timeout(limitMs) });
     return true;
   } catch (error) {
