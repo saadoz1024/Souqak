@@ -237,6 +237,13 @@ export const isExpired = (expires: string, now = Date.now()) => new Date(now + 3
 
 // ---------------------------------------------------------------- W050: my addresses
 
+/** `label`: the name that the person gave it, such as "Office". It comes once its lines in WISHES.md are in. */
+export type NamedAddress = Address & { label?: string | null };
+export const addressName = ({ label, firstName, lastName }: Pick<NamedAddress, "label" | "firstName" | "lastName">) => label || `${firstName} ${lastName}`;
+/** "King Fahd Road, Al Olaya, Riyadh 12345" */
+export const addressLine = ({ fullAddress, district, city, postalCode }: Pick<Address, "fullAddress" | "district" | "city" | "postalCode">, lang: Locale) =>
+  [fullAddress.replace(/\s*\n\s*/g, lang === "ar" ? "، " : ", "), district, city].filter(Boolean).join(lang === "ar" ? "، " : ", ") + " " + postalCode;
+
 /** Making it the default, or deleting it. Adding and editing are in the form (components/store/address-form.tsx). */
 export const changeAddress = async (account: string, { id, revision }: Pick<Address, "id" | "revision">, action: "default" | "delete", send: Send = fetch) =>
   tell(await call(send, account, `/api/account/addresses/${encodeURIComponent(id)}`, { action, revision }),
@@ -253,10 +260,15 @@ const nothing: Record<Doing, Words> = {
   order: ["لم يُلغَ الطلب.", "The order was not cancelled."], method: ["لم يتغيّر شيء.", "Nothing has changed."], address: ["لم يتغيّر شيء.", "Nothing has changed."],
 };
 
-/** What happened, what is safe and what to do next. Whatever it was about has been read again before `stale`, `missing` and `unconfirmed` are said. */
-export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | "waitMs">, doing: Doing, lang: Locale): string {
+/** What happened, what is safe and what to do next. Whatever it was about is read again before `stale`, `missing` and `unconfirmed` are said.
+ * `read`: whether that reading came through. Without it the page still shows the old state, and says so. */
+export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | "waitMs">, doing: Doing, lang: Locale, read = true): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const same = t(...nothing[doing]);
+  if (!read && problem === "unconfirmed") return t("انقطع الاتصال، ولا نعرف إن حُفظ التغيير. حمّل الصفحة من جديد لترى المحفوظ.",
+    "The connection broke, and we do not know whether your change was saved. Load the page again to see what is saved.");
+  if (!read && (problem === "stale" || problem === "missing")) return t(`تغيّر هذا في مكان آخر. ${same} حمّل الصفحة من جديد.`,
+    `This was changed elsewhere. ${same} Load the page again.`);
   switch (problem) {
     case "invalid": return t("راجع الحقول المحددة.", "Look at the marked fields.");
     case "stale": return doing === "profile"

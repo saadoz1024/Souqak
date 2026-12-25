@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   canCancel, cancelOrder, orderTabs, orderWords, ordersAddress, pageNumbers, pagesOf, problemWords, readOrder, refused, weekday, type OrderTab,
 } from "../../lib/my-account";
 import { nameOrder, paidWith, townWords } from "../../lib/payment";
 import type { Order } from "../../lib/server/orders";
 import { AccountFrame, goneBy, type AccountPage, type Gone } from "./account-frame";
+import { AccountQuestion } from "./account-question";
 import { Money, Picture } from "./order-summary";
-import { changed, openQuestion } from "./question";
 import css from "./my-orders.module.css";
 
 /** W046: the person's orders, by their state. */
@@ -45,7 +45,7 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
         // What stands on the page is read again before anything is said about it.
         const now = await readOrder(owner, id);
         if (!refused(now)) put(now.value);
-        setNote({ good: false, words: problemWords(told, "order", lang) });
+        setNote({ good: false, words: problemWords(told, "order", lang, !refused(now)) });
       }
     }
     setAsked(null); setBusy(false); working.current = false;
@@ -75,7 +75,14 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
           </nav>
         )}
       </div>
-      {asked && <Ask lang={lang} order={asked} busy={busy} close={() => { if (!working.current) setAsked(null); }} cancel={() => cancel(asked)} />}
+      {asked && (
+        <AccountQuestion title={<>{t("إلغاء الطلب ", "Cancel order ")}<bdi dir="ltr">{asked.number}</bdi>{t("؟", "?")}</>}
+          text={asked.stores.some(({ status }) => status !== "new" && status !== "cancelled")
+            ? t("يُلغى فقط ما لم يؤكده متجره بعد. الباقي يصلك كالمعتاد.", "Only what its store has not confirmed yet is cancelled. The rest still comes to you.")
+            : t("لا يمكن التراجع عن الإلغاء.", "This cannot be undone.")}
+          keep={t("الاحتفاظ بالطلب", "Keep the order")} act={busy ? t("جارٍ الإلغاء…", "Cancelling…") : t("إلغاء الطلب", "Cancel order")}
+          busy={busy} close={() => { if (!working.current) setAsked(null); }} go={() => cancel(asked)} />
+      )}
     </AccountFrame>
   );
 
@@ -108,28 +115,4 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
       </article>
     );
   }
-}
-
-/** The question before an order is cancelled. A component of its own, so that it stays the same one while the page changes. */
-function Ask({ lang, order, busy, close, cancel }: { lang: AccountPage["lang"]; order: Order; busy: boolean; close: () => void; cancel: () => void }) {
-  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    openQuestion(dialog.current!);
-    return () => {
-      // It leaves the page while it is open: the next press must not reach what lies below, and the keyboard gets its place back.
-      changed();
-      setTimeout(() => { if (opener?.isConnected && document.activeElement === document.body) opener.focus(); });
-    };
-  }, []);
-  const part = order.stores.some(({ status }) => status !== "new" && status !== "cancelled");
-  return (
-    <dialog ref={dialog} className={css.ask} aria-labelledby="ask-title" onClose={close}>
-      <h2 id="ask-title">{t("إلغاء الطلب ", "Cancel order ")}<bdi dir="ltr">{order.number}</bdi>{t("؟", "?")}</h2>
-      <p>{part ? t("يُلغى فقط ما لم يؤكده متجره بعد. الباقي يصلك كالمعتاد.", "Only what its store has not confirmed yet is cancelled. The rest still comes to you.") : t("لا يمكن التراجع عن الإلغاء.", "This cannot be undone.")}</p>
-      <div><button type="button" className={css.press} data-safe="" onClick={close}>{t("الاحتفاظ بالطلب", "Keep the order")}</button>
-        <button type="button" className={css.cancel} aria-disabled={busy || undefined} onClick={cancel}>{busy ? t("جارٍ الإلغاء…", "Cancelling…") : t("إلغاء الطلب", "Cancel order")}</button></div>
-    </dialog>
-  );
 }

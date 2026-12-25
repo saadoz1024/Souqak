@@ -30,11 +30,6 @@
 .pages { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-block-start: 24px; }
 .pages > * { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; border-radius: 12px; color: #1f242e; font-size: 14px; font-weight: 500; }
 .pages [aria-current] { background: var(--purple); color: #fff; }
-.ask { inline-size: min(480px, calc(100% - 32px)); margin: auto; padding: 24px; border: 0; outline: 1px solid transparent; border-radius: 16px; background: #fff; color: #1f242e; }
-.ask::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
-.ask h2 { font-size: 18px; font-weight: 500; line-height: 28px; }
-.ask p { margin-block: 8px 24px; color: var(--grey); font-size: 14px; line-height: 22px; }
-.ask > div { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 760px) {
   .body { padding-inline: 15px; }
   .tabs { display: flex; overflow-x: auto; }
