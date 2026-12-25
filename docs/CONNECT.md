@@ -147,7 +147,7 @@ node tools/make-staff.mjs <your email> --all
 | Address | `https://<project-ref>.storage.supabase.co/storage/v1/s3` ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | `https://storage.googleapis.com` ([source](https://docs.cloud.google.com/storage/docs/interoperability)) |
 | Region | The project's region | Any value is accepted, the bucket's location is recommended ([source](https://docs.cloud.google.com/storage/docs/authentication/signatures)) |
 | Key | Made in the Storage S3 settings ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | An HMAC key of a service account: Cloud Storage, Settings, Interoperability ([source](https://docs.cloud.google.com/storage/docs/authentication/managing-hmackeys)) |
-| Watch out | The key opens every bucket of the project and passes all row rules, so it stays on the server ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | Give the service account rights on this one bucket only. Deleted files can be restored for 7 days, unless you set 0 there ([source](https://docs.cloud.google.com/storage/docs/soft-delete)) |
+| Watch out | The key opens every bucket of the project and passes all row rules, so it stays on the server ([source](https://supabase.com/docs/guides/storage/s3/authentication)) | Give the service account rights on this one bucket only. It keeps deleted files for 7 days, see below |
 
 **Settings**
 
@@ -159,13 +159,26 @@ node tools/make-staff.mjs <your email> --all
 | `SOUQAK_S3_KEY` | The access key's ID |
 | `SOUQAK_S3_SECRET` | The access key's secret |
 
-**The bucket must be private.** Supabase buckets are [private by default](https://supabase.com/docs/guides/storage/buckets/fundamentals). On Google, switch on [public access prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention).
+**The bucket must be private.** Supabase buckets are [private by default](https://supabase.com/docs/guides/storage/buckets/fundamentals). On Google, switch on [public access prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention). Souqak cannot see whether a bucket is private. Only the test below shows it.
+
+**Deleted files can stay in the bucket.** When a file is deleted, for example an identity paper, Souqak deletes the current copy and nothing else. A storage that keeps older copies still has the paper, and whoever manages the bucket can bring it back. Set this before the first real file:
+
+| Storage | What it keeps | What to set |
+|---|---|---|
+| Google | Every deleted file for 7 days. This is [on by default](https://docs.cloud.google.com/storage/docs/soft-delete), and an organisation can have another number. With [Object Versioning](https://docs.cloud.google.com/storage/docs/object-versioning) every deleted file stays until somebody removes it | Soft delete to 0. Files deleted before that [stay until their old time ends](https://docs.cloud.google.com/storage/docs/disable-soft-delete). Object Versioning off |
+| Supabase | Nothing, a delete is [permanent](https://supabase.com/docs/guides/storage/management/delete-objects). Only a bucket with object versioning keeps earlier versions | Object versioning off |
+| Amazon | Nothing, versioning is [off by default](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html). Once it was on, it can only be paused, and deleted files [are not erased](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html) | A bucket that never had versioning, or a rule that [removes old versions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/DeletingObjectVersions.html) |
+
+The other side: a file deleted by mistake is then gone for good. If you keep the 7 days, do not promise people that a deleted paper is gone at once.
 
 **On Amazon S3** the key also needs the right `s3:ListBucket`. Without it a missing file answers [403 instead of 404](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html), and Souqak takes that for a fault of the storage.
 
 **Moving to another bucket.** The settings do not move files. Stop the app and the worker, copy everything, change the settings and start again. Empty the old bucket last. With an empty new bucket every file counts as missing, files that wait for the scan are passed over without a message, and Souqak forgets which files it still had to delete in the old one. Not tried.
 
-**Test.** Upload a product picture and wait until it is scanned. Open it in the shop. Then open the file's storage address without signing in: it must be refused.
+**Test**, before the first real file. Not tried: the code ran only against an S3 server in Docker, never against Supabase, Google or Amazon.
+1. Upload a product picture, wait until it is scanned and open it in the shop. That is one upload and two downloads. Souqak refuses a download that does not say its length. Then the picture waits for its scan without end, and the worker writes `The worker could not scan files: StorageError` again and again: this storage cannot be used as it is.
+2. Open the file's storage address without signing in. It must be refused.
+3. Delete the picture in Souqak, wait two minutes and look into the bucket, with deleted files and old versions shown. Nothing may be left.
 
 **Costs to look up.** Stored GB, traffic going out, number of requests, and the largest file allowed. On Supabase's free plan a file may be [at most 50 MB](https://supabase.com/docs/guides/storage/uploads/file-limits).
 
