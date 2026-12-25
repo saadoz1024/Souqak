@@ -49,16 +49,18 @@ The full list of names is in [`deploy/production/env.example`](../deploy/product
 | `SOUQAK_ORIGIN` | The address people use, such as `https://www.example.com`. It must start with `https://`, except on this computer. No slash at the end |
 | `SOUQAK_ADDRESS_HEADER` | The name of the header in which our own proxy writes the visitor's network address. Required with an `https` address. The header must hold exactly one address |
 | `SOUQAK_TWO_STEP_KEY` | 64 hexadecimal characters, made by us. It opens the saved two-step sign-in secrets |
+| `SOUQAK_CODES_KEY` | 32 random bytes in base64, made by us. It closes the codes that digital products sell. Without it such codes are off |
 | `SOUQAK_CODE_DIGITS` | Length of the code in a mail, 8 to 12. Set `8`. Without it a code has 64 characters |
 | `SOUQAK_PASSWORD_LENGTH` | Shortest new password, 8 to 64. Without it 12 |
 
-Make the two-step key on your own computer, and put it straight into the secret store:
+Make the two keys on your own computer, and put them straight into the secret store. The first line is for the two-step key, the second for the codes key:
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ```
 
-Keep a safe copy of it. With another key, people who use two-step sign-in can no longer get in with it.
+Keep a safe copy of both, apart from the copies of the database. With another two-step key, people who use two-step sign-in can no longer get in with it. Without the codes key every saved code is lost.
 
 **Test:** open `/api/health`. It answers 200 when the app and its database work, and 503 when they do not.
 
@@ -76,6 +78,9 @@ A key alone does not open everything. These stay closed on every server until th
 | `SOUQAK_RETURN_PHOTOS` | A store sees the buyer's photos of returned goods |
 | `SOUQAK_SUPPLIER_PICTURES` | Stores that may ask for quotes see the supplier's pictures |
 | `SOUQAK_MESSAGES` | Messages between people and businesses |
+| `SOUQAK_SERVICES` | Vendors see marketing companies, models and influencers |
+| `SOUQAK_AFFILIATES` | Vendors offer marketers a commission. Nothing is counted or paid yet |
+| `SOUQAK_BOOKING` | Vendors ask a model for a time. Nobody confirms it or is told yet |
 
 ---
 
@@ -114,6 +119,14 @@ node tools/migrate.mjs
 ```
 
 The first line tries everything and takes it back. The second does it. Tables it changes wait meanwhile, so run it at a quiet time.
+
+**The order at every release.** An old program must not meet the new database, and no program an unfinished one: a migration can also take back a right that an earlier one gave.
+
+1. Stop the app and the worker.
+2. Run `node tools/migrate.mjs` to its end.
+3. Only when it ended with exit code 0, start the new app and the new worker.
+
+All migrations are one transaction. When its error starts with `Nothing has changed`, the old app and worker may start again. When it says that the work may be saved or not, run it again before anything starts. On your own computer `node tools/start.mjs up` keeps this order by itself.
 
 The owner's login needs the right to create roles and must own the database. It does not need to be a superuser.
 
@@ -328,7 +341,7 @@ A real company may need fewer or other `SOUQAK_PAYMENT_...` names. They come wit
 | Saudi Post (SPL) shipping | Source not found |
 | Torod | Source not found, its [documents](https://docs.torod.co/) opened without text |
 
-**Settings:** `SOUQAK_DELIVERY`, the company's name. Today only `test`, which needs nothing else. A real company brings its own `SOUQAK_DELIVERY_...` names with its adapter.
+**Settings:** `SOUQAK_DELIVERY`, the company's name. Today only `test`, which also needs `SOUQAK_DELIVERY_NOTICE_SECRET`: at least 32 characters, made by us, that sign its notices. Without it `/api/health` answers 503 and the worker ends at once. A real company brings its own `SOUQAK_DELIVERY_...` names with its adapter.
 
 **National Address: a rule that is already in force.** Since 1 January 2026 every parcel company must put the National Address on each shipment, says the [Saudi Press Agency](https://www.spa.gov.sa/en/N2300857). People find theirs in Absher, Tawakkalna, Sehhaty or SPL. The transport authority's own text: source not found.
 
