@@ -40,3 +40,8 @@
   .act > button { inline-size: 100%; }
   .tabs a { flex: 1; justify-content: center; padding-inline: 8px; white-space: nowrap; }
 }
+
+/* An investor's date of birth: one question in three boxes */
+.birth { grid-column: 1 / -1; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.birth > legend { padding: 0; margin-block-end: 8px; font-weight: 500; }
+.birth > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.2fr); gap: 12px; max-inline-size: 520px; }

@@ -3,10 +3,12 @@
 import type { Locale } from "./catalog.ts";
 import { categories as shopCategories } from "./labels.ts";
 import type { BusinessProfile, Label, Side } from "./server/business-profile.ts";
-import { digits, minorOf, riyals, settle, shownIn } from "./settings.ts";
+import { digits, minorOf, riyals, settle, shownIn, type NoticeKind } from "./settings.ts";
 import { call, type Answer, type Send } from "./vendor-documents.ts";
 
 export type { BusinessProfile, Label, Side };
+/** Who has these settings. An investor is never listed and has no public profile. */
+export type Party = Side | "investor";
 
 /** The most the server takes: characters of one text, and texts of one list. */
 export const mostLetters = 100, mostItems = 20;
@@ -150,3 +152,16 @@ export const agreeToList = async (own: Own, seen: BusinessProfile, send: Send = 
 /** Takes the yes back at once, whatever was changed since. */
 export const stopListing = async (own: Own, seen: BusinessProfile, send: Send = fetch): Promise<Answer<BusinessProfile>> =>
   settle(await post(own, seen.kind, { action: "unlist" }, send), look(own, seen.kind, send), seen.revision, now => !now.listed);
+
+// ---------------------------------------------------------------- Notices
+
+/** The server answers with the kinds of every side. Those of the others would be switches that change nothing here. */
+const noticesOf = (side: Party, kinds: NoticeKind[]) => kinds.filter(({ kind }) => kind.startsWith(side + "."));
+/** The server's topics that have a card of their own, in the order of the page. */
+export const noticeTopics = ["orders", "quotes", "production", "stores", "payments", "stock", "messages", "reports"] as const;
+export type NoticeTopic = typeof noticeTopics[number] | "others";
+/** A card for each topic with a row. A topic that is new on the server comes last, so that no switch is ever lost. */
+export function noticeCards(side: Party, kinds: NoticeKind[]): { topic: NoticeTopic; rows: NoticeKind[] }[] {
+  const own = noticesOf(side, kinds), named = (topic: string) => (noticeTopics as readonly string[]).includes(topic);
+  return [...noticeTopics.map(topic => ({ topic, rows: own.filter(row => row.topic === topic) })), { topic: "others" as const, rows: own.filter(row => !named(row.topic)) }].filter(({ rows }) => rows.length);
+}

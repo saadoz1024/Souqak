@@ -2,11 +2,11 @@
 // What a supplier or a factory shows to others, and the owner's yes to be listed: /supplier/settings and /factory/settings. From the
 // drawings supplier-3 and factory-4, with only the fields that the server keeps. The drawn switch is a button here: the yes counts for
 // one saved version, so every later change asks for it again.
-import { Box as BoxIcon, Eye, Factory, Info, Plus, ShieldCheck, Store, X } from "lucide-react";
+import { Bell, Box as BoxIcon, Eye, Factory, Info, Plus, ShieldCheck, Store, UserRound, X } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   added, agreeToList, categories, cities, firstWrong, formOf, mostLetters, needed, readForm, saveProfile, separates, stopListing, wrongOf,
-  type Box, type BusinessProfile, type Form, type Label, type Need, type Side, type Wrong,
+  type Box, type BusinessProfile, type Form, type Label, type Need, type Party, type Side, type Wrong,
 } from "../../lib/business-settings";
 import type { Locale } from "../../lib/catalog";
 import { shownIn } from "../../lib/settings";
@@ -231,12 +231,12 @@ function WordList({ id, lang, label, hint, error, list, typed, off, change }: {
 
 // ---------------------------------------------------------------- The tabs
 
-export type SettingsTab = "" | "security";
-/** "Plans and payment" and "Notifications" are drawn too: the server keeps no plan for them, and the notices page knows only a vendor's. */
-export function SettingsTabs({ lang, side, store, current }: { lang: Locale; side: Side | "investor"; store: string; current: SettingsTab }) {
+export type SettingsTab = "" | "notifications" | "security";
+/** "Plans and payment" is drawn too: the server keeps no plan for them. */
+export function SettingsTabs({ lang, side, store, current }: { lang: Locale; side: Party; store: string; current: SettingsTab }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en, at = `/${side}/settings?store=${encodeURIComponent(store)}`;
-  const own = side === "factory" ? { icon: Factory, name: t("بيانات المصنع", "Factory details") } : side === "supplier" ? { icon: Store, name: t("بيانات المتجر", "Store details") } : null;
-  const tabs = [...(own ? [{ tab: "" as const, ...own }] : []), { tab: "security" as const, icon: ShieldCheck, name: t("الأمان", "Security") }];
+  const own = side === "factory" ? { icon: Factory, name: t("بيانات المصنع", "Factory details") } : side === "supplier" ? { icon: Store, name: t("بيانات المتجر", "Store details") } : { icon: UserRound, name: t("بياناتك", "Your details") };
+  const tabs = [{ tab: "" as const, ...own }, { tab: "notifications" as const, icon: Bell, name: t("الإشعارات", "Notifications") }, { tab: "security" as const, icon: ShieldCheck, name: t("الأمان", "Security") }];
   return (
     <nav className={css.tabs} aria-label={t("أقسام الإعدادات", "Parts of the settings")}>
       {tabs.map(({ tab, icon: Icon, name }) => <a key={tab} href={at + (tab && "&tab=" + tab)} aria-current={tab === current ? "page" : undefined}><Icon size={18} strokeWidth={1.5} aria-hidden="true" />{name}</a>)}
