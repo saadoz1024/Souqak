@@ -106,6 +106,44 @@ test("503 while the database is stopped, and 200 again after it", async () => {
   await health(200);
 });
 
+/** Stops the worker as Cloud Run does, SIGTERM and 10 seconds later SIGKILL, while a job of it waits for an answer. Then starts it again. */
+async function stopInTheMiddle() {
+  const worker = compose("ps", "--quiet", "worker");
+  const logs = () => { const { stdout, stderr } = spawnSync("docker", ["logs", worker], { encoding: "utf8", timeout: 60_000 }); return [stdout, stderr]; };
+  // Its jobs ask every 3 seconds and keep their connection. So a database that falls silent now leaves one of them
+  // waiting, for up to 20 seconds (worker-db.ts).
+  for (let tries = 0; sql("SELECT count(*) FROM pg_stat_activity WHERE usename = 'souqak_worker' AND state_change > now() - interval '2 seconds'") === "0"; tries += 1) {
+    assert.ok(tries < 60, "The worker asks the database nothing");
+    await pause(500);
+  }
+  const before = logs();
+  let seconds;
+  compose("pause", "database");
+  try {
+    await pause(4_000);
+    const asked = performance.now();
+    docker("stop", "-t", "10", worker);
+    seconds = (performance.now() - asked) / 1_000;
+  } finally {
+    compose("unpause", "database");
+  }
+  const code = Number(docker("inspect", "--format", "{{.State.ExitCode}}", worker));
+  const said = logs().map((text, index) => text.slice(before[index].length)).join("");
+  docker("start", worker);
+  return { code, seconds, said };
+}
+
+async function endsBeforeTheKill(t) {
+  const { code, seconds, said } = await stopInTheMiddle();
+  t.diagnostic(`docker stop -t 10 on the worker: code ${code} after ${seconds.toFixed(1)} seconds`);
+  // 137: it was killed.
+  assert.equal(code, 0);
+  // Without this line no job was waiting, and the stop would prove nothing.
+  assert.match(said, /^The worker stopped in the middle of: /m);
+}
+
+test("the worker ends by itself after SIGTERM while a job hangs, before it is killed", endsBeforeTheKill);
+
 test("the owner of the database is no superuser", () => {
   assert.equal(sql("SELECT rolsuper, rolcreaterole FROM pg_roles WHERE rolname = 'souqak_owner'"), "f|t");
 });
