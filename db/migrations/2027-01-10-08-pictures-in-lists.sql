@@ -2,7 +2,7 @@
 -- something to choose, the logo and the "verified" mark. The basket, the orders and the store's own list get the same.
 -- Also repaired: the search read the rating that stands on the product, which no review ever changes. Its stars, its
 -- filter and its order said something else than the page of the product.
--- DRAFT: it gets its number when it is joined, after DRAFT-one-language.sql. Both change souqak.search_catalog in place.
+-- DRAFT: it gets its number when it is joined, after 2027-01-10-07-one-language.sql. Both change souqak.search_catalog in place.
 BEGIN;
 
 -- ---------------------------------------------------------------- A store

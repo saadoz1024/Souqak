@@ -17,7 +17,7 @@ test("the list of a supplier's products", async t => {
   // Until the draft has its place in db/migrations, this file brings it, as the owner that the migrations run as.
   if (!(await admin("SELECT to_regprocedure($1) IS NOT NULL AS here", [name]))[0].here) {
     await pglite.exec("SET ROLE sq_owner");
-    await pglite.exec(readFileSync(new URL("../db/pilot/DRAFT-supplier-products.sql", import.meta.url), "utf8"));
+    await pglite.exec(readFileSync(new URL("../db/migrations/2027-01-10-16-supplier-products.sql", import.meta.url), "utf8"));
     await pglite.exec("RESET ROLE");
   }
 

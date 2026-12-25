@@ -1,7 +1,7 @@
 -- What the pages of Souqak's team could not read: who a member is, one person by their email, the pictures and the store
 -- of a product that waits, whether the check of products is on, the store in the money lists, and every waiting count in one call.
 -- A yes to a product covers exactly the pictures that were seen. And the lists of a store's own terms can start with the oldest.
--- DRAFT: it gets its number when it is joined, after DRAFT-pictures-in-lists.sql.
+-- DRAFT: it gets its number when it is joined, after 2027-01-10-08-pictures-in-lists.sql.
 BEGIN;
 
 CREATE FUNCTION souqak.store_names(store text) RETURNS jsonb

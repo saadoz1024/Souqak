@@ -391,7 +391,7 @@ export default async function check(app) {
   const form = page => { const box = page.locator("dialog[open]"); return { box, short: box.locator('[name="shortAddress"]'), label: () => box.locator('label[for$="shortAddress"]').innerText(), save: box.locator('[type="submit"]') }; };
   const short = (who, lang, width) => step(`short ${lang} ${width}: a short National Address is checked, kept with its address and copied into the order`, async () => {
     const book = async () => (await on.ask(who, bookApi)).addresses, street = "The short street", mine = async () => (await book()).find(({ fullAddress }) => fullAddress === street);
-    assert.ok("shortAddress" in (await book())[0], "this server does not keep a short address: DRAFT-short-address.sql and its lib/server/addresses.ts come first");
+    assert.ok("shortAddress" in (await book())[0], "this server does not keep a short address: 2027-01-10-12-short-address.sql and its lib/server/addresses.ts come first");
     await fill(who, { chair: 1 });
     const context = await device(who, lang, width), { page, errors } = await open(context, "/checkout?step=payment"), h = hands(page, lang), f = form(page), sent = [];
     page.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith(bookApi)) sent.push(request.postDataJSON().address.shortAddress); });

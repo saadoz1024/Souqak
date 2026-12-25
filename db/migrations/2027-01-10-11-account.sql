@@ -1,4 +1,3 @@
--- DRAFT, never applied yet. The lead gives it its number, and only then it goes into db/pilot/migrations.json.
 -- Apply after 2027-01-10-01, which makes the role sq_payments, under the same migration owner.
 --
 -- The shopper's account: a name for each address, a picture of the person, and the ways to pay that the

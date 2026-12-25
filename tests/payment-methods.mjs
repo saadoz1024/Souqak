@@ -1,4 +1,4 @@
-// What DRAFT-account.sql brings, on embedded PostgreSQL: the cards that a payment company keeps for a shopper,
+// What 2027-01-10-11-account.sql brings, on embedded PostgreSQL: the cards that a payment company keeps for a shopper,
 // the name of an address and the picture of the person. Run with: node --test tests/payment-methods.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

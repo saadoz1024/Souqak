@@ -1,4 +1,3 @@
--- DRAFT: gets its date and its place in db/pilot/migrations.json from the lead.
 -- One city is one place, however it is written, and a store may switch its shipping off or ask one price for
 -- every place. Apply after the store settings, the orders with their basket (fulfilment) and the store opening,
 -- under the same migration owner. The app before this file keeps working: every new column has a default.

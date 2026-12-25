@@ -1,6 +1,6 @@
 // The shopper's own account (W045, W046, W049, W050) and the store's returns in a real browser, on the embedded database.
 //   npm run build && node tools/app-local.mjs 3150 tools/checks/my-account.mjs
-// With SOUQAK_SHOTS=<folder> it also keeps pictures there. NOT RUN yet: it needs T2.2 and DRAFT-account.sql joined first.
+// With SOUQAK_SHOTS=<folder> it also keeps pictures there. NOT RUN yet: it needs T2.2 and 2027-01-10-11-account.sql joined first.
 // Not covered here: a return from asking to refund, which needs an order that arrived (tests/returns.mjs has the database part).
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";

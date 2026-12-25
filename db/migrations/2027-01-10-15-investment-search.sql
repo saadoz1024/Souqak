@@ -1,4 +1,3 @@
--- DRAFT: no number yet and not listed in db/pilot/migrations.json. The lead gives the number.
 --
 -- V033 draws a search for the investor and a filter by the expected amount. list_enquiries knew neither.
 -- Apply after 2026-12-26-investors.sql, under the same owner. The signatures stay, so the rights stay too.

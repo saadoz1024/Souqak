@@ -285,11 +285,67 @@
     "5d703b3a743fc46007de8373c240be13ad1f1ea671e1887d6a37f633f0e6014a"
   ],
   [
+    "2027-01-10-07-one-language.sql",
+    "7706c644a1ddb222de0faf668ebd399aa35c463b55ac8d41e24b55f42cf44cb0"
+  ],
+  [
+    "2027-01-10-08-pictures-in-lists.sql",
+    "a56027691e2cb3ebb0bfdc07fcecc4d955681f94cfed55a72c9f80f485c2120b"
+  ],
+  [
+    "2027-01-10-09-staff-reads.sql",
+    "3dc49f77d06f23bc8ada5ab8890900c457b8558e437952d4b09134118b826900"
+  ],
+  [
+    "2027-01-10-10-team-owner-role.sql",
+    "2b537598f18080674c67960ab9058cca20bce90eb19a640cd417b1d096d0242a"
+  ],
+  [
+    "2027-01-10-11-account.sql",
+    "996be7eacbaf51b7c2eb78ffe576d3eeea40ec1751f21691bfead8cf73cb8284"
+  ],
+  [
+    "2027-01-10-12-short-address.sql",
+    "8c458d321fe51ea69f742aff453e9b86e0155fc3d9e1573bd44823791ca2df29"
+  ],
+  [
+    "2027-01-10-13-city-by-key.sql",
+    "5cc322920fd8b4a8d9b57bd6659b8162c435e920c9ede9c2bdce0e7cbd6e2629"
+  ],
+  [
+    "2027-01-10-14-store-orders.sql",
+    "c59c9181cd662f832c30c668a3dc766b60c95d782673b6d9ad39e60c28d40baf"
+  ],
+  [
+    "2027-01-10-15-investment-search.sql",
+    "b76222efe9897e9560c231790d987b9c04b275caebc05a5944e2ce80e44eb44b"
+  ],
+  [
+    "2027-01-10-16-supplier-products.sql",
+    "de0a53a441c17a0a8ffacfa1d8b27dd5a55b9b289c41d5dca92ace60e6607a16"
+  ],
+  [
+    "2027-01-10-17-manufacturing-words.sql",
+    "846a48cbb5e920581286c04472462e7adf0f80ee6b33ca264fe97cd05765729e"
+  ],
+  [
+    "2027-01-10-18-public-store.sql",
+    "920ce270ce75bce5ad1500800a37ecc6a2d7b53e763b31030bdfbf7a3702d95e"
+  ],
+  [
     "2027-01-10-19-staff-payment-troubles.sql",
     "cc8c077e9222163640991b56f70e76270a66a38972f74a97e2cedb8be0da5306"
   ],
   [
     "2027-01-10-22-payments-sent-twice.sql",
     "93166968773710087dab74b0bb4d00bb5f418072f84162539d75242c88d1f3a7"
+  ],
+  [
+    "2027-01-10-23-services-staff.sql",
+    "ebde25c00885d20fe1b953fdd2ffcc636dc75d2ef429e0a5ee48a5c62de22ad1"
+  ],
+  [
+    "2027-01-10-24-services-times.sql",
+    "16a64714932ac043e876ae19e4219a88ddde807f5de4645ad8076abcfa1161ca"
   ]
 ]

@@ -1,6 +1,5 @@
--- DRAFT, never applied yet. The lead gives it its number, and only then it goes into db/pilot/migrations.json.
--- Apply after DRAFT-pictures-in-lists.sql, under the same migration owner. It may stand before or after the shopper's
--- account (DRAFT-account.sql), which replaces address_book: this file leaves address_book alone.
+-- Apply after 2027-01-10-08-pictures-in-lists.sql, under the same migration owner. It may stand before or after the shopper's
+-- account (2027-01-10-11-account.sql), which replaces address_book: this file leaves address_book alone.
 --
 -- The short address of the Saudi National Address, such as ABCD1234. It may stay empty until the server's setting
 -- SOUQAK_NATIONAL_ADDRESS_REQUIRED says otherwise. An order copies it with the rest of the address, so it stands on

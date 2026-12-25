@@ -1,6 +1,6 @@
 // The ways to pay that the payment company keeps for a person (W049): read them, choose the default, remove one.
 // Souqak has the company's name for the card and its last four digits, never a card number. Server only.
-// How one gets in: souqak.keep_payment_method in db/migrations/DRAFT-account.sql, which only the payments login may call.
+// How one gets in: souqak.keep_payment_method in db/migrations/2027-01-10-11-account.sql, which only the payments login may call.
 import { shopperPermits } from "../membership.ts";
 import {
   call, createRoute, invalid, isKey, isRevision, refuse, unexpected, wrong, type Resolve, type Result, type Shopper,

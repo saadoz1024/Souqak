@@ -1,4 +1,3 @@
--- DRAFT: the lead gives it its number and its line in migrations.json. It changes nothing that exists.
 -- S009, the supplier's own list: souqak.list_products with the picture, the SKU, the minimum order, "low" and the total stock.
 -- "Low" means: there is stock, but less than the minimum order, so no trader can order the product. No other limit
 -- is stored anywhere, and a product without a minimum order is never low. The search also finds a SKU.
