@@ -113,7 +113,7 @@ test("two people at the same moment", { timeout: 120_000 }, async t => {
     waiting.catch(() => {});
     let blocked = false;
     try {
-      for (let tries = 0; tries < 80 && !blocked && !settled; tries++) {
+      for (const end = Date.now() + 10_000; Date.now() < end && !blocked && !settled;) {
         blocked = (await one(`SELECT count(*)::int AS n FROM pg_stat_activity
           WHERE usename='souqak_app' AND wait_event_type='Lock'`)).n > 0;
         if (!blocked) await delay(20);
