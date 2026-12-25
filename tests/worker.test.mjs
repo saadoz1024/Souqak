@@ -11,6 +11,8 @@ const worker = fileURLToPath(new URL("../tools/worker.mjs", import.meta.url));
 const standIns = {
   "worker-db.ts": `
     const login = setting => process.env[setting] ? { async query(sql) {
+      if (process.env[setting] === "wrong") throw Error("Database login is not allowed");
+      if (sql === "SELECT 1") return { rows: [{}], rowCount: 1 };
       console.log("ASKED", sql);
       // As a connection that is open and says nothing.
       if (process.env[setting] === "silent") await new Promise(resolve => setTimeout(resolve, 60_000));
@@ -18,8 +20,8 @@ const standIns = {
     } } : null;
     export const workerDatabase = async () => login("SOUQAK_WORKER_DATABASE_URL");
     export const paymentsDatabase = async () => login("SOUQAK_PAYMENTS_DATABASE_URL");`,
-  "payments.ts": "export const lookUpPayments = async () => ({ done: 0 }), sendRefunds = lookUpPayments;",
-  "outbox.ts": "export const createOutbox = () => ({ sendDue: async () => ({ sent: 0, later: 0, failed: 0 }) });",
+  "payments.ts": "export const lookUpPayments = async () => ({ done: 0, unclear: 0 }), sendRefunds = lookUpPayments;",
+  "outbox.ts": "export const readSmsPerDay = () => 10, createOutbox = () => ({ sendDue: async () => ({ sent: 0, later: 0, failed: 0 }) });",
 };
 // Runs before the worker. It answers the worker's own imports, not those of other files. Windows cannot send
 // SIGTERM to another process, so there a message stands for it.
@@ -30,6 +32,9 @@ const before = `
     const source = context.parentURL?.endsWith("/tools/worker.mjs") && standIns[name.split("/").at(-1)];
     return source ? { url: "data:text/javascript," + encodeURIComponent(source), shortCircuit: true } : next(name, context);
   } });
+  // The 5 minutes for one round, without the wait.
+  const real = setTimeout;
+  if (process.env.HURRY) globalThis.setTimeout = (end, ms, ...more) => real(end, ms === 300_000 ? 300 : ms, ...more);
   if (process.platform === "win32") process.on("message", () => process.emit("SIGTERM"));`;
 
 const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("SOUQAK_")));
@@ -71,12 +76,24 @@ test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
       assert.doesNotMatch(out, /finished/);
       assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds, and Cloud Run waits 10`);
     }),
+    t.test("ends by itself when a job hangs, with a code that starts it again", async t => {
+      const { code, signal, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent", HURRY: "yes" });
+      assert.deepEqual({ code, signal, errors }, { code: 1, signal: null,
+        errors: "The worker could not expire unpaid orders: no end after 300 seconds. It ends, to start again.\n"
+          + "The worker stopped in the middle of: expire unpaid orders\n" });
+      assert.doesNotMatch(out, /finished/);
+    }),
     t.test("does not start with a half-filled block, and never repeats a value", async t => {
       const { code, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "set", SOUQAK_S3_KEY: "hidden" });
       assert.equal(code, 1);
       assert.equal(out, "");
       assert.match(errors, /^The worker did not start: SOUQAK_S3_ENDPOINT is missing\. .*\n$/);
       assert.doesNotMatch(errors, /hidden/);
+    }),
+    t.test("does not start with a wrong login, and names the setting", async t => {
+      const { code, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "wrong" });
+      assert.deepEqual({ code, out, errors }, { code: 1, out: "",
+        errors: "The worker did not start: SOUQAK_WORKER_DATABASE_URL does not open the database as sq_worker\n" });
     }),
     t.test("does not start without its own login", async t => {
       const { code, out, errors } = await run(t, { SOUQAK_DATABASE_URL: "hidden" });

@@ -74,7 +74,7 @@ test("two workers at the same moment", { timeout: 240_000 }, async t => {
     const scanned = [], deleted = [];
     const stop = new AbortController();
     t.after(() => stop.abort());
-    const worker = (name, database) => runJobs(workerJobs({
+    const worker = async (name, database) => runJobs((await workerJobs({
       integrations: { mail: null, sms: null, payment: null, files: {
         store: {
           get: async key => ({ bytes: key.length, stream: new Blob([key]).stream() }),
@@ -86,7 +86,7 @@ test("two workers at the same moment", { timeout: 240_000 }, async t => {
         } },
       } },
       worker: database, payments: null,
-    }).jobs, stop.signal, { graceMs: 5_000, longestPauseMs: 100, shortPauseMs: 0 });
+    })).jobs, stop.signal, { graceMs: 5_000, roundMs: 60_000, longestPauseMs: 100, shortPauseMs: 0 });
     const workers = Promise.all([worker("one", one), worker("two", two)]);
     const open = async () => (await rows(`SELECT (SELECT count(*)::int FROM souqak.files WHERE scan = 'waiting')
       + (SELECT count(*)::int FROM souqak.file_leftovers) AS open`))[0].open;

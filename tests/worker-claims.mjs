@@ -30,7 +30,7 @@ function index(name) {
 }
 
 const count = 100;
-const limits = { graceMs: 1_000, longestPauseMs: 50, shortPauseMs: 0 };
+const limits = { graceMs: 1_000, roundMs: 30_000, longestPauseMs: 50, shortPauseMs: 0 };
 
 test("the worker's claims", { timeout: 60_000 }, async t => {
   const db = new PGlite();
@@ -60,8 +60,8 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
   const stopper = () => stops[stops.push(new AbortController()) - 1];
 
   /** A worker with everything that works on files and orders. `scanned` and `deleted` get a line for each time. */
-  function worker(name, { scanned, deleted }, signal, more = {}) {
-    const { jobs } = workerJobs({
+  async function worker(name, { scanned, deleted }, signal, more = {}) {
+    const { jobs } = await workerJobs({
       integrations: { mail: null, sms: null, payment: null, files: {
         store: {
           get: async key => ({ bytes: key.length, stream: new Blob([key]).stream() }),

@@ -11,7 +11,7 @@ import {
   cleanFiles, expireOrders, runJobs, scanFiles, sendMessages, usual, workerJobs, type Job, type Limits, type Parts,
 } from "../lib/server/jobs.ts";
 
-const fast: Limits = { graceMs: 40, longestPauseMs: 4, shortPauseMs: 0 };
+const fast: Limits = { graceMs: 40, roundMs: 60_000, longestPauseMs: 4, shortPauseMs: 0 };
 const never = new AbortController().signal;
 const limit = { timeout: 10_000 };
 
@@ -30,11 +30,15 @@ function stopper(t: TestContext) {
   return stop;
 }
 
+/** The limit of a round here, a number that no pause has. */
+const roundMs = 299_999;
+
 /** The pauses the loop asks for. None of them takes any time. */
 function skipPauses(t: TestContext) {
   const pauses: number[] = [];
   const real = setTimeout;
   t.mock.method(globalThis, "setTimeout", ((end: () => void, ms: number) => {
+    if (ms === roundMs) return real(end, ms);
     pauses.push(ms);
     return real(end, 0);
   }) as typeof setTimeout);
@@ -125,6 +129,22 @@ test("a job that fails or hangs does not stop the others", limit, async t => {
   assert.ok(lines.includes("The worker could not fail at once: Error"));
 });
 
+test("a round that never ends is named at its limit, and the worker ends by itself", limit, async t => {
+  const lines = listen(t);
+  let worked = 0;
+  const work: Job = { name: "work", pauseMs: 1, work: async () => { worked += 1; return 0; } };
+  const hang: Job = { name: "hang", pauseMs: 1, work: () => new Promise(() => {}) };
+  // Nobody asks it to stop.
+  assert.equal(await runJobs([hang, work], stopper(t).signal, { ...fast, roundMs: 100 }), false);
+  assert.ok(worked > 1);
+  const line = "The worker could not hang: no end after 0.1 seconds. It ends, to start again.";
+  assert.deepEqual(lines.splice(0), [line, "The worker stopped in the middle of: hang"]);
+  // One that ends after all, in the grace time, is no reason to say that all is well.
+  const slow: Job = { name: "hang", pauseMs: 1, work: async () => { await pause(200); return 0; } };
+  assert.equal(await runJobs([slow, work], stopper(t).signal, { ...fast, roundMs: 100, graceMs: 5_000 }), false);
+  assert.deepEqual(lines, [line]);
+});
+
 test("after failures the pause doubles up to a limit, and a success ends that", limit, async t => {
   listen(t);
   const pauses = skipPauses(t);
@@ -136,7 +156,7 @@ test("after failures the pause doubles up to a limit, and a success ends that", 
     if (!rounds.length) stop.abort();
     return round!;
   };
-  assert.equal(await runJobs([{ name: "try", pauseMs: 3_000, work }], stop.signal), true);
+  assert.equal(await runJobs([{ name: "try", pauseMs: 3_000, work }], stop.signal, { ...usual, roundMs }), true);
   assert.deepEqual(pauses, [
     3_000, 6_000, 12_000, 24_000, 48_000, 96_000, 192_000, 300_000, 300_000, 3_000,
     6_000, usual.shortPauseMs, 6_000, usual.graceMs,
@@ -233,7 +253,7 @@ test("while the storage or the scanner is away, each try puts off one file, not 
       return "clean";
     } },
   });
-  assert.equal(await runJobs([job], stop.signal), true);
+  assert.equal(await runJobs([job], stop.signal, { ...usual, roundMs }), true);
   assert.deepEqual(pauses.slice(0, 6), [6_000, 12_000, 24_000, 48_000, 96_000, usual.shortPauseMs]);
   // Five tries, five files. The other 95 follow as soon as both are back.
   assert.equal(scanned.length, 95);
@@ -285,19 +305,20 @@ test("a round counts what it finished, so that more work comes at once", limit, 
 
 test("the worker does what is connected, says what is not, and needs its logins", limit, async () => {
   const asked: unknown[][] = [];
-  const login = (name: string) => ({ query: async () => {
-    asked.push([name]);
+  const login = (name: string, allowed = true) => ({ query: async (sql: string) => {
+    if (!allowed) throw new Error("secret.example");
+    asked.push([name, sql]);
     return { rows: [{ expired: 0 }], rowCount: 1 } satisfies Result;
   } });
   const worker = login("worker"), payments = login("payments");
   const files = { store: storage().store, scanner: { scan: async () => "clean" as const } };
   const mail = {} as Mail, sms = {} as Sms, payment = {} as Payment;
   const parts: Parts = {
-    integrations: { files, mail, sms, payment }, worker, payments,
+    integrations: { files, mail, sms, payment }, worker, payments, smsPerDay: 7,
     createOutbox: ({ query, ...companies }) => {
       asked.push(["outbox", query === worker.query, companies]);
-      return { sendDue: async ({ signal }) => {
-        asked.push(["send", signal]);
+      return { sendDue: async ({ most, signal }) => {
+        asked.push(["send", most, signal]);
         return { sent: 4, later: 0, failed: 0 };
       } };
     },
@@ -305,23 +326,29 @@ test("the worker does what is connected, says what is not, and needs its logins"
     // One that failed does not hold up the next one either.
     sendRefunds: async (...given) => { asked.push(["refund", ...given]); return { done: 0, unclear: 1 }; },
   };
-  const all = workerJobs(parts);
+  const all = await workerJobs(parts);
   assert.deepEqual(all.off, []);
   assert.deepEqual(all.jobs.map(job => job.name),
     ["expire unpaid orders", "scan files", "clean files", "send messages", "look up payments", "send refunds"]);
   const run = (name: string) => all.jobs.find(job => job.name === name)!.work(never);
   assert.deepEqual([await run("send messages"), await run("look up payments"), await run("send refunds")], [4, 1, 1]);
   // Only the payments login speaks about money, and about one payment at a time: a stop keeps no other one back.
-  assert.deepEqual(asked, [["outbox", true, { mail, sms }], ["send", never],
+  assert.deepEqual(asked, [["worker", "SELECT 1"], ["payments", "SELECT 1"], ["outbox", true, { mail, sms, smsPerDay: 7 }], ["send", 5, never],
     ["look", payment, payments, 1], ["refund", payment, payments, 1]]);
 
   const none = { files: null, mail: null, sms: null, payment: null };
-  const names = (integrations: Parts["integrations"]) => {
-    const { jobs, off } = workerJobs({ ...parts, payments: null, integrations });
+  const names = async (integrations: Parts["integrations"]) => {
+    const { jobs, off } = await workerJobs({ ...parts, payments: null, integrations });
     return [jobs.map(job => job.name), off];
   };
-  assert.deepEqual(names(none), [["expire unpaid orders"], ["files", "mail", "SMS", "payments"]]);
-  assert.deepEqual(names({ ...none, sms }), [["expire unpaid orders", "send messages"], ["files", "mail", "payments"]]);
-  assert.throws(() => workerJobs({ ...parts, worker: null }), { code: "SOUQAK_WORKER_DATABASE_URL" });
-  assert.throws(() => workerJobs({ ...parts, payments: null }), { code: "SOUQAK_PAYMENTS_DATABASE_URL" });
+  assert.deepEqual(await names(none), [["expire unpaid orders"], ["files", "mail", "SMS", "payments"]]);
+  assert.deepEqual(await names({ ...none, sms }), [["expire unpaid orders", "send messages"], ["files", "mail", "payments"]]);
+  await assert.rejects(workerJobs({ ...parts, worker: null }), { code: "SOUQAK_WORKER_DATABASE_URL" });
+  await assert.rejects(workerJobs({ ...parts, payments: null }), { code: "SOUQAK_PAYMENTS_DATABASE_URL" });
+  // One that is set but wrong, such as the app's. Only the setting is named.
+  const wrong = login("wrong", false);
+  await assert.rejects(workerJobs({ ...parts, worker: wrong }),
+    { code: "SOUQAK_WORKER_DATABASE_URL", message: "SOUQAK_WORKER_DATABASE_URL does not open the database as sq_worker" });
+  await assert.rejects(workerJobs({ ...parts, payments: wrong }),
+    { code: "SOUQAK_PAYMENTS_DATABASE_URL", message: "SOUQAK_PAYMENTS_DATABASE_URL does not open the database as sq_payments" });
 });
