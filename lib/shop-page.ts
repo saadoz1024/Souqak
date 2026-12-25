@@ -4,8 +4,9 @@ import { cache } from "react";
 import type { HeaderData } from "../components/store/dashboard.tsx";
 import { publicSnapshot } from "./dashboard-server.ts";
 import type { HelpArticle, HelpContact, HelpTopic } from "./help.ts";
+import type { HomeSlots } from "./home.ts";
 import { visibleLabels } from "./labels.ts";
-import { publicArticles, publicHelp } from "./server/content.ts";
+import { publicArticles, publicHelp, publicHome } from "./server/content.ts";
 import { app } from "./server/request.ts";
 import { shopVisitor } from "./visitor.ts";
 
@@ -47,5 +48,16 @@ export async function helpAnswers(topic: string | null, words: string | null): P
     return found.code === "missing" ? "missing" : null;
   } catch {
     return null;
+  }
+}
+
+/** The parts of the home page that staff published. Nothing when it could not be read: the products still show. */
+export async function publishedHome(): Promise<HomeSlots> {
+  try {
+    const running = await app();
+    const found = running && await publicHome(running.guest);
+    return found?.ok ? found.value.slots as HomeSlots : {};
+  } catch {
+    return {};
   }
 }
