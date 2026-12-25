@@ -10,6 +10,7 @@ import { shownPicture } from "../../../../lib/product-picture";
 import { publicProducts } from "../../../../lib/server/catalog-search";
 import { app } from "../../../../lib/server/request";
 import type { ShopProduct } from "../../../../lib/shop-basket";
+import { productPictures } from "../../../../lib/store-page";
 import { shopVisitor } from "../../../../lib/visitor";
 
 export const dynamic = "force-dynamic";
@@ -20,21 +21,22 @@ const locale = async () => (await cookies()).get("souqak-lang")?.value === "en" 
 
 /** The product and the whole public list, read once for the title and the page. Null: the shop could not be read, which nobody
  * may take for a product that does not exist. */
-const read = cache(async (slug: string): Promise<{ items: ShopProduct[]; found: Compared | null } | null> => {
-  if (slug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return { items: [], found: null };
+const read = cache(async (slug: string): Promise<{ items: ShopProduct[]; found: Compared | null; gallery: string[] } | null> => {
+  if (slug.length > 200 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return { items: [], found: null, gallery: [] };
   // Read as any guest would: what only this demo session has published gets no address of its own.
   const host = (await headers()).get("host"), guest = { get: (name: string) => name === "host" ? host : null };
   try {
     const open = await app();
-    const [snapshot, listed, told] = await Promise.all([
+    const [snapshot, listed, told, gallery] = await Promise.all([
       publicSnapshot(guest),
       open && publicProducts(open.guest, [slug]),
       open && open.guest("SELECT souqak.public_product($1) AS answer", [slug]),
+      open ? productPictures(open.guest, slug) : [],
     ]);
     const { items } = snapshot.query(new URLSearchParams());
     const product = listed ? listed[0] : items.find(item => item.slug === slug);
     const details = told ? told.rows[0]?.answer as Details | null | undefined : noDetails;
-    return { items, found: product && details ? { product, details } : null };
+    return { items, found: product && details ? { product, details } : null, gallery };
   } catch {
     return null;
   }
@@ -61,6 +63,6 @@ export default async function ProductRoute({ params, searchParams }: Props) {
   const { items, found } = shop;
   if (!found) notFound();
   return <ProductPage lang={lang} product={found.product} details={found.details} wanted={typeof option === "string" ? option : null}
-    products={items} pictures={Object.fromEntries([...items, found.product].map(({ slug, image }) => [slug, shownPicture(image)]))}
+    products={items} gallery={shop.gallery} pictures={Object.fromEntries([...items, found.product].map(({ slug, image }) => [slug, shownPicture(image)]))}
     categories={visibleLabels(items).categories} visitor={visitor} owner={person?.accountId ?? null} first={basket} />;
 }

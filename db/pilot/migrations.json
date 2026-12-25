@@ -355,5 +355,9 @@
   [
     "2027-01-10-29-delivery-company.sql",
     "4774810b31c4510b204886e146802e7da079fad47df213b0bbb938ed1808bc5c"
+  ],
+  [
+    "2027-01-10-30-money-seen.sql",
+    "7fffae80b3630ba2287b4eb7258e9bb04d259ab656367c146c1ef8681f65527f"
   ]
 ]

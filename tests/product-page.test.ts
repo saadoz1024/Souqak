@@ -174,7 +174,7 @@ test("the page of a product written in one language has no empty place for reade
     };
     const product = { slug: "cup", name: { ar: ar("one-name"), en: en("one-name") }, description: { ar: ar("one-description"), en: en("one-description") },
       category: "home", brand: "Brand", priceHalalas: 100, originalHalalas: 100, image: "", rating: 0, store: "shop" };
-    const html = renderToStaticMarkup(createElement(ProductPage, { lang, product, details, wanted: null, products: [product], pictures: {}, categories: [], visitor: "out", owner: null, first: null })) as string;
+    const html = renderToStaticMarkup(createElement(ProductPage, { lang, product, details, wanted: null, products: [product], gallery: [], pictures: {}, categories: [], visitor: "out", owner: null, first: null })) as string;
     for (const place of [/<h1[^>]*>one-name</, /<legend>one-option</, /<span>one-value</, /<p>one-description</, /<h2>one-group</, /<table aria-label="one-group"/, /<th scope="row">one-label</,
       /<bdi>one-text</, /<summary><h2>one-title</, /<p>one-warning</]) assert.match(html, place, `written in ${written}, read in ${lang}`);
   }

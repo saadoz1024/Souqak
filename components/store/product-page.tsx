@@ -17,15 +17,17 @@ import { ProductCompare } from "./product-compare";
 import { ProductShare } from "./product-share";
 import { openQuestion } from "./question";
 import { useShopBasket } from "./shop-basket";
+import { ProductGallery } from "./product-gallery";
+import { ProductReviews } from "./product-reviews";
 import css from "./product-page.module.css";
 
 type Words = (ar: string, en: string) => string;
-const tabs = ["about", "specifications", "warnings", "compare"] as const;
+const tabs = ["about", "specifications", "warnings", "reviews", "compare"] as const;
 type Tab = typeof tabs[number];
 type Added = { choice: string; amount: number; total: number; priceMinor: number };
 
 /** The product (W022) with its tabs (W023, W025, W026), the saved message (W029), the link to share (W030) and what comes after adding (W028). */
-export function ProductPage({ lang, product, details, wanted, products, pictures, categories, visitor, owner, first }: {
+export function ProductPage({ lang, product, details, wanted, products, gallery, pictures, categories, visitor, owner, first }: {
   lang: Locale;
   product: ShopProduct;
   details: Details;
@@ -33,6 +35,8 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
   wanted: string | null;
   /** The whole public list: the basket on this device forgets a product that is not in it. */
   products: ShopProduct[];
+  /** All pictures of this product, the main one first. Empty: the one of the list is shown. */
+  gallery: string[];
   /** The picture of each product, by slug. Null where there is no file. */
   pictures: Record<string, string | null>;
   categories: { slug: string; ar: string; en: string }[];
@@ -99,15 +103,13 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
       <StoreHeader lang={lang} categories={categories} basket={basket.loaded ? basket.count : null} visitor={visitor} here={here} />
       <main className={css.product}>
         <div className={css.media}>
-          <div className={css.gallery}>
-            {pictures[slug] ? <img className={css.photo} src={pictures[slug]!} alt={t("صورة المنتج: ", "Product photo: ") + title} />
-              : <p className={css.noPicture}><ImageOff size={64} strokeWidth={1.1} aria-hidden="true" />{t("لا توجد صورة لهذا المنتج بعد", "There is no picture of this product yet")}</p>}
+          <ProductGallery lang={lang} name={title} pictures={gallery.length ? gallery : pictures[slug] ? [pictures[slug]!] : []}>
             {off > 0 && <p className={css.discount}>{t(`خصم ${off}%`, `${off}% off`)}</p>}
             <div className={css.tools}>
               <Heart {...{ t, lang, slug, owner, signIn }} name={title} visitor={visitor} known={visitor === "in" && basket.saved.includes(slug)} />
               <ProductShare lang={lang} slug={slug} name={title} className={css.round!} />
             </div>
-          </div>
+          </ProductGallery>
         </div>
 
         <section className={css.info} aria-labelledby={id + "name"}>
@@ -176,7 +178,7 @@ export function ProductPage({ lang, product, details, wanted, products, pictures
           </div>
         </section>
 
-        <Panel lang={lang} t={t} product={product} details={details} products={products} pictures={pictures} />
+        <Panel lang={lang} t={t} product={product} details={details} products={products} pictures={pictures} owner={owner} signIn={signIn} />
       </main>
       {added && <InBasket t={t} added={added} name={title} picture={pictures[slug] ?? null} close={() => setAdded(null)} />}
     </>
@@ -234,7 +236,8 @@ function Heart({ t, lang, slug, name, owner, visitor, known, signIn }: {
   );
 }
 
-function Panel({ lang, t, product, details, products, pictures }: {
+function Panel({ lang, t, product, details, products, pictures, owner, signIn }: {
+  owner: string | null; signIn: string;
   lang: Locale; t: Words; product: ShopProduct; details: Details; products: ShopProduct[]; pictures: Record<string, string | null>;
 }) {
   const id = useId();
@@ -259,7 +262,7 @@ function Panel({ lang, t, product, details, products, pictures }: {
     show(next);
     document.getElementById(id + next)?.focus();
   }
-  const names: Record<Tab, string> = { about: t("حول", "About"), specifications: t("المواصفات", "Specifications"), warnings: t("تحذيرات", "Warnings"), compare: t("قارن", "Compare") };
+  const names: Record<Tab, string> = { about: t("حول", "About"), specifications: t("المواصفات", "Specifications"), warnings: t("تحذيرات", "Warnings"), reviews: t("المراجعات", "Reviews"), compare: t("قارن", "Compare") };
   const panel = (tab: Tab, children: React.ReactNode) =>
     <div className={css.view} role="tabpanel" id={id + tab + "-view"} aria-labelledby={id + tab} hidden={open !== tab} tabIndex={0}>{children}</div>;
   const groups = specificationGroups(details.specifications, lang), about = textBlocks(inWords(product.description, lang));
@@ -301,6 +304,7 @@ function Panel({ lang, t, product, details, products, pictures }: {
             ))}
           </div>
         ))}
+      {panel("reviews", open === "reviews" && <ProductReviews lang={lang} slug={product.slug} owner={owner} signIn={signIn} />)}
       {panel("compare", <ProductCompare lang={lang} here={{ product, details }} products={products} pictures={pictures} />)}
     </section>
   );
