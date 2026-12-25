@@ -1,0 +1,36 @@
+/* The frame of the account pages, taken over from the approved W045. */
+.page { padding: 48px; color: var(--ink); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-block-size: 20px; margin-block-end: 32px; color: #555463; font-size: 14px; line-height: 20px; }
+.crumbs a { display: inline-flex; align-items: center; min-block-size: 24px; }
+.crumbs svg { color: #161616; }
+[dir="ltr"] .crumbs svg { transform: scaleX(-1); }
+.crumbs [aria-current] { color: var(--purple); }
+.layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; gap: 24px; }
+.side { display: flex; flex-direction: column; min-width: 0; }
+.title { margin-block-end: 24px; font-size: 24px; font-weight: 600; line-height: 28px; }
+.list { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.item { display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 48px; padding-inline: 11px; border: 1px solid transparent; border-radius: 12px; color: var(--grey); font-size: 14px; font-weight: 500; line-height: 16px; text-align: start; }
+.item svg { flex: none; }
+.item[aria-current] { background: var(--surface); color: #1f242e; }
+.count { display: grid; place-items: center; min-inline-size: 20px; block-size: 20px; margin-inline-start: auto; padding-inline: 4px; border-radius: 10px; background: var(--purple); color: #fff; font-size: 11px; font-weight: 400; }
+.leave { color: var(--button-danger); line-height: 20px; }
+.failed { padding-inline: 12px; color: var(--button-danger); font-size: 12px; line-height: 18px; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.head { min-block-size: 105px; padding: 23px; border-block-end: 1px solid var(--line); border-radius: 15px 15px 0 0; background: #f9fafc; }
+.head h1 { color: #1f242e; font-size: 20px; font-weight: 600; line-height: 30px; }
+.head p { margin-block-start: 8px; color: var(--grey); font-size: 14px; line-height: 20px; }
+
+.gone { display: grid; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: 16px; color: #1f242e; }
+.gone h1 { font-size: 20px; font-weight: 600; line-height: 30px; overflow-wrap: anywhere; }
+.gone > div { display: flex; flex-wrap: wrap; gap: 12px; }
+.main, .other { display: grid; place-items: center; min-block-size: 44px; padding-inline: 20px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 500; line-height: 20px; }
+.main { background: var(--purple); color: #fff; }
+.other { background: var(--surface); color: #1a144f; }
+
+@media (max-width: 1100px) { .page { padding: 32px 16px; } }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .crumbs { margin-block-end: 24px; }
+  .title { margin-block-end: 16px; }
+}
+@media (forced-colors: active) { .item[aria-current] { padding-inline: 9px; border-width: 3px; } .crumbs svg { color: CanvasText; } }
