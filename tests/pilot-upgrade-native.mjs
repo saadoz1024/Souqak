@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const repo = fileURLToPath(new URL("../", import.meta.url));
 const runner = join(repo, "tools/merchant-pilot-db.mjs");
@@ -26,17 +27,13 @@ async function startPilot(t) {
   const root = await mkdtemp(join(tmpdir(), "souqak-upgrade-"));
   const data = join(root, "data"), passwordFile = join(root, "init-password"), host = "127.0.0.1";
   const secret = randomBytes(32).toString("hex");
-  let server, log;
+  let server, log, answered;
   t.after(async () => {
     try {
-      if (server?.pid && server.exitCode === null && server.signalCode === null) {
-        const closed = once(server, "exit");
-        execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-        await closed;
-      }
+      await endServer(server, data, answered && exe("pg_ctl"));
     } finally {
       await log?.close();
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
     }
   });
   await writeFile(passwordFile, secret + "\n", { mode: 0o600 });
@@ -60,6 +57,7 @@ async function startPilot(t) {
   for (let attempt = 0; ; attempt++) {
     try {
       sql("SELECT 1", "postgres");
+      answered = true;
       break;
     } catch (error) {
       if (server.exitCode !== null || attempt === 60) throw error;

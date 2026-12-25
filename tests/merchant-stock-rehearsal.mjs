@@ -14,6 +14,7 @@ import { createActorResolver } from "../lib/server/actor.ts";
 import { createInventory } from "../lib/server/inventory.ts";
 import { createMerchantInventory } from "../lib/server/merchant-inventory.ts";
 import { createTeamRepository } from "../lib/server/team-repository.ts";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const host = "127.0.0.1";
 const admin = "rehearsal_admin";
@@ -53,7 +54,7 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
   const passwordFile = join(root, "init-password");
   const pgEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
   const pools = [];
-  let postgres, log, app, http;
+  let postgres, log, app, http, answered;
   t.after(async () => {
     delete globalThis.souqakMerchantInventory;
     delete process.env.SOUQAK_DASHBOARD_ORIGIN;
@@ -63,13 +64,9 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
       await app?.close();
       await Promise.all(pools.map(pool => pool.end()));
     } finally {
-      if (postgres?.pid && postgres.exitCode === null && postgres.signalCode === null) {
-        const exited = once(postgres, "exit");
-        execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 15_000 });
-        await exited;
-      }
+      await endServer(postgres, data, answered && exe("pg_ctl"));
       await log?.close();
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
     }
   });
 
@@ -95,6 +92,7 @@ test("Vendor stock rehearsal over loopback with fresh native PostgreSQL", { time
   for (let attempt = 0; ; attempt++) {
     try {
       t.diagnostic((await maintenance.query("SHOW server_version")).rows[0].server_version);
+      answered = true;
       break;
     } catch (error) {
       if (postgres.exitCode !== null || attempt === 29) throw error;

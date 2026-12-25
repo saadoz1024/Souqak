@@ -14,6 +14,7 @@ import { resolveLocalShopperCustomer } from "../lib/customer-test/http.ts";
 import { startLocalShopperOrdersHttp } from "../lib/server/local-shopper-orders-http.ts";
 import { bindPostgresShopperOrderHandlers } from "../lib/server/shopper-order-handlers.ts";
 import { createShopperOrderReader } from "../lib/server/shopper-order-reader.ts";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const j1Host = "127.0.0.1:4372";
 const j1Origin = "http://" + j1Host;
@@ -115,15 +116,11 @@ test("WEB-060/061 shopper order reader on disposable PostgreSQL 17", { timeout: 
       await Promise.all([...pools.values()].map(pool => pool.end()).concat(admin?.end() ?? []));
     } finally {
       try {
-        if (server?.pid && server.exitCode === null && server.signalCode === null) {
-          const exited = once(server, "exit");
-          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-          await exited;
-        }
+        await endServer(server, data, admin && exe("pg_ctl"));
       } finally {
         await log?.close();
       }
-      await rm(root, { recursive: true, maxRetries: 3 });
+      await rm(root, { recursive: true, maxRetries: 10 });
       if (port) {
         const released = createServer().listen(port, host);
         await once(released, "listening");

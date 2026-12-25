@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
+import { endServer } from "./end-server.mjs";
 
 const repo = new URL("../../", import.meta.url);
 const host = "127.0.0.1";
@@ -49,19 +50,15 @@ export async function startCluster(t) {
   const data = join(root, "data"), passwordFile = join(root, "init-password");
   const password = randomBytes(32).toString("hex");
   const clients = [];
-  let server, log;
+  let server, log, answered;
   async function stop() {
     await Promise.all(clients.splice(0).map(client => client.end().catch(() => {})));
     try {
-      if (server?.pid && server.exitCode === null && server.signalCode === null) {
-        const closed = once(server, "exit");
-        execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000, stdio: "ignore" });
-        await closed;
-      }
+      await endServer(server, data, answered && exe("pg_ctl"));
     } finally {
       await log?.close();
       log = undefined;
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
     }
   }
   t.after(stop);
@@ -91,6 +88,7 @@ export async function startCluster(t) {
       // The port was free a moment ago. Another server that took it since must not be touched.
       if (await realpath(found.data_directory) !== await realpath(data))
         throw Object.assign(Error("Another server answers on this port"), { foreign: true });
+      answered = true;
       break;
     } catch (error) {
       if (error.foreign || server.exitCode !== null || attempt === 60) throw error;

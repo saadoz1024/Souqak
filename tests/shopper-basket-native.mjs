@@ -14,6 +14,7 @@ import { createLocalSavedItemsMount } from "../lib/server/local-saved-items-moun
 import { createShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { createShopperBasketSelection } from "../lib/server/shopper-basket-selection.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
+import { endServer } from "./fixtures/end-server.mjs";
 
 test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 }, async t => {
   const bin = process.env.SOUQAK_WEB062_PG_BIN;
@@ -31,15 +32,11 @@ test("WEB-062 shopper service on disposable PostgreSQL 17", { timeout: 90_000 },
       await Promise.all([...pools.values()].map(pool => pool.end()).concat(admin?.end() ?? []));
     } finally {
       try {
-        if (server?.pid && server.exitCode === null && server.signalCode === null) {
-          const exited = once(server, "exit");
-          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-          await exited;
-        }
+        await endServer(server, data, admin && exe("pg_ctl"));
       } finally {
         await log?.close();
       }
-      await rm(root, { recursive: true, maxRetries: 3 });
+      await rm(root, { recursive: true, maxRetries: 10 });
       if (port) {
         const released = createServer().listen(port, host);
         await once(released, "listening");

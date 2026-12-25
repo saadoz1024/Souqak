@@ -19,6 +19,7 @@ import { appDatabase, createDatabase } from "../lib/server/db.ts";
 import { createDatabaseShopperBasketReader } from "../lib/server/shopper-basket-reader.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { customers, prepare, refusedLogins } from "./fixtures/app-database.mjs";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -41,15 +42,11 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
       await Promise.all([db?.close(), admin?.end(), ...pools.map(pool => pool.end())]);
     } finally {
       try {
-        if (server?.pid && server.exitCode === null && server.signalCode === null) {
-          const exited = once(server, "exit");
-          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-          await exited;
-        }
+        await endServer(server, data, admin && exe("pg_ctl"));
       } finally {
         await log?.close();
       }
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
     }
   });
 

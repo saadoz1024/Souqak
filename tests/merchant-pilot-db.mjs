@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { startPilot } from "../tools/merchant-pilot-start.mjs";
 import { checkPilotPins } from "./fixtures/pilot-migrations.mjs";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const runAsync = promisify(execFile);
 const runner = fileURLToPath(new URL("../tools/merchant-pilot-db.mjs", import.meta.url));
@@ -71,7 +72,7 @@ async function testNativePilot(t, prefix) {
   const host = "127.0.0.1";
   const secret = randomBytes(32).toString("hex");
   const passwordFile = join(root, "init-password");
-  let server, log;
+  let server, log, answered;
   const stopServer = async () => {
     if (server?.pid && server.exitCode === null && server.signalCode === null) {
       const closed = once(server, "exit");
@@ -81,10 +82,10 @@ async function testNativePilot(t, prefix) {
   };
   t.after(async () => {
     try {
-      await stopServer();
+      await endServer(server, data, answered && exe("pg_ctl"));
     } finally {
       await log?.close();
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
+      await rm(root, { recursive: true, force: true, maxRetries: 10 });
     }
   });
   await writeFile(passwordFile, secret + "\n", { mode: 0o600 });
@@ -104,12 +105,15 @@ async function testNativePilot(t, prefix) {
     "-qXAtw", "-v", "ON_ERROR_STOP=1", "-h", host, "-p", port, "-U", admin, "-d", database, "-c", text,
   ], { env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
   const startServer = async () => {
+    answered = false;
     server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", port,
       "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
     await once(server, "spawn");
     for (let attempt = 0; ; attempt++) {
       try {
-        return sql("SHOW server_version", "postgres");
+        const version = sql("SHOW server_version", "postgres");
+        answered = true;
+        return version;
       } catch (error) {
         if (server.exitCode !== null || attempt === 29) throw error;
         await delay(150);

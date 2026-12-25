@@ -12,6 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { createDatabase } from "../../lib/server/db.ts";
 import { customers, prepare } from "./app-database.mjs";
+import { endServer } from "./end-server.mjs";
 
 const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
@@ -32,22 +33,7 @@ export async function startServer(t, { patience = 60_000 } = {}) {
       await Promise.all([admin?.end(), pool?.end()]);
     } finally {
       try {
-        if (server?.pid && server.exitCode === null && server.signalCode === null) {
-          const exited = once(server, "exit");
-          try {
-            // Immediate: the data are thrown away, and writing them to a busy disk first can take longer than the time limit.
-            // pg_ctl looks for the PID file, and only a server that has answered is sure to have one.
-            if (admin) execFileSync(exe("pg_ctl"), ["-D", data, "-m", "immediate", "-w", "stop"], { timeout: 30_000 });
-          } finally {
-            // Whatever went wrong: a server that is left running keeps this process alive for ever. SIGQUIT comes first, because
-            // a server that is killed leaves its shared memory behind (macOS, Linux). It gives its own processes 5 s to end.
-            // Not on Windows: it has no shared memory to leave behind, and Node can answer with a file of the server's whole memory.
-            server.kill(process.platform === "win32" ? "SIGKILL" : "SIGQUIT");
-            await Promise.race([exited, delay(10_000, null, { ref: false })]);
-            server.kill("SIGKILL");
-            await exited;
-          }
-        }
+        await endServer(server, data, admin && exe("pg_ctl"));
       } finally {
         await log?.close();
         await rm(root, { recursive: true, force: true, maxRetries: 10 });
@@ -81,11 +67,11 @@ export async function startServer(t, { patience = 60_000 } = {}) {
     }
   }
   t.diagnostic("Native PostgreSQL " + (await admin.query("SHOW server_version")).rows[0].server_version);
-  const { a, b } = customers();
+  const { auth, a, b } = customers();
   await prepare({ exec: sql => admin.query(sql), query: (sql, values) => admin.query(sql, values),
     password: appPassword }, a.id, b.id);
   pool = new pg.Pool({ ...connection, user: "souqak_app", password: appPassword, max: 4,
     options: "-c jit=off" }); // As lib/server/db.ts does.
-  return { a, b, db: createDatabase(pool), connection: { ...connection, password: appPassword },
+  return { auth, a, b, db: createDatabase(pool), connection: { ...connection, password: appPassword },
     admin: async (sql, values) => (await admin.query(sql, values)).rows };
 }

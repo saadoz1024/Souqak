@@ -13,6 +13,7 @@ import test from "node:test";
 import {
   bindDocumentMetadataRead, createDocumentMetadataRead, createPostgresDocumentMetadataRead,
 } from "../lib/server/document-metadata-read.ts";
+import { endServer } from "./fixtures/end-server.mjs";
 
 const order = { kind: "order", id: "o1" };
 const request = { kind: "request", id: "r1" };
@@ -73,19 +74,11 @@ test("ACC-011 synthetic persisted selection on native PostgreSQL", { timeout: 90
       for (const pool of [...pools.values(), authorityPool].filter(Boolean)) assert.equal(pool.totalCount, 0);
     } finally {
       try {
-        if (server?.pid && server.exitCode === null && server.signalCode === null) {
-          const exited = once(server, "exit");
-          try {
-            execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "-t", "10", "stop"], { timeout: 15_000 });
-          } catch {
-            execFileSync(exe("pg_ctl"), ["-D", data, "-m", "immediate", "-w", "-t", "10", "stop"], { timeout: 15_000 });
-          }
-          await exited;
-        }
+        await endServer(server, data, admin && exe("pg_ctl"));
       } finally {
         await log?.close();
       }
-      await rm(root, { recursive: true, maxRetries: 3 });
+      await rm(root, { recursive: true, maxRetries: 10 });
       await assert.rejects(access(root), { code: "ENOENT" });
       if (port) {
         const probe = createServer().listen(port, host);

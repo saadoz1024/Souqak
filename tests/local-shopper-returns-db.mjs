@@ -10,6 +10,7 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLocalShopperReturnRepository } from "../lib/server/local-shopper-return-repository.ts";
+import { endServer } from "./fixtures/end-server.mjs";
 
 test("native PostgreSQL 17 admits and replays private synthetic returns", { timeout: 120_000 }, async t => {
   const bin = process.env.SOUQAK_PILOT_PG_BIN;
@@ -20,7 +21,7 @@ test("native PostgreSQL 17 admits and replays private synthetic returns", { time
   const root = await mkdtemp(join(tmpdir(), "souqak-native-returns-"));
   const data = join(root, "data");
   const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
-  let server, log, pool;
+  let server, log, pool, answered;
   const stop = async () => {
     if (server?.pid && server.exitCode === null && server.signalCode === null) {
       const exited = once(server, "exit");
@@ -33,10 +34,10 @@ test("native PostgreSQL 17 admits and replays private synthetic returns", { time
       await pool?.end();
     } finally {
       try {
-        await stop();
+        await endServer(server, data, answered && exe("pg_ctl"));
       } finally {
         await log?.close();
-        await rm(root, { recursive: true, force: true, maxRetries: 3 });
+        await rm(root, { recursive: true, force: true, maxRetries: 10 });
       }
     }
   });
@@ -55,6 +56,7 @@ test("native PostgreSQL 17 admits and replays private synthetic returns", { time
   await new Promise(resolveClose => socket.close(resolveClose));
   log = await open(join(root, "postgres.log"), "w");
   const start = async () => {
+    answered = false;
     server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", String(port),
       "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
     await once(server, "spawn");
@@ -62,6 +64,7 @@ test("native PostgreSQL 17 admits and replays private synthetic returns", { time
     for (let attempt = 0; ; attempt++) {
       try {
         const { rows } = await pool.query("SHOW server_version");
+        answered = true;
         return rows[0].server_version;
       } catch (error) {
         if (server.exitCode !== null || attempt === 29) throw error;
