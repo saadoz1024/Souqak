@@ -169,5 +169,5 @@ test("the oldest comes first, and the second page follows without a gap", async 
   const next = await nextRows("submitted", first.rows.at(-1), staff.accountId, browser("teamOne"));
   assert.deepEqual([next.ok, next.rows.length, next.more], [true, 3, false]);
   assert.deepEqual([...first.rows, ...next.rows].map(row => row.id), await all());
-  assert.ok(!JSON.stringify(first).includes("+966"), "no personal data in the list");
+  assert.ok(!JSON.stringify(first).includes("+966"), "no personal data in the list"); // Without the plus a random id can match.
 });

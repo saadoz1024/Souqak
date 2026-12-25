@@ -1,6 +1,7 @@
 "use client";
 import { CircleCheck, Clock, FileQuestion, UserRound } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Locale } from "../../lib/catalog";
 import { kindWords, listAddress, moment, nextRows, say, statuses, tabWords, waited, word, type NextRows, type Row, type Status } from "../../lib/staff-applications";
@@ -95,10 +96,13 @@ export function ApplicationRows({ lang, status, first, account, now }: {
     running.current = false;
     setBusy(false);
     if (!next.ok) return setTrouble(next.trouble);
-    setAdded(before => [...before, ...next.rows]);
-    setMore(next.more);
-    // The button may be gone. The keyboard goes on at the first new row.
-    requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>("a")[count]?.focus());
+    // The button may be gone. The keyboard goes on at the first new row, so that one has to be drawn now: the next frame can come sooner.
+    flushSync(() => {
+      setAdded(before => [...before, ...next.rows]);
+      setMore(next.more);
+    });
+    const links = [...list.current?.querySelectorAll("a") ?? []];
+    (links[count] ?? links.at(-1))?.focus(); // No new row: colleagues decided on the others meanwhile.
   }
 
   if (!rows.length) {

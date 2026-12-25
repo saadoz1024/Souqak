@@ -259,6 +259,14 @@ export function AddItem({ name }: { name: string; children: React.ReactNode }) {
 export function PageKeys({ children, document: page }: { children: React.ReactNode; document?: Document }) {
   const { lang, t } = useWords(), { view } = useContext(ShopContext), work = useContext(WorkContext), now = useGetPuck();
   useEffect(() => {
+    if (!page) return;
+    // Puck copies the attributes of <html> into the frame once, just after this. When a question opens at that moment, `data-hold`
+    // (components/store/question.ts) is one of them, and nothing would ever end it here. The page around the frame has it too, and that is enough.
+    const watch = new MutationObserver(() => page.documentElement.removeAttribute("data-hold"));
+    watch.observe(page.documentElement, { attributeFilter: ["data-hold"] });
+    return () => watch.disconnect();
+  }, [page]);
+  useEffect(() => {
     if (!page || !work) return;
     const at = (event: Event) => (event.target as Element | null)?.closest?.("[data-puck-component]") as HTMLElement | null;
     const enter = (event: Event) => {
