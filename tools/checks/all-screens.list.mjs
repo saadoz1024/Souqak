@@ -37,8 +37,9 @@ export const frames = {
   ],
   vendor: [
     [/^(Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر أخرى|Store settings|إعدادات المتجر)$/,
-      "in the side menu only Home, My website and Products are links"],
-    [/^(My website|موقعي|Products|المنتجات|Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر أخرى|Store settings|إعدادات المتجر)(Locked|مقفلة)$/,
+      "in the side menu only Home, My website, Products and Staff and users are links"],
+    [/^(Services|الخدمات)$/, "open point until checkpoint 4 (N005): \"Services\" stands in the side menu without a link"],
+    [/^(My website|موقعي|Products|المنتجات|Orders|الطلبات|Suppliers|الموردين|Investment|الاستثمار|Factories|المصانع|Digital products|المنتجات الرقمية|Categories and attributes|الفئات والسمات|Customers|العملاء|Wallet|المحفظة|Buy from other stores|شراء من متاجر أخرى|Store settings|إعدادات المتجر|Services|الخدمات|Staff and users|الموظفين واليوزرات)(Locked|مقفلة)$/,
       "before the approval the side menu is locked except Home"],
   ],
 };
@@ -272,7 +273,7 @@ screen("N001", 2, "Staff approval", missing("No page. The server part exists (ap
 screen("N002", 0, "Staff and users", missing(joined + "."), null);
 screen("N003", 4, "Invitation", missing(joined + "; the server part exists (api/account/invitations)."), null);
 screen("N004", 0, "Waybill", missing(joined + "."), null);
-screen("N005", 4, "Services", missing(joined + ", and is finished in checkpoint 4."), null);
+screen("N005", 4, "Services", missing(joined + ", and is finished in checkpoint 4. Open point until then: \"Services\" stands in the vendor's side menu without a link (components/store/dashboard.tsx)."), null);
 screen("N006", 4, "Affiliates", missing(joined + ", and is finished in checkpoint 4."), null);
 screen("N007", 4, "Booking", missing(joined + ", and is finished in checkpoint 4."), null);
 
