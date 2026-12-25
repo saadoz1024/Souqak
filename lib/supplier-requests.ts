@@ -2,6 +2,7 @@
 // (addresses of a list, one step, the history) stands here too. Used by the pages and in the browser.
 import type { Locale } from "./catalog.ts";
 import { pageNumber, searchWords, type Partner } from "./factories.ts";
+import { unitsOf } from "./manufacturing.ts";
 import type { Label, Offer, Side, SupplierRequest, TimelineLine } from "./server/manufacturing.ts";
 import { call, type Answer, type Send } from "./vendor-documents.ts";
 
@@ -51,11 +52,8 @@ export function missingOf(handed: number, accepted: number | null, damaged: numb
   const rest = accepted === null || damaged === null ? -1 : handed - accepted - damaged;
   return rest < 0 ? null : rest;
 }
-/** A count from 0, with Arabic digits too. */
-export function countOf(text: string): number | null {
-  const clean = text.replace(/[٠-٩]/g, one => String(one.charCodeAt(0) - 0x660)).trim();
-  return /^[0-9]{1,8}$/.test(clean) && Number(clean) <= 10_000_000 ? Number(clean) : null;
-}
+/** A count from 0, written like the quantity of a request. */
+export const countOf = (text: string): number | null => /^[0٠]+$/.test(text.trim()) ? 0 : unitsOf(text);
 
 /** One press: its key stays the same when it has to be sent again after a lost answer. */
 export type Step = { action: string; key: string; revision: string } & Record<string, unknown>;
@@ -82,7 +80,7 @@ export function eventWords({ action, detail }: Pick<TimelineLine, "action" | "de
     accept: ["قُبل عرض السعر", "Quote accepted"], close: ["أُغلق الطلب لدى هذا المصنع", "Closed for this factory"], receive: ["استُلمت البضاعة", "Goods received"],
     complete: ["اكتمل الطلب", "Request completed"], end: ["أُنهي الطلب", "Request ended"], review: ["بدأت المراجعة", "Review started"], ready: ["جاهز للتسعير", "Ready to price"],
     quote: ["أُرسل عرض السعر", "Quote sent"], reject: ["اعتذر المصنع", "Declined by the factory"], plan: ["وُضعت خطة الإنتاج", "Production planned"], start: ["بدأت مرحلة", "A step started"],
-    finish: ["انتهت مرحلة", "A step finished"], handover: ["سُلّمت الدفعة", "Batch handed over"],
+    finish: ["انتهت مرحلة", "A step finished"], handover: ["سُلّمت البضاعة", "Goods handed over"],
   };
   return say(Object.hasOwn(words, action) ? words[action]! : ["تحديث على الطلب", "The request was updated"], lang) + say(of, lang);
 }

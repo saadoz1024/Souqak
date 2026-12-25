@@ -253,7 +253,7 @@ function Receive({ lang, batch, steps, here, close }: { lang: Locale; batch: Bat
     if (missing === null) return setWrong(true);
     if (await steps.take("receive", batch.revision, { batch: batch.id, accepted, damaged, ...(form.notes.trim() && { notes: form.notes.trim() }) })) close();
   }
-  const box = (name: "accepted" | "damaged", label: string) => <div><label htmlFor={name}>{label}</label><span className={quotes.box}><input id={name} inputMode="numeric" autoComplete="off" maxLength={8} value={form[name]} disabled={locked}
+  const box = (name: "accepted" | "damaged", label: string) => <div><label htmlFor={name}>{label}</label><span className={quotes.box}><input id={name} inputMode="numeric" autoComplete="off" maxLength={10} value={form[name]} disabled={locked}
     aria-invalid={wrong || !!steps.errors[name] || undefined} aria-describedby="receive-sum" onChange={event => edit({ [name]: event.target.value })} /><span className={quotes.unit}>{t("قطعة", "pieces")}</span></span></div>;
   return (
     <FormBox title={t("ماذا استلمت؟", "What did you receive?")} close={close}>
