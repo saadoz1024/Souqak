@@ -5,7 +5,7 @@ import type { Locale } from "../../lib/catalog";
 import { money } from "../../lib/supplier-orders";
 import { amountText, minorOf } from "../../lib/supplier-quotes";
 import type { Failure } from "../../lib/vendor-documents";
-import { amountError, attemptFor, readLost, readWalletNow, saveDestination, suggestions, takeOut, type Attempt, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
+import { amountError, attemptFor, readLost, readWalletNow, saveDestination, settleLost, suggestions, takeOut, type Attempt, type Wallet, type WalletKind, type Withdrawal, type WithdrawClosed } from "../../lib/wallet";
 import { openForm } from "./question";
 import css from "./withdraw.module.css";
 
@@ -81,6 +81,25 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
     changed.current = true;
   });
 
+  // Nothing moves here: the server says whether the request in doubt was made. Only its clear no lets go of the key.
+  const startAgain = () => run(async () => {
+    const one = attempt.current, answer = one && await settleLost(account, kind, store, one);
+    if (!answer) return;
+    if (!answer.ok) return answer.code === "unconfirmed" ? setTrouble(t("تعذّر السؤال عن طلبك الآن. حاول مرة أخرى.", "We could not ask about your request just now. Try again.")) : explain(answer);
+    const { wallet: read, made: found, waitUntil } = answer.value;
+    changed.current = true;
+    setNow(read);
+    if (waitUntil) {
+      const clock = new Date(waitUntil).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Riyadh" });
+      return setTrouble(t(`قد يكون طلبك في الطريق. يمكنك بدء طلب جديد بعد الساعة ${clock}، أو أكّد المبلغ نفسه الآن: لن يُسحب مرتين.`, `Your request may still be on its way. You can start a new one after ${clock}, or confirm the same amount now: it is never taken twice.`));
+    }
+    setLocked(false);
+    if (found) return done(found);
+    attempt.current = null;
+    setTyped("");
+    setTrouble(t("لم يصل طلبك السابق، ولم يُسحب شيء. اكتب مبلغًا جديدًا.", "Your earlier request never arrived, and nothing was taken. Write a new amount."));
+  });
+
   const save = () => run(async () => {
     const answer = await saveDestination(account, kind, store, now.destination?.revision ?? "0", form, password);
     if (answer.ok) { changed.current = true; setPassword(""); setNow({ ...now, destination: answer.value }); setForm({ label: answer.value.label, bankName: answer.value.bankName, lastFour: "" }); return view === "account" ? dialog.current?.close() : setStep("amount"); }
@@ -128,6 +147,7 @@ export function Withdraw({ lang, kind, account, store, wallet, view, close }: {
         <footer>{notice && <p className={css.error} role="alert">{notice}</p>}
           <button type="submit" className={css.main} aria-disabled={busy || undefined}>{!made && step === "amount" && <ArrowDownToLine size={18} aria-hidden="true" />}
             {made ? t("تم", "Done") : busy ? t("جارٍ التنفيذ…", "Working…") : step === "account" ? t("حفظ الحساب", "Save the account") : t("تأكيد سحب الرصيد", "Confirm withdrawal")}</button>
+          {!made && locked && step === "amount" && <button type="button" className={css.second} disabled={busy} onClick={startAgain}>{t("بدء طلب جديد", "Start a new request")}</button>}
           {!made && <button type="button" className={css.second} disabled={busy} onClick={() => { if (step === "account" && now.destination && view === "amount") { setErrors({}); setTrouble(null); setStep("amount"); } else dialog.current?.close(); }}>{t("إلغاء", "Cancel")}</button>}</footer>
       </form>
     </dialog>

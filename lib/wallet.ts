@@ -120,8 +120,9 @@ export const previewWithdrawal = (account: string, kind: WalletKind, store: stri
 export const askWithdrawal = (account: string, kind: WalletKind, store: string, key: string, amountMinor: number, password: string, send: Send = fetch) =>
   call<Withdrawal>(send, account, money(kind, store, "withdrawals"), "POST", { key, amountMinor, password });
 
-/** One request for money. `known`: the requests that stood in the store's list before it. `lost`: it was sent, and nobody knows whether it was made. */
-export type Attempt = { key: string; amountMinor: number; known: string[]; lost: boolean };
+/** One request for money. `known`: the requests that stood in the store's list before it. `lost`: it was sent, and nobody knows whether it was made.
+ *  `sentAt`: when it was sent the last time. */
+export type Attempt = { key: string; amountMinor: number; known: string[]; lost: boolean; sentAt: number };
 const madeOf = ({ amountMinor, known }: Attempt, withdrawals: readonly Withdrawal[]) =>
   withdrawals.find(one => one.amountMinor === amountMinor && !known.includes(one.id));
 
@@ -136,20 +137,21 @@ export function readLost(account: string, kind: WalletKind, store: string, withd
   let kept: Partial<Attempt> | null = null;
   try { kept = JSON.parse(sessionStorage.getItem(place(account, kind, store)) ?? "null"); } catch { /* Not ours, or storage is closed. */ }
   if (typeof kept?.key !== "string" || !Number.isSafeInteger(kept.amountMinor) || !Array.isArray(kept.known)) return null;
-  const attempt = { ...kept, lost: true } as Attempt;
+  const attempt = { ...kept, sentAt: kept.sentAt ?? Date.now(), lost: true } as Attempt;
   return madeOf(attempt, withdrawals) ? null : attempt;
 }
 
 /** While a request is in doubt neither its key nor its amount changes. */
 export const attemptFor = (kept: Attempt | null, amountMinor: number, withdrawals: readonly Withdrawal[]): Attempt =>
   kept && (kept.lost || kept.amountMinor === amountMinor) ? kept
-    : { key: crypto.randomUUID(), amountMinor, known: withdrawals.map(({ id }) => id), lost: false };
+    : { key: crypto.randomUUID(), amountMinor, known: withdrawals.map(({ id }) => id), lost: false, sentAt: 0 };
 
 /** Asks for the money once, however often it is called with one attempt. A lost answer is looked up in the store's own list.
  *  Afterwards `attempt.lost` says whether it is still in doubt. */
 export async function takeOut(account: string, kind: WalletKind, store: string, attempt: Attempt, password: string, send: Send = fetch): Promise<Answer<Withdrawal>> {
   const where = place(account, kind, store);
   // Kept before it is sent: the page may be gone before the answer comes.
+  attempt.sentAt = Date.now();
   keep(where, attempt);
   let answer = await askWithdrawal(account, kind, store, attempt.key, attempt.amountMinor, password, send);
   if (!answer.ok && answer.code === "unconfirmed") {
@@ -164,6 +166,18 @@ export async function takeOut(account: string, kind: WalletKind, store: string, 
   if (answer.ok) attempt.lost = false;
   if (!attempt.lost) keep(where, null);
   return answer;
+}
+/** For this long after it was sent a request may still arrive. The browser itself gives up after 20 seconds. */
+const onItsWay = 10 * 60_000;
+
+/** Asks the server whether a request in doubt was made. Its list holds every new withdrawal of the store, so a request that is missing there long after
+ *  it was sent was never made, and a new one may begin. Before that it stays in doubt until `waitUntil`. Nothing moves. */
+export async function settleLost(account: string, kind: WalletKind, store: string, attempt: Attempt, send: Send = fetch): Promise<Answer<{ wallet: Wallet; made: Withdrawal | null; waitUntil: number | null }>> {
+  const arrivesUntil = attempt.sentAt + onItsWay, over = Date.now() >= arrivesUntil, read = await readWalletNow(account, kind, store, send);
+  if (!read.ok) return read;
+  const made = madeOf(attempt, read.value.withdrawals) ?? null, settled = !!made || over;
+  if (settled) { attempt.lost = false; keep(place(account, kind, store), null); }
+  return { ok: true, value: { wallet: read.value, made, waitUntil: settled ? null : arrivesUntil } };
 }
 export const saveDestination = (account: string, kind: WalletKind, store: string, revision: string,
   { label, bankName, lastFour }: Omit<Destination, "revision">, password: string, send: Send = fetch) =>

@@ -1,19 +1,19 @@
-// The wallet (V018, V020), taking money out of it (V019) and the investor's plan (I004), in a real browser.
+// The wallet of a vendor (V018, V020) and of a supplier (S012), taking money out of it (V019, S013) and the investor's plan (I004), in a real browser.
 //   node tools/app-local.mjs 3150 tools/checks/wallet.mjs          (after a build)
 // SOUQAK_SHOTS=<folder> keeps pictures. SOUQAK_STEPS=<pattern> runs only such cases. "^(wallet|closed)", "^journey" and "^plan" share
 // nothing, so they can run side by side, each with an app of its own.
 //
-// NOT RUN YET: only `node --check`. What the first run has to settle:
-//   - `prepare` makes the owner of the store with approveStore of tests/fixtures/team-people.mjs through a small adapter. Nobody has seen that work here.
-//   - "^plan" needs tests/fixtures/investor-people.mjs, which is not written (see tools/checks/investor.mjs). Until then those cases fail and say so.
-//   - S012 and S013 use the same component with kind="supplier"; no case opens them yet.
+// NOT RUN YET in a browser. Without one, on the embedded database: `prepare` and `prepareInvestor` run, and the server then opens both wallets and the plan.
+// "^plan" needs tests/fixtures/investor-people.mjs of T4.4.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { approveStore } from "../../tests/fixtures/team-people.mjs";
+import { approveStore, nameOwners } from "../../tests/fixtures/team-people.mjs";
 import { launch, settle } from "../frames/gallery.mjs";
 
-const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? ""), store = "test-one";
+const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
+/** Who signs in, and their business. */
+const shops = { vendor: "test-one", supplier: "invented-supplier" };
 const words = {
   trial: ["أموال تجريبية", "Trial money"], take: ["سحب الرصيد", "Withdraw balance"], confirm: ["تأكيد سحب الرصيد", "Confirm withdrawal"], save: ["حفظ الحساب", "Save the account"], close: ["إغلاق", "Close"],
   need: ["اكتب كلمة المرور.", "Write your password."], wrong: ["كلمة المرور غير صحيحة.", "The password is not right."], lost: ["لن يُسحب مرتين", "never taken twice"], made: ["وصلنا طلب السحب", "Your withdrawal request is in"],
@@ -21,20 +21,27 @@ const words = {
   stop: ["إيقاف الباقة", "Stop the plan"], keep: ["إبقاء الباقة", "Keep the plan"], ends: ["أوقفت باقة", "You stopped the"],
 };
 
-export default async function check({ origin, people, as, database }) {
+export default async function check({ origin, people, as, addPerson, database }) {
   if (out) mkdirSync(out, { recursive: true });
   const browser = await launch(), sessions = new Map(), failures = [], cases = [];
   let passed = 0;
 
   async function prepare() {
     const query = async (sql, values) => ({ rows: await as(null, sql, values) });
-    await approveStore({ db: { query } }, store, people.vendor.accountId);
-    // An invented balance of 1,000 riyals: a withdrawal that came back.
-    await as(null, `WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
+    // The store of the test people has no owner on record, and then nobody takes money out of it. The supplier's business is a new one.
+    await nameOwners(query, { [shops.vendor]: [people.vendor.accountId] });
+    await approveStore({ db: { query } }, shops.supplier, (await addPerson("supplier")).accountId, "supplier");
+    // An invented balance of 1,000 riyals each: a withdrawal that came back.
+    for (const shop of Object.values(shops)) await as(null, `WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
         VALUES ('check-' || $1,'withdrawal_cancelled',$1,gen_random_uuid(),100000,now(),'check') RETURNING id)
-      INSERT INTO money.entries SELECT id, l.account, l.amount FROM made, (VALUES ('store',100000),('bank',-100000)) l(account, amount)`, [store]);
+      INSERT INTO money.entries SELECT id, l.account, l.amount FROM made, (VALUES ('store',100000),('bank',-100000)) l(account, amount)`, [shop]);
     // A colleague who may look at the money and never move it.
-    await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3) ON CONFLICT DO NOTHING", [people.twoStores.accountId, store, ["vendor.money.read"]]);
+    await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,$3) ON CONFLICT DO NOTHING", [people.twoStores.accountId, shops.vendor, ["vendor.money.read"]]);
+  }
+  async function prepareInvestor() {
+    await (await import("../../tests/fixtures/investor-people.mjs")).addInvestors({ as, addPerson, database });
+    // An approved investor holds this right. The one of the fixture does not.
+    await as(null, "UPDATE souqak.memberships SET permissions = permissions || ARRAY['business.plan.manage'] WHERE user_id = $1", [people.investor.accountId]);
   }
   async function enter(name) {
     const context = await browser.newContext(), page = await context.newPage();
@@ -67,16 +74,16 @@ export default async function check({ origin, people, as, database }) {
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
-  const taken = async minor => Number((await as(null, "SELECT count(*) AS n FROM money.withdrawals WHERE merchant_id = $1 AND amount_minor = $2", [store, minor]))[0].n);
+  const taken = async (shop, minor) => Number((await as(null, "SELECT count(*) AS n FROM money.withdrawals WHERE merchant_id = $1 AND amount_minor = $2", [shop, minor]))[0].n);
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
   for (const lang of ["ar", "en"]) {
     for (const width of [1440, 390]) {
-      add(`wallet-${lang}-${width}`, async () => {
-        const { context, page, errors, button, says } = await open("vendor", lang, width, "/vendor/wallet?store=" + store);
+      for (const [kind, shop] of Object.entries(shops)) add(`wallet-${kind}-${lang}-${width}`, async () => {
+        const { context, page, errors, button, says } = await open(kind, lang, width, `/${kind}/wallet?store=${shop}`);
         await says("trial");
         assert.equal(await button("take").count(), 1);
-        await healthy(page, errors, width, `wallet-${lang}-${width}`);
+        await healthy(page, errors, width, `wallet-${kind}-${lang}-${width}`);
         await context.close();
       });
       add(`plan-${lang}-${width}`, async () => {
@@ -88,15 +95,15 @@ export default async function check({ origin, people, as, database }) {
       });
     }
     add(`closed-${lang}`, async () => {
-      const { context, page, errors, button, says } = await open("twoStores", lang, 1440, "/vendor/wallet?store=" + store);
+      const { context, page, errors, button, says } = await open("twoStores", lang, 1440, "/vendor/wallet?store=" + shops.vendor);
       await says("owner");
       assert.equal(await button("take").count(), 0);
       await healthy(page, errors, 1440, `closed-${lang}`);
       await context.close();
     });
 
-    add(`journey-${lang}`, async () => {
-      const { context, page, button, says } = await open("vendor", lang, 1440, "/vendor/wallet?store=" + store), sheet = page.getByRole("dialog"), { password } = people.vendor;
+    for (const [kind, shop] of Object.entries(shops)) add(`journey-${kind}-${lang}`, async () => {
+      const { context, page, button, says } = await open(kind, lang, 1440, `/${kind}/wallet?store=${shop}`), sheet = page.getByRole("dialog"), { password } = people[kind];
       const plain = lang === "ar" ? "200" : "210", doubtful = lang === "ar" ? "150" : "160";
       await button("take").click();
       if (await page.locator("#withdraw-label").count()) {
@@ -110,11 +117,11 @@ export default async function check({ origin, people, as, database }) {
       await page.fill("#withdraw-password", "not-the-password");
       await button("confirm", sheet).click();
       await says("wrong");
-      assert.equal(await taken(plain * 100), 0, "nothing is taken without the right password");
+      assert.equal(await taken(shop, plain * 100), 0, "nothing is taken without the right password");
       await page.fill("#withdraw-password", password);
       await button("confirm", sheet).click();
       await says("made");
-      assert.equal(await taken(plain * 100), 1);
+      assert.equal(await taken(shop, plain * 100), 1);
       await button("close", sheet).click();
 
       // The request arrives, and its answer, the list and the fresh page after it are all lost.
@@ -129,7 +136,7 @@ export default async function check({ origin, people, as, database }) {
       await page.fill("#withdraw-amount", doubtful);
       await ask();
       await says("lost");
-      assert.equal(await taken(doubtful * 100), 1, "it did arrive");
+      assert.equal(await taken(shop, doubtful * 100), 1, "it did arrive");
       await button("close", sheet).click();
       await button("take").click();
       await says("lost");
@@ -137,7 +144,7 @@ export default async function check({ origin, people, as, database }) {
       broken = false;
       await ask();
       await says("made");
-      assert.equal(await taken(doubtful * 100), 1, "a lost answer never takes the money twice");
+      assert.equal(await taken(shop, doubtful * 100), 1, "a lost answer never takes the money twice");
       await context.close();
     });
   }
@@ -162,8 +169,7 @@ export default async function check({ origin, people, as, database }) {
   const last = cases.filter(([id]) => id.includes("journey")), first = cases.filter(one => !last.includes(one));
   try {
     if (cases.some(([id]) => !id.startsWith("plan"))) await prepare();
-    if (cases.some(([id]) => id.startsWith("plan"))) await import("../../tests/fixtures/investor-people.mjs").then(({ addInvestors }) => addInvestors({ people, as, database }),
-      () => console.log("MISSING tests/fixtures/investor-people.mjs: the plan cases below fail because of it."));
+    if (cases.some(([id]) => id.startsWith("plan"))) await prepareInvestor();
     await Promise.all([1, 2, 3].map(async () => { for (let one; (one = first.shift());) await run(one); }));
     for (const one of last) await run(one);
   } finally { await browser.close(); }

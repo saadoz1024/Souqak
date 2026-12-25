@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Send } from "../lib/vendor-documents.ts";
 import { day, money } from "../lib/supplier-orders.ts";
-import { amountError, attemptFor, changePlan, chartLines, compareDays, historyQuestion, lastMonths, lineKinds, lineStates, movedToday, previewWithdrawal, readLost, readWalletAddress, readWalletNow,
+import { amountError, attemptFor, changePlan, chartLines, compareDays, historyQuestion, lastMonths, lineKinds, lineStates, movedToday, previewWithdrawal, readLost, settleLost, readWalletAddress, readWalletNow,
   saveDestination, statementHref, suggestions, takeOut, walletAddress, type Attempt, type History, type InvestorPlan as Plan, type Overview, type PlanPage, type Wallet, type Withdrawal } from "../lib/wallet.ts";
 import { component } from "./fixtures/draw.ts";
 
@@ -155,6 +155,47 @@ test("only a clear answer about the request ends the doubt", async () => {
   await take(one, gone);
   const made = { ...wallet, id: "late", amountMinor: 20_000 } as unknown as Withdrawal;
   assert.deepEqual([lost()?.key, lost([made])], [one.key, null]);
+});
+
+test("a request that never arrived can be given up, but never while it may still be on its way", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const shop = bank(), minutes = (n: number) => t.mock.timers.setTime(now + n * 60_000), offers = () => buttons(sheet()).includes("Start a new request");
+  const cut: Send = async (address, init) => { if (init.method === "POST") throw new TypeError("no connection"); return shop.send(address, init); };
+  const settle = (send: Send = shop.send) => settleLost("me", "vendor", "test-store", lost()!, send);
+  assert.equal(offers(), false, "nothing is in doubt");
+  await take(attemptFor(null, 20_000, []), cut);
+  const { key } = lost()!;
+  assert.ok(offers(), "the window offers a new start next to the same request");
+
+  // It may arrive yet: its key and amount stay, and asking moves nothing.
+  minutes(9);
+  const early = await settle();
+  assert.deepEqual([early.ok && early.value.waitUntil, early.ok && early.value.made, lost()?.key, shop.posts()], [now + 10 * 60_000, null, key, 0]);
+  // Sent once more with the same key: from then on it may be on its way again.
+  await take(lost()!, cut);
+  minutes(18);
+  await settle();
+  assert.equal(lost()?.key, key);
+  // No answer from the server is no answer about the request.
+  minutes(30);
+  assert.equal((await settle(async () => { throw new TypeError("no connection"); })).ok, false);
+  assert.equal(lost()?.key, key);
+  // Long after, the server's list does not have it: a new request, with its own key and another amount.
+  const late = await settle();
+  assert.deepEqual([late.ok && late.value.waitUntil, late.ok && late.value.made, lost(), offers()], [null, null, null, false]);
+  const next = attemptFor(lost(), 30_000, []);
+  assert.notEqual(next.key, key);
+  assert.equal((await take(next, shop.send)).ok, true);
+  assert.deepEqual([shop.made.length, shop.availableMinor], [1, 70_000]);
+});
+
+test("a request that did arrive is found when somebody wants to start again, and is not made twice", async () => {
+  const shop = bank();
+  // Neither its answer nor the list after it comes back.
+  await take(attemptFor(null, 20_000, []), async (address, init) => { if (init.method === "POST") await shop.send(address, init); throw new TypeError("no connection"); });
+  assert.ok(lost());
+  const found = await settleLost("me", "vendor", "test-store", lost()!, shop.send);
+  assert.deepEqual([found.ok && found.value.made?.id, found.ok && found.value.waitUntil, lost(), shop.posts()], ["withdrawal-1", null, null, 1]);
 });
 
 test("without the tab's storage the key still lives as long as the window", async () => {
