@@ -51,7 +51,7 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
     let ended = false, waited = false;
     const after = now(...second).finally(() => { ended = true; });
     after.catch(() => {});
-    for (let tries = 0; tries < 100 && !waited && !ended; tries++) {
+    for (const end = Date.now() + 10_000; Date.now() < end && !waited && !ended;) {
       waited = (await one("SELECT count(*)::int AS n FROM pg_stat_activity WHERE usename=ANY($1) AND wait_event_type='Lock'",
         [["souqak_app", "payments_login"]])).n > 0;
       if (!waited) await delay(10);
