@@ -1,0 +1,72 @@
+/* W047 and W048, taken over from the approved pages. The side menu comes with the shopper's account pages. */
+.page { min-block-size: 640px; padding: 0 48px 48px; color: #1f242e; font-size: 16px; line-height: 24px; }
+.page h1 { font-size: 24px; font-weight: 600; line-height: 36px; outline: 0; }
+.page h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.trail { display: flex; align-items: center; gap: 10px; min-block-size: 80px; color: #555463; }
+.trail a { display: inline-flex; align-items: center; min-block-size: 44px; min-inline-size: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.trail [aria-current] { color: var(--purple); font-weight: 600; }
+.told:not(:empty) { margin-block-start: 12px; padding: 12px 16px; border: 1px solid #ddd6ff; border-radius: 12px; background: #f5f3ff; }
+.stale { margin-block-start: 12px; color: #b3261e; font-size: 14px; line-height: 20px; }
+.stale button { min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.03fr); align-items: start; gap: 16px; margin-block-start: 16px; }
+.primary, .supporting { display: grid; gap: 16px; min-width: 0; }
+.panel { min-width: 0; padding: 16px; border: 1px solid #e1e4eb; border-radius: 12px; overflow-wrap: anywhere; }
+.primary .panel { padding: 24px; }
+.muted { display: block; color: #555463; font-size: 14px; line-height: 20px; }
+.merchant { margin-block-start: 4px; font-weight: 600; }
+.name { font-weight: 600; }
+
+.progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 24px; padding: 0 0 24px; border-block-end: 1px solid #e1e4eb; list-style: none; color: #555463; font-size: 14px; line-height: 20px; text-align: center; }
+.progress li { position: relative; padding: 18px 4px 0; }
+.progress li::before { content: ""; position: absolute; inset: 0 0 auto; block-size: 10px; background: #e9ebf0; }
+.progress li[data-done]::before { background: #7444a4; }
+.progress li:first-child::before { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+.progress li:last-child::before { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+.progress li::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: calc(50% - 3px); inline-size: 6px; block-size: 6px; border-radius: 50%; background: #fff; }
+.progress li[aria-current] { color: #1f242e; font-weight: 600; }
+.cancelled { margin-block-end: 24px; padding: 12px 16px; border: 1px solid #e9b8b3; border-radius: 12px; color: #b3261e; }
+.item { display: flex; align-items: center; gap: 12px; min-width: 0; min-block-size: 112px; padding-block: 12px; }
+.item > div { min-width: 0; }
+.item + .item { border-block-start: 1px solid #e1e4eb; }
+.shot { display: grid; flex: none; place-items: center; inline-size: 80px; block-size: 80px; outline: 1px solid transparent; border-radius: 12px; background: #f1f3f7; color: #868c9b; }
+.shot img { max-inline-size: 80%; max-block-size: 80%; object-fit: contain; }
+
+.parcel { display: grid; place-items: center; inline-size: 80px; block-size: 80px; margin-block-end: 12px; outline: 1px solid transparent; border-radius: 12px; background: #e7f4ec; color: #195834; }
+.number { font-weight: 600; }
+.facts { display: grid; gap: 10px; margin: 12px 0 0; padding: 10px; border-radius: 8px; background: #f9fafc; }
+.facts div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.facts dt { color: #555463; font-size: 14px; }
+.facts dd { margin: 0; }
+.identity { display: flex; align-items: center; gap: 12px; min-width: 0; margin-block-start: 12px; }
+.identity > :last-child { min-width: 0; }
+.identity .muted { white-space: pre-line; }
+.sign { display: grid; flex: none; place-items: center; inline-size: 48px; block-size: 48px; outline: 1px solid transparent; border-radius: 12px; background: #f1f3f7; color: #555463; }
+
+.main, .other, .danger { display: block; inline-size: 100%; min-block-size: 48px; margin-block-start: 12px; padding: 8px 20px; border: 1px solid transparent; border-radius: 12px; font-weight: 500; line-height: 20px; text-align: center; overflow-wrap: anywhere; }
+.main { background: var(--purple); color: #fff; }
+.other { background: #f1f3f7; color: #1a144f; }
+.danger { background: #c93527; color: #fff; }
+.main[aria-disabled], .danger[aria-disabled] { opacity: .6; cursor: not-allowed; }
+.other + .muted { margin-block-start: 8px; }
+
+.ask { inline-size: min(440px, calc(100% - 32px)); max-block-size: calc(100dvh - 32px); margin: auto; padding: 24px; overflow: auto; border: 0; outline: 1px solid transparent; border-radius: 16px; background: #fff; box-shadow: 0 3px 8px #0000000d; color: #1f242e; }
+.ask::backdrop { background: #0c0a2033; backdrop-filter: blur(6px); }
+.ask h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.ask p { margin-block: 8px 12px; color: #555463; }
+
+@media (max-width: 1100px) {
+  .page { padding-inline: 16px; }
+}
+@media (max-width: 760px) {
+  .page { min-block-size: 0; }
+  .trail { min-block-size: 60px; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .primary .panel { padding: 16px; }
+  .progress { font-size: 12px; line-height: 16px; }
+  .progress li { padding-inline: 2px; }
+}
+@media (forced-colors: active) {
+  .progress li::before { border: 1px solid CanvasText; }
+  .progress li[data-done]::before { forced-color-adjust: none; background: CanvasText; }
+}

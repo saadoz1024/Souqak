@@ -1,29 +1,32 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import {
-  addAddress, askReview, bookWords, buildingTypes, draftOf, editAddress, fieldWords, keepChoice, problemWords, readAddresses, readChoice, regions,
-  services, serviceWords, shownPhone, whenWords, whyNot, type BookProblem, type Choice, type Draft, type FieldErrors, type Problem, type Service,
+  askReview, keepChoice, problemWords, readAddresses, readChoice, services, serviceWords, shownPhone, whenWords, whyNot, type Choice, type Problem, type Service,
 } from "../../lib/checkout";
 import { price } from "../../lib/price";
 import type { Address } from "../../lib/server/addresses";
 import type { Review, TickedLine } from "../../lib/server/checkout-submission";
-import { countItems } from "../../lib/shop-basket";
 import type { Visitor } from "../../lib/visitor";
+import type { ShortRule } from "../../lib/short-address";
+import { AddressDialog } from "./address-form";
 import { StoreHeader } from "./header";
-import { changed, openForm } from "./question";
+import { OrderSum } from "./order-summary";
+import { PaymentStep } from "./payment";
+import { changed } from "./question";
 import css from "./checkout.module.css";
 
-type Words = (ar: string, en: string) => string;
-
-/** W039, and W040 over it. */
-export function Checkout({ lang, categories, visitor, owner, count, all, book }: {
+/** W039 and W040 over it, then W041 and W042. The steps are one page, so what was chosen and its sum go along. */
+export function Checkout({ lang, step, categories, visitor, owner, count, all, book, shortAddress }: {
   lang: Locale;
+  step: "shipping" | "payment";
   categories: { slug: string; ar: string; en: string }[];
   visitor: Visitor;
   /** The account that this page was drawn for. Null when nobody could check the session. */
   owner: string | null;
+  /** For the address form, see there. */
+  shortAddress?: ShortRule;
   /** The pieces in the basket. Null when it could not be read. */
   count: number | null;
   /** Everything in the basket that can be ordered. */
@@ -31,8 +34,9 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
   /** The address book, the default first. Null when it could not be read. */
   book: Address[] | null;
 }) {
-  const t: Words = (ar, en) => lang === "ar" ? ar : en;
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const router = useRouter();
+  const [going, go] = useTransition();
   const [addresses, setAddresses] = useState(book);
   // Null until this tab has told what was chosen.
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -47,7 +51,18 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
 
   const address = addresses?.find(({ id }) => id === choice?.address) ?? addresses?.[0] ?? null;
   const version = address && address.id + "/" + address.revision;
+  // Without an address there is nothing to pay for yet, so the step before is shown.
+  const paying = step === "payment" && !!address && owner !== null;
+  const here = step === "payment" ? "/checkout?step=payment" : "/checkout";
+  const drawn = useRef(paying);
 
+  useLayoutEffect(() => {
+    if (drawn.current === paying) return;
+    drawn.current = paying;
+    // Other buttons stand here now, and the one that was pressed is gone.
+    changed();
+    title.current?.focus();
+  }, [paying]);
   useEffect(() => { if (book) setAddresses(book); }, [book]);
   useEffect(() => { setChoice(readChoice(owner, all)); }, []);
   // Without a known account nothing is written, so that what was chosen is still there after "Try again".
@@ -89,7 +104,7 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
       if (fresh) setAddresses(fresh);
     })();
     return () => { turn.current++; };
-  }, [choice?.lines, choice?.delivery, version, tries, visitor]);
+  }, [choice?.lines, choice?.delivery, choice?.coupon, version, tries, visitor]);
 
   function lose(code: "other_account" | "signed_out") {
     turn.current++;
@@ -99,9 +114,6 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
     setProblem({ code });
   }
   const change = (part: Partial<Choice>) => setChoice(now => now && { ...now, ...part });
-  const sum = (minor: number | null | undefined) => minor === null || minor === undefined
-    ? <><span aria-hidden="true">–</span><span className="spoken">{t("غير معروف الآن", "Not known just now")}</span></> : <bdi dir="ltr">{price(minor)}</bdi>;
-  const charge = (minor: number) => minor ? <bdi dir="ltr">{price(minor)}</bdi> : <><bdi dir="ltr">{price(0)}</bdi> {t("(مجاني)", "(free)")}</>;
   // An address that changed elsewhere is read again, and the page asks by itself.
   const told = problem && !((problem.code === "stale" || problem.code === "missing") && asking) ? problem : null;
   // In these states nothing on this page can be chosen, so only the message and the way back stay.
@@ -109,15 +121,16 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
   const left = told?.code === "signed_out" || told?.code === "other_account";
   const pieces = review?.lines.reduce((all, { quantity }) => all + quantity, 0);
   const why = review && !asking ? whyNot(review, !!address, lang) : null;
+  const off = asking || !review || why !== null;
 
   return (
     <>
-      <StoreHeader lang={lang} categories={categories} basket={left ? null : count} visitor={visitor} here="/checkout" />
+      <StoreHeader lang={lang} categories={categories} basket={left ? null : count} visitor={visitor} here={here} />
       <main className={css.checkout}>
         <ol className={css.progress} aria-label={t("مراحل إتمام الطلب", "Checkout steps")}>
           <li><Icon name="bag" /><span className={css.bar + " " + css.full} /><span>{t("السلة", "Cart")}</span></li>
-          <li aria-current="step"><Icon name="truck" /><span className={css.bar + " " + css.full} /><span>{t("الشحن", "Shipping")}</span></li>
-          <li><Icon name="card" /><span className={css.bar} /><span>{t("الدفع", "Payment")}</span></li>
+          <li aria-current={paying ? undefined : "step"}><Icon name="truck" /><span className={css.bar + " " + css.full} /><span>{t("الشحن", "Shipping")}</span></li>
+          <li aria-current={paying ? "step" : undefined}><Icon name="card" /><span className={paying ? css.bar + " " + css.part : css.bar} /><span>{t("الدفع", "Payment")}</span></li>
         </ol>
         {stopped && <h1 className="spoken">{t("إتمام الطلب", "Checkout")}</h1>}
         <p className="spoken" role="status">{said}</p>
@@ -125,15 +138,22 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
           <div className={css.problem}>
             <p>{told ? problemWords(told, lang) : t("إتمام الطلب غير متاح هنا بعد.", "Checkout is not available here yet.")}</p>
             <div>
-              {told?.code === "signed_out" && <a className={css.main} href="/sign-in?next=%2Fcheckout">{t("تسجيل الدخول", "Sign in")}</a>}
-              {told && !["signed_out", "other_account", "empty", "denied"].includes(told.code) && (
-                <button type="button" className={css.main} aria-disabled={asking || undefined} onClick={() => { if (!asking) owner === null ? location.reload() : setTries(tries + 1); }}>{t("حاول مرة أخرى", "Try again")}</button>)}
+              {told?.code === "signed_out" && <a className={css.main} href={"/sign-in?next=" + encodeURIComponent(here)}>{t("تسجيل الدخول", "Sign in")}</a>}
+              {told?.code === "open" && told.order && <a className={css.main} href={"/checkout/payment/" + told.order.id}>{t("أكمل دفع ذلك الطلب", "Go on to pay for that order")}</a>}
+              {told?.code === "short_address" && address && <button type="button" className={css.main} aria-haspopup="dialog" onClick={() => setEditing(address)}>{t("تعديل هذا العنوان", "Edit this address")}</button>}
+              {told && !["signed_out", "other_account", "empty", "denied", "short_address"].includes(told.code) && (
+                <button type="button" className={told.code === "open" ? css.other : css.main} aria-disabled={asking || undefined} onClick={() => { if (!asking) owner === null ? location.reload() : setTries(tries + 1); }}>{t("حاول مرة أخرى", "Try again")}</button>)}
               {told?.code === "other_account" && <button type="button" className={css.main} onClick={() => location.reload()}>{t("حمّل الصفحة من جديد", "Load the page again")}</button>}
               <a className={css.other} href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a>
             </div>
           </div>
         )}</div>
-        {!stopped && (
+        {!stopped && paying && (
+          // Until this tab has told what was chosen, it is what everybody starts with.
+          <PaymentStep lang={lang} shortAddress={shortAddress} title={title} owner={owner} addresses={addresses!} address={address} choice={choice ?? readChoice(null, all)} change={change} review={review} asking={asking}
+            again={() => setTries(n => n + 1)} refreshed={setAddresses} lost={lose} />
+        )}
+        {!stopped && !paying && (
           <div className={css.columns}>
             <div className={css.content}>
               <div className={css.segments} role="group" aria-label={t("طريقة الاستلام", "Delivery method")}>
@@ -156,7 +176,7 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
                           <span className={css.when}>{offer ? whenWords(offer, lang) : "\u00a0"}</span>
                           <span className={css.price}>{!offer ? asking ? t("جارٍ الحساب…", "Working it out…") : t("السعر غير معروف الآن", "Price not known just now")
                             : offer.shippingMinor === null ? t("غير متاح لهذا الطلب الآن", "Not available for this order now")
-                              : offer.shippingMinor ? <bdi dir="ltr">+{price(offer.shippingMinor)}</bdi> : charge(0)}</span>
+                              : offer.shippingMinor ? <bdi dir="ltr">+{price(offer.shippingMinor)}</bdi> : <><bdi dir="ltr">{price(0)}</bdi> {t("(مجاني)", "(free)")}</>}</span>
                         </span>
                       </label>
                     );
@@ -189,24 +209,17 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
               )}
             </div>
             <div className={css.side}>
-              <section className={css.summary} aria-labelledby="summary-title" aria-busy={asking}>
-                <h2 id="summary-title">{t("ملخص الطلب", "Order summary")}</h2>
-                <dl aria-live="polite">
-                  <div className={css.row}><dt>{t("المجموع الفرعي", "Subtotal")}{pieces !== undefined && ` (${countItems(pieces, lang)})`}</dt>
-                    <dd>{sum(review && review.itemsMinor !== null && review.savingsMinor !== null ? review.itemsMinor + review.savingsMinor : null)}</dd></div>
-                  {!!review?.savingsMinor && <div className={css.row + " " + css.good}><dt>{t("التوفير", "Savings")}</dt><dd><bdi dir="ltr">-{price(review.savingsMinor)}</bdi></dd></div>}
-                  <div className={`${css.row} ${css.good} ${css.ruled}`}><dt>{t("الشحن", "Shipping")}</dt><dd>{review?.shippingMinor == null ? sum(null) : charge(review.shippingMinor)}</dd></div>
-                  <div className={`${css.row} ${css.total} ${css.ruled}`}><dt>{t("الإجمالي المقدر", "Estimated total")}</dt><dd>{sum(review?.totalMinor)}</dd></div>
-                </dl>
-                <button type="button" className={css.confirm} disabled aria-describedby="why-next">{t("المتابعة إلى الدفع", "Continue to payment")}</button>
-                <p className={css.note} id="why-next">{why ?? (asking ? t("جارٍ الحساب…", "Working it out…") : t("الإجمالي غير معروف الآن.", "The total is not known just now."))}</p>
+              <OrderSum lang={lang} amounts={review} pieces={pieces} estimated busy={asking}>
+                <button type="button" className={css.confirm} aria-disabled={off || going || undefined} aria-describedby={off ? "why-next" : undefined}
+                  onClick={() => { if (!off && !going) go(() => router.push("/checkout?step=payment")); }}>{t("المتابعة إلى الدفع", "Continue to payment")}</button>
+                {off && <p className={css.note} id="why-next">{why ?? (asking ? t("جارٍ الحساب…", "Working it out…") : t("الإجمالي غير معروف الآن.", "The total is not known just now."))}</p>}
                 {review?.lines.some(({ availability }) => availability !== "sufficient") && <p className={css.note}><a href="/basket">{t("العودة إلى السلة", "Back to the basket")}</a></p>}
-              </section>
+              </OrderSum>
             </div>
           </div>
         )}
       </main>
-      {editing && owner !== null && <AddressForm owner={owner} lost={lose} key={editing === "new" ? "new" : editing.id} lang={lang} t={t} editing={editing} first={!addresses?.length}
+      {editing && owner !== null && <AddressDialog owner={owner} shortAddress={told?.code === "short_address" ? "required" : shortAddress} here="/checkout" lost={() => lose("other_account")} key={editing === "new" ? "new" : editing.id} lang={lang} editing={editing === "new" ? undefined : editing} first={!addresses?.length}
         close={() => setEditing(null)} saved={(book, id) => {
           setAddresses(book);
           change({ address: id });
@@ -214,137 +227,6 @@ export function Checkout({ lang, categories, visitor, owner, count, all, book }:
           setEditing(null);
         }} refreshed={setAddresses} />}
     </>
-  );
-}
-
-/** W040. The same form edits an address. */
-function AddressForm({ owner, lost, lang, t, editing, first, close, saved, refreshed }: {
-  owner: string;
-  /** The account of this page is not signed in any more. */
-  lost: (code: "other_account") => void;
-  lang: Locale; t: Words;
-  editing: Address | "new";
-  /** The first address is the default one, whatever the switch says. */
-  first: boolean;
-  close: () => void;
-  saved: (book: Address[], id: string) => void;
-  /** The book was read again because it had changed elsewhere. */
-  refreshed: (book: Address[]) => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<Draft>(() => editing === "new" ? { ...draftOf(), isDefault: first } : draftOf(editing));
-  // Null: it is a new one. After a change elsewhere it is the newest version.
-  const [target, setTarget] = useState<Address | null>(editing === "new" ? null : editing);
-  // One key for each opened form, so a double click or a repeated request adds one address.
-  const [key, setKey] = useState(() => crypto.randomUUID());
-  const [problem, setProblem] = useState<BookProblem | null>(null);
-  const [wrong, setWrong] = useState<FieldErrors>({});
-  const [busy, setBusy] = useState(false);
-  const working = useRef(false);
-  const open = useRef(true);
-  const id = useId();
-  const locked = target ? target.isDefault : first;
-
-  useLayoutEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    openForm(dialog.current!);
-    open.current = true;
-    return () => {
-      open.current = false;
-      // The second press on "Save" must not choose what lies below.
-      changed();
-      // The form leaves the page while it is open, so the browser does not give the place back by itself.
-      setTimeout(() => { if (opener?.isConnected && document.activeElement === document.body) opener.focus(); });
-    };
-  }, []);
-  useEffect(() => { if (Object.keys(wrong).length) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(); }, [wrong]);
-
-  async function save() {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setProblem(null);
-    setWrong({});
-    const answer = target ? await editAddress(owner, target, draft) : await addAddress(owner, key, draft);
-    if ("addresses" in answer) {
-      // Closed meanwhile: it is saved all the same.
-      if (open.current) saved(answer.addresses, target?.id ?? key); else refreshed(answer.addresses);
-      return;
-    }
-    // What was typed is this person's too. After "signed out" it stays, because the same person may come back.
-    if (answer.problem === "other_account") return lost("other_account");
-    if (answer.problem === "stale" || answer.problem === "used" || answer.problem === "missing") {
-      const book = await readAddresses(owner);
-      if ("addresses" in book) {
-        refreshed(book.addresses);
-        const now = book.addresses.find(item => item.id === (target?.id ?? key)) ?? null;
-        setTarget(now);
-        // The default cannot be given up here.
-        if (now?.isDefault) setDraft(words => ({ ...words, isDefault: true }));
-        if (!now) setKey(crypto.randomUUID());
-      }
-    }
-    working.current = false;
-    setBusy(false);
-    setProblem(answer.problem);
-    setWrong(answer.fields ?? {});
-  }
-
-  const set = (name: keyof Draft) => (event: { target: { value: string } }) => {
-    const { value } = event.target;
-    setDraft(now => ({ ...now, [name]: value }));
-  };
-  const field = (name: Exclude<keyof Draft, "isDefault">, label: string, control: (props: object) => React.ReactNode, wide = false) => (
-    <div className={wide ? css.f + " " + css.wide : css.f}>
-      <label htmlFor={id + name}>{label}</label>
-      {control({ id: id + name, name, value: draft[name], onChange: set(name), "aria-invalid": !!wrong[name] || undefined, "aria-describedby": wrong[name] ? id + name + "-wrong" : undefined })}
-      {wrong[name] && <p className={css.wrong} id={id + name + "-wrong"}>{fieldWords(name, wrong[name], lang)}</p>}
-    </div>
-  );
-  const line = (more: object) => (props: object) => <input type="text" {...props} {...more} />;
-  const pick = (options: Record<string, readonly [string, string]>) => (props: object) => (
-    <span className={css.pick}>
-      <select {...props}>
-        <option value="" disabled>{t("اختر", "Choose")}</option>
-        {Object.entries(options).map(([value, words]) => <option key={value} value={value}>{t(...words)}</option>)}
-      </select>
-      <Icon name="down" />
-    </span>
-  );
-
-  return (
-    <dialog ref={dialog} className={css["new-address"]} aria-labelledby={id + "title"} onClose={close}>
-      <div className={css["dialog-head"]}>
-        <h2 id={id + "title"}>{editing === "new" ? t("إضافة عنوان شحن جديد", "Add a new shipping address") : t("تعديل عنوان الشحن", "Edit the shipping address")}</h2>
-        <button type="button" className={css.close} aria-label={t("إغلاق", "Close")} onClick={close}><Icon name="close" /></button>
-      </div>
-      <form ref={form} noValidate onSubmit={event => { event.preventDefault(); void save(); }}>
-        <div className={css.form}>
-          {field("country", t("الدولة/المنطقة", "Country/region"), pick({ SA: ["السعودية", "Saudi Arabia"] }), true)}
-          {field("firstName", t("الاسم الأول", "First name"), line({ autoComplete: "given-name", maxLength: 100 }))}
-          {field("lastName", t("اسم العائلة", "Last name"), line({ autoComplete: "family-name", maxLength: 100 }))}
-          {field("city", t("المدينة", "City"), line({ autoComplete: "address-level2", maxLength: 100 }))}
-          {field("region", t("المنطقة", "Region"), pick(regions))}
-          {field("building", t("رقم المبنى (اختياري)", "Building number (optional)"), line({ maxLength: 40 }))}
-          {field("buildingType", t("نوع المبنى", "Building type"), pick(buildingTypes))}
-          {field("postalCode", t("الرمز البريدي", "Postal code"), line({ inputMode: "numeric", autoComplete: "postal-code", maxLength: 20 }))}
-          {field("phone", t("رقم الهاتف", "Phone number"), props => (
-            <span className={css.phone}><bdi className={css.prefix} dir="ltr">+966</bdi><input type="tel" autoComplete="tel-national" maxLength={40} placeholder={t("أدخل رقمك", "Enter your number")} {...props} /></span>
-          ))}
-          {field("fullAddress", t("العنوان الكامل", "Full address"), props => <textarea autoComplete="street-address" maxLength={500} {...props} />, true)}
-        </div>
-        <div role="alert">{problem && <p className={css.failed}>{bookWords(problem, lang)}{problem === "signed_out" && <> <a href="/sign-in?next=%2Fcheckout">{t("تسجيل الدخول", "Sign in")}</a></>}</p>}</div>
-        <div className={css["dialog-foot"]}>
-          <label className={css["switch-row"]}>
-            <span className={css.switch}><input type="checkbox" role="switch" checked={draft.isDefault || locked} disabled={locked} aria-describedby={locked ? id + "locked" : undefined}
-              onChange={event => { const { checked } = event.target; setDraft(now => ({ ...now, isDefault: checked })); }} /><span className={css.thumb} aria-hidden="true" /></span>
-            <span>{t("تعيين كعنوان افتراضي", "Set as default address")}{locked && <small id={id + "locked"}>{target ? t("يبقى الافتراضي حتى تختار عنوانًا آخر.", "It stays the default until you choose another address.") : t("عنوانك الأول هو الافتراضي.", "Your first address is the default one.")}</small>}</span>
-          </label>
-          <button className={css.save} type="submit" aria-disabled={busy || undefined}>{busy ? t("جارٍ الحفظ…", "Saving…") : t("تأكيد وحفظ", "Confirm and save")}</button>
-        </div>
-      </form>
-    </dialog>
   );
 }
 
@@ -359,8 +241,6 @@ const icons = {
   bolt: ["M13 2 4 14h7l-1 8 10-13h-7z", 1.5],
   express: ["M7.8 3.9h12.6q1.5 0 1.2 1.6l-1.9 9.3q-.3 1.4-1.8 1.4H5.2q-1.5 0-1.2-1.6l1.9-9.3q.3-1.4 1.9-1.4zM11.2 3.9v1.6q0 1.4 1.4 1.4h1.8q1.4 0 1.4-1.4V3.9M7.8 12.8h1.8M2.4 19.8h14.4M1.4 3.8h1.4M1.4 6.8h.6", 1.6],
   phone: ["M5 3h4l2 5-2.5 2a12 12 0 0 0 5.5 5.5l2-2.5 5 2v4c0 3-6 2-10-1S2 7 5 3z", 1.5],
-  down: ["m6 9 6 6 6-6", 1.5],
-  close: ["m5 5 14 14M19 5 5 19", 1.5],
   truck: ["M1.6 3.1h4.6M8.2 3.1h4.5v9M1.6 5.6h3M1.6 8.1h1.2M1.6 10.6v3.9q0 1.6 1.6 1.6h.7M1.6 12.1h11.1M7.1 16.1h5.8M12.7 5.6h2.5q1 0 1.5.9l1.7 3.1v4.9q0 1.6-1.6 1.6h-.7M18.2 11h-2.7V8.2h1.9M3.9 16.1a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M12.9 16.1a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0", 1.2],
 } as const;
 function Icon({ name, size = 20 }: { name: keyof typeof icons; size?: number }) {
