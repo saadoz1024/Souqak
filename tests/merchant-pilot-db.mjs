@@ -99,11 +99,12 @@ async function testNativePilot(t, prefix) {
   await new Promise(resolve => socket.close(resolve));
   log = await open(join(root, "postgres.log"), "w");
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^PG/i.test(name)));
-  Object.assign(env, { PGPASSWORD: secret, PGCONNECT_TIMEOUT: "2", PGCLIENTENCODING: "UTF8",
+  // These limits only end a psql that hangs. On a busy computer one connection in hundreds takes longer than 2 seconds.
+  Object.assign(env, { PGPASSWORD: secret, PGCONNECT_TIMEOUT: "15", PGCLIENTENCODING: "UTF8",
     SOUQAK_PILOT_PORT: port, SOUQAK_PILOT_ADMIN_PASSWORD: secret });
   const sql = (text, database = db) => execFileSync(exe("psql"), [
     "-qXAtw", "-v", "ON_ERROR_STOP=1", "-h", host, "-p", port, "-U", admin, "-d", database, "-c", text,
-  ], { env, encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
+  ], { env, encoding: "utf8", timeout: 20_000, stdio: ["ignore", "pipe", "pipe"] }).replaceAll("\r\n", "\n").trim();
   const startServer = async () => {
     answered = false;
     server = spawn(exe("postgres"), ["-D", data, "-h", host, "-p", port,
