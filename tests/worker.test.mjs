@@ -3,10 +3,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { constants, setPriority } from "node:os";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const worker = fileURLToPath(new URL("../tools/worker.mjs", import.meta.url));
+
+// This test measures time, and its workers get the priority of this process. When the tests run below normal priority
+// on a busy computer, even an empty process that only waits 8 seconds is gone after 13 to 26. Only on Windows may a
+// process without special rights raise itself again.
+if (process.platform === "win32") setPriority(constants.priority.PRIORITY_NORMAL);
 
 const standIns = {
   "worker-db.ts": `
@@ -44,22 +50,26 @@ const before = `
 
 const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("SOUQAK_")));
 
-/** Starts the worker with only these settings. `stopAfter`: asks it to stop once it has written this. */
-async function run(t, settings, stopAfter) {
+/**
+ * Starts the worker with only these settings. Once it has written `mark`, `seconds` begin, and it is asked to stop,
+ * except when `stop` is false.
+ */
+async function run(t, settings, mark, stop = true) {
   const child = spawn(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent(before), worker],
     { env: { ...clean, ...settings }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
   t.after(() => child.kill());
-  let out = "", errors = "", asked;
+  let out = "", errors = "", began;
   child.stdout.setEncoding("utf8").on("data", text => {
     out += text;
-    if (asked || !stopAfter || !out.includes(stopAfter)) return;
-    asked = performance.now();
+    if (began || !mark || !out.includes(mark)) return;
+    began = performance.now();
+    if (!stop) return;
     if (process.platform === "win32") child.send("stop");
     else child.kill("SIGTERM");
   });
   child.stderr.setEncoding("utf8").on("data", text => { errors += text; });
   const [code, signal] = await once(child, "close");
-  return { code, signal, out, errors, seconds: (performance.now() - asked) / 1_000 };
+  return { code, signal, out, errors, seconds: (performance.now() - began) / 1_000 };
 }
 
 test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
@@ -87,11 +97,13 @@ test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
       assert.deepEqual({ code, signal, out, errors }, { code: 0, signal: null, out: "LOGIN\n", errors: "" });
     }),
     t.test("ends by itself when a job hangs, with a code that starts it again", async t => {
-      const { code, signal, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent", HURRY: "yes" });
+      const { code, signal, out, errors, seconds } =
+        await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent", HURRY: "yes" }, "ASKED", false);
       assert.deepEqual({ code, signal, errors }, { code: 1, signal: null,
         errors: "The worker could not expire unpaid orders: no end after 300 seconds. It ends, to start again.\n"
           + "The worker stopped in the middle of: expire unpaid orders\n" });
       assert.doesNotMatch(out, /finished/);
+      assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds: 0.3 for the round, and 8 for the other jobs`);
     }),
     t.test("does not start with a half-filled block, and never repeats a value", async t => {
       const { code, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "set", SOUQAK_S3_KEY: "hidden" });
