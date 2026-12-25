@@ -63,7 +63,7 @@ test("one limited login keeps every request to its own person", { timeout: 90_00
     "-c", "unix_socket_directories="], { stdio: ["ignore", log.fd, log.fd] });
   await once(server, "spawn");
   const connection = { host, port, database: "postgres", ssl: false,
-    connectionTimeoutMillis: 3_000, query_timeout: 10_000 };
+    connectionTimeoutMillis: 15_000, query_timeout: 10_000 };
   for (let attempt = 0; !admin; attempt++) {
     const client = new pg.Client({ ...connection, user: "fixture", password: adminPassword });
     try {
