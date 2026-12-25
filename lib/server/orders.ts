@@ -147,8 +147,9 @@ type Row = Record<string, unknown>;
 /** An order, or one store's part of it, as the database answers it: here with the pictures that a page can show. */
 export function shownOrder(order: Row): Row {
   const lines = (part: Row) => (part.lines as Line[]).map(line => ({ ...line, image: line.image && shownPicture(line.image) }));
-  if (!order.stores) return { ...order, lines: lines(order) };
-  return { ...order, stores: (order.stores as Row[]).map(({ logoFileId, ...store }) =>
+  // An order without any part has `stores: null`. It is still an order, and must not close the whole list.
+  if (!("stores" in order)) return { ...order, lines: lines(order) };
+  return { ...order, stores: ((order.stores ?? []) as Row[]).map(({ logoFileId, ...store }) =>
     ({ ...store, logo: shownLogo(logoFileId as string | null), lines: lines(store) })) };
 }
 

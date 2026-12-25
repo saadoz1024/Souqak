@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { publicProducts, searchCatalog } from "../lib/server/catalog-search.ts";
 import { listSaved, setSaved } from "../lib/server/lists.ts";
-import { listOrders, listStoreOrders, readOrder, readStoreOrder } from "../lib/server/orders.ts";
+import { listOrders, listStoreOrders, readOrder, readStoreOrder, shownOrder } from "../lib/server/orders.ts";
 import { listProducts } from "../lib/server/products.ts";
 import { basketListings, changeBasket, readBasket } from "../lib/server/shopper-basket.ts";
 import { cancelOrder } from "../lib/server/returns.ts";
@@ -247,4 +247,10 @@ test("pictures and marks in lists", async t => {
     assert.deepEqual(rows.filter(row => row.app).map(row => row.name).sort(), ["public_image", "public_labels"]);
     assert.equal((await one("SELECT to_regproc('souqak.teach') AS gone")).gone, null, "the tool of the migration is gone");
   });
+});
+
+// Without a database, which answers `stores: null` for an order that has no part. Only a store's own part has no `stores` at all.
+test("an order without any part is still an order, so the buyer's list opens", () => {
+  assert.deepEqual(shownOrder({ id: "ord-1", stores: null }), { id: "ord-1", stores: [] });
+  assert.deepEqual(shownOrder({ id: "ord-1", lines: [{ quantity: 2, image: null }] }), { id: "ord-1", lines: [{ quantity: 2, image: null }] });
 });
