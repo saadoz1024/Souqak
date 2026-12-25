@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { asked, calm, dice, patient, place, pressAround, timed, wasDouble, watch } from "./quick-presses.mjs";
+import { asked, calm, dice, leaving, patient, place, pressAround, timed, wasDouble, wasInTime, watch } from "./quick-presses.mjs";
 import { launch, openFrame, serve, settle } from "../frames/gallery.mjs";
 
 const out = process.env.SOUQAK_SHOTS;
@@ -1159,6 +1159,99 @@ export default async function check({ origin, people, as }) {
     assert.deepEqual(wrong, []);
     await first.context.close();
   });
+  // More quick presses than two, and a button that goes without a press. The worst place for both: the first product's switch lies
+  // exactly under the finger, below the question or the message.
+  const sizes = [["en", 1440], ["ar", 390]], lines = { again: ["حدّث القائمة", "Load the list again"], away: ["تعذّر الوصول إلى سوقك.", "Souqak cannot be reached."] };
+  async function risky(lang, width, own) {
+    await as(null, "INSERT INTO souqak.products SELECT $1 || n, 'test-one', $1 || n, false, $1 || n, $1 || n, 'وصف', 'Text', 'home', 'brand', 1000, 1000, 4, 'store', 1 FROM generate_series(1, 4) n ON CONFLICT (id) DO UPDATE SET published = false", [own]);
+    const { context, page } = await open("vendor", lang, width, list + "&search=" + own), box = page.locator('main div[role="status"]'), sent = [], [again, away] = [lines.again, lines.away].map(words => words[lang === "ar" ? 0 : 1]);
+    page.on("request", request => { if (request.method() === "POST" && request.url().includes("/api/vendor/products/")) sent.push(request.url().split("/").at(-1)); });
+    const flips = page.getByRole("switch", { includeHidden: true }), names = await flips.evaluateAll(all => all.map(e => e.getAttribute("aria-label").match(/\S+$/)[0]));
+    const press = at => width === 390 ? page.touchscreen.tap(...at) : page.mouse.click(...at);
+    return { context, page, sent, box, flips, names, press, again: box.getByRole("button", { name: again }), cross: box.getByRole("button").last(), words: { again, away },
+      button: (ar, en) => page.locator("main").getByRole("button", { name: lang === "ar" ? ar : en, exact: true }).first(),
+      /** The answer to a save is lost, so the list may be old. The reason is closed, and only the button stays. */
+      async lose() {
+        await page.route("**/api/vendor/products/**", route => route.fulfill({ json: {} }), { times: 1 });
+        await flips.last().evaluate(e => e.click());
+        await box.getByRole("button").nth(1).click();
+        await until(() => box.getByRole("button").count(), 1);
+        sent.length = 0;
+      },
+      async under(target) {
+        await target.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(900);
+        const [x, y] = await middleOf(target);
+        await page.addStyleTag({ content: `main tbody tr:first-child [role="switch"] { position: fixed !important; z-index: 2; left: ${x - 40}px; top: ${y - 25}px; width: 80px; height: 50px; }` });
+        return [x, y];
+      },
+      async run(at, count) { for (let n = 0; n < count; n++) { if (n) await page.waitForTimeout(230); await press(at); } },
+      /** After a pause a press at the same place is made on purpose, and shows that the switch really lay there. */
+      async onPurpose(at) { await page.waitForTimeout(900); await press(at); await until(async () => sent.join(), names[0]); } };
+  }
+  for (const [lang, width] of sizes) for (const what of ["No, keep this", "the cross", "Load the list again"]) await step(`run ${lang} ${width}: six quick presses on ${what} reach nothing below it, and one after a pause does`, () => patient(async () => {
+    const { context, page, sent, box, again, cross, button, lose, under, run, onPurpose } = await risky(lang, width, `run-${what.length}-${lang}-`);
+    try {
+      if (what === "No, keep this") { await page.locator("tbody input:not([role])").first().check(); await button("حذف", "Delete").click(); }
+      else if (what === "the cross") { await button("حذف", "Delete").click(); await box.locator("li").waitFor(); }
+      else await lose();
+      const at = await under(what === "No, keep this" ? page.getByRole("dialog").locator("[data-safe]") : what === "the cross" ? cross : again);
+      await timed(page);
+      await run(at, 6);
+      await page.waitForTimeout(400);
+      await wasDouble(page, sent.length, 6);
+      assert.deepEqual(sent, [], "the run went on to what lay below");
+      await onPurpose(at);
+    } finally { await context.close(); }
+  }));
+  await step("run Enter: six quick ones on No, keep this do not ask again, and one after a pause does", () => patient(async () => {
+    await as(null, "DELETE FROM souqak.products WHERE id = 'run-enter'");
+    const { context, page, dialog, ask } = await ready("run-enter");
+    try {
+      await ask.focus();
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+      await page.waitForTimeout(900);
+      await timed(page, ["keydown"]);
+      for (let n = 0; n < 6; n++) { if (n) await page.waitForTimeout(230); await page.keyboard.press("Enter"); }
+      await page.waitForTimeout(400);
+      await wasDouble(page, await dialog.count(), 6);
+      assert.equal(await dialog.count(), 0, "the question came again");
+      await page.waitForTimeout(900);
+      await page.keyboard.press("Enter");
+      await dialog.waitFor();
+    } finally { await context.close(); }
+  }));
+  // The connection is back, the page reads the list again by itself, and the button goes just when somebody reaches for it. When the
+  // message also says that Souqak cannot be reached, that line goes first, and the button jumps to another place before it goes.
+  for (const [lang, width] of sizes) for (const how of ["with the new list", "with a line before it"]) for (const count of [1, 6]) await step(`leaves ${lang} ${width}: Load the list again goes by itself ${how}, and ${count === 1 ? "a press for it reaches" : "six quick presses for it reach"} nothing below it`, () => patient(async () => {
+    const { context, page, sent, flips, names, press, again, words, lose, under, run, onPurpose } = await risky(lang, width, `leaves-${how.length}-${count}-${lang}-`), line = how === "with a line before it";
+    try {
+      await lose();
+      if (line) { await context.setOffline(true); await again.click(); await page.getByText(words.away).waitFor(); }
+      const at = await under(again);
+      // The new list is late.
+      if (line) await page.route("**/vendor/products?*", async route => { await new Promise(done => setTimeout(done, 4000)); await route.continue().catch(() => {}); });
+      await timed(page, ["pointerdown", "keydown"]);
+      await leaving(page, line ? words.away : words.again);
+      if (!line) await context.setOffline(true);
+      await context.setOffline(false);
+      await page.waitForFunction(() => window.left);
+      await page.waitForTimeout(80);
+      await run(at, count);
+      // Everywhere else the page goes on: a press of the mouse counts, and two quick ones with the keyboard.
+      const elsewhere = count === 1 && width === 1440 ? names.slice(1) : [];
+      if (elsewhere.length) {
+        await press(await middleOf(flips.nth(1)));
+        for (const n of [2, 3]) { await flips.nth(n).focus(); await page.keyboard.press("Space"); }
+      }
+      await page.waitForTimeout(400);
+      await wasInTime(page, sent.join() !== elsewhere.join(), elsewhere.length ? 1 : count);
+      if (count > 1) await wasDouble(page, sent.length, count);
+      assert.deepEqual(sent, elsewhere, "what was pressed");
+      if (!elsewhere.length) await onPurpose(at);
+    } finally { await context.close(); }
+  }));
   // The browser draws the open list of a select itself, over the page, and a check browser cannot press in it. So the choice is
   // made by code, and the second press comes just after it.
   await step("room choice: the second press on a choice of a filter, the page size or the header's category reaches nothing below it", async () => {

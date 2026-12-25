@@ -572,6 +572,31 @@ export default async function check({ origin, people, as }) {
     }
     await context.close();
   });
+  // More than two: the first one closes the box, and none of the others may reach what comes to lie there, however long they go on.
+  for (const width of [1440, 390]) await step(`later run ${width}: six quick presses on Not now reach nothing below it, and one after a pause does`, () => patient(async () => {
+    const who = width === 390 ? "twoStores" : "closedStore", touch = width === 390;
+    await fill(who, { chair: 3 });
+    const context = await device(null, "en", width);
+    try {
+      await choose(context, other);
+      await swap(context, who);
+      const page = await open(context), later = box(page).getByRole("button", { name: "Not now" });
+      await later.scrollIntoViewIfNeeded();
+      await calm(later);
+      const at = await middle(later);
+      // The worst place: "+" comes to lie exactly under the finger.
+      await page.addStyleTag({ content: `main:not(:has(#device-title)) [aria-label="Increase quantity"] { position: fixed; z-index: 9; left: ${at.x - 40}px; top: ${at.y - 25}px; width: 80px; height: 50px; }` });
+      await timed(page);
+      for (let n = 0; n < 6; n++) { if (n) await page.waitForTimeout(230); await press(page, at, touch); }
+      await page.waitForTimeout(700);
+      const found = await stored(who);
+      await wasDouble(page, found.chair !== 3, 6);
+      assert.deepEqual([found, await box(page).count()], [{ chair: 3 }, 0], "the run went on to what lay below");
+      await page.waitForTimeout(900);
+      await press(page, at, touch);
+      await until("a press on purpose counts", () => stored(who), { chair: 4 });
+    } finally { await context.close(); }
+  }));
 
   // Code Review's gaps.
   await step("gap gone: products that left the shop leave the device only after a question", async () => {
