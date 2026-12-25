@@ -22,19 +22,23 @@ export type Job = Readonly<{
 export type Limits = Readonly<{
   /** After the stop, for what is running. Then the process ends anyway. */
   graceMs: number;
+  /** For one round. Every honest one is shorter, so after this the job hangs, and the worker ends by itself. */
+  roundMs: number;
   /** After many failures in a row. */
   longestPauseMs: number;
   /** After a round that did something: there may be more. */
   shortPauseMs: number;
 }>;
+const second = 1_000;
 // Cloud Run kills the process 10 seconds after it asked it to stop, and so does our compose.yaml.
-export const usual: Limits = { graceMs: 8_000, longestPauseMs: 300_000, shortPauseMs: 100 };
+export const usual: Limits = { graceMs: 8_000, roundMs: 300_000, longestPauseMs: 300_000, shortPauseMs: 100 };
 
-// Never the text of an error: it can quote an address, a key or what a person typed.
+// Never the text of an error: it can quote an address, a key or what a person typed. The name says who failed, such
+// as StorageError, and the code says why. The code of a time limit is the number 23, which says nothing.
 const why = (error: unknown) => {
   const { code, cause, name } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown }; name?: unknown };
-  // The code of a time limit is the number 23. Its name says more.
-  return [code, cause?.code, name].find(word => typeof word === "string") ?? "no code";
+  const reason = [code, cause?.code].find(word => typeof word === "string");
+  return [name, reason].filter(word => typeof word === "string").join(" ") || "no code";
 };
 
 /** Ends early, and without an error, when `signal` says so. */
@@ -49,10 +53,18 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => {
   signal.addEventListener("abort", end);
 });
 
-async function repeat(job: Job, signal: AbortSignal, { longestPauseMs, shortPauseMs }: Limits): Promise<void> {
+async function repeat(job: Job, signal: AbortSignal, { roundMs, longestPauseMs, shortPauseMs }: Limits,
+  hangs: () => void): Promise<void> {
   let failures = 0;
+  let late: ReturnType<typeof setTimeout> | undefined;
+  // After the stop the grace time is the limit.
+  signal.addEventListener("abort", () => clearTimeout(late), { once: true });
   while (!signal.aborted) {
     let pauseMs = job.pauseMs;
+    late = setTimeout(() => {
+      console.error(`The worker could not ${job.name}: no end after ${roundMs / second} seconds. It ends, to start again.`);
+      hangs();
+    }, roundMs);
     try {
       if (await job.work(signal) > 0) pauseMs = shortPauseMs;
       failures = 0;
@@ -60,58 +72,60 @@ async function repeat(job: Job, signal: AbortSignal, { longestPauseMs, shortPaus
       failures += 1;
       pauseMs = Math.max(pauseMs, Math.min(pauseMs * 2 ** failures, longestPauseMs));
       console.error(`The worker could not ${job.name}:`, why(error));
+    } finally {
+      clearTimeout(late);
     }
     await wait(pauseMs, signal);
   }
 }
 
 /**
- * Runs every job in a loop of its own, so that one that fails or hangs never stops the others. Ends after
- * `signal`: true when all work was finished, false when some was still running after the grace time.
+ * Runs every job in a loop of its own, so that one that fails never stops the others. Ends after `signal`: true
+ * when all work was finished, false when some was still running after the grace time. Ends by itself, with false,
+ * when a job hangs: only a new process is sure to help, and the others finish first what they are doing.
  */
 export async function runJobs(jobs: readonly Job[], signal: AbortSignal, limits: Limits = usual): Promise<boolean> {
   const running = new Set(jobs.map(job => job.name));
+  const hung = new AbortController();
+  const stop = AbortSignal.any([signal, hung.signal]);
   const all = Promise.all(jobs.map(async job => {
-    await repeat(job, signal, limits);
+    await repeat(job, stop, limits, () => hung.abort());
     running.delete(job.name);
   }));
   const ended = new AbortController();
   const tooLate = (async () => {
     await new Promise<void>(resolve => {
-      if (signal.aborted) resolve();
-      else signal.addEventListener("abort", () => resolve(), { once: true });
+      if (stop.aborted) resolve();
+      else stop.addEventListener("abort", () => resolve(), { once: true });
     });
     await wait(limits.graceMs, ended.signal);
   })();
   await Promise.race([all, tooLate]);
   ended.abort();
   if (running.size) console.warn("The worker stopped in the middle of:", [...running].join(", "));
-  return running.size === 0;
+  return running.size === 0 && !hung.signal.aborted;
 }
 
 // ---------------------------------------------------------------- The work
 
-const second = 1_000;
 const batch = 10;
 
 /**
  * Looks for viruses in what was uploaded. Until then nobody can open it, so somebody may be waiting. That is why
- * it claims one file at a time: the others would wait 10 minutes after a stop.
+ * it claims one file at a time: the others would wait 10 minutes after a stop. A failure ends the round, so that
+ * the pause grows: while the scanner or the storage is away, each try puts off one file and not all that wait.
  */
 export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
   return { name: "scan files", pauseMs: 3 * second, work: async () => {
     const { rows } = await query("SELECT souqak.next_file_scans($1) AS keys", [1]);
-    const [key] = rows[0]!.keys as string[];
-    if (!key) return 0;
-    try {
+    const keys = rows[0]!.keys as string[];
+    // Every one that came: what is claimed and left out waits 10 minutes.
+    for (const key of keys) {
       const content = await store.get(key);
       // Nothing is there when it was replaced or deleted since.
       if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
-    } catch (error) {
-      // It keeps waiting, and the next one may well work. The name says whether the storage or the scanner failed.
-      console.error("A file could not be scanned:", (error as Error | undefined)?.name);
     }
-    return 1;
+    return keys.length;
   } };
 }
 
@@ -142,13 +156,14 @@ export function expireOrders(query: Query): Job {
 type Connection = Readonly<{ query: Query }>;
 /** createOutbox of outbox.ts. */
 type Outbox = Readonly<{
-  sendDue(options: Readonly<{ signal: AbortSignal }>): Promise<Readonly<{ sent: number; later: number; failed: number }>>;
+  sendDue(options: Readonly<{ most: number; signal: AbortSignal }>): Promise<Readonly<{ sent: number; later: number; failed: number }>>;
 }>;
 
 /** Sends the messages that are due. */
 export function sendMessages(outbox: Outbox): Job {
   return { name: "send messages", pauseMs: 5 * second, work: async signal => {
-    const { sent, later, failed } = await outbox.sendDue({ signal });
+    // One mail may take 45 seconds (mail.ts), and a round with many slow ones must not look like one that hangs.
+    const { sent, later, failed } = await outbox.sendDue({ most: 5, signal });
     // Nothing got through: the company is away. A longer pause, so that not every message uses up its tries.
     if (later && !sent) throw Object.assign(new Error("No message was taken"), { code: "NOT_TAKEN" });
     return sent + failed;
@@ -164,23 +179,33 @@ export type Parts = Readonly<{
   /** The logins of sq_worker and sq_payments. Null when their setting is missing. */
   worker: Connection | null;
   payments: Connection | null;
-  createOutbox(parts: Readonly<{ query: Query; mail: Mail | null; sms: Sms | null }>): Outbox;
+  /** readSmsPerDay of outbox.ts. Without a number the database lets no SMS out. */
+  smsPerDay: number;
+  createOutbox(parts: Readonly<{ query: Query; mail: Mail | null; sms: Sms | null; smsPerDay: number }>): Outbox;
   lookUpPayments: PaymentWork;
   sendRefunds: PaymentWork;
 }>;
 
-/** What there is to do with what is connected, and what is off. Throws when a login is missing. */
-export function workerJobs(parts: Parts): { jobs: Job[]; off: string[] } {
-  const { integrations: { files, mail, sms, payment }, worker, payments } = parts;
+/** One question. Without it a wrong login, such as the app's, would show only as a failure of every job. */
+async function tryLogin(setting: string, role: string, { query }: Connection): Promise<void> {
+  // When there was no connection, worker-db.ts has written the code. What the error says is not repeated.
+  await query("SELECT 1").catch(() => { throw wrongSetting(setting, `does not open the database as ${role}`); });
+}
+
+/** What there is to do with what is connected, and what is off. Rejects when a login is missing or wrong. */
+export async function workerJobs(parts: Parts): Promise<{ jobs: Job[]; off: string[] }> {
+  const { integrations: { files, mail, sms, payment }, worker, payments, smsPerDay } = parts;
   if (!worker) throw wrongSetting("SOUQAK_WORKER_DATABASE_URL", "is missing");
   if (payment && !payments) throw wrongSetting("SOUQAK_PAYMENTS_DATABASE_URL", "is missing, but SOUQAK_PAYMENT is set");
+  await tryLogin("SOUQAK_WORKER_DATABASE_URL", "sq_worker", worker);
+  if (payment && payments) await tryLogin("SOUQAK_PAYMENTS_DATABASE_URL", "sq_payments", payments);
   const { query } = worker;
   const jobs = [expireOrders(query)];
   const off: string[] = [];
 
   if (files) jobs.push(scanFiles(query, files), cleanFiles(query, files.store));
   else off.push("files");
-  if (mail || sms) jobs.push(sendMessages(parts.createOutbox({ query, mail, sms })));
+  if (mail || sms) jobs.push(sendMessages(parts.createOutbox({ query, mail, sms, smsPerDay })));
   if (!mail) off.push("mail");
   if (!sms) off.push("SMS");
   if (payment && payments) {

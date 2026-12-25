@@ -22,8 +22,15 @@ function newest(name) {
   return text[0];
 }
 
+/** An index, word for word too: with it the database may take another way to the same rows. */
+function index(name) {
+  const text = all.match(new RegExp(`^CREATE INDEX ${name} [^;]*;`, "m"));
+  assert.ok(text, `No migration makes the index ${name}`);
+  return text[0];
+}
+
 const count = 100;
-const limits = { graceMs: 1_000, longestPauseMs: 50, shortPauseMs: 0 };
+const limits = { graceMs: 1_000, roundMs: 30_000, longestPauseMs: 50, shortPauseMs: 0 };
 
 test("the worker's claims", { timeout: 60_000 }, async t => {
   const db = new PGlite();
@@ -43,6 +50,7 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
     CREATE FUNCTION souqak.finish_order(target text, result text) RETURNS void LANGUAGE sql AS $$
       UPDATE souqak.shopper_orders SET status = result WHERE id = target;
       INSERT INTO public.ended VALUES (target, result) $$;`);
+  await db.exec(index("files_to_scan"));
   for (const name of ["next_file_scans", "set_scan_result", "next_file_cleaning", "file_cleaned", "expire_unpaid_orders"])
     await db.exec(newest(name));
   const rows = async (sql, values) => (await db.query(sql, values)).rows;
@@ -52,8 +60,8 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
   const stopper = () => stops[stops.push(new AbortController()) - 1];
 
   /** A worker with everything that works on files and orders. `scanned` and `deleted` get a line for each time. */
-  function worker(name, { scanned, deleted }, signal, more = {}) {
-    const { jobs } = workerJobs({
+  async function worker(name, { scanned, deleted }, signal, more = {}) {
+    const { jobs } = await workerJobs({
       integrations: { mail: null, sms: null, payment: null, files: {
         store: {
           get: async key => ({ bytes: key.length, stream: new Blob([key]).stream() }),
@@ -106,6 +114,21 @@ test("the worker's claims", { timeout: 60_000 }, async t => {
       [{ result: "expired", count, orders: count }]);
     assert.deepEqual(await rows("SELECT id, status FROM souqak.shopper_orders WHERE id IN ('held', 'paid') ORDER BY id"),
       [{ id: "held", status: "awaiting_payment" }, { id: "paid", status: "paid" }]);
+  });
+
+  await t.test("asked for one file, the database gives one, also when its statistics are old", async () => {
+    await db.exec("TRUNCATE souqak.files");
+    const keys = Array.from({ length: 5 }, () => randomUUID()).sort();
+    const add = some => db.query("INSERT INTO souqak.files (id, storage_key) SELECT 'f-' || key, key FROM unnest($1::uuid[]) AS key", [some]);
+    // The statistics are from a time with one file. That is when one call could take all five.
+    await add(keys.slice(0, 1));
+    await db.exec("ANALYZE souqak.files");
+    await add(keys.slice(1));
+    const claims = [];
+    for (let call = 0; call < 6; call++) claims.push((await rows("SELECT souqak.next_file_scans(1) AS keys"))[0].keys);
+    assert.deepEqual(claims.map(claimed => claimed.length), [1, 1, 1, 1, 1, 0]);
+    assert.deepEqual(claims.flat().sort(), keys);
+    await db.exec("TRUNCATE souqak.files");
   });
 
   await t.test("what a stopped worker had not begun, the next one does at once", async () => {
