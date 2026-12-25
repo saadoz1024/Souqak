@@ -83,7 +83,7 @@ export function ApplicationRows({ lang, status, first, account, now }: {
   const t = say(lang);
   const [added, setAdded] = useState<Row[]>([]), [more, setMore] = useState(first.more);
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<(NextRows & { ok: false })["trouble"] | null>(null);
-  const running = useRef(false), list = useRef<HTMLUListElement>(null);
+  const running = useRef(false), list = useRef<HTMLUListElement>(null), message = useRef<HTMLParagraphElement>(null);
   const rows = [...first.rows, ...added];
   const waiting = status === "submitted" || status === "more";
 
@@ -95,7 +95,13 @@ export function ApplicationRows({ lang, status, first, account, now }: {
     const count = rows.length, next = await nextRows(status, rows.at(-1)!, account);
     running.current = false;
     setBusy(false);
-    if (!next.ok) return setTrouble(next.trouble);
+    if (!next.ok) {
+      // Where another try cannot help, the button is gone now. The keyboard goes on at the message and not at the link
+      // beside it, because a second quick press would follow that link before anybody has read why.
+      flushSync(() => setTrouble(next.trouble));
+      if (document.activeElement === document.body) message.current?.focus();
+      return;
+    }
     // The button may be gone. The keyboard goes on at the first new row, so that one has to be drawn now: the next frame can come sooner.
     flushSync(() => {
       setAdded(before => [...before, ...next.rows]);
@@ -134,7 +140,7 @@ export function ApplicationRows({ lang, status, first, account, now }: {
         })}
       </ul>
       {(more || trouble) && <div className={css.more}>
-        <p role={trouble ? "alert" : "status"}>{trouble ? troubleWords(trouble, lang) : t("توجد طلبات أحدث لم تظهر بعد.", "There are newer applications that are not shown yet.")}</p>
+        <p ref={message} tabIndex={-1} role={trouble ? "alert" : "status"}>{trouble ? troubleWords(trouble, lang) : t("توجد طلبات أحدث لم تظهر بعد.", "There are newer applications that are not shown yet.")}</p>
         {trouble === "signed_out" ? <a className={css.second} href={signInAddress(listAddress(status))}>{t("تسجيل الدخول", "Sign in")}</a>
           : trouble === "other_account" ? <a className={css.second} href="">{t("حمّل الصفحة من جديد", "Load the page again")}</a>
           : trouble !== "denied" && <button type="button" className={css.second} aria-disabled={busy || undefined} onClick={showNext}>{busy ? t("جارٍ التحميل…", "Loading…") : t("عرض التالي", "Show the next ones")}</button>}
