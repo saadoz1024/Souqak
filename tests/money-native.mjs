@@ -98,8 +98,10 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
       (VALUES ('store',1000),('bank',-1000)) l(account, amount)`);
 
   const owner = { personId: a.id, businessId: "shop-a" };
-  const withdraw = async (query, amount) =>
-    (await query("SELECT souqak.money_withdraw($1,$2) AS answer", [randomUUID(), amount])).rows[0].answer.outcome;
+  const withdraw = async (query, amount, seen, key = randomUUID()) =>
+    (await query("SELECT souqak.money_withdraw($1,$2,$3) AS answer", [key, amount, seen])).rows[0].answer;
+  /** The newest withdrawal that a page which opens now shows. */
+  const newest = async () => (await db.query(owner, "SELECT souqak.money_wallet() AS answer")).rows[0].answer.wallet.withdrawals[0]?.id ?? null;
   const balance = async () => Number((await one(
     "SELECT money.available('shop-a') AS available")).available);
 
@@ -108,14 +110,16 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
     const mayEnd = new Promise(resolve => { finish = resolve; });
     const worked = new Promise((resolve, reject) => {
       done = db.transaction(owner, async query => {
-        resolve(await withdraw(query, 700));
+        resolve(await withdraw(query, 700, null));
         await mayEnd;
       });
       done.catch(reject);
     });
-    assert.equal(await worked, "ok");
+    const first = await worked;
+    assert.equal(first.outcome, "ok");
     let settled = false;
-    const waiting = db.transaction(owner, query => withdraw(query, 700)).finally(() => { settled = true; });
+    // It names the first one as seen, so that only the balance can refuse it.
+    const waiting = db.transaction(owner, query => withdraw(query, 700, first.withdrawal.id)).finally(() => { settled = true; });
     waiting.catch(() => {});
     let blocked = false;
     try {
@@ -128,12 +132,12 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
       finish();
     }
     await done;
-    assert.equal(await waiting, "too_much");
+    assert.equal((await waiting).outcome, "too_much");
     assert.ok(blocked, "the second one must wait for the first");
     assert.equal(await balance(), 300);
   });
 
-  await t.test("25 times at once: never more than there is", async () => {
+  await t.test("25 times two pages at once: the money is taken once, also when there is enough for both", async () => {
     for (let round = 0; round < 25; round++) {
       // Put back what is there to 1000.
       await admin(`WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
@@ -141,9 +145,20 @@ test("two withdrawals of the same money", { timeout: 120_000 }, async t => {
             now(),'test' WHERE money.available('shop-a') < 1000 RETURNING id, gross_minor)
         INSERT INTO money.entries SELECT id, l.account, l.sign * gross_minor FROM made,
           (VALUES ('store',1),('bank',-1)) l(account, sign)`, [round]);
-      const answers = await Promise.all([1, 2].map(() => db.transaction(owner, query => withdraw(query, 600))));
-      assert.deepEqual(answers.sort(), ["ok", "too_much"], "round " + round);
-      assert.equal(await balance(), 400);
+      const amount = round % 2 ? 600 : 300, seen = await newest();
+      const answers = await Promise.all([1, 2].map(() => db.transaction(owner, query => withdraw(query, amount, seen))));
+      assert.deepEqual(answers.map(({ outcome }) => outcome).sort(), ["ok", "stale"], "round " + round);
+      assert.equal(await balance(), 1000 - amount);
+    }
+  });
+
+  await t.test("one request sent twice at once is one withdrawal", async () => {
+    for (let round = 0; round < 10; round++) {
+      const before = await balance(), seen = await newest(), key = randomUUID();
+      const [one, two] = await Promise.all([1, 2].map(() => db.transaction(owner, query => withdraw(query, 10, seen, key))));
+      assert.equal(one.outcome, "ok", "round " + round);
+      assert.deepEqual(two, one);
+      assert.equal(await balance(), before - 10);
     }
   });
 });

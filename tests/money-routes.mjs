@@ -84,7 +84,7 @@ test("money routes", async t => {
 
     assert.equal((await get(["withdrawals"], "?amount=1001")).error, "invalid");
     assert.equal((await get(["withdrawals"], "?amount=400")).result.receiveMinor, 400);
-    const body = { key: randomUUID(), amountMinor: 400, password: owner.password };
+    const body = { key: randomUUID(), amountMinor: 400, password: owner.password, seen: null };
     assert.equal((await post(["withdrawals"], { ...body, password: "x".repeat(12) })).status, 403);
     const [first, again] = [await post(["withdrawals"], body), await post(["withdrawals"], body)];
     assert.equal(first.status, 200);
@@ -176,5 +176,63 @@ test("money routes", async t => {
     assert.equal((await list("?state=to_return")).result.total, 0);
     assert.equal((await list("?state=returned")).result.total, 1);
     assert.deepEqual(await as(null, "SELECT returned_by FROM souqak.late_payments"), [{ returned_by: stranger.id }]);
+  });
+});
+
+// The page keeps the balance that it read. Two tabs, or a request that was thought lost, asked for the same money twice.
+test("a page that shows an old balance takes nothing", async t => {
+  const owner = await signedIn(), store = "shop-b", path = "/api/vendor/money/" + store;
+  await as(null, "INSERT INTO souqak.memberships VALUES ($1,$2,true,ARRAY['vendor.money.read','vendor.money.withdraw'])", [owner.id, store]);
+  await nameOwners((sql, values) => as(null, sql, values), { [store]: [owner.id] });
+  await as(null, "INSERT INTO money.destinations VALUES ($1,'Main','Example Bank','4821',1)", [store]);
+  await as(null, `WITH made AS (INSERT INTO money.events (key,kind,merchant_id,withdrawal_id,gross_minor,occurred_at,actor)
+      VALUES ('test-' || $1,'withdrawal_cancelled',$1,gen_random_uuid(),1000,now(),'test') RETURNING id)
+    INSERT INTO money.entries SELECT id, l.account, l.amount FROM made,
+      (VALUES ('store',1000),('bank',-1000)) l(account, amount)`, [store]);
+
+  const wallet = async () => (await read(await money(request(path, { cookie: owner.cookie }), store, ["withdrawals"]))).result;
+  /** What a page that opens now sends back later. */
+  const opened = async () => (await wallet()).withdrawals[0]?.id ?? null;
+  const ask = async (seen, key = randomUUID()) => read(await money(request(path, { cookie: owner.cookie, id: owner.id,
+    body: { key, amountMinor: 100, password: owner.password, seen } }), store, ["withdrawals"]));
+  const left = async () => { const { availableMinor, withdrawals } = await wallet(); return [availableMinor, withdrawals.length]; };
+  const old = { status: 409, error: "stale" };
+
+  await t.test("two pages before the first withdrawal: one takes the money, the other one reads again", async () => {
+    const [one, two] = [await opened(), await opened()];
+    assert.deepEqual([one, two], [null, null]);
+    const made = await ask(one);
+    assert.equal(made.status, 200);
+    assert.deepEqual(await ask(two), old);
+    assert.deepEqual(await left(), [900, 1]);
+    assert.equal(await opened(), made.result.id);
+    assert.equal((await ask(await opened())).status, 200, "with the balance of now it is a new request");
+    assert.deepEqual(await left(), [800, 2]);
+  });
+
+  await t.test("a request that comes after the one of a newer page takes nothing", async () => {
+    const lost = [await opened(), randomUUID()];
+    assert.equal((await ask(await opened())).status, 200, "the page that was opened while the first one was on its way");
+    assert.deepEqual(await ask(...lost), old);
+    assert.deepEqual(await left(), [700, 3]);
+  });
+
+  await t.test("the same request again is the same withdrawal, whatever was taken since", async () => {
+    const mine = [await opened(), randomUUID()], made = await ask(...mine);
+    assert.equal(made.status, 200);
+    assert.equal((await ask(await opened())).status, 200);
+    assert.deepEqual(await ask(...mine), made);
+    assert.deepEqual(await left(), [500, 5]);
+  });
+
+  await t.test("only the newest withdrawal of this store counts as seen", async () => {
+    const [, older] = (await wallet()).withdrawals, [other] = await as(null, "SELECT id FROM money.withdrawals WHERE merchant_id = 'shop-a'");
+    for (const seen of [null, older.id, other.id, randomUUID()]) assert.deepEqual(await ask(seen), old);
+    for (const [seen, why] of [[undefined, "required"], ["", "invalid"], [5, "invalid"]]) {
+      assert.deepEqual(await ask(seen), { status: 400, error: "invalid", fields: { seen: why } });
+    }
+    assert.deepEqual(await left(), [500, 5]);
+    const ways = await as(null, "SELECT oid::regprocedure::text AS name FROM pg_proc WHERE proname = 'money_withdraw'");
+    assert.deepEqual(ways, [{ name: "souqak.money_withdraw(uuid,bigint,uuid)" }], "the older one that asked for nothing is gone");
   });
 });
