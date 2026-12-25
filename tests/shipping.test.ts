@@ -27,6 +27,16 @@ test("the conditions go into the fields and back without a change", () => {
   assert.deepEqual([gramsOf("2.5"), gramsOf("٢٫٥"), gramsOf("10,000"), gramsOf("0.001"), gramsOf("1.2345"), gramsOf("two")], [2500, 2500, 10_000_000, 1, null, null]);
 });
 
+test("saving the conditions never switches shipping back on and never changes the price rule", () => {
+  // The server takes the whole form, and what is missing gets its default: shipping on, a price for each zone.
+  const off: Rules = { ...rules, enabled: false, pricing: "flat", flatMinor: 1500 };
+  const { revision: _, ...value } = off;
+  assert.deepEqual(readRules(rulesText(off), off), { value });
+  assert.deepEqual(readRules({ ...rulesText(off), kilos: "5" }, off), { value: { ...value, maxGrams: 5000 } });
+  // A server that does not know the three answers without them, and refuses them. So does a store without conditions.
+  for (const saved of [rules, null]) assert.doesNotMatch(JSON.stringify(readRules(text, saved)), /enabled|pricing|flatMinor/);
+});
+
 test("the page finds the same mistakes in the conditions as the server, and the server takes what the page lets through", async () => {
   for (const given of [text, { ...text, freeFrom: "0" }, { ...text, freeFrom: "-1" }, { ...text, freeFrom: "abc" }, { ...text, kilos: "0" }, { ...text, kilos: "10000" }, { ...text, kilos: "10000.001" },
     { ...text, daysFrom: "1" }, { ...text, daysTo: "1" }, { ...text, daysFrom: "3", daysTo: "1" }, { ...text, daysFrom: "0", daysTo: "0" }, { ...text, daysFrom: "90", daysTo: "91" }, { ...text, daysFrom: "٣", daysTo: "٥" }]) {

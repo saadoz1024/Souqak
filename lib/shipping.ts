@@ -16,8 +16,10 @@ export const companiesPage = (store: string) => "/vendor/settings/shipping/compa
 
 // ---------------------------------------------------------------- The conditions for the whole store
 
-/** The last two are kept by the server, but nothing reads them yet, so the page does not ask for them. */
-export type Rules = { revision: string; freeFromMinor: number | null; maxGrams: number | null; daysFrom: number | null; daysTo: number | null; confirmFirst: boolean; notifyCustomer: boolean };
+/** The page does not ask for `confirmFirst` and `notifyCustomer`, because nothing reads them yet, and not yet for the last three:
+ * whether the store ships, and one price for everywhere. A server that does not know those three answers without them. */
+export type Rules = { revision: string; freeFromMinor: number | null; maxGrams: number | null; daysFrom: number | null; daysTo: number | null; confirmFirst: boolean; notifyCustomer: boolean;
+  enabled?: boolean; pricing?: "zone" | "flat"; flatMinor?: number | null };
 export type RulesText = Record<"freeFrom" | "kilos" | "daysFrom" | "daysTo", string>;
 
 export const rulesText = (rules: Rules | null): RulesText => ({
@@ -50,7 +52,10 @@ export function readRules(text: RulesText, saved: Rules | null): Checked<Omit<Ru
   if (daysFrom === null && daysTo !== null) errors.daysFrom = "required";
   if (daysTo === null && daysFrom !== null) errors.daysTo = "required";
   if (typeof daysFrom === "number" && typeof daysTo === "number" && daysTo < daysFrom) errors.daysTo = "invalid";
-  return checked({ ...found as Omit<Rules, "revision">, confirmFirst: saved?.confirmFirst ?? false, notifyCustomer: saved?.notifyCustomer ?? true }, errors);
+  // The server takes the whole form and gives what is missing its default. So what the page does not ask goes back as it was
+  // saved: without the three, saving a weight would switch shipping back on and put a price for each zone.
+  const kept = saved?.enabled === undefined ? {} : { enabled: saved.enabled, pricing: saved.pricing, flatMinor: saved.flatMinor };
+  return checked({ ...found as Omit<Rules, "revision">, confirmFirst: saved?.confirmFirst ?? false, notifyCustomer: saved?.notifyCustomer ?? true, ...kept }, errors);
 }
 
 /** "3 - 5 days", as the page says it. */
