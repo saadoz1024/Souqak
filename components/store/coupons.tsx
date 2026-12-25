@@ -28,6 +28,16 @@ const own: Record<string, Words> = { stale: { ar: "غيّر شخص آخر هذا
 export type CouponsShown = { search: string; status: string; page: number; size: number; total: number } & ({ view: "coupons"; rows: Coupon[] } | { view: "uses"; rows: CouponUse[] });
 type Who = { lang: Locale; account: string; store: string };
 
+/** A table that becomes cards where it is narrow. The column's name then stands before each value, and the roles keep it a table for a screen reader. */
+const List = ({ heads, rows }: { heads: string[]; rows: { key: string; cells: React.ReactNode[] }[] }) => (
+  <table className={css.table} role="table">
+    <thead role="rowgroup"><tr role="row">{heads.map(name => <th key={name} role="columnheader" scope="col">{name}</th>)}</tr></thead>
+    <tbody role="rowgroup">{rows.map(({ key, cells: [first, ...rest] }) => (
+      <tr key={key} role="row"><th role="rowheader" scope="row">{first}</th>{rest.map((cell, i) => <td key={heads[i + 1]} role="cell" data-l={heads[i + 1]}><div>{cell}</div></td>)}</tr>
+    ))}</tbody>
+  </table>
+);
+
 export function Coupons({ lang, account, store, today, may, shown }: Who & { today: string; may: { write: boolean; publish: boolean }; shown: CouponsShown }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en, router = useRouter(), saving = useSaving(false);
   const [open, setOpen] = useState<{ key: string; coupon: Coupon | null } | null>(null), [changed, setChanged] = useState<Record<string, Coupon>>({}), [said, setSaid] = useState("");
@@ -59,35 +69,23 @@ export function Coupons({ lang, account, store, today, may, shown }: Who & { tod
       <p className={css.told} role="status">{said}</p>
       <Refused lang={lang} code={saving.trouble} own={own} />
       {!shown.rows.length ? <p className={css.empty}>{search || status ? t("لا توجد نتائج مطابقة.", "Nothing matches.") : view === "uses" ? t("لم يستخدم أي طلب كوبوناً بعد.", "No order has used a coupon yet.") : t("لا توجد كوبونات بعد. أضف أول كوبون لمتجرك.", "There are no coupons yet. Add your store's first one.")}</p> : (
-        <div className={css.scroll} tabIndex={0} role="region" aria-label={t("القائمة", "List")}>
-          {shown.view === "coupons" ? (
-            <table className={css.table}>
-              <thead><tr>{[t("الكوبون", "Coupon"), t("الخصم", "Discount"), t("المدة", "Period"), t("الاستخدام", "Uses"), t("مجموع الخصم", "Total discount"), t("الحالة", "Status"), t("الإجراءات", "Actions")].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-              <tbody>{shown.rows.map(now).map(coupon => (
-                <tr key={coupon.id}>
-                  <th scope="row">{coupon.name}<bdi dir="ltr">{coupon.code}</bdi></th>
-                  <td>{coupon.kind === "percent" ? <bdi dir="ltr">{coupon.value}%</bdi> : money(lang, coupon.value)}</td>
-                  <td>{day(lang, coupon.startsOn)}<br />{t("إلى", "to")} {day(lang, coupon.endsOn)}</td>
-                  <td>{coupon.used}{coupon.useLimit !== null && <> {t("من", "of")} {coupon.useLimit}</>}</td>
-                  <td>{money(lang, coupon.discountedMinor)}</td>
-                  <td><span className={css.state} data-state={coupon.status}>{states[coupon.status][lang]}</span></td>
-                  <td><div className={css.does}>
-                    {canEdit(coupon, may) && <button type="button" className={small} aria-label={t("تعديل ", "Edit ") + coupon.code} onClick={() => { setSaid(""); setOpen({ key: "", coupon }); }}><Pencil size={16} strokeWidth={1.5} aria-hidden="true" />{t("تعديل", "Edit")}</button>}
-                    {may.publish && canStart(coupon) && <button type="button" className={small} aria-disabled={saving.busy || undefined} aria-label={t("تشغيل ", "Start ") + coupon.code} onClick={() => press(coupon, "start")}><Play size={16} strokeWidth={1.5} aria-hidden="true" />{t("تشغيل", "Start")}</button>}
-                    {may.publish && canStop(coupon) && <button type="button" className={small} aria-disabled={saving.busy || undefined} aria-label={t("إيقاف ", "Stop ") + coupon.code} onClick={() => press(coupon, "stop")}><Square size={16} strokeWidth={1.5} aria-hidden="true" />{t("إيقاف", "Stop")}</button>}
-                  </div></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          ) : (
-            <table className={css.table}>
-              <thead><tr>{[t("رقم الطلب", "Order"), t("السعر", "Price"), t("كود الخصم", "Discount code"), t("الخصم", "Discount"), t("السعر بعد الخصم", "After discount"), t("تاريخ الاستخدام", "Used on")].map(name => <th key={name} scope="col">{name}</th>)}</tr></thead>
-              <tbody>{shown.rows.map(use => (
-                <tr key={use.orderId + use.couponId}><th scope="row"><bdi dir="ltr">{use.orderId}</bdi></th><td>{money(lang, use.beforeMinor)}</td><td><bdi dir="ltr">{use.code}</bdi></td><td>{money(lang, use.discountMinor)}</td><td>{money(lang, use.afterMinor)}</td>
-                  <td>{day(lang, use.usedAt)}{use.released && <small>{t("أُعيد الاستخدام لأن الطلب لم يكتمل", "Given back, the order was not completed")}</small>}</td></tr>
-              ))}</tbody>
-            </table>
-          )}
+        <div className={css.list}>
+          {shown.view === "coupons" ? <List heads={[t("الكوبون", "Coupon"), t("الخصم", "Discount"), t("المدة", "Period"), t("الاستخدام", "Uses"), t("مجموع الخصم", "Total discount"), t("الحالة", "Status"), t("الإجراءات", "Actions")]} rows={shown.rows.map(now).map(coupon => ({ key: coupon.id, cells: [
+            <>{coupon.name}<bdi dir="ltr">{coupon.code}</bdi></>,
+            coupon.kind === "percent" ? <bdi dir="ltr">{coupon.value}%</bdi> : money(lang, coupon.value),
+            <>{day(lang, coupon.startsOn)}<br />{t("إلى", "to")} {day(lang, coupon.endsOn)}</>,
+            <>{coupon.used}{coupon.useLimit !== null && <> {t("من", "of")} {coupon.useLimit}</>}</>,
+            money(lang, coupon.discountedMinor),
+            <span className={css.state} data-state={coupon.status}>{states[coupon.status][lang]}</span>,
+            <div className={css.does}>
+              {canEdit(coupon, may) && <button type="button" className={small} aria-label={t("تعديل ", "Edit ") + coupon.code} onClick={() => { setSaid(""); setOpen({ key: "", coupon }); }}><Pencil size={16} strokeWidth={1.5} aria-hidden="true" />{t("تعديل", "Edit")}</button>}
+              {may.publish && canStart(coupon) && <button type="button" className={small} aria-disabled={saving.busy || undefined} aria-label={t("تشغيل ", "Start ") + coupon.code} onClick={() => press(coupon, "start")}><Play size={16} strokeWidth={1.5} aria-hidden="true" />{t("تشغيل", "Start")}</button>}
+              {may.publish && canStop(coupon) && <button type="button" className={small} aria-disabled={saving.busy || undefined} aria-label={t("إيقاف ", "Stop ") + coupon.code} onClick={() => press(coupon, "stop")}><Square size={16} strokeWidth={1.5} aria-hidden="true" />{t("إيقاف", "Stop")}</button>}
+            </div>,
+          ] }))} /> : <List heads={[t("رقم الطلب", "Order"), t("السعر", "Price"), t("كود الخصم", "Discount code"), t("الخصم", "Discount"), t("السعر بعد الخصم", "After discount"), t("تاريخ الاستخدام", "Used on")]} rows={shown.rows.map(use => ({ key: use.orderId + use.couponId, cells: [
+            <bdi dir="ltr">{use.orderId}</bdi>, money(lang, use.beforeMinor), <bdi dir="ltr">{use.code}</bdi>, money(lang, use.discountMinor), money(lang, use.afterMinor),
+            <>{day(lang, use.usedAt)}{use.released && <small>{t("أُعيد الاستخدام لأن الطلب لم يكتمل", "Given back, the order was not completed")}</small>}</>,
+          ] }))} />}
         </div>
       )}
       {total > 0 && <nav className={css.pages} aria-label={t("صفحات النتائج", "Result pages")}>

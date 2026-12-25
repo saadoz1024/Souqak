@@ -1,9 +1,11 @@
 // The settings while somebody works in them. A page in memory (happy-dom): no server, no browser, and nothing here says how it looks.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { component } from "./fixtures/draw.ts";
+import type { Coupon } from "../lib/coupons.ts";
 import type { Consent, Investment, StoreStored } from "../lib/settings.ts";
 
 const page = new Window({ url: "https://souqak.test/vendor/settings", width: 390, height: 844 });
@@ -102,4 +104,25 @@ test("appearance: a colour and a size chosen during a save stay, and the code bo
   assert.equal(box("look-code").value, "1FD195");
   assert.match(box("look-code").parentElement!.querySelector<HTMLElement>(".dot")!.getAttribute("style")!, /1fd195/i);
   assert.equal(saysSaved("look-code"), false);
+});
+
+// ---------------------------------------------------------------- The coupons on a phone
+
+const coupon: Coupon = { id: "c-1", name: "Winter", code: "WINTER", kind: "percent", value: 10, currency: "SAR", startsOn: "2026-12-01", endsOn: "2026-12-31", minimumMinor: null, useLimit: 100, personLimit: null,
+  products: null, status: "running", used: 3, discountedMinor: 4500, revision: "2" };
+const coupons = (more: object = {}) => open("store/coupons", "Coupons", { today: "2026-12-25", may: { write: true, publish: true }, shown: { view: "coupons", search: "", status: "", page: 1, size: 10, total: 1, rows: [coupon] }, ...more });
+
+test("coupons at 390: every row is a card that names its values, so the state and the buttons are not beside the screen", async () => {
+  await coupons();
+  const style = document.head.appendChild(document.createElement("style"));
+  // happy-dom knows no @container. The screen stands for the box here; tools/checks/coupons.mjs measures the real one.
+  style.textContent = readFileSync(new URL("../components/store/coupons.module.css", import.meta.url), "utf8").replace("@container", "@media");
+  const look = (node: Element | null) => page.getComputedStyle((node ?? assert.fail("not drawn")) as never);
+  assert.equal(look(document.querySelector("table")).getPropertyValue("min-inline-size"), "");
+  assert.deepEqual([look(document.querySelector("tbody tr")).display, look(document.querySelector("tbody td")).display], ["grid", "flex"]);
+  const named = (node: Element | null) => node?.closest("td")?.getAttribute("data-l");
+  assert.deepEqual([named(document.querySelector("[data-state]")), named(document.querySelector("[aria-label='Edit WINTER']")), named(document.querySelector("[aria-label='Stop WINTER']"))], ["Status", "Actions", "Actions"]);
+  // Without a box display the browser forgets that it is a table, so the roles are written down.
+  assert.deepEqual(["table", "tbody", "tbody tr", "tbody th", "tbody td"].map(tag => document.querySelector(tag)!.getAttribute("role")), ["table", "rowgroup", "row", "rowheader", "cell"]);
+  style.remove();
 });

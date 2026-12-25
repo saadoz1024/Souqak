@@ -7,18 +7,30 @@
 .told { color: #067647; }
 .told:not(:empty) { margin-block-end: 16px; }
 .empty { padding: 48px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--grey); background: #fff; text-align: center; }
-.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
-.table { inline-size: 100%; min-inline-size: 860px; border-collapse: collapse; }
+.list { container-type: inline-size; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.table { inline-size: 100%; border-collapse: collapse; }
 .table th, .table td { padding: 12px 16px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: middle; }
 .table tbody tr:last-child > * { border-block-end: 0; }
 .table thead th { color: var(--grey); background: #f6f8fa; font-size: 12px; font-weight: 500; line-height: 18px; white-space: nowrap; }
 .table tbody th { max-inline-size: 260px; font-weight: 500; overflow-wrap: anywhere; }
-.table th bdi { display: block; color: var(--grey); font-size: 12px; font-weight: 400; line-height: 18px; }
+.table th bdi { display: block; inline-size: fit-content; color: var(--grey); font-size: 12px; font-weight: 400; line-height: 18px; }
 .table small { display: block; color: var(--grey); font-size: 12px; line-height: 18px; }
 .state { display: inline-block; padding: 2px 10px; border-radius: 12px; color: #4e5663; background: #f1f3f7; font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .state[data-state="running"] { color: #067647; background: #ecfdf3; }
 .state[data-state="scheduled"] { color: var(--purple); background: var(--tint); }
-.does { display: flex; gap: 8px; }
+.does { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Below 1000 of its own width every row is a card with the name of each value, as in the products' list. Nothing scrolls sideways. */
+@container (max-width: 999px) {
+  .table, .table tbody { display: grid; }
+  .table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; padding: 12px; }
+  .table tr { display: grid; align-content: start; gap: 4px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; }
+  .table tbody th { max-inline-size: none; padding: 0 0 4px; border: 0; }
+  .table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; min-block-size: 32px; padding: 0; border: 0; }
+  .table td::before { content: attr(data-l); flex: none; color: var(--grey); font-size: 12px; line-height: 18px; }
+  .table td > div { min-inline-size: 0; text-align: end; overflow-wrap: anywhere; }
+  .table td:has(.does:empty) { display: none; }
+}
 .pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 16px; }
 .pages p { flex: 1; color: var(--grey); }
 .dialog { inline-size: 600px; max-inline-size: calc(100% - 24px); max-block-size: calc(100% - 24px); padding: 24px; border: 0; border-radius: 16px; color: #1f242e; background: #fff; }

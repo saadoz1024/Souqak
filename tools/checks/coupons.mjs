@@ -64,6 +64,9 @@ export default async function check({ origin, people, as }) {
       for (const [press, state] of [[["تشغيل ", "Start "], "running"], [["إيقاف ", "Stop "], "stopped"]]) {
         await button(main, press.map(word => word + code)).click();
         await row.getByText(states[state][n], { exact: true }).waitFor();
+        // On a phone too: nobody finds what lies beside the screen.
+        const beside = await row.locator("[data-state], button").evaluateAll(all => all.filter(node => { const { left, right } = node.getBoundingClientRect(); return left < 0 || right > innerWidth; }).length);
+        assert.equal(beside, 0, "the state and the buttons are inside the screen");
         await status(code);
       }
       assert.deepEqual((await stored(code)).map(one => one.state), ["stopped"]);
