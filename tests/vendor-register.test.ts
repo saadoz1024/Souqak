@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import { activities as known, checkStep, kinds } from "../lib/server/applications.ts";
 import { onward, registerScreen } from "../lib/server/vendor-register.ts";
@@ -50,6 +51,7 @@ test("every kind the server knows can register, and each has its page for the do
   assert.deepEqual([...openKinds].sort(), [...kinds].sort());
   assert.deepEqual(openKinds.map(documentsPage), ["/investor/start", "/vendor/documents", "/supplier/start", "/factory/start"]);
   assert.deepEqual(openKinds.map(statusPage), ["/investor/start", "/vendor/start", "/supplier/start", "/factory/start"]);
+  for (const page of new Set([...openKinds.map(statusPage), ...openKinds.map(documentsPage)])) assert.ok(existsSync(new URL(`../app/(store)${page}/page.tsx`, import.meta.url)), page + " has no page: a kind without pages of its own cannot be chosen");
 });
 
 /** An app whose person has this application. */
