@@ -1,0 +1,87 @@
+// tools/worker.mjs as a real process: how it starts, what it says and how it ends. The database, the payment
+// company and the sender of messages are stand-ins. The work itself is in jobs.test.ts.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const worker = fileURLToPath(new URL("../tools/worker.mjs", import.meta.url));
+
+const standIns = {
+  "worker-db.ts": `
+    const login = setting => process.env[setting] ? { async query(sql) {
+      console.log("ASKED", sql);
+      // As a connection that is open and says nothing.
+      if (process.env[setting] === "silent") await new Promise(resolve => setTimeout(resolve, 60_000));
+      return { rows: [{ expired: 0 }], rowCount: 1 };
+    } } : null;
+    export const workerDatabase = async () => login("SOUQAK_WORKER_DATABASE_URL");
+    export const paymentsDatabase = async () => login("SOUQAK_PAYMENTS_DATABASE_URL");`,
+  "payments.ts": "export const lookUpPayments = async () => ({ done: 0 }), sendRefunds = lookUpPayments;",
+  "outbox.ts": "export const createOutbox = () => ({ sendDue: async () => ({ sent: 0, later: 0, failed: 0 }) });",
+};
+// Runs before the worker. It answers the worker's own imports, not those of other files. Windows cannot send
+// SIGTERM to another process, so there a message stands for it.
+const before = `
+  import { registerHooks } from "node:module";
+  const standIns = ${JSON.stringify(standIns)};
+  registerHooks({ resolve(name, context, next) {
+    const source = context.parentURL?.endsWith("/tools/worker.mjs") && standIns[name.split("/").at(-1)];
+    return source ? { url: "data:text/javascript," + encodeURIComponent(source), shortCircuit: true } : next(name, context);
+  } });
+  if (process.platform === "win32") process.on("message", () => process.emit("SIGTERM"));`;
+
+const clean = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("SOUQAK_")));
+
+/** Starts the worker with only these settings. `stopAfter`: asks it to stop once it has written this. */
+async function run(t, settings, stopAfter) {
+  const child = spawn(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent(before), worker],
+    { env: { ...clean, ...settings }, stdio: ["ignore", "pipe", "pipe", "ipc"] });
+  t.after(() => child.kill());
+  let out = "", errors = "", asked;
+  child.stdout.setEncoding("utf8").on("data", text => {
+    out += text;
+    if (asked || !stopAfter || !out.includes(stopAfter)) return;
+    asked = performance.now();
+    if (process.platform === "win32") child.send("stop");
+    else child.kill("SIGTERM");
+  });
+  child.stderr.setEncoding("utf8").on("data", text => { errors += text; });
+  const [code, signal] = await once(child, "close");
+  return { code, signal, out, errors, seconds: (performance.now() - asked) / 1_000 };
+}
+
+test("the worker process", { concurrency: true, timeout: 30_000 }, async t => {
+  await Promise.all([
+    t.test("runs until it is asked to stop, and then ends by itself", async t => {
+      const { code, signal, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "set" }, "ASKED");
+      assert.deepEqual({ code, signal, errors }, { code: 0, signal: null, errors: "" });
+      assert.deepEqual(out.split("\n"), [
+        "The worker runs: expire unpaid orders. Not connected: files, mail, SMS, payments.",
+        "ASKED SELECT souqak.expire_unpaid_orders($1) AS expired",
+        "The worker has finished its work and ends.",
+        "",
+      ]);
+    }),
+    t.test("asked to stop in the middle of work that hangs, it still ends by itself before Cloud Run kills it", async t => {
+      const { code, signal, out, errors, seconds } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "silent" }, "ASKED");
+      assert.deepEqual({ code, signal, errors },
+        { code: 0, signal: null, errors: "The worker stopped in the middle of: expire unpaid orders\n" });
+      assert.doesNotMatch(out, /finished/);
+      assert.ok(seconds < 10, `It took ${seconds.toFixed(1)} seconds, and Cloud Run waits 10`);
+    }),
+    t.test("does not start with a half-filled block, and never repeats a value", async t => {
+      const { code, out, errors } = await run(t, { SOUQAK_WORKER_DATABASE_URL: "set", SOUQAK_S3_KEY: "hidden" });
+      assert.equal(code, 1);
+      assert.equal(out, "");
+      assert.match(errors, /^The worker did not start: SOUQAK_S3_ENDPOINT is missing\. .*\n$/);
+      assert.doesNotMatch(errors, /hidden/);
+    }),
+    t.test("does not start without its own login", async t => {
+      const { code, out, errors } = await run(t, { SOUQAK_DATABASE_URL: "hidden" });
+      assert.deepEqual({ code, out, errors },
+        { code: 1, out: "", errors: "The worker did not start: SOUQAK_WORKER_DATABASE_URL is missing\n" });
+    }),
+  ]);
+});
