@@ -17,8 +17,9 @@ const bin = process.env.SOUQAK_PG_BIN;
 const exe = name => join(bin, name + (process.platform === "win32" ? ".exe" : ""));
 const host = "127.0.0.1";
 
-/** A new PostgreSQL in its own temporary folder, stopped and deleted after the test. */
-export async function startServer(t) {
+/** A new PostgreSQL in its own temporary folder, stopped and deleted after the test. On a full computer it can take
+ * long to answer: `patience` is how many milliseconds it has. */
+export async function startServer(t, { patience = 60_000 } = {}) {
   assert.ok(bin, "Set SOUQAK_PG_BIN to the PostgreSQL 17 bin folder");
   const root = await mkdtemp(join(tmpdir(), "souqak-native-"));
   const data = join(root, "data");
@@ -33,13 +34,24 @@ export async function startServer(t) {
       try {
         if (server?.pid && server.exitCode === null && server.signalCode === null) {
           const exited = once(server, "exit");
-          execFileSync(exe("pg_ctl"), ["-D", data, "-m", "fast", "-w", "stop"], { timeout: 30_000 });
-          await exited;
+          try {
+            // Immediate: the data are thrown away, and writing them to a busy disk first can take longer than the time limit.
+            // pg_ctl looks for the PID file, and only a server that has answered is sure to have one.
+            if (admin) execFileSync(exe("pg_ctl"), ["-D", data, "-m", "immediate", "-w", "stop"], { timeout: 30_000 });
+          } finally {
+            // Whatever went wrong: a server that is left running keeps this process alive for ever. SIGQUIT comes first, because
+            // a server that is killed leaves its shared memory behind (macOS, Linux). It gives its own processes 5 s to end.
+            // Not on Windows: it has no shared memory to leave behind, and Node can answer with a file of the server's whole memory.
+            server.kill(process.platform === "win32" ? "SIGKILL" : "SIGQUIT");
+            await Promise.race([exited, delay(10_000, null, { ref: false })]);
+            server.kill("SIGKILL");
+            await exited;
+          }
         }
       } finally {
         await log?.close();
+        await rm(root, { recursive: true, force: true, maxRetries: 10 });
       }
-      await rm(root, { recursive: true, force: true, maxRetries: 3 });
     }
   });
 
@@ -57,14 +69,14 @@ export async function startServer(t) {
   await once(server, "spawn");
   const connection = { host, port, database: "postgres", ssl: false,
     connectionTimeoutMillis: 3_000, query_timeout: 10_000 };
-  for (let attempt = 0; !admin; attempt++) {
+  for (const end = Date.now() + patience; !admin;) {
     const client = new pg.Client({ ...connection, user: "fixture", password: adminPassword });
     try {
       await client.connect();
       admin = client;
     } catch (error) {
       await client.end();
-      if (server.exitCode !== null || attempt === 60) throw error;
+      if (server.exitCode !== null || server.signalCode !== null || Date.now() >= end) throw error;
       await delay(150);
     }
   }
