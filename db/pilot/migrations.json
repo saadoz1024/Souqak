@@ -259,5 +259,29 @@
   [
     "2027-01-09-booking.sql",
     "19b3e503c2bb8793c7fa18c235959bbfee578957714f111ad52b0be1a486a7ec"
+  ],
+  [
+    "2027-01-10-01-worker-and-payments-roles.sql",
+    "9860b3ee2ac4f1399c71f393f6669df0d226213d53f9e6d0a1651a09c9c679c7"
+  ],
+  [
+    "2027-01-10-02-outbox.sql",
+    "ef40bb066dd66ed5d37e9d7bdee9d930f6ad82f32e3644404ae9ef8f85aaf97e"
+  ],
+  [
+    "2027-01-10-03-payments.sql",
+    "8e34ef2db1fb839015225b7b0cef316c37df561503ae2da0603b3f4824237b15"
+  ],
+  [
+    "2027-01-10-04-delivery.sql",
+    "114b19551d08b546eef6aabf732a3cee16a0826eda7344e589febae30d971fe4"
+  ],
+  [
+    "2027-01-10-05-openid.sql",
+    "0351e0a996acc769c23d008821c7f6b8f9503e433d33dc3826fc0da3d0a4c84b"
+  ],
+  [
+    "2027-01-10-06-file-claims.sql",
+    "8d94b046327d6c1992b3fe6d04618cb69f747763c3c7c8cb49a7f77b4994e6d8"
   ]
 ]

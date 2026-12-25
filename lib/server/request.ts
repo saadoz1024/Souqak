@@ -208,7 +208,7 @@ export async function accounts(): Promise<Accounts | null> {
     const settings = readSettings(process.env);
     // No mail company is connected yet, so a code cannot leave this computer.
     const mailbox = localMailbox(process.env, settings.origin!);
-    const codes = readCodeRules(process.env);
+    const codes = { ...readCodeRules(process.env), ready: mailbox?.ready };
     const noMailbox = () => { throw new Error("No mailbox is connected"); };
     shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
       { security: createAccountSecurity({ database, key: readTwoStepKey(process.env.SOUQAK_TWO_STEP_KEY),

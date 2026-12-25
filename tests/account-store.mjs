@@ -11,7 +11,8 @@ import { createPostgresAccountStore } from "../lib/server/account-store.ts";
 import { createStoredAuth, hashPassword, limits } from "../lib/server/auth.ts";
 import { createDatabase } from "../lib/server/db.ts";
 
-const tables = "auth_private.accounts, auth_private.sessions, auth_private.budgets, auth_private.recoveries";
+const tables = "auth_private.accounts, auth_private.sessions, auth_private.budgets, auth_private.recoveries, "
+  + "auth_private.openid_links";
 const fresh = () => randomBytes(24).toString("hex");
 const address = () => fresh() + "@example.invalid";
 

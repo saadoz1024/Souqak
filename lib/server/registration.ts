@@ -25,8 +25,9 @@ function step<Name extends string>(names: (parts: Accounts) => readonly Name[],
   };
 }
 
-// Before anything is counted: a mail that cannot go out must not use up one of the few. The same for every address.
-const noMail = async ({ mail }: Accounts) => await mail!.ready() ? null : refuse(503, "mail_unavailable");
+// auth.ts asks the mail server itself, after its limit of requests. Asked here, every request of a guest would reach it.
+const notDone = (done: Parameters<typeof refused>[0] & { unavailable?: true }) =>
+  done.unavailable ? refuse(503, "mail_unavailable") : refused(done);
 
 function wrongFields({ email, password }: { email?: string; password?: string }) {
   const fields = {
@@ -38,10 +39,10 @@ function wrongFields({ email, password }: { email?: string; password?: string })
 
 /** Answers the same for an address with an account, which then gets no mail. 429 when the mails are used up, also for both. */
 export const register = step(() => ["email", "password"], async (parts, input, { headers }) => {
-  const stopped = wrongFields(input) ?? await noMail(parts);
+  const stopped = wrongFields(input);
   if (stopped) return stopped;
   const done = await parts.authFor(headers).register(input.email, input.password, parts.address(headers));
-  return done.ok ? answer({ next: "confirm", ...(done.ticket && { ticket: done.ticket }) }) : refused(done);
+  return done.ok ? answer({ next: "confirm", ...(done.ticket && { ticket: done.ticket }) }) : notDone(done);
 });
 
 /** The password is asked again: a code alone could confirm the password of a stranger who used this address. */
@@ -53,10 +54,10 @@ export const confirmRegistration = step<"code" | "password" | "ticket">(
   });
 
 export const requestRecovery = step(() => ["email"], async (parts, { email }, { headers }) => {
-  const stopped = wrongFields({ email }) ?? await noMail(parts);
+  const stopped = wrongFields({ email });
   if (stopped) return stopped;
   const done = await parts.authFor(headers).requestRecovery(email, parts.address(headers));
-  return done.ok ? answer({ next: "reset" }) : refused(done);
+  return done.ok ? answer({ next: "reset" }) : notDone(done);
 });
 
 /** Every session of the account ends with the old password. */

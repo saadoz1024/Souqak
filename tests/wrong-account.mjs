@@ -11,6 +11,9 @@ const writes = ["POST", "PUT", "PATCH", "DELETE"];
 
 // Routes that act for nobody signed in here. Each needs its reason.
 const others = {
+  "account/openid/[company]": "the first step of signing in with a company, nobody is signed in yet",
+  "account/openid/[company]/callback": "the way back from the company: its POST only turns into our own GET",
+  "account/openid/join": "the password names the account, nobody is signed in yet",
   "account/recovery": "nobody is signed in: the person has forgotten the password",
   "account/recovery/reset": "the code in the mail names the account, not the browser's session",
   "account/register": "nobody is signed in yet, the account does not exist",
@@ -26,6 +29,8 @@ const others = {
   "local-shopper/checkout-outcome/[id]": "old local demo, refuses every write",
   "local-shopper/orders": "old local demo, refuses every write",
   "local-shopper/orders/[id]": "old local demo, refuses every write",
+  "delivery/[provider]/notice": "a delivery company calls it. Its signature says who asks, not a session",
+  "payments/[provider]/notice": "a payment company calls it. Its signature says who asks, not a session",
   "supplier/quote-preview": "old local demo, saves nothing",
   "vendor/appearance/[store]": "old store editor with its own session",
   "vendor/handover/[store]": "closed: nothing connects it",

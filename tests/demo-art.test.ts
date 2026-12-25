@@ -8,7 +8,7 @@ const app = new Set(`airpods.webp apple.webp arrow.svg avatar.webp baby.webp bag
 const tracked = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8", maxBuffer: 1 << 26 }).split("\0").filter(Boolean);
 /* The renderer writes every design page as an SVG, so drawings, documents and archives count as pictures too. */
 const PICTURE = /\.(png|jpe?g|jfif|webp|gif|avif|bmp|tiff?|heic|ico|svgz?|eps|ai|fig|psd|sketch|pdf|zip|7z|rar|t?gz|tar|mp4|webm|mov)$/i;
-const PLAIN = new Set(["deploy/hostinger/Dockerfile"]);
+const PLAIN = new Set(["deploy/hostinger/Dockerfile", "deploy/production/Dockerfile"]);
 
 test("no picture of the design is tracked, in any folder", () => {
   const pictures = tracked.filter((file) => PICTURE.test(file) || !(/\.\w+$/.test(file) || PLAIN.has(file)));

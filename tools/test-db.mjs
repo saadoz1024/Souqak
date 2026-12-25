@@ -38,6 +38,9 @@ const leftOut = {
   "render-production.mjs": "checks a built web server, no database",
   "team-removal.mjs": "browser test",
   "merchant-pilot-compose.mjs": "needs the Docker CLI, which the PostgreSQL container has not",
+  "production-image.mjs": "needs Docker: the product image by itself, no database",
+  "production-system.mjs": "needs Docker: the whole system of tools/start.mjs on empty volumes",
+  "storage-docker.mjs": "needs Docker and the internet: a real S3 server and a real ClamAV, no database",
   "recovery-rehearsal.mjs": "takes the PostgreSQL folder as an argument, default is the macOS arm64 path",
 };
 
