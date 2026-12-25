@@ -1,0 +1,54 @@
+/* A supplier's manufacturing requests: the list and one request. The factory's pages use the same parts. */
+.link { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.link[aria-disabled] { opacity: .5; }
+.stage { inline-size: 230px; }
+
+/* The word says the state. The colour only helps to find it. */
+.pill { border-color: #d5d9e2; color: #4a5061; background: #f6f7f9; }
+.pill[data-tone="sent"], .pill[data-tone="new"], .pill[data-tone="review"], .pill[data-tone="ready"], .pill[data-tone="planned"] { border-color: #b9d3f5; color: #1c5296; background: #f0f6fe; }
+.pill[data-tone="quoted"], .pill[data-tone="accepted"], .pill[data-tone="production"], .pill[data-tone="started"], .pill[data-tone="handed_over"] { border-color: #f0d6a2; color: #7d5206; background: #fef8ec; }
+.pill[data-tone="completed"], .pill[data-tone="received"] { border-color: #abdfc4; color: #067647; background: #effaf4; }
+.pill[data-tone="cancelled"], .pill[data-tone="rejected"], .pill[data-tone="dropped"] { border-color: #f2c4bf; color: #a72c20; background: #fef3f2; }
+
+.list th:nth-child(1) { inline-size: 13%; }
+.list th:nth-child(2) { inline-size: 20%; }
+.list th:nth-child(4) { inline-size: 20%; }
+.list th:nth-child(5) { inline-size: 15%; }
+.list th:nth-child(7) { inline-size: 9%; }
+.pages { display: flex; align-items: center; justify-content: center; gap: 16px; margin-block-start: 16px; color: var(--grey); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-end: 20px; }
+.top h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.parts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.main, .side { display: grid; gap: 16px; min-inline-size: 0; }
+.main > section > button, .side > section { display: grid; gap: 12px; }
+.side > section > a, .side > section > button { inline-size: 100%; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.facts > div { min-inline-size: 0; }
+.facts dt { color: var(--grey); font-size: 12px; line-height: 18px; }
+.facts dd { margin: 2px 0 0; font-weight: 500; overflow-wrap: anywhere; white-space: pre-line; }
+.files { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-block-start: 12px; padding: 0; list-style: none; }
+
+.batch { margin-block-start: 16px; padding: 16px; border: 1px solid var(--soft-line); border-radius: 12px; }
+.batch h3 { font-size: 14px; font-weight: 600; line-height: 20px; }
+.steps { display: grid; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.steps li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border-inline-start: 3px solid #d5d9e2; background: #f9fafc; }
+.steps li[data-state="now"] { border-color: var(--purple); }
+.steps li[data-state="past"] { border-color: #067647; }
+.steps li > div { display: grid; min-inline-size: 0; overflow-wrap: anywhere; }
+.steps li span { color: var(--grey); font-size: 12px; line-height: 18px; }
+
+.history { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; line-height: 20px; }
+.history time { color: var(--grey); }
+
+.said { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-block-end: 16px; padding: 8px 16px; border: 1px solid #f2c4bf; border-radius: 12px; color: #a72c20; background: #fef3f2; }
+.good.good { background: var(--purple); }
+.form { inline-size: 520px; max-inline-size: calc(100% - 34px); max-block-size: calc(100% - 34px); padding: 24px; overflow: auto; border: 0; border-radius: 16px; color: #1f2029; background: #fff; }
+.form::backdrop { background: rgb(22 21 36 / 20%); backdrop-filter: blur(5px); }
+.form[open] { display: grid; gap: 16px; }
+.form h2 { font-size: 18px; font-weight: 600; line-height: 28px; }
+
+@media (max-width: 1100px) { .parts { grid-template-columns: minmax(0, 1fr); } .parts h2 a { display: inline-flex; align-items: center; min-block-size: 44px; } }
+@media (max-width: 700px) { .stage { inline-size: 100%; } .form { padding: 16px; } }

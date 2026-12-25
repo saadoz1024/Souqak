@@ -1,0 +1,51 @@
+/* S016 to S018. Steps, cards, boxes and the foot come from supplier-quotes.module.css, page and notice from products.module.css. */
+.lead { margin-block-start: 8px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.parts { display: grid; gap: 20px; }
+.parts > * { min-inline-size: 0; }
+
+.photos { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.photos legend { padding: 0; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 12px; }
+.tile, .add { position: relative; display: grid; place-items: center; min-block-size: 148px; overflow: hidden; border-radius: 12px; background: #f9fafc; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; line-height: 20px; text-align: center; cursor: pointer; }
+.tile > input { position: absolute; z-index: 1; inset-block-start: 10px; inset-inline-start: 10px; inline-size: 20px; block-size: 20px; accent-color: var(--purple); }
+.tile > img { inline-size: 100%; block-size: 148px; object-fit: contain; }
+.tile > span { display: grid; justify-items: center; gap: 8px; max-inline-size: 100%; padding: 32px 8px 8px; overflow-wrap: anywhere; }
+.tile:has(:checked) { box-shadow: inset 0 0 0 2px var(--purple); }
+.add, .drop { align-content: center; gap: 8px; border: 1px dashed #8d93a2; box-shadow: none; color: var(--purple); background: #fff; }
+.tile:has(:focus-visible), .add:has(:focus-visible), .drop:has(:focus-visible), .choice:has(:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px; }
+.add[data-off], .drop[data-off] { color: var(--grey); background: #f9fafc; cursor: default; }
+
+.drop { display: grid; justify-items: center; margin-block-end: 12px; padding: 32px 16px; border-radius: 16px; font-size: 14px; line-height: 20px; text-align: center; cursor: pointer; }
+.drop strong { color: #1f242e; font-size: 16px; font-weight: 500; line-height: 24px; }
+.drop span { color: var(--grey); }
+
+.files { display: grid; gap: 8px; margin-block: 12px; }
+.files li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.files li > svg { flex: none; color: var(--grey); }
+.files li > div { flex: 1 1 160px; min-inline-size: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 20px; }
+.way { display: flex; align-items: center; gap: 12px; }
+.way progress { flex: 1; min-inline-size: 0; block-size: 8px; accent-color: var(--purple); }
+.again { min-inline-size: 44px; min-block-size: 44px; padding: 8px 16px; border: 0; border-radius: 12px; color: var(--purple); background: #f7f4fa; font-size: 14px; font-weight: 500; cursor: pointer; }
+
+.finder { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.finder > span { flex: 1 1 200px; min-inline-size: 0; }
+
+.choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.choice { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-block-size: 152px; padding: 20px 12px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; line-height: 20px; text-align: center; cursor: pointer; }
+.choice > input { position: absolute; inset-block-start: 14px; inset-inline-start: 14px; inline-size: 20px; block-size: 20px; margin: 0; accent-color: var(--purple); }
+.choice > svg { color: var(--purple); }
+.choice > strong { font-size: 16px; font-weight: 500; line-height: 24px; }
+.choice > span { color: var(--grey); }
+.choice:has(:checked) { box-shadow: inset 0 0 0 2px var(--purple); background: #f8f5fa; }
+.choices[aria-invalid] .choice { box-shadow: inset 0 0 0 1px #c93527; }
+
+.words { display: block; inline-size: 100%; min-block-size: 132px; padding: 12px; border: 1px solid #8d93a2; border-radius: 12px; color: #1f242e; background: #fff; font: inherit; font-size: 16px; line-height: 24px; resize: vertical; }
+.words::placeholder { color: var(--grey); }
+.words[aria-invalid] { border-color: #c93527; }
+
+@media (max-width: 699px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .choices { grid-template-columns: minmax(0, 1fr); }
+  .choice { min-block-size: 120px; }
+}
+@media (forced-colors: active) { .tile, .choice, .files li, .again { border: 1px solid; } .tile:has(:checked), .choice:has(:checked) { outline: 3px solid Highlight; } }
