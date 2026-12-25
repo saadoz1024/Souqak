@@ -228,6 +228,7 @@ const delivery: Companies<ShippingCompany> = {
 };
 
 // Sign-in (T1.7) needs no adapter here: openid.ts works with the OpenId values themselves.
+import { servedHere } from "./outbox.ts";
 const signInCompanies = [
   { name: "google", prefix: "SOUQAK_OIDC_GOOGLE", issuer: "https://accounts.google.com",
     scopes: ["openid", "email", "profile"] },
@@ -332,6 +333,10 @@ function readSignIn(env: Env): OpenId[] {
     if (!isSet(env, other)) return [{ name, issuer, ...client, scopes }];
     const address = readAddress(other, env[other]!, ["https:", "http:"]);
     if (address.protocol === "http:" && !isLocal(address)) throw wrongSetting(other, "must start with https://");
+    // This company says who somebody is, and at the test company everybody chooses. Any other issuer counts as one.
+    if (env[other] !== issuer && !servedHere(env.SOUQAK_ORIGIN)) {
+      throw wrongSetting(other, "can be a test company only while SOUQAK_ORIGIN is this computer");
+    }
     return [{ name, issuer: env[other]!, ...client, scopes }];
   });
 }

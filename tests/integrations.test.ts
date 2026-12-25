@@ -136,16 +136,23 @@ test("nobody can upload without both storage and scanner", () => {
 });
 
 test("a test company stops the start of an app that is not on this computer", () => {
-  // There real people would wait for a code that only a test page shows, or pay with a card that does not exist.
+  // There real people would wait for a code that only a test page shows, or pay with a card that does not exist. And
+  // at the test company for signing in everybody chooses who they are.
   const mailpit = { SOUQAK_SMTP_URL: "smtp://mailpit:1025", SOUQAK_MAIL_FROM: "invented-1@souqak.invalid" };
   const companies = ["sms", "payment", "delivery"].map(name => blocks.find(block => block.name === name)!.env);
-  for (const env of [mailpit, ...companies]) {
+  // Any issuer but Google's or Apple's own is a test company, also one with https.
+  const signIn = blocks.slice(6, 8).flatMap(({ name, env }) => ["http://sign-in:4100", "https://invented.example"]
+    .map(issuer => ({ [`SOUQAK_OIDC_${name.toUpperCase()}_ISSUER`]: issuer, ...env })));
+  assert.equal(signIn.length, 4);
+  for (const env of [mailpit, ...companies, ...signIn]) {
     const setting = Object.keys(env)[0]!;
     assert.doesNotThrow(() => readIntegrations({ ...env, ...here }), setting);
     for (const origin of ["https://souqak.example", "http://127.invented.example", "http://invented-pc:3000", "https://invented-pc", ""])
       refuses({ ...env, SOUQAK_ORIGIN: origin }, [setting]);
     refuses(env, [setting]);
   }
+  const typed = { ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "https://accounts.google.com", SOUQAK_ORIGIN: "https://souqak.example" };
+  assert.equal(readIntegrations(typed).states.google, "connected", "Google's own issuer, typed, is no test company");
 });
 
 test("a value that the adapter cannot use stops the start and is not repeated", () => {
@@ -184,7 +191,7 @@ test("a test version never calls itself connected", () => {
     assert.equal(mail(url).states.mail, "test", url);
   for (const url of ["smtp://mail.example:25", "smtp://127.mail.example:25", "smtp://[2001:db8::1]:25"])
     assert.equal(mail(url).states.mail, "connected", url);
-  const google = readIntegrations({ ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "http://sign-in:4100" });
+  const google = readIntegrations({ ...here, ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: "http://sign-in:4100" });
   assert.equal(google.states.google, "test");
   assert.equal(google.signIn[0]!.issuer, "http://sign-in:4100");
 });
@@ -194,7 +201,7 @@ test("a wrong address stops the start and is not repeated", () => {
     refuses({ SOUQAK_SMTP_URL: url, SOUQAK_MAIL_FROM: "a@souqak.invalid" }, ["SOUQAK_SMTP_URL"], { ...parts,
       mail: { ...parts.mail, make: () => { throw new Error("The adapter must not see " + url); } } });
   for (const issuer of ["invented", "http://invented.example", "http://127.invented.example", "http://[2001:db8::1]"])
-    refuses({ ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: issuer }, ["SOUQAK_OIDC_GOOGLE_ISSUER"]);
+    refuses({ ...here, ...blocks[6]!.env, SOUQAK_OIDC_GOOGLE_ISSUER: issuer }, ["SOUQAK_OIDC_GOOGLE_ISSUER"]);
   refuses({ SOUQAK_OIDC_APPLE_ISSUER: "https://invented.example" }, ["SOUQAK_OIDC_APPLE_CLIENT_ID"]);
   refuses({ SOUQAK_MAP_TILES_URL: "http://invented.example", SOUQAK_MAP_ATTRIBUTION: "a" }, ["SOUQAK_MAP_TILES_URL"]);
 });
