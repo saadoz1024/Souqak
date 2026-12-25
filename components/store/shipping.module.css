@@ -1,0 +1,136 @@
+/* The shipping settings (V043), and what the companies' page (V037 to V042) shares with them. Measures of the approved page. */
+.page { container-type: inline-size; color: #1f242e; font-size: 14px; line-height: 20px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-block-end: 20px; }
+.head h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.head p { color: var(--grey); }
+.tabs ul { display: flex; border-block-end: 1px solid var(--line); }
+.tabs a { display: flex; align-items: center; min-block-size: 44px; margin-block-end: -1px; padding-inline: 16px; border-block-end: 2px solid transparent; color: var(--grey); }
+.tabs a:hover { color: var(--purple); }
+.tabs a[aria-current] { border-color: var(--purple); color: var(--purple); font-weight: 500; }
+.tabs a:focus-visible { outline-offset: -3px; }
+
+.grid { display: grid; grid-template: auto 1fr / minmax(0, 732fr) minmax(0, 358fr); gap: 16px; }
+.zones { grid-area: 1 / 2 / 3; }
+.zones, .companies { align-self: start; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.card { min-inline-size: 0; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.card h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
+.cardHead { padding: 20px; border-block-end: 1px solid var(--line); }
+.cardHead p { margin-block-start: 4px; color: var(--grey); }
+.zones .cardHead, .companies .cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; }
+.zones .cardHead { border-radius: 16px 16px 0 0; background: linear-gradient(#f0effc, #fff); }
+.cardBody { display: grid; align-content: start; gap: 16px; padding: 20px; }
+.zones .cardBody, .companies .cardBody { gap: 12px; padding-block: 0 16px; }
+
+.field { min-inline-size: 0; }
+.field > label, .group legend { display: block; margin-block-end: 6px; padding: 0; font-weight: 500; }
+.control { display: flex; align-items: center; block-size: 48px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px #8d93a2; outline: 1px solid transparent; }
+.control input { flex: 1; inline-size: 100%; min-inline-size: 0; block-size: 48px; padding: 0 12px; border: 0; border-radius: 12px; outline: 0; background: none; color: #1f242e; font-size: 14px; }
+.control:focus-within { box-shadow: inset 0 0 0 1px var(--purple), 0 0 0 2px var(--purple); }
+.control:has(input:read-only) { background: var(--surface); box-shadow: none; }
+.control:has([aria-invalid]) { box-shadow: inset 0 0 0 1px #c93527; }
+.control:has([aria-invalid]):focus-within { box-shadow: inset 0 0 0 1px #c93527, 0 0 0 2px #c93527; }
+.unit { flex: none; padding-inline: 12px; border-inline-end: 1px solid #dfe2e8; color: var(--grey); }
+.control ::placeholder { color: var(--grey); opacity: 1; }
+.note, .error { margin-block-start: 6px; color: var(--grey); font-size: 12px; line-height: 18px; }
+.error { color: #c93527; }
+.time { display: grid; justify-items: center; gap: 4px; padding: 16px 12px; border-radius: 12px; color: var(--grey); background: rgb(116 68 164 / 5%); font-size: 12px; line-height: 18px; text-align: center; }
+.time svg, .time strong { color: var(--purple); }
+.time strong { font-size: 20px; font-weight: 600; line-height: 30px; }
+
+.list { border: 1px solid var(--line); border-radius: 12px; }
+.list li { display: flex; align-items: center; gap: 8px; min-block-size: 67px; padding-block: 8px; padding-inline: 12px 0; }
+.list li + li { border-block-start: 1px solid var(--line); }
+.list li:not(:has(button)) { padding-inline-end: 12px; }
+/* The pencil has 13 px of nothing on each side. The country needs them to stay on one line. */
+.list .icon { margin-inline-start: -8px; }
+.name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.name b { display: block; font-weight: 500; }
+.name span { color: var(--grey); font-size: 12px; line-height: 18px; }
+.list bdi { white-space: nowrap; }
+.badge { flex: none; padding: 2px 10px; border: 1px solid #abefc6; border-radius: 99px; color: #067647; background: #ecfdf3; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.inactive { border-color: var(--line); color: var(--grey); background: #f9fafc; }
+.setup { border-color: #f9dbaf; color: #b54708; background: #fef6ee; }
+.icon { display: grid; flex: none; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 8px; color: #4e5663; }
+.icon:hover { color: var(--purple); }
+.outline { display: flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding-inline: 16px; border: 1px solid var(--purple); border-radius: 12px; color: var(--purple); background: #fff; font-weight: 500; }
+.outline:hover { background: rgb(116 68 164 / 5%); }
+.wide { display: flex; align-items: center; justify-content: center; inline-size: 100%; min-block-size: 44px; border-radius: 12px; background: var(--surface); font-weight: 500; }
+.wide:hover { color: var(--purple); }
+.empty { color: var(--grey); }
+.care { display: flex; gap: 8px; padding: 12px; border: 1px solid #f9dbaf; border-radius: 12px; color: #b54708; background: #fef6ee; }
+.care svg { flex: none; }
+
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; margin-block-start: 16px; }
+.actions > div { flex: 1 1 240px; min-inline-size: 0; }
+.trouble { padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #a51f42; background: #fdf8f9; }
+.trouble a, .trouble button { min-block-size: 24px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.said { color: #067647; }
+.only { margin-block-end: 16px; padding: 12px 16px; border-radius: 12px; color: #4e5663; background: var(--surface); }
+[aria-disabled="true"].dim { opacity: .5; }
+
+/* The window for one zone or one company. */
+.window { inline-size: min(520px, calc(100% - 32px)); max-inline-size: none; max-block-size: calc(100dvh - 32px); padding: 24px; overflow: auto; border: 0; outline: 1px solid transparent; border-radius: 16px; color: #1f242e; background: #fff; font-size: 14px; line-height: 20px; }
+.window::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
+.windowHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 16px; }
+.windowHead h2 { min-inline-size: 0; font-size: 18px; font-weight: 600; line-height: 28px; overflow-wrap: anywhere; }
+.windowHead button { margin-block: -8px; margin-inline-end: -8px; }
+.fields { display: grid; gap: 16px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.group { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.choice { display: flex; align-items: center; gap: 12px; min-block-size: 48px; padding: 8px 16px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); outline: 1px solid transparent; cursor: pointer; }
+.choice span { min-inline-size: 0; }
+.choice small { display: block; color: var(--grey); font-size: 12px; line-height: 18px; }
+.choice input { appearance: none; flex: none; inline-size: 16px; block-size: 16px; margin: 0; border: 1px solid #8d93a2; border-radius: 50%; background: #fff; cursor: pointer; }
+.choice input:checked { border: 5px solid var(--purple); }
+.choice input:focus-visible { outline: 0; }
+.choice:has(:checked) { background: rgb(116 68 164 / 5%); box-shadow: inset 0 0 0 1px var(--purple); }
+.choice:has(:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px; }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 64px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.switch b { display: block; font-weight: 500; }
+.switch span span { display: block; color: var(--grey); font-size: 12px; line-height: 18px; }
+.switch input { position: relative; flex: none; inline-size: 38px; block-size: 20px; margin: 0; appearance: none; border: 1px solid #8d93a2; border-radius: 10px; background: #f1f3f7; cursor: pointer; }
+.switch input::after { content: ""; position: absolute; inset-block-start: 1px; left: 1px; inline-size: 16px; block-size: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #8d93a2; }
+/* As drawn: the knob of an "on" switch is at the right edge, in Arabic too. */
+.switch input:checked { border-color: var(--purple); background: var(--purple); }
+.switch input:checked::after { left: auto; right: 1px; box-shadow: none; }
+.switch:has(:disabled) { cursor: default; }
+.switch input:disabled { opacity: .5; cursor: default; }
+.windowEnd { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 24px; }
+.windowEnd > :not(.delete) { flex: 1; }
+.delete { flex: 1 0 100%; min-block-size: 44px; color: #c93527; font-weight: 500; }
+.window [role="alert"]:has(p) { margin-block-start: 16px; }
+.danger { color: #fff; background: #c93527; }
+
+.say { display: grid; justify-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
+.say > a { display: flex; align-items: center; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+.stores { display: grid; gap: 8px; }
+.stores a { display: flex; align-items: center; min-block-size: 56px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font-weight: 500; overflow-wrap: anywhere; }
+.stores a:hover { border-color: var(--purple); }
+
+@container (max-width: 900px) {
+  .grid { grid-template: none / minmax(0, 1fr); }
+  .zones { grid-area: auto; }
+}
+@container (max-width: 560px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .actions > :is(a, button) { flex: 1; }
+  .tabs { inline-size: 100%; }
+  .tabs a { justify-content: center; }
+  .tabs li { flex: 1; }
+}
+@media (max-width: 760px) {
+  .control input { font-size: 16px; } /* no zoom on phones */
+  .window { padding: 16px; }
+}
+@media (max-width: 420px) {
+  .two, .choices { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .control:focus-within, .choice:has(:checked) { outline: 3px solid Highlight; }
+  .choice:has(:focus-visible) { outline: 3px dashed CanvasText; }
+  .choice input { forced-color-adjust: none; }
+  .switch input { appearance: auto; }
+  .switch input::after { display: none; }
+}
