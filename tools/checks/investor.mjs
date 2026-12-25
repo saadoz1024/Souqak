@@ -2,7 +2,7 @@
 //   SOUQAK_INVESTOR_FIGURES=1 SOUQAK_MESSAGES=1 SOUQAK_PICTURES=ready node tools/app-local.mjs 3161 tools/checks/investor.mjs
 // Without SOUQAK_INVESTOR_FIGURES=1 only the closed state is checked. The other settings stand in supplier-browser.mjs.
 //
-// NOT RUN YET, and it cannot run before tests/fixtures/investor-people.mjs is written. That file gives:
+// The people and stores come from tests/fixtures/investor-people.mjs:
 //   people: `investor` with every investor right in the business `fund-one`, `reader` with investor.store.read alone.
 //   stores: `full` agreed to all four groups and has orders in each of the last 13 whole weeks but one, which has too few;
 //           `sales` agreed to its sales only; `few` agreed to everything and has too few orders in every week.
@@ -14,8 +14,8 @@ import { openBrowser, widths } from "./supplier-browser.mjs";
 
 const mine = "store=fund-one", figuresOpen = process.env.SOUQAK_INVESTOR_FIGURES === "1";
 
-export default async function check({ origin, as }) {
-  const world = await addInvestors({ as, database: await globalThis.souqakDatabase }), { full, sales, few } = world.stores;
+export default async function check({ origin, as, addPerson, database }) {
+  const world = await addInvestors({ as, addPerson, database }), { full, sales, few } = world.stores;
   const { open, rest, sound, shot, run } = await openBrowser({ origin, world });
   const button = (at, name) => at.getByRole("button", { name, exact: true });
   const address = page => new URL(page.url()).pathname + decodeURIComponent(new URL(page.url()).search);
@@ -108,12 +108,15 @@ export default async function check({ origin, as }) {
 
   // These two write, so they run alone and one after the other.
   last.favourite = async () => {
-    const at = await open("investor", "en", 390), { page } = at, heart = button(page, "Favourite: " + full.en);
+    const at = await open("investor", "en", 390), { page } = at, heart = button(page, "Favourite: " + full.en), row = page.locator("main tbody tr", { hasText: full.en });
+    // The home page lists the favourites only, so the heart alone brings the store there.
+    await at.go(pages.I001);
+    assert.equal(await row.count(), 0);
     await at.go(pages.I005);
     assert.equal(await heart.getAttribute("aria-pressed"), "false");
     await Promise.all([page.waitForResponse(answer => answer.url().includes("/api/investor/watchlist/") && answer.ok()), heart.click()]);
     await at.go(pages.I001);
-    await page.locator("main tr", { hasText: full.en }).waitFor();
+    await row.waitFor();
     return at;
   };
   last.letter = async () => {
