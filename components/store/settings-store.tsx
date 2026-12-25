@@ -27,7 +27,7 @@ const countries = ["SA", "AE", "KW", "BH", "QA", "OM"];
 const order = ["name", "handle", "description", "country", "city", "postalCode", "address", ...pictures] as const;
 
 export function StoreSettings({ lang, account, store, first, may }: {
-  lang: Locale; account: string; store: string; first: StoreStored; may: { page: boolean; place: boolean; publish: boolean };
+  lang: Locale; account: string; store: string; first: StoreStored; may: { page: boolean; /** Without it the address is not on the page. */ seePlace: boolean; place: boolean; publish: boolean };
 }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [stored, setStored] = useState(first), [form, setForm] = useState(() => storeFormOf(first, lang)), [errors, setErrors] = useState<Codes<StoreForm>>({});
@@ -103,7 +103,7 @@ export function StoreSettings({ lang, account, store, first, may }: {
                 </Field>
               </div>
             </Card>
-            <Card id="address" all icon={MapPin} title={t("عنوان المتجر", "Store address")} sub={t("أدخل عنوان متجرك الرئيسي", "Enter your store's main address")}>
+            {may.seePlace && <Card id="address" all icon={MapPin} title={t("عنوان المتجر", "Store address")} sub={t("أدخل عنوان متجرك الرئيسي", "Enter your store's main address")}>
               <div className={css.fields}>
                 <Field id="store-country" label={t("الدولة", "Country")} error={error("country")}>
                   <select {...about("store-country", error("country"))} disabled={!may.place} value={form.country} onChange={event => put({ country: event.target.value })}>
@@ -120,7 +120,7 @@ export function StoreSettings({ lang, account, store, first, may }: {
                   <textarea {...about("store-address", error("address"))} dir="auto" autoComplete="street-address" maxLength={500} disabled={!may.place} value={form.address} onChange={event => put({ address: event.target.value })} />
                 </Field>
               </div>
-            </Card>
+            </Card>}
             <Card id="identity" all icon={ImageIcon} title={t("هوية المتجر", "Store identity")} sub={t("ارفع شعار متجرك وصورة غلافه", "Upload a logo and cover image for your store")}>
               <div className={css.pictures}>
                 {pictures.map(name => <StorePicture key={name} name={name} lang={lang} account={account} store={store} value={form[name]} was={storeFormOf(stored, lang)[name]} rules={rules} error={error(name)}

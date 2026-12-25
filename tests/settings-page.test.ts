@@ -1,6 +1,7 @@
 // The settings pages: what they check before sending, what they say after a lost answer, and what they draw. No server and no browser.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -371,7 +372,7 @@ test("pictures: a hidden one says why, and only what the server said", async () 
 });
 
 test("pictures are drawn with a way in for those who may, and shown from the server", async () => {
-  const props = { lang: "en", account: "a", store: "s", first: pictured, may: { page: true, place: true, publish: true } };
+  const props = { lang: "en", account: "a", store: "s", first: pictured, may: { page: true, seePlace: true, place: true, publish: true } };
   const html = await draw("../components/store/settings-store", "StoreSettings", props), empty = await draw("../components/store/settings-store", "StoreSettings", { ...props, first: stored });
   assert.match(html, new RegExp(`<img src="/api/files/${logo}\\?as=s" alt="The store&#x27;s logo"`));
   assert.match(html, /Change logo.*Remove<span class="spoken"> logo.*Change cover image/s);
@@ -379,7 +380,7 @@ test("pictures are drawn with a way in for those who may, and shown from the ser
   assert.doesNotMatch(empty, /<img|Remove/);
   assert.match(box(html, "store-logoFileId"), /type="file"[^>]* accept="image\/jpeg,image\/png,image\/gif"/);
   assert.match(html, /Accepted formats: JPG, PNG, GIF - maximum 3\.1MB/);
-  const reader = await draw("../components/store/settings-store", "StoreSettings", { ...props, may: { page: false, place: true, publish: false } });
+  const reader = await draw("../components/store/settings-store", "StoreSettings", { ...props, may: { page: false, seePlace: true, place: true, publish: false } });
   assert.match(box(reader, "store-coverFileId"), / disabled=""/);
   assert.doesNotMatch(reader, /Remove/);
 });
@@ -399,4 +400,34 @@ test("no page takes a title or another plain value from a file of the browser", 
     }
   }
   assert.deepEqual(found, []);
+});
+
+// ---------------------------------------------------------------- The pages themselves
+
+/** What a page file gets here in the place of the session and of the database. */
+const given = Object.assign(globalThis, { given: {} as { rights: string[]; page: object; places: object } }).given;
+const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
+registerHooks({ resolve(specifier, context, next) {
+  if (!context.parentURL?.includes("/app/") || !specifier.startsWith(".")) return next(specifier, context);
+  if (specifier.endsWith("/open-page")) return stand(`export const locale = async () => "en";
+    export const openVendorPage = async () => ({ lang: "en", member: { accountId: "a1" }, business: { id: "m1", permissions: globalThis.given.rights }, frame: content => content })`);
+  if (specifier.endsWith("/server/store-settings")) return stand("export const readPage = async () => globalThis.given.page; export const readSettings = async () => globalThis.given.places");
+  try { return next(specifier + ".tsx", context); } catch { return next(specifier + ".ts", context); }
+} });
+async function drawPage(file: string, now: typeof given) {
+  Object.assign(given, now);
+  const { default: Page } = await import(new URL("../app/(store)/vendor/" + file + "/page.tsx", import.meta.url).href);
+  return renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ store: "m1" }) }));
+}
+
+test("store details: whoever may not read the branches gets the page without the address, and is offered no saving of it", async () => {
+  const page = { ok: true, value: { revision: "3", page: { profile: { name: { en: "Shop" }, handle: "shop", description: null }, home: {} }, live: null } }, denied = { ok: false, code: "denied" }, failed = { ok: false, code: "failed" };
+  const places = { ok: true, value: { rows: [] } }, rights = ["vendor.store.read", "vendor.store.write", "vendor.locations.write"];
+  const parts = (html: string) => ["store-name", "store-city", "Save changes", "You can only read this"].filter(part => html.includes(part));
+  assert.deepEqual(parts(await drawPage("settings/store", { rights, page, places })), ["store-name", "store-city", "Save changes"]);
+  assert.deepEqual(parts(await drawPage("settings/store", { rights, page, places: denied })), ["store-name", "Save changes"]);
+  // The right to change an address that nobody shows is no right on this page.
+  assert.deepEqual(parts(await drawPage("settings/store", { rights: ["vendor.store.read", "vendor.locations.write"], page, places: denied })), ["store-name", "You can only read this"]);
+  // Everything else is refused as before.
+  for (const now of [{ page, places: failed }, { page: denied, places }, { page: denied, places: denied }, { page: failed, places }]) assert.deepEqual(parts(await drawPage("settings/store", { rights, ...now })), []);
 });
