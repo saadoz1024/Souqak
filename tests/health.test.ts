@@ -62,6 +62,22 @@ test("not ready with a login that db.ts refuses, or with a wrong setting", async
   assert.deepEqual(await ask(), notReady);
 });
 
+test("not ready with a key for digital codes that would only switch them off", async t => {
+  const said = t.mock.method(console, "error", () => {});
+  t.after(() => { delete process.env.SOUQAK_CODES_KEY; });
+  connect();
+  for (const key of ["", " ", Buffer.alloc(32, 7).toString("base64")]) {
+    process.env.SOUQAK_CODES_KEY = key;
+    assert.equal((await ask()).status, 200, `a key of ${key.length} letters`);
+  }
+  // As long as the key has to be, but written like the other secrets. And one that lost its end.
+  for (const key of ["07".repeat(32), Buffer.alloc(32, 7).toString("base64").slice(0, 40)]) {
+    process.env.SOUQAK_CODES_KEY = key;
+    assert.deepEqual(await ask(), notReady);
+    assert.deepEqual(said.mock.calls.at(-1)?.arguments, ["Not ready:", "SOUQAK_CODES_KEY"]);
+  }
+});
+
 test("alive does not ask the database", async () => {
   connect({ down: true });
   assert.deepEqual(await ask("?only=alive"), { status: 200, body: { alive: true } });

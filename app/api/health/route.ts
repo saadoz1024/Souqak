@@ -24,8 +24,15 @@ function why(error: unknown) {
   return /^SOUQAK_[A-Z_]+/.exec(String(message))?.[0] ?? "the database did not answer";
 }
 
+/** Without this key digital codes are off. A wrong one would do the same, and nobody would notice. */
+function checkCodesKey() {
+  const key = process.env.SOUQAK_CODES_KEY?.trim();
+  if (key && Buffer.from(key, "base64").length !== 32) throw Error("SOUQAK_CODES_KEY must be 32 random bytes in base64");
+}
+
 async function ask() {
   try {
+    checkCodesKey();
     const database = await appDatabase();
     // app() also reads the settings, and throws when one is wrong.
     if (!database || !await app()) return false;

@@ -54,9 +54,15 @@ test("one command starts it on empty volumes", async () => {
 
 test("everything that has a health check is healthy", () => {
   const states = Object.fromEntries(compose("ps", "--format", "{{.Service}} {{.Health}}").split("\n").map(line => line.trim().split(" ")));
-  for (const name of ["database", "storage", "scanner", "mailbox", "app", "payment-company", "sign-in-company"]) {
+  for (const name of ["database", "storage", "scanner", "mailbox", "app", "worker", "payment-company", "sign-in-company"]) {
     assert.equal(states[name], "healthy", name);
   }
+});
+
+test("the worker has everything it needs", () => {
+  const said = compose("logs", "--no-log-prefix", "worker");
+  assert.match(said, /^The worker runs: /m);
+  assert.doesNotMatch(said, /Not connected|did not start/);
 });
 
 test("the database's health check notices that the database souqak is missing", () => {

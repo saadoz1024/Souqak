@@ -9,7 +9,7 @@
 //
 // The first start writes deploy/production/local/<name>/, which Git ignores. Later starts only add what is
 // missing there, so a changed setting stays changed. To switch something off, empty every setting of it, such as
-// all that start with SOUQAK_PAYMENT: a half-filled block stops the app. Only SOUQAK_CLAMAV and SOUQAK_DELIVERY
+// all that start with SOUQAK_PAYMENT: a half-filled block stops the app. Only SOUQAK_CLAMAV and SOUQAK_CODES_KEY
 // are a block each.
 //   app.env      everything the app needs: another database, storage, mail server or company goes in here
 //   worker.env   the worker's own database login
@@ -27,15 +27,11 @@ const production = join(root, "deploy", "production");
 
 const portNames = ["APP", "DATABASE", "STORAGE", "SCANNER", "SMTP", "MAIL", "PAYMENT", "SIGN_IN"];
 const secretNames = ["DATABASE_PASSWORD", "OWNER_PASSWORD", "APP_PASSWORD", "WORKER_PASSWORD", "PAYMENTS_PASSWORD",
-  "TWO_STEP_KEY", "STORAGE_KEY", "STORAGE_SECRET", "PAYMENT_KEY", "PAYMENT_NOTICE_SECRET", "GOOGLE_SECRET", "APPLE_SECRET"];
+  "TWO_STEP_KEY", "STORAGE_KEY", "STORAGE_SECRET", "PAYMENT_KEY", "PAYMENT_NOTICE_SECRET", "GOOGLE_SECRET", "APPLE_SECRET",
+  "DELIVERY_NOTICE_SECRET", "CODES_KEY"];
 
-/** Services whose program another task still writes. Until the file is there, they are left out. */
-export const laterServices = {
-  "worker": "tools/worker.mjs",
-  "payment-company": "tools/test-payment-company.mjs",
-  "sign-in-company": "tools/test-sign-in-company.mjs",
-};
 const servers = ["database", "storage", "scanner", "mailbox"];
+const companies = ["payment-company", "sign-in-company"];
 
 /** What system.env says on the first start. */
 export function newSystem(name, firstPort) {
@@ -87,6 +83,9 @@ export function settingsFrom(system) {
       SOUQAK_PAYMENT_KEY: system.SYSTEM_PAYMENT_KEY,
       SOUQAK_PAYMENT_NOTICE_SECRET: system.SYSTEM_PAYMENT_NOTICE_SECRET,
       SOUQAK_DELIVERY: "test",
+      SOUQAK_DELIVERY_NOTICE_SECRET: system.SYSTEM_DELIVERY_NOTICE_SECRET,
+      // The only one that has to be base64. Without it the codes of digital products are off.
+      SOUQAK_CODES_KEY: Buffer.from(system.SYSTEM_CODES_KEY, "hex").toString("base64"),
       SOUQAK_OIDC_GOOGLE_ISSUER: here("SIGN_IN") + "/google",
       SOUQAK_OIDC_GOOGLE_CLIENT_ID: "souqak-test-google",
       SOUQAK_OIDC_GOOGLE_CLIENT_SECRET: system.SYSTEM_GOOGLE_SECRET,
@@ -194,21 +193,18 @@ export async function main(args, { docker = callDocker, health = askHealth, say 
     return 0;
   }
 
-  const missing = [];
   if (command === "up") {
-    const later = Object.entries(laterServices).filter(([service, file]) =>
-      existsSync(join(root, file)) || !missing.push(`${service}: not started, ${file} does not exist yet`));
-    const services = ["app", ...later.map(([service]) => service)];
-    step("Building", "build", ...services.filter(service => service !== "worker"));
+    // The worker runs in the app's image.
+    step("Building", "build", "app", ...companies);
     // Its container stays up when the program in it ends, and --wait gives up at once on an unhealthy one.
     const unhealthy = docker(["ps", "--quiet", "--filter", `label=com.docker.compose.project=${project}`,
       "--filter", "label=com.docker.compose.service=scanner", "--filter", "health=unhealthy"], { quiet: true });
     if (unhealthy.text) step("Restarting the virus scanner, which does not answer", "restart", "scanner");
     step("Starting the servers. The first time, the virus scanner takes some minutes",
       "up", "--detach", "--wait", "--wait-timeout", "900", ...servers);
-    if (existsSync(join(root, "tools", "migrate.mjs"))) step("Preparing the database", "run", "--rm", "migrate");
-    else missing.push("database: empty, tools/migrate.mjs does not exist yet");
-    step("Starting the app", "up", "--detach", "--no-build", "--wait", "--wait-timeout", "180", ...services);
+    step("Preparing the database", "run", "--rm", "migrate");
+    step("Starting the app and the worker", "up", "--detach", "--no-build", "--wait", "--wait-timeout", "180",
+      "app", "worker", ...companies);
   } else if (!compose("ps", "--all")) {
     throw new Error("Docker could not say what runs.");
   }
@@ -217,7 +213,6 @@ export async function main(args, { docker = callDocker, health = askHealth, say 
   say(`\nApp      ${system.SYSTEM_APP_PORT ? `http://127.0.0.1:${system.SYSTEM_APP_PORT}` : "?"}   ${
     ready ? "ready" : alive ? "runs, but its database or a setting is not ready" : "does not answer"}`);
   say(`Mailbox  http://127.0.0.1:${system.SYSTEM_MAIL_PORT}`);
-  for (const line of missing) say(line);
   return ready ? 0 : 1;
 }
 
