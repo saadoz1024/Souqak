@@ -1,5 +1,5 @@
 // Two hands on the same money at the same moment. The embedded database has one connection and cannot show this.
-//   SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/payments-native.mjs
+//   SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/payments-at-once-native.mjs
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
@@ -11,6 +11,9 @@ test("one payment never goes back twice", { timeout: 120_000 }, async t => {
   const { a, b, db, admin } = await startServer(t);
   const one = async (sql, values) => (await admin(sql, values))[0];
   await admin("INSERT INTO souqak.staff VALUES ($1,true,ARRAY['staff.money.read','staff.money.manage'])", [b.id]);
+  // The staff page brings this line with its server code. Until then nobody holds these three.
+  await admin(`GRANT EXECUTE ON FUNCTION souqak.money_payment_troubles(), souqak.money_refund_again(text),
+    souqak.money_return_other_amount(text,text) TO sq_app`);
 
   const password = randomBytes(16).toString("hex");
   await admin(`CREATE ROLE payments_login LOGIN PASSWORD '${password}' IN ROLE sq_payments`);

@@ -1,24 +1,22 @@
 // Payments through a company on embedded PostgreSQL. Run with: node --test tests/payments.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { lookUpPayments, sendRefunds, startPayment, testPaymentCompany } from "../lib/server/payments.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { createTestPaymentCompany } from "../tools/test-payment-company.mjs";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
-// The migration gets its number after C0, so it is found by the end of its name.
-const migrations = new URL("../db/migrations/", import.meta.url);
-const migration = readFileSync(new URL(readdirSync(migrations).find(name => name.endsWith("-payments.sql")), migrations), "utf8");
-const [takeSimulatedAway] = /REVOKE ALL ON FUNCTION souqak\.settle_simulated_payment[^;]+;/.exec(migration);
-
 const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
   building: "1", buildingType: "villa", postalCode: "12345", phone: "+966500000000", fullAddress: "Example street 1" };
 
 test("payments through a company", async t => {
-  const { admin, db, auth, a, b } = await embeddedApp(t);
+  // As on a server. Every other test database gives the simulated payment back.
+  const { admin, db, auth, a, b } = await embeddedApp(t, { simulatedPayment: false });
   await admin("CREATE ROLE payments_login LOGIN IN ROLE sq_payments");
+  // The staff page brings this line with its server code. Until then nobody holds these three.
+  await admin(`GRANT EXECUTE ON FUNCTION souqak.money_payment_troubles(), souqak.money_refund_again(text),
+    souqak.money_return_other_amount(text,text) TO sq_app`);
   const one = async (sql, values) => (await admin(sql, values))[0];
   const ask = async (person, call, values = []) =>
     (await db.query({ personId: person.id }, `SELECT souqak.${call} AS answer`, values)).rows[0].answer;
@@ -75,8 +73,6 @@ test("payments through a company", async t => {
 
   await t.test("a shopper cannot settle, start or refund, and the payments login can do nothing else", async () => {
     const { id, reference } = await started();
-    // A test database gives the simulated payment back. Here the line of the migration takes it away once more.
-    await admin(takeSimulatedAway);
     for (const call of [`settle_payment('test','${reference}','e','succeeded',700,'SAR')`,
       `payment_started('${id}','test','x','y')`, "settle_refund('x','y','succeeded')", "next_refund('test')",
       "next_payment_to_look_up('test')", `settle_simulated_payment('${id}','succeeded')`])

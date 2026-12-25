@@ -4,8 +4,10 @@
 -- Payments through a payment company. The simulated payment stays for tests, as something of its own.
 --
 -- WHO MAY CALL WHAT
---   sq_app       begin_payment (the person, for an own order). For staff: money_payment_troubles,
---                money_refund_again, money_return_other_amount
+--   sq_app       begin_payment (the person, for an own order)
+--   nobody yet   for staff: money_payment_troubles, money_refund_again, money_return_other_amount. Their GRANT to
+--                sq_app comes with the server code that asks for them, because sq_app holds no right that
+--                nothing uses
 --   sq_payments  payment_started, settle_payment, next_payment_to_look_up, next_refund, settle_refund
 --   Guests, shoppers and the server share sq_app. So nothing that says "this is paid" or "this went back"
 --   may ever be granted to it. That is also why settle_simulated_payment is taken from sq_app here: only a
@@ -541,8 +543,7 @@ REVOKE ALL ON FUNCTION souqak.payment_pause(integer), souqak.begin_payment(text,
     souqak.money_refund_again(text), souqak.money_return_other_amount(text,text),
     souqak.money_payment_troubles() FROM PUBLIC;
 REVOKE ALL ON FUNCTION souqak.settle_simulated_payment(text,text) FROM PUBLIC, sq_app;
-GRANT EXECUTE ON FUNCTION souqak.begin_payment(text,text), souqak.money_payment_troubles(),
-    souqak.money_refund_again(text), souqak.money_return_other_amount(text,text) TO sq_app;
+GRANT EXECUTE ON FUNCTION souqak.begin_payment(text,text) TO sq_app;
 GRANT USAGE ON SCHEMA souqak TO sq_payments;
 GRANT EXECUTE ON FUNCTION souqak.payment_started(text,text,text,text),
     souqak.settle_payment(text,text,text,text,bigint,text), souqak.next_payment_to_look_up(text),
