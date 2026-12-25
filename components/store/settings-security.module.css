@@ -1,0 +1,21 @@
+/* V044: one card for each part. What a card asks for opens inside it. */
+.told { display: flex; align-items: center; gap: 8px; color: #067647; }
+.told:not(:empty) { margin-block-end: 16px; }
+.state { margin-block-end: 12px; color: var(--grey); overflow-wrap: anywhere; }
+.ask { display: grid; justify-items: start; gap: 16px; margin-block-start: 16px; padding-block-start: 16px; border-block-start: 1px solid var(--line); }
+.ask > div { inline-size: 100%; }
+.pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.key { display: block; margin-block-end: 8px; padding: 12px; border: 1px dashed var(--edge); border-radius: 12px; background: #f6f8fa; font-size: 16px; line-height: 24px; text-align: start; overflow-wrap: anywhere; user-select: all; }
+.codes { display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; border: 1px solid #ecd9a0; border-radius: 12px; background: #fefce8; }
+.codes p, .codes ul { flex: 1 0 100%; }
+.codes ul { columns: 2; }
+.codes code { font-size: 16px; line-height: 28px; }
+.list { margin-block: 16px; }
+.list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-block-size: 60px; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.list span { min-inline-size: 0; }
+.list b { display: block; font-weight: 500; }
+.list small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.list em { flex: none; padding: 2px 10px; border-radius: 12px; color: var(--purple); background: var(--tint); font-size: 12px; font-style: normal; font-weight: 500; }
+.tips { display: grid; gap: 12px; }
+.tips li { display: flex; align-items: center; gap: 8px; }
+.tips svg { flex: none; color: var(--purple); }
