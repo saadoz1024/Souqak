@@ -4,14 +4,12 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import {
-  heartWords, listAddress, money, pageNumbers, pageSizes, productLine, readAddress, setHeart, shown, supplierAddress,
+  heartWords, listAddress, money, pageNumbers, pageSizes, productLine, readAddress, setHeart, shown, supplierAddress, title,
   type Partner, type Partners, type SuppliersAddress,
 } from "../../lib/vendor-suppliers";
 import { Notice } from "./products";
 import shared from "./products.module.css";
 import css from "./vendor-suppliers.module.css";
-
-export const title = { ar: "الموردين", en: "Suppliers" };
 
 /** V030. */
 export function VendorSuppliers({ lang, owner, store, address, list, hearts: given, mayAsk }: {

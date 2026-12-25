@@ -5,6 +5,9 @@ import { call, type Answer, type Send } from "./vendor-documents.ts";
 
 export type { Partner, Partners } from "./server/business-profile.ts";
 
+/** The name of the page. It stands here, because the server reads it for the tab: out of a "use client" file it gets no more than a reference. */
+export const title = { ar: "الموردين", en: "Suppliers" };
+
 export type SuppliersAddress = { search: string; page: string; size: string };
 /** The server gives at most 50 at once. */
 export const pageSizes = ["10", "20", "50"];

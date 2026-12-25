@@ -3,13 +3,13 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Dashboard, type HeaderData } from "../../../../components/store/dashboard";
 import { Notice } from "../../../../components/store/products";
-import { SupplierStores, title, VendorSuppliers } from "../../../../components/store/vendor-suppliers";
+import { SupplierStores, VendorSuppliers } from "../../../../components/store/vendor-suppliers";
 import { publicSnapshot } from "../../../../lib/dashboard-server";
 import { visibleLabels } from "../../../../lib/labels";
 import { listPartners } from "../../../../lib/server/business-profile";
 import { listFavoriteSuppliers } from "../../../../lib/server/lists";
 import { app, type Member } from "../../../../lib/server/request";
-import { listAddress, readAddress } from "../../../../lib/vendor-suppliers";
+import { listAddress, readAddress, title } from "../../../../lib/vendor-suppliers";
 import { shopVisitor } from "../../../../lib/visitor";
 
 export const dynamic = "force-dynamic";

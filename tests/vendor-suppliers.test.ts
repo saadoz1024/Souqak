@@ -1,9 +1,40 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import "./fixtures/draw.ts";
 import { heartWords, listAddress, money, pageNumbers, productLine, readAddress, setHeart, shown, supplierAddress } from "../lib/vendor-suppliers.ts";
 
 const read = (search: string) => readAddress(new URLSearchParams(search));
 const label = (ar: string, en: string) => ({ ar, en });
+
+test("the tab has the name of the page, in both languages", async () => {
+  // As Next runs the page: out of a "use client" file the server gets only a reference to each name, and what is read from that is undefined.
+  const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === "next/headers") return stand("export const cookies = async () => ({ get: () => ({ value: globalThis.lang }) }), headers = async () => new Headers()");
+      if (specifier === "next/navigation") return stand("const stop = () => { throw Error('not in this test') }; export { stop as redirect, stop as notFound, stop as useRouter }");
+      const file = context.parentURL?.includes("/app/") && specifier.startsWith(".")
+        && [".tsx", ".ts"].map(end => new URL(specifier + end, context.parentURL)).find(url => existsSync(url));
+      return file ? { shortCircuit: true, url: file.href } : next(specifier, context);
+    },
+    load(url, context, next) {
+      const source = /\/components\/.*\.tsx$/.test(url) ? readFileSync(fileURLToPath(url), "utf8") : "";
+      if (!/^\s*"use client"/.test(source)) return next(url, context);
+      const names = [...source.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(([, name]) => name);
+      return { format: "module", shortCircuit: true, source: names.map(name => `export const ${name} = () => {};`).join("\n") };
+    },
+  });
+  try {
+    const { generateMetadata } = await import(new URL("../app/(store)/vendor/suppliers/page.tsx", import.meta.url).href);
+    const tab = async (lang: string) => { Object.assign(globalThis, { lang }); return (await generateMetadata()).title; };
+    assert.deepEqual([await tab("ar"), await tab("en")], ["سوقك | الموردين", "Souqak | Suppliers"]);
+  } finally {
+    hooks.deregister();
+  }
+});
 
 test("the address: only what the server takes", () => {
   assert.deepEqual(read(""), { search: "", page: "1", size: "10" });
