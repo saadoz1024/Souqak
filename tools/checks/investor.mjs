@@ -108,12 +108,15 @@ export default async function check({ origin, as, addPerson, database }) {
 
   // These two write, so they run alone and one after the other.
   last.favourite = async () => {
-    const at = await open("investor", "en", 390), { page } = at, heart = button(page, "Favourite: " + full.en);
+    const at = await open("investor", "en", 390), { page } = at, heart = button(page, "Favourite: " + full.en), row = page.locator("main tbody tr", { hasText: full.en });
+    // The home page lists the favourites only, so the heart alone brings the store there.
+    await at.go(pages.I001);
+    assert.equal(await row.count(), 0);
     await at.go(pages.I005);
     assert.equal(await heart.getAttribute("aria-pressed"), "false");
     await Promise.all([page.waitForResponse(answer => answer.url().includes("/api/investor/watchlist/") && answer.ok()), heart.click()]);
     await at.go(pages.I001);
-    await page.locator("main tr", { hasText: full.en }).waitFor();
+    await row.waitFor();
     return at;
   };
   last.letter = async () => {
