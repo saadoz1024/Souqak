@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
+import { decideListing, setListingReview } from "../../lib/server/listings.ts";
+import { changeProduct, createProduct } from "../../lib/server/products.ts";
 import { addSetting, publishPage, readPage, savePage, stepSetting } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
 import { heights, signIn, tooSmall } from "./reviews.mjs";
@@ -16,6 +18,7 @@ const name = ["بيت الخشب", "Wood House"], branch = "الفرع الرئ�
 const words = {
   branches: ["فروع المتجر", "Store branches"], way: ["الحصول على الاتجاهات", "Get directions"], open: ["مفتوح الآن", "Open now"], hours: ["مفتوح على مدار 24 ساعة", "Open 24 hours"],
   none: ["لا يوجد فرع بهذا الاسم أو العنوان.", "No branch has this name or address."], all: ["عرض كل المنتجات", "View all products"], sort: ["ترتيب حسب", "Sort by"],
+  arrivals: ["وصولات جديدة", "New arrivals"], next: ["التالي", "Next"], back: ["السابق", "Previous"],
   missing: ["لم نجد هذا المتجر", "We could not find this store"], share: ["مشاركة المتجر", "Share the store"],
   signIn: ["سجّل الدخول للمتابعة", "Sign in to follow"], follow: ["متابعة", "Follow"], following: ["متابَع", "Following"], followed: ["صرت تتابع المتجر", "You now follow this store"], left: ["توقفت عن متابعة المتجر", "You no longer follow this store"],
 };
@@ -24,7 +27,9 @@ const good = result => { assert.ok(result.ok, "Test store: " + JSON.stringify(re
 export default async function check({ origin, as, people, database }) {
   assert.equal(process.env.SOUQAK_PUBLIC_STORES, "1", "start with SOUQAK_PUBLIC_STORES=1: the pages are closed without it");
   if (out) mkdirSync(out, { recursive: true });
-  const files = [randomUUID(), randomUUID()].map(id => "f-" + id), handle = await openStore();
+  const judge = "judge-" + randomUUID(), granted = ["staff.listing.review", "staff.listing.manage"];
+  const staff = { accountId: judge, granted, query: (sql, values) => database.query({ personId: judge }, sql, values) };
+  const files = [randomUUID(), randomUUID()].map(id => "f-" + id), newest = [], handle = await openStore();
   // The migration of T3.7 gives the store its id. Without it nobody can follow the store or list its products.
   const [{ id: known }] = await as(null, "SELECT souqak.public_store($1) #>> '{store,id}' AS id", [handle]), noId = "the store has no id yet: the migration of T3.7 is not in";
   const browser = await launch(), failures = [], notRun = [], cases = [];
@@ -50,7 +55,22 @@ export default async function check({ origin, as, people, database }) {
     await add({ nameAr: branch, country: "SA", city: "الرياض", address: "طريق الملك فهد", phone: "+966500000000",
       latitude: 24.71, longitude: 46.67, hours: Object.fromEntries(days.map(day => [day, [{ from: "00:00", to: "00:00" }]])) });
     await add({ nameAr: other, country: "SA", city: "جدة", address: "طريق الكورنيش" });
+    await approve(owner);
     return merchantId;
+  }
+  /** Souqak's approval is on until the check ends. Five products of this check are sent and approved: the last one is the newest. */
+  async function approve(owner) {
+    await as(null, "INSERT INTO souqak.identities (user_id) VALUES ($1)", [judge]);
+    await as(null, "INSERT INTO souqak.staff VALUES ($1,true,$2)", [judge, granted]);
+    good(await setListingReview(staff, true));
+    for (const n of [1, 2, 3, 4, 5]) {
+      const both = ["وصول " + n, "Arrival " + n];
+      const { id, revision } = good(await createProduct(owner, { nameAr: both[0], nameEn: both[1], descriptionAr: "وصف", descriptionEn: "Fictional", priceMinor: 1200, currency: "SAR" }, randomUUID()));
+      const sent = good(await changeProduct(owner, id, "publish", revision));
+      // A yes names the pictures that were seen: these products have none.
+      good(await decideListing(staff, id, sent.revision, "approve", undefined, []));
+      newest.unshift(both);
+    }
   }
   /** `picture` answers for the files of the store: a picture, or nothing at all. Without `person` a guest reads. */
   async function open(lang, width, address, picture, person = []) {
@@ -86,6 +106,26 @@ export default async function check({ origin, as, people, database }) {
       await healthy(at, width, id);
       await at.main.getByRole("link", { name: words.branches[at.n], exact: true }).click();
       await at.page.waitForURL(url => url.pathname === `/stores/${handle}/branches`);
+      await at.context.close();
+    });
+    add(`arrivals-${lang}-${width}`, async id => {
+      if (!known) return noId;
+      const at = await open(lang, width, "/stores/" + handle), band = at.main.getByRole("region", { name: words.arrivals[at.n], exact: true });
+      const cards = band.getByRole("listitem"), left = async () => (await cards.first().boundingBox()).x, before = await left();
+      assert.deepEqual(await band.getByRole("heading", { level: 3 }).allInnerTexts(), newest.map(one => one[at.n]), "what Souqak approved last stands first");
+      const [back, next] = [words.back, words.next].map(one => band.getByRole("button", { name: one[at.n], exact: true })), off = button => button.getAttribute("aria-disabled");
+      assert.deepEqual([await off(back), await off(next)], ["true", null], "the row starts at its beginning");
+      await healthy(at, width, id);
+      for (let n = 0; n < 9 && !await off(next); n++) { await next.click(); await settle(at.page); }
+      const last = await cards.last().boundingBox();
+      assert.ok(last.x >= 0 && last.x + last.width <= width, "the arrow leads to the last one");
+      assert.equal(Math.sign(await left() - before), lang === "ar" ? 1 : -1, "the row moves in the reading direction");
+      for (let n = 0; n < 9 && !await off(back); n++) { await back.click(); await settle(at.page); }
+      assert.equal(await left(), before, "and back");
+      if (width > 500) {
+        await at.page.setViewportSize({ width: 1800, height: heights[width] });
+        await next.waitFor({ state: "detached", timeout: 5000 });
+      }
       await at.context.close();
     });
     add(`follow-${lang}-${width}`, async id => {
@@ -181,7 +221,7 @@ export default async function check({ origin, as, people, database }) {
         if (why) { notRun.push(id); console.log(`NOT RUN ${id}: ${why}`); } else { passed++; console.log("ok   " + id); }
       } catch (error) { failures.push(id); console.log("FAIL " + id + "\n     " + error.message.split("\n").slice(0, 9).join("\n     ")); }
     }
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await setListingReview(staff, false); }
   console.log(`${passed} of ${cases.length} passed, ${notRun.length} not run`);
   assert.deepEqual(failures, []);
 }
