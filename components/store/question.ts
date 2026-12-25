@@ -5,19 +5,22 @@
 // slow page that hands them over late changes nothing.
 // Where things only move, that is a rule for the pointer, and only for what moved: a key stays with its own button. There the
 // press before counts only at the same place: a double click does not travel, and a press somewhere else was aimed. Quick
-// presses that began before the move stay with the button they began on until there is a pause, however many they are.
+// presses that began before the move stay with the button they began on until there is a pause, however many they are. Those
+// that began before a change reach nothing until then, not even their own button: it may mean something else now.
 // Every question of the shop and the vendor's list opens here.
 
 /** Longer than the slowest double click that is usual (0.5 s). */
 export const pause = 800;
 
-/** When the finger, the mouse button or the key went down, and the press before it. A key that is held stays one press. */
-export type Press = { began: number; before: number };
+/** When the finger, the mouse button or the key went down, and the press before it. A key that is held stays one press. `since`: when the
+ * quick presses began that it belongs to. After a pause that is the press itself. */
+export type Press = { began: number; before: number; since: number };
 
 const alone = ({ began, before }: Press) => began - before >= pause;
 
-/** Whether a press may click, `painted` being when the newest change was on the screen. Quick presses are fine later. */
-export const reaches = (painted: number, press: Press) => press.began >= painted && (press.began >= painted + pause || alone(press));
+/** Whether a press may click, `painted` being when the newest change was on the screen. Quick presses are fine later, but only those that
+ * began after it. The ones from before it were never aimed at what is there now, however long they go on. */
+export const reaches = (painted: number, press: Press) => press.since >= painted && (press.began >= painted + pause || alone(press));
 
 export type Click = {
   /** The browser's own count of quick clicks. 0: no mouse and no finger made it, but a key or an aid. */
@@ -39,6 +42,8 @@ export function answers(shown: number, { count, by, at }: Click, pointer: Press 
 
 /** `key` is only set while Enter or Space is down, because only then a click comes from it. */
 let pointer: Press | null = null, key: Press | null = null, name = "", last = -Infinity;
+/** When the newest quick presses began. A key goes on with those of the mouse too. */
+let run = -Infinity;
 /** When the newest change was on the screen. Until then nothing counts. */
 let painted = -Infinity, turn = 0;
 /** The same for what moved: its buttons lie somewhere else now. `first`: the first thing on the page that did. */
@@ -47,10 +52,11 @@ let settled = -Infinity, move = 0, first: Element | null = null;
 const near = 40;
 /** The quick presses at one place: where the newest one was, the button they belong to, and when that was last pressed. */
 let spot = { x: -Infinity, y: 0, on: null as Element | null, began: -Infinity };
-/** Whether the newest press of a pointer goes on with them, but on another button. */
-let repeats = false;
 /** Until when no pointer counts. */
 let held = 0;
+/** Where something lay that left by itself, and until when a press there is meant for it. */
+let empty: { place: DOMRect; until: number }[] = [];
+const meant = (x: number, y: number) => Math.max(...empty.filter(({ place }) => x >= place.left && x <= place.right && y >= place.top && y <= place.bottom).map(({ until }) => until));
 
 const made = (event: MouseEvent): Click => ({ count: event.detail, by: (event as PointerEvent).pointerType ?? "", at: performance.now() });
 const swallow = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
@@ -58,19 +64,21 @@ const swallow = (event: Event) => { event.preventDefault(); event.stopImmediateP
 const writing = (at: EventTarget | null) => at instanceof HTMLElement && (at.isContentEditable || at.matches("textarea, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset])"));
 
 if (typeof document !== "undefined") {
-  const press = (began: number): Press => { const before = last; last = began; return { began, before }; };
+  const press = (began: number): Press => { const before = last; last = began; if (began - before >= pause) run = began; return { began, before, since: run }; };
   addEventListener("pointerdown", event => {
     pointer = press(event.timeStamp);
-    const { x, y } = event, on = (event.target as Element).closest("button, a, label");
+    // Where something has just left, what lies there now is not the button of this press.
+    const { x, y } = event, on = pointer.began < meant(x, y) ? null : (event.target as Element).closest("button, a, label");
     // Twice the same button means the same.
-    repeats = !alone(pointer) && Math.hypot(x - spot.x, y - spot.y) < near && !(on && on === spot.on);
+    const repeats = !alone(pointer) && Math.hypot(x - spot.x, y - spot.y) < near && !(on && on === spot.on);
     spot = repeats ? { ...spot, x, y } : { x, y, on, began: pointer.began };
+    pointer.since = run = spot.began;
   }, true);
   addEventListener("keydown", event => {
-    // Only these two press a button.
-    if (event.key !== "Enter" && (event.key !== " " || writing(event.target))) return;
+    // Only these two press a button. After any other key, such as Tab, the next one is aimed.
+    if (event.key !== "Enter" && (event.key !== " " || writing(event.target))) { run = event.timeStamp; return; }
     // Held since before this page or window had the keyboard: it never began here.
-    if (event.repeat) { key ??= { began: -Infinity, before: -Infinity }; name = event.key; return; }
+    if (event.repeat) { key ??= { began: -Infinity, before: -Infinity, since: -Infinity }; name = event.key; return; }
     [key, name] = [press(event.timeStamp), event.key];
   }, true);
   addEventListener("keyup", event => {
@@ -83,7 +91,7 @@ if (typeof document !== "undefined") {
   addEventListener("click", event => {
     const { count, by } = made(event), pointed = count > 0 || !!by, press = pointed ? pointer : key;
     const shifted = pointed && (!first?.isConnected || first.contains(event.target as Node) || !!(first.compareDocumentPosition(event.target as Node) & Node.DOCUMENT_POSITION_FOLLOWING));
-    if (press && (!reaches(painted, press) || shifted && (press.began < settled || repeats && spot.began < settled) || pointed && press.began < held)) swallow(event);
+    if (press && (!reaches(painted, press) || shifted && press.since < settled || pointed && (press.began < held || press.since < meant(spot.x, spot.y)))) swallow(event);
   }, true);
 }
 
@@ -104,6 +112,7 @@ const drawn = (then: (at: number) => void) => requestAnimationFrame(() => reques
 /** Something on the page means something else now. No pointer at all gets through for the first moment. */
 export function changed(then?: (at: number) => void) {
   painted = Infinity;
+  spot.on = null;
   hold();
   const mine = ++turn;
   drawn(now => {
@@ -121,6 +130,14 @@ export function moved(from: Element | null = null) {
   settled = Infinity;
   const mine = ++move;
   drawn(now => { if (mine === move) settled = now; });
+}
+
+/** Something that lies over the page is about to leave without a press on it, and somebody may be reaching for it. For the first moment no
+ * pointer gets through at its place. Everywhere else the page goes on, and a key stays with its own button. */
+export function leaves(what: Element) {
+  const mine = { place: what.getBoundingClientRect(), until: Infinity };
+  empty = [...empty.slice(-3), mine];
+  drawn(now => { mine.until = now + pause; });
 }
 
 /** Guards the buttons of a question that is open now, until the answer of this function is called. */

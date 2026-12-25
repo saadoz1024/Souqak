@@ -10,7 +10,7 @@ import type { ListedProduct, ProductList } from "../../lib/server/products";
 import { can, categoryName, changeOne, listAddress, pageSizes, readAddress, refusalWords, shownStatus, statusWords, type Change, type ListAddress, type Shown } from "../../lib/vendor-products";
 import { FigureIcon, type FigureName } from "./dashboard-icons";
 import { ProductPanel } from "./product-panel";
-import { changed, hold, moved, openQuestion, pause } from "./question";
+import { changed, hold, leaves, moved, openQuestion, pause } from "./question";
 import css from "./products.module.css";
 
 const tones: Record<Shown, string> = { published: css.on!, draft: css.off!, archived: css.off!, waiting: css.wait!, out: css.out! };
@@ -119,6 +119,8 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
   }, [message, old]);
   useEffect(() => {
     setSaving(now => Object.fromEntries(Object.entries(now).filter(([id]) => moving.current.has(id))));
+    // Its button goes now, also when nobody pressed it.
+    if (old) shrinks();
     setOld(null);
     ended.current = false;
     setSaved({});
@@ -138,6 +140,13 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
 
   const noConnection = t("تعذّر الوصول إلى سوقك. تحقق من اتصالك ثم حاول مرة أخرى.", "Souqak cannot be reached. Check your connection, then try again.");
   const say = (line: string) => setMessage(now => [...now.filter(other => other !== line), line]);
+  /** The message lies over the list. When a part of it goes by itself, it gets smaller or leaves just when somebody reaches for a button of it. */
+  const shrinks = () => { if (room.current?.firstElementChild) leaves(room.current.firstElementChild); };
+  /** Souqak is reached again, so the line about that goes. */
+  function reached() {
+    if (room.current?.textContent?.includes(noConnection)) shrinks();
+    setMessage(now => now.filter(line => line !== noConnection));
+  }
   /** Next opens the browser's own error page when a list cannot be fetched, so the way there is tried first. */
   const reachable = () => fetch("/design/logo.svg", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(8000) }).then(({ ok }) => ok, () => false);
   async function readAgain(asked = false) {
@@ -146,7 +155,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
     if (!await reachable()) return asked && say(noConnection);
     // The button leaves with the message about the old list.
     if (asked) returning.current = true;
-    setMessage(now => now.filter(line => line !== noConnection));
+    reached();
     start(() => router.refresh());
   }
 
@@ -158,7 +167,7 @@ export function Products({ lang, owner, store, storeName, open, address, list, p
       const way = await reachable();
       if (mine !== turn.current) return;
       if (!way) return say(noConnection);
-      setMessage(now => now.filter(line => line !== noConnection));
+      reached();
       sent.current = next.search;
       // After an await React needs to be told again that this belongs to the transition.
       start(() => router[replace ? "replace" : "push"](listAddress(store, next, { page: next.page }), { scroll: false }));

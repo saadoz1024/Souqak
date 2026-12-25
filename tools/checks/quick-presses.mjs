@@ -21,8 +21,18 @@ export const watch = context => context.addInitScript(() => {
   }, true);
 });
 
-/** Keeps the browser's own times of the presses of this page. */
-export const timed = page => page.evaluate(() => { window.downs = []; addEventListener("pointerdown", event => window.downs.push(event.timeStamp), true); });
+/** Keeps the browser's own times of the presses of this page. `types`: also "keydown", for a run with the keyboard. */
+export const timed = (page, types = ["pointerdown"]) => page.evaluate(types => { window.downs = []; for (const type of types) addEventListener(type, event => window.downs.push(event.timeStamp), true); }, types);
+/** Keeps when these words left the page, by the same clock. */
+export const leaving = (page, words) => page.evaluate(words => {
+  window.left = null;
+  new MutationObserver(() => { if (!document.querySelector("main").textContent.includes(words)) window.left ??= performance.now(); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+}, words);
+/** The press `n` from the end came while somebody could still be reaching for what had left. A later one says nothing, as in `wasDouble`. */
+export async function wasInTime(page, changed, n = 1) {
+  const after = await page.evaluate(n => window.downs.at(-n) - window.left, n);
+  if (!(after > 0 && after < 780)) throw Object.assign(Error(`the PC was too slow: pressed ${Math.round(after)} ms after it had left, it changed ${changed ? "something" : "nothing"}`), { late: true });
+}
 /** The last two presses (or `count`) were one double click. `changed`: whether this try changed something, only for the log. On a busy PC the second one can come too late, and then the page is right to take it:
  * such a try says nothing, and `patient` makes it again. */
 export async function wasDouble(page, changed, count = 2) {
