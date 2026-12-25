@@ -30,7 +30,9 @@ export type Product = {
  * when the person may not see stock. `pictureId` is the first picture that the virus scan let through, of a
  * draft too: people of the store open it with /api/files/<id>?as=<store>. */
 export type ListedProduct = Omit<Product, "descriptionAr" | "descriptionEn">
-  & { stock: number | null; sku: string | null; pictureId: string | null };
+  & { stock: number | null; sku: string | null; pictureId: string | null;
+    /** Only in a supplier's list. `low`: some stock, but less than the minimum order. Null like `stock`. */
+    minimum?: number | null; low?: boolean | null };
 
 export type ProductList = {
   /** The store of this list. While it is not `active`, `unpublish` is the only change it may make. */
