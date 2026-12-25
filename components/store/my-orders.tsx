@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  canCancel, cancelOrder, inWords, orderTabs, orderWords, ordersAddress, pageNumbers, pagesOf, problemWords, readOrder, refused, weekday, type OrderTab,
+  canCancel, cancelledWords, cancelOrder, cancelQuestion, inWords, orderTabs, orderWords, ordersAddress, pageNumbers, pagesOf, problemWords, readOrder, refused,
+  stillNew, weekday, whyStays, type OrderTab,
 } from "../../lib/my-account";
 import { nameOrder, paidWith, townWords } from "../../lib/payment";
 import type { Order } from "../../lib/server/orders";
@@ -11,23 +12,28 @@ import { Money, Picture } from "./order-summary";
 import css from "./my-orders.module.css";
 
 /** W046: the person's orders, by their state. */
-export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
+export function MyOrders({ list, tab, pictures, codes = {}, ...page }: AccountPage & {
   /** Null when they could not be read. */
   list: { orders: Order[]; total: number; page: number; size: number } | null;
   tab: OrderTab;
   /** Today's picture of each product, by its slug. */
   pictures: Record<string, string | null>;
+  /** The stores of each order whose digital code went out, by the order's id. Their part can no longer be cancelled. */
+  codes?: Record<string, string[]>;
 }) {
   const { lang, owner } = page;
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const [rows, setRows] = useState(list?.orders ?? []);
+  const [sent, setSent] = useState(codes);
   const [asked, setAsked] = useState<Order | null>(null);
   const [note, setNote] = useState<{ good: boolean; words: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<Gone | null>(null);
   const working = useRef(false);
-  useEffect(() => { setRows(list?.orders ?? []); setNote(null); }, [list]);
+  useEffect(() => { setRows(list?.orders ?? []); setSent(codes); setNote(null); }, [list]);
   const put = (now: Order) => setRows(all => all.map(order => order.id === now.id ? now : order));
+  /** After an answer about cancelling: whatever is still new stays. */
+  const keep = (now: Order) => setSent(all => ({ ...all, [now.id]: stillNew(now) }));
 
   async function cancel({ id, number }: Order) {
     if (working.current || owner === null) return;
@@ -35,17 +41,16 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
     const told = await cancelOrder(owner, id);
     if (!refused(told)) {
       const { order, kept } = told.value;
-      put(order);
-      setNote({ good: !kept, words: kept
-        ? t(`أُلغي ما لم يؤكده المتجر من الطلب ${number}. أكّد متجر آخر جزأه قبل ذلك، فبقي كما هو.`, `What no store had confirmed of order ${number} is cancelled. Another store had confirmed its part before that, so it stays.`)
-        : t(`أُلغي الطلب ${number}.`, `Order ${number} is cancelled.`) });
+      put(order); keep(order);
+      setNote({ good: !kept, words: cancelledWords(number, kept, lang) });
     } else {
       const why = goneBy(told.problem);
       if (why) { setRows([]); setGone(why); } else {
         // What stands on the page is read again before anything is said about it.
         const now = await readOrder(owner, id);
-        if (!refused(now)) put(now.value);
-        setNote({ good: false, words: problemWords(told, "order", lang, !refused(now)) });
+        const late = told.problem === "too_late";
+        if (!refused(now)) { put(now.value); if (late) keep(now.value); }
+        setNote({ good: false, words: problemWords(told, "order", lang, !refused(now), late && !refused(now) ? whyStays(now.value.stores) : null) });
       }
     }
     setAsked(null); setBusy(false); working.current = false;
@@ -77,9 +82,7 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
       </div>
       {asked && (
         <AccountQuestion title={<>{t("إلغاء الطلب ", "Cancel order ")}<bdi dir="ltr">{asked.number}</bdi>{t("؟", "?")}</>}
-          text={asked.stores.some(({ status }) => status !== "new" && status !== "cancelled")
-            ? t("يُلغى فقط ما لم يؤكده متجره بعد. الباقي يصلك كالمعتاد.", "Only what its store has not confirmed yet is cancelled. The rest still comes to you.")
-            : t("لا يمكن التراجع عن الإلغاء.", "This cannot be undone.")}
+          text={cancelQuestion(whyStays(asked.stores, sent[asked.id] ?? []), lang)}
           keep={t("الاحتفاظ بالطلب", "Keep the order")} act={busy ? t("جارٍ الإلغاء…", "Cancelling…") : t("إلغاء الطلب", "Cancel order")}
           busy={busy} close={() => { if (!working.current) setAsked(null); }} go={() => cancel(asked)} />
       )}
@@ -108,7 +111,7 @@ export function MyOrders({ list, tab, pictures, ...page }: AccountPage & {
         <footer className={css.foot}>
           <div className={css.paid}><p>{paidWith(order.payment, lang)}</p><p>{t("الشحن إلى : ", "Ships to: ")}{townWords(order.shipTo, lang)}</p></div>
           <div className={css.buttons}>
-            {canCancel(order) && <button type="button" className={css.cancel} onClick={() => setAsked(order)}>{t("إلغاء الطلب", "Cancel order")}</button>}
+            {canCancel(order, sent[order.id]) && <button type="button" className={css.cancel} onClick={() => setAsked(order)}>{t("إلغاء الطلب", "Cancel order")}</button>}
             <a className={css.press} href={"/account/orders/" + encodeURIComponent(order.id)}>{t("عرض التفاصيل", "View details")}</a>
           </div>
         </footer>

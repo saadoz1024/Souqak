@@ -230,6 +230,9 @@ LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 ---------------------------------------------------------------------------------------------------
+ALTER TABLE souqak.payment_methods ENABLE ROW LEVEL SECURITY;
+ALTER TABLE souqak.payment_methods_to_forget ENABLE ROW LEVEL SECURITY;
+-- No policy and no grant: the functions above are the only way in, and they run as the owner of both tables.
 REVOKE ALL ON souqak.payment_methods, souqak.payment_methods_to_forget FROM PUBLIC;
 REVOKE ALL ON FUNCTION souqak.address_book(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION souqak.add_named_address(uuid,jsonb,boolean,text) FROM PUBLIC;

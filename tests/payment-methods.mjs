@@ -183,6 +183,33 @@ test("the shopper's account", async t => {
       WHERE p.pronamespace = 'souqak'::regnamespace AND given.grantee = 0`), [], "no function is open to PUBLIC");
   });
 
+  await t.test("a right on the tables given by mistake opens no card and no token", async () => {
+    const tables = "souqak.payment_methods, souqak.payment_methods_to_forget";
+    assert.equal(await keep(paid, "tok-1"), "ok");
+    const [first] = await methods();
+    assert.equal(await keep(paid, "tok-2", { lastFour: "1111" }), "ok");
+    assert.ok((await change(first, "remove")).ok);
+    const held = () => admin(`SELECT token FROM souqak.payment_methods
+      UNION ALL SELECT 'to forget ' || token FROM souqak.payment_methods_to_forget ORDER BY 1`);
+    const before = await held();
+    assert.deepEqual(before.map(({ token }) => token), ["to forget tok-1", "tok-2"]);
+    // Neither login is a superuser or the owner of the tables, so only the row rules stand between them and the cards.
+    await admin(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables} TO sq_app, sq_payments`);
+    try {
+      for (const login of ["souqak_app", "payments_login"]) for (const table of tables.split(", ")) {
+        assert.deepEqual(await admin(`SELECT token FROM ${table}`, [], login), [], `${login} reads ${table}`);
+        await admin(`UPDATE ${table} SET token = 'taken'`, [], login);
+        await admin(`DELETE FROM ${table}`, [], login);
+        await assert.rejects(admin(table.endsWith("forget") ? `INSERT INTO ${table} (company, token) VALUES ('simulated','tok-9')`
+          : `INSERT INTO ${table} (account_id, is_default, company, token, brand, last_four, expires)
+            VALUES ('${b.id}',true,'simulated','tok-9','visa','4242','2030-05')`, [], login), /row-level security/, `${login} writes ${table}`);
+      }
+      assert.deepEqual(await held(), before);
+    } finally {
+      await admin(`REVOKE ALL ON ${tables} FROM sq_app, sq_payments`);
+    }
+  });
+
   const book = async () => done(await ask(a, "read_addresses()")).addresses;
   const add = (id, name, fields = home) =>
     ask(a, "add_named_address($1,$2::jsonb,false,$3)", [id, JSON.stringify(fields), name]);

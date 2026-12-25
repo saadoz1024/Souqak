@@ -5,8 +5,8 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  addressLine, addressName, askedOrders, birthDay, cancelOrder, canCancel, canPay, changeAddress, changeMethod, isExpired, orderTabs, ordersAddress, pageNumbers,
-  problemWords, profileChanges, profileDraft, readMethods, rebaseDraft, refused, shownExpiry, type Doing, type Problem,
+  addressLine, addressName, askedOrders, birthDay, cancelledWords, cancelOrder, cancelQuestion, canCancel, canPay, changeAddress, changeMethod, isExpired, orderTabs, ordersAddress, pageNumbers,
+  problemWords, profileChanges, profileDraft, readMethods, rebaseDraft, refused, sentCodes, shownExpiry, stillNew, whyStays, type Doing, type Problem,
 } from "../lib/my-account.ts";
 import type { Order } from "../lib/server/orders.ts";
 import type { Profile } from "../lib/server/profile.ts";
@@ -56,6 +56,47 @@ test("an order is cancelled before a store confirms, and paid while it is held",
   assert.equal(canPay({ status: "awaiting_payment", heldUntil }, now), true);
   assert.equal(canPay({ status: "awaiting_payment", heldUntil }, now + 900_000), false);
   assert.equal(canPay({ status: "new", heldUntil }, now), false);
+});
+
+test("a part whose digital code went out stays, and nobody says that a store confirmed it", async () => {
+  const part = (merchantId: string, status: string) => ({ merchantId, status });
+  const order = (...stores: ReturnType<typeof part>[]) => ({ id: "o", stores }) as unknown as Order;
+  // The button: "new" is not enough once the code went out, and the part of another store can still go.
+  assert.deepEqual([canCancel(order(part("a", "new")), ["a"]), canCancel(order(part("a", "new"), part("b", "new")), ["a"])], [false, true]);
+  for (const [kept, why] of [[[], null], [[part("a", "new")], "code"], [[part("a", "shipped")], "store"], [[part("a", "new"), part("b", "accepted")], "both"]] as const) {
+    const told = await cancelOrder("me", "o", server(200, { result: { order: order(), cancelled: ["c"], kept } }).send);
+    assert.equal(refused(told) ? told.problem : told.value.kept, why);
+    // Nothing is left to cancel: the order that is read again says why.
+    assert.equal(whyStays(order(...kept).stores), why);
+  }
+  // Before the press only what the server named counts: a part that is still new can go.
+  assert.equal(whyStays(order(part("a", "new"), part("b", "cancelled")).stores, []), null);
+  assert.deepEqual(stillNew(order(part("a", "new"), part("b", "accepted"))), ["a"]);
+  const view = { stores: [{ ...part("a", "new"), canCancel: false }, { ...part("b", "new"), canCancel: true }, { ...part("c", "accepted"), canCancel: false }] };
+  assert.deepEqual([sentCodes(view), sentCodes(null)], [["a"], []]);
+  const confirmed = /confirmed|أكّد|يؤكد/, code = /digital code|كود/;
+  for (const lang of ["ar", "en"] as const) for (const [why, store, sent] of [["store", true, false], ["code", false, true], ["both", true, true], [null, false, false]] as const) {
+    for (const words of [cancelledWords("7", why, lang), cancelQuestion(why, lang), problemWords({ problem: "too_late" }, "order", lang, why !== null, why)])
+      assert.deepEqual([confirmed.test(words), code.test(words)], [store, sent], words);
+  }
+  // Not paid yet, or changed meanwhile: no store and no code had to do with it.
+  assert.doesNotMatch(problemWords({ problem: "state" }, "order", "en"), confirmed);
+});
+
+/** An order of one store, as the server lists it. */
+const listedOrder = (id: string, status: string) => ({
+  id, number: id.toUpperCase(), status, placedAt: "2026-12-20T09:00:00Z", totalMinor: 10000, payment: { provider: "simulated", method: "card", status: "succeeded" },
+  shipTo: { name: "Sara", phone: "", city: "Riyadh" }, stores: [{ merchantId: "oak", nameAr: "البلوط", nameEn: "Oak", status, expectedOn: "2026-12-27", lines: [{ slug: "card", nameAr: "بطاقة", nameEn: "Card" }] }],
+});
+test("the order list offers no cancel once the digital code of its last open part went out", async () => {
+  const { MyOrders } = await component("store/my-orders");
+  const order = listedOrder("ord-1", "new");
+  const draw = (codes: Record<string, string[]>) => renderToStaticMarkup(createElement(MyOrders, {
+    lang: "en", categories: [], visitor: "in", owner: "me", count: 0, orders: 1, tab: "all", pictures: {}, codes, list: { orders: [order], total: 1, page: 1, size: 5 },
+  }));
+  assert.match(draw({}), />Cancel order</);
+  assert.doesNotMatch(draw({ "ord-1": ["oak"] }), />Cancel order</);
+  assert.match(draw({ "ord-1": ["oak"] }), />View details</);
 });
 
 test("every change names the account of the page and the version that was seen", async () => {
@@ -116,7 +157,7 @@ test("an order names its stores and its product in the page's language, or in th
   assert.match(draw("ar"), />البلوط، Fir، الدردار</);
 });
 
-/** The page of the addresses with its window open: what stands in for the session, the book and the form. The form says which rule it was given. */
+/** What stands in for the server behind the pages. The window of an address is open, and its form says which rule it was given. */
 const stand = (code: string) => ({ shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(code) });
 registerHooks({ resolve(specifier, context, next) {
   const from = context.parentURL ?? "";
@@ -126,10 +167,29 @@ registerHooks({ resolve(specifier, context, next) {
     if (specifier === "./address-form") return stand('export const AddressDialog = ({ shortAddress }) => "short address: " + shortAddress');
   }
   if (!from.includes("/app/") || !specifier.startsWith(".")) return next(specifier, context);
-  if (specifier.endsWith("/account-page")) return stand('export const pageLanguage = async () => "en"; export const openAccount = async () => ({ page: { lang: "en", owner: "a1" }, person: {} })');
+  if (specifier.endsWith("/account-page")) return stand('export const pageLanguage = async () => "en"; export const openAccount = async () => ({ page: { lang: "en", owner: "a1", categories: [], visitor: "in", count: 0, orders: 5 }, person: {} })');
   if (specifier.endsWith("/server/addresses")) return stand('export const listAddresses = async () => ({ ok: true, value: { addresses: [] } }); export const shortAddressRequired = () => process.env.SOUQAK_NATIONAL_ADDRESS_REQUIRED === "1"');
-  return next(specifier + ".tsx", context);
+  if (specifier.endsWith("/server/orders")) return stand('export const listOrders = async () => ({ ok: true, value: { orders: globalThis.listed, total: 5, page: 1, size: 5 } })');
+  if (specifier.endsWith("/server/returns")) return stand("export const readOrderReturns = (person, id) => globalThis.returnsOf(id)");
+  if (specifier.endsWith("/product-picture")) return stand("export const productPicture = () => null");
+  return next(specifier + (specifier.includes("/lib/") ? ".ts" : ".tsx"), context);
 } });
+
+test("the page of the orders asks the server which part can still be cancelled, once for each order with a new part", async () => {
+  const { default: Page } = await import(new URL("../app/(store)/account/orders/page.tsx", import.meta.url).href);
+  // As souqak.order_returns_view answers: a sent digital code leaves the part "new" and takes its canCancel away.
+  const view = (canCancel: boolean) => ({ ok: true, value: { stores: [{ merchantId: "oak", status: "new", canCancel }] } });
+  const answers: Record<string, unknown> = { sent: view(false), open: view(true), refused: { ok: false, code: "denied" } }, asked: string[] = [];
+  Object.assign(globalThis, {
+    listed: [...["sent", "open", "refused", "lost"].map(id => listedOrder(id, "new")), listedOrder("done", "completed")],
+    returnsOf: async (id: string) => { asked.push(id); if (id === "lost") throw Error("lost"); return answers[id]; },
+  });
+  const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
+  const offers = [...html.matchAll(/(Cancel order<\/button>)?<a [^>]*href="\/account\/orders\/([^"]+)"[^>]*>View details/g)].map(([, cancel, id]) => [id, !!cancel]);
+  // Without an answer the button stays, and the server decides at the press.
+  assert.deepEqual(offers, [["sent", false], ["open", true], ["refused", true], ["lost", true], ["done", false]]);
+  assert.deepEqual(asked, ["sent", "open", "refused", "lost"]);
+});
 
 test("the form of an address asks for the short National Address, and only the server's setting makes it a must", async () => {
   const { default: Page } = await import(new URL("../app/(store)/account/addresses/page.tsx", import.meta.url).href), name = "SOUQAK_NATIONAL_ADDRESS_REQUIRED", before = process.env[name];

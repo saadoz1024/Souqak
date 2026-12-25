@@ -175,16 +175,34 @@ export function pageNumbers(page: number, pages: number): number[] {
   return shown.flatMap((n, at) => at && n - shown[at - 1]! > 1 ? [0, n] : [n]);
 }
 
-/** Before a store has confirmed its part, that part can be cancelled. The server decides again. */
-export const canCancel = ({ stores }: Pick<Order, "stores">) => stores.some(({ status }) => status === "new");
+type Parts = readonly Pick<Order["stores"][number], "merchantId" | "status">[];
+/** Before a store has confirmed its part, that part can be cancelled. The server decides again.
+ * `sent`: the stores whose digital code went out. Their part is still "new", and it stays. */
+export const canCancel = ({ stores }: { stores: Parts }, sent: readonly string[] = []) =>
+  stores.some(({ merchantId, status }) => status === "new" && !sent.includes(merchantId));
+/** After the server has answered a cancel, a part that is still new is one whose digital code went out. */
+export const stillNew = ({ stores }: { stores: Parts }) => stores.filter(({ status }) => status === "new").map(({ merchantId }) => merchantId);
+
+/** The same before anybody cancels, out of the server's view of the returns of an order, which says of each part whether it can still go. */
+export const sentCodes = (view: unknown): string[] =>
+  ((view as { stores?: { merchantId: string; status: string; canCancel: boolean }[] } | null)?.stores ?? [])
+    .filter(({ status, canCancel }) => status === "new" && !canCancel).map(({ merchantId }) => merchantId);
+
+/** Why parts of an order stay: their store confirmed them, or their digital code went out. */
+export type Stays = "store" | "code" | "both";
+export function whyStays(parts: Parts, sent: readonly string[] = stillNew({ stores: parts })): Stays | null {
+  const store = parts.some(({ status }) => status === "accepted" || status === "shipped" || status === "completed");
+  const code = parts.some(({ merchantId, status }) => status === "new" && sent.includes(merchantId));
+  return store && code ? "both" : store ? "store" : code ? "code" : null;
+}
 /** An order that is not paid yet, or whose payment failed, still has its way to pay while its products are held. */
 export const canPay = ({ status, heldUntil }: Pick<Order, "status" | "heldUntil">, now = Date.now()) =>
   (status === "awaiting_payment" || status === "payment_failed") && new Date(heldUntil).getTime() > now;
 
-/** Every part that no store has confirmed. `kept`: the stores that were faster. */
+/** Every part that can still go. `kept`: why the others stay, null when nothing stays. */
 export const cancelOrder = async (account: string, id: string, send: Send = fetch) =>
   tell(await call(send, account, `/api/shopper/orders/${encodeURIComponent(id)}/cancel`, {}), ({ order, kept }) =>
-    typeof (order as Order | null)?.id === "string" ? { order: order as Order, kept: Array.isArray(kept) ? kept.length : 0 } : null, "unconfirmed");
+    typeof (order as Order | null)?.id === "string" ? { order: order as Order, kept: Array.isArray(kept) ? whyStays(kept as Parts) : null } : null, "unconfirmed");
 export const readOrder = async (account: string, id: string, send: Send = fetch) =>
   tell(await call(send, account, "/api/shopper/orders/" + encodeURIComponent(id)), result => typeof result.id === "string" ? result as unknown as Order : null, "failed");
 
@@ -265,8 +283,8 @@ const nothing: Record<Doing, Words> = {
 };
 
 /** What happened, what is safe and what to do next. Whatever it was about is read again before `stale`, `missing` and `unconfirmed` are said.
- * `read`: whether that reading came through. Without it the page still shows the old state, and says so. */
-export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | "waitMs">, doing: Doing, lang: Locale, read = true): string {
+ * `read`: whether that reading came through. Without it the page still shows the old state, and says so. `why`: what the reading says about an order that stays. */
+export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | "waitMs">, doing: Doing, lang: Locale, read = true, why: Stays | null = null): string {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   const same = t(...nothing[doing]);
   if (!read && problem === "unconfirmed") return t("انقطع الاتصال، ولا نعرف إن حُفظ التغيير. حمّل الصفحة من جديد لترى المحفوظ.",
@@ -279,10 +297,13 @@ export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | 
       ? t("تغيّر حسابك في مكان آخر. ما كتبته ما زال هنا، احفظ مرة أخرى.", "Your account was changed elsewhere. What you typed is still here. Save again.")
       : t(`تغيّر هذا في مكان آخر، وهذه حالته الآن. ${same}`, `This was changed elsewhere. This is how it stands now. ${same}`);
     case "missing": return t(`لم يعد هذا موجودًا. ${same}`, `This no longer exists. ${same}`);
-    case "state": case "too_late": if (doing === "return" || doing === "decision") return problem === "too_late"
-      ? t(`انتهت مهلة الإرجاع. ${same}`, `The time to give this back has run out. ${same}`)
-      : t(`سبقت خطوة أخرى هذه الخطوة، وهذه الحالة الآن. ${same}`, `Another step came before this one. This is how it stands now. ${same}`);
-      return t("أكّد المتجر الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا.", "The store has just confirmed the order, so it can no longer be cancelled.");
+    case "state": return t(`سبقت خطوة أخرى هذه الخطوة، وهذه الحالة الآن. ${same}`, `Another step came before this one. This is how it stands now. ${same}`);
+    case "too_late": if (doing !== "order") return t(`انتهت مهلة الإرجاع. ${same}`, `The time to give this back has run out. ${same}`);
+      return why === "store" ? t("أكّد المتجر الطلب قبل قليل، فلم يعد إلغاؤه ممكنًا.", "The store has just confirmed the order, so it can no longer be cancelled.")
+        : why === "code" ? t("أُرسل إليك الكود الرقمي لهذا الطلب، فلم يعد إلغاؤه ممكنًا.", "The digital code of this order has been sent to you, so it can no longer be cancelled.")
+        : why === "both" ? t("أكّد متجر جزءًا من هذا الطلب، وأُرسل إليك الكود الرقمي للجزء الآخر، فلم يعد إلغاؤه ممكنًا.",
+          "A store has confirmed one part of this order, and the digital code of the other part has been sent to you, so it can no longer be cancelled.")
+        : t("لم يعد إلغاء هذا الطلب ممكنًا. حمّل الصفحة من جديد لترى حالته.", "This order can no longer be cancelled. Load the page again to see how it stands.");
     case "used": return t("طُلب رمز آخر بعد هذا. اطلب رمزًا جديدًا.", "Another code was asked for after this one. Ask for a new code.");
     case "full": return t(`وصلت إلى الحد الأقصى. ${same}`, `You have reached the most that can be kept. ${same}`);
     case "too_many": {
@@ -296,6 +317,32 @@ export function problemWords({ problem, waitMs = 0 }: Pick<Refused, "problem" | 
     case "unavailable": case "failed": return t(`تعذّر ذلك الآن. ${same} حاول مرة أخرى.`, `That did not work just now. ${same} Try again.`);
     case "unconfirmed": return t("انقطع الاتصال قبل أن يصل الرد. هذا هو المحفوظ الآن. إن لم تجد تغييرك فحاول مرة أخرى.",
       "The connection broke before the answer came. This is what is saved now. If your change is not there, try again.");
+  }
+}
+
+/** Before the person cancels an order: what goes, and what stays. */
+export function cancelQuestion(why: Stays | null, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  switch (why) {
+    case "store": return t("يُلغى فقط ما لم يؤكده متجره بعد. الباقي يصلك كالمعتاد.", "Only what its store has not confirmed yet is cancelled. The rest still comes to you.");
+    case "code": return t("يُلغى الطلب ما عدا الجزء الذي أُرسل إليك كوده الرقمي. هذا الجزء يبقى كما هو.",
+      "The order is cancelled, except the part whose digital code was sent to you. That part stays as it is.");
+    case "both": return t("يُلغى فقط ما لم يؤكده متجره ولم يُرسل إليك كوده الرقمي. الباقي يبقى كما هو.",
+      "Only what its store has not confirmed, and whose digital code was not sent to you, is cancelled. The rest stays as it is.");
+    default: return t("لا يمكن التراجع عن الإلغاء.", "This cannot be undone.");
+  }
+}
+/** After the server has cancelled what it could. */
+export function cancelledWords(number: string, why: Stays | null, lang: Locale): string {
+  const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+  switch (why) {
+    case "store": return t(`أُلغي ما لم يؤكده المتجر من الطلب ${number}. أكّد متجر آخر جزأه قبل ذلك، فبقي كما هو.`,
+      `What no store had confirmed of order ${number} is cancelled. Another store had confirmed its part before that, so it stays.`);
+    case "code": return t(`أُلغي ما أمكن إلغاؤه من الطلب ${number}. بقي الجزء الذي أُرسل إليك كوده الرقمي.`,
+      `What could still be cancelled of order ${number} is cancelled. The part whose digital code was sent to you stays.`);
+    case "both": return t(`أُلغي ما أمكن إلغاؤه من الطلب ${number}. بقي ما أكّده متجره وما أُرسل إليك كوده الرقمي.`,
+      `What could still be cancelled of order ${number} is cancelled. What its store had confirmed stays, and so does the part whose digital code was sent to you.`);
+    default: return t(`أُلغي الطلب ${number}.`, `Order ${number} is cancelled.`);
   }
 }
 
