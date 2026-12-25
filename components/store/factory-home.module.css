@@ -14,8 +14,9 @@
 .quick ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-block-start: 16px; }
 .action { block-size: 100%; background: #f9fafc; }
 .action b { font-size: 14px; font-weight: 500; line-height: 22px; }
-/* What cannot be done now fades. The reason below it stays easy to read. */
-.later .round, .later b { opacity: .5; }
+/* What cannot be done now: the sign fades, the words stay easy to read. */
+.later .round { opacity: .5; }
+.later b { color: var(--grey); }
 .corner { flex: none; align-self: flex-start; margin-inline-start: auto; color: var(--purple); }
 
 .part { margin-block-end: 16px; }
