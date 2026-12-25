@@ -92,7 +92,7 @@ function Lead({ lang, own }: { lang: Locale; own: BusinessStart }) {
   if (phase === "checking") {
     const sent = sentAt ? moment(sentAt, lang) : null;
     return card(t("تم إرسال طلبك", "Your request has been sent"), <>{t("نراجع طلبك ومستنداتك. تظهر النتيجة في هذه الصفحة.", "We are checking your application and documents. The result appears on this page.")}
-      {sent && <span className={css.sent}>{t("أُرسل في", "Sent on")} <bdi>{sent.day}</bdi>، <bdi>{sent.time}</bdi></span>}</>, <Label kind="care">{t("قيد المراجعة", "In review")}</Label>);
+      {sent && <span className={css.sent}>{t("أُرسل في", "Sent on")} <bdi>{sent.day}</bdi>{t("،", ",")} <bdi>{sent.time}</bdi></span>}</>, <Label kind="care">{t("قيد المراجعة", "In review")}</Label>);
   }
   if (phase === "approved") return card(t("وافقت سوقك على طلبك", "Souqak approved your application"),
     kind === "investor" ? t("لوحة المستثمر مفتوحة لك.", "Your investor dashboard is open.") : t("لوحة التحكم مفتوحة لك.", "Your dashboard is open."), store && go(t("افتح لوحة التحكم", "Open your dashboard"), homePage(kind, store)));

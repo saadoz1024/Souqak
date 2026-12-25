@@ -91,6 +91,9 @@ export default async function check({ origin, people, as, addPerson, applicants,
         await text(at, lang === "ar" ? `تمت ${done[state]} من ${all}` : `${done[state]} of ${all} done`);
       }
       assert.equal(await main(at).getByText(/NaN|undefined|null/).count(), 0);
+      if (state === "checking") assert.match(await main(at).getByText(["أُرسل في", "Sent on"][l]).innerText(), [/ \d{4}، \d\d:\d\d [صم]$/, / \d{4}, \d\d:\d\d [AP]M$/][l], "the comma of the language");
+      const sides = await main(at).locator("section").evaluateAll(all => all.map(one => { const { left, right } = one.getBoundingClientRect(); return [Math.round(left), Math.round(right)]; }));
+      for (const one of sides) assert.deepEqual(one, sides[0], "the cards stand one above the other, all as wide");
       await shot(page, `start-${state}-${kind}-${lang}-${width}`, true);
       await sound(page, width, "main");
       return at;

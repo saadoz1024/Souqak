@@ -1,9 +1,12 @@
 // "Your application" of a supplier, a factory and an investor: what the page shows for each state, read from the real server code.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterBegin, beginApplication, detailPage, enteredOf, listingPage, mayChange, nextPage, startPage, wantsDocuments } from "../lib/business-start.ts";
 import { businessStart } from "../lib/server/business-start.ts";
 import type { App } from "../lib/server/request.ts";
+import { component } from "./fixtures/draw.ts";
 
 const person = { fullName: "Invented Person", phone: "+966500000000", language: "en" }, store = { name: "Invented Works", link: "invented-works", description: "x" };
 const all = { person, activities: ["home"], store, address: { country: "sa", city: "Riyadh" } };
@@ -95,6 +98,15 @@ test("one open application at a time: another kind is named, not hidden", async 
   assert.deepEqual(await read("investor", { own: application({ status: "submitted" }) }), { kind: "elsewhere", other: "supplier" });
   assert.deepEqual(await read("investor", { own: application({ status: "refused" }) }), { kind: "none", account: "person-1" });
   assert.deepEqual(await read("investor", {}), { kind: "none", account: "person-1" });
+});
+
+test("the day and the time of sending stand apart with the comma of the language", async () => {
+  const { BusinessApplication } = await component("store/business-start");
+  const sent = await read("supplier", { own: application({ status: "submitted", sentAt: "2026-12-25T02:07:00Z" }) });
+  assert.ok(sent.kind === "open");
+  const words = (lang: "ar" | "en") => renderToStaticMarkup(createElement(BusinessApplication, { lang, own: sent.start })).replace(/<[^>]*>/g, "");
+  assert.match(words("ar"), /أُرسل في 25 ديسمبر 2026، 05:07 ص/);
+  assert.match(words("en"), /Sent on 25 December 2026, 05:07 AM/);
 });
 
 test("no session, a foreign business, a closed one, several, and a database that is down", async () => {
