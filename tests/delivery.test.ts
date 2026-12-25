@@ -5,7 +5,7 @@ import { inspect } from "node:util";
 import type { Query } from "../lib/server/db.ts";
 import { isSigned, stepOf, takeNotice, testDeliveryCompany, trackingNotice, type DeliveryTestSettings,
   type TrackingState } from "../lib/server/delivery.ts";
-import { readIntegrations, type Adapters, type Block } from "../lib/server/integrations.ts";
+import { integrations, readIntegrations, type Adapters, type Block } from "../lib/server/integrations.ts";
 import { simulatedShippingCompany, type ShippingCompany } from "../lib/server/shipping.ts";
 import { POST } from "../app/api/delivery/[provider]/notice/route.ts";
 
@@ -130,6 +130,27 @@ test("without a database the address is not there", async () => {
   } finally {
     if (before !== undefined) process.env.SOUQAK_DATABASE_URL = before;
   }
+});
+
+test("the notice address asks the company that the whole app uses, and builds none of its own", async t => {
+  const asked: unknown[][] = [];
+  const shared = globalThis as { souqakDatabase?: unknown };
+  const before = [process.env.SOUQAK_DATABASE_URL, shared.souqakDatabase] as const;
+  t.after(() => {
+    if (before[0] === undefined) delete process.env.SOUQAK_DATABASE_URL;
+    else process.env.SOUQAK_DATABASE_URL = before[0];
+    shared.souqakDatabase = before[1];
+  });
+  process.env.SOUQAK_DATABASE_URL = "postgres://nobody.invalid/none"; // Never used: the connection is there already.
+  shared.souqakDatabase = Promise.resolve({ query: async (person: unknown, _: string, values: unknown[]) => {
+    asked.push([person, ...values]);
+    return { rows: [{ answer: { outcome: "ok", moved: true } }], rowCount: 1 };
+  } });
+  t.mock.property(integrations(), "delivery", company);
+  const answer = await POST(new Request("https://souqak.invalid/x", { method: "POST", body: text,
+    headers: { "x-souqak-signature": sign(text) } }), { params: Promise.resolve({ provider: "test" }) });
+  assert.deepEqual([answer.status, await answer.json()], [200, { result: { received: true } }]);
+  assert.deepEqual(asked, [[null, "test", "e-1", notice.reference, "collected", "handed_over", notice.at]]);
 });
 
 test("a public app cannot start with the test company", () => {
