@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { test, type TestContext } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { inspect } from "node:util";
 import { smtpMail, type MailLimits } from "../lib/server/mail.ts";
 import type { MailMessage } from "../lib/server/integrations.ts";
 
 const message: MailMessage = { to: "buyer@example.com", subject: "رمزك · Your code", text: "The code: 12345678\n" };
 const from = "Souqak <no-reply@example.com>";
-const quick: MailLimits = { connectMs: 300, silentMs: 300, sendMs: 600, readyMs: 400 };
+const quick: MailLimits = { connectMs: 300, silentMs: 300, sendMs: 600, readyMs: 400, yesMs: 60_000, noMs: 60_000 };
 
 /** What the server says to a command. "" says nothing, "hang up" closes. Left out: the ordinary answer. */
 type Answers = Partial<Record<"greeting" | "EHLO" | "AUTH" | "MAIL" | "RCPT" | "DATA" | "text", string>>;
@@ -151,6 +152,31 @@ test("ready says whether the server takes mails, and never rejects", async t => 
   await new Promise(resolve => closed.close(resolve));
   assert.equal(await smtpMail({ url: `smtp://127.0.0.1:${port}`, from }, quick).ready(), false);
   await fails(`smtp://127.0.0.1:${port}`, "SMTP_ESOCKET", "later");
+});
+
+test("all who ask share one sign-in for a while, and only a mail that did not get through asks again", async t => {
+  const start = async (answers: Answers, limits = quick) => {
+    const { heard, port } = await fakeServer(t, answers);
+    return { mail: smtpMail({ url: `smtp://robot:s3cret@127.0.0.1:${port}`, from }, limits),
+      logins: () => heard.filter(line => line.startsWith("AUTH")).length };
+  };
+  const good = await start({});
+  assert.deepEqual(await Promise.all(Array.from({ length: 20 }, () => good.mail.ready())), Array(20).fill(true));
+  assert.equal(await good.mail.ready(), true);
+  assert.equal(good.logins(), 1);
+
+  const away = await start({ AUTH: "535 no" }, { ...quick, noMs: 150 });
+  for (let n = 0; n < 5; n++) assert.equal(await away.mail.ready(), false);
+  assert.equal(away.logins(), 1, "a server that is away is not asked by every guest either");
+  await pause(200);
+  await away.mail.ready();
+  assert.equal(away.logins(), 2, "it may be back");
+
+  const full = await start({ MAIL: "451 later" });
+  await full.mail.ready();
+  await assert.rejects(full.mail.send({ to: "buyer@example.com", subject: "Hello", text: "Hello" }));
+  await full.mail.ready();
+  assert.equal(full.logins(), 3, "one for the mail and one to ask again");
 });
 
 test("a wrong setting stops the start, names the setting and repeats nothing", () => {

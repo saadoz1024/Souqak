@@ -7,7 +7,7 @@
 // Push has no company and no sender. Its rows stay "off" in the table.
 import { setTimeout as pause } from "node:timers/promises";
 import type { Query } from "./db.ts";
-import type { Mail, Sms } from "./integrations.ts";
+import { wrongSetting, type Mail, type Sms } from "./integrations.ts";
 
 /**
  * Why a message did not leave.
@@ -60,15 +60,27 @@ const smsOf = ({ language, textAr, textEn }: Notice) =>
 // A company that is down should not use up a try of every notice that waits.
 const failuresInARow = 3;
 
+/**
+ * SOUQAK_SMS_PER_DAY: the most SMS for one person in 24 hours, because each costs money. 10 without it, 0 for none.
+ * A fifth is kept for safety, such as a changed password. What is over the limit stays in the app and in the mail.
+ */
+export function readSmsPerDay(env: Record<string, string | undefined>): number {
+  const text = env.SOUQAK_SMS_PER_DAY || "10";
+  if (!/^\d{1,3}$/.test(text)) throw wrongSetting("SOUQAK_SMS_PER_DAY", "must be a whole number from 0 to 999");
+  return Number(text);
+}
+
 export type Sent = Readonly<{ sent: number; later: number; failed: number }>;
 
 /**
  * `query` must run each statement in its own transaction, as Database.query does, on the login of the
  * worker. Inside one long transaction the claim would not be saved before the message leaves.
  */
-export function createOutbox({ query, mail, sms }: Readonly<{ query: Query; mail: Mail | null; sms: Sms | null }>) {
+export function createOutbox({ query, mail, sms, smsPerDay }: Readonly<{
+  query: Query; mail: Mail | null; sms: Sms | null; smsPerDay: number;
+}>) {
   async function claim(channels: readonly Channel[]): Promise<Notice | null> {
-    const { rows } = await query("SELECT souqak.claim_outbox($1::text[]) AS notice", [channels]);
+    const { rows } = await query("SELECT souqak.claim_outbox($1::text[], $2::integer) AS notice", [channels, smsPerDay]);
     return (rows[0]?.notice ?? null) as Notice | null;
   }
 

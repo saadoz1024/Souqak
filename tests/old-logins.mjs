@@ -10,7 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 // The first file of the one connection. Older logins keep what the files before it give, except `closed`.
 const firstNew = "2026-12-24-01-app-connection.sql";
 
-// New, and still open to an older role. Each needs its reason.
+// New, and not the website's: still open to an older role, or for work in the background. Each needs its reason.
 const exceptions = {
   // Says yes or no about the asking person alone.
   "sq_member: EXECUTE function souqak.staff_allowed(text)": "the person's own staff right",
@@ -21,6 +21,11 @@ const exceptions = {
   "sq_publish: EXECUTE function souqak.catalog_allowed(text,text)": "the row rules of the products",
   "sq_publish: EXECUTE function souqak.hold_store_of(text)": "inside souqak.publish_product",
   "sq_publish: EXECUTE function souqak.listing_review_on()": "inside souqak.publish_product",
+  // The worker sends the notices, through a login of its own. It reads no table.
+  "sq_worker: USAGE schema souqak": "for these three",
+  "sq_worker: EXECUTE function souqak.claim_outbox(text[],integer)": "the next notice to send",
+  "sq_worker: EXECUTE function souqak.mark_outbox_sent(bigint,uuid)": "a notice was sent",
+  "sq_worker: EXECUTE function souqak.mark_outbox_failed(bigint,uuid,text)": "a notice was not sent",
 };
 
 // Taken away on purpose. Each needs its reason.
@@ -52,6 +57,7 @@ test("rights in the database", async t => {
   await db.exec(`
     CREATE ROLE migrator; CREATE ROLE sq_guest; CREATE ROLE sq_publish; CREATE ROLE sq_member;
     CREATE ROLE sq_shopper; CREATE ROLE sq_accounts; CREATE ROLE sq_app;
+    CREATE ROLE sq_worker;
     GRANT sq_publish TO migrator WITH INHERIT FALSE, SET TRUE;
     DO $$ BEGIN EXECUTE format('ALTER DATABASE %I OWNER TO migrator', current_database()); END $$`);
   const folder = new URL("../db/migrations/", import.meta.url);

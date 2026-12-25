@@ -6,7 +6,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { PGlite } from "@electric-sql/pglite";
-import { createOutbox, notSent } from "../lib/server/outbox.ts";
+import { createOutbox, notSent, readSmsPerDay } from "../lib/server/outbox.ts";
 
 test("the outbox", async t => {
   const db = new PGlite();
@@ -85,7 +85,7 @@ test("the outbox", async t => {
     mails.push(message);
   } };
   const sms = { async send(phone, text) { texts.push([phone, text]); } };
-  const sender = () => createOutbox({ query, mail, sms });
+  const sender = () => createOutbox({ query, mail, sms, smsPerDay: 10 });
   const mailsTo = name => mails.filter(message => message.to === `${name}@example.com`).length;
   t.mock.method(console, "error", () => {});
 
@@ -217,6 +217,66 @@ test("the outbox", async t => {
     await wait("stale", "49 hours");
     await sender().sendDue();
     assert.deepEqual([await states("stale"), mailsTo("late")], [["email failed expired"], 0]);
+  });
+
+  await t.test("a notice on a channel that nobody serves ends too, and does not stay in front of the others", async () => {
+    await person("textless", { phone: "+966500000022" });
+    await db.query("UPDATE souqak.notification_kinds SET email=false, sms=true, push=false WHERE kind='shop.order.shipped'");
+    await tell("textless", "shop.order.shipped", "no-company", { number: "8" });
+    const { sendDue } = createOutbox({ query, mail, sms: null, smsPerDay: 10 });
+    await sendDue();
+    assert.deepEqual(await states("no-company"), ["sms waiting"], "a company may still come");
+    await wait("no-company", "49 hours");
+    await sendDue();
+    assert.deepEqual(await states("no-company"), ["sms failed expired"]);
+  });
+
+  await t.test("that the address changed goes to the old one, before and after the next sign-in", async () => {
+    for (const name of ["changed", "changed-and-back-in"]) {
+      await person(name);
+      const now = `new-${name}@example.com`;
+      await db.query("UPDATE auth_private.accounts SET email_key=$2 WHERE id=$1",
+        [people[name], createHash("sha256").update(now).digest("hex")]);
+      if (name !== "changed") await db.query("UPDATE souqak.shopper_profiles SET email=$2 WHERE account_id=$1", [people[name], now]);
+      await sender().sendDue();
+      assert.equal(mailsTo(name), 1, name);
+      assert.equal(mailsTo("new-" + name), 0, name);
+      assert.deepEqual(await all("SELECT state, address FROM souqak.simulated_outbox WHERE person_id=$1 AND channel='email'",
+        [people[name]]), [{ state: "sent", address: null }], "the old address is not kept");
+    }
+  });
+
+  await t.test("one person gets ten SMS a day, two of them only for safety, and what was not taken does not count", async () => {
+    const phone = "+966500000033", got = () => texts.filter(([to]) => to === phone).length;
+    await person("busy", { phone });
+    await db.query("UPDATE souqak.notification_kinds SET email=false, sms=true, push=false WHERE kind='shop.order.shipped'");
+    await db.query("UPDATE souqak.notification_kinds SET sms=true WHERE kind='account.password.changed'");
+    const order = subject => tell("busy", "shop.order.shipped", subject, { number: "9" });
+    await order("not-taken");
+    await createOutbox({ query, mail, smsPerDay: 10, sms: { async send() { throw notSent("SMS_DOWN", "later"); } } }).sendDue();
+    await wait("not-taken", "1 hour");
+    for (let n = 1; n <= 9; n++) await order("order-" + n);
+    await Promise.all([sender().sendDue(), sender().sendDue()]);
+    assert.equal(got(), 8);
+    assert.deepEqual([await states("not-taken"), await states("order-9")], [["sms sent"], ["sms failed limit"]]);
+    for (let n = 1; n <= 3; n++) await tell("busy", "account.password.changed", "password-" + n);
+    await sender().sendDue();
+    assert.equal(got(), 10);
+    assert.deepEqual(await states("password-3"), ["email sent", "sms failed limit"]);
+
+    await db.query("UPDATE souqak.simulated_outbox SET claimed_at = claimed_at - interval '1 day' WHERE person_id=$1", [people.busy]);
+    await order("next-day");
+    await sender().sendDue();
+    assert.equal(got(), 11);
+    await order("none-allowed");
+    await createOutbox({ query, mail, sms, smsPerDay: 0 }).sendDue();
+    assert.equal(got(), 11);
+  });
+
+  await t.test("the limit is a setting", () => {
+    assert.deepEqual([undefined, "", "0", "25"].map(text => readSmsPerDay({ SOUQAK_SMS_PER_DAY: text })), [10, 10, 0, 25]);
+    for (const text of ["ten", "-1", "1.5", "1000"])
+      assert.throws(() => readSmsPerDay({ SOUQAK_SMS_PER_DAY: text }), { code: "SOUQAK_SMS_PER_DAY" }, text);
   });
 
   await t.test("only the worker may claim and mark, and it reads no table", async () => {

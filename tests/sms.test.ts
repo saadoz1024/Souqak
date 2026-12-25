@@ -26,11 +26,13 @@ async function fakeMailpit(t: TestContext, status = 200) {
   return { got, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
+const home = "http://127.0.0.1:3000"; // Where the app is served.
+
 test("the test version shows an SMS in Mailpit and logs nothing", async t => {
   const { got, url } = await fakeMailpit(t);
   const lines: unknown[] = [];
   for (const name of ["log", "info", "warn", "error"] as const) t.mock.method(console, name, (...parts: unknown[]) => { lines.push(parts); });
-  await phoneCodeSms(testSms({ url }))(phone, "004321");
+  await phoneCodeSms(testSms({ url }, home))(phone, "004321");
   assert.equal(got.length, 1);
   assert.equal(got[0]!.path, "POST /api/v1/send");
   assert.deepEqual(got[0]!.body.To, [{ Email: "966500000012@sms.souqak.invalid" }]);
@@ -41,7 +43,7 @@ test("the test version shows an SMS in Mailpit and logs nothing", async t => {
 
 test("a failure says whether another try is safe, and nothing private", async t => {
   const fails = (url: string, code: string, outcome: string, to = phone) =>
-    assert.rejects(testSms({ url }, 200).send(to, "The code 004321"), (error: Error & { code: string; outcome: string }) => {
+    assert.rejects(testSms({ url }, home, 200).send(to, "The code 004321"), (error: Error & { code: string; outcome: string }) => {
       assert.deepEqual([error.code, error.outcome], [code, outcome]);
       assert.doesNotMatch(inspect(error, { depth: 9, showHidden: true }), /5000000|004321|127\.0\.0\.1/);
       return true;
@@ -61,12 +63,21 @@ test("a failure says whether another try is safe, and nothing private", async t 
 });
 
 test("only a Mailpit nearby is taken, because the texts hold codes", () => {
-  for (const url of ["http://mailpit:8025", "http://localhost:18025/", "http://127.0.0.1:18025", "http://[::1]:18025"]) testSms({ url });
+  for (const url of ["http://mailpit:8025", "http://localhost:18025/", "http://127.0.0.1:18025", "http://[::1]:18025"]) testSms({ url }, home);
   for (const url of ["mailpit", "https://mailpit:8025", "http://sms.example.com", "http://[2001:db8::1]:8025",
     "http://robot:s3cret@mailpit:8025", "http://mailpit:8025/other", "http://127.example.com"])
-    assert.throws(() => testSms({ url }), (error: Error & { code: string }) => {
+    assert.throws(() => testSms({ url }, home), (error: Error & { code: string }) => {
       assert.equal(error.code, "SOUQAK_SMS_URL");
       assert.doesNotMatch(error.message, /example|s3cret|2001|other/);
       return true;
     }, url);
+});
+
+test("a public app cannot start with the test version", () => {
+  const url = "http://mailpit:8025";
+  for (const origin of ["http://localhost:3000", home, "http://[::1]:3000", "http://app:3000"]) testSms({ url }, origin);
+  for (const origin of [undefined, "", "https://souqak.example.com", "http://192.168.1.4:3000", "https://127.example.com",
+    "http://[2001:db8::1]:3000"]) {
+    assert.throws(() => testSms({ url }, origin), { code: "SOUQAK_SMS" }, origin);
+  }
 });

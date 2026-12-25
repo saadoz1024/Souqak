@@ -36,7 +36,8 @@ export const limits = Object.freeze({
 });
 
 type Inbox = (recipient: string, purpose: Purpose, code: string) => void;
-type Failure = { ok: false; retryAfterMs?: number };
+// `unavailable`: the mail server takes no mails now.
+type Failure = { ok: false; retryAfterMs?: number; unavailable?: true };
 type Result = { ok: true } | Failure;
 // `ticket` only with short codes: the browser that registered shows it together with the code.
 type Registered = { ok: true; ticket?: string } | Failure;
@@ -84,7 +85,11 @@ export type StoredAuth = {
  * How many digits a code for a new registration has. Without it the code has 64 characters and nobody can guess it.
  * A short code counts only for the browser that registered, a few times. A new password always needs the long code.
  */
-export type CodeRules = Readonly<{ digits?: number | undefined }>;
+export type CodeRules = Readonly<{
+  digits?: number | undefined;
+  /** Whether the mail server takes mails now. */
+  ready?: (() => Promise<boolean>) | undefined;
+}>;
 
 // Settings are stored beside each hash, so they can be raised for new passwords.
 const scryptSettings = { n: 32768, r: 8, p: 1 };
@@ -222,7 +227,7 @@ export async function passwordMatches(password: string, known: Credentials): Pro
 }
 
 function operations(clock: () => number, deliver: Inbox, contactInbox: ContactInbox | undefined,
-  store: AccountStore, stored: boolean, background: Background = () => {}, { digits }: CodeRules = {}) {
+  store: AccountStore, stored: boolean, background: Background = () => {}, { digits, ready }: CodeRules = {}) {
   const hash = stored ? hashInTurn : hashNow;
   // Stands in for an unknown account. No password leads to it, so it needs no hash of its own.
   const dummy: Credentials = { salt: randomBytes(16), hash: randomBytes(hashBytes), ...scryptSettings };
@@ -323,6 +328,12 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
   // Bound to the ticket, so that a code of one registration says nothing about any other.
   const shortProof = (ticket: string, code: string) => digest(ticket + ":" + code);
 
+  // Asked after the limit of requests, so that no guest can make the app ask without end. Before the count of
+  // mails, because one that cannot go out must not use up one of the few. The same for every address.
+  function* noMail(): Step<boolean> {
+    return ready !== undefined && !(yield* wait(ready()));
+  }
+
   function* register(email: string, password: string, from?: string): Step<Registered> {
     const { at, seen } = yield* now();
     const recipient = normalizeEmail(email);
@@ -330,6 +341,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     const blocked = yield* throttle("register", seen, key, from, network(from));
     if (blocked) return blocked;
     if (!recipient || !validPassword(password)) return { ok: false };
+    if (yield* noMail()) return { ok: false, unavailable: true };
     // Counted and refused before the account is looked up, so the answer is the same for a taken address.
     const caller = network(from);
     const full = yield* spend(seen,
@@ -419,6 +431,7 @@ function operations(clock: () => number, deliver: Inbox, contactInbox: ContactIn
     // No limit for all callers together: strangers would fill it and the owner could not ask.
     const blocked = yield* throttle("requestRecovery", seen, key, from, network(from), true);
     if (blocked) return blocked;
+    if (yield* noMail()) return { ok: false, unavailable: true };
     // Every code that was sent stays good, so a stranger's request cannot take the owner's away. When
     // enough are in the mailbox no more are sent. Counted for unknown addresses too, which tells nothing.
     const full = function* (name: string, limit: number, ms: number): Step<boolean> {

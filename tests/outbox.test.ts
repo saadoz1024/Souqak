@@ -33,7 +33,7 @@ test("each person gets their language, and both in a mail until they choose", as
   const mails: MailMessage[] = [], texts: string[][] = [];
   const database = fakeDatabase([row(1), row(2, { language: "ar" }), row(3, { language: "en" }),
     row(4, { channel: "sms", address: "+966500000004" }), row(5, { channel: "sms", address: "+966500000005", language: "en" })]);
-  const outbox = createOutbox({ query: database.query, mail: mailer(async message => { mails.push(message); }),
+  const outbox = createOutbox({ smsPerDay: 10, query: database.query, mail: mailer(async message => { mails.push(message); }),
     sms: { send: async (...sent) => { texts.push(sent); } } });
   assert.deepEqual(await outbox.sendDue(), { sent: 5, later: 0, failed: 0 });
   assert.deepEqual(mails, [
@@ -46,9 +46,9 @@ test("each person gets their language, and both in a mail until they choose", as
 
 test("a channel without a company is not asked for, and without any the database is left alone", async () => {
   const database = fakeDatabase([row(1, { channel: "sms" })]);
-  assert.deepEqual(await createOutbox({ query: database.query, mail: mailer(async () => {}), sms: null }).sendDue(),
+  assert.deepEqual(await createOutbox({ smsPerDay: 10, query: database.query, mail: mailer(async () => {}), sms: null }).sendDue(),
     { sent: 0, later: 0, failed: 0 });
-  await createOutbox({ query: database.query, mail: null, sms: null }).sendDue();
+  await createOutbox({ smsPerDay: 10, query: database.query, mail: null, sms: null }).sendDue();
   assert.deepEqual(database.asked, [["email"]]);
 });
 
@@ -57,7 +57,7 @@ test("a failure is marked as the adapter said, an unknown one as unanswered, and
   const errors = [notSent("SMTP_451", "later"), notSent("SMTP_550", "refused"), notSent("SMTP_ETIMEDOUT", "unanswered"),
     Object.assign(Error("p4@example.com"), { code: "p4@example.com" }), null];
   const database = fakeDatabase([1, 2, 3, 4, 5].map(id => row(id)));
-  const outbox = createOutbox({ query: database.query, mail: mailer(async () => { throw errors.shift(); }), sms: null });
+  const outbox = createOutbox({ smsPerDay: 10, query: database.query, mail: mailer(async () => { throw errors.shift(); }), sms: null });
   assert.deepEqual(await outbox.sendDue(), { sent: 0, later: 1, failed: 4 });
   assert.deepEqual(database.marks.map(mark => mark.split(" ")[3]), ["later", "refused", "unanswered", "unanswered", "unanswered"]);
   assert.equal(lines.length, 5);
@@ -68,7 +68,7 @@ test("a company that is down is left alone for this round, the other one goes on
   quiet(t);
   const database = fakeDatabase([1, 2, 3, 4, 5].map(id => row(id)).concat([row(6, { channel: "sms" }), row(7, { channel: "sms" })]));
   let tries = 0;
-  const outbox = createOutbox({ query: database.query, sms: { send: async () => {} },
+  const outbox = createOutbox({ smsPerDay: 10, query: database.query, sms: { send: async () => {} },
     mail: mailer(async () => { tries++; throw notSent("SMTP_ESOCKET", "later"); }) });
   assert.deepEqual(await outbox.sendDue(), { sent: 2, later: 3, failed: 0 });
   assert.equal(tries, 3);
@@ -78,10 +78,10 @@ test("a mark that fails is repeated, the message is not", async () => {
   let sends = 0;
   const mail = mailer(async () => { sends++; });
   const database = fakeDatabase([row(1)], 2);
-  assert.equal((await createOutbox({ query: database.query, mail, sms: null }).sendDue()).sent, 1);
+  assert.equal((await createOutbox({ smsPerDay: 10, query: database.query, mail, sms: null }).sendDue()).sent, 1);
   assert.deepEqual([sends, database.marks], [1, ["sent 1 claim-1"]]);
   const away = fakeDatabase([row(2), row(3)], 9);
-  await assert.rejects(createOutbox({ query: away.query, mail, sms: null }).sendDue(), /The database is away/);
+  await assert.rejects(createOutbox({ smsPerDay: 10, query: away.query, mail, sms: null }).sendDue(), /The database is away/);
   assert.equal(sends, 2, "nothing more is sent while the database cannot remember it");
 });
 
@@ -89,7 +89,7 @@ test("a round ends after its number of notices, or when the worker stops", async
   const stop = new AbortController();
   const database = fakeDatabase([1, 2, 3, 4, 5].map(id => row(id)));
   let sends = 0;
-  const outbox = createOutbox({ query: database.query, sms: null, mail: mailer(async () => { if (++sends === 3) stop.abort(); }) });
+  const outbox = createOutbox({ smsPerDay: 10, query: database.query, sms: null, mail: mailer(async () => { if (++sends === 3) stop.abort(); }) });
   assert.equal((await outbox.sendDue({ most: 2 })).sent, 2);
   assert.equal((await outbox.sendDue({ signal: stop.signal })).sent, 1);
 });

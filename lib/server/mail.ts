@@ -19,8 +19,12 @@ export type MailLimits = Readonly<{
   /** One whole mail. */
   sendMs: number;
   readyMs: number;
+  /** How long a yes and a no of ready() count. */
+  yesMs: number;
+  noMs: number;
 }>;
-const usual: MailLimits = { connectMs: 10_000, silentMs: 20_000, sendMs: 45_000, readyMs: 5_000 };
+const usual: MailLimits = { connectMs: 10_000, silentMs: 20_000, sendMs: 45_000, readyMs: 5_000,
+  yesMs: 600_000, noMs: 60_000 };
 
 // One plain address, so that no text can name a second receiver.
 const plain = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@]+$/;
@@ -100,6 +104,18 @@ export function smtpMail({ url, from }: MailSettings, limits: MailLimits = usual
     });
   }
 
+  // Signing in for every guest who asks for a code could use up the login at the mail company. So all who ask share
+  // one answer for a while, and only a mail that did not get through makes the next one ask again.
+  let known: { answer: Promise<boolean>; until: number } | undefined;
+  function ask() {
+    const mine: NonNullable<typeof known> = { until: Infinity,
+      answer: talk(limits.readyMs, (_, done) => done()).then(() => true, () => false).then(yes => {
+        mine.until = performance.now() + (yes ? limits.yesMs : limits.noMs);
+        return yes;
+      }) };
+    return mine;
+  }
+
   return {
     async send({ to, subject, text, html }: MailMessage) {
       if (!plain.test(to)) throw notSent("MAIL_ADDRESS", "refused");
@@ -117,9 +133,14 @@ export function smtpMail({ url, from }: MailSettings, limits: MailLimits = usual
         await talk(limits.sendMs, (connection, done) =>
           connection.send(composed.getEnvelope(), body, error => done(error ?? undefined)));
       } catch (error) {
-        throw translate(error, textLeft);
+        const failure = translate(error, textLeft);
+        if (failure.outcome !== "refused") known = undefined;
+        throw failure;
       }
     },
-    ready: () => talk(limits.readyMs, (_, done) => done()).then(() => true, () => false),
+    ready() {
+      if (!known || performance.now() >= known.until) known = ask();
+      return known.answer;
+    },
   };
 }

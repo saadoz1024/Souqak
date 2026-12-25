@@ -2,7 +2,7 @@
 // integrations.ts, and its errors come from notSent() as well.
 //
 // The test version shows each SMS as a mail in Mailpit and sends nothing on.
-//   SOUQAK_SMS=test
+//   SOUQAK_SMS=test         only while the app itself is served from this computer (SOUQAK_ORIGIN)
 //   SOUQAK_SMS_URL=http://mailpit:8025   the page of Mailpit, on this computer or a neighbour in Compose
 // It uses Mailpit's own way to hand over a message (POST /api/v1/send), as mailbox.ts does, and not SMTP: the
 // setting is the address of the page, and so SMS works in tests without the mail block.
@@ -12,8 +12,12 @@ import type { SendSms } from "./profile.ts";
 
 const near = /^(?:localhost|\[::1\]|127(?:\.\d{1,3}){3}|[^.:[\]]+)$/;
 
-/** Built without calling Mailpit. `limitMs` is for tests. */
-export function testSms({ url }: SmsTestSettings, limitMs: number = 5_000): Sms {
+const isNear = (address: string) => URL.canParse(address) && near.test(new URL(address).hostname);
+
+/** Built without calling Mailpit. `origin` is where the app is served. `limitMs` is for tests. */
+export function testSms({ url }: SmsTestSettings, origin: string | undefined, limitMs: number = 5_000): Sms {
+  // In a public app a real person would wait for a text that only the page of Mailpit shows.
+  if (!isNear(origin ?? "")) throw wrongSetting("SOUQAK_SMS", "can be test only while SOUQAK_ORIGIN is this computer");
   const setting = "SOUQAK_SMS_URL";
   const page = readAddress(setting, url, ["http:"]);
   // The texts hold codes, so they must not leave for a server elsewhere.

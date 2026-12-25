@@ -1,22 +1,16 @@
 # T1.4 mail, SMS and outbox: what I need changed in existing files
 
-## First: the draft migration stops the other database tests until the role exists
+## First: the draft migration gets its number
 
-Almost every database test applies all `*.sql` files in `db/migrations`, so also `DRAFT-outbox.sql`. It grants to
-`sq_worker`. Without that role they end with `role "sq_worker" does not exist` (seen with `tests/notifications.mjs`).
-`node tools/test-db.mjs migrations` also needs the file in `db/pilot/migrations.json`. So in one step with the join:
+Every set-up on this branch makes the role `sq_worker` (from the payments trial, 2afa7bed, without `sq_payments`).
 
-1. The role comes before the migrations wherever roles are made: `CREATE ROLE sq_worker NOLOGIN;`. If the worker's task
-   does not do it already: `db/pilot/app-roles.sql`, `tools/local-basket-import.mjs`, `tests/fixtures/` `app-database.mjs`,
-   `product-options.mjs`, `service-database.mjs`, `settings-database.mjs`, and the tests that `grep -l "CREATE ROLE sq_app" tests/*.mjs`
-   finds. `tests/outbox.mjs` makes it itself.
-2. `git mv db/migrations/DRAFT-outbox.sql db/migrations/2027-01-10-0X-outbox.sql`, after 2027-01-10-01.
-3. At the end of `db/pilot/migrations.json`: `["2027-01-10-0X-outbox.sql", "<sha256 of the file>"]`.
+1. `git mv db/migrations/DRAFT-outbox.sql db/migrations/2027-01-10-0X-outbox.sql`, after 2027-01-10-01.
+2. At the end of `db/pilot/migrations.json`: `["2027-01-10-0X-outbox.sql", "<sha256 of the file>"]`.
 
 ## The changes, as one patch
 
-`git apply` takes the block below. I ran it in a copy of the project: see the end. Then run
-`npm install --save-exact nodemailer@11.1.0`, which also writes `package-lock.json`. nodemailer brings its own types.
+`git apply` takes the block below. nodemailer 11.1.0 for `package.json` and `package-lock.json` is ready in the trial:
+`git show 3e04d580 -- package.json package-lock.json | git apply`. It brings its own types.
 Version 11.1.0 was three days old on 25 December 2026.
 
 - `integrations.ts`: the two factories, and `integrations()`, which reads the settings once. If another task already
@@ -28,17 +22,6 @@ Version 11.1.0 was three days old on 25 December 2026.
 - `tools/test-db.mjs`: nothing. It finds both outbox tests by its own rule.
 
 ```diff
-diff --git a/package.json b/package.json
---- a/package.json
-+++ b/package.json
-@@ -25,6 +25,7 @@
-     "lucide-react": "1.91.0",
-     "motion": "15.0.2",
-     "next": "16.5.1",
-+    "nodemailer": "11.1.0",
-     "pg": "8.23.1",
-     "react": "19.3.1",
-     "react-dom": "19.3.1"
 diff --git a/lib/server/integrations.ts b/lib/server/integrations.ts
 --- a/lib/server/integrations.ts
 +++ b/lib/server/integrations.ts
@@ -68,7 +51,7 @@ diff --git a/lib/server/integrations.ts b/lib/server/integrations.ts
 +// SMS (T1.4). A real company is one more entry.
  const sms: Companies<Sms> = {
 -  test: { needs: { url: "SOUQAK_SMS_URL" } } satisfies Block<Sms, SmsTestSettings>,
-+  test: { needs: { url: "SOUQAK_SMS_URL" }, make: (settings: SmsTestSettings) => testSms(settings) } satisfies Block<Sms, SmsTestSettings>,
++  test: { needs: { url: "SOUQAK_SMS_URL" }, make: (settings: SmsTestSettings, origin) => testSms(settings, origin) } satisfies Block<Sms, SmsTestSettings>,
  };
  
  // Payment (T1.5): import the factory here and add `make`. A real company is one more entry.
@@ -145,7 +128,7 @@ diff --git a/lib/server/request.ts b/lib/server/request.ts
 +    const { mail } = integrations();
 +    // Without a mail server a code cannot leave this computer.
 +    const mailbox = mail ? codeMailbox(mail) : localMailbox(process.env, settings.origin!);
-     const codes = readCodeRules(process.env);
+     const codes = { ...readCodeRules(process.env), ready: mailbox?.ready };
      const noMailbox = () => { throw new Error("No mailbox is connected"); };
      shared.souqakAccounts = { database, accounts: createAccounts(database, settings,
 diff --git a/app/api/account/profile/phone/route.ts b/app/api/account/profile/phone/route.ts
@@ -210,7 +193,7 @@ new file mode 100644
 +  try {
 +    await Promise.all(pools.map(pool => pool.query("SELECT 1"))); // So that all four start together.
 +    rounds = await Promise.all(pools.map(pool =>
-+      createOutbox({ query: (sql, values) => pool.query(sql, values), mail: null, sms }).sendDue({ most: 1000 })));
++      createOutbox({ query: (sql, values) => pool.query(sql, values), mail: null, sms, smsPerDay: 10 }).sendDue({ most: 1000 })));
 +  } finally {
 +    await Promise.all(pools.map(pool => pool.end())); // Before the server stops.
 +  }
@@ -222,48 +205,14 @@ new file mode 100644
 +});
 ```
 
-Only if the worker's task does not bring them (the native test signs in as `souqak_worker`):
-
-```diff
-diff --git a/tests/fixtures/app-database.mjs b/tests/fixtures/app-database.mjs
---- a/tests/fixtures/app-database.mjs
-+++ b/tests/fixtures/app-database.mjs
-@@ -29,7 +29,7 @@
-   await exec(`
-     CREATE ROLE sq_guest NOLOGIN; CREATE ROLE sq_publish NOLOGIN;
-     CREATE ROLE sq_member NOLOGIN; CREATE ROLE sq_shopper NOLOGIN;
--    CREATE ROLE sq_accounts NOLOGIN;
-+    CREATE ROLE sq_accounts NOLOGIN; CREATE ROLE sq_worker NOLOGIN;
-     CREATE ROLE sq_owner NOLOGIN;
-     GRANT sq_publish TO sq_owner WITH INHERIT FALSE, SET TRUE;
-     -- PostgreSQL makes whoever creates a role a member of it, without its rights.
-@@ -43,6 +43,7 @@
-   await exec(`RESET ROLE;
-     GRANT sq_guest, sq_member, sq_shopper, sq_accounts TO sq_app WITH INHERIT TRUE, SET FALSE;
-     CREATE ROLE souqak_app LOGIN${secret} IN ROLE sq_app;
-+    CREATE ROLE souqak_worker LOGIN${secret} IN ROLE sq_worker;
-     CREATE ROLE legacy_login LOGIN${secret} IN ROLE sq_shopper, sq_member;
-     CREATE ROLE unmapped_login LOGIN${secret} IN ROLE sq_shopper, sq_member;
-     CREATE ROLE owner_login LOGIN${secret} IN ROLE sq_app, sq_owner;
-diff --git a/db/pilot/app-roles.sql b/db/pilot/app-roles.sql
---- a/db/pilot/app-roles.sql
-+++ b/db/pilot/app-roles.sql
-@@ -6,7 +6,7 @@
- DECLARE
-     wanted name;
- BEGIN
--    FOREACH wanted IN ARRAY ARRAY['sq_accounts', 'sq_app'] LOOP
-+    FOREACH wanted IN ARRAY ARRAY['sq_accounts', 'sq_app', 'sq_worker'] LOOP
-         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = wanted) THEN
-             EXECUTE format('CREATE ROLE %I NOLOGIN', wanted);
-         ELSIF EXISTS (SELECT FROM pg_roles WHERE rolname = wanted
-```
+The native test signs in as `souqak_worker`. If the worker's task does not bring that login: in
+`tests/fixtures/app-database.mjs`, after `CREATE ROLE souqak_app`, add `CREATE ROLE souqak_worker LOGIN${secret} IN ROLE sq_worker;`.
 
 ## The worker
 
 ```ts
 const { mail, sms } = integrations();
-const outbox = createOutbox({ query, mail, sms }); // lib/server/outbox.ts
+const outbox = createOutbox({ query, mail, sms, smsPerDay: readSmsPerDay(process.env) }); // lib/server/outbox.ts
 await outbox.sendDue({ signal });                  // again after a pause, for example every 15 seconds
 ```
 
@@ -275,6 +224,16 @@ refuses this login, so it needs the connection of `worker-db.ts`. `sendDue` reje
 
 - An unclear answer (the server went silent after it had the text, or a sender died) is never sent again. The notice may
   then be lost, and its row says `failed`, `unanswered`. The other choice could send twice.
+- SMS cost: one person gets at most 10 SMS in 24 hours (`SOUQAK_SMS_PER_DAY`). A fifth is kept for safety, so that a store
+  with many orders still hears that its password changed. Over the limit the row says `failed`, `limit`, and the notice
+  stays in the app and in the mail. Codes for a phone number have limits of their own and do not count here.
+- `vendor.order.new` keeps SMS on by default: it is the one a vendor must act on. For the owner, before a company is
+  connected: `vendor.order.confirmed` and `vendor.payment.received` have it on too, so three orders can use up the day,
+  and every member of the store with the permission gets their own.
+- `account.email.changed` goes by mail to the old address only. It is kept in the row until that ends. When the app never
+  kept an address for the account, the row says `failed`, `address`.
+- What the mail server answers counts 10 minutes, a no 1 minute. The limit of requests counts before it is asked.
+- `SOUQAK_SMS=test` needs a `SOUQAK_ORIGIN` on this computer, also for the worker.
 - Pauses: 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours. The sixth failure ends it. After two days it is no news.
 - Rows from before the migration become `off`, so that connecting mail sends no old notices.
 - Without a chosen language: a mail has both, an SMS only Arabic, because each part of an SMS costs money.

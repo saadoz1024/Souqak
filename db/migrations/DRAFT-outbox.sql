@@ -29,8 +29,11 @@ ALTER TABLE souqak.simulated_outbox
         'unanswered',  -- it may have arrived. Sending again could deliver it twice
         'expired',     -- too old to be news
         'address',     -- the person has no confirmed address or phone
-        'withdrawn'    -- the person lost the permission the notice was for
-    ));
+        'withdrawn',   -- the person lost the permission the notice was for
+        'limit'        -- the person had the SMS of a day
+    )),
+    -- Only for "your email address changed" and until that ends: the old address, see start_outbox_row.
+    ADD COLUMN address text;
 UPDATE souqak.simulated_outbox SET due_at = send_after;
 ALTER TABLE souqak.simulated_outbox
     ALTER COLUMN state SET DEFAULT 'waiting',
@@ -41,6 +44,8 @@ ALTER TABLE souqak.simulated_outbox
     ADD CHECK (channel <> 'push' OR state = 'off');
 CREATE INDEX simulated_outbox_due ON souqak.simulated_outbox (due_at, id) WHERE state = 'waiting';
 CREATE INDEX simulated_outbox_held ON souqak.simulated_outbox (claimed_at) WHERE state = 'sending';
+-- For the SMS one person had in a day.
+CREATE INDEX simulated_outbox_sms ON souqak.simulated_outbox (person_id, claimed_at) WHERE channel = 'sms';
 
 CREATE FUNCTION souqak.start_outbox_row() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -49,6 +54,14 @@ BEGIN
     IF NEW.channel = 'push' THEN
         NEW.state := 'off';
     END IF;
+    -- This warning is for whoever had the account until now. The account has the new address already, and the
+    -- profile keeps the old one only until the next sign-in.
+    IF NEW.channel = 'email' THEN
+        SELECT p.email INTO NEW.address FROM souqak.notifications n
+        JOIN souqak.shopper_profiles p ON p.account_id = n.person_id
+        WHERE n.id = NEW.notification_id AND n.kind = 'account.email.changed'
+          AND NOT souqak.owns_email(p.account_id, p.email);
+    END IF;
     RETURN NEW;
 END
 $$;
@@ -56,8 +69,22 @@ REVOKE ALL ON FUNCTION souqak.start_outbox_row() FROM PUBLIC;
 CREATE TRIGGER start_outbox_row BEFORE INSERT ON souqak.simulated_outbox
     FOR EACH ROW EXECUTE FUNCTION souqak.start_outbox_row();
 
+-- An address that no longer belongs to the account is not kept longer than its notice needs it.
+CREATE FUNCTION souqak.end_outbox_row() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+    NEW.address := NULL;
+    RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION souqak.end_outbox_row() FROM PUBLIC;
+CREATE TRIGGER end_outbox_row BEFORE UPDATE ON souqak.simulated_outbox
+    FOR EACH ROW WHEN (NEW.state IN ('sent', 'failed')) EXECUTE FUNCTION souqak.end_outbox_row();
+
 -- The next notice to send on these channels, or null. The caller must commit before it sends.
-CREATE FUNCTION souqak.claim_outbox(channels text[]) RETURNS jsonb
+-- sms_per_day: the most SMS for one person in 24 hours, because each costs money. A fifth of them is kept for
+-- safety: otherwise a store with many orders would not hear by SMS that its password changed.
+CREATE FUNCTION souqak.claim_outbox(channels text[], sms_per_day integer DEFAULT 10) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
     moment timestamptz := clock_timestamp();
@@ -67,11 +94,23 @@ DECLARE
     quiet_until timestamptz;
     target text;
     problem text;
+    safety boolean;
 BEGIN
+    -- One after the other, so that two senders cannot both see room for the last SMS of a day.
+    IF 'sms' = ANY(channels) THEN
+        PERFORM pg_advisory_xact_lock(hashtextextended('souqak.claim_outbox', 0));
+    END IF;
+
     -- A sender that stopped halfway. Ten minutes is far more than one message may take.
     UPDATE souqak.simulated_outbox o SET state = 'failed', reason = 'unanswered', ended_at = moment
     WHERE o.id IN (SELECT x.id FROM souqak.simulated_outbox x
         WHERE x.state = 'sending' AND x.claimed_at < moment - interval '10 minutes' FOR UPDATE SKIP LOCKED);
+    -- No news any more, on every channel. Nobody asks for one without a company, so its rows would stay for ever,
+    -- and each search below would first read past all of them.
+    UPDATE souqak.simulated_outbox o SET state = 'failed', reason = 'expired', ended_at = moment
+    WHERE o.id IN (SELECT x.id FROM souqak.simulated_outbox x
+        WHERE x.state = 'waiting' AND x.due_at < moment - interval '2 days'
+        ORDER BY x.due_at LIMIT 1000 FOR UPDATE SKIP LOCKED);
 
     -- Every turn moves its row away, so the next one meets another. The limit keeps one call short.
     FOR turn IN 1..1000 LOOP
@@ -84,7 +123,8 @@ BEGIN
         SELECT * INTO told FROM souqak.notifications n WHERE n.id = next.notification_id;
         SELECT * INTO profile FROM souqak.shopper_profiles p WHERE p.account_id = next.person_id;
         target := CASE next.channel
-            WHEN 'email' THEN CASE WHEN souqak.owns_email(next.person_id, profile.email) THEN profile.email END
+            WHEN 'email' THEN CASE WHEN told.kind = 'account.email.changed' THEN next.address
+                WHEN souqak.owns_email(next.person_id, profile.email) THEN profile.email END
             WHEN 'sms' THEN profile.phone END;
         problem := CASE
             WHEN next.send_after < moment - interval '2 days' THEN 'expired'
@@ -99,12 +139,23 @@ BEGIN
         END IF;
 
         -- Asked again now: the notice may have waited, or the person changed the hours since.
+        SELECT k.topic = 'security' INTO safety FROM souqak.notification_kinds k WHERE k.kind = told.kind;
         quiet_until := NULL;
         SELECT souqak.after_quiet_hours(moment, s.quiet_from, s.quiet_to) INTO quiet_until
-        FROM souqak.notification_settings s, souqak.notification_kinds k
-        WHERE s.person_id = next.person_id AND s.quiet AND k.kind = told.kind AND k.topic <> 'security';
+        FROM souqak.notification_settings s
+        WHERE s.person_id = next.person_id AND s.quiet AND NOT safety;
         IF quiet_until > moment THEN
             UPDATE souqak.simulated_outbox o SET due_at = quiet_until WHERE o.id = next.id;
+            CONTINUE;
+        END IF;
+
+        -- One that was not taken costs nothing and does not count. An unknown limit is none left.
+        IF next.channel = 'sms' AND ((SELECT count(*) FROM souqak.simulated_outbox o
+                WHERE o.person_id = next.person_id AND o.channel = 'sms' AND o.claimed_at > moment - interval '1 day'
+                    AND (o.state IN ('sending', 'sent') OR o.reason = 'unanswered'))
+            < sms_per_day - CASE WHEN safety THEN 0 ELSE sms_per_day / 5 END) IS NOT TRUE THEN
+            UPDATE souqak.simulated_outbox o SET state = 'failed', reason = 'limit', ended_at = moment
+            WHERE o.id = next.id;
             CONTINUE;
         END IF;
 
@@ -151,10 +202,10 @@ BEGIN
 END
 $$;
 
-REVOKE ALL ON FUNCTION souqak.claim_outbox(text[]), souqak.mark_outbox_sent(bigint, uuid),
+REVOKE ALL ON FUNCTION souqak.claim_outbox(text[], integer), souqak.mark_outbox_sent(bigint, uuid),
     souqak.mark_outbox_failed(bigint, uuid, text) FROM PUBLIC;
 GRANT USAGE ON SCHEMA souqak TO sq_worker;
-GRANT EXECUTE ON FUNCTION souqak.claim_outbox(text[]), souqak.mark_outbox_sent(bigint, uuid),
+GRANT EXECUTE ON FUNCTION souqak.claim_outbox(text[], integer), souqak.mark_outbox_sent(bigint, uuid),
     souqak.mark_outbox_failed(bigint, uuid, text) TO sq_worker;
 
 COMMIT;
