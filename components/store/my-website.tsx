@@ -5,7 +5,7 @@ import css from "./my-website.module.css";
 const at = (value: string, lang: Locale) => new Date(value).toLocaleString(lang === "ar" ? "ar-SA-u-ca-gregory-nu-latn" : "en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Riyadh" });
 
 /** "My website" in the dashboard: how the website stands, and the way into the editor. */
-export function MyWebsite({ lang, store, name, draft, mayEdit }: { lang: Locale; store: string; name: Text; draft: Draft; mayEdit: boolean }) {
+export function MyWebsite({ lang, store, name, draft, open, mayEdit }: { lang: Locale; store: string; name: Text; draft: Draft; open: boolean; mayEdit: boolean }) {
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
   return (
     <div className={css.page}>
@@ -15,9 +15,10 @@ export function MyWebsite({ lang, store, name, draft, mayEdit }: { lang: Locale;
         <p>{draft.data ? t("غيّر النصوص والألوان والأقسام وترتيبها.", "Change the words, the colours, the sections and their order.")
           : t("ابدأ من صفحة جاهزة ثم غيّر كل ما فيها. لا يراها أحد قبل أن تنشرها.", "Start from a ready page, then change everything in it. Nobody sees it before you publish it.")}</p>
         <dl>
-          <div><dt>{t("للمتسوقين", "For shoppers")}</dt><dd className={draft.live ? css.on : css.off}>{draft.live ? t("منشور", "Published") : t("غير منشور", "Not published")}</dd></div>
+          <div><dt>{t("للمتسوقين", "For shoppers")}</dt><dd className={draft.live && open ? css.on : css.off}>{!draft.live ? t("غير منشور", "Not published") : open ? t("منشور", "Published") : t("منشور، ولا يظهر بعد", "Published, not visible yet")}</dd></div>
           {draft.savedAt && <div><dt>{t("آخر حفظ", "Last saved")}</dt><dd><bdi>{at(draft.savedAt, lang)}</bdi></dd></div>}
         </dl>
+        {draft.live && !open && <p>{t("متجرك غير مفتوح الآن. سيرى المتسوقون الموقع عندما يُفتح.", "Your store is not open now. Shoppers see the website once it opens.")}</p>}
         <a className={css.main} href={"/vendor/site/edit?store=" + store}>{!mayEdit ? t("شاهد الموقع", "Look at the website") : draft.data ? t("عدّل الموقع", "Edit the website") : t("ابدأ الآن", "Start now")}</a>
       </section>
     </div>

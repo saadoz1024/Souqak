@@ -68,7 +68,11 @@ test("staff and users of a store", async t => {
     const who = app.person(people.sara);
     const [found, ...more] = good(await listInvitations(who)).invitations;
     assert.deepEqual([found, more], [{ id: invited.id, store: { id: "shop-one", name: "Shop shop-one" }, role: "orders",
-      permissions: role.orders, expiresAt: invited.expiresAt }, []]);
+      permissions: role.orders, expiresAt: invited.expiresAt, expired: false }, []]);
+    // A store without a name of its own is called as on an order.
+    await db.exec("UPDATE souqak.stores SET label=NULL WHERE id='shop-one'");
+    assert.equal(good(await listInvitations(who)).invitations[0].store.name, "shop-one");
+    await db.exec("UPDATE souqak.stores SET label='Shop shop-one' WHERE id='shop-one'");
     assert.deepEqual(good(await listInvitations(app.person(people.omar))).invitations, []);
     assert.equal(why(await acceptInvitation(app.person(people.omar), invited.id)), "missing");
     // The address is not confirmed.
@@ -163,8 +167,8 @@ test("staff and users of a store", async t => {
     assert.equal(why(await changePerson(omar, manager.id, { action: "rights", revision: manager.revision, permissions: ["vendor.order.read"] })), "own");
     const sara = (await list(omar, { search: "sara" })).people[0];
     const give = permissions => changePerson(omar, sara.id, { action: "rights", revision: sara.revision, permissions });
-    assert.equal(why(await give(["vendor.money.withdraw"])), "beyond", "a manager does not hold it");
-    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["vendor.money.withdraw"] })).person;
+    assert.equal(why(await give(["business.plan.manage"])), "beyond", "a manager does not hold it");
+    const raised = good(await changePerson(owner, sara.id, { action: "rights", revision: sara.revision, permissions: ["business.plan.manage"] })).person;
     for (const input of [{ action: "stop" }, { action: "remove" }, { action: "edit", name: "x", role: "orders" }, { action: "rights", permissions: ["vendor.order.read"] }])
       assert.equal(why(await changePerson(omar, sara.id, { revision: raised.revision, ...input })), "beyond", input.action);
     good(await changePerson(owner, sara.id, { action: "edit", revision: raised.revision, name: "Sara", role: "products" }));
@@ -191,7 +195,8 @@ test("staff and users of a store", async t => {
     found = good(await changePerson(owner, found.id, { action: "renew", revision: found.revision })).person;
     await db.query("UPDATE team_private.people SET expires_at=now() - interval '1 second' WHERE id=$1", [found.id]);
     assert.equal((await invitation()).expired, true);
-    assert.deepEqual(good(await listInvitations(noura)).invitations, []);
+    const ended = async who => good(await listInvitations(who)).invitations.map(({ id, expired }) => [id, expired]);
+    assert.deepEqual([await ended(noura), await ended(app.person(people.omar))], [[[found.id, true]], []], "only for the invited account");
     assert.equal(why(await acceptInvitation(noura, found.id)), "expired");
     found = good(await changePerson(owner, found.id, { action: "renew", revision: found.revision })).person;
     assert.equal(found.expired, false);

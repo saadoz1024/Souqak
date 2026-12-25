@@ -1,6 +1,7 @@
 // The vendor's first page: how the application stands and which steps are done. Server only.
 import type { StartScreen, Start, StepState } from "../vendor-start.ts";
 import { readApplication, readSetup, type Application } from "./applications.ts";
+import { readOpening } from "./opening.ts";
 import { readPlan } from "./plans.ts";
 import { listProducts } from "./products.ts";
 import { app, type App, type Business, type Member } from "./request.ts";
@@ -10,18 +11,21 @@ import { isRegistered } from "./vendor-documents.ts";
 const phases = { draft: "draft", submitted: "checking", more: "correction", refused: "refused" } as const;
 const both = (name: unknown) => typeof name === "string" && name ? { ar: name, en: name } : null;
 
-function beforeApproval({ status, steps, reason }: Application & { status: keyof typeof phases }): Start {
-  const store = steps.store as { name?: unknown; link?: unknown } | undefined;
+function beforeApproval({ status, steps, reason, plansOffered }: Application & { status: keyof typeof phases }): Start {
+  const store = steps.store as { name?: unknown; link?: unknown } | undefined, wanted = (steps.plan as { planId?: string } | undefined)?.planId;
+  const plan = plansOffered.find(({ id }) => id === wanted);
   return {
     phase: phases[status], store: null, name: both(store?.name), link: typeof store?.link === "string" ? store.link : null, reason,
     registered: isRegistered({ steps }),
-    // There is no store yet, so nothing of it can be done.
-    site: { state: "open", drafted: false }, product: "open", shipping: "open", plan: { state: "open", name: null }, products: 0,
+    // There is no store yet, so nothing of it can be done. Only the plan can be chosen before.
+    site: { state: "open", drafted: false }, product: "open", shipping: "open", plan: { state: plan ? "done" : "open", name: plan ? { ar: plan.nameAr, en: plan.nameEn } : null }, products: 0,
+    opening: null, ownCorrection: false,
   };
 }
 
-async function ofStore(member: Member, { id, name }: Business): Promise<StartScreen> {
-  const [setup, site, plan, list] = await Promise.all([readSetup(member), readSitePage(member, "home"), readPlan(member), listProducts(member, { size: "1" })]);
+async function ofStore(member: Member, { id, name, permissions }: Business): Promise<StartScreen> {
+  const [setup, site, plan, list, opening, own] = await Promise.all([readSetup(member), readSitePage(member, "home"), readPlan(member),
+    listProducts(member, { size: "1" }), readOpening(member), readApplication(member)]);
   if (!setup.ok) return { kind: setup.code === "denied" ? "denied" : "failed" };
   const step = (wanted: string): StepState => setup.value.steps.find(one => one.name === wanted)?.state ?? "unknown";
   const page = site.ok ? site.value as { data: unknown; live: string | null } : null;
@@ -33,6 +37,8 @@ async function ofStore(member: Member, { id, name }: Business): Promise<StartScr
     product: step("product"), shipping: step("shipping"),
     plan: { state: !chosen ? "unknown" : chosen.current ? "done" : "open", name: named ? { ar: named.nameAr, en: named.nameEn } : null },
     products: list.ok ? list.value.counts.all : null,
+    opening: opening.ok ? { open: opening.value.open, missing: opening.value.missing, may: permissions.includes("vendor.store.open"), account: member.accountId } : null,
+    ownCorrection: own.ok && own.value?.kind === "vendor" && own.value.status === "more",
   } };
 }
 

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Locale, Product } from "../../lib/catalog";
 import { signOut } from "../../lib/sign-in";
+import { dropOldUnsaved } from "../../lib/site-unsaved";
 import type { Basket } from "../../lib/server/shopper-basket";
 import type { Visitor } from "../../lib/visitor";
 import { MenuIcon, type MenuIconName } from "./dashboard-icons";
@@ -32,9 +33,11 @@ const places: { key: string; icon: MenuIconName; on?: MenuIconName; ar: string; 
   { key: "suppliers", icon: "users", ar: "الموردين", en: "Suppliers" },
   { key: "investment", icon: "invest", ar: "الاستثمار", en: "Investment" },
   { key: "factories", icon: "factory", ar: "المصانع", en: "Factories" },
+  { key: "services", icon: "services", ar: "الخدمات", en: "Services" },
   { key: "digital", icon: "box", ar: "المنتجات الرقمية", en: "Digital products" },
   { key: "categories", icon: "shapes", ar: "الفئات والسمات", en: "Categories and attributes" },
   { key: "customers", icon: "users", ar: "العملاء", en: "Customers" },
+  { key: "staff", icon: "users", ar: "الموظفين واليوزرات", en: "Staff and users", href: "/vendor/staff" },
   { key: "wallet", icon: "wallet", ar: "المحفظة", en: "Wallet" },
   { key: "buy", icon: "buy", ar: "شراء من متاجر اخرى", en: "Buy from other stores" },
   { key: "settings", icon: "gear", ar: "إعدادات المتجر", en: "Store settings" },
@@ -54,6 +57,9 @@ export function Dashboard({ lang, current, header, locked = false, phoneMenu = f
   // The header asks each time the person comes back to this tab.
   const [other, setOther] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
+
+  // Unsaved website work that nobody came back for.
+  useEffect(() => dropOldUnsaved(), []);
 
   async function leave() {
     if (busy) return;

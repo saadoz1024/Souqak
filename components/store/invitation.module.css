@@ -1,0 +1,45 @@
+/* The invitation to a store, as in the drawing of 23 December 2026. */
+.page { display: flex; flex-direction: column; min-block-size: 100vh; background: #f9fafc; font-size: 14px; line-height: 20px; }
+.top { display: flex; align-items: center; justify-content: space-between; block-size: 100px; padding-inline: 40px; border-block-end: 1px solid #e9ebf0; background: #fff; }
+.top a, .top button { display: grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; }
+.top button { color: #686e7d; }
+.top img { block-size: 60px; }
+.middle { flex: 1; display: grid; grid-template-columns: minmax(0, 480px); place-content: center; padding: 40px 16px; }
+.card { padding: 40px 24px 24px; border: 1px solid #e9ebf0; border-radius: 16px; background: #fff; }
+.mark { display: grid; place-items: center; inline-size: 64px; block-size: 64px; margin: 0 auto 16px; border-radius: 50%; outline: 1px solid transparent; color: #7444a4; background: rgb(116 68 164 / 5%); }
+.card h1 { color: #1f242e; font-size: 24px; font-weight: 600; line-height: 32px; text-align: center; overflow-wrap: anywhere; }
+.card h1:focus { outline: 0; }
+.lead { margin-block-start: 8px; color: #4e5663; text-align: center; }
+.facts { margin-block-start: 24px; border: 1px solid #f1f3f7; border-radius: 12px; }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; }
+.facts div + div { border-block-start: 1px solid #f1f3f7; }
+.facts dt { flex: none; color: #686e7d; }
+.facts dd { margin: 0; font-weight: 500; text-align: end; overflow-wrap: anywhere; }
+.card h2 { margin-block: 24px 8px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.rights { display: grid; gap: 4px; }
+.rights li { display: flex; align-items: center; gap: 12px; min-block-size: 36px; }
+.rights svg { flex: none; color: #7444a4; }
+.rights small { margin-inline-start: auto; color: #686e7d; font-size: 12px; }
+.note { display: flex; gap: 8px; margin-block-start: 16px; padding: 12px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; font-size: 12px; line-height: 18px; }
+.note svg { flex: none; }
+.error { margin-block-start: 16px; color: #c93527; }
+.error a { text-decoration: underline; }
+.answers { display: grid; gap: 12px; margin-block-start: 24px; }
+.main, .second { display: grid; place-items: center; inline-size: 100%; min-block-size: 48px; padding: 8px 24px; border: 1px solid transparent; border-radius: 12px; font-size: 16px; font-weight: 500; line-height: 24px; text-align: center; }
+.main { color: #fff; background: #7444a4; }
+.main:hover { background: #623890; }
+.main:disabled, .main[aria-disabled] { opacity: .5; cursor: not-allowed; }
+.second { color: #1f242e; background: #f1f3f7; }
+.lead + .main, .lead + .second { margin-block-start: 24px; }
+.choices { display: grid; gap: 8px; margin-block-start: 24px; }
+.choices a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 56px; padding: 8px 16px; border: 1px solid #e9ebf0; border-radius: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.choices a:hover { border-color: #7444a4; }
+.choices small { flex: none; color: #686e7d; font-size: 12px; font-weight: 400; }
+.who { margin-block-start: 16px; color: #686e7d; font-size: 12px; line-height: 18px; text-align: center; overflow-wrap: anywhere; }
+.who button { min-block-size: 44px; color: #7444a4; text-decoration: underline; }
+@media (max-width: 760px) {
+  .top { block-size: 76px; padding-inline: 16px; }
+  .top img { block-size: 44px; }
+  .middle { place-content: start stretch; grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .card { padding: 24px 16px 16px; }
+}

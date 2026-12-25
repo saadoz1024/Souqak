@@ -235,5 +235,29 @@
   [
     "2027-01-03-owner-team-rights.sql",
     "64e784d2143a3385215b175488657a63575dee1acdb3b3c575acfe30da96aebc"
+  ],
+  [
+    "2027-01-04-owner-takes-money.sql",
+    "169f30bdd8d036077a2524138eb65a1ffc9fbfe502fe4dfb3c7e0eafe26e9c08"
+  ],
+  [
+    "2027-01-05-ready-to-ship.sql",
+    "247fa64179c07c74f5505fe8e9cd6d31fe01d408842c269e660ee4c2fe37bcb0"
+  ],
+  [
+    "2027-01-06-services.sql",
+    "814893270870503c47958d840a3cae69dfee16091791f5f57aced9ea469c5550"
+  ],
+  [
+    "2027-01-07-affiliates.sql",
+    "9cd4269fff78a0806facbd2225f9e0baeb2a6fcac0922faf1e29be102db0f99c"
+  ],
+  [
+    "2027-01-08-ended-invitations.sql",
+    "30ddad5f60135ff68a5d90bd2b47aa2d4228f66321ab3385dc624327c5aa61e1"
+  ],
+  [
+    "2027-01-09-booking.sql",
+    "19b3e503c2bb8793c7fa18c235959bbfee578957714f111ad52b0be1a486a7ec"
   ]
 ]

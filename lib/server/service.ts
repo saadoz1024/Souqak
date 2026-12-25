@@ -1,5 +1,6 @@
 // What applications, staff review and support share: one database function per step, field
 // checks, and the order of a route. The answers have the form of route.ts. Server only.
+import type { Closed } from "./access-switches.ts";
 import type { App } from "./request.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.ts";
@@ -7,7 +8,7 @@ import { failed, readJson, refuse as refuseRequest, send, stop } from "./route.t
 // Every outcome a function may name. route.ts gives each its status.
 const outcomes = new Set([
   "denied", "own", "beyond", "missing", "stale", "closed", "taken", "last", "reused", "unavailable", "unconfirmed",
-  "uploads_closed", "not_ready", "last_owner", "expired",
+  "uploads_closed", "not_ready", "last_owner", "expired", "undecided",
 ] as const);
 export type Failure = typeof outcomes extends Set<infer Code> ? Code : never;
 
@@ -17,7 +18,7 @@ export type Errors = Record<string, FieldError>;
 export type Result<T> =
   | { ok: true; value: T }
   | { ok: false; code: "invalid"; errors: Errors }
-  | { ok: false; code: Failure; revision?: string; missing?: string[] };
+  | { ok: false; code: Failure | Closed; revision?: string; missing?: string[] };
 
 export const refuse = (code: Failure) => ({ ok: false, code }) as const;
 export const invalid = (errors: Errors) => ({ ok: false, code: "invalid", errors }) as const;

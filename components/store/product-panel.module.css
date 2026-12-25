@@ -1,0 +1,88 @@
+/* V054, the product beside the list, and the waybill. */
+.panel { position: fixed; inset-block: 0; inset-inline: auto 0; inline-size: 480px; max-inline-size: 100%; block-size: 100dvh; max-block-size: none; margin: 0; padding: 0; border: 0; overflow-y: auto; color: #1f242e; background: #fff; font-size: 14px; line-height: 20px; }
+.panel::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
+.inside { display: flex; flex-direction: column; gap: 20px; min-block-size: 100%; padding: 24px; }
+.panel h2, .panel h3, .panel p, .panel dl, .panel dd, .panel ul { margin: 0; padding: 0; list-style: none; }
+.panel h2:focus { outline: none; }
+.top { display: flex; align-items: flex-start; gap: 12px; padding-block-end: 16px; border-block-end: 1px solid #f1f3f7; }
+.top > div { flex: 1; }
+.top h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.top p { color: var(--purple); font-weight: 500; }
+.icon { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; margin-block-start: -6px; border-radius: 12px; }
+.icon:hover { background: #f1f3f7; }
+.name { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.name h3 { min-inline-size: 0; font-size: 18px; font-weight: 500; line-height: 26px; overflow-wrap: anywhere; }
+.picture { display: grid; place-items: center; block-size: 200px; border-radius: 16px; background: #f1f3f7; overflow: hidden; }
+.picture img { inline-size: 100%; block-size: 200px; object-fit: contain; }
+.picture span { display: grid; justify-items: center; gap: 8px; color: #686e7d; }
+.panel section { display: grid; gap: 12px; }
+.panel section > h3, .row h3 { font-size: 16px; font-weight: 600; line-height: 24px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.choice.choice.choice { inline-size: 160px; min-block-size: 44px; font-size: 14px; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.facts div { padding: 12px 16px; border: 1px solid #f1f3f7; border-radius: 12px; background: #f9fafc; }
+.facts div:last-child { grid-column: 1 / -1; }
+.facts dt, .bill dt { color: #686e7d; font-size: 12px; line-height: 18px; }
+.facts dd { font-size: 16px; font-weight: 500; line-height: 24px; }
+.facts .price { color: var(--purple); }
+.words { color: #4e5663; white-space: pre-line; overflow-wrap: anywhere; }
+.words[data-short] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.link, .trouble button, .trouble a { justify-self: start; min-block-size: 44px; color: var(--purple); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.trouble a { display: inline-flex; align-items: center; }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.figures li { display: grid; gap: 4px; padding: 12px; border: 1px solid #f1f3f7; border-radius: 12px; }
+.figures svg { color: var(--purple); }
+.figures span { color: #686e7d; font-size: 12px; line-height: 18px; }
+.figures b { font-size: 16px; font-weight: 600; line-height: 24px; }
+.quiet { color: #686e7d; }
+.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block-start: auto; padding-block-start: 4px; }
+.answers[data-one] { grid-template-columns: 1fr; }
+.answers button { display: flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding-inline: 12px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 500; }
+.answers button:disabled { opacity: .5; cursor: default; }
+.answers p { grid-column: 1 / -1; color: #686e7d; font-size: 12px; line-height: 18px; }
+.answers .main { color: #fff; background: var(--purple); }
+.answers .main:not(:disabled):hover { background: #623890; }
+.answers .print { border-color: var(--purple); color: var(--purple); background: #fff; }
+.answers .print:hover { background: #f1f3f7; }
+.answers .bad { grid-column: 1 / -1; color: #b92f55; background: #fdf8f9; }
+.lead { font-size: 16px; font-weight: 500; line-height: 24px; }
+.parcels { display: grid; gap: 12px; margin: 0; padding: 0; border: 0; }
+.parcels legend { margin-block-end: 12px; padding: 0; color: #4e5663; }
+.parcels label { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border: 1px solid #8d93a2; border-radius: 12px; cursor: pointer; }
+.parcels label:has(:checked) { border-color: var(--purple); background: rgb(116 68 164 / 5%); }
+.parcels label:has(:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px; }
+.parcels input { inline-size: 18px; block-size: 18px; margin: 2px 0 0; outline: none; accent-color: var(--purple); }
+.parcels label > span { display: grid; gap: 2px; min-inline-size: 0; overflow-wrap: anywhere; }
+.parcels b { font-weight: 500; }
+.parcels small { color: #686e7d; font-size: 12px; line-height: 18px; }
+.none { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; border: 1px solid #f1f3f7; border-radius: 16px; text-align: center; }
+.none svg { color: #686e7d; }
+
+.bill { border: 1px solid #1f242e; color: #000; background: #fff; }
+.bill p.trial { padding: 8px 12px; border-block-end: 1px solid #1f242e; font-weight: 600; text-align: center; }
+.bill dl { display: grid; grid-template-columns: 1fr 1fr; }
+.bill dl > div { padding: 10px 12px; border-block-end: 1px solid #d1d5de; }
+.bill dl > div:last-child { border: 0; }
+.bill [data-wide] { grid-column: 1 / -1; }
+.bill dt { color: #4e5663; }
+.bill dd { font-weight: 500; overflow-wrap: anywhere; }
+.bill dd > span { display: block; font-weight: 400; }
+.bill .number { font-size: 18px; font-weight: 600; line-height: 28px; }
+.bill li { display: flex; justify-content: space-between; gap: 12px; }
+.sheet { display: none; }
+
+@media (max-width: 640px) {
+  .panel { inline-size: 100%; }
+  .inside { padding: 16px; }
+}
+/* A waybill is printed on a label of 100 x 150 mm. */
+@page waybill { size: 100mm 150mm; margin: 4mm; }
+@media print {
+  body:has(> .sheet) > :not(.sheet) { display: none !important; }
+  .sheet { display: block; page: waybill; font-size: 14px; line-height: 20px; }
+  .sheet ul, .sheet dl, .sheet dd, .sheet p { margin: 0; padding: 0; list-style: none; }
+  .sheet .bill p.trial { padding: 8px 12px; }
+}
+@media (forced-colors: active) {
+  .facts div, .figures li, .parcels label, .picture { outline: 1px solid transparent; }
+}

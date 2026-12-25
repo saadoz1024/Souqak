@@ -1,0 +1,35 @@
+/* The drawing "choose a plan" of 23 December 2026, in the dashboard's frame. */
+.page { inline-size: 100%; max-inline-size: 1104px; }
+.title { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-block-end: 24px; }
+.title h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.title p { color: var(--grey); }
+.period { display: flex; flex: none; min-inline-size: 0; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 99px; background: #f9fafc; }
+.period label { display: flex; align-items: center; justify-content: center; min-block-size: 44px; padding-inline: 16px; border: 1px solid transparent; border-radius: 99px; color: var(--grey); cursor: pointer; }
+.period label:has(:checked) { border-color: var(--purple); color: var(--purple); background: #fff; font-weight: 500; }
+.period label:has(:focus-visible) { outline: 2px solid var(--purple); outline-offset: 3px; }
+.note, .now { display: flex; align-items: center; gap: 8px; margin-block-end: 12px; padding: 12px 16px; border: 1px solid #ecd9a0; border-radius: 12px; color: #6b5310; background: #fefce8; }
+.note svg { flex: none; }
+.now { border-color: var(--line); color: #1f242e; background: #fff; }
+.trouble { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; color: #b92f55; background: #fdf8f9; }
+.trouble p { flex: 1; min-inline-size: 200px; }
+.trouble button { min-block-size: 44px; padding: 8px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: #fff; font-weight: 500; }
+.plans, .plan ul { margin: 0; padding: 0; list-style: none; }
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.plan { display: flex; flex-direction: column; min-inline-size: 0; padding: 16px; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 24px; margin-block-end: 16px; }
+.head h2 { font-size: 18px; font-weight: 500; line-height: 24px; }
+.price { font-size: 20px; font-weight: 600; line-height: 30px; }
+.plan small { color: var(--grey); font-size: 12px; line-height: 18px; }
+.plan ul { display: grid; flex: 1; align-content: start; gap: 12px; margin-block: 16px; padding-block-start: 16px; border-block-start: 1px solid #f1f3f7; }
+.plan ul li { display: flex; align-items: center; gap: 8px; }
+.plan ul svg { flex: none; }
+.second { background: var(--surface); }
+.second:hover { background: #e9ebf0; }
+.none { padding: 48px 24px; text-align: center; }
+.later { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-block-start: 12px; padding: 16px; }
+.small { flex: none; min-block-size: 44px; font-size: 14px; line-height: 20px; }
+
+@media (max-width: 760px) {
+  .title, .later { flex-direction: column; align-items: stretch; gap: 16px; }
+  .period label { flex: 1; }
+}

@@ -15,6 +15,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { drawPictures } from "../tests/fixtures/product-pictures.mjs";
 import { addShopProducts } from "../tests/fixtures/shop-products.mjs";
+import { addReadyOrders } from "../tests/fixtures/ready-orders.mjs";
+import { addStaff } from "../tests/fixtures/staff.mjs";
 import { openTestPeople } from "../tests/fixtures/test-people.mjs";
 import { openTestUploads } from "../tests/fixtures/test-uploads.mjs";
 import { addApplicants } from "../tests/fixtures/vendor-applicants.mjs";
@@ -26,6 +28,18 @@ const port = Number(positionals.find(name => /^\d+$/.test(name)) ?? 3150);
 const hostname = "127.0.0.1";
 const origin = `http://${hostname}:${port}`;
 
+// First of all: a port that is taken ends this here with an error, before it draws the pictures and later removes them
+// from under the run that has the port. It used to end with 0 although no check ran.
+let started = false;
+const server = createServer((request, response) => {
+  if (!started) return void response.writeHead(503).end();
+  answer(request, response).catch(error => { console.error(error); response.destroy(); });
+});
+await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done)).catch(error => {
+  console.error(`No check ran: ${origin} cannot be opened (${error.code}).`);
+  process.exit(1);
+});
+
 process.env.NODE_ENV = dev ? "development" : "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.SOUQAK_DASHBOARD_ORIGIN = origin;
@@ -33,6 +47,9 @@ const { people, as, addPerson, database, close } = await openTestPeople({ origin
 // In a store of their own, so that the vendor's list shows the test products with our own pictures.
 await addShopProducts(as, "test-two");
 const applicants = await addApplicants({ as, addPerson, database });
+// Only for the check of the product panel: they change the stock that the other checks count.
+if (process.env.SOUQAK_ORDERS === "ready") await addReadyOrders({ people, database, as });
+await addStaff({ people, database, as });
 const uploads = process.env.SOUQAK_TEST_UPLOADS === "1" ? await openTestUploads({ as }) : null;
 // Only while this runs (Git ignores them there): the real app must not carry test pictures.
 // SOUQAK_PICTURES=ready: several of these run side by side, and who started them draws and removes the pictures.
@@ -41,7 +58,8 @@ process.once("exit", () => { for (const file of pictures) rmSync(file, { force: 
 
 const { default: next } = await import("next");
 const app = next({ dev, hostname, port, webpack: true });
-await app.prepare();
+// The open port would keep this running after a failed start, such as one without a build.
+await app.prepare().catch(error => { console.error(error); process.exit(1); });
 const handle = app.getRequestHandler();
 async function answer(request, response) {
   if (!uploads || !/^\/api\/(files|applications)\//.test(request.url)) return handle(request, response);
@@ -52,8 +70,7 @@ async function answer(request, response) {
   response.writeHead(found.status, Object.fromEntries(found.headers));
   response.end(Buffer.from(await found.arrayBuffer()));
 }
-const server = createServer((request, response) => void answer(request, response).catch(error => { console.error(error); response.destroy(); }));
-await new Promise((done, failed) => server.once("error", failed).listen(port, hostname, done));
+started = true;
 console.log("Ready: " + origin);
 
 async function stop() {
@@ -65,7 +82,7 @@ async function stop() {
 }
 if (check) {
   try {
-    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, applicants, uploads });
+    await (await import(pathToFileURL(resolve(check)).href)).default({ origin, people, as, addPerson, database, applicants, uploads });
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

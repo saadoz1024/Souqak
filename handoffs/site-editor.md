@@ -5,19 +5,25 @@
 - Updated: 23 December 2026
 
 ## Next
-State on 23 December, 13:45. **Steps 1 and 2 passed on a finished build with the repairs below, every part, no browser errors.** Pictures looked at: good.
+State on 23 December, 15:05. Branch `app/site-editor`, joined with `backend/base` 0b0c69cf. **Code Review passed steps 1 and 2 at `c2646769`** (`save/site-editor`); Frontend has the commit id for app/join.
 
-1. **Code Review of 6d228c40: two faults, two small things. Repaired in the commit that brings this text; Code Review has to read it.** `lib/site-editor.ts` (a page that did arrive stays known), `keepMine` in `editor.tsx` (their version aside before saving),
-   `Goods` in `fields.tsx` (ticking moves nothing), `Sections` in `editor.tsx` (looks up again after 10 seconds). Also the zoom box stands level. Every one has a test that was seen to fail on the build without the repair.
-   When Code Review has passed: send Frontend (app/join, thread mcp:launch:c7c91fabf074ddcb281c48c111eab27627cf28685923a5b8aa5312ead8553c67) the commit id; it holds d7b39f32 and waits.
-2. **The reload: proven.** The development server loads open pages again while it compiles another one (`watch.mjs`: again and again). A finished build with 8 other addresses opened beside it: never. One reload on purpose gives the old symptom (`reload.mjs`).
-3. `sh D:/Souqak-Setup/plan/logs-editor/all.sh` builds and runs every job on its own port (3161 to 3166), then the watch on a development server (3167). Logs are named after the jobs; `all.sh nobuild` skips the build.
-4. Unsaved work and a reload: Head wants it to survive. Not built; the way proposed in the report to Head waits for an answer.
-5. Then step 3: publish and versions. **Merge `backend/base` 635a1cd9 first** (Backend, 23 December: reviewed, tested, pushed; one conflict, in `handoffs/backend-site-pages.md`). It brings `keep: true` on `save` (use it in `keepMine`), `open` in `GET .../home` and in the answer to `publish` (after `show`, read again), and `GET|POST /api/vendor/opening/{store}`. A local database with an earlier `2026-12-31-store-opening.sql` must be rebuilt.
-   Code Review wants to see the part where links get real addresses.
+1. **Code Review has to read what came after `c2646769`:** unsaved work, step 3 and the repair of their one small fault (`keepMine` in `editor.tsx`: a lost answer and a third person who saves). Their repairs come first. Then give Frontend the commit that passed.
+2. **Unsaved work: built** (`lib/site-unsaved.ts`, `Header` in `editor.tsx`, forgotten in `lib/sign-in.ts`). One copy for each account, store and open page, in the browser's local storage: the page and the number of its draft, nothing else. Gone after saving,
+   "Throw it away", signing out and 7 days. A lock tells whether the page of a copy is still open. Checks: `tests/site-unsaved.test.ts`, `tests/site-unsaved-browser.mjs`.
+3. **Step 3: built** in `components/site-editor/publish.tsx`: "Publish" (saves first, then asks and lists what goes out), the list of versions, "Bring into the editor", "Show to shoppers". A store that is not open: said in the question, afterwards and on "My website".
+   Approving an application already writes name, link, logo and cover into the store page (`2026-12-24-13-applications.sql`), so they are only confirmed. The two fields appear only when name or link is missing.
+   Checks: `tests/site-editor.mjs` (route), `tests/site-publish-browser.mjs` (Chrome, reads the public address as a shopper).
+4. `sh D:/Souqak-Setup/plan/logs-editor/all.sh` builds and runs every job on its own port (3161 to 3169), three at once through `slot.sh`. `all.sh nobuild` skips the build. **Never edit the source while it builds.** Results: see "Last run".
+5. **Not built:** real addresses for the links in a store (`components/site/views.tsx`). No page on this branch shows a store to shoppers yet, so there is nowhere for them to lead. Code Review wants to see that part.
+6. **Before the first real vendor:** moving blocks by touch, and a real phone.
 
-Unsaved work today: it lives only in the open page. Leaving or reloading makes the browser ask first; after "yes", or after a crash, it is gone.
 Do not run `tsc` beside a development server: it reports missing files under `.next/dev/types`.
+
+## Last run
+23 December, 14:44 to 15:00, on a finished build: all seven Chrome jobs passed, no browser errors, the editor never loaded again by itself. The check of a lost answer and a third person failed on the build without the repair and passes with it.
+Pictures: `D:/Souqak-Setup/plan/shots-editor/publish` and `.../unsaved`. Afterwards the change of Frontend's 7a1035bf (one sign-in for each person) went into `tests/site-blocks-browser.mjs`; its three jobs ran again.
+The app refuses a person's fifth quick sign-in, and signing in ends the session before it: share the cookies between parts (`tests/fixtures/site-editor-page.mjs`).
+Not tested: Safari, Firefox, a real phone, a screen reader, real PostgreSQL for the new screens, the full suites.
 
 ## Code Review of step 1, 23 December: ISSUES, all seven repaired in 6d228c40
 Line numbers are those of d7b39f32; step 2 moved some. Each fix gets a test that fails without it. Commit these fixes apart from step 2, and send Code Review only that difference.

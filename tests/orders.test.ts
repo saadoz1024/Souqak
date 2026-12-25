@@ -172,7 +172,13 @@ test("a store's orders need vendor.order.read in that store", async () => {
   }
   assert.equal(calls.length, 0);
   assert.deepEqual(await listStoreOrders(member(["vendor.order.read"]), { status: "new", page: "2", size: "5" }), { ok: true, value: page });
-  assert.deepEqual(calls[0]!.values, ["new", 2, 5]);
+  assert.deepEqual(calls[0]!.values, ["new", 2, 5, null, null]);
+  await listStoreOrders(member(["vendor.order.read"]), { stage: "ready_to_ship", product: "cup" });
+  assert.deepEqual(calls[1]!.values, [null, 1, 10, "ready_to_ship", "cup"]);
+  for (const [field, value] of [["stage", "accepted"], ["stage", ""], ["product", ""], ["product", "x".repeat(201)]] as const)
+    assert.deepEqual(await listStoreOrders(member(["vendor.order.read"]), { [field]: value }),
+      { ok: false, code: "invalid", errors: { [field]: "invalid" } });
+  assert.equal(calls.length, 2);
 });
 
 test("without a database every route answers 404", async () => {

@@ -5,6 +5,16 @@
 .head { margin-block-end: 24px; }
 .head h1 { font-size: 18px; font-weight: 600; line-height: 28px; }
 .head p, .grey { color: var(--grey); }
+.own { display: flex; align-items: center; gap: 8px; min-block-size: 48px; margin-block-end: 12px; padding: 12px 16px; border: 1px solid #f9dbaf; border-radius: 12px; color: #b54708; background: #fef6ee; }
+.own span { flex: 1; }
+.own svg { flex: none; }
+.wrong { margin-block-start: 8px; color: #b92f55; text-align: start; }
+.ask { inline-size: 400px; max-inline-size: calc(100% - 34px); padding: 32px 24px 24px; border: 0; border-radius: 16px; color: #1f242e; background: #fff; text-align: center; }
+.ask::backdrop { background: rgb(12 10 32 / 20%); backdrop-filter: blur(4px); }
+.ask h2 { font-size: 20px; font-weight: 600; line-height: 30px; }
+.ask p { margin-block: 8px 24px; color: #4e5663; }
+.ask .button + .button { margin-block-start: 12px; }
+.quiet { background: var(--surface); }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) 370px; align-items: start; gap: 12px 20px; }
 .stack { display: grid; gap: 12px; }
 .card { border: 1px solid var(--line); border-radius: 16px; background: #fff; }

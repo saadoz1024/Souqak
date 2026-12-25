@@ -7,6 +7,7 @@ import { test } from "node:test";
 import * as ledger from "../lib/server/ledger.ts";
 import { changePlan, readPlan } from "../lib/server/plans.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
+import { nameOwners } from "./fixtures/team-people.mjs";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
 
 const home = { country: "SA", firstName: "Test", lastName: "Person", region: "riyadh", city: "Riyadh", district: null,
@@ -20,6 +21,7 @@ test("money", async t => {
   await admin(`CREATE OR REPLACE FUNCTION souqak.password_confirmed(step text) RETURNS boolean LANGUAGE sql STABLE
     AS $$ SELECT coalesce(current_setting('test.confirmed', true) = step, false) $$`);
   await admin("UPDATE souqak.memberships SET permissions = permissions || $1::text[]", [money]);
+  await nameOwners(admin, { "shop-a": [a.id], "shop-b": [b.id] });
 
   /** `claims` lets a test lie to the server check, to prove that the database refuses by itself. */
   function member(person, store, permissions = money) {
