@@ -91,6 +91,39 @@ export default async function check({ origin, people, addPerson, applicants, upl
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
+  /** The cards of the choice (V002): none stands half empty, no title touches its round choice, and a picture stands on its card's own colour. */
+  async function cards(page) {
+    for (const [value, band, below, beside] of await page.evaluate(() => [...document.querySelectorAll("main label:has(input[type=radio])")].map(card => {
+      const words = node => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); };
+      const edge = card.getBoundingClientRect(), round = card.querySelector("input").getBoundingClientRect(), [title, text] = [...card.querySelectorAll("span")].map(words);
+      const parts = [round, card.querySelector("img")?.getBoundingClientRect(), title, text].filter(Boolean).sort((a, b) => a.top - b.top);
+      let reached = edge.top, band = 0;
+      for (const { top, bottom } of [...parts, { top: edge.bottom, bottom: edge.bottom }]) { band = Math.max(band, top - reached); reached = Math.max(reached, bottom); }
+      return [card.querySelector("input").value, band, title.top - round.bottom, Math.max(title.left - round.right, round.left - title.right)].map(one => typeof one === "number" ? Math.round(one) : one);
+    }))) {
+      assert.ok(band <= 48, `${value}: ${band} px of the card hold nothing`);
+      assert.ok(below >= 4 || beside >= 16, `${value}: the title stands ${beside} px beside the round choice`);
+    }
+    for (const input of await page.locator("main label:has(img) input[type=radio]").all()) {
+      await input.check();
+      const picture = input.locator("xpath=../img");
+      await picture.scrollIntoViewIfNeeded();
+      const box = await picture.boundingBox(), drawn = await page.screenshot({ clip: { x: Math.floor(box.x) - 4, y: Math.floor(box.y) - 4, width: Math.ceil(box.width) + 8, height: 12 } });
+      // Two pixels inside the picture along its top, where none of them has anything drawn, against the card beside it.
+      const steps = await page.evaluate(async data => {
+        const map = await createImageBitmap(new Blob([Uint8Array.from(atob(data), one => one.charCodeAt(0))])), at = new OffscreenCanvas(map.width, map.height).getContext("2d");
+        at.drawImage(map, 0, 0);
+        const colour = (x, y) => [...at.getImageData(x, y, 1, 1).data], card = colour(1, 1);
+        return Math.max(...Array.from({ length: map.width - 12 }, (_, x) => colour(x + 6, 6)).flatMap(one => one.map((part, i) => Math.abs(part - card[i]))));
+      }, drawn.toString("base64"));
+      assert.ok(steps <= 2, `${await input.inputValue()}: the picture's ground is ${steps} steps away from the colour of its chosen card`);
+    }
+    // In forced colours the ground can be black, and multiplied with black a picture is gone.
+    await page.emulateMedia({ forcedColors: "active" });
+    assert.deepEqual(await page.locator("main label img").evaluateAll(all => all.map(one => getComputedStyle(one).mixBlendMode).filter(one => one !== "normal")), [], "a picture in forced colours");
+    await page.emulateMedia({ forcedColors: "none" });
+    await page.locator("main input[value=vendor]").check();
+  }
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
   for (const lang of ["ar", "en"]) {
@@ -102,6 +135,7 @@ export default async function check({ origin, people, addPerson, applicants, upl
       assert.equal(await page.locator("html").getAttribute("dir"), n ? "ltr" : "rtl");
       // What was saved before stands in the fields. The five choices of the approved page, and the merchant is chosen first.
       if (step === "") assert.deepEqual(await main.getByRole("radio").evaluateAll(all => all.map(one => [one.value, one.checked])), [["investor", false], ["vendor", true], ["customer", false], ["supplier", false], ["factory", false]]);
+      if (step === "") await cards(page);
       if (step === "activity") assert.deepEqual(await main.locator("input:checked").evaluateAll(all => all.map(one => one.value)), ["home"]);
       if (step === "store") for (const pair of [["name", "بيت الخشب"], ["link", "wood-ask"], ["description", "متجر تجريبي"]]) await holds(...pair);
       if (step === "address") for (const pair of [["postalCode", "12345"], ["city", "Riyadh"], ["buildingType", "office"], ["fullAddress", "Example street 1"]]) await holds(...pair);
@@ -168,6 +202,8 @@ export default async function check({ origin, people, addPerson, applicants, upl
       await settle(page);
       assert.equal(await main.getByText(["أنت تسجّل كتاجر.", "You are registering as a merchant."][n]).count(), 1, "the page says what they are now");
       await shot(page, `register-documents-draft-${lang}-${width}`);
+      const invites = ["قم بإسقاط ملفاتك هنا، أو انقر للتصفح", "Drop your files here, or click to browse"][n], closed = ["رفع الملفات غير متاح بعد", "Uploading files is not available yet"][n];
+      assert.deepEqual([await main.getByText(invites, { exact: true }).count(), await main.getByText(closed, { exact: true }).count()], uploads ? [1, 0] : [0, 1], "the box asks for files only while it takes them");
       await healthy(page, errors, width);
       await change.click();
       await lands(page, at("") + "?again=1");

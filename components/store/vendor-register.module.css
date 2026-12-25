@@ -1,12 +1,13 @@
 /* What V002 and V005 to V007 have beside the shared step page (register-steps.module.css). Measures of the approved pages. */
 
-/* V002: the kinds of account */
+/* V002: the kinds of account. Three beside each other at every width above the phone, and the last two in the middle. */
 .kinds { width: 100%; max-width: 914px; padding: 40px 24px 24px; background: #fff; }
 .kinds h1 { margin-block: -5px; color: #1f242e; font-size: 28px; font-weight: 600; line-height: 42px; text-align: center; }
 .lead { max-width: 424px; margin: 12px auto 40px; color: var(--grey); font-size: 14px; line-height: 20px; text-align: center; }
 .kindList { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-bottom: 40px; }
-.kind { position: relative; display: flex; flex: 0 1 278px; flex-direction: column; align-items: center; min-height: 242px; padding: 24px 12px 16px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); outline: 1px solid transparent; text-align: center; cursor: pointer; }
-.kind img { height: 120px; max-width: 100%; margin-bottom: 24px; object-fit: contain; }
+.kind { position: relative; display: flex; flex: 0 1 min(278px, (100% - 32px) / 3); flex-direction: column; align-items: center; min-height: 242px; padding: 24px 12px 16px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); outline: 1px solid transparent; text-align: center; cursor: pointer; }
+/* The pictures were saved on white. Multiplied, the white takes the colour of the card. */
+.kind img { height: 120px; max-width: 100%; margin-bottom: 24px; object-fit: contain; mix-blend-mode: multiply; }
 .kindTitle { color: var(--ink); font-size: 20px; font-weight: 600; line-height: 30px; }
 .kindText { margin-top: 8px; color: var(--grey); font-size: 14px; line-height: 20px; }
 .kind input { appearance: none; position: absolute; top: 18px; inset-inline-start: 18px; width: 16px; height: 16px; margin: 0; border: 1px solid #8d93a2; border-radius: 50%; background: #fff; cursor: pointer; }
@@ -69,6 +70,10 @@
 /* V009 and the notices */
 .sign { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 24px; border-radius: 50%; background: #f8f6fa; color: var(--purple); outline: 1px solid transparent; }
 
+/* A card without a picture is as low as its words, and its title stands below the round choice. */
+@media (min-width: 761px) { .kind:not(:has(img)) { min-height: 0; padding-top: 44px; } }
+/* While the cards are narrower than 278 px, every English title takes two lines. Otherwise the shortest one alone takes one, and its card ends in an empty strip. */
+@media (min-width: 761px) and (max-width: 913px) { .kindTitle { max-inline-size: 160px; } }
 @media (max-width: 760px) {
   .kinds { padding: 24px 0 16px; }
   .kindList { margin-bottom: 24px; }
@@ -83,6 +88,7 @@
   .row, .uploads { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
+  .kind img { mix-blend-mode: normal; } /* on black nothing would be left of it */
   .kind:has(:checked), .choice:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; }
   .kind:has(:focus-visible), .choice:has(:focus-visible) { outline: 3px dashed CanvasText; outline-offset: -3px; }
   .kind input, .choice input { forced-color-adjust: none; }

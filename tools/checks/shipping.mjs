@@ -116,6 +116,9 @@ export default async function check({ origin, people, as, addPerson, database })
         await settle(page);
         await shot(page, label);
         assert.equal(await page.locator("html").getAttribute("dir"), n ? "ltr" : "rtl");
+        // The box above the companies has the three colours of a notice (docs/DESIGN-SYSTEM.md).
+        if (address === companies) assert.deepEqual(await main.locator("[class*=facts]").evaluateAll(all => all.map(one => getComputedStyle(one)).map(({ color, backgroundColor, borderTopColor }) => [color, backgroundColor, borderTopColor])),
+          [["rgb(107, 83, 16)", "rgb(254, 252, 232)", "rgb(236, 217, 160)"]], "the box has the colours of a notice");
         if (address === settings) {
           assert.equal(await main.getByText(words.needsZone[n]).count(), filled ? 0 : 1, "a store without an active zone hears it");
           await says(filled ? "days" : "notSet");
@@ -124,6 +127,8 @@ export default async function check({ origin, people, as, addPerson, database })
             assert.equal(await main.locator("#zone-list li").count(), 5);
             await button("allZones").click();
             assert.equal(await main.locator("#zone-list li").count(), 6);
+            // The box is narrow beside the settings. A country in two or three lines makes the rows jump.
+            assert.deepEqual(await main.locator("#zone-list li div > span").evaluateAll(all => all.filter(one => one.offsetHeight > 1.5 * parseFloat(getComputedStyle(one).lineHeight)).map(one => `${one.textContent}: ${one.offsetHeight} px high`)), [], "every country on one line");
             assert.ok((await main.locator("#zone-list li").last().innerText()).includes(words.rest[n]), "the other cities stand last");
           }
         } else {

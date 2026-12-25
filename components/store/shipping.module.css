@@ -39,9 +39,11 @@
 .time strong { font-size: 20px; font-weight: 600; line-height: 30px; }
 
 .list { border: 1px solid var(--line); border-radius: 12px; }
-.list li { display: flex; align-items: center; gap: 8px; min-block-size: 67px; padding-block: 8px; padding-inline: 12px 4px; }
+.list li { display: flex; align-items: center; gap: 8px; min-block-size: 67px; padding-block: 8px; padding-inline: 12px 0; }
 .list li + li { border-block-start: 1px solid var(--line); }
 .list li:not(:has(button)) { padding-inline-end: 12px; }
+/* The pencil has 13 px of nothing on each side. The country needs them to stay on one line. */
+.list .icon { margin-inline-start: -8px; }
 .name { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
 .name b { display: block; font-weight: 500; }
 .name span { color: var(--grey); font-size: 12px; line-height: 18px; }

@@ -124,7 +124,7 @@ export function Shipping({ lang, account, store, write, rules, zones, companies 
             {rows.length > 0 && <ul className={css.list} id="zone-list">
               {(all ? sorted : sorted.slice(0, shownZones)).map(zone => (
                 <li key={zone.id}>
-                  <div className={css.name}><b>{name(zone)}</b><span>{countryName(zone.country, lang)}</span></div>
+                  <div className={css.name}><b>{name(zone)}</b><span>{lang === "ar" && zone.country === "SA" ? "السعودية" : countryName(zone.country, lang)}</span></div>
                   <bdi>{zone.priceMinor ? money(zone.priceMinor, lang) : t("مجاني", "Free")}</bdi>
                   <span className={zone.active ? css.badge : css.badge + " " + css.inactive}>{zone.active ? t("نشطة", "Active") : t("غير نشطة", "Inactive")}</span>
                   {write && <button type="button" className={css.icon} aria-haspopup="dialog" aria-label={t("تعديل المنطقة: ", "Edit the zone: ") + name(zone)} onClick={() => { setZoneSaid(""); setEditing(zone); }}><SquarePen size={18} strokeWidth={1.5} aria-hidden="true" /></button>}

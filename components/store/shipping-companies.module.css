@@ -1,5 +1,5 @@
 /* The shipping companies of a store (V037 to V042), beside what it shares with the settings (shipping.module.css). */
-.facts { display: flex; gap: 8px; margin-block-end: 16px; padding: 12px 16px; border-radius: 12px; color: #075985; background: #f0f9ff; }
+.facts { display: flex; gap: 8px; margin-block-end: 16px; padding: 12px 16px; border-radius: 12px; border: 1px solid #ecd9a0; color: #6b5310; background: #fefce8; }
 .facts svg { flex: none; }
 .facts p + p { margin-block-start: 4px; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; }

@@ -179,7 +179,7 @@ export function VendorDocuments({ lang, account, application, own }: { lang: Loc
           <input ref={picker} type="file" multiple accept={limits.mediaTypes.join(",")} disabled={!open} aria-describedby={open ? "file-limit" : "file-limit send-why"}
             onChange={event => { add(event.currentTarget.files ?? []); event.currentTarget.value = ""; }} />
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12.5 3H17a3 3 0 0 1 3 3v9l-6 6H8a3 3 0 0 1-3-3v-5M20 15h-3a3 3 0 0 0-3 3v3M7 10V3M4 6l3-3 3 3" /></svg>
-          <span className={css.dropTitle}>{t("قم بإسقاط ملفاتك هنا، أو انقر للتصفح", "Drop your files here, or click to browse")}</span>
+          <span className={css.dropTitle}>{open ? t("قم بإسقاط ملفاتك هنا، أو انقر للتصفح", "Drop your files here, or click to browse") : t("رفع الملفات غير متاح بعد", "Uploading files is not available yet")}</span>
           <span className={css.dropLimit} id="file-limit">{t(`PDF أو JPG أو PNG، حتى ${size(limits.maxBytes, t)} لكل ملف`, `PDF, JPG or PNG, up to ${size(limits.maxBytes, t)} each`)}{limits.maxTotalBytes && t(`، الحد الإجمالي ${size(limits.maxTotalBytes, t)}`, `, ${size(limits.maxTotalBytes, t)} in total`)}</span>
         </label>
         <ul aria-label={t("ملفاتك", "Your files")}>
