@@ -8,6 +8,7 @@ import { mkdirSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { addSetting, publishPage, readPage, savePage, stepSetting } from "../../lib/server/store-settings.ts";
 import { launch, settle } from "../frames/gallery.mjs";
+import { heights, signIn, tooSmall } from "./reviews.mjs";
 
 const out = process.env.SOUQAK_SHOTS, wanted = new RegExp(process.env.SOUQAK_STEPS ?? "");
 const days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -16,15 +17,18 @@ const words = {
   branches: ["فروع المتجر", "Store branches"], way: ["الحصول على الاتجاهات", "Get directions"], open: ["مفتوح الآن", "Open now"], hours: ["مفتوح على مدار 24 ساعة", "Open 24 hours"],
   none: ["لا يوجد فرع بهذا الاسم أو العنوان.", "No branch has this name or address."], all: ["عرض كل المنتجات", "View all products"], sort: ["ترتيب حسب", "Sort by"],
   missing: ["لم نجد هذا المتجر", "We could not find this store"], share: ["مشاركة المتجر", "Share the store"],
+  signIn: ["سجّل الدخول للمتابعة", "Sign in to follow"], follow: ["متابعة", "Follow"], following: ["متابَع", "Following"], followed: ["صرت تتابع المتجر", "You now follow this store"], left: ["توقفت عن متابعة المتجر", "You no longer follow this store"],
 };
 const good = result => { assert.ok(result.ok, "Test store: " + JSON.stringify(result)); return result.value; };
 
-export default async function check({ origin, as, database }) {
+export default async function check({ origin, as, people, database }) {
   assert.equal(process.env.SOUQAK_PUBLIC_STORES, "1", "start with SOUQAK_PUBLIC_STORES=1: the pages are closed without it");
   if (out) mkdirSync(out, { recursive: true });
   const files = [randomUUID(), randomUUID()].map(id => "f-" + id), handle = await openStore();
+  // The migration of T3.7 gives the store its id. Without it nobody can follow the store or list its products.
+  const [{ id: known }] = await as(null, "SELECT souqak.public_store($1) #>> '{store,id}' AS id", [handle]), noId = "the store has no id yet: the migration of T3.7 is not in";
   const browser = await launch(), failures = [], notRun = [], cases = [];
-  let passed = 0;
+  let passed = 0, cookies;
 
   /** The first owner of an open store gets a page, a branch with a place and hours, and one with neither. */
   async function openStore() {
@@ -48,10 +52,10 @@ export default async function check({ origin, as, database }) {
     await add({ nameAr: other, country: "SA", city: "جدة", address: "طريق الكورنيش" });
     return merchantId;
   }
-  /** `picture` answers for the files of the store: a picture, or nothing at all. */
-  async function open(lang, width, address, picture) {
-    const context = await browser.newContext({ viewport: { width, height: width > 500 ? 1024 : 844 }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
-    await context.addCookies([{ name: "souqak-lang", value: lang, url: origin }]);
+  /** `picture` answers for the files of the store: a picture, or nothing at all. Without `person` a guest reads. */
+  async function open(lang, width, address, picture, person = []) {
+    const context = await browser.newContext({ viewport: { width, height: heights[width] }, reducedMotion: "reduce", ...(width < 500 && { isMobile: true, hasTouch: true }) });
+    await context.addCookies([...person, { name: "souqak-lang", value: lang, url: origin }]);
     const page = await context.newPage(), errors = [], asked = [], n = lang === "ar" ? 0 : 1, main = page.locator("main");
     page.on("request", request => request.url().includes("/api/files/") && asked.push(request.url()));
     if (picture) await page.route("**/api/files/*", picture);
@@ -64,21 +68,44 @@ export default async function check({ origin, as, database }) {
   async function healthy({ page, errors, main }, width, id) {
     if (out) await page.screenshot({ path: `${out}/${id}.png`, fullPage: true });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 0, "no sideways scrolling");
-    if (width < 500) assert.deepEqual(await main.locator("a, button, select, input").evaluateAll(all => all.filter(e => e.checkVisibility() && !e.closest("label") && e.getBoundingClientRect().height < 43.5)
-      .map(e => e.outerHTML.slice(0, 120))), [], "44 px to touch");
+    if (width < 500) assert.deepEqual(await main.locator("a, button, select, input").evaluateAll(tooSmall), [], "44 px to touch");
     assert.deepEqual((await new AxeBuilder({ page }).include("main").analyze()).violations.map(v => v.id + ": " + v.nodes[0].html.slice(0, 140)), []);
     assert.deepEqual(errors, []);
   }
+  /** How many buttons a store has beside its name, and in how many rows they stand. */
+  const rows = ({ main, n }) => main.getByRole("button", { name: words.share[n], exact: true }).evaluate(({ parentElement: { children } }) =>
+    [children.length, new Set([...children].map(e => Math.round(e.getBoundingClientRect().top))).size]);
   const add = (id, work) => wanted.test(id) && cases.push([id, work]);
 
-  for (const lang of ["ar", "en"]) for (const width of [1440, 390]) {
+  for (const lang of ["ar", "en"]) for (const width of [1440, 1366, 390]) {
     add(`store-${lang}-${width}`, async id => {
       const at = await open(lang, width, "/stores/" + handle);
       assert.equal(await at.main.getByRole("heading", { level: 1 }).innerText(), name[at.n]);
-      await at.main.getByRole("button", { name: words.share[at.n], exact: true }).waitFor();
+      if (known) assert.equal(await at.main.getByRole("link", { name: words.signIn[at.n], exact: true }).getAttribute("href"), "/sign-in?next=" + encodeURIComponent("/stores/" + handle));
+      assert.deepEqual(await rows(at), [known ? 3 : 2, 1], "sign in to follow, branches and share stand in one row");
       await healthy(at, width, id);
       await at.main.getByRole("link", { name: words.branches[at.n], exact: true }).click();
       await at.page.waitForURL(url => url.pathname === `/stores/${handle}/branches`);
+      await at.context.close();
+    });
+    add(`follow-${lang}-${width}`, async id => {
+      if (!known) return noId;
+      const { accountId } = people.shopper, kept = () => as(null, "SELECT store_id FROM souqak.shopper_follows WHERE account_id = $1", [accountId]);
+      await as(null, "DELETE FROM souqak.shopper_follows WHERE account_id = $1", [accountId]);
+      const at = await open(lang, width, "/stores/" + handle, null, cookies ??= await signIn(browser, origin, people.shopper));
+      const button = now => at.main.getByRole("button", { name: words[now ? "following" : "follow"][at.n], exact: true, pressed: now });
+      for (const now of [true, false]) {
+        await button(!now).click();
+        await at.page.getByText(words[now ? "followed" : "left"][at.n], { exact: true }).waitFor();
+        await button(now).waitFor();
+        assert.deepEqual(await kept(), now ? [{ store_id: handle }] : []);
+        // The page drawn again says the same.
+        await at.page.reload();
+        await settle(at.page);
+        await button(now).waitFor();
+        assert.deepEqual(await rows(at), [3, 1], "follow, branches and share stand in one row");
+        if (now) await healthy(at, width, id);
+      }
       await at.context.close();
     });
     add(`pictures-${lang}-${width}`, async id => {
@@ -102,8 +129,9 @@ export default async function check({ origin, as, database }) {
       } finally { await scan("waiting"); }
     });
     add(`products-${lang}-${width}`, async id => {
+      if (!known) return noId;
       const at = await open(lang, width, "/stores/" + handle), all = at.main.getByRole("link", { name: words.all[at.n], exact: true });
-      if (!await all.count()) { await at.context.close(); return "the store has no id yet: the migration of T3.7 is not in"; }
+      assert.equal(await all.count(), 1, "the store has an id, so its page leads to all its products");
       await all.click();
       await at.page.waitForURL(url => url.search === "?category=all");
       const cards = at.main.getByTestId("product-card");
@@ -112,6 +140,7 @@ export default async function check({ origin, as, database }) {
       await at.page.waitForURL(url => url.searchParams.get("sort") === "price-desc");
       await settle(at.page);
       const prices = (await cards.locator("strong").allInnerTexts()).map(text => Number(text.replace(/[^\d.]/g, "")));
+      assert.ok(new Set(prices).size > 1, "two prices at least, or every order looks right");
       assert.deepEqual(prices, [...prices].sort((a, b) => b - a), "the highest price first");
       await healthy(at, width, id);
       await at.context.close();
