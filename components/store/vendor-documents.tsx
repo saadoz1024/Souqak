@@ -3,14 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
 import { deleteDraft, readBox, saveDocuments, sendApplication, startAgain, upload, type Box, type Document, type DocumentsScreen, type Failure } from "../../lib/vendor-documents";
+import { chooseAgainPage } from "../../lib/vendor-register";
 import { MenuIcon } from "./dashboard-icons";
 import start from "./vendor-start.module.css";
 import css from "./vendor-documents.module.css";
 
 type Say = (ar: string, en: string) => string;
 const say = (lang: Locale): Say => (ar, en) => lang === "ar" ? ar : en;
-const page = "/vendor/documents", home = "/vendor/start";
-const signIn = () => window.location.assign("/sign-in?next=" + encodeURIComponent(page));
+const documentsPage = "/vendor/documents", home = "/vendor/start";
+const signInFrom = (page: string) => window.location.assign("/sign-in?next=" + encodeURIComponent(page));
 
 /** 32 KB, 1.5 MB, 5 GB. */
 function size(bytes: number, t: Say) {
@@ -54,9 +55,10 @@ type Row = { key: string; file: File; state: "waits" | "sending" | "failed"; per
 const Shell = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) =>
   <section className={start.page + " " + css.card} aria-labelledby="documents-title"><div className={css.title}><h1 id="documents-title">{title}</h1>{text && <p>{text}</p>}</div>{children}</section>;
 
-/** The documents of the application (V008). */
-export function VendorDocuments({ lang, account, application }: { lang: Locale } & Omit<Extract<DocumentsScreen, { kind: "open" }>, "kind">) {
-  const t = say(lang);
+/** The documents of the application (V008). `own`: the page it stands on for a supplier, a factory or an investor. That page is their
+ * home as well, so no way back is drawn. */
+export function VendorDocuments({ lang, account, application, own }: { lang: Locale; own?: string } & Omit<Extract<DocumentsScreen, { kind: "open" }>, "kind">) {
+  const t = say(lang), page = own ?? documentsPage, signIn = () => signInFrom(page);
   const [box, setBox] = useState<Box | Failure | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
@@ -177,7 +179,7 @@ export function VendorDocuments({ lang, account, application }: { lang: Locale }
           <input ref={picker} type="file" multiple accept={limits.mediaTypes.join(",")} disabled={!open} aria-describedby={open ? "file-limit" : "file-limit send-why"}
             onChange={event => { add(event.currentTarget.files ?? []); event.currentTarget.value = ""; }} />
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12.5 3H17a3 3 0 0 1 3 3v9l-6 6H8a3 3 0 0 1-3-3v-5M20 15h-3a3 3 0 0 0-3 3v3M7 10V3M4 6l3-3 3 3" /></svg>
-          <span className={css.dropTitle}>{t("قم بإسقاط ملفاتك هنا، أو انقر للتصفح", "Drop your files here, or click to browse")}</span>
+          <span className={css.dropTitle}>{open ? t("قم بإسقاط ملفاتك هنا، أو انقر للتصفح", "Drop your files here, or click to browse") : t("رفع الملفات غير متاح بعد", "Uploading files is not available yet")}</span>
           <span className={css.dropLimit} id="file-limit">{t(`PDF أو JPG أو PNG، حتى ${size(limits.maxBytes, t)} لكل ملف`, `PDF, JPG or PNG, up to ${size(limits.maxBytes, t)} each`)}{limits.maxTotalBytes && t(`، الحد الإجمالي ${size(limits.maxTotalBytes, t)}`, `, ${size(limits.maxTotalBytes, t)} in total`)}</span>
         </label>
         <ul aria-label={t("ملفاتك", "Your files")}>
@@ -207,16 +209,18 @@ export function VendorDocuments({ lang, account, application }: { lang: Locale }
       {trouble && <div className={css.trouble} role="alert"><p>{changeWords(trouble, t)}</p>{needsReload(trouble) && <button type="button" onClick={() => window.location.reload()}>{t("حدّث الصفحة", "Reload the page")}</button>}</div>}
       <div className={css.end}>
         <button type="button" className={`${start.button} ${start.main}`} disabled={!!why} aria-disabled={!!busy || undefined} aria-describedby={why ? "send-why" : undefined} onClick={() => void send()}>{busy === "send" ? t("جارٍ الإرسال…", "Sending…") : t("إرسال الطلب", "Send request")}</button>
-        <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>
+        {!own && <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>}
       </div>
       {why && <p className={start.why} id="send-why">{why}</p>}
+      {/* The first page leads a draft with all its steps here, so the way back to the choice is here too. After staff asked for more the kind stays. */}
+      {!own && !application.reason && <p className={css.change}><span>{t("أنت تسجّل كتاجر.", "You are registering as a merchant.")}</span><a href={chooseAgainPage}>{t("تغيير نوع الحساب", "Change your kind of account")}</a></p>}
     </Shell>
   );
 }
 
-/** After a refusal: why, and a new application with the same details. */
-export function ApplyAgain({ lang, account, reason }: { lang: Locale; account: string; reason: string | null }) {
-  const t = say(lang);
+/** After a refusal: why, and a new application with the same details. `own` as above. */
+export function ApplyAgain({ lang, account, reason, own }: { lang: Locale; account: string; reason: string | null; own?: string }) {
+  const t = say(lang), page = own ?? documentsPage, signIn = () => signInFrom(page);
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<Failure | null>(null);
   const working = useRef(false);
   async function again() {
@@ -237,7 +241,7 @@ export function ApplyAgain({ lang, account, reason }: { lang: Locale; account: s
       {trouble && <div className={css.trouble} role="alert"><p>{changeWords(trouble, t)}</p>{needsReload(trouble) && <button type="button" onClick={() => window.location.reload()}>{t("حدّث الصفحة", "Reload the page")}</button>}</div>}
       <div className={css.end}>
         <button type="button" className={`${start.button} ${start.main}`} aria-disabled={busy || undefined} onClick={() => void again()}>{busy ? t("جارٍ البدء…", "Starting…") : t("ابدأ طلبًا جديدًا", "Start a new application")}</button>
-        <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>
+        {!own && <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>}
       </div>
     </Shell>
   );
