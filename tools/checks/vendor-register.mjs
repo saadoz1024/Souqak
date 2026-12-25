@@ -159,6 +159,21 @@ export default async function check({ origin, people, addPerson, applicants, upl
       await lands(page, "/sign-in?next=" + encodeURIComponent(at("") + "?again=1"));
       await context.close();
     });
+    // A finished draft always lands on its documents, so the way back stands there too.
+    for (const width of [1440, 390]) add(`again-documents-${lang}-${width}`, async () => {
+      const { context, page, errors, main, n, shows } = await open("applicantDraft", lang, width, "");
+      await lands(page, "/vendor/documents");
+      const change = main.getByRole("link", { name: words.change[n], exact: true });
+      await change.waitFor();
+      await settle(page);
+      assert.equal(await main.getByText(["أنت تسجّل كتاجر.", "You are registering as a merchant."][n]).count(), 1, "the page says what they are now");
+      await shot(page, `register-documents-draft-${lang}-${width}`);
+      await healthy(page, errors, width);
+      await change.click();
+      await lands(page, at("") + "?again=1");
+      await shows("");
+      await context.close();
+    });
     add(`keyboard-${lang}`, async () => {
       for (const step of ["activity", "store", "address"]) {
         const { context, page, shows } = await open("applicantMore", lang, 390, step);
@@ -285,6 +300,12 @@ export default async function check({ origin, people, addPerson, applicants, upl
     });
     if (uploads) add(`pictures-${lang}`, async () => {
       const me = "pictures-" + lang, read = await begin(me, { activities: ["home"] }), { context, page, errors, main, n, next, says, shows } = await open(me, lang, 390, "store");
+      // The built app has no storage, on purpose, so its page hides the two fields. Only this page is told that uploads are open.
+      await context.route(url => url.pathname === at("store"), async route => {
+        const response = await route.fetch(), body = await response.text();
+        await route.fulfill({ response, body: body.replace(/(uploadsOpen\\*":)false/g, "$1true") });
+      });
+      await page.reload();
       await shows("store");
       await settle(page);
       await page.setInputFiles("#coverId", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("text") });
