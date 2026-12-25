@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(name, value);
-  const asked = params.get("store") ?? "", address = readAddress(params), lang = await locale();
+  const asked = params.get("store") ?? "", address = readAddress(params, /^(in|out|low)$/), lang = await locale();
   const here = asked ? listAddress(asked, address, { page: address.page }, base) : base;
   const waiting: HeaderData = { products: null, categories: [], visitor: "closed", owner: null, first: null, here };
   return (

@@ -28,7 +28,7 @@ async function kept(member: Member): Promise<string[] | null> {
   for (let page = 1; page <= 25; page++) {
     const part = await listFavoriteSuppliers(member, new URLSearchParams({ page: String(page), size: "20" }));
     if (!part.ok) return null;
-    ids.push(...part.value.items.map(({ supplier }) => supplier.id));
+    ids.push(...part.value.items.map(({ supplier }) => String(supplier.id)));
     if (page * 20 >= part.value.total) return ids;
   }
   return null;
