@@ -30,6 +30,17 @@ function stopper(t: TestContext) {
   return stop;
 }
 
+/** The pauses the loop asks for. None of them takes any time. */
+function skipPauses(t: TestContext) {
+  const pauses: number[] = [];
+  const real = setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((end: () => void, ms: number) => {
+    pauses.push(ms);
+    return real(end, 0);
+  }) as typeof setTimeout);
+  return pauses;
+}
+
 /** Hands out each key once, as the database does. Every statement takes a moment, so two workers mix. */
 function database(count: number) {
   const names = Array.from({ length: count }, (_, index) => `key-${index}`);
@@ -116,12 +127,7 @@ test("a job that fails or hangs does not stop the others", limit, async t => {
 
 test("after failures the pause doubles up to a limit, and a success ends that", limit, async t => {
   listen(t);
-  const pauses: number[] = [];
-  const real = setTimeout;
-  t.mock.method(globalThis, "setTimeout", ((end: () => void, ms: number) => {
-    pauses.push(ms);
-    return real(end, 0);
-  }) as typeof setTimeout);
+  const pauses = skipPauses(t);
   const stop = stopper(t);
   const rounds = [0, ...Array<null>(8).fill(null), 0, null, 3, null, 0];
   const work = async () => {
@@ -168,8 +174,8 @@ test("the log names the work and a code, never what an error says", limit, async
   const secret = "postgresql://worker:hunter2@db.example/souqak";
   const errors: [unknown, string][] = [
     [new Error(secret), "Error"],
-    [Object.assign(new Error(secret), { code: "57P01", detail: secret }), "57P01"],
-    [new TypeError(secret, { cause: Object.assign(new Error(secret), { code: "ECONNREFUSED" }) }), "ECONNREFUSED"],
+    [Object.assign(new Error(secret), { code: "57P01", detail: secret }), "Error 57P01"],
+    [new TypeError(secret, { cause: Object.assign(new Error(secret), { code: "ECONNREFUSED" }) }), "TypeError ECONNREFUSED"],
     [new DOMException(secret, "TimeoutError"), "TimeoutError"],
     [secret, "no code"], [null, "no code"], [undefined, "no code"],
   ];
@@ -206,26 +212,47 @@ test("when more files come than were asked for, each is scanned", limit, async (
   assert.equal(toScan.length, 0);
 });
 
-test("a file that cannot be scanned keeps waiting and does not hold up the next one", limit, async t => {
+test("while the storage or the scanner is away, each try puts off one file, not all that wait", limit, async t => {
   const lines = listen(t);
-  const { scanned, query } = database(4);
+  const pauses = skipPauses(t);
+  const stop = stopper(t);
+  const { scanned, query } = database(100);
   const { store } = storage();
-  const failure = (name: string) => Object.assign(new Error("secret.example"), { name });
-  const { work } = scanFiles(query, {
+  // As s3-store.ts and clamav.ts make them.
+  const failure = (name: string, more = {}) => Object.assign(new Error("secret.example"), { name, ...more });
+  let tries = 0;
+  const job = scanFiles(query, {
     store: { ...store, get: async key => {
-      if (key === "key-0") throw failure("StorageError");
-      // Replaced or deleted since the claim.
-      return key === "key-1" ? null : store.get(key);
+      tries += 1;
+      if (tries <= 2) throw failure("StorageError", { code: "ECONNREFUSED" });
+      return store.get(key);
     } },
-    scanner: { scan: async content => {
-      if (await new Response(content).text() === "key-2") throw failure("ScannerUnreachable");
+    scanner: { scan: async () => {
+      if (tries <= 5) throw failure("ScannerUnreachable");
+      if (tries === 100) stop.abort();
       return "clean";
     } },
   });
+  assert.equal(await runJobs([job], stop.signal), true);
+  assert.deepEqual(pauses.slice(0, 6), [6_000, 12_000, 24_000, 48_000, 96_000, usual.shortPauseMs]);
+  // Five tries, five files. The other 95 follow as soon as both are back.
+  assert.equal(scanned.length, 95);
+  assert.equal(scanned[0], "key-5 clean");
+  // The name says which of the two failed.
+  assert.deepEqual(lines, [...Array(2).fill("StorageError ECONNREFUSED"), ...Array(3).fill("ScannerUnreachable")]
+    .map(name => `The worker could not scan files: ${name}`));
+});
+
+test("a file that was replaced or deleted since the claim is passed by", limit, async () => {
+  const { scanned, query } = database(3);
+  const { store } = storage();
+  const { work } = scanFiles(query, {
+    store: { ...store, get: async key => key === "key-1" ? null : store.get(key) },
+    scanner: { scan: async () => "clean" },
+  });
   // More than 0 each time, so the next file comes at once and not after a pause.
-  assert.deepEqual([await work(never), await work(never), await work(never), await work(never), await work(never)], [1, 1, 1, 1, 0]);
-  assert.deepEqual(scanned, ["key-3 clean"]);
-  assert.deepEqual(lines, ["A file could not be scanned: StorageError", "A file could not be scanned: ScannerUnreachable"]);
+  assert.deepEqual([await work(never), await work(never), await work(never), await work(never)], [1, 1, 1, 0]);
+  assert.deepEqual(scanned, ["key-0 clean", "key-2 clean"]);
 });
 
 test("content that the storage did not delete stays noted", limit, async t => {

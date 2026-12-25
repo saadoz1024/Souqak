@@ -30,11 +30,12 @@ export type Limits = Readonly<{
 // Cloud Run kills the process 10 seconds after it asked it to stop, and so does our compose.yaml.
 export const usual: Limits = { graceMs: 8_000, longestPauseMs: 300_000, shortPauseMs: 100 };
 
-// Never the text of an error: it can quote an address, a key or what a person typed.
+// Never the text of an error: it can quote an address, a key or what a person typed. The name says who failed, such
+// as StorageError, and the code says why. The code of a time limit is the number 23, which says nothing.
 const why = (error: unknown) => {
   const { code, cause, name } = (error ?? {}) as { code?: unknown; cause?: { code?: unknown }; name?: unknown };
-  // The code of a time limit is the number 23. Its name says more.
-  return [code, cause?.code, name].find(word => typeof word === "string") ?? "no code";
+  const reason = [code, cause?.code].find(word => typeof word === "string");
+  return [name, reason].filter(word => typeof word === "string").join(" ") || "no code";
 };
 
 /** Ends early, and without an error, when `signal` says so. */
@@ -96,7 +97,8 @@ const batch = 10;
 
 /**
  * Looks for viruses in what was uploaded. Until then nobody can open it, so somebody may be waiting. That is why
- * it claims one file at a time: the others would wait 10 minutes after a stop.
+ * it claims one file at a time: the others would wait 10 minutes after a stop. A failure ends the round, so that
+ * the pause grows: while the scanner or the storage is away, each try puts off one file and not all that wait.
  */
 export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
   return { name: "scan files", pauseMs: 3 * second, work: async () => {
@@ -104,14 +106,9 @@ export function scanFiles(query: Query, { store, scanner }: FileServices): Job {
     const keys = rows[0]!.keys as string[];
     // Every one that came: what is claimed and left out waits 10 minutes.
     for (const key of keys) {
-      try {
-        const content = await store.get(key);
-        // Nothing is there when it was replaced or deleted since.
-        if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
-      } catch (error) {
-        // It keeps waiting, and the next one may well work. The name says whether the storage or the scanner failed.
-        console.error("A file could not be scanned:", (error as Error | undefined)?.name);
-      }
+      const content = await store.get(key);
+      // Nothing is there when it was replaced or deleted since.
+      if (content) await query("SELECT souqak.set_scan_result($1,$2)", [key, await scanner.scan(content.stream)]);
     }
     return keys.length;
   } };
