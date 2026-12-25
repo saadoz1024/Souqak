@@ -30,6 +30,8 @@ const buttons = [
   ["wrong-signature", "توقيع خاطئ", "Notice with a wrong signature"],
   ["wrong-amount", "مبلغ مختلف", "Paid another amount"],
   ["no-notice", "دفع بلا إشعار", "Paid, but nobody is told"],
+  ["card-refused", "رُفضت البطاقة ويمكن تجربة غيرها", "Card refused, another one can be tried"],
+  ["refund-refused", "دفع ناجح يُرفض أول استرداد له", "Paid, and the first refund is refused"],
 ];
 
 const escape = text => String(text).replace(/[&<>"']/g, sign => `&#${sign.charCodeAt(0)};`);
@@ -117,6 +119,16 @@ export function createTestPaymentCompany({ key, secret, pages, notices, lateMs =
         const status = await post(payment, body, `not-${secret}`);
         return `HTTP ${status || "-"}`;
       }
+      case "card-refused": {
+        // The shopper stays here and can try another card, so nothing ended: the notice says "open".
+        const status = await post(payment, JSON.stringify({ ...told(payment), event: `evt_${randomUUID()}` }), secret);
+        return `HTTP ${status || "-"}`;
+      }
+      case "refund-refused":
+        payment.refuseNext = true;
+        end(payment, "paid");
+        inBackground(() => tell(payment));
+        return null;
       default: return fail(400, "unknown_button");
     }
   }
@@ -157,13 +169,16 @@ ${over ? `<p>انتهت هذه الصفحة. <span lang="en" dir="ltr">This page
     return payment;
   }
 
-  function refund(payment, { key: attempt, amount }) {
-    if (typeof attempt !== "string" || !attempt || !Number.isSafeInteger(amount) || amount < 1) fail(400, "invalid");
+  /** The same key always gets the same answer, also when that was a no. */
+  function refund(payment, { key: attempt, amount, currency }) {
+    if (typeof attempt !== "string" || !attempt || !Number.isSafeInteger(amount) || amount < 1
+      || currency !== payment.currency) fail(400, "invalid");
     const before = payment.refunds.get(attempt);
     if (before) return before.amount === amount ? before : fail(409, "key_used");
-    const back = [...payment.refunds.values()].reduce((sum, one) => sum + one.amount, 0);
+    const back = [...payment.refunds.values()].reduce((sum, one) => sum + (one.status === "refunded" ? one.amount : 0), 0);
     if (payment.status !== "paid" || back + amount > payment.paid) fail(409, "too_much");
-    const made = { id: `ref_${randomUUID()}`, amount };
+    const made = { id: `ref_${randomUUID()}`, amount, status: payment.refuseNext ? "refused" : "refunded" };
+    payment.refuseNext = false;
     payment.refunds.set(attempt, made);
     return made;
   }
@@ -193,7 +208,10 @@ ${over ? `<p>انتهت هذه الصفحة. <span lang="en" dir="ltr">This page
     }
     const payment = payments.get(id) ?? fail(404, "missing");
     if (!input && !last) return json(200, told(payment));
-    if (input && last === "refunds") return json(200, { refund: refund(payment, input).id, status: "refunded" });
+    if (input && last === "refunds") {
+      const made = refund(payment, input);
+      return json(200, { refund: made.id, status: made.status });
+    }
     return fail(404, "missing");
   }
 

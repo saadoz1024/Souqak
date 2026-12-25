@@ -15,12 +15,12 @@ async function start(t, { lateMs = 100, answers = [] } = {}) {
   t.mock.method(console, "log", () => {});
   t.mock.method(console, "warn", () => {});
   t.mock.method(console, "error", () => {});
-  const settled = [], replies = [];
+  const settled = [], replies = [], due = [];
   let started = null;
   const database = {
     async query(sql, values) {
       if (sql.includes("payment_started")) { started = { reference: values[2], url: values[3] }; return { rows: [{ answer: { outcome: "ok" } }] }; }
-      if (sql.includes("payments_to_look_up")) return { rows: [{ answer: { outcome: "ok", payments: [{ reference: started.reference }] } }] };
+      if (sql.includes("next_payment_to_look_up")) return { rows: [{ answer: { outcome: "ok", payment: due.shift() ?? null } }] };
       assert.match(sql, /settle_payment/);
       settled.push(values);
       const next = answers.shift() ?? { outcome: "ok" };
@@ -42,25 +42,25 @@ async function start(t, { lateMs = 100, answers = [] } = {}) {
   const url = `http://127.0.0.1:${await company.listen()}`;
   t.after(async () => { await company.close(); app.closeAllConnections(); app.close(); });
   const payment = testPaymentCompany({ url, key, noticeSecret: secret }, origin);
-  notices = createPaymentNotices(payment, database);
+  notices = createPaymentNotices(async () => ({ payment, database }));
 
   const person = { accountId: "person-a", query: async () => ({ rowCount: 1, rows: [{ answer: { outcome: "ok", payment: {
     paid: false, url: started?.url ?? null, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}` } } }] }) };
-  const pay = () => startPayment(person, id, { payment, database, origin, returnPath: `/orders/${id}?lang=en` });
+  const pay = () => startPayment(person, id, { payment, database, origin });
   const { value } = await pay();
   const press = action => fetch(value.url, { method: "POST", redirect: "manual", body: new URLSearchParams({ action }) });
-  return { company, payment, database, origin, url, page: value.url, pay, press, settled, replies,
+  return { company, payment, database, origin, url, page: value.url, pay, press, settled, replies, due,
     get reference() { return started.reference; } };
 }
 
 for (const [button, result, amount = 1501, times = 1] of [
   ["paid", "succeeded"], ["failed", "failed"], ["given-up", "abandoned"], ["twice", "succeeded", 1501, 2],
-  ["wrong-amount", "succeeded", 1601],
+  ["wrong-amount", "succeeded", 1601], ["refund-refused", "succeeded"],
 ]) {
   test(`button ${button}`, async t => {
     const shop = await start(t);
     const response = await shop.press(button);
-    assert.deepEqual([response.status, response.headers.get("location")], [303, `${shop.origin}/orders/${id}?lang=en`],
+    assert.deepEqual([response.status, response.headers.get("location")], [303, `${shop.origin}/checkout/payment/${id}`],
       "back to the shop, and the address says nothing about the payment");
     await shop.company.quiet();
     assert.equal(shop.settled.length, times);
@@ -95,11 +95,23 @@ test("button wrong-signature: refused, nothing is saved and the payment stays op
   assert.equal((await shop.payment.look(shop.reference)).result, "waiting");
 });
 
+test("button card-refused: nothing ended, and another card still pays", async t => {
+  const shop = await start(t);
+  const html = await (await shop.press("card-refused")).text();
+  assert.match(html, /HTTP 200/);
+  assert.match(html, /value="paid"/);
+  assert.deepEqual([shop.replies, shop.settled], [[200], []]);
+  await shop.press("paid");
+  await shop.company.quiet();
+  assert.deepEqual(shop.settled.map(values => values[3]), ["succeeded"]);
+});
+
 test("button no-notice: only our own question finds the money", async t => {
   const shop = await start(t);
   await shop.press("no-notice");
   await shop.company.quiet();
   assert.deepEqual(shop.settled, []);
+  shop.due.push({ reference: shop.reference });
   assert.deepEqual(await lookUpPayments(shop.payment, shop.database), { done: 1, unclear: 0 });
   assert.deepEqual(shop.settled.map(values => values[3]), ["succeeded"]);
 });
@@ -128,11 +140,11 @@ test("a notice that somebody changed, or kept for later, is refused", async t =>
 test("the same key never starts a second payment and never pays back twice", async t => {
   const shop = await start(t);
   const wanted = { purpose: "order", subjectId: id, amountMinor: 1501, currency: "SAR", method: "card", key: `order:${id}`,
-    returnUrl: `${shop.origin}/orders/${id}?lang=en`, notifyUrl: `${shop.origin}/api/payments/test/notice` };
+    returnUrl: `${shop.origin}/checkout/payment/${id}`, notifyUrl: `${shop.origin}/api/payments/test/notice` };
   assert.deepEqual(await shop.payment.start(wanted), { reference: shop.reference, url: shop.page });
   await assert.rejects(shop.payment.start({ ...wanted, amountMinor: 1 }), { code: 409 });
 
-  const refund = (key, amountMinor) => shop.payment.refund({ reference: shop.reference, key, amountMinor });
+  const refund = (key, amountMinor, currency = "SAR") => shop.payment.refund({ reference: shop.reference, key, amountMinor, currency });
   await assert.rejects(refund("a", 1000), { code: 409 }, "not paid yet");
   await shop.press("paid");
   const first = await refund("a", 1000);
@@ -140,7 +152,18 @@ test("the same key never starts a second payment and never pays back twice", asy
   assert.deepEqual(await refund("a", 1000), first);
   await assert.rejects(refund("a", 999), { code: 409 });
   await assert.rejects(refund("b", 502), { code: 409 }, "more than was paid");
+  await assert.rejects(refund("b", 501, "USD"), { code: 400 }, "not the money that was paid");
   assert.equal((await refund("b", 501)).state, "succeeded");
+});
+
+test("a refused refund stays refused under its key, and a new key works", async t => {
+  const shop = await start(t);
+  await shop.press("refund-refused");
+  const refund = key => shop.payment.refund({ reference: shop.reference, key, amountMinor: 1501, currency: "SAR" });
+  const first = await refund("a");
+  assert.equal(first.state, "failed");
+  assert.deepEqual(await refund("a"), first);
+  assert.equal((await refund("a:again-1")).state, "succeeded");
 });
 
 test("the company answers only with the key, and never sends anything away from this computer", async t => {

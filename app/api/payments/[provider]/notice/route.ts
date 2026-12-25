@@ -1,13 +1,11 @@
 import { readIntegrations } from "../../../../../lib/server/integrations.ts";
-import { createPaymentNotices, paymentsDatabase } from "../../../../../lib/server/payments.ts";
-import { refuse } from "../../../../../lib/server/route.ts";
+import { createPaymentNotices, withPaymentsLogin } from "../../../../../lib/server/payments.ts";
 
 export const runtime = "nodejs";
 
+const answer = createPaymentNotices(async () => withPaymentsLogin(readIntegrations(process.env).payment));
+
 /** A payment company says how a payment ended. The rules are in lib/server/payments.ts. */
 export async function POST(request: Request, { params }: { params: Promise<{ provider: string }> }) {
-  const { payment } = readIntegrations(process.env);
-  const database = payment && await paymentsDatabase();
-  if (!payment || !database) return refuse(404, "missing");
-  return createPaymentNotices(payment, database)(request, (await params).provider);
+  return answer(request, (await params).provider);
 }
