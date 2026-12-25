@@ -145,7 +145,7 @@ export function CustomerDrawer({ lang, owner, store, first, block, here, close, 
 
       <dialog ref={ask} className={shared.ask + " " + drawer.ask} aria-labelledby="block-title" aria-describedby="block-text"
         onCancel={event => { event.stopPropagation(); if (working.current) event.preventDefault(); }} onClose={event => event.stopPropagation()}>
-        <h2 id="block-title">{t("متأكد من حظر هذا العميل ؟", "Block this customer?")}</h2>
+        <h2 id="block-title">{t("متأكد من حظر هذا العميل؟", "Block this customer?")}</h2>
         <p id="block-text">{t("لن يتمكن هذا العميل من إجراء طلبات جديدة بعد الحظر", "This customer will no longer be able to place new orders after being blocked.")}</p>
         <label htmlFor="block-why">{t("سبب الحظر", "Reason")}</label>
         <textarea id="block-why" ref={field} value={reason} maxLength={500} rows={3} aria-invalid={short || undefined} aria-describedby={short ? "block-error" : undefined}

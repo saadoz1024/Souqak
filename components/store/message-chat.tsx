@@ -73,7 +73,7 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   const [below, setBelow] = useState(false);
   const [news, setNews] = useState("");
   const [finding, setFinding] = useState(false);
-  const stream = useRef<HTMLDivElement>(null), finder = useRef<HTMLButtonElement>(null), atEnd = useRef(true), marked = useRef(0), typed = useRef(0);
+  const panel = useRef<HTMLElement>(null), stream = useRef<HTMLDivElement>(null), finder = useRef<HTMLButtonElement>(null), atEnd = useRef(true), marked = useRef(0), typed = useRef(0);
 
   function fail(why: Problem) {
     const stop = stops.find(one => one === why);
@@ -134,7 +134,11 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   }
   useEffect(() => { if (!paused) void look(); }, [paused]);
   useRepeat(look, 4000, !paused && (!problem || problem === "failed"));
-  useEffect(() => { if (land) document.getElementById(land === "title" ? "chat-title" : "message-text")?.focus(); }, []);
+  useEffect(() => {
+    if (land) document.getElementById(land === "title" ? "chat-title" : "message-text")?.focus();
+    // In a low window the chat is higher than the room under the shop's header.
+    panel.current?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   async function earlier() {
     const first = page?.messages[0]?.number;
@@ -200,15 +204,15 @@ export function Chat({ lang, desk, own, chat, about, opening, pages, draft, chan
   const who = page?.conversation ?? start, name = who ? nameOf(who.counterparty, lang) : "", subject = who ? subjectWords(who.subject, lang) : "";
   const canSend = (page ?? start)?.canSend, messages = page?.messages ?? [], Back = lang === "ar" ? ArrowRight : ArrowLeft;
   return (
-    <section className={css.panel} aria-labelledby="chat-title">
+    <section className={css.panel} ref={panel} aria-labelledby="chat-title">
       <header className={css.top}>
         <button type="button" className={css.back} onClick={onBack}><Back size={20} strokeWidth={1.5} aria-hidden="true" /><span className="spoken">{t("العودة إلى المحادثات", "Back to the chats")}</span></button>
         {who && <Avatar name={name} id={chat || about?.id} online={page?.online} />}
         <div className={css.who}>
           <h2 id="chat-title" tabIndex={-1}><bdi>{name || t("محادثة", "Chat")}</bdi></h2>
-          <p>{[subject && <bdi key="s">{subject}</bdi>, page?.online && <span key="o">{t("متصل الآن", "Online now")}</span>].filter(Boolean).flatMap((part, i) => i ? [" · ", part] : [part])}</p>
+          <p>{[subject && <bdi key="s">{subject.split(/(\S+-\S+)/).map((part, i) => i % 2 ? <span key={i} className={css.whole}>{part}</span> : part)}</bdi>, page?.online && <span key="o">{t("متصل الآن", "Online now")}</span>].filter(Boolean).flatMap((part, i) => i ? [" · ", part] : [part])}</p>
         </div>
-        {quote && <a className={css.quote} href={quote}><SquarePlus size={18} strokeWidth={1.5} aria-hidden="true" /><span>{t("إنشاء عرض سعر", "Create a quote")}</span></a>}
+        {quote && (page || about) && <a className={css.quote} href={quote}><SquarePlus size={18} strokeWidth={1.5} aria-hidden="true" /><span>{t("إنشاء عرض سعر", "Create a quote")}</span></a>}
         {page && <>
           <button type="button" className={css.tool} ref={finder} aria-expanded={finding} onClick={() => { atEnd.current = true; setFinding(!finding); }}>
             <Search size={20} strokeWidth={1.5} aria-hidden="true" /><span className="spoken">{t("البحث في هذه المحادثة", "Search this chat")}</span></button>

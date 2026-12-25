@@ -1,9 +1,11 @@
 /* The chats, taken over from V036, S008 and I006. The boxes, the search field and the title come from products.module.css. */
-.page { flex: 1; }
+/* `--above`: where the chat starts below the shop's header, the frame and the title. The chat ends 24 px above the lower edge of the window.
+   In a low window it keeps `--least` and message-chat.tsx brings it into view. tools/checks/messages.mjs measures both. */
+.page { flex: 1; --above: 252px; --least: min(520px, 100dvh - 32px); }
 .head { margin-block-end: 16px; }
 .ended { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
 .ended a, .ended button { display: flex; align-items: center; min-block-size: 44px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
-.columns { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; block-size: clamp(520px, calc(100dvh - 48px), 905px); }
+.columns { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 16px; block-size: clamp(var(--least), calc(100dvh - var(--above) - 24px), 905px); }
 .side, .panel { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
 
 /* The list */
@@ -22,6 +24,10 @@
 .words { flex: 1; min-inline-size: 0; }
 .words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .words > bdi { font-weight: 500; line-height: 22px; }
+/* Words in the other writing stand at the side of the page, and one that is too long loses its end, not its beginning. */
+.last > bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
+[dir="rtl"] .words > bdi, [dir="rtl"] .last > bdi, [dir="rtl"] .who h2 > bdi { text-align: right; }
+[dir="ltr"] .words > bdi, [dir="ltr"] .last > bdi, [dir="ltr"] .who h2 > bdi { text-align: left; }
 .words small { color: var(--grey); font-size: 12px; line-height: 18px; }
 .last { color: var(--grey); line-height: 24px; }
 .badge { display: grid; place-items: center; flex: none; min-inline-size: 25px; block-size: 25px; padding-inline: 6px; border-radius: 13px; color: #b3261e; background: #fde8e8; font-size: 12px; font-weight: 500; }
@@ -38,13 +44,16 @@
 .avatar i { position: absolute; right: -1px; bottom: 1px; inline-size: 12px; block-size: 12px; border: 2px solid #fff; border-radius: 50%; background: #1d8a45; }
 
 /* The open chat */
-.panel { position: relative; overflow: hidden; }
+.panel { position: relative; overflow: hidden; container-type: inline-size; scroll-margin-block: 16px; }
 .idle { align-items: center; justify-content: center; gap: 12px; color: var(--grey); }
 .top { display: flex; flex: none; align-items: center; gap: 8px; padding: 23px 23px 39px; border-block-end: 1px solid var(--line); }
 .who { flex: 1; min-inline-size: 0; margin-inline-start: 4px; }
-.who h2 { overflow: hidden; font-size: 16px; font-weight: 500; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
+.who h2 { font-size: 16px; font-weight: 500; line-height: 24px; }
+.who h2 > bdi { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .who h2:focus { outline: 0; }
 .who p { color: var(--grey); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+/* A number with hyphens stays in one piece while the line has room for it. */
+.whole { display: inline-block; max-inline-size: 100%; }
 .quote { display: flex; align-items: center; flex: none; gap: 10px; min-block-size: 44px; padding-inline: 16px; border: 1px solid transparent; border-radius: 12px; color: #fff; background: var(--purple); font-weight: 500; }
 .quote:hover { background: #623890; }
 .tool, .back { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: #fff; }
@@ -115,6 +124,13 @@ a.file:hover { border-color: var(--purple); }
 .out { display: grid; place-items: center; flex: none; inline-size: 28px; block-size: 28px; border-radius: 8px; }
 .out:hover { background: #f1f3f7; }
 
+/* The head by the width of the chat itself: the side menu and the list take their part of the window. */
+@container (max-width: 540px) {
+  .top { flex-wrap: wrap; }
+  .top .quote { order: 9; flex: 1 0 100%; justify-content: center; }
+}
+/* From here down the shop's header has two rows. */
+@media (max-width: 1100px) { .page { --above: 352px; } }
 @media (max-width: 1099px) {
   .attach { inline-size: 44px; }
   .box { gap: 0; padding-inline: 7px 9px; }
@@ -125,13 +141,12 @@ a.file:hover { border-color: var(--purple); }
 }
 /* The list alone, and with an open chat the chat alone. The same width stands in messages.tsx. */
 @media (max-width: 760px) {
+  .page { --above: 316px; --least: min(440px, 100dvh - 32px); }
   .columns { display: block; block-size: auto; }
   .page[data-open] .head, .page[data-open] .side, .page:not([data-open]) .panel { display: none; }
   .side { padding: 15px 15px 0; }
-  .panel { block-size: clamp(440px, calc(100dvh - 32px), 905px); }
+  .panel { block-size: clamp(var(--least), calc(100dvh - var(--above) - 16px), 905px); }
   .back { display: grid; border-color: transparent; margin-inline-start: -8px; }
-  .top { flex-wrap: wrap; }
-  .top .quote { order: 9; flex: 1 0 100%; justify-content: center; }
   .stream > div { padding-inline: 16px; }
   .said .avatar, .space { display: none; }
   .said > div { max-inline-size: 85%; }

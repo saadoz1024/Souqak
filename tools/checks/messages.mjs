@@ -45,6 +45,29 @@ export default async function check({ origin, as, addPerson }) {
   const bubble = (page, text) => page.getByRole("region", { name: "الرسائل", exact: true }).locator("li p").getByText(text, { exact: true });
   const chosen = page => new URL(page.url()).searchParams.get("chat");
   const press = (page, name) => page.getByRole("button", { name, exact: true });
+  /** What is wrong with an open chat as it meets the eye, before anybody scrolls. */
+  const faults = page => page.evaluate(() => {
+    const at = e => e.getBoundingClientRect(), title = document.getElementById("chat-title"), panel = title.closest("section"), wrong = [];
+    const below = Math.round(at(document.getElementById("message-text").closest("form")).bottom - innerHeight);
+    if (below > 0) wrong.push(`the field to answer ends ${below} px below the window`);
+    if (at(title).top < 0) wrong.push("the name lies above the window");
+    const head = Math.round(at(panel.querySelector("header")).height), name = Math.round(at(title).width);
+    if (head > 190 || name < 90) wrong.push(`the head is ${head} px high and leaves the name ${name} px`);
+    // A number such as Q-2026-00013 stays in one piece.
+    for (const words = document.createTreeWalker(title.nextElementSibling, NodeFilter.SHOW_TEXT); words.nextNode();) for (const { 0: number, index } of words.currentNode.data.matchAll(/\S+-\S+/g)) {
+      const range = new Range(); range.setStart(words.currentNode, index); range.setEnd(words.currentNode, index + number.length);
+      if (new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size > 1) wrong.push(number + " is split");
+    }
+    return wrong;
+  });
+  /** Names and last messages that do not start at the side of the page, or that lost their beginning because they are too long. */
+  const astray = page => page.evaluate(() => [...document.querySelectorAll("a[data-chat] bdi, #chat-title bdi")].filter(e => e.checkVisibility()).filter(e => {
+    const room = e.closest("#chat-title, a[data-chat] > span").getBoundingClientRect(), range = new Range();
+    range.selectNodeContents(e); const all = range.getBoundingClientRect();
+    range.setEnd(e.firstChild, 1); const first = range.getBoundingClientRect();
+    if (first.left < room.left - 1 || first.right > room.right + 1) return true;
+    return all.width <= room.width && Math.abs(getComputedStyle(document.body).direction === "rtl" ? all.right - room.right : all.left - room.left) > 1;
+  }).map(e => e.textContent));
   /** An open chat, and what is sent to it from now on. */
   async function enter(name, person = "supplier", lang = "ar", width = 1440) {
     const here = await open(person, lang, width), { page } = here, posts = [];
@@ -59,9 +82,11 @@ export default async function check({ origin, as, addPerson }) {
     assert.equal(await page.locator("html").getAttribute("dir"), lang === "ar" ? "rtl" : "ltr");
     assert.equal(await page.locator("a[data-chat]").count(), 11);
     if (out) await page.screenshot({ path: `${out}/S008-list-${lang}-${width}.png` });
+    assert.deepEqual(await astray(page), []);
     await sound(page, width, "main");
     await here.go(at("long")); await box(page).waitFor(); await rest(page);
     if (out) await page.screenshot({ path: `${out}/S008-${lang}-${width}.png` });
+    assert.deepEqual([...await faults(page), ...await astray(page)], []);
     // On a phone the chat takes the place of the list.
     assert.equal(await row(page, "long").isVisible(), width > 500);
     assert.equal(await page.locator("#chat-title").innerText(), "متجر الخليج للأثاث المنزلي");
@@ -72,6 +97,7 @@ export default async function check({ origin, as, addPerson }) {
     const trader = await open("trader", lang, width);
     await trader.go(`${vendor}?store=trader-1&chat=${chats.long}`); await box(trader.page).waitFor(); await rest(trader.page);
     if (out) await trader.page.screenshot({ path: `${out}/V036-${lang}-${width}.png` });
+    assert.deepEqual([...await faults(trader.page), ...await astray(trader.page)], []);
     assert.equal(await trader.page.locator("main").getByRole("link", { name: lang === "ar" ? "إنشاء عرض سعر" : "Create a quote" }).count(), 0, "only a supplier writes a quote from here");
     await sound(trader.page, width, "main"); assert.deepEqual(trader.errors, []); await trader.context.close();
     const here = await open("investor", lang, width);
@@ -79,6 +105,36 @@ export default async function check({ origin, as, addPerson }) {
     assert.match(here.page.url(), /store=inv-one/);
     if (out) await here.page.screenshot({ path: `${out}/I006-${lang}-${width}.png` });
     await sound(here.page, width, "main");
+    // The investor's menu leads on from here, on a phone behind its button.
+    const way = here.page.locator('a[href^="/investor/stores"]').filter({ visible: true });
+    if (width < 1100) { assert.equal(await way.count(), 0); await here.page.locator('button[aria-controls="side-menu"]').click(); }
+    await way.first().waitFor();
+    return here;
+  };
+  // As high as a small laptop or a phone really shows a page, between its own bars. From 1100 on the side menu takes its part.
+  for (const [width, height] of [[1366, 657], [1240, 900], [1100, 800], [901, 1024], [844, 390], [390, 664]]) cases[`look-low-${width}`] = async () => {
+    const here = await open("supplier", width % 4 ? "ar" : "en", width), { page } = here;
+    await page.setViewportSize({ width, height }); await here.go(at("long")); await box(page).waitFor(); await rest(page);
+    if (out) await page.screenshot({ path: `${out}/S008-low-${width}.png` });
+    assert.deepEqual(await faults(page), []);
+    return here;
+  };
+  for (const lang of ["ar", "en"]) cases[`look-long-names-${lang}`] = async () => {
+    const here = await open("supplier", lang), { page } = here;
+    const long = { [chats.long]: "متجر الخليج للأثاث المنزلي والمكتبي وتجهيز الفنادق والمطاعم الكبيرة في الرياض", [chats.star]: "Najd Home Furniture and Office Interiors Trading Company of Riyadh" };
+    const longer = (key, value) => value?.counterparty && long[value.id] ? { ...value, counterparty: { ...value.counterparty, name: { ar: long[value.id], en: long[value.id] } }, last: { ...value.last, text: long[value.id] } } : value;
+    await page.route(url => url.pathname.startsWith("/api/messages"), async route => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch(), body = await response.text();
+      await route.fulfill({ response, body: response.ok() ? JSON.stringify(JSON.parse(body, longer)) : body });
+    });
+    await here.go(list + "&show=favorite"); await page.getByRole("link", { name: lang === "ar" ? /^الكل/ : /^All/ }).click();
+    for (const name of ["long", "star"]) {
+      await row(page, name).getByText(long[chats[name]]).first().waitFor(); await row(page, name).click();
+      await page.locator("#chat-title").getByText(long[chats[name]]).waitFor(); await rest(page);
+      if (out) await page.screenshot({ path: `${out}/S008-names-${name}-${lang}.png` });
+      assert.deepEqual(await astray(page), []);
+    }
     return here;
   };
 
@@ -233,6 +289,7 @@ export default async function check({ origin, as, addPerson }) {
       const here = await open(person, lang, width), { page } = here;
       await here.go(where); await page.locator("main").getByText(words[lang === "ar" ? 0 : 1]).first().waitFor();
       if (out) await page.screenshot({ path: `${out}/messages-${name}-${lang}-${width}.png` });
+      assert.equal(await page.locator('main a[href^="/supplier/quotes/new"]').count(), 0, "no chat, no quote for it");
       await sound(page, width, "main"); assert.deepEqual(here.errors.filter(line => !/40[34]/.test(line)), []); await here.context.close();
     }
   };
