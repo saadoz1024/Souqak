@@ -58,7 +58,7 @@ export function Listings({ lang, first, more: moreAtFirst, account, maySwitch, n
         <div className={own.pair}>
           <div><b>{t("المراجعة قبل النشر", "Check before publishing")}</b><p className={own.help} id="check-state">{isOn ? t("مفعّلة: ينتظر كل منتج موافقة الفريق قبل أن يراه المتسوقون.", "On: each product waits for the team's approval before shoppers see it.")
             : t("متوقفة: تُنشر المنتجات فورًا دون موافقة.", "Off: products are published at once, without approval.")}{!maySwitch && " " + t("تغييرها يحتاج صلاحية أخرى.", "Changing this needs another right.")}</p></div>
-          {maySwitch && <Switch on={isOn} label={t("المراجعة قبل النشر", "Check before publishing")} describedBy="check-state" disabled={work.blocked} change={() => setAsking(true)} />}
+          {maySwitch && <Switch on={isOn} label={t("المراجعة قبل النشر", "Check before publishing")} describedBy="check-state" busy={work.blocked} change={() => setAsking(true)} />}
         </div>
         <Problem lang={lang} work={work} at="switch" here={here} />
       </section>

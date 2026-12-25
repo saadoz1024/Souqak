@@ -134,6 +134,7 @@ export const uploadPicture = (account: string, file: File, key: string, send: Se
 /** Before anything is sent. */
 export function pictureMisfit(file: Pick<File, "type" | "size">, { mediaTypes, maxBytes }: PictureBox["limits"], lang: Locale): string | null {
   if (!mediaTypes.includes(file.type)) return inWords(["اختر صورة من نوع JPEG أو PNG أو GIF.", "Choose a JPEG, PNG or GIF picture."], lang);
-  const most = Math.floor(maxBytes / 104_857.6) / 10;
+  // 3.1 MB is not a whole number of bytes, so the limit lies just under it.
+  const most = Math.floor((maxBytes + 1) / 104_857.6) / 10;
   return file.size > maxBytes ? inWords([`هذه الصورة أكبر من ${most} ميغابايت.`, `This picture is larger than ${most} MB.`], lang) : null;
 }
