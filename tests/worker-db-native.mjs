@@ -95,8 +95,9 @@ test("the worker and the payments connection", { timeout: 240_000 }, async t => 
 
   await t.test("both logins see functions only, never a table", async () => {
     // Whoever gives the worker one more function adds it here, on purpose.
-    assert.deepEqual(await callable("try_worker"), ["souqak.expire_unpaid_orders(integer)", "souqak.file_cleaned(uuid)",
-      "souqak.next_file_cleaning(integer)", "souqak.next_file_scans(integer)", "souqak.set_scan_result(uuid,text)"]);
+    assert.deepEqual(await callable("try_worker"), ["souqak.claim_outbox(text[],integer)",
+      "souqak.expire_unpaid_orders(integer)", "souqak.file_cleaned(uuid)", "souqak.mark_outbox_failed(bigint,uuid,text)",
+      "souqak.mark_outbox_sent(bigint,uuid)", "souqak.next_file_cleaning(integer)", "souqak.next_file_scans(integer)", "souqak.set_scan_result(uuid,text)"]);
     const { rows } = await admin.query(`SELECT r.rolname, c.oid::regclass::text AS name
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace CROSS JOIN pg_roles r
       WHERE pg_get_userbyid(n.nspowner) = 'sq_owner' AND r.rolname IN ('try_worker', 'try_payments')
