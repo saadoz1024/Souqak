@@ -6,12 +6,13 @@ import {
 } from "./own-records.ts";
 import { send } from "./route.ts";
 import { closed } from "./access-switches.ts";
+import { withLogo, type Marks } from "./catalog-search.ts";
 import type { Query } from "./db.ts";
 import type { Member } from "./request.ts";
 
 /** Every list answers one part of it, with the number of things in the whole and of those left out. */
 export type Part<Item> = { items: Item[]; total: number; hidden: number; page: number; size: number };
-export type SavedProduct = {
+export type SavedProduct = Marks & {
   slug: string; productId: string; savedAt: string; nameAr: string; nameEn: string;
   priceMinor: number; originalMinor: number; currency: "SAR"; rating: number | null; store: string;
   storeId: string; storeAr: string; storeEn: string; image: string;
@@ -55,7 +56,10 @@ export async function listSaved({ accountId, query }: Shopper, search: URLSearch
   if ("errors" in asked) return invalid(asked.errors);
   if (!shopperPermits(accountId, "shopper.saved.own")) return refuse("denied");
   return call(query, "SELECT souqak.list_saved($1::integer,$2::integer) AS answer", [asked.page, asked.size],
-    part<SavedProduct>);
+    answer => {
+      const { items, ...rest } = part<Omit<SavedProduct, "storeLogo"> & { logoFileId: string | null }>(answer);
+      return { items: items.map(withLogo), ...rest };
+    });
 }
 
 /** Saves or removes. Doing the same twice changes nothing. */

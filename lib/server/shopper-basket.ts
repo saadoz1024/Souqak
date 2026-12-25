@@ -1,4 +1,5 @@
 import { shopperPermits } from "../membership.ts";
+import { shownLogo } from "../product-picture.ts";
 import type { SessionResolver } from "./auth.ts";
 import { isCommitUnknown } from "./db.ts";
 import { wrong, type FieldError } from "./own-records.ts";
@@ -247,6 +248,10 @@ export type Listing = Selection & {
   storeName: string;
   storeAr: string;
   storeEn: string;
+  /** Souqak approved the store's application. */
+  storeVerified: boolean;
+  /** Null without a logo, and while the pages of the stores are closed. */
+  storeLogo: string | null;
   image: string;
   priceMinor: number;
   originalPriceMinor: number;
@@ -273,7 +278,7 @@ type Errors = Record<string, FieldError>;
 
 const listingColumns = `p.name_ar, p.name_en, p.store_label, p.image, p.price_halalas::text AS price,
   greatest(p.original_halalas, p.price_halalas)::text AS original,
-  n.store_ar, n.store_en`;
+  n.store_ar, n.store_en, n.verified, n.logo_id`;
 
 function listing(row: Record<string, unknown>) {
   const money = (value: unknown) => value == null ? null : Number(value);
@@ -281,7 +286,8 @@ function listing(row: Record<string, unknown>) {
     slug: row.slug as string, productId: row.product_id as string, merchantId: row.merchant_id as string,
     nameAr: (row.name_ar ?? null) as string | null, nameEn: (row.name_en ?? null) as string | null,
     storeName: (row.store_label ?? null) as string | null, storeAr: (row.store_ar ?? null) as string | null,
-    storeEn: (row.store_en ?? null) as string | null, image: (row.image ?? null) as string | null,
+    storeEn: (row.store_en ?? null) as string | null, storeVerified: (row.verified ?? null) as boolean | null,
+    storeLogo: shownLogo((row.logo_id ?? null) as string | null), image: (row.image ?? null) as string | null,
     priceMinor: money(row.price), originalPriceMinor: money(row.original),
   };
 }
@@ -292,6 +298,7 @@ async function readFull(query: Query, id: string): Promise<Basket> {
     SELECT b.revision::text, i.slug, i.quantity, i.saved, i.product_id, i.merchant_id,
       coalesce(o.availability, a.availability) AS availability, i.option_id, o.label_ar, o.label_en,
       o.price_halalas::text AS option_price, o.original_halalas::text AS option_original,
+      CASE WHEN i.option_id IS NOT NULL THEN souqak.public_image(i.product_id, i.option_id) END AS option_image,
       ${listingColumns}
     FROM souqak.shopper_baskets b
     LEFT JOIN souqak.shopper_items i USING (account_id)
@@ -302,9 +309,9 @@ async function readFull(query: Query, id: string): Promise<Basket> {
     LEFT JOIN souqak.shopper_basket_option_lines() o ON o.slug = i.slug AND o.option_id = i.option_id
     WHERE b.account_id = $1 ORDER BY i.slug COLLATE "C", i.option_id COLLATE "C"`, [id]);
   const items = rows.filter(row => row.slug !== null).map((row): BasketItem => {
-    // A line with an option has that combination's price. p.name_ar is null when the listing left the shop.
+    // A line with an option has that combination's price and picture. p.name_ar is null when the listing left the shop.
     const found = listing(row.option_id === null || row.name_ar === null ? row
-      : { ...row, price: row.option_price, original: row.option_original });
+      : { ...row, price: row.option_price, original: row.option_original, image: row.option_image });
     const quantity = row.quantity as number | null;
     return {
       ...found, quantity, saved: row.saved as boolean,

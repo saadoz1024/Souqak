@@ -1,6 +1,7 @@
 // Categories, attributes, brands and tags on embedded PostgreSQL. Run with: node --test tests/taxonomy.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { listTerms } from "../lib/server/taxonomy.ts";
 import { errors, form, people, shops, value } from "./fixtures/product-options.mjs";
 
 test("categories, attributes, brands and tags", async t => {
@@ -179,6 +180,32 @@ test("categories, attributes, brands and tags", async t => {
     assert.equal((await list("reader", { kind: "tag", until: "2020-01-01T00:00:00Z" })).total, 0);
     assert.equal((await list("reader", { kind: "tag", q: "label", from: "2020-01-01T00:00:00Z" })).total, 12);
     assert.deepEqual(names(await list("other", { kind: "tag", q: "label" })), ["Label of the other shop"]);
+  });
+
+  await t.test("the newest stands first or the oldest, as the page asks, and from page to page", async () => {
+    const made = [];
+    // The times are far apart, so that the order never hangs on two saves in one millisecond.
+    for (const hours of [3, 2, 1]) {
+      const { id } = await term("brand", `Sorted ${hours}`);
+      await db.query("UPDATE souqak.catalog_terms SET created_at = now() - make_interval(hours => $2) WHERE id=$1", [id, hours]);
+      made.push(id);
+    }
+    const [merchantId, permissions] = people.reader;
+    const reader = { accountId: "reader", merchantId, memberships: [{ userId: "reader", merchantId, active: true, permissions }],
+      query: (sql, values) => shop.as("reader", sql, values) };
+    // Through the server, as the page asks: what it sends has to reach the order of the database.
+    const page = async input => {
+      const answer = await listTerms(reader, { kind: "brand", q: "sorted", ...input });
+      assert.ok(answer.ok, JSON.stringify(answer));
+      assert.equal(answer.value.total, 3);
+      return answer.value.items.map(({ id }) => id);
+    };
+    assert.deepEqual(await page({}), made.toReversed());
+    assert.deepEqual(await page({ sort: "oldest" }), made);
+    for (const [at, id] of made.entries()) {
+      assert.deepEqual(await page({ sort: "oldest", size: "1", page: String(at + 1) }), [id]);
+      assert.deepEqual(await page({ size: "1", page: String(3 - at) }), [id]);
+    }
   });
 
   await t.test("a term in use stays, an unused one goes and its history remains", async () => {

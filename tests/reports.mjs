@@ -378,7 +378,7 @@ test("reports and customers", async t => {
     await admin("INSERT INTO souqak.memberships VALUES ($1,'sup-1',true,$2)", [a.id, supplierRights]);
     const supplier = member(a, "sup-1", supplierRights);
     let n = 0;
-    async function quote(daysAgo, state, product, quantity, price) {
+    async function quote(daysAgo, state, product, quantity, price, nameAr = "ق", nameEn = product) {
       const id = `q-2026-${String(++n).padStart(5, "0")}`;
       const total = quantity * price;
       const order = "so-" + id.slice(2);
@@ -392,8 +392,8 @@ test("reports and customers", async t => {
           delivery_days_max, subtotal_halalas, discount_halalas, shipping_halalas, total_halalas)
         VALUES ($1,1,'','2027-01-01',1,2,$2,0,0,$2)`, [id, total]);
       await admin(`INSERT INTO sourcing.lines (quote_id, version, position, product_id, name_ar, name_en,
-          quantity, unit_price_halalas, total_halalas) VALUES ($1,1,1,$2,'ق',$2,$3,$4,$5)`,
-      [id, product, quantity, price, total]);
+          quantity, unit_price_halalas, total_halalas) VALUES ($1,1,1,$2,$6,$7,$3,$4,$5)`,
+      [id, product, quantity, price, total, nameAr, nameEn]);
       await admin("UPDATE sourcing.versions SET sent_at=$2 WHERE quote_id=$1", [id, at]);
     }
     await quote(1, "accepted", "cloth", 10, 500);
@@ -407,6 +407,9 @@ test("reports and customers", async t => {
       [["thread", 30, 300], ["cloth", 10, 5000]]);
     const out = ok(await exportSupplierOrders(supplier, { language: "en" }));
     assert.deepEqual([out.rows, out.csv.includes("Supplier One"), out.csv.includes("thread x30")], [3, false, true]);
+    // Named in Arabic only: the English file says that name, never an empty one.
+    await quote(3, "accepted", "cup", 7, 10, "كوب", "");
+    assert.ok(ok(await exportSupplierOrders(supplier, { language: "en" })).csv.includes("كوب x7"));
     assert.equal(ok(await exportSupplierOrders(supplier, { search: "so-2026-00002" })).rows, 1);
     assert.deepEqual(await supplierFigures(member(a, "sup-1", ["supplier.order.export"]), {}),
       { ok: false, code: "denied" });

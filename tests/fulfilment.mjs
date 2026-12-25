@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { changeSellerOrder, confirmReceived, createFulfilmentDoor, listSupplyOrders, readPurchase, readSellerOrder,
   readTracking, receivePurchase } from "../lib/server/fulfilment.ts";
-import { listStoreOrders, listWaitingParcels } from "../lib/server/orders.ts";
+import { listStoreOrders, listWaitingParcels, readStoreOrder, shownOrder } from "../lib/server/orders.ts";
 import { changeQuote, readQuote } from "../lib/server/quotes.ts";
 import { createShopperBasket } from "../lib/server/shopper-basket.ts";
 import { embeddedApp } from "./fixtures/embedded-app.mjs";
@@ -214,7 +214,11 @@ test("fulfilment", async t => {
     const id = await bought();
     const stageOf = async () => (await list({ product: cup })).orders.find(order => order.id === id).stage;
     assert.equal(await stageOf(), "new");
-    await good(act(shopA, id, "accept"));
+    const accepted = await good(act(shopA, id, "accept"));
+    const { lines } = await good(readStoreOrder(shopA, id));
+    assert.deepEqual(lines.map(line => line.image), [null], "the drawing of this product does not exist");
+    assert.deepEqual((await read(shopA, id)).lines, lines, "the page of the order names the same pictures");
+    assert.deepEqual(accepted.lines, lines, "and so does the answer to a step");
     await good(act(shopA, id, "pack", { lines: [{ line: 1, quantity: 1 }] }));
     assert.equal(await stageOf(), "being_prepared", "two pieces have no parcel yet");
     await good(act(shopA, id, "pack"));
@@ -235,8 +239,9 @@ test("fulfilment", async t => {
     for (const product of [theirs, "never-existed"]) assert.deepEqual(await list({ product }), none, product);
     assert.equal((await good(listStoreOrders(shopB, { stage: "ready_to_ship" }))).total, 0, "their part is still new");
     assert.equal(await code(listStoreOrders(member(b.id, "shop-a", seller), { product: cup })), "denied", "the database checks too");
-    assert.deepEqual((await ask("keeper", "SELECT souqak.list_store_orders(NULL,1,50) AS answer", [], "shop-a")).page, await list({}),
-      "a server from before still gets its list");
+    // It sends three arguments. The database names a drawing also when there is none, and the server takes that out.
+    const { orders, ...rest } = (await ask("keeper", "SELECT souqak.list_store_orders(NULL,1,50) AS answer", [], "shop-a")).page;
+    assert.deepEqual({ ...rest, orders: orders.map(shownOrder) }, await list({}), "a server from before still gets its list");
 
     // The waybills to print: both parcels, with the whole address but no phone.
     const waiting = input => good(listWaitingParcels(shopA, input));
@@ -248,7 +253,7 @@ test("fulfilment", async t => {
     assert.ok(nameAr && nameEn);
     assert.deepEqual(papers.parcels[0].from, { nameAr, nameEn });
     assert.deepEqual(papers.parcels[0].to, { name: "Test Person", address: home.fullAddress, district: null, city: "Riyadh",
-      postalCode: "12345", country: "SA" });
+      postalCode: "12345", country: "SA", shortAddress: null });
     assert.ok(papers.parcels.every(p => p.simulated === true) && !JSON.stringify(papers).includes(home.phone));
     assert.deepEqual((await waiting({ product: cup, size: "1", page: "2" })).parcels, [papers.parcels[1]]);
     for (const product of [theirs, "never-existed"]) assert.deepEqual((await waiting({ product })).parcels, [], product);

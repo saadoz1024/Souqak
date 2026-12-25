@@ -78,17 +78,20 @@ test("the database receives only known fields, and the order of the ticks says n
 });
 
 test("every outcome has its HTTP answer", async () => {
-  const order = { id };
+  // As the database answers it, and as a page gets it: the pages of the stores are closed, and there is no such drawing.
+  const order = { id, stores: [{ merchantId: "shop-a", logoFileId: "f-00000000-0000-4000-8000-000000000001",
+    lines: [{ line: 1, image: "/design/no-such-drawing.webp" }] }] };
+  const shown = { id, stores: [{ merchantId: "shop-a", logo: null, lines: [{ line: 1, image: null }] }] };
   const review = { review: seen };
   for (const [answer, status, body] of [
-    [{ outcome: "ok", order }, 200, { result: order }],
+    [{ outcome: "ok", order }, 200, { result: shown }],
     [{ outcome: "denied" }, 403, { error: "denied" }],
     [{ outcome: "missing", field: "address" }, 404, { error: "missing", field: "address" }],
     [{ outcome: "stale", field: "billing", revision: "2" }, 409, { error: "stale", field: "billing", revision: "2" }],
     [{ outcome: "empty" }, 409, { error: "empty" }],
     [{ outcome: "cannot_order" }, 409, { error: "cannot_order" }],
-    [{ outcome: "conflict", order }, 409, { error: "conflict", order }],
-    [{ outcome: "open", order }, 409, { error: "open", order }],
+    [{ outcome: "conflict", order }, 409, { error: "conflict", order: shown }],
+    [{ outcome: "open", order }, 409, { error: "open", order: shown }],
     [{ outcome: "changed", review }, 409, { error: "changed", review: { ...review, payment: "simulated" } }],
     [{ outcome: "unavailable" }, 503, { error: "unavailable" }],
     [{ outcome: "constructor" }, 503, { error: "unavailable" }],
@@ -203,7 +206,7 @@ test("a wrong site, nobody signed in and unreadable input stop at the door", asy
 });
 
 test("a number that cannot be an order is missing, and a payment needs a clear result", async () => {
-  const { routes, calls } = shopper({ outcome: "ok", order: { id } });
+  const { routes, calls } = shopper({ outcome: "ok", order: { id, stores: [] } });
   for (const wrong of ["ord-1", "ord-261223-7K3M9QXT", "", "ord-261223-iiiiiiii"])
     for (const response of [routes.read(get(), wrong), routes.pay(request({ result: "succeeded" }), wrong)])
       assert.deepEqual(await said(await response), [404, { error: "missing" }]);
@@ -211,7 +214,7 @@ test("a number that cannot be an order is missing, and a payment needs a clear r
   assert.deepEqual(await said(await routes.pay(request({}), id)), [400, { error: "invalid", fields: { result: "required" } }]);
   assert.deepEqual(await said(await routes.pay(request({ result: "paid" }), id)), [400, { error: "invalid", fields: { result: "invalid" } }]);
   assert.deepEqual(calls, []);
-  assert.deepEqual(await said(await routes.read(get(), id)), [200, { result: { id } }]);
+  assert.deepEqual(await said(await routes.read(get(), id)), [200, { result: { id, stores: [] } }]);
 });
 
 test("a store's orders need vendor.order.read in that store", async () => {

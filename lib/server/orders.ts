@@ -1,6 +1,7 @@
 // The one order record: what a shopper and a store may read of it. Server only.
 // The tables and the second check of every permission are in db/migrations/2026-12-24-16-orders.sql.
 import { permits, shopperPermits } from "../membership.ts";
+import { shownLogo, shownPicture } from "../product-picture.ts";
 import type { Review } from "./checkout-submission.ts";
 import { isCommitUnknown, type Query } from "./db.ts";
 import { unexpected, type Errors, type FieldError } from "./own-records.ts";
@@ -28,6 +29,8 @@ export type Line = {
   optionId: string | null;
   optionAr: string | null;
   optionEn: string | null;
+  /** The picture of today. Null when there is none, and once the product left the shop. */
+  image: string | null;
   quantity: number;
   unitPriceMinor: number;
   originalPriceMinor: number;
@@ -67,6 +70,10 @@ export type Order = Amounts & {
     merchantId: string;
     nameAr: string;
     nameEn: string;
+    /** Souqak approved the store's application. */
+    verified: boolean;
+    /** Null without a logo, and while the pages of the stores are closed. */
+    logo: string | null;
     status: PartStatus;
     expectedOn: string;
     receivedAt: string | null;
@@ -90,9 +97,12 @@ export type StoreOrder = Amounts & {
   shipTo: Omit<ShipTo, "phone">;
   couponCode: string | null;
   paymentMethod: PaymentMethod;
+  /** The payment was a test: no money came in. */
+  paymentSimulated: boolean;
   currency: "SAR";
   steps: Step[];
-  lines: Line[];
+  /** The SKU of today, to find the goods on the shelf. A shopper never gets it. */
+  lines: (Line & { sku: string | null })[];
 };
 
 /** The words of the screens for a seller's share. ready_to_ship: accepted, and every piece is in a parcel that waits. */
@@ -133,9 +143,20 @@ export const refuse = (code: Refusal["code"], extra?: Omit<Refusal, "ok" | "code
 export const isOrderId = (id: unknown): id is string =>
   typeof id === "string" && /^ord-[0-9]{6}-[0-9a-hjkmnp-tv-z]{8}$/.test(id);
 
+type Row = Record<string, unknown>;
+
+/** An order, or one store's part of it, as the database answers it: here with the pictures that a page can show. */
+export function shownOrder(order: Row): Row {
+  const lines = (part: Row) => (part.lines as Line[]).map(line => ({ ...line, image: line.image && shownPicture(line.image) }));
+  // An order without any part has `stores: null`. It is still an order, and must not close the whole list.
+  if (!("stores" in order)) return { ...order, lines: lines(order) };
+  return { ...order, stores: ((order.stores ?? []) as Row[]).map(({ logoFileId, ...store }) =>
+    ({ ...store, logo: shownLogo(logoFileId as string | null), lines: lines(store) })) };
+}
+
 /** Calls one database function. `name` is the part of its answer that the caller wants. */
 export async function ask<T>(query: Query, sql: string, values: unknown[], name: string): Promise<Answer<T>> {
-  let answer: Record<string, unknown> | undefined;
+  let answer: Row | undefined;
   try {
     answer = (await query(sql, values)).rows[0]?.answer as typeof answer;
   } catch (error) {
@@ -144,6 +165,10 @@ export async function ask<T>(query: Query, sql: string, values: unknown[], name:
     return refuse(isCommitUnknown(error) ? "unconfirmed" : "unavailable");
   }
   const { outcome, ...rest } = answer ?? {};
+  // A refusal can hold an order too: the one that still waits for its payment.
+  if (rest.order) rest.order = shownOrder(rest.order as Row);
+  const page = rest.page as { orders?: Row[] } | undefined;
+  if (page?.orders) page.orders = page.orders.map(shownOrder);
   if (outcome === "ok") return { ok: true, value: rest[name] as T };
   return typeof outcome === "string" && Object.hasOwn(statuses, outcome)
     ? refuse(outcome as Refusal["code"], rest) : refuse("unavailable");
@@ -210,7 +235,7 @@ export type WaitingParcel = {
   lines: (Pick<Line, "productId" | "nameAr" | "nameEn" | "optionAr" | "optionEn" | "quantity">)[];
   /** The store as the buyer saw it in the order. */
   from: { nameAr: string; nameEn: string };
-  to: { name: string; address: string; district: string | null; city: string; postalCode: string | null; country: string };
+  to: { name: string; address: string; district: string | null; city: string; postalCode: string | null; country: string; shortAddress: string | null };
 };
 
 /** The parcels of one store that are packed and not shipped, oldest first. `product`: only those with this product in them. */

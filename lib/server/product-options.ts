@@ -47,7 +47,7 @@ const sizes = { weightGrams: 1_000_000, lengthMm: 100_000, widthMm: 100_000, hei
 /** Only the fields that are sent change. A list is always complete. */
 export function validateDetails(input: unknown): Checked {
   if (!isObject(input)) return { errors: { details: input === undefined ? "required" : "invalid" } };
-  const { note, text, whole, id, list, only, errors, failed: wrong } = checker();
+  const { note, text, pair, whole, id, list, only, errors, failed: wrong } = checker();
   only("", input, ["categoryId", "brandId", "tagIds", "sku", "specifications", "warnings", ...Object.keys(sizes)]);
   const fields: Record<string, unknown> = {};
   const sent = (name: string) => input[name] !== undefined;
@@ -64,9 +64,9 @@ export function validateDetails(input: unknown): Checked {
       ["groupAr", "groupEn", "attributeId", "valueId", "labelAr", "labelEn", "textAr", "textEn", "yes"])
       .map((line, n) => {
         const at = `specifications.${n}.`;
-        const groupAr = text(`${at}groupAr`, line.groupAr, 200), groupEn = text(`${at}groupEn`, line.groupEn, 200);
-        // A group needs both languages or none.
-        if ((groupAr === null) !== (groupEn === null)) note(`${at}${groupAr === null ? "groupAr" : "groupEn"}`, "required");
+        const groups = [text(`${at}groupAr`, line.groupAr, 200), text(`${at}groupEn`, line.groupEn, 200)];
+        // Null for both: the line stands in no group. One language is enough for one.
+        const [groupAr, groupEn] = groups.map(name => groups.some(Boolean) ? name ?? "" : null);
         const attributeId = id(`${at}attributeId`, line.attributeId, "t");
         if (attributeId !== null) {
           for (const name of ["labelAr", "labelEn", "textAr", "textEn", "yes"]) {
@@ -77,19 +77,16 @@ export function validateDetails(input: unknown): Checked {
         if (line.valueId != null) note(`${at}attributeId`, "required");
         const yes = line.yes ?? null;
         if (yes !== null && typeof yes !== "boolean") note(`${at}yes`, "invalid");
-        const textAr = text(`${at}textAr`, line.textAr, 500, yes === null);
-        const textEn = text(`${at}textEn`, line.textEn, 500, yes === null);
-        if (yes !== null && (textAr !== null || textEn !== null)) note(`${at}yes`, "not_supported");
-        return { groupAr, groupEn, yes, textAr, textEn,
-          labelAr: text(`${at}labelAr`, line.labelAr, 200, true), labelEn: text(`${at}labelEn`, line.labelEn, 200, true) };
+        if (yes !== null && (line.textAr || line.textEn)) note(`${at}yes`, "not_supported");
+        return { groupAr, groupEn, yes, ...pair(at, line, "label", 200),
+          ...(yes === null ? pair(at, line, "text", 500) : { textAr: null, textEn: null }) };
       });
   }
   if (sent("warnings")) {
     fields.warnings = input.warnings === null ? null
       : list("warnings", input.warnings, 20, ["titleAr", "titleEn", "textAr", "textEn"]).map((line, n) => {
         const at = `warnings.${n}.`;
-        return { titleAr: text(`${at}titleAr`, line.titleAr, 200, true), titleEn: text(`${at}titleEn`, line.titleEn, 200, true),
-          textAr: text(`${at}textAr`, line.textAr, 2000, true, true), textEn: text(`${at}textEn`, line.textEn, 2000, true, true) };
+        return { ...pair(at, line, "title", 200), ...pair(at, line, "text", 2000, true) };
       });
   }
   return wrong() ? { errors } : { fields };

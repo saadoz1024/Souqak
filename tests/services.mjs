@@ -20,9 +20,10 @@ test("services for vendors", async t => {
   await approveStore(app, "shop-one", owner);
   const vendor = await app.member(owner, "shop-one");
 
-  /** What the database owner may do by hand. No function of the app writes here. */
+  /** By hand, as if somebody of Souqak had entered and checked it: tests/staff-providers.mjs has the real way. */
   async function add(id, kind, name, more = {}) {
-    const row = { id, kind, name: both("اسم", name), summary: both("وصف", "Short text"), listed: true, ...more };
+    const row = { id, kind, name: both("اسم", name), summary: both("وصف", "Short text"), listed: true, entered_by: "x", checked_by: "x",
+      checked_at: "2026-12-02T09:00:00Z", agreed_on: "2026-12-01", agreement: "Paper 7", ...more };
     const names = Object.keys(row);
     await db.query(`INSERT INTO souqak.service_providers (${names}) VALUES (${names.map((_, n) => `$${n + 1}`)})`, Object.values(row));
   }
@@ -85,10 +86,10 @@ test("services for vendors", async t => {
   });
 
   await t.test("the database refuses a wrong form", async () => {
-    for (const more of [{ name: both("", "x") }, { summary: both("x", "x".repeat(201)) }, { links: { site: "https://example.test" } },
+    for (const more of [{ name: both("", "") }, { name: both(" ", "x") }, { name: { en: "x" } }, { entered_by: null }, { summary: both("x", "x".repeat(201)) }, { links: { site: "https://example.test" } },
       { links: { instagram: "https://example.test/www.instagram.com/x" } }, { links: { tiktok: "javascript:alert(1)" } },
       { links: { youtube: null } }, { tags: "{}" }, { gender: "x" }, { experience_years: -1 }])
-      await assert.rejects(add("wrong", "model", "Wrong", more), { code: "23514" }, JSON.stringify(more));
+      await assert.rejects(add("wrong", "model", "Wrong", more), { code: more.entered_by === null ? "23502" : "23514" }, JSON.stringify(more));
   });
 
   await t.test("the routes", async () => {

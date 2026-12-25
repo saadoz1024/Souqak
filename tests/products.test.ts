@@ -39,9 +39,14 @@ test("each wrong field has its own answer", () => {
     currency: "USD", category: "cups", images: [],
   });
   assert.deepEqual(wrong, { errors: {
-    category: "not_supported", images: "not_supported", nameAr: "required", nameEn: "too_long",
+    category: "not_supported", images: "not_supported", nameEn: "too_long",
     descriptionAr: "line_break", descriptionEn: "invalid", priceMinor: "invalid", currency: "invalid",
   } });
+  // One language is enough. With none, the Arabic box is named.
+  assert.deepEqual(validateProduct({ ...input, nameEn: " ", descriptionAr: null }),
+    { fields: { ...input, nameEn: "", descriptionAr: "", originalPriceMinor: 100 } });
+  assert.deepEqual(validateProduct({ ...input, nameAr: "", nameEn: " ", descriptionAr: undefined, descriptionEn: undefined }),
+    { errors: { nameAr: "required", descriptionAr: "required" } });
   assert.deepEqual(validateProduct({ ...input, nameEn: "a\tb\n" , nameAr: "a\n\0b" }),
     { errors: { nameEn: "invalid", nameAr: "invalid" } });
   assert.deepEqual([validateProduct(undefined), validateProduct([])],
