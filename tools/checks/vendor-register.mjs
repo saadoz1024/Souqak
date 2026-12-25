@@ -100,8 +100,8 @@ export default async function check({ origin, people, addPerson, applicants, upl
       await settle(page);
       await shot(page, `register-${step || "kinds"}-${lang}-${width}`);
       assert.equal(await page.locator("html").getAttribute("dir"), n ? "ltr" : "rtl");
-      // What was saved before stands in the fields. Only what somebody can finish today is a choice.
-      if (step === "") assert.deepEqual(await main.getByRole("radio").evaluateAll(all => all.map(one => [one.value, one.checked])), [["vendor", true], ["customer", false]]);
+      // What was saved before stands in the fields. The five choices of the approved page, and the merchant is chosen first.
+      if (step === "") assert.deepEqual(await main.getByRole("radio").evaluateAll(all => all.map(one => [one.value, one.checked])), [["investor", false], ["vendor", true], ["customer", false], ["supplier", false], ["factory", false]]);
       if (step === "activity") assert.deepEqual(await main.locator("input:checked").evaluateAll(all => all.map(one => one.value)), ["home"]);
       if (step === "store") for (const pair of [["name", "بيت الخشب"], ["link", "wood-ask"], ["description", "متجر تجريبي"]]) await holds(...pair);
       if (step === "address") for (const pair of [["postalCode", "12345"], ["city", "Riyadh"], ["buildingType", "office"], ["fullAddress", "Example street 1"]]) await holds(...pair);

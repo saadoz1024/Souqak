@@ -18,8 +18,7 @@ export default async function StorePage() {
   switch (screen.kind) {
     case "signed_out": redirect("/sign-in?next=" + encodeURIComponent(stepPage("store")));
     case "none": redirect("/vendor/register");
-    case "home": redirect("/vendor/start");
-    case "earlier": redirect(screen.page);
+    case "home": case "earlier": redirect(screen.page);
     case "open": return <StoreStep lang={lang} account={screen.account} application={screen.application} site={sent.get("host") ?? ""} />;
     default: return <RegisterNotice lang={lang} kind={screen.kind} />;
   }

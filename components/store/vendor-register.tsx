@@ -5,8 +5,8 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import type { Locale } from "../../lib/catalog";
 import { deleteDraft, type Document, type Failure } from "../../lib/vendor-documents";
 import {
-  accountPage, activities, addressErrors, buildings, fieldWords, latinDigits, linkOf, pictureWords, readPictures, saveStep, saveWords, stepNumber,
-  stepPage, stepsInAll, storeErrors, uploadPicture, type Activity, type Address, type Kind, type OpenApplication, type Step, type Store,
+  accountPage, activities, addressErrors, buildings, documentsPage, fieldWords, latinDigits, linkOf, pictureWords, readPictures, saveStep, saveWords, statusPage,
+  stepNumber, stepPage, stepsInAll, storeErrors, triedAgain, uploadPicture, type Activity, type Address, type Kind, type OpenApplication, type Step, type Store, type Tried,
 } from "../../lib/vendor-register";
 import { CityField } from "./city-field";
 import { Card, Forward, Onward, Pair, Press, SelectField, StepPage, TextField, Trouble } from "./register-steps";
@@ -106,7 +106,7 @@ function useSaving({ lang, account, application }: Own, step: Step, next: string
       <>
         {saveWords(failed, t)}
         {failed.code === "signed_out" && <> <a className={css.link} href={"/sign-in?next=" + encodeURIComponent(stepPage(step))}>{t("تسجيل الدخول", "Sign in")}</a></>}
-        {["closed", "missing"].includes(failed.code) && <> <a className={css.link} href="/vendor/start">{t("الصفحة الرئيسية", "Home")}</a></>}
+        {["closed", "missing"].includes(failed.code) && <> <a className={css.link} href={statusPage(application.kind)}>{t("الصفحة الرئيسية", "Home")}</a></>}
         {["stale", "other_account"].includes(failed.code) && <> <a className={css.link} href="">{t("تحديث الصفحة", "Reload the page")}</a></>}
       </>
     ),
@@ -203,19 +203,24 @@ function TextArea({ id, label, value, onChange, error, placeholder, longest }: {
 }
 
 type Shown = { name: string; loose?: Document };
-/** The logo or the cover. A picture belongs to the application once the step is saved. */
-function PictureField({ lang, account, id, label, picture, onChange, error }: {
-  lang: Locale; account: string; id: "logoId" | "coverId"; label: string; picture: Shown | null; onChange: (file: Document | null) => void; error?: string;
+/** The logo or the cover. A picture belongs to the application once the step is saved, so the step is told while one is on its way. */
+function PictureField({ lang, account, id, label, picture, onChange, onSending, error }: {
+  lang: Locale; account: string; id: "logoId" | "coverId"; label: string; picture: Shown | null; onChange: (file: Document | null) => void;
+  onSending: (sending: boolean) => void; error?: string;
 }) {
   const t = say(lang);
   const [state, setState] = useState<{ sending?: string; failed?: string }>({});
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null), tried = useRef<Tried | null>(null);
   const choose = async (file: File | undefined) => {
     if (!file || state.sending) return;
     setState({ sending: file.name });
-    const answer = await uploadPicture(account, file, crypto.randomUUID());
+    onSending(true);
+    tried.current = triedAgain(file, tried.current);
+    const answer = await uploadPicture(account, file, tried.current.key);
+    if (answer.ok) tried.current = null;
     setState(answer.ok ? {} : { failed: pictureWords(answer, t) });
     if (answer.ok) onChange(answer.value);
+    onSending(false);
     if (input.current) input.current.value = "";
   };
   const wrong = state.failed ?? error;
@@ -248,6 +253,8 @@ export function StoreStep({ site, ...own }: Own & { site: string }) {
   });
   const store = typed.value;
   const [files, setFiles] = useState<Record<string, Shown>>({});
+  /** The pictures on their way, and whether somebody pressed "Next" before they arrived. */
+  const [onWay, setOnWay] = useState<string[]>([]), [early, setEarly] = useState(false);
   const uploads = application.uploadsOpen;
   useEffect(() => {
     if (!uploads) return;
@@ -265,14 +272,20 @@ export function StoreStep({ site, ...own }: Own & { site: string }) {
     if (file) setFiles(known => ({ ...known, [file.id]: { name: file.name, loose: file } }));
     set({ [field]: file?.id });
   };
+  const sending = (field: string, now: boolean) => {
+    if (now && !onWay.length) setEarly(false);
+    setOnWay(all => now ? [...all, field] : all.filter(one => one !== field));
+  };
   const send = () => {
+    // Saved now, the step would lose the picture without a word.
+    if (onWay.length) return setEarly(true);
     const { logoId, coverId } = store;
     const value: Store = { name: store.name.trim(), link: linkOf(store.link), description: store.description.trim(),
       ...(uploads && logoId && { logoId }), ...(uploads && coverId && { coverId }) };
     return save(value, storeErrors(value), typed.saved);
   };
   const picture = (id: "logoId" | "coverId", label: string) => (
-    <PictureField lang={lang} account={account} id={id} label={label} error={said(id)} onChange={file => picked(id, file)}
+    <PictureField lang={lang} account={account} id={id} label={label} error={said(id)} onChange={file => picked(id, file)} onSending={now => sending(id, now)}
       picture={store[id] ? files[store[id]] ?? { name: t("صورة محفوظة", "Saved picture") } : null} />
   );
   return (
@@ -292,7 +305,7 @@ export function StoreStep({ site, ...own }: Own & { site: string }) {
         ) : <p className={css.later}>{t("رفع الشعار وصورة الغلاف غير متاح بعد. يمكنك المتابعة من دونهما.", "Uploading a logo and a cover is not available yet. You can go on without them.")}</p>}
         <TextArea id="description" label={t("وصف المتجر", "Store description")} longest={5000} placeholder={t("اكتب وصفًا مختصرًا", "Enter a short description")}
           value={store.description} error={said("description")} onChange={description => set({ description })} />
-        <Trouble>{trouble}</Trouble>
+        <Trouble>{early && onWay.length ? t("انتظر حتى يكتمل رفع الصورة، ثم اضغط التالي.", "Wait until the picture is uploaded, then press Next.") : trouble}</Trouble>
         <Buttons lang={lang} back={stepPage("activities")} busy={busy} />
       </Card>
     </StepPage>
@@ -305,7 +318,7 @@ const buildingNames: Record<typeof buildings[number], [string, string]> = { hous
 
 export function AddressStep(own: Own) {
   const { lang, application } = own, before = (application.steps.address ?? {}) as Partial<Address>;
-  const { t, busy, said, correct, trouble, save } = useSaving(own, "address", "/vendor/documents");
+  const { t, busy, said, correct, trouble, save } = useSaving(own, "address", documentsPage(application.kind));
   const typed = useTyped(`souqak-register-${application.id}-address`, {
     postalCode: before.postalCode ?? "", city: before.city ?? "", buildingType: (before.buildingType ?? "") as string,
     buildingNumber: before.buildingNumber ?? "", fullAddress: before.fullAddress ?? "",

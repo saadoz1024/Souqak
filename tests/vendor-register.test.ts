@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activities as known, checkStep } from "../lib/server/applications.ts";
+import { activities as known, checkStep, kinds } from "../lib/server/applications.ts";
 import { onward, registerScreen } from "../lib/server/vendor-register.ts";
-import { accountPage, activities, addressErrors, earlierPage, fieldWords, latinDigits, linkOf, openKinds, saveStep, storeErrors, uploadPicture } from "../lib/vendor-register.ts";
+import { accountPage, activities, addressErrors, documentsPage, earlierPage, fieldWords, latinDigits, linkOf, openKinds, saveStep, statusPage, storeErrors, uploadPicture } from "../lib/vendor-register.ts";
 
 const ar = (words: string) => words;
 /** What the server says about the same values. */
@@ -43,7 +43,13 @@ test("a step opens only after the steps before it", () => {
   assert.equal(earlierPage("vendor", { person }, "address"), "/vendor/register/activity");
   assert.equal(earlierPage("vendor", { person, activities: ["home"] }, "address"), "/vendor/register/store");
   assert.equal(earlierPage("vendor", { person, activities: ["home"], store: {} }, "address"), null);
-  assert.deepEqual(openKinds, ["vendor"], "the others wait for their own pages");
+});
+
+test("every kind the server knows can register, and each has its page for the documents and for how it stands", () => {
+  assert.deepEqual(openKinds, ["investor", "vendor", "supplier", "factory"], "in the order of the approved page");
+  assert.deepEqual([...openKinds].sort(), [...kinds].sort());
+  assert.deepEqual(openKinds.map(documentsPage), ["/investor/start", "/vendor/documents", "/supplier/start", "/factory/start"]);
+  assert.deepEqual(openKinds.map(statusPage), ["/investor/start", "/vendor/start", "/supplier/start", "/factory/start"]);
 });
 
 /** An app whose person has this application. */
@@ -58,6 +64,7 @@ test("the server says which page a person sees", async () => {
   assert.equal(await kind(draft), "open");
   assert.equal(await kind({ ...draft, status: "more" }), "open", "staff asked for more");
   for (const status of ["submitted", "approved", "refused"]) assert.equal(await kind({ ...draft, status }), "home", status);
+  for (const own of openKinds) assert.deepEqual(await registerScreen(new Headers(), "store", having({ ...draft, kind: own, status: "submitted" })), { kind: "home", page: `/${own}/start` });
   assert.deepEqual(await registerScreen(new Headers(), "address", having(draft)), { kind: "earlier", page: "/vendor/register/store" });
   assert.equal((await registerScreen(new Headers(), "store", async () => null)).kind, "closed");
   const logged = console.error;
@@ -74,6 +81,12 @@ test("somebody who began before goes on where they stopped", () => {
   assert.equal(at({ ...draft, status: "submitted" }), "/vendor/start");
   assert.equal(at({ ...draft, status: "refused" }), "/vendor/documents");
   assert.equal(at({ ...draft, status: "approved" }), null, "they may register one more business");
+  // The other three have one page for all of it. The steps before are the same.
+  for (const kind of ["supplier", "factory", "investor"]) {
+    const own = { ...draft, kind }, page = `/${kind}/start`, full = { ...draft.steps, store: {}, address: {} };
+    assert.deepEqual([at(own), at({ ...own, steps: full }), at({ ...own, status: "more", steps: full }), at({ ...own, status: "submitted" }), at({ ...own, status: "refused" }), at({ ...own, status: "approved" })],
+      ["/vendor/register/store", page, page, page, page, null], kind);
+  }
 });
 
 test("a step and a picture are sent for the account of the page, and a lost answer is no success", async () => {

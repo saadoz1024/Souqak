@@ -5,8 +5,8 @@ import { forAccount } from "./for-account.ts";
 import { call, type Answer, type Document, type Failure, type Send } from "./vendor-documents.ts";
 
 export type Kind = Application["kind"];
-/** What a person can register as today. The other three need a page for their documents and a first page of their own. */
-export const openKinds: readonly Kind[] = ["vendor"];
+/** What a person can register as, in the order of the approved page. */
+export const openKinds: readonly Kind[] = ["investor", "vendor", "supplier", "factory"];
 
 export const activities = ["electronics", "fashion", "home", "sports", "beauty", "grocery", "supplies", "toys"] as const;
 export type Activity = typeof activities[number];
@@ -20,6 +20,10 @@ const pages = { person: "/vendor/register/account", activities: "/vendor/registe
 export type Step = Exclude<keyof typeof pages, "person">;
 export const accountPage = (kind: Kind) => pages.person + "?kind=" + kind;
 export const stepPage = (step: Step) => pages[step];
+/** The page that says how an application stands. */
+export const statusPage = (kind: Kind) => `/${kind}/start`;
+/** Where the documents are sent, after the address, and where somebody applies again. Only a vendor has a page of its own for that. */
+export const documentsPage = (kind: Kind) => kind === "vendor" ? "/vendor/documents" : statusPage(kind);
 /** The steps, V005 to V007, by their number of seven. The documents are the seventh. */
 export const stepNumber: Record<Step, number> = { activities: 4, store: 5, address: 6 };
 export const stepsInAll = 7;
@@ -34,9 +38,10 @@ export function earlierPage(kind: Kind, steps: Record<string, unknown>, step: St
 
 export type OpenApplication = Pick<Application, "id" | "kind" | "revision" | "steps" | "uploadsOpen">;
 export type RegisterScreen =
-  /** none: nobody chose yet what to register as. home: it was sent or decided, and Home says how it stands. */
-  | { kind: "closed" | "failed" | "denied" | "signed_out" | "none" | "home" }
-  | { kind: "earlier"; page: string }
+  /** none: nobody chose yet what to register as. */
+  | { kind: "closed" | "failed" | "denied" | "signed_out" | "none" }
+  /** earlier: a step before this one has nothing yet. home: it was sent or decided, and that page says how it stands. */
+  | { kind: "earlier" | "home"; page: string }
   | { kind: "open"; account: string; application: OpenApplication };
 
 export const saveStep = (account: string, { id, revision }: Pick<OpenApplication, "id" | "revision">, step: Step, value: unknown, send: Send = fetch) =>
@@ -78,6 +83,10 @@ export async function readPictures(account: string, application: string, send: S
   if (!loose.ok) return loose;
   return { ok: true, value: [...kept.value.files, ...loose.value.files] };
 }
+export type Tried = { key: string; file: File };
+/** The key for a file that somebody chose. The same file tried again keeps its key: after a lost answer the server may have it already. */
+export const triedAgain = (file: File, last: Tried | null): Tried =>
+  last && (["name", "size", "type", "lastModified"] as const).every(part => last.file[part] === file[part]) ? last : { key: crypto.randomUUID(), file };
 /** The same key again never saves a second file. */
 export async function uploadPicture(account: string, file: File, key: string, send: Send = fetch): Promise<Answer<Document>> {
   try {

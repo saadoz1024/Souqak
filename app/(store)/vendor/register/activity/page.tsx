@@ -18,8 +18,7 @@ export default async function ActivityPage() {
   switch (screen.kind) {
     case "signed_out": redirect("/sign-in?next=" + encodeURIComponent(stepPage("activities")));
     case "none": redirect("/vendor/register");
-    case "home": redirect("/vendor/start");
-    case "earlier": redirect(screen.page);
+    case "home": case "earlier": redirect(screen.page);
     case "open": return <ActivityStep lang={lang} account={screen.account} application={screen.application} />;
     default: return <RegisterNotice lang={lang} kind={screen.kind} />;
   }

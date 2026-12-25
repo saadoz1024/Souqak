@@ -9,8 +9,8 @@ import css from "./vendor-documents.module.css";
 
 type Say = (ar: string, en: string) => string;
 const say = (lang: Locale): Say => (ar, en) => lang === "ar" ? ar : en;
-const page = "/vendor/documents", home = "/vendor/start";
-const signIn = () => window.location.assign("/sign-in?next=" + encodeURIComponent(page));
+const documentsPage = "/vendor/documents", home = "/vendor/start";
+const signInFrom = (page: string) => window.location.assign("/sign-in?next=" + encodeURIComponent(page));
 
 /** 32 KB, 1.5 MB, 5 GB. */
 function size(bytes: number, t: Say) {
@@ -54,9 +54,10 @@ type Row = { key: string; file: File; state: "waits" | "sending" | "failed"; per
 const Shell = ({ title, text, children }: { title: string; text: string; children: React.ReactNode }) =>
   <section className={start.page + " " + css.card} aria-labelledby="documents-title"><div className={css.title}><h1 id="documents-title">{title}</h1>{text && <p>{text}</p>}</div>{children}</section>;
 
-/** The documents of the application (V008). */
-export function VendorDocuments({ lang, account, application }: { lang: Locale } & Omit<Extract<DocumentsScreen, { kind: "open" }>, "kind">) {
-  const t = say(lang);
+/** The documents of the application (V008). `own`: the page it stands on for a supplier, a factory or an investor. That page is their
+ * home as well, so no way back is drawn. */
+export function VendorDocuments({ lang, account, application, own }: { lang: Locale; own?: string } & Omit<Extract<DocumentsScreen, { kind: "open" }>, "kind">) {
+  const t = say(lang), page = own ?? documentsPage, signIn = () => signInFrom(page);
   const [box, setBox] = useState<Box | Failure | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
@@ -207,16 +208,16 @@ export function VendorDocuments({ lang, account, application }: { lang: Locale }
       {trouble && <div className={css.trouble} role="alert"><p>{changeWords(trouble, t)}</p>{needsReload(trouble) && <button type="button" onClick={() => window.location.reload()}>{t("حدّث الصفحة", "Reload the page")}</button>}</div>}
       <div className={css.end}>
         <button type="button" className={`${start.button} ${start.main}`} disabled={!!why} aria-disabled={!!busy || undefined} aria-describedby={why ? "send-why" : undefined} onClick={() => void send()}>{busy === "send" ? t("جارٍ الإرسال…", "Sending…") : t("إرسال الطلب", "Send request")}</button>
-        <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>
+        {!own && <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>}
       </div>
       {why && <p className={start.why} id="send-why">{why}</p>}
     </Shell>
   );
 }
 
-/** After a refusal: why, and a new application with the same details. */
-export function ApplyAgain({ lang, account, reason }: { lang: Locale; account: string; reason: string | null }) {
-  const t = say(lang);
+/** After a refusal: why, and a new application with the same details. `own` as above. */
+export function ApplyAgain({ lang, account, reason, own }: { lang: Locale; account: string; reason: string | null; own?: string }) {
+  const t = say(lang), page = own ?? documentsPage, signIn = () => signInFrom(page);
   const [busy, setBusy] = useState(false), [trouble, setTrouble] = useState<Failure | null>(null);
   const working = useRef(false);
   async function again() {
@@ -237,7 +238,7 @@ export function ApplyAgain({ lang, account, reason }: { lang: Locale; account: s
       {trouble && <div className={css.trouble} role="alert"><p>{changeWords(trouble, t)}</p>{needsReload(trouble) && <button type="button" onClick={() => window.location.reload()}>{t("حدّث الصفحة", "Reload the page")}</button>}</div>}
       <div className={css.end}>
         <button type="button" className={`${start.button} ${start.main}`} aria-disabled={busy || undefined} onClick={() => void again()}>{busy ? t("جارٍ البدء…", "Starting…") : t("ابدأ طلبًا جديدًا", "Start a new application")}</button>
-        <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>
+        {!own && <a className={`${start.button} ${start.edge}`} href={home}>{t("العودة إلى الرئيسية", "Back to Home")}</a>}
       </div>
     </Shell>
   );
