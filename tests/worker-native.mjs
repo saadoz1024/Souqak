@@ -14,6 +14,15 @@ import { startCluster } from "./fixtures/disposable-cluster.mjs";
 
 const count = 100;
 
+/** Keeps each worker in its first piece of work until the other one has a piece too, however late one of them started. */
+function meeting() {
+  const here = new Set(), both = Promise.withResolvers();
+  return async name => {
+    if (here.add(name).size === 2) both.resolve();
+    await both.promise;
+  };
+}
+
 test("two workers at the same moment", { timeout: 240_000 }, async t => {
   const cluster = await startCluster(t);
   const server = await cluster.connect("postgres");
@@ -72,15 +81,19 @@ test("two workers at the same moment", { timeout: 240_000 }, async t => {
   await t.test("they share one hundred files and one hundred leftovers, and do each once", async t => {
     const { files, leftovers } = await fill();
     const scanned = [], deleted = [];
+    const scanning = meeting(), cleaning = meeting();
     const stop = new AbortController();
-    t.after(() => stop.abort());
+    // A worker that gets nothing never comes to the meeting. Then this ends the test, and the log says what was left.
+    const limit = setTimeout(() => stop.abort(), 60_000);
+    t.after(() => { clearTimeout(limit); stop.abort(); });
     const worker = async (name, database) => runJobs((await workerJobs({
       integrations: { mail: null, sms: null, payment: null, files: {
         store: {
           get: async key => ({ bytes: key.length, stream: new Blob([key]).stream() }),
-          delete: async key => { deleted.push([key, name]); },
+          delete: async key => { await cleaning(name); deleted.push([key, name]); },
         },
         scanner: { scan: async content => {
+          await scanning(name);
           scanned.push([await new Response(content).text(), name]);
           return "clean";
         } },
