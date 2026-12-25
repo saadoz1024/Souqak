@@ -17,6 +17,18 @@ ALTER TABLE souqak.service_times
     DROP CONSTRAINT service_times_provider_id_starts_at_key;
 CREATE UNIQUE INDEX service_times_once ON souqak.service_times (provider_id, starts_at) WHERE removed_at IS NULL;
 
+-- ---------------------------------------------------------------- The one setting
+
+-- How many requests of one store may wait for an answer. Without a limit one store could hold every time of a model.
+-- A starting value, and the only place where this number stands.
+CREATE TABLE souqak.booking_settings (
+    only_row boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    waiting_requests integer NOT NULL DEFAULT 5 CHECK (waiting_requests BETWEEN 1 AND 100)
+);
+INSERT INTO souqak.booking_settings DEFAULT VALUES;
+ALTER TABLE souqak.booking_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON souqak.booking_settings FROM PUBLIC;
+
 -- ---------------------------------------------------------------- Requests and their answers
 
 ALTER TABLE souqak.service_bookings
@@ -64,12 +76,13 @@ SELECT souqak.teach('service_private.model_times(text,text,date)', 'WHERE t.prov
 
 SELECT souqak.teach('service_private.request_booking(text,text,text,text,text,uuid)', 'AND p.listed AND t.starts_at',
     'AND p.listed AND t.removed_at IS NULL AND t.starts_at');
--- Five requests without an answer are enough for one store, or one store could hold every time of a model. The lock at the
--- start puts the requests of a store in order. A time that has passed holds nothing.
+-- The limit of souqak.booking_settings. The lock at the start puts the requests of a store in order. A time that has passed
+-- holds nothing.
 SELECT souqak.teach('service_private.request_booking(text,text,text,text,text,uuid)',
     'INSERT INTO souqak.service_bookings (merchant_id, time_id, session, notes, requested_by, key)',
     'IF (SELECT count(*) FROM souqak.service_bookings b JOIN souqak.service_times t ON t.id = b.time_id
-        WHERE b.merchant_id = owner_id AND b.state = ''waiting'' AND t.starts_at > clock_timestamp()) >= 5 THEN
+        WHERE b.merchant_id = owner_id AND b.state = ''waiting'' AND t.starts_at > clock_timestamp())
+            >= (SELECT s.waiting_requests FROM souqak.booking_settings s) THEN
         RETURN ''{"outcome":"too_many"}'';
     END IF;
     INSERT INTO souqak.service_bookings (merchant_id, time_id, session, notes, requested_by, key)');
@@ -108,8 +121,9 @@ DECLARE
     added integer;
 BEGIN
     IF NOT souqak.staff_allowed('staff.provider.write') THEN RETURN '{"outcome":"denied"}'; END IF;
-    -- One after the other for each model, so that two people cannot enter times that overlap.
-    PERFORM FROM souqak.service_providers p WHERE p.id = target AND p.kind = 'model' FOR UPDATE;
+    -- One after the other for each model, so that two people cannot enter times that overlap. NO KEY: remove_time holds the
+    -- same time while its line in the history asks for the model's key, and each would wait for the other.
+    PERFORM FROM souqak.service_providers p WHERE p.id = target AND p.kind = 'model' FOR NO KEY UPDATE;
     IF NOT FOUND THEN RETURN '{"outcome":"missing"}'; END IF;
     IF EXISTS (SELECT FROM jsonb_to_recordset(times) AS w("startsAt" timestamptz, minutes integer)
         WHERE w."startsAt" <= clock_timestamp()) THEN RETURN '{"outcome":"expired"}'; END IF;
@@ -148,12 +162,14 @@ BEGIN
         RETURN '{"outcome":"taken"}';
     END IF;
     UPDATE souqak.service_times t SET removed_at = clock_timestamp() WHERE t.id = saved.id;
-    INSERT INTO souqak.service_history (provider_id, actor, action) VALUES (target, souqak.request_user(), 'remove_time');
+    INSERT INTO souqak.service_history (provider_id, actor, action, changes)
+    VALUES (target, souqak.request_user(), 'remove_time', jsonb_build_object('time', saved.id));
     RETURN '{"outcome":"ok"}';
 END
 $$;
 
 -- The oldest waiting first, the answered ones by their answer. `own`: this person works for the store, so another one decides.
+-- `stopped`: Souqak has stopped the store, so its request is not confirmed until the store is open again.
 CREATE FUNCTION service_private.staff_bookings(wanted_state text, page integer, size integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -163,7 +179,8 @@ BEGIN
     RETURN jsonb_build_object('outcome', 'ok', 'page', page, 'size', rows_each,
         'total', (SELECT count(*) FROM souqak.service_bookings b WHERE b.state = wanted_state),
         'items', (SELECT coalesce(jsonb_agg(souqak.booking_view(x.b) || jsonb_build_object('storeId', (x.b).merchant_id,
-                'storeAr', n.name_ar, 'storeEn', n.name_en, 'decidedBy', (x.b).decided_by, 'own', souqak.works_for((x.b).merchant_id))
+                'storeAr', n.name_ar, 'storeEn', n.name_en, 'decidedBy', (x.b).decided_by, 'own', souqak.works_for((x.b).merchant_id),
+                'stopped', NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = (x.b).merchant_id AND s.active))
                 ORDER BY x.place), '[]')
             FROM (SELECT b, row_number() OVER (ORDER BY b.decided_at DESC, b.requested_at, b.id) AS place
                 FROM souqak.service_bookings b WHERE b.state = wanted_state
@@ -172,7 +189,8 @@ BEGIN
 END
 $$;
 
--- A model that was taken off keeps its requests, and they still get an answer.
+-- A model that was taken off keeps its requests, and they still get an answer. A store that Souqak has stopped gets no time
+-- while it is stopped: its requests are only declined or cancelled.
 CREATE FUNCTION service_private.decide_booking(target text, expected bigint, step text, words text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -195,6 +213,9 @@ BEGIN
     IF saved.state <> (CASE step WHEN 'cancel' THEN 'confirmed' ELSE 'waiting' END) THEN RETURN '{"outcome":"closed"}'; END IF;
     SELECT * INTO slot FROM souqak.service_times t WHERE t.id = saved.time_id;
     IF step = 'confirm' AND slot.starts_at <= clock_timestamp() THEN RETURN '{"outcome":"expired"}'; END IF;
+    IF step = 'confirm' AND NOT EXISTS (SELECT FROM souqak.stores s WHERE s.id = saved.merchant_id AND s.active) THEN
+        RETURN '{"outcome":"store_stopped"}';
+    END IF;
     UPDATE souqak.service_bookings b SET state = answer, revision = b.revision + 1, decided_by = souqak.request_user(),
         decided_at = clock_timestamp(), reason = words WHERE b.id = saved.id RETURNING * INTO saved;
     INSERT INTO souqak.service_history (provider_id, booking_id, actor, action, revision, changes)

@@ -193,6 +193,7 @@ test("staff and the providers of services", async t => {
     assert.equal(why(await removeTime(writer, model.id, nine.id)), "taken");
     for (let click = 0; click < 2; click++) assert.deepEqual(good(await removeTime(writer, model.id, ten.id)), { removed: true });
     assert.equal(await count("souqak.service_history", "action='remove_time'"), 1);
+    assert.deepEqual((await one("SELECT changes FROM souqak.service_history WHERE action='remove_time'")).changes, { time: ten.id }, "which one");
     assert.deepEqual((await month()).map(item => item.id), [midnight.id, nine.id]);
     assert.deepEqual(good(await modelTimes(vendor, model.id, "2090-02")).days.flatMap(day => day.times.map(item => [item.id, item.minutes, item.free])),
       [[midnight.id, 60, true], [nine.id, 60, false]]);

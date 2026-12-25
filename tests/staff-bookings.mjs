@@ -29,7 +29,7 @@ test("staff answer the requests for a model", async t => {
     VALUES ('model-a','model','{"ar":"موديل","en":""}','{"ar":"وصف","en":""}',true,'x','x',now(),'2026-12-01','Paper 7')`);
   // Far in the future, so that the test does not depend on the day it runs.
   await db.query(`INSERT INTO souqak.service_times (id, provider_id, starts_at, minutes)
-    SELECT 't-' || n, 'model-a', timestamptz '2090-02-01T06:00:00Z' + n * interval '1 day', 90 FROM generate_series(1, 12) n`);
+    SELECT 't-' || n, 'model-a', timestamptz '2090-02-01T06:00:00Z' + n * interval '1 day', 90 FROM generate_series(1, 16) n`);
   const wish = async (who, n, more) => good(await requestBooking(who, "model-a", { key: randomUUID(), time: `t-${n}`, session: "ads", ...more }));
   const answer = (who, booking, action, reason, revision = booking.revision) => decideBooking(who, booking.id, { action, revision, ...(reason && { reason }) });
   const free = async n => good(await modelTimes(rival, "model-a", "2090-02")).days[n - 1].times[0].free;
@@ -46,7 +46,7 @@ test("staff answer the requests for a model", async t => {
     const { requestedAt, startsAt, ...row } = seen.items[1];
     assert.deepEqual(row, { id: first.id, provider: { id: "model-a", name: { ar: "موديل", en: "" } }, minutes: 90, session: "ads", notes: "White background",
       state: "waiting", revision: "1", decidedAt: null, reason: null, storeId: "shop-one", storeAr: "Shop shop-one", storeEn: "Shop shop-one",
-      decidedBy: null, own: false });
+      decidedBy: null, own: false, stopped: false });
     assert.deepEqual([new Date(startsAt).toISOString(), requestedAt === first.requestedAt], ["2090-02-02T06:00:00.000Z", true]);
     assert.deepEqual(good(await staffBookings(await app.staff(people.both), {})).items.map(item => item.own), [false, true], "somebody of the store sees that another one decides");
     assert.equal(good(await staffBookings(judge, { page: "2", size: "1" })).items[0].id, first.id);
@@ -130,6 +130,34 @@ test("staff answer the requests for a model", async t => {
     assert.equal(good(await ask()).state, "waiting", "a second click is not one more");
     assert.equal(why(await requestBooking(vendor, "model-a", { key: randomUUID(), time: "t-6", session: "ads" })), "too_many");
     good(await answer(judge, old, "decline", "Too late"));
+  });
+
+  await t.test("the limit is one setting, and the app cannot change it", async () => {
+    const most = n => db.query("UPDATE souqak.booking_settings SET waiting_requests=$1", [n]);
+    const ask = n => requestBooking(vendor, "model-a", { key: randomUUID(), time: `t-${n}`, session: "ads" });
+    assert.equal(why(await ask(15)), "too_many", "five wait, as the part before left them");
+    await most(6);
+    assert.deepEqual([good(await ask(15)).state, why(await ask(16))], ["waiting", "too_many"]);
+    await most(5);
+    await assert.rejects(most(0), { code: "23514" });
+    await assert.rejects(db.query("INSERT INTO souqak.booking_settings VALUES (false, 9)"), { code: "23514" }, "one row for everybody");
+    for (const sql of ["SELECT * FROM souqak.booking_settings", "UPDATE souqak.booking_settings SET waiting_requests=99"])
+      await assert.rejects(vendor.query(sql), { code: "42501" });
+  });
+
+  await t.test("a store that Souqak stopped gets no time while it is stopped, and the list says so", async () => {
+    const waits = await wish(rival, 13), sure = good(await answer(judge, await wish(rival, 14), "confirm"));
+    const marks = async () => Object.fromEntries(good(await staffBookings(judge, { size: "50" })).items.map(item => [item.storeId, item.stopped]));
+    const open = active => db.query("UPDATE souqak.stores SET active=$1 WHERE id='shop-two'", [active]);
+    assert.deepEqual(await marks(), { "shop-one": false, "shop-two": false });
+    await open(false);
+    assert.deepEqual(await marks(), { "shop-one": false, "shop-two": true });
+    assert.equal(why(await answer(judge, waits, "confirm")), "store_stopped");
+    assert.deepEqual(await one("SELECT state, revision::int FROM souqak.service_bookings WHERE id=$1", [waits.id]), { state: "waiting", revision: 1 });
+    assert.equal(await count("souqak.service_history", `booking_id='${waits.id}'`), 0, "nothing happened, so nothing is written");
+    assert.equal(good(await answer(judge, sure, "cancel", "The store is stopped")).state, "cancelled", "the model has the time back");
+    await open(true);
+    assert.equal(good(await answer(judge, waits, "confirm")).state, "confirmed", "open again");
   });
 
   await t.test("the right counts on the server and in the database, and a store never answers", async () => {

@@ -1,13 +1,14 @@
 // Two people at the same moment, on a real PostgreSQL 17: the same time of a model, the answer to a request, the times that
-// staff enter, the limit of five, and the commission of one store.
+// staff enter or take off, the limit of five, and the commission of one store.
 // Synthetic data only.
 //   SOUQAK_PG_BIN=<PostgreSQL 17 bin folder> node --test tests/services-native.mjs
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { readAffiliates, saveAffiliateRate } from "../lib/server/affiliates.ts";
 import { decideBooking, requestBooking } from "../lib/server/bookings.ts";
-import { addTimes } from "../lib/server/providers.ts";
+import { addTimes, removeTime } from "../lib/server/providers.ts";
 import { startServer } from "./fixtures/native-server.mjs";
 
 const permissions = ["vendor.affiliate.read", "vendor.affiliate.write", "vendor.booking.request"];
@@ -87,6 +88,24 @@ test("booking and commission, two at the same moment", { timeout: 120_000 }, asy
     for (let n = 1; n <= rounds; n++) {
       const enter = (who, time) => addTimes(staff(who), "model-a", [{ date: `2090-01-${String(n).padStart(2, "0")}`, time, minutes: 60 }]);
       assert.deepEqual(codes(await together(n, () => enter(a, "09:00"), () => enter(b, "09:30"))), ["ok", "taken"]);
+    }
+  });
+
+  await t.test("one takes a time off while another enters the very same time: both go through, 3 times", async () => {
+    const waiting = async n => { while ((await admin("SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted"))[0].n < n) await delay(5); };
+    for (let n = 1; n <= 3; n++) {
+      const same = [{ date: `2090-02-0${n}`, time: "09:00", minutes: 60 }];
+      good(await addTimes(staff(a), "model-a", same));
+      const [{ id }] = await admin("SELECT id FROM souqak.service_times ORDER BY starts_at DESC LIMIT 1");
+      // Somebody else has the model just now, so both wait: the one who enters is first, and the other one already holds the old time.
+      await admin("BEGIN");
+      await admin("SELECT FROM souqak.service_providers WHERE id='model-a' FOR UPDATE");
+      const enter = addTimes(staff(b), "model-a", same);
+      await waiting(1);
+      const take = removeTime(staff(a), "model-a", id);
+      await waiting(2);
+      await admin("COMMIT");
+      assert.deepEqual([good(await enter), good(await take)], [{ added: 1 }, { removed: true }]);
     }
   });
 

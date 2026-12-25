@@ -24,8 +24,9 @@ export type Booking = {
   /** Souqak's answer. Who of Souqak gave it stays there. A declined or cancelled request always has a reason. */
   decidedAt: string | null; reason: string | null;
 };
-/** `own`: the person asking works for that store, so somebody else decides. */
-export type StaffBooking = Booking & { storeId: string; storeAr: string; storeEn: string; decidedBy: string | null; own: boolean };
+/** `own`: the person asking works for that store, so somebody else decides. `stopped`: Souqak has stopped the store, so
+ * "confirm" is refused until it is open again. */
+export type StaffBooking = Booking & { storeId: string; storeAr: string; storeEn: string; decidedBy: string | null; own: boolean; stopped: boolean };
 export type Bookings = { items: Booking[]; total: number; page: number; size: number };
 
 /** With the services closed no name and no time of a model leaves here either. */
@@ -53,7 +54,7 @@ const checks = {
   notes: optional(words(1000, true)),
 };
 
-/** `taken` when somebody else was faster, `too_many` while five requests of this store wait for an answer. The same `key` again answers with the request that was saved. */
+/** `taken` when somebody else was faster, `too_many` while as many requests of this store wait as souqak.booking_settings allows. The same `key` again answers with the request that was saved. */
 export async function requestBooking(member: Member, model: unknown, input: Record<string, unknown>): Promise<Result<Booking>> {
   const no = stopped(member, "vendor.booking.request");
   if (no) return no;
@@ -88,7 +89,7 @@ export async function staffBookings(staff: Staff, input: Record<string, unknown>
 }
 
 /** "confirm" and "decline" answer a request that waits, "cancel" takes a confirmed one back. The store reads the reason,
- * so "decline" and "cancel" need one. Both give the time free. Nobody is told: that is not decided. */
+ * so "decline" and "cancel" need one. Both give the time free. `store_stopped`: no confirming while Souqak has stopped the store. Nobody is told: that is not decided. */
 export async function decideBooking(staff: Staff, id: unknown, input: Record<string, unknown>): Promise<Result<Booking>> {
   if (!staffPermits(staff.granted, "staff.booking.decide")) return refuse("denied");
   if (!isId(id)) return refuse("missing");
