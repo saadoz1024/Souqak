@@ -29,7 +29,7 @@ export async function businessSettings({ side, tab, lang, member, business }: {
     const parts = await accounts().catch(() => null), session = parts?.cookie.read(await headers());
     const security = parts && session ? await parts.security.page(member, session).catch(() => null) : null;
     if (!security?.ok) return { refused: security?.code === "denied" ? "denied" : "failed" };
-    return { content: <>{tabs}<SecuritySettings key={account} lang={lang} account={account} store={business.id} least={leastPassword()} first={security.value} /></> };
+    return { content: <>{tabs}<SecuritySettings key={account} lang={lang} account={account} notices={settingsAddress(side, "notifications")(business.id)} least={leastPassword()} first={security.value} /></> };
   }
   if (tab === "notifications") {
     const notices = await readSettings(member);

@@ -217,7 +217,7 @@ test("store page", async t => {
       profile: { policies: { returns: { ar: "", en: "Seven days" } } } }));
     good(await publishPage(owner, await revisionOf(owner)));
     const store = good(await publicStore(guest, "cedar"));
-    assert.deepEqual(store.categories, [{ id: "kitchen", productCount: 2 }]);
+    assert.deepEqual(store.categories, [{ id: "kitchen", productCount: 2, image: "/design/plate.webp" }]);
     assert.equal(store.productCount, 2);
     assert.equal(store.policies.privacy, null);
 

@@ -800,7 +800,7 @@ test("manufacturing requests, quotes, production and receipt", async t => {
     const raw = (fn, target, action, revision, fields) => as(fn === "change_offer" ? "person-anna" : "person-buyer",
       `SELECT manufacturing.${fn}($1,$2,$3,$4,$5,$6::jsonb)`,
       [fn === "change_offer" ? "fab-a" : "shop-s", randomUUID(), target, action, revision, JSON.stringify(fields)]);
-    for (const fields of [{ quantity: 0 }, { color: { ar: "x" } }, { color: { ar: "x", en: " " } }, { color: "navy" },
+    for (const fields of [{ quantity: 0 }, { color: {} }, { color: { ar: "x", en: " " } }, { color: "navy" },
       { color: { ar: "x", en: "y", extra: "z" } }, { speed: "now" }, { factories: Array(11).fill("maker-a") }])
       await assert.rejects(raw("change_request", null, "create", null, fields), /check constraint/, JSON.stringify(fields));
     const request = await sent({ factories: ["maker-a"] });

@@ -7,6 +7,7 @@ import {
 import { readShortAddress, shortAddressWords, whyNotShort, type ShortRule } from "../../lib/short-address";
 import type { Address } from "../../lib/server/addresses";
 import { changed, openForm } from "./question";
+import { CityField } from "./city-field";
 import css from "./address-form.module.css";
 
 export type AddressFormProps = {
@@ -121,7 +122,8 @@ export function AddressForm({ lang, owner, here, editing, first = false, button,
         {field("country", t("الدولة/المنطقة", "Country/region"), pick({ SA: ["السعودية", "Saudi Arabia"] }), true)}
         {field("firstName", t("الاسم الأول", "First name"), line({ autoComplete: "given-name", maxLength: 100 }))}
         {field("lastName", t("اسم العائلة", "Last name"), line({ autoComplete: "family-name", maxLength: 100 }))}
-        {field("city", t("المدينة", "City"), line({ autoComplete: "address-level2", maxLength: 100 }))}
+        <CityField lang={lang} id={id + "city"} label={t("المدينة", "City")} value={draft.city}
+          onChange={city => setDraft(now => ({ ...now, city }))} error={wrong.city && fieldWords("city", wrong.city, lang)} />
         {field("region", t("المنطقة", "Region"), pick(regions))}
         {field("building", t("رقم المبنى (اختياري)", "Building number (optional)"), line({ maxLength: 40 }))}
         {field("buildingType", t("نوع المبنى", "Building type"), pick(buildingTypes))}

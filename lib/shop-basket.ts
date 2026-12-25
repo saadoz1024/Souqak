@@ -91,7 +91,7 @@ export function storedLines(basket: Basket, lang: Locale): Line[] {
   return basket.items.flatMap(item => {
     const store = lang === "ar" ? item.storeAr : item.storeEn;
     return item.quantity === null ? [] : [{
-    key: lineKey(item.slug, item.optionId), optionId: item.optionId ?? null, option: (lang === "ar" ? item.optionAr : item.optionEn) ?? null,
+    key: lineKey(item.slug, item.optionId), optionId: item.optionId ?? null, option: (lang === "ar" ? item.optionAr || item.optionEn : item.optionEn || item.optionAr) || null,
     slug: item.slug, name: item.nameAr === null || item.nameEn === null ? null : { ar: item.nameAr, en: item.nameEn },
     store: store && storeName(store, lang), image: item.image, quantity: item.quantity,
     priceMinor: item.priceMinor, originalMinor: item.originalPriceMinor,
@@ -101,7 +101,7 @@ export function storedLines(basket: Basket, lang: Locale): Line[] {
 }
 
 /** The public list. The basket page adds what only a guest's basket needs to know. */
-export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "storeEn" | "soldOut">>
+export type ShopProduct = Product & Partial<Pick<PublicProduct, "storeAr" | "storeEn" | "soldOut" | "hasOptions">>
   /** The shop did not answer for this one. It stays in the basket, and cannot be ordered just now. */
   & { unsure?: true };
 

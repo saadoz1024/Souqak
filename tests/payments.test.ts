@@ -144,8 +144,8 @@ test("no second payment is started, and the page is not given while nobody knows
   assert.deepEqual(await start(url, company({})), { ok: true, value: { url: page } }, "asked again");
   const free = { outcome: "ok", payment: { paid: true, url: null } };
   assert.deepEqual(await start(free, company({})), { ok: true, value: { url: null } }, "nothing to pay");
-  const over = await start({ outcome: "conflict", order: { id } }, company({}));
-  assert.deepEqual(over, { ok: false, code: "conflict", order: { id } });
+  const over = await start({ outcome: "conflict", order: { id, lines: [] } }, company({}));
+  assert.deepEqual(over, { ok: false, code: "conflict", order: { id, lines: [] } });
   const unavailable = { ok: false, code: "unavailable" };
   assert.deepEqual(await start(begun, company({ start: async () => { throw Error("no answer"); } })), unavailable);
   const works = company({ start: async () => ({ reference: "pay-2", url: page }) });

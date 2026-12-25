@@ -51,8 +51,8 @@ test("a draft may be incomplete, but each wrong field has its own answer", async
     sizes: "a\nb", notes: "bell\u0007", speed: "now", packaging: 1, wishedOn: "2027-02-30",
     factories: ["maker-a", "maker-a", "Not An Id"], files: "one", merchantId: "shop-b",
   }), {
-    merchantId: "not_supported", quantity: "invalid", "category.en": "required", color: "invalid", "print.de": "not_supported",
-    "fabric.ar": "required", "fabric.en": "too_long", sizes: "invalid", notes: "invalid", speed: "invalid", packaging: "invalid",
+    merchantId: "not_supported", quantity: "invalid", color: "invalid", "print.de": "not_supported",
+    "fabric.en": "too_long", sizes: "invalid", notes: "invalid", speed: "invalid", packaging: "invalid",
     wishedOn: "invalid", "factories.1": "repeated", "factories.2": "invalid", files: "invalid",
   });
   assert.deepEqual(await errors("supplier", null, { quantity: 10_000_001, factories: Array.from({ length: 11 }, (_, n) => `maker-${n}`) }),

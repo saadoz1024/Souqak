@@ -100,7 +100,7 @@ export default async function check({ origin, people, as }) {
       save: form.getByRole("button", { name: w("تأكيد وحفظ", "Confirm and save") }),
       type: async (street, more = {}) => {
         const words = { firstName: "New", lastName: "Person", city: "Dammam", postalCode: "54321", phone: "501234567", fullAddress: street, ...more };
-        for (const [name, value] of Object.entries(words)) await form.locator(`[name="${name}"]`).fill(value);
+        for (const [name, value] of Object.entries(words)) await form.locator(name === "city" ? '[id$="city"]' : `[name="${name}"]`).fill(value);
         await form.locator('[name="region"]').selectOption("eastern");
         await form.locator('[name="buildingType"]').selectOption("villa");
       },

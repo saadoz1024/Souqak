@@ -11,6 +11,7 @@ import type { Visitor } from "../../lib/visitor";
 import { StoreHeader } from "./header";
 import { changed, moved, openQuestion } from "./question";
 import { useShopBasket, type ShopBasket } from "./shop-basket";
+import { productAddress } from "../../lib/product-page";
 import css from "./basket-page.module.css";
 
 type Words = (ar: string, en: string) => string;
@@ -72,7 +73,9 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
   const ended = basket.refused === "signed_out";
   // Nothing of the last person stays, not even the address.
   const away = !basket.loaded && (ended || basket.refused === "other_account");
-  const name = (line: Line) => line.name?.[lang] ?? t("منتج من سلتك", "A product from your basket");
+  /** A name nobody translated comes as "": the other language stands in for it. */
+  const named = (name?: Line["name"]) => name && t(name.ar || name.en, name.en || name.ar);
+  const name = (line: Line) => named(line.name) || t("منتج من سلتك", "A product from your basket");
 
   useEffect(() => {
     if (ended || away) return forgetSeen();
@@ -93,7 +96,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
     const out = before ? basket.lines.filter(({ key }) => after[key]!.why && after[key]!.why !== before[key]?.why) : [];
     if (changed.length + out.length) setSaid([...changed.map(line => `${name(line)}: ${priceWords(last[line.key]!)}`),
       ...out.map(line => line.short ? `${name(line)}: ${shortWords(line.short, lang)}`
-        : `${before![line.key]?.name?.[lang] ?? name(line)}: ${t("لم يعد معروضًا للبيع، ولا يدخل في الإجمالي.", "No longer for sale. Not in the total.")}`)].join(" "));
+        : `${named(before![line.key]?.name) || name(line)}: ${t("لم يعد معروضًا للبيع، ولا يدخل في الإجمالي.", "No longer for sale. Not in the total.")}`)].join(" "));
   }, [priced, whys, ended, away, owner]);
   const priceWords = (before: number) => t(`تغيّر السعر. كان ${price(before)}.`, `The price changed. It was ${price(before)}.`);
 
@@ -152,7 +155,7 @@ export function Basket({ lang, products, pictures, categories, visitor, owner, f
         {line.priceMinor !== null && box(t("اختيار للدفع: ", "Choose for payment: ") + name(line), payable(line) && !left.has(line.key), false, on => choose([line], on), line.short ? id + "-why" : undefined)}
         <div className={css.shot}>{line.image ? <img src={line.image} alt="" /> : <ImageOff size={40} strokeWidth={1.2} aria-hidden="true" />}</div>
         <div className={css.details}>
-          <h3 id={id}>{line.name ? <a href={"/?product=" + line.slug}>{name(line)}</a> : name(line)}</h3>
+          <h3 id={id}>{line.name ? <a href={productAddress(line.slug) + (line.optionId ? "?option=" + encodeURIComponent(line.optionId) : "")}>{name(line)}</a> : name(line)}</h3>
           {line.option && <p className={css.was}><bdi>{line.option}</bdi></p>}
           {line.short && <p className={css.short} id={id + "-why"}>{shortWords(line.short, lang)}</p>}
           {line.priceMinor !== null && was[line.key] !== undefined && (
@@ -415,16 +418,16 @@ function FromDevice({ lang, t, basket, done, top }: { lang: Locale; t: Words; ba
       <h2 id="device-title">{t("منتجات اخترتها على هذا الجهاز", "Products chosen on this device")}</h2>
       {offered.length > 0 && <>
         <p>{t("اختيرت قبل تسجيل الدخول. هل تضيفها إلى سلة حسابك؟", "They were chosen before signing in. Add them to the basket of your account?")}</p>
-        <ul>{offered.map(listing => <li key={listing.slug}><bdi>{lang === "ar" ? listing.nameAr : listing.nameEn}</bdi> <span>{words(listing)}</span> <bdi dir="ltr">{price(listing.priceMinor)}</bdi></li>)}</ul>
+        <ul>{offered.map(listing => <li key={listing.slug}><bdi>{t(listing.nameAr || listing.nameEn, listing.nameEn || listing.nameAr)}</bdi> <span>{words(listing)}</span> <bdi dir="ltr">{price(listing.priceMinor)}</bdi></li>)}</ul>
       </>}
       {refused.length > 0 && <>
         <p role="status">{t("لم تُضف هذه المنتجات، وبقيت على هذا الجهاز:", "These products were not added, and stay on this device:")}</p>
-        <ul className={css.reasons}>{refused.map(({ slug, nameAr, nameEn }) => <li key={slug}><bdi>{lang === "ar" ? nameAr : nameEn}</bdi> <span>{refusedWords(kept[slug]!, lang)}</span></li>)}</ul>
+        <ul className={css.reasons}>{refused.map(({ slug, nameAr, nameEn }) => <li key={slug}><bdi>{t(nameAr || nameEn, nameEn || nameAr)}</bdi> <span>{refusedWords(kept[slug]!, lang)}</span></li>)}</ul>
       </>}
       {listings.length < slugs.length && <p>{t("منتجات أخرى لم تعد معروضة للبيع ولن تُضاف.", "Other products are no longer for sale and will not be added.")}</p>}
       <div>
         {offered.length > 0 ? <button key="join" type="button" className={css.join} aria-disabled={busy || undefined} onClick={() => void join()}>{t("أضفها إلى سلتي", "Add them to my basket")}</button>
-          : <button key="refused" type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) setAsking({ slugs: refused.map(({ slug }) => slug), names: refused.map(({ nameAr, nameEn }) => lang === "ar" ? nameAr : nameEn).join(lang === "ar" ? "، " : ", ") }); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
+          : <button key="refused" type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) setAsking({ slugs: refused.map(({ slug }) => slug), names: refused.map(({ nameAr, nameEn }) => t(nameAr || nameEn, nameEn || nameAr)).join(lang === "ar" ? "، " : ", ") }); }}>{t("إزالتها من هذا الجهاز", "Remove them from this device")}</button>}
         <button type="button" className={css.later} aria-disabled={busy || undefined} onClick={() => { if (!busy) later(); }}>{t("ليس الآن", "Not now")}</button>
       </div>
       {question}

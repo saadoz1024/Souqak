@@ -61,8 +61,7 @@ function rowsOf(start: Start, t: Say): Row[] {
       : start.site.drafted ? t("بدأت به، ولم تنشره بعد.", "You started it. It is not published yet.") : t("ابدأ من قالب جاهز.", "Start from a ready template."), start.site.state, "/vendor/site" + at),
     ofStore(drafts ? t("انشر أول منتج", "Publish your first product") : t("أضف أول منتج", "Add your first product"),
       drafts ? t("لديك منتج لم يُنشر بعد.", "You have a product that is not published yet.") : t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock."), start.product, "/vendor/products" + at),
-    // It has no page yet.
-    ofStore(t("جهّز الشحن", "Set up shipping"), t("اختر شركة شحن والمناطق التي توصل إليها.", "Choose a shipping company and the areas you deliver to."), start.shipping, null),
+    ofStore(t("جهّز الشحن", "Set up shipping"), t("اختر شركة شحن والمناطق التي توصل إليها.", "Choose a shipping company and the areas you deliver to."), start.shipping, "/vendor/settings/shipping" + at),
     // The plan can be chosen before the approval too. It starts with it. After a refusal there is nothing to choose for.
     approved ? ofStore(t("اختر باقتك", "Choose your plan"), plan === "done" ? start.plan.name?.[t("ar", "en") as Locale] ?? "" : t("قبل افتتاح متجرك.", "Before you open your store."), plan, plan === "unknown" ? null : planPage)
       : { title: t("اختر باقتك", "Choose your plan"), text: plan === "done" ? start.plan.name?.[t("ar", "en") as Locale] ?? "" : t("في أي وقت قبل افتتاح متجرك.", "At any time before you open your store."),
@@ -72,9 +71,9 @@ function rowsOf(start: Start, t: Say): Row[] {
 
 const marks = { done: "check", wait: "clock", lock: "lock", bad: "info" } as const satisfies Record<string, MenuIconName>;
 
-/** `demo` are the registering pages of a local review server, null in the real app. `art` are the drawings, null where this server has none. */
-export function VendorStart({ lang, start, demo, art }: {
-  lang: Locale; start: Start; demo: string | null; art: { setup: string | null; store: string | null };
+/** `art` are the drawings, null where this server has none. */
+export function VendorStart({ lang, start, art }: {
+  lang: Locale; start: Start; art: { setup: string | null; store: string | null };
 }) {
   const t = say(lang), { phase } = start;
   const states = stepStates(start), done = states.filter(state => state === "done").length;
@@ -88,7 +87,7 @@ export function VendorStart({ lang, start, demo, art }: {
       {start.ownCorrection && <a className={css.own} href={documentsPage}><MenuIcon name="info" /><span>{t("طلبك لمتجر آخر يحتاج إلى تصحيح.", "Your application for another store needs a correction.")}</span><MenuIcon name="next" className={css.turn} /></a>}
       <div className={css.two}>
         <div className={css.stack}>
-          <Lead lang={lang} start={start} demo={demo} art={art} />
+          <Lead lang={lang} start={start} art={art} />
           <section className={css.card + " " + css.box} aria-labelledby="steps">
             <div className={css.boxHead}><h2 id="steps">{t("خطوات الافتتاح", "Steps before opening")}</h2><span>{t(`تمت ${done} من ${rows.length}`, `${done} of ${rows.length} done`)}</span></div>
             <div className={css.bar} aria-hidden="true"><i style={{ inlineSize: `${done / rows.length * 100}%` }} /></div>
@@ -131,16 +130,13 @@ export function VendorStart({ lang, start, demo, art }: {
 }
 
 /** The large card: the one thing to do now. */
-function Lead({ lang, start, demo, art }: { lang: Locale; start: Start; demo: string | null; art: { setup: string | null; store: string | null } }) {
+function Lead({ lang, start, art }: { lang: Locale; start: Start; art: { setup: string | null; store: string | null } }) {
   const t = say(lang);
   const card = (title: string, body: React.ReactNode, action: React.ReactNode, picture: React.ReactNode) =>
     <section className={css.card + " " + css.lead + (picture ? "" : " " + css.alone)}><div><h2>{title}</h2>{body}{action}</div>{picture}</section>;
   const go = (words: string, href: string) => <a className={css.button + " " + css.main} href={href}>{words}<MenuIcon name="arrow" className={css.turn} /></a>;
   const send = (words: string) => go(words, documentsPage);
-  /** The registering pages exist only as a demo. Until they are real, the button says so and leads nowhere. */
-  const register = (words: string) => demo ? go(words, demo) : <>
-    <button type="button" className={css.button + " " + css.main} disabled aria-describedby="not-yet">{words}<MenuIcon name="arrow" className={css.turn} /></button>
-    <p className={css.why} id="not-yet">{t("صفحة إكمال التسجيل قيد الإعداد.", "The page for finishing your registration is being prepared.")}</p></>;
+  const register = (words: string) => go(words, "/vendor/register");
   const drawing = (src: string | null) => src && <figure><img className={css.art} src={src} alt="" width="250" height="190" /></figure>;
   const reason = (kind: string, without: string) => <p className={css.reason + " " + kind}><MenuIcon name="info" /><span dir="auto">{start.reason ?? without}</span></p>;
 
@@ -166,6 +162,9 @@ function Lead({ lang, start, demo, art }: { lang: Locale; start: Start; demo: st
   if (start.product === "open") return card(start.products ? t("انشر أول منتج", "Publish your first product") : t("أضف أول منتج", "Add your first product"),
     <p>{start.products ? t("لديك منتج لم يُنشر بعد. المتسوقون يرون المنتجات المنشورة فقط.", "You have a product that is not published yet. Shoppers see only published products.") : t("صورة واسم وسعر وكمية.", "A picture, a name, a price and the stock.")}</p>,
     go(t("افتح المنتجات", "Open Products"), "/vendor/products" + at), drawing(art.store));
+  if (start.shipping === "open") return card(t("جهّز الشحن", "Set up shipping"),
+    <p>{t("أضف المناطق التي توصل إليها وسعر كل منطقة.", "Add the areas you deliver to and the price of each.")}</p>,
+    go(t("افتح إعدادات الشحن", "Open shipping settings"), "/vendor/settings/shipping" + at), drawing(art.store));
   if (start.plan.state === "open") return card(t("اختر باقتك", "Choose your plan"), <p>{t("تحتاج إلى باقة قبل افتتاح متجرك.", "You need a plan before you open your store.")}</p>,
     go(t("اختر باقتك", "Choose your plan"), "/vendor/plan" + at), drawing(art.store));
   if (start.opening && !start.opening.open && start.opening.may && !start.opening.missing.length) return card(t("متجرك جاهز للافتتاح", "Your store is ready to open"),

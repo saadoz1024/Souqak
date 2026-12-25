@@ -1,18 +1,14 @@
-import { Star } from "lucide-react";
 import { Suspense } from "react";
 import type { Locale } from "../../lib/catalog";
 import { say } from "../../lib/staff-applications";
 import { inWords, staffPlaces, type Pair, type PlaceKey } from "../../lib/staff-pages";
-import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import css from "./staff-applications.module.css";
-import { Nothing } from "./staff-parts";
+import { Nothing, PlaceIcon } from "./staff-parts";
 import own from "./staff-parts.module.css";
 
 /** Work of one kind. `count` is null when the server did not answer: that is said, and never shown as 0. */
 export type OpenWork = { href: string; words: Pair; count: Promise<string | null> };
 export type OpenPlace = { key: PlaceKey; work: OpenWork[] };
-
-const icons: Record<PlaceKey, MenuIconName | null> = { applications: "store", listings: "box", reviews: null, content: "web", people: "users", money: "wallet" };
 
 /** One card for each place this person may open, with the work that waits there. `later`: they also have rights whose pages do not exist yet. */
 export function StaffStart({ lang, places, later }: { lang: Locale; places: OpenPlace[]; later: boolean }) {
@@ -23,10 +19,10 @@ export function StaffStart({ lang, places, later }: { lang: Locale; places: Open
     <>
       <ul className={own.places}>
         {places.map(({ key, work }) => {
-          const { href, name, text } = staffPlaces[key], icon = icons[key];
+          const { href, name, text } = staffPlaces[key];
           return (
             <li key={key}>
-              <div><span className={css.round}>{icon ? <MenuIcon name={icon} size={24} /> : <Star size={24} strokeWidth={1.25} aria-hidden="true" />}</span>
+              <div><span className={css.round}><PlaceIcon place={key} size={24} /></span>
                 <div><h2><a href={href}>{inWords(name, lang)}</a></h2><p>{inWords(text, lang)}</p></div></div>
               {work.length > 0 && <ul>{work.map(({ href, words, count }) => <li key={href}><a href={href}><span>{inWords(words, lang)}</span>
                 <Suspense fallback={<i className={css.bar} aria-hidden="true" />}><Count lang={lang} count={count} /></Suspense></a></li>)}</ul>}

@@ -27,6 +27,7 @@ export async function openTestUploads({ as }) {
       const open = await app(), running = { ...open, who: ownErrors(open.who) }, path = new URL(request.url).pathname.split("/").slice(1).map(decodeURIComponent);
       if (path[0] !== "api") return null;
       if (path[1] === "files" && path[2] === "mine") return createFiles(running, services).box(request, null, path[3], path[4] ?? null);
+      if (path[1] === "files" && path[2] === "of") return createFiles(running, services).box(request, path[3], path[4], path[5] ?? null);
       if (path[1] === "files" && path.length === 3) return createFiles(running, services).file(request, path[2]);
       if (path[1] === "applications" && path.length === 3 && path[2] !== "again" && request.method === "POST") {
         const input = await request.clone().json().catch(() => null);

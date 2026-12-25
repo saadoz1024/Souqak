@@ -1,26 +1,22 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../lib/catalog";
-import { signOut } from "../../lib/sign-in";
 import type { Visitor } from "../../lib/visitor";
-import { changed } from "./question";
+import { AccountMenu } from "./account-menu";
 import css from "./account.module.css";
 
 /** The account button of the header. `here` is this page's address, to come back to after signing in. */
-export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: Visitor; here: string }) {
-  const router = useRouter();
+export function AccountButton({ lang, visitor, owner, here }: { lang: Locale; visitor: Visitor; owner?: string | null; here: string }) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
   const t = (ar: string, en: string) => lang === "ar" ? ar : en;
 
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     const escape = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key !== "Escape") return;
       setOpen(false);
       trigger.current?.focus();
@@ -50,18 +46,6 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
     );
   }
 
-  async function leave() {
-    if (busy) return;
-    setBusy(true);
-    setFailed(false);
-    const left = await signOut();
-    setBusy(false);
-    if (!left) return setFailed(true);
-    // The menu lay over the page.
-    changed();
-    setOpen(false);
-    router.refresh();
-  }
 
   return (
     <div className="account" ref={root}>
@@ -72,13 +56,7 @@ export function AccountButton({ lang, visitor, here }: { lang: Locale; visitor: 
       {/* The frame of W002. Its name, orders, payment and help follow with those pages. */}
       <div className={css.panel} id="account-panel" hidden={!open}>
         <svg className={css.pointer} viewBox="0 0 14 12" width="14" height="12" aria-hidden="true"><path d="M7 0l7 12H0z" /></svg>
-        <div className={css.card}>
-          <button type="button" className={css.leave} aria-disabled={busy || undefined} onClick={leave}>
-            <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 6.5V5a2.5 2.5 0 0 1 2.5-2.5h7A2.5 2.5 0 0 1 17 5v10a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 5 15v-1.5M2 10h10M9 7l3 3-3 3" /></svg>
-            <span>{t("تسجيل الخروج", "Sign out")}</span>
-          </button>
-          <p role="alert">{failed && t("لم يتأكد تسجيل الخروج، وقد تكون ما زلت مسجّل الدخول. حاول مرة أخرى.", "Signing out could not be confirmed. You may still be signed in. Try again.")}</p>
-        </div>
+        {open && <AccountMenu lang={lang} owner={owner} close={() => { setOpen(false); trigger.current?.focus(); }} />}
       </div>
     </div>
   );

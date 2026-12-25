@@ -8,7 +8,7 @@ import { ago, lastYear, readHome, settingUp, since, stepsLeft, type Home } from 
 const rights = ["vendor.setup.read", "vendor.order.read", "vendor.money.read", "vendor.catalog.read", "vendor.report.read", "vendor.store.read"];
 const answers: Record<string, unknown> = {
   "read_opening": { outcome: "ok", opening: { open: false, openedAt: null, missing: ["product", "plan"] } },
-  "search_store_orders": { outcome: "ok", page: { page: 1, size: 5, total: 1, from: null, to: null, counts: { new: 1 }, all: { new: 1, shipped: 2 }, orders: [{ id: "ord-251225-7k3m9qab", stage: "new" }] } },
+  "search_store_orders": { outcome: "ok", page: { page: 1, size: 5, total: 1, from: null, to: null, counts: { new: 1 }, all: { new: 1, shipped: 2 }, orders: [{ id: "ord-251225-7k3m9qab", stage: "new", lines: [] }] } },
   "money_overview": { outcome: "ok", overview: { simulated: true, availableMinor: 120_000, onTheWayMinor: 4_500, inTransferMinor: 320_000, earnedMinor: 7, previousEarnedMinor: null } },
   "list_products": { outcome: "ok", store: {}, items: [], total: 0, counts: { all: 65, published: 3 }, categories: [] },
   "report_store_figures": { outcome: "ok", figures: { sales: { minor: 523_000 } } },

@@ -1,11 +1,12 @@
 "use client";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, TriangleAlert, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Star, TriangleAlert, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { Locale } from "../../lib/catalog";
 import { pageNumbers } from "../../lib/search-results";
 import { say } from "../../lib/staff-applications";
 import { inWords, needsRefresh, staffPlaces, staffStart, troubleText, type Answer, type PlaceKey, type Refused } from "../../lib/staff-pages";
+import { MenuIcon, type MenuIconName } from "./dashboard-icons";
 import shared from "./products.module.css";
 import { moved, openForm, openQuestion } from "./question";
 import { signInAddress } from "./staff-applications";
@@ -17,6 +18,14 @@ import own from "./staff-parts.module.css";
 export function StaffHead({ lang, place }: { lang: Locale; place: PlaceKey | "start" }) {
   const { name, text } = place === "start" ? staffStart : staffPlaces[place];
   return <div className={css.head}><h1>{inWords(name, lang)}</h1><p>{inWords(text, lang)}</p></div>;
+}
+
+const placeIcons: Record<PlaceKey | "start", MenuIconName | null> = { start: "home", applications: "store", listings: "box", reviews: null, content: "web", people: "users", money: "wallet" };
+const placeIconsNow: Partial<Record<PlaceKey | "start", MenuIconName>> = { start: "homeOn", applications: "storeOn" };
+/** The picture of a place, in the menu and on the start page. `now`: the menu entry of the page that is open. */
+export function PlaceIcon({ place, size = 20, now = false }: { place: PlaceKey | "start"; size?: number; now?: boolean }) {
+  const name = (now && placeIconsNow[place]) || placeIcons[place];
+  return name ? <MenuIcon name={name} size={size} /> : <Star size={size} strokeWidth={1.25} aria-hidden="true" />;
 }
 
 export type Tab = { href: string; words: string; now: boolean };

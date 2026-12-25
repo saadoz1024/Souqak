@@ -24,7 +24,7 @@ export default async function ApplicationPage({ params }: { params: Promise<{ ap
   if (!staff) notFound();
   const lang = await locale(), { application } = await params;
   return (
-    <StaffFrame lang={lang} here={"/staff/applications/" + encodeURIComponent(application)}>
+    <StaffFrame lang={lang} here={"/staff/applications/" + encodeURIComponent(application)} granted={staff.granted}>
       {!mayRead(staff) ? <ListFrame lang={lang}><StaffNotice lang={lang} kind="denied" /></ListFrame>
         : <Suspense fallback={<ApplicationLoading lang={lang} />}><One lang={lang} staff={staff} id={application} /></Suspense>}
     </StaffFrame>

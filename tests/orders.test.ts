@@ -123,7 +123,7 @@ test("nobody orders or pays where the payment is closed, and the review says so 
 test("the real addresses take an order where a company or the simulated payment is open", async t => {
   t.mock.method(console, "error", () => {});
   // As the database gives them: a new order says "simulated", whoever takes the payment here.
-  const waiting = { id, status: "awaiting_payment", payment: { provider: "simulated" } };
+  const waiting = { id, status: "awaiting_payment", payment: { provider: "simulated" }, stores: [] as Order["stores"] };
   const paid = { ...waiting, status: "new" };
   const { person, calls } = shopper({ outcome: "ok", order: waiting, review: { totalMinor: 5 }, page: { orders: [waiting, paid] } });
   const shared = globalThis as Record<string, unknown>;

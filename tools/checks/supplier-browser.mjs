@@ -96,7 +96,7 @@ export async function openBrowser({ origin, world }) {
         console.log(`ok   ${name} ${((Date.now() - began) / 1000).toFixed(1)}s`);
       } catch (error) {
         failures.push(name);
-        const line = error.stack?.match(/checks\/supplier-[a-z]+\.mjs:\d+/g)?.find(place => !place.includes("browser"));
+        const line = error.stack?.match(/checks\/[a-z-]+\.mjs:\d+/g)?.find(place => !place.includes("browser"));
         console.log(`FAIL ${name}, ${line}\n     ${error.message.split("\n").slice(0, 12).join("\n     ")}`);
       }
     }

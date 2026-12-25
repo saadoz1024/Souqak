@@ -149,11 +149,13 @@ const rules = {
     latitude: optional(between(-90, 90)), longitude: optional(between(-180, 180)), hours: optional(hours, {}),
   }), value => ({ ...oneName(value), ...bothOrNone(value, "latitude", "longitude") })),
   shipping: also(shape({
+    enabled: flag(true), pricing: optional(oneOf("zone", "flat"), "zone"), flatMinor: optional(money),
     freeFromMinor: optional(money), maxGrams: optional(whole(1, 10_000_000)),
     daysFrom: optional(whole(0, 90)), daysTo: optional(whole(0, 90)),
     confirmFirst: flag(false), notifyCustomer: flag(true),
   }), value => {
-    const missing = bothOrNone(value, "daysFrom", "daysTo");
+    const missing = { ...bothOrNone(value, "daysFrom", "daysTo"),
+      ...(value.pricing === "flat" && value.flatMinor === null && { flatMinor: "required" as const }) };
     return (value.daysTo as number) < (value.daysFrom as number) ? { ...missing, daysTo: "invalid" } : missing;
   }),
   zone: shape({ country: required(country), city: optional(text(100)), priceMinor: required(money), active: flag(true) }),

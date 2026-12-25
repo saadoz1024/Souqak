@@ -6,7 +6,7 @@ import { useEffect, useId, useOptimistic, useState, useTransition } from "react"
 import type { Locale, Product } from "../../lib/catalog";
 import { price } from "../../lib/price";
 import { countProducts } from "../../lib/count";
-import { inWords } from "../../lib/product-page";
+import { inWords, percentOff, productAddress } from "../../lib/product-page";
 import { pageNumbers, priceChoices, type SearchResults } from "../../lib/search-results";
 import type { Basket } from "../../lib/server/shopper-basket";
 import { refusedWords } from "../../lib/shop-basket";
@@ -185,7 +185,7 @@ export function Search({ lang, query, results, products, pictures, categories, v
   );
 }
 
-function Filters({ lang, t, params, results, set, tick }: {
+export function Filters({ lang, t, params, results, set, tick }: {
   lang: Locale;
   t: Words;
   params: URLSearchParams;
@@ -338,9 +338,8 @@ function Card({ product, picture, lang, t, saved, full, save, add }: {
   product: Product; picture?: string | null; lang: Locale; t: Words; saved: boolean; full: boolean; save: () => void; add: () => void;
 }) {
   const id = "product-" + product.slug;
-  const href = "/?product=" + product.slug;
-  const off = product.originalHalalas > product.priceHalalas
-    ? Math.round((1 - product.priceHalalas / product.originalHalalas) * 100) : 0;
+  const href = productAddress(product.slug);
+  const off = percentOff(product.priceHalalas, product.originalHalalas);
   return (
     <li className={css.card} data-testid="product-card">
       <div className={css["card-art"]}>

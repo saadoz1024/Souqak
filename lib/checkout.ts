@@ -103,7 +103,7 @@ export const draftOf = (address?: Address): Draft => ({
   // Not drawn in W040, so it only comes back as it was.
   district: address?.district ?? "",
   building: address?.building ?? "", buildingType: address?.buildingType ?? "", postalCode: address?.postalCode ?? "",
-  phone: address?.phone.replace(/^\+966/, "") ?? "", fullAddress: address?.fullAddress ?? "", isDefault: address?.isDefault ?? false,
+  phone: address?.phone.replace(/^\+966/, "") ?? "", fullAddress: address?.fullAddress ?? "", shortAddress: address?.shortAddress ?? "", isDefault: address?.isDefault ?? false,
 });
 
 export const regions: Record<AddressFields["region"], Words> = {
@@ -187,6 +187,7 @@ export function fieldWords(name: string, error: string, lang: Locale): string {
   if (error === "required") return ["region", "buildingType"].includes(name) ? t("اختر من القائمة.", "Choose from the list.") : t("هذا الحقل مطلوب.", "This field is required.");
   if (error === "too_long") return t("النص أطول من المسموح.", "This is too long.");
   if (name === "phone") return t("اكتب رقم جوال سعوديًا، مثل 50 123 4567.", "Enter a Saudi mobile number, such as 50 123 4567.");
+  if (name === "shortAddress") return t("العنوان المختصر أربعة أحرف إنجليزية وأربعة أرقام، مثل ABCD1234.", "A short address has four letters and four digits, such as ABCD1234.");
   if (name === "postalCode") return t("الرمز البريدي خمسة أرقام.", "A postal code has five digits.");
   return t("راجع هذا الحقل.", "Check this field.");
 }

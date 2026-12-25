@@ -26,7 +26,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
   if (!staff) notFound();
   const lang = await locale(), status = readStatus((await searchParams).status);
   return (
-    <StaffFrame lang={lang} here={listAddress(status)}>
+    <StaffFrame lang={lang} here={listAddress(status)} granted={staff.granted}>
       {!mayRead(staff) ? <ListFrame lang={lang}><StaffNotice lang={lang} kind="denied" /></ListFrame> : (
         <ListFrame lang={lang} status={status}>
           <Suspense key={status} fallback={<ListLoading lang={lang} />}><Rows lang={lang} staff={staff} status={status} /></Suspense>
