@@ -1,0 +1,42 @@
+/* I003. The page, the head, the filters and the pager are products.module.css. */
+.row { flex-wrap: wrap; }
+.row > label { flex: 1 1 260px; }
+.pick { inline-size: 188px; }
+.under { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 32px; margin-block-start: 12px; }
+.only { display: flex; align-items: center; gap: 8px; min-block-size: 32px; cursor: pointer; }
+.clear { min-block-size: 32px; padding: 0 12px; border: 0; border-radius: 8px; color: var(--purple); background: none; font: inherit; font-weight: 500; cursor: pointer; }
+.clear:hover { background: var(--tint); }
+.said:not(:empty) { margin-block-end: 12px; padding: 12px 16px; border-radius: 12px; background: #fdecef; }
+
+.stores { margin-block-end: 20px; outline: 0; }
+.stores[aria-busy] { opacity: 0.6; }
+.stores ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.none { display: grid; justify-items: center; gap: 8px; padding: 48px 16px; border: 1px solid var(--soft-line); border-radius: 16px; text-align: center; background: #fff; }
+
+.card { display: flex; flex-direction: column; gap: 12px; min-inline-size: 0; padding: 16px; border: 1px solid var(--soft-line); border-radius: 16px; background: #fff; }
+.top { display: flex; align-items: flex-start; gap: 12px; }
+.logo { display: grid; place-items: center; flex: none; inline-size: 44px; block-size: 44px; border-radius: 12px; color: var(--purple); background: var(--tint); font-size: 18px; font-weight: 600; }
+.who { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
+.who a { font-weight: 600; line-height: 24px; }
+.who a:hover { text-decoration: underline; }
+.who p { display: flex; align-items: center; gap: 4px; color: var(--grey); }
+.heart { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border: 1px solid var(--edge); border-radius: 50%; color: var(--purple); background: #fff; cursor: pointer; }
+.heart:hover { background: var(--tint); }
+.kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.kinds bdi { padding: 2px 10px; border-radius: 999px; background: #f1f3f7; font-size: 12px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px; margin: 0; }
+.facts dt { color: var(--grey); font-size: 12px; }
+.facts dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.facts dd.why { color: var(--grey); font-size: 13px; font-weight: 400; line-height: 20px; }
+.facts small { display: block; color: var(--grey); font-size: 12px; font-weight: 400; line-height: 16px; }
+.when { color: var(--grey); font-size: 12px; }
+.locked { display: flex; align-items: center; gap: 6px; color: var(--grey); }
+.compare { display: grid; place-items: center; min-block-size: 40px; margin-block-start: auto; border: 1px solid var(--purple); border-radius: 8px; color: var(--purple); font-weight: 500; }
+.compare:hover { background: var(--tint); }
+
+@media (max-width: 760px) {
+  .row { gap: 12px; }
+  .pick { flex: 1 1 100%; inline-size: auto; }
+  .stores ul { grid-template-columns: minmax(0, 1fr); }
+  .heart { inline-size: 44px; block-size: 44px; }
+}

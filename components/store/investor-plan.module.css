@@ -1,0 +1,42 @@
+/* I004. The buttons and the question window come from investor-store.module.css. */
+.page { display: grid; gap: 16px; min-inline-size: 0; color: var(--ink); }
+.page h1, .page h2, .page h3, .page p { margin: 0; }
+.page h1 { font-size: 24px; font-weight: 600; line-height: 36px; }
+.page h1 + p { color: var(--grey); font-size: 14px; line-height: 20px; }
+.page ul { margin: 0; padding: 0; list-style: none; }
+
+.shown { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.shown li { display: flex; align-items: center; gap: 12px; min-block-size: 56px; padding: 12px 16px; border: 1px solid #f1f3f7; border-radius: 12px; background: #fff; font-size: 14px; line-height: 20px; }
+.shown svg { flex: none; color: var(--purple); }
+.small { color: var(--grey); font-size: 12px; line-height: 18px; }
+
+.choose { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-start: 8px; }
+.choose h2 { font-size: 18px; font-weight: 600; line-height: 28px; }
+.choose fieldset { display: flex; gap: 4px; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: #f1f3f7; }
+.choose label { display: grid; place-items: center; min-block-size: 44px; padding: 0 20px; border-radius: 8px; color: var(--grey); font-size: 14px; cursor: pointer; }
+.choose label:has(:checked) { color: var(--purple); background: #fff; font-weight: 500; }
+.choose label:has(:focus-visible) { outline: 2px solid var(--purple); outline-offset: 2px; }
+.note { display: flex; gap: 8px; padding: 8px 12px; border: 1px solid #f9dbaf; border-radius: 12px; color: #b54708; background: #fef6ee; font-size: 12px; line-height: 18px; }
+.note svg { flex: none; margin-block-start: 1px; }
+.now { font-size: 14px; font-weight: 500; line-height: 20px; }
+.said { font-size: 14px; line-height: 20px; }
+.said:empty { display: none; }
+.said[role="alert"] { color: #c93527; }
+
+.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.plans > li { display: flex; flex-direction: column; gap: 16px; min-inline-size: 0; padding: 20px; border: 1px solid #f1f3f7; border-radius: 16px; background: #fff; }
+.plans > li[data-mine] { border-color: var(--purple); }
+.plans h3 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; font-weight: 500; line-height: 24px; }
+.plans h3 span { padding: 2px 10px; border-radius: 999px; color: var(--purple); background: rgb(116 68 164 / 8%); font-size: 12px; line-height: 18px; }
+.plans .price { font-size: 20px; font-weight: 600; line-height: 30px; }
+.price small { color: var(--grey); font-size: 12px; font-weight: 400; }
+.plans li ul { display: grid; gap: 8px; margin-block-end: auto; }
+.plans li li { display: flex; align-items: center; gap: 8px; color: var(--grey); font-size: 14px; line-height: 20px; }
+.plans li li svg { flex: none; color: var(--purple); }
+.plans button[aria-disabled] { cursor: default; opacity: .7; }
+.stop { justify-self: start; min-block-size: 44px; padding: 0 12px; border: 0; border-radius: 8px; color: #c93527; background: none; font: inherit; font-size: 14px; cursor: pointer; }
+.stop:hover { background: #fef3f2; }
+.stop:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.question p { margin-block: 8px 20px; }
+@media (max-width: 640px) { .choose fieldset, .choose label { inline-size: 100%; } }
+@media (forced-colors: active) { .choose label:has(:checked), .plans > li[data-mine] { outline: 2px solid; } }
