@@ -312,6 +312,16 @@ export default async function check({ origin, people, as, addPerson, database, u
     await page.waitForFunction(() => document.activeElement === document.querySelectorAll("main li a")[50]);
     return window;
   });
+  add(cases, "list-none", async () => {
+    // Colleagues decided on all the others while this list was open.
+    const window = await open("teamOne", "ar", 1440), { page, go } = window, next = page.getByRole("button", { name: "عرض التالي" });
+    await go(`${at}?status=refused`);
+    await page.route(url => url.pathname === "/api/staff/applications", route => route.fulfill({ json: { result: [] } }));
+    await rest(page); await next.press("Enter");
+    await next.waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.activeElement === [...document.querySelectorAll("main li a")].at(-1));
+    return window;
+  });
   for (const width of [1440, 390]) {
     add(cases, `keyboard-${width}`, async () => {
       const one = await team.apply("keyShop" + width, { store: "متجر لوحة المفاتيح" }), window = await open("teamOne", "ar", width), { page, go } = window;
