@@ -1,0 +1,67 @@
+/* Comparing products (W026), measured from the approved frame. The search above the table is ours: the drawing shows no way to choose. */
+.place { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; container-type: inline-size; }
+.place:focus-visible { border-radius: 8px; }
+/* The box is always there, so that a new message is read out. Empty, it takes no room. */
+.place > [role="alert"]:empty { position: absolute; }
+.hint { color: #4e5663; font-size: 14px; line-height: 20px; }
+.problem { padding: 12px 16px; border: 1px solid #eab1bf; border-radius: 12px; background: #fdf8f9; color: #b92f55; font-size: 14px; line-height: 20px; }
+
+.picker label { display: block; margin-block-end: 6px; color: #1f242e; font-size: 14px; font-weight: 500; line-height: 20px; }
+.find { display: flex; align-items: center; gap: 8px; height: 48px; padding-inline-start: 11px; border: 1px solid #8d93a2; border-radius: 12px; background: #fff; color: var(--grey); }
+.find:focus-within { outline: 2px solid var(--purple); outline-offset: 2px; }
+.find input { flex: 1; align-self: stretch; min-width: 0; padding: 0; padding-inline-end: 11px; border: 0; border-radius: 12px; outline: 0; background: none; color: var(--ink); font-size: 16px; }
+.find input::placeholder { color: #6d7382; opacity: 1; }
+.find input:not(:placeholder-shown) { unicode-bidi: plaintext; }
+[dir="rtl"] .find input { text-align: right; }
+.picker .hint:not(:empty) { margin-block-start: 8px; }
+.found { margin-block-start: 12px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.found li + li { border-block-start: 1px solid var(--line); }
+.found button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 12px; font-size: 14px; line-height: 20px; text-align: start; }
+.found button > span:not(.shot) { flex: 1; min-width: 0; }
+.found button > :last-child { flex: none; color: #1f242e; font-size: 14px; font-weight: 500; }
+.found [aria-disabled="true"]:not([aria-busy="true"]) { opacity: .5; }
+.found button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .found button:not([aria-disabled="true"]):hover { background: #f9fafc; } }
+
+.shot { display: grid; place-items: center; background: var(--surface); color: var(--grey); overflow: hidden; }
+.shot img { max-width: 80%; max-height: 80%; object-fit: contain; }
+.found .shot { flex: none; width: 48px; height: 48px; border-radius: 8px; }
+
+.compare { width: 100%; table-layout: fixed; border: 1px solid var(--line); border-radius: 8px; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; }
+.compare :is(th, td) { padding: 16px 15px 15px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+.compare :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--line); }
+.compare tbody tr:last-child > * { border-block-end: 0; }
+.compare tbody th { color: var(--grey); font-weight: 400; vertical-align: bottom; }
+.compare tbody td { color: #1f242e; }
+.compare .silent { color: var(--grey); }
+.compare .pictures td { position: relative; height: 192px; padding: 3px; }
+.compare .shot { height: 185px; }
+.compare .shot img { max-height: 148px; }
+.compare .names th { background: #f9fafc; color: #1f242e; font-weight: 500; }
+.names a { text-decoration: underline; text-underline-offset: 3px; }
+.remove { position: absolute; top: 8px; inset-inline-end: 8px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid transparent; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0000001a; color: #1f242e; }
+/* A finger needs more than a mouse. */
+@media (max-width: 1100px) { .remove { width: 44px; height: 44px; } }
+
+/* The columns do not fit here: every property becomes a card with one line for each product. */
+@container (max-width: 520px) {
+  .compare, .compare tbody, .compare tbody :is(tr, th, td), .compare thead { display: block; }
+  .compare { border: 0; }
+  .compare thead tr { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .compare thead tr > :first-child { display: none; }
+  .compare thead tr > :is(th, td) { border: 0; }
+  .compare .pictures td { height: auto; padding: 0; }
+  .compare .names th { padding: 8px 0 0; background: none; text-align: center; }
+  .names a { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+  .compare .shot { height: 96px; border-radius: 8px; }
+  .compare .shot img { max-height: 72px; }
+  .remove { top: 4px; inset-inline-end: 4px; }
+  .compare tbody tr { margin-block-start: 16px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .compare tbody th { padding: 10px 12px; border-block-end: 1px solid var(--line); background: #f9fafc; color: #1f242e; font-weight: 500; }
+  .compare tbody tr:last-child th { border-block-end: 1px solid var(--line); }
+  .compare tbody td { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 10px 12px; }
+  .compare tbody :is(th, td) + td { border-inline-start: 0; }
+  .compare tbody tr td:last-child { border-block-end: 0; }
+  .compare tbody tr:last-child td:not(:last-child) { border-block-end: 1px solid var(--line); }
+  .compare tbody td::before { content: attr(data-name); content: attr(data-name) / ""; color: var(--grey); }
+}
