@@ -90,17 +90,18 @@ export const parcelWords: Record<Parcel["steps"][number]["step"], Words> = {
 };
 
 /** Where the parcels go, as the buyer wrote it. The phone stays out until the owner decides. */
-export type Destination = Omit<AddressFields, "phone"> & { name: string };
+export type Destination = Omit<AddressFields, "phone" | "shortAddress"> & { name: string; shortAddress?: string | null };
 export const destination = ({ shipTo }: Pick<StoreOrder, "shipTo">) => shipTo as Destination;
 /** The city and its region. A city with the name of its region, such as Riyadh, stands there once. */
 export function place({ city, region }: Pick<Destination, "city" | "region">, lang: Locale): string {
   const around = regions[region]?.[lang === "ar" ? 0 : 1];
   return around && around !== city ? city + (lang === "ar" ? "، " : ", ") + around : city;
 }
-/** The buyer's own lines, then the building and the district, then the city and the post code. */
+/** The buyer's own lines, then the building and the district, then the city and the post code, then the short code of the National Address. */
 export function addressLines(to: Destination, lang: Locale): string[] {
   const kind = to.buildingType === "other" ? "" : buildingTypes[to.buildingType]?.[lang === "ar" ? 0 : 1] ?? "";
-  return [to.fullAddress, [[kind, to.building].filter(Boolean).join(" "), to.district].filter(Boolean).join(" · "), [place(to, lang), to.postalCode].filter(Boolean).join(" ")].filter(Boolean);
+  return [to.fullAddress, [[kind, to.building].filter(Boolean).join(" "), to.district].filter(Boolean).join(" · "), [place(to, lang), to.postalCode].filter(Boolean).join(" "),
+    to.shortAddress ? (lang === "ar" ? "العنوان الوطني المختصر: " : "Short National Address: ") + to.shortAddress : ""].filter(Boolean);
 }
 
 export const pieces = (lines: readonly { quantity: number }[]) => lines.reduce((sum, { quantity }) => sum + quantity, 0);

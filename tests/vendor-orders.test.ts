@@ -61,6 +61,10 @@ test("where the parcels go", () => {
   assert.equal(place({ city: "Riyadh", region: "riyadh" }, "en"), "Riyadh", "a city with the name of its region stands there once");
   assert.deepEqual(addressLines(to, "ar"), ["شارع الخليج\nبجانب البحر", "شقة 19-A · الشاطئ", "الدمام، المنطقة الشرقية 32411"]);
   assert.deepEqual(addressLines({ ...to, city: "Dammam", district: null, building: null, buildingType: "other" }, "en"), ["شارع الخليج\nبجانب البحر", "Dammam, Eastern Province 32411"]);
+  // The Saudi National Address short code, once the server gives it (T2.8).
+  assert.deepEqual(addressLines({ ...to, shortAddress: "RRRD2929" }, "ar"), [...addressLines(to, "ar"), "العنوان الوطني المختصر: RRRD2929"]);
+  assert.equal(addressLines({ ...to, shortAddress: "RRRD2929" }, "en").at(-1), "Short National Address: RRRD2929");
+  assert.deepEqual(addressLines({ ...to, shortAddress: null }, "ar"), addressLines(to, "ar"), "no empty line for an address without one");
 });
 test("the price before the discount", () => assert.equal(beforeDiscount({ totalMinor: 18000, discountMinor: 4000 }), 22000));
 
