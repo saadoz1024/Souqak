@@ -131,7 +131,8 @@ export default async function check({ origin, as, uploads }) {
   if (uploads) cases["act-files"] = async () => {
     const at = await open("buyer", "en"), { page } = at;
     await at.go(one); await fill(page, chairs);
-    await page.locator('main input[type="file"]').setInputFiles(picture);
+    // The field opens once the page knows what may be uploaded. Playwright would put a file into a closed one, where it is lost.
+    await page.locator('main input[type="file"]:enabled').setInputFiles(picture);
     await page.locator('input[name="picture"]').waitFor({ state: "attached" }); await rest(page);
     await button(page, "Next").click(); await step(page, "Files and designs"); await rest(page);
     await page.getByRole("list", { name: "Attached files" }).getByText(picture.name).waitFor();
