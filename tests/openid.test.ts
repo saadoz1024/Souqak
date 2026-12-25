@@ -27,7 +27,7 @@ const logged = mock.method(console, "error", () => {});
 const lastLog = () => logged.mock.calls.at(-1)?.arguments.join(" ");
 
 /** The rules of the migration in a few lines, over the in-memory accounts. */
-function shop({ registration = true } = {}) {
+function shop({ registration = true, mailbox = true } = {}) {
   const accounts = createMemoryAccountStore();
   const asks = new Map<string, { company: string; next: string; expiresAt: number }>();
   const links = new Map<string, string>();
@@ -72,11 +72,14 @@ function shop({ registration = true } = {}) {
       tickets.delete(ticket);
       return "done";
     },
+    // Only on PostgreSQL, where the password is confirmed in the same transaction.
+    async links() { return null; },
+    async unlink() { throw new Error("See tests/openid-accounts.mjs"); },
   };
   const auth = createStoredAuth(clock, () => {}, accounts);
   const parts = {
     origin, cookie: sessionCookie(origin), device: deviceCookie(origin), authFor: () => auth,
-    address: (headers: Headers) => headers.get("x-caller") ?? undefined,
+    address: (headers: Headers) => headers.get("x-caller") ?? undefined, mail: mailbox ? { ready: async () => true } : null,
     async keepEmail(_id: string, email: string) { kept.push(email); },
   } as unknown as Accounts;
   const door = createOpenIdDoor(companies, { store, clock, registration: () => registration });
@@ -226,7 +229,7 @@ test("an address that has an account opens it only with its password", async () 
   assert.equal(await thief.who(), undefined);
   assert.equal(open.links.size, 0);
   const shown = await thief.send("GET", "/api/account/openid/join");
-  assert.deepEqual(await shown.json(), { result: { company: "google", email, next: "/basket?x=1" } });
+  assert.deepEqual(await shown.json(), { result: { company: "google", email, next: "/basket?x=1", recovery: true } });
   const wrong = await thief.send("POST", "/api/account/openid/join", { body: JSON.stringify({ password: "x".repeat(12) }) });
   assert.deepEqual([wrong.status, await wrong.json()], [401, { error: "refused" }]);
   assert.equal(await thief.who(), undefined);
@@ -248,6 +251,16 @@ test("an address that has an account opens it only with its password", async () 
   assert.equal(await later.who(), id);
   // The same subject at the other company is somebody else.
   assert.equal(said(await browser(open).whole("apple", { subject: "owner", email })), "join");
+});
+
+test("forgot password is offered only where it works", async () => {
+  for (const [registration, mailbox] of [[true, true], [true, false], [false, true]] as const) {
+    const open = shop({ registration, mailbox }), own = browser(open), email = "forgot@example.invalid";
+    await open.registered(email, "w".repeat(12));
+    await own.whole("google", { subject: "forgot", email });
+    const { result } = await (await own.send("GET", "/api/account/openid/join")).json();
+    assert.equal(result.recovery, registration && mailbox);
+  }
 });
 
 test("the password must come within ten minutes", async () => {

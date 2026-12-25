@@ -8,6 +8,7 @@
 //                check the token's key, issuer, audience, nonce and time.
 //   3. The account is found by the company's SUBJECT, never by the email address alone. An address that already
 //      has an account needs that account's password first (join). A new address becomes a new account.
+//   Afterwards the person sees the companies on the security page and removes one with the password (links, unlink).
 //
 // Settings: SOUQAK_OIDC_GOOGLE_* and SOUQAK_OIDC_APPLE_* (integrations.ts). Without them nothing is offered here.
 // A new account also needs SOUQAK_REGISTRATION=1 (access-switches.ts).
@@ -21,8 +22,8 @@ import { limits, normalizeEmail } from "./auth.ts";
 import type { Query } from "./db.ts";
 import { readIntegrations, type OpenId } from "./integrations.ts";
 import type { Accounts } from "./request.ts";
-import { answer, refuse } from "./route.ts";
-import { deviceOf, securityLimits } from "./security.ts";
+import { answer, refuse, send } from "./route.ts";
+import { deviceOf, securityLimits, type Result } from "./security.ts";
 import type { Cookie } from "./session-cookie.ts";
 
 type Name = OpenId["name"];
@@ -227,7 +228,13 @@ export type OpenIdStore = Readonly<{
   waiting(ticket: string, time: number): Promise<{ company: Name; emailKey: string; next: string } | undefined>;
   /** Joins the ticket's subject to the account of this session. With `code` it happens after the second step. */
   join(ticket: string, session: string, expiresAt: number, time: number): Promise<"done" | "code" | "missing">;
+  /** The companies that open the account of this session, or null when it is over. For the signed-in person's query. */
+  links(session: string, time: number): Promise<readonly CompanyLink[] | null>;
+  /** For the query that withPassword gives: anywhere else the database refuses it. Ends every other session too. */
+  unlink(session: string, company: Name, time: number): Promise<void>;
 }>;
+
+export type CompanyLink = Readonly<{ company: Name; linkedAt: string }>;
 
 export type SignInRequest = Readonly<{
   company: Name; subject: string; emailKey: string | null; open: boolean; next: string; device: string; time: number;
@@ -260,6 +267,8 @@ export function createPostgresOpenIdStore(query: Query): OpenIdStore {
       return row && { company: row.company as Name, emailKey: String(row.email_key), next: String(row.next) };
     },
     async join(...step) { return (await call("openid_join", ...step))?.openid_join as "done" | "code" | "missing"; },
+    async links(...step) { return (await call("openid_own_links", ...step))?.openid_own_links as readonly CompanyLink[] | null; },
+    async unlink(...step) { await call("openid_unlink", ...step); },
   };
 }
 
@@ -304,18 +313,34 @@ const pageAfter = (value: unknown) => {
   return next.length > 1000 ? "/" : next;
 };
 
+const signedOut = () => refuse(401, "signed_out");
+
+/** Why the password did not open the step. As security-http.ts says it. */
+function notRemoved(result: Extract<Result<unknown>, { ok: false }>): Response {
+  if (result.code === "signed_out") return signedOut();
+  if (result.code === "wrong") return refuse(403, "wrong", { field: result.field });
+  return result.code === "too_many" ? refused(result) : send(result);
+}
+
+/** The signed-in person, with the session itself: the database checks it again. */
+async function askerOf(parts: Accounts, headers: Headers) {
+  const person = await parts.who.person(headers);
+  const session = parts.cookie.read(headers);
+  return person && session ? { person, session } : null;
+}
+
 export function createOpenIdDoor(companies: readonly OpenId[], options: {
   store?: OpenIdStore; fetch?: Fetch; clock?: () => number; registration?: () => boolean;
 } = {}) {
   const { clock = Date.now, registration = () => isOpen("registration") } = options;
   const client = createOpenIdClient(options);
   const find = (name: string) => companies.find(company => company.name === name);
-  const storeOf = (parts: Accounts) => options.store ?? createPostgresOpenIdStore(parts.guest);
+  const storeOf = (query: Query) => options.store ?? createPostgresOpenIdStore(query);
   const returnTo = ({ origin }: { origin: string }, { name }: OpenId) => `${origin}/api/account/openid/${name}/callback`;
 
   async function tooMany(parts: Accounts, { headers }: Request, step: string) {
     const from = parts.address(headers);
-    return from !== undefined && await storeOf(parts).throttle(`from:openid-${step}:${digest(from)}`,
+    return from !== undefined && await storeOf(parts.guest).throttle(`from:openid-${step}:${digest(from)}`,
       limits.addressAttempts, limits.windowMs, clock()) !== undefined;
   }
 
@@ -339,7 +364,7 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
     const [ticket, encoded] = openIdCookie(parts.origin).read(headers)?.split(".") ?? [];
     if (!ticket || !encoded) return null;
     const email = Buffer.from(encoded, "base64url").toString("utf8");
-    const row = await storeOf(parts).waiting(digest(ticket), clock());
+    const row = await storeOf(parts.guest).waiting(digest(ticket), clock());
     return row && row.emailKey === digest(email) ? { ...row, ticket, email } : null;
   }
 
@@ -354,7 +379,7 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       try {
         const address = await client.address(company, returnTo(parts, company), secret);
         const time = clock();
-        await storeOf(parts).ask(digest(fromSecret(secret, "state")), company.name, next, time + openIdLimits.askMs, time);
+        await storeOf(parts.guest).ask(digest(fromSecret(secret, "state")), company.name, next, time + openIdLimits.askMs, time);
         return goTo(address, openIdCookie(parts.origin).write(secret));
       } catch (error) {
         failedAt(company, error);
@@ -396,7 +421,7 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       const state = search.get("state");
       if (!secret || secret.includes(".") || !state || !same(state, fromSecret(secret, "state")))
         return back(company.name, "again");
-      const store = storeOf(parts);
+      const store = storeOf(parts.guest);
       let next = "/";
       try {
         const asked = await store.take(digest(state), company.name, clock());
@@ -432,10 +457,16 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       }
     },
 
-    /** GET. For whom the page asks the password. */
+    /**
+     * GET. For whom the page asks the password. `recovery`: "forgot password" works here, as in registration.ts. It is
+     * the only way on for a person whose account was made by the other company and never had a password. That the
+     * account has none is not said: the company may vouch for somebody who is not its owner.
+     */
     async waiting(parts: Accounts, { headers }: Request): Promise<Response> {
       const found = await waitingFor(parts, headers);
-      return found ? answer({ company: found.company, email: found.email, next: found.next }) : refuse(409, "expired");
+      if (!found) return refuse(409, "expired");
+      const { company, email, next } = found;
+      return answer({ company, email, next, recovery: registration() && parts.mail !== null });
     },
 
     /** POST { password }. The account's own password joins it with the company's subject. */
@@ -450,7 +481,7 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       const login = await auth.signIn(found.email, input.password, parts.address(headers), parts.device.read(headers) ?? undefined);
       if (!login.ok) return refused(login);
       const time = clock();
-      const outcome = await storeOf(parts).join(digest(found.ticket), digest(login.session), time + securityLimits.codeMs, time);
+      const outcome = await storeOf(parts.guest).join(digest(found.ticket), digest(login.session), time + securityLimits.codeMs, time);
       if (outcome === "missing") {
         await auth.signOut(login.session);
         return refuse(409, "expired");
@@ -462,6 +493,36 @@ export function createOpenIdDoor(companies: readonly OpenId[], options: {
       response.headers.append("Set-Cookie", parts.device.write(login.device));
       response.headers.append("Set-Cookie", openIdCookie(parts.origin).write(null));
       return response;
+    },
+
+    /** GET. The companies that open the signed-in person's account. */
+    async links(parts: Accounts, { headers }: Request): Promise<Response> {
+      const asker = await askerOf(parts, headers);
+      if (!asker) return signedOut();
+      try {
+        const links = await storeOf(asker.person.query).links(digest(asker.session), clock());
+        return links ? answer({ links }) : signedOut();
+      } catch (error) {
+        // The database asks for the permission.
+        if ((error as { code?: unknown } | null)?.code === "42501") return refuse(403, "denied");
+        throw error;
+      }
+    },
+
+    /** POST { company, password }. Also for a company whose settings are gone from this server. */
+    async unlink(parts: Accounts, request: Request): Promise<Response> {
+      const { headers } = request;
+      const asker = await askerOf(parts, headers);
+      if (!asker) return signedOut();
+      const input = await readTexts(request, ["company", "password"]);
+      if (input instanceof Response) return input;
+      const { company, password } = input;
+      if (company !== "google" && company !== "apple") return refuse(400, "invalid", { fields: { company: "invalid" } });
+      const { person, session } = asker;
+      const removed = await parts.security.withPassword(person, session, { password, step: "company-unlink" },
+        { device: deviceOf(headers), from: parts.address(headers) },
+        query => storeOf(query).unlink(digest(session), company, clock()));
+      return removed.ok ? answer({ next: "done" }) : notRemoved(removed);
     },
   };
 }
