@@ -19,6 +19,8 @@ const cast = {
   // Writes drafts and may not send them.
   buyerDrafts: { "ask-one": ["supplier.factory.read", "supplier.manufacturing.read", "supplier.manufacturing.write"] },
   maker: { "fab-one": making }, makerTwo: { "fab-two": making }, makerReads: { "fab-one": ["factory.request.read"] },
+  // Works there and may not see the requests.
+  makerWithout: { "fab-one": ["factory.report.read"] },
 };
 /** The second factory has written everything in one language where the server allows it. */
 export const profiles = {
